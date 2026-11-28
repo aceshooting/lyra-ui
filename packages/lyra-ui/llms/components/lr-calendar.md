@@ -65,8 +65,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
   day). The result renders in a `day-content` part under each month-view day number; `null`,
-  `undefined`, `''` or a throwing renderer renders nothing for that day. The cell keeps its
-  full-date accessible name and references the content through `aria-describedby`. Clicking the
+  `undefined`, `''` or a throwing renderer renders nothing for that day. The content joins the
+  cell's accessible name after the day number and full date. Clicking the
   content selects the day unless the click lands on an interactive descendant or calls
   `preventDefault()`; keep the content non-interactive, since arrow keys move between cells. Agenda
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
@@ -139,5 +139,9 @@ independent from shared tokens that also drive unrelated component states.
 
 Month-view `[part='event']` markers are real keyboard-focusable buttons inside a non-interactive
 `role="gridcell"` day container; Enter/Space activates the same `lr-event-select` path as a pointer.
+Each day cell is named from its content rather than an `aria-label`: the visible day number, a
+visually hidden full date, then any `dayContent`, event titles and "+N more" notice (for example
+"1 Thursday, October 1, 2026 Standup Review"), so the visible text stays in the accessible name
+(WCAG 2.5.3) and speech-input users can target a day by what it shows.
 Their target stays at least 24×24 CSS px even in the narrow month layout. Agenda view likewise
 renders each event as a `<button part="agenda-event">`.

@@ -6,7 +6,7 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  ${delimitedGridStyles(css`--lr-spreadsheet-viewer-max-height`)}
+  ${delimitedGridStyles(css`--lr-spreadsheet-viewer-max-height`, css`--lr-spreadsheet-viewer-sticky-header-offset`)}
   [part='base'] {
     background: var(--lr-spreadsheet-viewer-bg, transparent);
     border: var(--lr-spreadsheet-viewer-border, none);

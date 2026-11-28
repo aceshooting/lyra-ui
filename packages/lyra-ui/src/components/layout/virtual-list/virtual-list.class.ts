@@ -16,6 +16,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
@@ -374,6 +375,15 @@ export interface LyraVirtualListEventMap {
  *   external `scrollElement` that inset is written on an element that no longer scrolls: the
  *   programmatic paths still clear the band (they subtract it arithmetically), but the consumer
  *   owns mirroring `scroll-padding-block-start` onto their own scroller for the native one.
+ * - Under an external `scrollElement`, `--lr-virtual-list-sticky-header-offset` pins the band that
+ *   far below the scroller's top edge, so it clears an application's own sticky top bar instead of
+ *   sliding under it. The offset is resolved live from computed style (`px`, `rem`, `em` and
+ *   `calc()`/`min()`/`max()`/`clamp()` lengths; percentages are not supported) and the group
+ *   shown, the push-out and every programmatic scroll target are computed from that offset line,
+ *   so `scrollToIndex()`/`active-item-id` land a row just below the bar and the band. It is
+ *   re-read on scroller resize, ancestor `style`/`class` changes and when `scrollElement` or
+ *   `renderStickyGroup` changes. A list scrolling its own viewport ignores it (the band always
+ *   sticks to that viewport's top edge).
  * A host that renders its own group headers as ordinary rows supplies `groups` purely as position
  * anchors, with `label: ''` so no duplicate `[part="group"]` marker renders.
  *
@@ -459,6 +469,11 @@ export interface LyraVirtualListEventMap {
  *   within the row; consumer content can opt out with `white-space: nowrap`.
  * @cssprop [--lr-virtual-list-sticky-group-bg=var(--lr-color-surface)] - Background of the pinned
  *   `sticky-group` overlay, so rows scrolling beneath it do not show through.
+ * @cssprop [--lr-virtual-list-sticky-header-offset=0] - Distance the `sticky-group` band pins below
+ *   the top of an external `scrollElement` (or the `Window`), typically an application's own sticky
+ *   top bar height. The group shown, its push-out and `scrollToIndex()`/`active-item-id` targets all
+ *   account for it. A length (`px`, `rem`, `em`, or CSS math of those); negative values clamp to 0.
+ *   Ignored while the list scrolls its own viewport.
  * @cssprop [--lr-virtual-list-height=var(--lr-size-24rem)] - The scroll viewport's height. A
  *   virtualized list needs a bounded scroll extent, so this ships a default rather than
  *   collapsing to zero when a caller does not size the host. Ignored while `scrollElement` names an
@@ -669,8 +684,9 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    *   scroller yourself. This component writes that inset on `[part="base"]`, where it stops having
    *   any effect once that element no longer scrolls, and it will not write style on an element it
    *   does not own. Programmatic scrolling is unaffected -- `scrollToIndex()` and `active-item-id`
-   *   subtract the band's height arithmetically -- but native keyboard scrolling can otherwise park
-   *   the row it lands on underneath `[part="sticky-group"]`.
+   *   subtract the band's height (plus `--lr-virtual-list-sticky-header-offset`) arithmetically --
+   *   but native keyboard scrolling can otherwise park the row it lands on underneath
+   *   `[part="sticky-group"]`. Mirror the band height plus that offset.
    *
    * A value that is neither an `Element` nor a `Window` is ignored (the component keeps scrolling
    * its own viewport) rather than throwing — a consumer wiring this from a ref commonly passes
@@ -1030,6 +1046,32 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       this.viewportHeight = metrics.viewportHeight;
     if (this.containerScrollTop !== metrics.scrollTop)
       this.containerScrollTop = metrics.scrollTop;
+    this.resolveStickyOffset();
+    this.noteRawScrollTop(metrics.rawScrollTop);
+  }
+
+  /** `--lr-virtual-list-sticky-header-offset` in px, read live. Only an external scroller's band is
+   *  offset (the stylesheet applies the property only there), so anything else reads 0. */
+  private readStickyOffset(): number {
+    if (!this.renderStickyGroup || this.externalScroller === undefined || !this.isConnected) return 0;
+    const view = this.ownerDocument.defaultView;
+    const value = view?.getComputedStyle(this).getPropertyValue('--lr-virtual-list-sticky-header-offset').trim();
+    if (!value) return 0;
+    return Math.max(0, finiteNumber(resolveCssTokenLength(value, { host: this }) ?? 0, 0));
+  }
+
+  private resolveStickyOffset(): void {
+    const offset = this.readStickyOffset();
+    if (this.stickyOffset === offset) return;
+    this.stickyOffset = offset;
+    const raw = this.readScrollMetrics()?.rawScrollTop;
+    if (raw !== undefined) this.noteRawScrollTop(raw);
+  }
+
+  /** Records the band's top line for a signed list scroll position. */
+  private noteRawScrollTop(rawScrollTop: number): void {
+    const line = Math.max(0, rawScrollTop + this.stickyOffset);
+    if (this.stickyLine !== line) this.stickyLine = line;
   }
 
   /** A finite, nonnegative whole-row count before it reaches ARIA arithmetic. */
@@ -1178,6 +1220,13 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    *  `ResizeObserver` -- deliberately never by `rowResizeObserver`, which would fold this *copy* of a
    *  row into `offsets` and double-count the group header's height. */
   @state() private stickyHeight = 0;
+  /** `--lr-virtual-list-sticky-header-offset` in px, resolved while an external scroller and a
+   *  sticky layer are both configured; `0` otherwise, which keeps every path offset-free. */
+  @state() private stickyOffset = 0;
+  /** The band's top line in list offsets (`rawScrollTop + stickyOffset`, floored at 0). Tracked
+   *  separately from `containerScrollTop` because, with an offset, the band starts sticking while
+   *  the scroller is still up to `stickyOffset` above the list, where that clamped value is 0. */
+  @state() private stickyLine = 0;
   /**
    * Engines without the native Popover API cannot lift a row's open dropdown into the top layer,
    * so `[part="base"]` carries `data-lr-no-top-layer` and the stylesheet stops that row from being
@@ -1542,6 +1591,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       const index = this.activeIndex;
       if (index >= 0) this.compositionScrollTarget = index;
     }
+    if (changed.has('renderStickyGroup') || changed.has('scrollElement')) this.resolveStickyOffset();
     // Always cheap: just arithmetic over the already-current offsets +
     // scroll/viewport state, so this runs on a pure scroll-driven update too.
     this.computeRange();
@@ -1754,6 +1804,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
         const nextScrollTop = oldScrollTop - removedDeltaBeforeWindow;
         this.applyScrollPosition(nextScrollTop);
         this.containerScrollTop = Math.max(0, nextScrollTop);
+        this.noteRawScrollTop(nextScrollTop);
         this.pendingScrollTop = null;
       }
     }
@@ -2111,6 +2162,8 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
         this.viewportHeight = metrics.viewportHeight;
       if (this.containerScrollTop !== metrics.scrollTop)
         this.containerScrollTop = metrics.scrollTop;
+      this.resolveStickyOffset();
+      this.noteRawScrollTop(metrics.rawScrollTop);
     });
   }
 
@@ -2179,7 +2232,9 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       }
       if (this.pendingScrollTop !== null) {
         // A programmatic jump can supersede the scroll event before its coalescing frame runs.
-        const scrollTop = this.readScrollMetrics()?.scrollTop ?? this.pendingScrollTop;
+        const current = this.readScrollMetrics();
+        const scrollTop = current?.scrollTop ?? this.pendingScrollTop;
+        this.noteRawScrollTop(current?.rawScrollTop ?? scrollTop);
         this.pendingScrollTop = null;
         const moved = this.containerScrollTop !== scrollTop;
         this.containerScrollTop = scrollTop;
@@ -2317,6 +2372,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       const nextScrollTop = oldScrollTop + scrollAdjustment;
       this.applyScrollPosition(nextScrollTop);
       this.containerScrollTop = Math.max(0, nextScrollTop);
+      this.noteRawScrollTop(nextScrollTop);
       this.pendingScrollTop = null;
     }
     this.offsetsDirty = true;
@@ -2413,7 +2469,11 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    *  Deliberately *not* conditioned on a group being pinned right now: a scroll target must not
    *  depend on whether the band happens to be showing at the moment the scroll is requested. */
   private get stickyInset(): number {
-    return this.renderStickyGroup && this.normalizedGroups.length > 0 ? this.stickyHeight : 0;
+    return this.hasStickyLayer ? this.stickyHeight + this.stickyOffset : 0;
+  }
+
+  private get hasStickyLayer(): boolean {
+    return Boolean(this.renderStickyGroup) && this.normalizedGroups.length > 0;
   }
 
   private scrollActiveIntoView(): void {
@@ -2494,7 +2554,9 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
     // way -- so an external `scrollElement` needs no separate alignment arithmetic here.
     const metrics = this.readScrollMetrics();
     if (!metrics) return false;
-    const inset = this.stickyInset;
+    // The offset is read live rather than from `stickyOffset`, so a target computed before the next
+    // geometry sync still clears an application bar whose height just changed.
+    const inset = this.hasStickyLayer ? this.stickyHeight + this.readStickyOffset() : 0;
     const top = this.offsetAt(index);
     const bottom = this.rowBottomAt(index);
     // The band's position, not the window's: under an external scroller that has not reached the
@@ -2897,7 +2959,9 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
   } | null {
     const groups = this.normalizedGroups;
     if (groups.length === 0) return null;
-    const scrollTop = this.containerScrollTop;
+    // The band's top line: the scroller's top edge, or the offset line below it under an external
+    // scroller with `--lr-virtual-list-sticky-header-offset`.
+    const scrollTop = this.stickyOffset > 0 ? this.stickyLine : this.containerScrollTop;
     let low = 0;
     let high = groups.length - 1;
     let current = -1;

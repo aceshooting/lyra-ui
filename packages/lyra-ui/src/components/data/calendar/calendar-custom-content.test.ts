@@ -5,6 +5,8 @@ import type { LyraCalendar, LyraCalendarDayContext } from '../../lr-calendar.js'
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { contrastRatio } from '../../../internal/color-math.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { accessibleName } from '../../../../test/accessible-name.js';
+import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 
 const rgb = (css: string): [number, number, number] => {
   const value = readCanvasRgba(document, css);
@@ -140,7 +142,7 @@ describe('lr-calendar dayContent', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="day"][aria-describedby]')).to.have.length(0);
   });
 
-  it('renders caller content under the day number and describes the cell with it', async () => {
+  it('renders caller content under the day number and names the cell with it', async () => {
     const contexts: LyraCalendarDayContext[] = [];
     const el = await fixture<LyraCalendar>(html`<lr-calendar
       view-date="2026-07-01"
@@ -155,13 +157,15 @@ describe('lr-calendar dayContent', () => {
     const cell = el.shadowRoot!.querySelector('[data-date="2026-07-15"]') as HTMLElement;
     const content = cell.querySelector('[part="day-content"]') as HTMLElement;
     expect(content.textContent!.trim()).to.equal('$120');
-    expect(cell.querySelector('[part="date"]')!.nextElementSibling === content).to.equal(true);
-    expect(cell.getAttribute('aria-label')).to.equal(
-      new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date(2026, 6, 15)),
-    );
-    expect(cell.getAttribute('aria-describedby')).to.equal(content.id);
+    const order = [...cell.children].map((child) => child.getAttribute('part') ?? child.className);
+    expect(order).to.deep.equal(['date', 'sr-only', 'day-content', 'event']);
+    // The content is part of the cell's name, so it is not repeated as a description.
+    expect(cell.hasAttribute('aria-label')).to.equal(false);
+    expect(cell.hasAttribute('aria-describedby')).to.equal(false);
+    await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+    const full = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date(2026, 6, 15));
+    expect(accessibleName(cell)).to.equal(`15 ${full} $120 Standup`);
     expect(el.shadowRoot!.querySelectorAll('[part="day-content"]')).to.have.length(1);
-    expect(el.shadowRoot!.querySelectorAll('[part="day"][aria-describedby]')).to.have.length(1);
     const context = contexts.find((entry) => entry.date === '2026-07-15')!;
     expect(context.selected).to.equal(true);
     expect(context.outside).to.equal(false);
@@ -223,5 +227,6 @@ describe('lr-calendar dayContent', () => {
       .dayContent=${(date: Date) => (date.getDate() % 5 === 0 ? 'Busy' : undefined)}
     ></lr-calendar>`);
     await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+    await expectLabelInName(el, []);
   });
 });

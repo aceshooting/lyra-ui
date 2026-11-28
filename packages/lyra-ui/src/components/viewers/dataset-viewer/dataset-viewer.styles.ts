@@ -27,7 +27,10 @@ export const styles = css`
   :host([scroll-mode='page']) [part='base'] {
     overflow: visible;
   }
+  /* The page scrollport's top edge can sit under an app shell's own sticky bar; page mode pins the
+     header that far below it, while a self-scrolling body pins at its own edge. */
   :host([scroll-mode='page']) [part='header-row'] {
+    inset-block-start: var(--lr-dataset-viewer-sticky-header-offset, 0);
     border-start-start-radius: calc(var(--lr-radius) - var(--lr-border-width-thin));
     border-start-end-radius: calc(var(--lr-radius) - var(--lr-border-width-thin));
     overflow: clip;

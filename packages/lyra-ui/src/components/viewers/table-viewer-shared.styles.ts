@@ -14,8 +14,9 @@ import { activeFill, focusRingShorthandInward, iconHitTarget, interactiveTransit
  * Grid chrome shared by the csv and spreadsheet viewers; `maxHeightToken` names the viewer's own
  * max-height custom property. The body caps at that token (uncapped by default) and the composed
  * row list shrinks to its content up to the same token (the default list cap when unset).
+ * `stickyHeaderOffsetToken` names the viewer's page-mode header inset (default 0).
  */
-export function delimitedGridStyles(maxHeightToken: CSSResult): CSSResult {
+export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffsetToken: CSSResult): CSSResult {
   return css`
   [part='base'],
   [part='body'],
@@ -79,9 +80,11 @@ export function delimitedGridStyles(maxHeightToken: CSSResult): CSSResult {
     max-block-size: none;
     overflow: visible;
   }
+  /* The page scrollport's top edge can sit under an app shell's own sticky bar, so page mode pins
+     the header the viewer's offset token below it; a self-scrolling body pins at its own edge. */
   :host([scroll-mode='page']) [part='header-row'] {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(${stickyHeaderOffsetToken}, 0);
     z-index: var(--lr-layer-content);
   }
 `;

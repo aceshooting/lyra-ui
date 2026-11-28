@@ -44691,6 +44691,12 @@
             "name": "--lr-csv-viewer-radius",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-csv-viewer-sticky-header-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "cssStates": [],
@@ -48529,6 +48535,12 @@
             "name": "--lr-dataset-viewer-radius",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-dataset-viewer-sticky-header-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "cssStates": [],
@@ -148924,6 +148936,12 @@
             "name": "--lr-spreadsheet-viewer-radius",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-spreadsheet-viewer-sticky-header-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "cssStates": [],
@@ -158053,6 +158071,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "40%"
+          },
+          {
+            "name": "--lr-table-sticky-footer-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-table-sticky-header-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-table-sticky-offset",
@@ -181124,6 +181154,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-virtual-list-sticky-header-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "cssStates": [],

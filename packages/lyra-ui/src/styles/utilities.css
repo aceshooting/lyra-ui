@@ -251,7 +251,9 @@
   /* Static 12-column grid. Each .lr-span-n child spans n tracks and each .lr-row-span-n child n
      rows. The grid is its own inline-size container: below 56rem spans count on a 6-column grid
      (span n of 6, at most the full row; a child without a span class takes one of the 6), and
-     below 32rem every child takes the full row and a single row track. Container query conditions cannot read custom properties, so those widths are fixed. */
+     below 32rem every child takes the full row and a single row track. The width-tiered spans
+     below re-span a child at 56rem, 80rem and 120rem. Container query conditions cannot read custom
+     properties, so those widths are fixed. */
   :where(.lr-grid-12) {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -364,6 +366,160 @@
     :where(.lr-grid-12 > *) {
       grid-column: 1 / -1;
       grid-row: auto;
+    }
+  }
+
+  /* Width-tiered spans. .lr-span-m-n, .lr-span-l-n and .lr-span-xl-n span n of 12 tracks once the
+     grid itself is at least 56rem, 80rem or 120rem wide. Each tier overrides the base span and every
+     smaller tier, and a tier without its own class keeps the one below it. Below 56rem tiers never
+     apply, so the 6-column and single-column collapse is unchanged. */
+  @container (inline-size >= 56rem) {
+    :where(.lr-grid-12) > :where(.lr-span-m-1) {
+      grid-column: span 1;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-2) {
+      grid-column: span 2;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-3) {
+      grid-column: span 3;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-4) {
+      grid-column: span 4;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-5) {
+      grid-column: span 5;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-6) {
+      grid-column: span 6;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-7) {
+      grid-column: span 7;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-8) {
+      grid-column: span 8;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-9) {
+      grid-column: span 9;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-10) {
+      grid-column: span 10;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-11) {
+      grid-column: span 11;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-m-12) {
+      grid-column: span 12;
+    }
+  }
+
+  @container (inline-size >= 80rem) {
+    :where(.lr-grid-12) > :where(.lr-span-l-1) {
+      grid-column: span 1;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-2) {
+      grid-column: span 2;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-3) {
+      grid-column: span 3;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-4) {
+      grid-column: span 4;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-5) {
+      grid-column: span 5;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-6) {
+      grid-column: span 6;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-7) {
+      grid-column: span 7;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-8) {
+      grid-column: span 8;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-9) {
+      grid-column: span 9;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-10) {
+      grid-column: span 10;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-11) {
+      grid-column: span 11;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-l-12) {
+      grid-column: span 12;
+    }
+  }
+
+  @container (inline-size >= 120rem) {
+    :where(.lr-grid-12) > :where(.lr-span-xl-1) {
+      grid-column: span 1;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-2) {
+      grid-column: span 2;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-3) {
+      grid-column: span 3;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-4) {
+      grid-column: span 4;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-5) {
+      grid-column: span 5;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-6) {
+      grid-column: span 6;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-7) {
+      grid-column: span 7;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-8) {
+      grid-column: span 8;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-9) {
+      grid-column: span 9;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-10) {
+      grid-column: span 10;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-11) {
+      grid-column: span 11;
+    }
+
+    :where(.lr-grid-12) > :where(.lr-span-xl-12) {
+      grid-column: span 12;
     }
   }
 

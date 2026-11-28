@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `papaparse` — see `llms/peers.md`
-- **Themeable via** 13 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-dataset-viewer-max-height`; `body`: `--lr-dataset-viewer-max-height`; `cell-highlight-action`: `--lr-dataset-viewer-cell-action-hover-bg`; `header-row`: `--lr-dataset-viewer-header-row-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -173,6 +173,9 @@ stylesheet.
 **Themeable custom properties:** `--lr-dataset-viewer-max-height` (default `none`) — maximum block
 size of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
 Page scroll mode deliberately ignores this cap.
+`--lr-dataset-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 `--lr-dataset-viewer-highlight-color` (default `var(--lr-color-brand)`) — the outline color of a
 `cell-highlight` cell. The cell matching `activeHighlightId` receives a private warning-color
 default because a `[data-active]` selector can't be chained onto the `::part(cell-highlight)` the

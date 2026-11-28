@@ -7619,6 +7619,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/calendar/calendar-custom-content.test.ts",
+              "test": "renders caller content under the day number and names the cell with it",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar.test.ts",
+              "test": "exposes month-grid day cells as gridcells with per-day selection state and a full-date accessible name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/calendar/calendar.test.ts",
               "test": "is accessible with a populated agenda view",
               "target": "el",
@@ -7627,6 +7639,12 @@
             {
               "file": "src/components/data/calendar/calendar.test.ts",
               "test": "is accessible with a populated month view (selection + multiple events per day)",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar.test.ts",
+              "test": "names populated day cells from their visible content (label in name)",
               "target": "el",
               "state": "populated"
             }
@@ -16775,6 +16793,7 @@
           "src/components/viewers/csv-viewer/csv-viewer-search-load-ownership.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-yield.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer.test.ts",
+          "src/components/viewers/csv-viewer/viewer-sticky-header-offset.test.ts",
           "src/components/viewers/csv-viewer/viewer-theme.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -17924,6 +17943,12 @@
             {
               "file": "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
               "test": "is accessible with a preset row",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
+              "test": "names custom-content day cells from their visible content, then the full date",
               "target": "el",
               "state": "populated"
             },
@@ -66233,6 +66258,7 @@
           "src/components/layout/virtual-list/virtual-list-source-auto-demand-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-refresh-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-sticky-lifecycle.test.ts",
+          "src/components/layout/virtual-list/virtual-list-sticky-offset.test.ts",
           "src/components/layout/virtual-list/virtual-list-window-resize.test.ts",
           "src/components/layout/virtual-list/virtual-list-window-scroll.test.ts",
           "src/components/layout/virtual-list/virtual-list.test.ts"

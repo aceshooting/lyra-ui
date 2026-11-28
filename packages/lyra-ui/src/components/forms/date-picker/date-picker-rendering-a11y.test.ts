@@ -6,6 +6,8 @@ import type { LyraDatePicker } from "../../lr-date-picker.js";
 import { styles } from "./date-picker.styles.js";
 import { weekdayLabels, monthTitle, resolveFirstDayOfWeek } from "./calendar-core.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { accessibleName } from "../../../../test/accessible-name.js";
+import { expectLabelInName } from "../../../../test/reviewed-labels.js";
 
 const requiredItem = <T>(items: ArrayLike<T>, index: number, description: string): T => {
   const item = items[index];
@@ -1192,6 +1194,36 @@ describe("reviewed date-picker parity surface", () => {
     expect(viewed.cancelable).to.be.false;
     expect(viewed.detail.view).to.equal("months");
     expect(viewed.detail.date).to.be.instanceOf(Date);
+  });
+
+  // Regression: custom day content (dayContent or a day slot) replaced the visible day number while
+  // the cell kept an aria-label holding only the full date, so the visible text was not in the
+  // accessible name (axe label-content-name-mismatch, WCAG 2.5.3).
+  it("names custom-content day cells from their visible content, then the full date", async () => {
+    const el = (await fixture(
+      html`<lr-date-picker value="2026-07-15" locale="en-US"
+        ><span slot="day-2026-07-20">Holiday</span></lr-date-picker
+      >`
+    )) as LyraDatePicker;
+    el.dayContent = (date) => (date.getDate() === 15 ? "Payday" : undefined);
+    await el.updateComplete;
+    await waitUntil(() => !el.shadowRoot!.querySelector('[data-date="2026-07-20"]')!.hasAttribute("aria-label"));
+    const full = (day: number): string =>
+      new Intl.DateTimeFormat("en-US", { dateStyle: "full" }).format(new Date(2026, 6, day));
+    const cell = (iso: string): HTMLElement =>
+      el.shadowRoot!.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
+    await expect(el).to.be.accessible({ ignoredRules: ["label-content-name-mismatch"] });
+    await expectLabelInName(el, []);
+    expect(cell("2026-07-15").hasAttribute("aria-label")).to.be.false;
+    expect(accessibleName(cell("2026-07-15"))).to.equal(`Payday ${full(15)}`);
+    expect(accessibleName(cell("2026-07-20"))).to.equal(`Holiday ${full(20)}`);
+    // A built-in day number is contained in the full date, which keeps naming the cell.
+    expect(cell("2026-07-16").getAttribute("aria-label")).to.equal(full(16));
+    expect(cell("2026-07-16").querySelector(".sr-only") === null).to.be.true;
+    // Removing the slotted content restores the full-date label.
+    el.querySelector('[slot="day-2026-07-20"]')!.remove();
+    await waitUntil(() => cell("2026-07-20").getAttribute("aria-label") === full(20));
+    expect(cell("2026-07-20").querySelector(".sr-only") === null).to.be.true;
   });
 
   it("emits exactly one native InputEvent/Event pair in order from the host", async () => {

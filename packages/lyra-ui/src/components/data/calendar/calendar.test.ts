@@ -1,4 +1,5 @@
-import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
+import { expectLabelInName } from '../../../../test/reviewed-labels.js';
+import { accessibleName } from '../../../../test/accessible-name.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-calendar.js';
@@ -448,10 +449,7 @@ it('inherits independent selected, outside-month, and today paint hooks from a t
 it('is accessible', async () => {
   const el = await fixture(html`<lr-calendar aria-label="Schedule"></lr-calendar>`);
   await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
-  await expectLabelInName(el, reviewComponentLabels(
-    el, 'lr-calendar', '[part="day"]', '[part="date"]',
-    'The day number labels the date cell; contained events are independently named controls.',
-  ));
+  await expectLabelInName(el, []);
 });
 
 // Regression: the today cell never got aria-current="date", so a screen reader user tabbing/
@@ -485,10 +483,7 @@ it('is accessible with a populated month view (selection + multiple events per d
   ];
   await el.updateComplete;
   await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
-  await expectLabelInName(el, reviewComponentLabels(
-    el, 'lr-calendar', '[part="day"]', '[part="date"]',
-    'The day number labels the date cell; contained events are independently named controls.',
-  ));
+  await expectLabelInName(el, []);
 });
 
 it('is accessible with a populated agenda view', async () => {
@@ -502,10 +497,36 @@ it('is accessible with a populated agenda view', async () => {
   ];
   await el.updateComplete;
   await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
-  await expectLabelInName(el, reviewComponentLabels(
-    el, 'lr-calendar', '[part="day"]', '[part="date"]',
-    'The day number labels the date cell; contained events are independently named controls.',
-  ));
+  await expectLabelInName(el, []);
+});
+
+// Regression: each day cell carried an aria-label holding only the full date, which overrode the
+// visible day number, event titles and overflow notice it contains (axe label-content-name-mismatch,
+// WCAG 2.5.3). The cell is now named from its content, the visible day number first.
+it('names populated day cells from their visible content (label in name)', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar aria-label="Schedule" view-date="2026-10-01" locale="en-US"></lr-calendar>`);
+  el.events = [
+    { date: '2026-10-01', title: 'Standup' },
+    { date: '2026-10-01', title: 'Review' },
+    ...Array.from({ length: 6 }, (_, i) => ({ date: '2026-10-20', title: `Slot ${i + 1}` })),
+  ];
+  await el.updateComplete;
+  await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+  await expectLabelInName(el, []);
+  const full = (day: number): string => new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date(2026, 9, day));
+  const cell = (date: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[data-date="${date}"]`)!;
+  expect(accessibleName(cell('2026-10-01'))).to.equal(`1 ${full(1)} Standup Review`);
+  // Unregistered English fallback for the overflow notice that now joins the name.
+  expect(accessibleName(cell('2026-10-20'))).to.equal(`20 ${full(20)} Slot 1 Slot 2 Slot 3 Slot 4 +2 more`);
+  expect(accessibleName(cell('2026-10-02'))).to.equal(`2 ${full(2)}`);
+  el.strings = { calendarEventsOverflow: 'and {n} others' };
+  await el.updateComplete;
+  expect(accessibleName(cell('2026-10-20'))).to.equal(`20 ${full(20)} Slot 1 Slot 2 Slot 3 Slot 4 and 2 others`);
+  // The grid keyboard model is unchanged: the cell itself stays the roving tab stop.
+  await focusByKeyboard(cell('2026-10-01'));
+  await sendKeys({ press: 'ArrowRight' });
+  await el.updateComplete;
+  expect((el.shadowRoot!.activeElement as HTMLElement).dataset['date']).to.equal('2026-10-02');
 });
 
 it('exposes month-grid day cells as gridcells with per-day selection state and a full-date accessible name', async () => {
@@ -517,8 +538,10 @@ it('exposes month-grid day cells as gridcells with per-day selection state and a
   const selectedDay = el.shadowRoot!.querySelector('[data-date="2026-07-15"]') as HTMLElement;
   expect(selectedDay.getAttribute('role')).to.equal('gridcell');
   expect(selectedDay.getAttribute('aria-selected')).to.equal('true');
-  expect(selectedDay.getAttribute('aria-label')).to.equal(
-    new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date(2026, 6, 15)),
+  expect(selectedDay.hasAttribute('aria-label')).to.equal(false);
+  await expect(el).to.be.accessible();
+  expect(accessibleName(selectedDay)).to.equal(
+    `15 ${new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date(2026, 6, 15))}`,
   );
   const unselectedDay = el.shadowRoot!.querySelector('[data-date="2026-07-16"]') as HTMLElement;
   expect(unselectedDay.getAttribute('aria-selected')).to.equal('false');
@@ -1169,7 +1192,7 @@ it('keeps localized month, accessible dates, agenda dates and selected ISO value
   const medium = new Intl.DateTimeFormat(locale, { calendar: 'gregory', dateStyle: 'medium' });
   expect(root.querySelector('[part="title"]')?.textContent).to.equal(month.format(date));
   expect(last.querySelector('[part="date"]')?.textContent).to.equal('31');
-  expect(last.getAttribute('aria-label')).to.equal(full.format(date));
+  expect(last.querySelector('.sr-only')?.textContent).to.equal(full.format(date));
   const selected = oneEvent(el, 'lr-date-select');
   last.querySelector<HTMLElement>('[part="date"]')!.click();
   expect((await selected).detail.date).to.equal('2026-03-31');

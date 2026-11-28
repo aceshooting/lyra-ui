@@ -14,7 +14,7 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -391,7 +391,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, scrollOverflowFadeStyles, styles];
+  static override styles = [LyraElement.styles, srOnly, scrollOverflowFadeStyles, styles];
 
   /** The sequence is bounded/detached/frozen while applying a preset still reports its exact
    * caller-owned source identity through `appliedPreset`. */
@@ -469,7 +469,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
-  /** Optional JavaScript renderer for individual calendar-day content. */
+  /** Optional JavaScript renderer for individual calendar-day content. A day showing custom
+   *  content is named from that content followed by a visually hidden full date. */
   @property({ attribute: false }) dayContent?: LyraDatePickerDayContent;
 
   private _presets: readonly LyraDateRangePreset[] = Object.freeze([]);
@@ -1322,6 +1323,22 @@ const active = shadowFocusTarget(this);
     this.setView(nextView);
   }
 
+  /** ISO dates whose `day-YYYY-MM-DD` slot has assigned content. Tracked from `slotchange`, not
+   *  read from the light DOM during render, so the server and the hydrating render agree. */
+  private slottedDays = new Set<string>();
+
+  /** A day slot gaining or losing content switches that cell between its full-date label and
+   *  content naming (see `renderDay()`). */
+  private onDaySlotChange = (event: Event): void => {
+    const slot = event.target as HTMLSlotElement;
+    const iso = slot.name.slice('day-'.length);
+    const filled = slot.assignedNodes().length > 0;
+    if (filled === this.slottedDays.has(iso)) return;
+    if (filled) this.slottedDays.add(iso);
+    else this.slottedDays.delete(iso);
+    this.requestUpdate();
+  };
+
   private onDayFocus(date: Date): void {
     this.setFocusedDate(date);
     this.emit('lr-focus-day', { date: new Date(date.getTime()) });
@@ -1563,12 +1580,22 @@ const active = shadowFocusTarget(this);
     let content: unknown = getNumberFormat(this.effectiveLocale).format(
       date.getDate()
     );
+    let customContent = false;
     try {
-      content = this.dayContent?.(new Date(date.getTime())) ?? content;
+      const rendered = this.dayContent?.(new Date(date.getTime()));
+      if (rendered != null) {
+        content = rendered;
+        customContent = rendered !== '';
+      }
     } catch {
       // Keep the localized built-in digit projection when caller content fails.
     }
     const iso = formatISO(date);
+    // The full date contains the built-in day number, so it can name the cell. Caller content
+    // (dayContent or a day slot) is visible text the full date does not contain, so the cell is
+    // then named from that content followed by a visually hidden full date (WCAG 2.5.3).
+    customContent ||= this.slottedDays.has(iso);
+    const fullDate = dayLabelFmt.format(date);
 
     return html`<button
       part=${parts.join(' ')}
@@ -1576,7 +1603,7 @@ const active = shadowFocusTarget(this);
       data-date=${iso}
       aria-current=${isToday && !outsideDuplicate ? 'date' : nothing}
       aria-selected=${selected ? 'true' : 'false'}
-      aria-label=${dayLabelFmt.format(date)}
+      aria-label=${customContent ? nothing : fullDate}
       tabindex=${focused ? '0' : '-1'}
       ?disabled=${disabled}
       @click=${() => this.selectDate(date)}
@@ -1588,7 +1615,11 @@ const active = shadowFocusTarget(this);
         if (this.rangePreview) this.rangePreview = null;
       }}
     >
-      <span part="day-label"><slot name=${`day-${iso}`}>${content}</slot></span>
+      <span part="day-label"
+        ><slot name=${`day-${iso}`} @slotchange=${this.onDaySlotChange}
+          >${content}</slot
+        ></span
+      >${customContent ? html` <span class="sr-only">${fullDate}</span>` : nothing}
     </button>`;
   }
 

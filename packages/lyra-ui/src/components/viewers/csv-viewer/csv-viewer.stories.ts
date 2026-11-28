@@ -52,3 +52,16 @@ export const PageScrolling: Story = {
     .rows=${[['Name', 'Role'], ...Array.from({ length: 80 }, (_, index) => [`Scientist ${index + 1}`, 'Researcher'])]}
   ></lr-csv-viewer>`,
 };
+
+/** An app shell with its own sticky top bar: `--lr-csv-viewer-sticky-header-offset` (the bar's
+ *  height) pins the page-mode header row below the bar instead of under it. */
+export const PageScrollingBelowAppBar: Story = {
+  render: () => html`
+    <div>
+      <header style="position: sticky; top: 0; z-index: 2; box-sizing: border-box; block-size: 53px; display: flex; align-items: center; padding-inline: 1rem; background: var(--lr-color-surface-raised); border-block-end: 1px solid var(--lr-color-border-subtle)">App bar</header>
+      <lr-csv-viewer scroll-mode="page" style="--lr-csv-viewer-sticky-header-offset: 53px"
+        .rows=${[['Name', 'Role'], ...Array.from({ length: 80 }, (_, index) => [`Scientist ${index + 1}`, 'Researcher'])]}
+      ></lr-csv-viewer>
+    </div>
+  `,
+};

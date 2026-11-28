@@ -6,7 +6,7 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  ${delimitedGridStyles(css`--lr-csv-viewer-max-height`)}
+  ${delimitedGridStyles(css`--lr-csv-viewer-max-height`, css`--lr-csv-viewer-sticky-header-offset`)}
   [part='base'] {
     background: var(--lr-csv-viewer-bg, transparent);
     border: var(--lr-csv-viewer-border, none);

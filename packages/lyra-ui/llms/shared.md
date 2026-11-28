@@ -2648,7 +2648,7 @@ the first connected Lyra element would otherwise adopt, available before any com
 | Group                       | Exact classes                                                                                                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Display and composition     | `lr-block`, `lr-inline-block`, `lr-flex`, `lr-inline-flex`, `lr-grid`, `lr-flow-root`, `lr-stack`, `lr-cluster`, `lr-grid-auto`                                   |
-| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`                                                                                         |
+| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`; width-tiered `lr-span-m-1` – `lr-span-m-12`, `lr-span-l-1` – `lr-span-l-12`, `lr-span-xl-1` – `lr-span-xl-12` |
 | Flex direction and wrapping | `lr-row`, `lr-column`, `lr-wrap`, `lr-wrap-reverse`, `lr-nowrap`, `lr-grow`, `lr-grow-0`, `lr-shrink`, `lr-shrink-0`                                                                 |
 | Item alignment              | `lr-items-start`, `lr-items-center`, `lr-items-end`, `lr-items-stretch`, `lr-items-baseline`, `lr-self-baseline`, `lr-self-start`, `lr-self-center`, `lr-self-end`, `lr-self-stretch` |
 | Distribution                | `lr-justify-start`, `lr-justify-center`, `lr-justify-end`, `lr-justify-between`, `lr-justify-around`, `lr-justify-evenly`                                                              |
@@ -2673,15 +2673,24 @@ the first connected Lyra element would otherwise adopt, available before any com
 and `lr-row-span-n` spans n rows. The grid is its own inline-size container and responds to its
 allocated width, not the viewport: below 56rem spans count on a 6-column grid (`lr-span-3` takes half
 the row, `lr-span-6` and wider the full row, an unspanned child one sixth), and below 32rem every
-child takes the full row and a single row track. Container query conditions cannot read custom
-properties, so these two widths are fixed. Source order is reading order at every width.
+child takes the full row and a single row track. Source order is reading order at every width.
+
+Width-tiered spans re-span a child on wider grids, keyed to the same grid container:
+`lr-span-m-n` applies once the grid is at least 56rem wide, `lr-span-l-n` at 80rem and
+`lr-span-xl-n` at 120rem, each spanning n of the 12 tracks. A tier overrides the base `lr-span-n`
+and every smaller tier; a tier without its own class keeps the next smaller one that is set, so
+`lr-span-12 lr-span-l-8 lr-span-xl-6` is the full row up to 80rem, 8 tracks from 80rem and 6 from
+120rem. Tiers never apply below 56rem: the 6-column and single-column collapse still reads only the
+base `lr-span-n`. A child with tier classes and no base span starts as an unspanned child. Container
+query conditions cannot read custom properties, so the 32rem, 56rem, 80rem and 120rem widths are
+fixed.
 
 ```html
 <section class="lr-grid-12">
   <lr-card class="lr-span-8 lr-row-span-2">Revenue</lr-card>
   <lr-card class="lr-span-4">Orders</lr-card>
   <lr-card class="lr-span-4">Refunds</lr-card>
-  <lr-card class="lr-span-12">Recent activity</lr-card>
+  <lr-card class="lr-span-12 lr-span-l-8 lr-span-xl-6">Recent activity</lr-card>
 </section>
 ```
 

@@ -163,6 +163,10 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
  * @cssprop [--lr-spreadsheet-viewer-max-height=none] - Maximum block size of `[part="body"]`
  *   before it scrolls internally. The `maxHeight` property sets this token inline on
  *   `[part="base"]`.
+ * @cssprop [--lr-spreadsheet-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
+ *   top (block-start) edge of the page scrollport under `scroll-mode="page"`, such as the height of
+ *   an app shell's own sticky top bar. Ignored in `self` mode, where the header pins at the top of
+ *   the viewer's own scrolling body, which nothing outside can cover.
  * @csspart search-status - Notice when a data source has no global search capability.
  * @cssprop [--lr-spreadsheet-viewer-cell-action-hover-bg=var(--lr-color-brand-quiet)] - Hover background of a highlighted cell's `[part="cell-highlight-action"]`.
  * @cssprop --lr-spreadsheet-viewer-cell-action-active-bg - Pressed background of that action. Defaults to the hover background mixed by the press step.

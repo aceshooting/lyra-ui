@@ -315,6 +315,39 @@ export const ResponsiveScroll: Story = {
   `,
 };
 
+const shellRows: DemoRow[] = Array.from({ length: 40 }, (_, i) => ({ id: `r${i}`, name: `Account ${i + 1}`, score: (i * 37) % 100 }));
+const shellColumns: TableColumn<DemoRow>[] = [
+  { key: 'name', label: 'Account', cell: (r) => r.name, footer: (all) => `${all.length} accounts` },
+  { key: 'score', label: 'Score', align: 'end', cell: (r) => r.score },
+];
+
+export const StickyHeaderBelowAppBar: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'An app shell with its own sticky top bar. The bordered box stands in for the page scrollport. With `scroll-mode="page"` the header row pins to that scrollport, and `--lr-table-sticky-header-offset` (the bar\'s height) keeps it clear of the bar instead of sliding under it. `--lr-table-sticky-footer-offset` does the same at the bottom edge for the footer row. A table that scrolls itself ignores both offsets.',
+      },
+    },
+  },
+  render: () => html`
+    <div style="block-size: 24rem; overflow: auto; border: 1px solid var(--lr-color-border-subtle)">
+      <header style="position: sticky; top: 0; z-index: 2; box-sizing: border-box; block-size: 53px; display: flex; align-items: center; padding-inline: 1rem; background: var(--lr-color-surface-raised); border-block-end: 1px solid var(--lr-color-border-subtle)">
+        App bar
+      </header>
+      <div style="padding: 1rem">
+        <lr-table
+          scroll-mode="page"
+          aria-label="Accounts"
+          style="--lr-table-sticky-header-offset: 53px"
+          .columns=${shellColumns}
+          .rows=${shellRows}
+        ></lr-table>
+      </div>
+    </div>
+  `,
+};
+
 export const SelectedRowColor: Story = {
   parameters: {
     docs: {

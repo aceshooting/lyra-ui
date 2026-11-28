@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 61 parts, 64 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 61 parts, 66 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -747,6 +747,13 @@ example `text-bottom` or `-0.125em`. Changing the icon's `display` (to `inline-f
 change its alignment; this token does.
 `--lr-table-sticky-offset` (default `0`) is measured and written inline per column by the component
 so multiple `sticky` columns stack instead of overlapping; it is a read-out, not a knob you set.
+`--lr-table-sticky-header-offset` (default `0`) is the knob for the header row: the distance it pins
+below the top edge of the page or outer scroller, such as an app shell's own sticky top bar
+(`lr-table { --lr-table-sticky-header-offset: 53px; }` keeps the header clear of a 53px bar).
+`--lr-table-sticky-footer-offset` (default `0`) is the same inset at the bottom edge for the sticky
+`columns[].footer` row. Both apply under `scroll-mode="page"`, and under `"auto"` while the table
+keeps page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins at its
+own scrollport's edge, which nothing outside can cover, so both are ignored there.
 `--lr-table-heat-t` is likewise component-written (each `[data-heat]` cell's position on the ramp).
 `[part="base"]`, the table's own scroll container, also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks (defaults `auto`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one

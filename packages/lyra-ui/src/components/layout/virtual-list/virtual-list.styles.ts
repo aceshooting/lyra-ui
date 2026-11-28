@@ -171,6 +171,12 @@ export const styles = css`
        mouse-only action while its semantic/keyboard owner is virtualized. */
     pointer-events: none;
   }
+  /* Under an external scrollElement the band pins below an application's own sticky top bar. The
+     class resolves the same property for the group shown, the push-out and scroll targets, so the
+     two stay in step; a list scrolling its own viewport never offsets the band. */
+  [part="base"][data-external-scroll] [part="sticky-group"] {
+    inset-block-start: max(0px, var(--lr-virtual-list-sticky-header-offset, 0px));
+  }
   /* Nothing to pin above the first group. The band stays in the DOM so its height stays measurable
      (the scroll inset is sized from it) -- visibility, not display, since a display: none box has
      no height to measure. */

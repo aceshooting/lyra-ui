@@ -149,6 +149,10 @@ class LyraDatasetViewerBase extends LyraElement<LyraDatasetViewerEventMap> {}
  *   scrolls internally. The `maxHeight` property sets this token inline on `[part="base"]`.
  *   `scrollMode='page'` deliberately ignores the cap and hands both axes to page flow so the
  *   sticky header can use the page scrollport.
+ * @cssprop [--lr-dataset-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
+ *   top (block-start) edge of the page scrollport under `scroll-mode="page"`, such as the height of
+ *   an app shell's own sticky top bar. Ignored in `self` mode, where the header pins at the top of
+ *   the viewer's own scrolling body, which nothing outside can cover.
  * @cssprop [--lr-dataset-viewer-highlight-color=var(--lr-color-brand)] - Outline color of a
  *   highlighted cell. The active highlight changes a private warning-color default; an inherited
  *   or direct public value remains authoritative.

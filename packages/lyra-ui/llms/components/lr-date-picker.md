@@ -209,6 +209,10 @@ native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries 
 
 **Slots:** `header`, `previous-icon`, `next-icon`, and `footer`. A dynamic
 `day-YYYY-MM-DD` slot is also accepted as a Lyra extension and takes precedence over `dayContent`.
+A day showing its built-in number is named by its full localized date. A day showing `dayContent`
+output or slotted content is named from that visible content followed by a visually hidden full
+date (for example "Payday Wednesday, July 15, 2026"), so the visible text stays in the
+accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 

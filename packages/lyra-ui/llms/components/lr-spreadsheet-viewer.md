@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `xlsx` — see `llms/peers.md`
-- **Themeable via** 14 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-spreadsheet-viewer-max-height`; `body`: `--lr-spreadsheet-viewer-max-height`; `cell-highlight-action`: `--lr-spreadsheet-viewer-cell-action-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -169,6 +169,9 @@ through. An inherited or direct public value remains authoritative across that b
 `--lr-spreadsheet-viewer-max-height` (default `none`) — maximum block size of `[part="body"]`
 before it scrolls internally; also settable via the `maxHeight` property, which writes this token
 inline on `[part="base"]`.
+`--lr-spreadsheet-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 
 **Optional peer dependency:** install `xlsx` with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. The official CDN matches the
 `.xlsx` and `.xls` MIME types and filename extensions.

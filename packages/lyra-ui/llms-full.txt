@@ -2703,7 +2703,7 @@ the first connected Lyra element would otherwise adopt, available before any com
 | Group                       | Exact classes                                                                                                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Display and composition     | `lr-block`, `lr-inline-block`, `lr-flex`, `lr-inline-flex`, `lr-grid`, `lr-flow-root`, `lr-stack`, `lr-cluster`, `lr-grid-auto`                                   |
-| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`                                                                                         |
+| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`; width-tiered `lr-span-m-1` – `lr-span-m-12`, `lr-span-l-1` – `lr-span-l-12`, `lr-span-xl-1` – `lr-span-xl-12` |
 | Flex direction and wrapping | `lr-row`, `lr-column`, `lr-wrap`, `lr-wrap-reverse`, `lr-nowrap`, `lr-grow`, `lr-grow-0`, `lr-shrink`, `lr-shrink-0`                                                                 |
 | Item alignment              | `lr-items-start`, `lr-items-center`, `lr-items-end`, `lr-items-stretch`, `lr-items-baseline`, `lr-self-baseline`, `lr-self-start`, `lr-self-center`, `lr-self-end`, `lr-self-stretch` |
 | Distribution                | `lr-justify-start`, `lr-justify-center`, `lr-justify-end`, `lr-justify-between`, `lr-justify-around`, `lr-justify-evenly`                                                              |
@@ -2728,15 +2728,24 @@ the first connected Lyra element would otherwise adopt, available before any com
 and `lr-row-span-n` spans n rows. The grid is its own inline-size container and responds to its
 allocated width, not the viewport: below 56rem spans count on a 6-column grid (`lr-span-3` takes half
 the row, `lr-span-6` and wider the full row, an unspanned child one sixth), and below 32rem every
-child takes the full row and a single row track. Container query conditions cannot read custom
-properties, so these two widths are fixed. Source order is reading order at every width.
+child takes the full row and a single row track. Source order is reading order at every width.
+
+Width-tiered spans re-span a child on wider grids, keyed to the same grid container:
+`lr-span-m-n` applies once the grid is at least 56rem wide, `lr-span-l-n` at 80rem and
+`lr-span-xl-n` at 120rem, each spanning n of the 12 tracks. A tier overrides the base `lr-span-n`
+and every smaller tier; a tier without its own class keeps the next smaller one that is set, so
+`lr-span-12 lr-span-l-8 lr-span-xl-6` is the full row up to 80rem, 8 tracks from 80rem and 6 from
+120rem. Tiers never apply below 56rem: the 6-column and single-column collapse still reads only the
+base `lr-span-n`. A child with tier classes and no base span starts as an unspanned child. Container
+query conditions cannot read custom properties, so the 32rem, 56rem, 80rem and 120rem widths are
+fixed.
 
 ```html
 <section class="lr-grid-12">
   <lr-card class="lr-span-8 lr-row-span-2">Revenue</lr-card>
   <lr-card class="lr-span-4">Orders</lr-card>
   <lr-card class="lr-span-4">Refunds</lr-card>
-  <lr-card class="lr-span-12">Recent activity</lr-card>
+  <lr-card class="lr-span-12 lr-span-l-8 lr-span-xl-6">Recent activity</lr-card>
 </section>
 ```
 
@@ -10233,6 +10242,10 @@ native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries 
 
 **Slots:** `header`, `previous-icon`, `next-icon`, and `footer`. A dynamic
 `day-YYYY-MM-DD` slot is also accepted as a Lyra extension and takes precedence over `dayContent`.
+A day showing its built-in number is named by its full localized date. A day showing `dayContent`
+output or slotted content is named from that visible content followed by a visually hidden full
+date (for example "Payday Wednesday, July 15, 2026"), so the visible text stays in the
+accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
@@ -19160,6 +19173,13 @@ example `text-bottom` or `-0.125em`. Changing the icon's `display` (to `inline-f
 change its alignment; this token does.
 `--lr-table-sticky-offset` (default `0`) is measured and written inline per column by the component
 so multiple `sticky` columns stack instead of overlapping; it is a read-out, not a knob you set.
+`--lr-table-sticky-header-offset` (default `0`) is the knob for the header row: the distance it pins
+below the top edge of the page or outer scroller, such as an app shell's own sticky top bar
+(`lr-table { --lr-table-sticky-header-offset: 53px; }` keeps the header clear of a 53px bar).
+`--lr-table-sticky-footer-offset` (default `0`) is the same inset at the bottom edge for the sticky
+`columns[].footer` row. Both apply under `scroll-mode="page"`, and under `"auto"` while the table
+keeps page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins at its
+own scrollport's edge, which nothing outside can cover, so both are ignored there.
 `--lr-table-heat-t` is likewise component-written (each `[data-heat]` cell's position on the ramp).
 `[part="base"]`, the table's own scroll container, also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks (defaults `auto`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one
@@ -22746,8 +22766,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
   day). The result renders in a `day-content` part under each month-view day number; `null`,
-  `undefined`, `''` or a throwing renderer renders nothing for that day. The cell keeps its
-  full-date accessible name and references the content through `aria-describedby`. Clicking the
+  `undefined`, `''` or a throwing renderer renders nothing for that day. The content joins the
+  cell's accessible name after the day number and full date. Clicking the
   content selects the day unless the click lands on an interactive descendant or calls
   `preventDefault()`; keep the content non-interactive, since arrow keys move between cells. Agenda
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
@@ -22820,6 +22840,10 @@ independent from shared tokens that also drive unrelated component states.
 
 Month-view `[part='event']` markers are real keyboard-focusable buttons inside a non-interactive
 `role="gridcell"` day container; Enter/Space activates the same `lr-event-select` path as a pointer.
+Each day cell is named from its content rather than an `aria-label`: the visible day number, a
+visually hidden full date, then any `dayContent`, event titles and "+N more" notice (for example
+"1 Thursday, October 1, 2026 Standup Review"), so the visible text stays in the accessible name
+(WCAG 2.5.3) and speech-input users can target a day by what it shows.
 Their target stays at least 24×24 CSS px even in the narrow month layout. Agenda view likewise
 renders each event as a `<button part="agenda-event">`.
 
@@ -27356,6 +27380,24 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
   current target and leave nothing behind on the previous one. A value that is neither an `Element`
   nor a `Window` is ignored and the list keeps scrolling its own viewport, so wiring this from a ref
   that is still empty on a first render is safe.
+  With `renderStickyGroup`, set `--lr-virtual-list-sticky-header-offset` to an application's own
+  sticky top bar height so the pinned band sticks that far below the scroller's top edge instead of
+  sliding under the bar. The component resolves the property live (`px`, `rem`, `em` and CSS math of
+  those; percentages are unsupported) and uses the offset line to choose the group shown, to push
+  the band out, and to land `scrollToIndex()`/`active-item-id` targets just below the bar and the
+  band. It is re-read on scroller resize, ancestor `style`/`class` changes, and when `scrollElement`
+  or `renderStickyGroup` changes. A list scrolling its own viewport ignores it.
+
+  ```html
+  <div class="app-scroller" style="overflow: auto; block-size: 100dvh">
+    <header class="app-bar" style="position: sticky; top: 0; block-size: 53px">…</header>
+    <lr-virtual-list id="list" style="--lr-virtual-list-sticky-header-offset: 53px"></lr-virtual-list>
+  </div>
+  <script type="module">
+    const list = document.querySelector('#list');
+    list.scrollElement = document.querySelector('.app-scroller');
+  </script>
+  ```
 
 **Exported types:** `LyraVirtualListRowHeight = number | 'auto'`;
 `LyraVirtualListSource<T> = readonly T[] | LyraVirtualListIndexedSource<T>` and
@@ -27453,7 +27495,9 @@ If a surrounding panel owns scrolling, assign that element to `scrollElement` an
 on the panel.
 
 **Themeable custom properties:** `--lr-virtual-list-sticky-group-bg` (default
-`var(--lr-color-surface)`, the pinned `sticky-group` overlay's background), `--lr-virtual-list-height` (default `24rem` — the host's bounded
+`var(--lr-color-surface)`, the pinned `sticky-group` overlay's background), `--lr-virtual-list-sticky-header-offset` (default `0`; how far below an external `scrollElement`'s
+top edge the `sticky-group` band pins, accounted for in the group shown and in scroll targets;
+ignored while the list scrolls its own viewport), `--lr-virtual-list-height` (default `24rem` — the host's bounded
 scroll extent; component-specific since a virtualized list is meaningless without a sized viewport,
 and ignored while `scrollElement` names an external scroller, whose own height is the visible band),
 `--lr-virtual-list-active-row-bg` (background of the `active-item-id` row; default a subtle currentColor tint),
@@ -50312,6 +50356,9 @@ stylesheet.
 **Themeable custom properties:** `--lr-dataset-viewer-max-height` (default `none`) — maximum block
 size of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
 Page scroll mode deliberately ignores this cap.
+`--lr-dataset-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 `--lr-dataset-viewer-highlight-color` (default `var(--lr-color-brand)`) — the outline color of a
 `cell-highlight` cell. The cell matching `activeHighlightId` receives a private warning-color
 default because a `[data-active]` selector can't be chained onto the `::part(cell-highlight)` the
@@ -50762,6 +50809,9 @@ through. An inherited or direct public value remains authoritative across that b
 `--lr-spreadsheet-viewer-max-height` (default `none`) — maximum block size of `[part="body"]`
 before it scrolls internally; also settable via the `maxHeight` property, which writes this token
 inline on `[part="base"]`.
+`--lr-spreadsheet-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
 
 **Optional peer dependency:** install `xlsx` with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. The official CDN matches the
 `.xlsx` and `.xls` MIME types and filename extensions.
@@ -50934,7 +50984,10 @@ the viewer and its composed ancestors are exposed to the accessibility tree). `d
 **Themeable custom properties:** `--lr-csv-viewer-max-height` (default `none`) — maximum block size
 allocated to `[part="body"]`; the nested virtual-list scrolls data rows in the remainder below the
 header. It is also settable via the `maxHeight` property, which writes this token inline on
-`[part="base"]`. `--lr-csv-viewer-highlight-color` (default
+`[part="base"]`. `--lr-csv-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
+`--lr-csv-viewer-highlight-color` (default
 `var(--lr-color-brand)`) — the outline color of a `cell-highlight` cell. The cell matching
 `activeHighlightId` receives a private warning-color default because a `[data-active]` selector
 can't be chained onto the `::part(cell-highlight)` the cell reaches this component's stylesheet

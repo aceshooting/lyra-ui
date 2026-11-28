@@ -1436,6 +1436,13 @@ example `text-bottom` or `-0.125em`. Changing the icon's `display` (to `inline-f
 change its alignment; this token does.
 `--lr-table-sticky-offset` (default `0`) is measured and written inline per column by the component
 so multiple `sticky` columns stack instead of overlapping; it is a read-out, not a knob you set.
+`--lr-table-sticky-header-offset` (default `0`) is the knob for the header row: the distance it pins
+below the top edge of the page or outer scroller, such as an app shell's own sticky top bar
+(`lr-table { --lr-table-sticky-header-offset: 53px; }` keeps the header clear of a 53px bar).
+`--lr-table-sticky-footer-offset` (default `0`) is the same inset at the bottom edge for the sticky
+`columns[].footer` row. Both apply under `scroll-mode="page"`, and under `"auto"` while the table
+keeps page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins at its
+own scrollport's edge, which nothing outside can cover, so both are ignored there.
 `--lr-table-heat-t` is likewise component-written (each `[data-heat]` cell's position on the ramp).
 `[part="base"]`, the table's own scroll container, also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks (defaults `auto`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one
@@ -5022,8 +5029,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
   day). The result renders in a `day-content` part under each month-view day number; `null`,
-  `undefined`, `''` or a throwing renderer renders nothing for that day. The cell keeps its
-  full-date accessible name and references the content through `aria-describedby`. Clicking the
+  `undefined`, `''` or a throwing renderer renders nothing for that day. The content joins the
+  cell's accessible name after the day number and full date. Clicking the
   content selects the day unless the click lands on an interactive descendant or calls
   `preventDefault()`; keep the content non-interactive, since arrow keys move between cells. Agenda
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
@@ -5096,6 +5103,10 @@ independent from shared tokens that also drive unrelated component states.
 
 Month-view `[part='event']` markers are real keyboard-focusable buttons inside a non-interactive
 `role="gridcell"` day container; Enter/Space activates the same `lr-event-select` path as a pointer.
+Each day cell is named from its content rather than an `aria-label`: the visible day number, a
+visually hidden full date, then any `dayContent`, event titles and "+N more" notice (for example
+"1 Thursday, October 1, 2026 Standup Review"), so the visible text stays in the accessible name
+(WCAG 2.5.3) and speech-input users can target a day by what it shows.
 Their target stays at least 24×24 CSS px even in the narrow month layout. Agenda view likewise
 renders each event as a `<button part="agenda-event">`.
 

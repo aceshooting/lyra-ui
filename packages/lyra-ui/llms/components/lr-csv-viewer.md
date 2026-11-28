@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `papaparse` — see `llms/peers.md`
-- **Themeable via** 13 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-csv-viewer-max-height`; `body`: `--lr-csv-viewer-max-height`; `cell-highlight-action`: `--lr-csv-viewer-cell-action-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -158,7 +158,10 @@ the viewer and its composed ancestors are exposed to the accessibility tree). `d
 **Themeable custom properties:** `--lr-csv-viewer-max-height` (default `none`) — maximum block size
 allocated to `[part="body"]`; the nested virtual-list scrolls data rows in the remainder below the
 header. It is also settable via the `maxHeight` property, which writes this token inline on
-`[part="base"]`. `--lr-csv-viewer-highlight-color` (default
+`[part="base"]`. `--lr-csv-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
+top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
+top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.
+`--lr-csv-viewer-highlight-color` (default
 `var(--lr-color-brand)`) — the outline color of a `cell-highlight` cell. The cell matching
 `activeHighlightId` receives a private warning-color default because a `[data-active]` selector
 can't be chained onto the `::part(cell-highlight)` the cell reaches this component's stylesheet

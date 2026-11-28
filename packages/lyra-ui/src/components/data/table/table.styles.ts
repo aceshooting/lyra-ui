@@ -59,6 +59,17 @@ export const styles = css`
   :host([scroll-mode='auto']) [part='base']:not([data-scroll-overflow]) {
     overflow: clip;
   }
+  /* Whenever the page (or an outer scroller) is the sticky header's scrollport, an app shell's own
+     sticky bar covers its top edge, so the header and footer rows pin clear of it. A table that
+     scrolls itself keeps pinning at its own scrollport's edge, which nothing outside can cover. */
+  :host([scroll-mode='page']) [part='header-cell'],
+  :host([scroll-mode='auto']) [part='base']:not([data-scroll-overflow]) [part='header-cell'] {
+    inset-block-start: var(--lr-table-sticky-header-offset, 0);
+  }
+  :host([scroll-mode='page']) [part='foot'],
+  :host([scroll-mode='auto']) [part='base']:not([data-scroll-overflow]) [part='foot'] {
+    inset-block-end: var(--lr-table-sticky-footer-offset, 0);
+  }
   /* The caption is the table's visible title; every value falls back to what the UA paints today
      (centred, inherited type and colour, no padding). */
   [part='caption'] {

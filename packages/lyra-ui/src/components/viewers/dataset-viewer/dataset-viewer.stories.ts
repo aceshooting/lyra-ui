@@ -84,3 +84,15 @@ export const MillionRecords: Story = {
   parameters: { docs: { description: { story: 'The host supplies one million logical body records without constructing a row array. Separate column labels occupy display row one; the last body row is A1000001. Source rows use the live --lr-size-3rem token, with bounded overflowing display. Global search is available only when the source supplies search(). Assign undefined to restore the ordinary input or URL.' } } },
   render: () => html`<lr-dataset-viewer .dataSource=${indexedSource} .anchor=${{ kind: 'cell-range', range: 'A1000001' } }></lr-dataset-viewer>`,
 };
+
+/** An app shell with its own sticky top bar: `--lr-dataset-viewer-sticky-header-offset` (the bar's
+ *  height) pins the page-mode header row below the bar instead of under it. */
+export const PageScrollingBelowAppBar: Story = {
+  render: () => html`
+    <div>
+      <header style="position: sticky; top: 0; z-index: 2; box-sizing: border-box; block-size: 53px; display: flex; align-items: center; padding-inline: 1rem; background: var(--lr-color-surface-raised); border-block-end: 1px solid var(--lr-color-border-subtle)">App bar</header>
+      <lr-dataset-viewer src=${pageSrc} name="Page-scrolling people" scroll-mode="page"
+        style="--lr-dataset-viewer-sticky-header-offset: 53px"></lr-dataset-viewer>
+    </div>
+  `,
+};

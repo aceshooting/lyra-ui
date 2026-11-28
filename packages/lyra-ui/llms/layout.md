@@ -2468,6 +2468,24 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
   current target and leave nothing behind on the previous one. A value that is neither an `Element`
   nor a `Window` is ignored and the list keeps scrolling its own viewport, so wiring this from a ref
   that is still empty on a first render is safe.
+  With `renderStickyGroup`, set `--lr-virtual-list-sticky-header-offset` to an application's own
+  sticky top bar height so the pinned band sticks that far below the scroller's top edge instead of
+  sliding under the bar. The component resolves the property live (`px`, `rem`, `em` and CSS math of
+  those; percentages are unsupported) and uses the offset line to choose the group shown, to push
+  the band out, and to land `scrollToIndex()`/`active-item-id` targets just below the bar and the
+  band. It is re-read on scroller resize, ancestor `style`/`class` changes, and when `scrollElement`
+  or `renderStickyGroup` changes. A list scrolling its own viewport ignores it.
+
+  ```html
+  <div class="app-scroller" style="overflow: auto; block-size: 100dvh">
+    <header class="app-bar" style="position: sticky; top: 0; block-size: 53px">…</header>
+    <lr-virtual-list id="list" style="--lr-virtual-list-sticky-header-offset: 53px"></lr-virtual-list>
+  </div>
+  <script type="module">
+    const list = document.querySelector('#list');
+    list.scrollElement = document.querySelector('.app-scroller');
+  </script>
+  ```
 
 **Exported types:** `LyraVirtualListRowHeight = number | 'auto'`;
 `LyraVirtualListSource<T> = readonly T[] | LyraVirtualListIndexedSource<T>` and
@@ -2565,7 +2583,9 @@ If a surrounding panel owns scrolling, assign that element to `scrollElement` an
 on the panel.
 
 **Themeable custom properties:** `--lr-virtual-list-sticky-group-bg` (default
-`var(--lr-color-surface)`, the pinned `sticky-group` overlay's background), `--lr-virtual-list-height` (default `24rem` — the host's bounded
+`var(--lr-color-surface)`, the pinned `sticky-group` overlay's background), `--lr-virtual-list-sticky-header-offset` (default `0`; how far below an external `scrollElement`'s
+top edge the `sticky-group` band pins, accounted for in the group shown and in scroll targets;
+ignored while the list scrolls its own viewport), `--lr-virtual-list-height` (default `24rem` — the host's bounded
 scroll extent; component-specific since a virtualized list is meaningless without a sized viewport,
 and ignored while `scrollElement` names an external scroller, whose own height is the visible band),
 `--lr-virtual-list-active-row-bg` (background of the `active-item-id` row; default a subtle currentColor tint),

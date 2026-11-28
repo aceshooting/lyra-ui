@@ -359,6 +359,13 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-sticky-offset=0] - Distance a `sticky` column pins from the inline edge.
  *   Measured and set inline per column by the component so multiple sticky columns stack instead
  *   of overlapping; falls back to `0` for the first one, or before the first measurement pass.
+ * @cssprop [--lr-table-sticky-header-offset=0] - Distance the sticky header row pins below the top
+ *   (block-start) edge of the page or outer scroller, such as the height of an app shell's own
+ *   sticky top bar. Applies under `scroll-mode="page"`, and under `"auto"` while the table keeps
+ *   page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins its
+ *   header at its own scrollport's edge, which no outer bar can cover, so the offset is ignored.
+ * @cssprop [--lr-table-sticky-footer-offset=0] - The same inset at the bottom (block-end) edge for
+ *   the sticky footer row of `columns[].footer`, in the same scroll modes.
  * @cssprop [--lr-theme-scrollbar-width=auto] - Opt-in theme-level scrollbar width honored by the
  *   `base` scroll container; unset, renders identically to before. Set on `:root` or any ancestor
  *   to retune every internal scroll container in the library at once.

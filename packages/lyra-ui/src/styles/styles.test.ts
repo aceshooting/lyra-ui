@@ -558,6 +558,62 @@ it("spans the static 12-column grid and collapses it to 6 and 1 columns by conta
   expect(getComputedStyle(a).gridRowEnd).to.equal("auto");
 });
 
+it('re-spans 12-column grid children per container tier and ignores the tiers below 56rem', async () => {
+  const el = await fixture(html`
+    <div>
+      <div id="tiers" class="lr-grid-12" style="--lr-layout-gap: 0px">
+        <div class="lr-span-12 lr-span-l-8 lr-span-xl-6">A</div>
+        <div class="lr-span-3 lr-span-m-4">B</div>
+        <div class="lr-span-4 lr-span-xl-2">C</div>
+        <div class="lr-span-6 lr-span-l-3">D</div>
+        <div class="lr-span-4">E</div>
+        <div class="lr-span-xl-12">F</div>
+      </div>
+    </div>
+  `);
+  const grid = el.querySelector<HTMLElement>('#tiers')!;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const children = ['A', 'B', 'C', 'D', 'E', 'F'].map(
+    (text) => [...grid.children].find((child) => child.textContent === text) as HTMLElement
+  );
+  // Width in tracks of 12, so the assertions read as spans whatever the container width.
+  const spansAt = (inlineSize: number): number[] => {
+    grid.style.inlineSize = `${inlineSize}px`;
+    return children.map((child) => Math.round((child.getBoundingClientRect().width / inlineSize) * 12));
+  };
+  expect(spansAt(150 * rem), 'xl tier (120rem and wider)').to.deep.equal([6, 4, 2, 3, 4, 12]);
+  expect(spansAt(120 * rem), 'xl tier starts at exactly 120rem').to.deep.equal([6, 4, 2, 3, 4, 12]);
+  expect(spansAt(119 * rem), 'l tier (80rem to 120rem)').to.deep.equal([8, 4, 4, 3, 4, 1]);
+  expect(spansAt(80 * rem), 'l tier starts at exactly 80rem').to.deep.equal([8, 4, 4, 3, 4, 1]);
+  expect(spansAt(79 * rem), 'm tier (56rem to 80rem)').to.deep.equal([12, 4, 4, 6, 4, 1]);
+  expect(spansAt(56 * rem), 'm tier starts at exactly 56rem').to.deep.equal([12, 4, 4, 6, 4, 1]);
+  expect(spansAt(55 * rem), '6-column range keeps the base spans').to.deep.equal([12, 6, 8, 12, 8, 2]);
+  expect(spansAt(31 * rem), 'single column').to.deep.equal([12, 12, 12, 12, 12, 12]);
+});
+
+it('keeps base spans unchanged at every tier width when no tier class is set', async () => {
+  const el = await fixture(html`
+    <div>
+      <div id="plain" class="lr-grid-12" style="--lr-layout-gap: 0px">
+        <div class="lr-span-8">A</div>
+        <div class="lr-span-3">B</div>
+        <div>C</div>
+      </div>
+    </div>
+  `);
+  const grid = el.querySelector<HTMLElement>('#plain')!;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const spansAt = (inlineSize: number): number[] => {
+    grid.style.inlineSize = `${inlineSize}px`;
+    return [...grid.children].map((child) =>
+      Math.round((child.getBoundingClientRect().width / inlineSize) * 12)
+    );
+  };
+  for (const width of [56, 80, 120, 150]) {
+    expect(spansAt(width * rem), `${width}rem`).to.deep.equal([8, 3, 1]);
+  }
+});
+
 describe('spacing and type scale utilities', () => {
   it('maps every gap class to its spacing token, including the 2xs and xl to 4xl steps', async () => {
     const el = await fixture(html`

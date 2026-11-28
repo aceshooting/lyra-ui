@@ -1695,6 +1695,91 @@ describe('scrollMode', () => {
     window.scrollTo(0, 0);
   });
 
+  // An app shell's own sticky top bar covers the page scrollport's top edge; the header row pins
+  // below it through --lr-table-sticky-header-offset, and the footer row clears a bottom bar the
+  // same way. Long enough to outgrow the test viewport so both rows are pinned at once.
+  async function pagedTable(mode: string, offsets?: { header?: string; footer?: string }) {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="inline-size: 960px">
+        <lr-table aria-label="Accounts"></lr-table>
+        <div style="block-size: 3000px"></div>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-table') as LyraTable<Row>;
+    el.setAttribute('scroll-mode', mode);
+    if (offsets?.header) el.style.setProperty('--lr-table-sticky-header-offset', offsets.header);
+    if (offsets?.footer) el.style.setProperty('--lr-table-sticky-footer-offset', offsets.footer);
+    el.columns = [
+      { key: 'name', label: 'Name', cell: (r) => r.name, footer: () => 'Total' },
+      { key: 'score', label: 'Score', cell: (r) => r.score },
+    ];
+    el.rows = Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}`, score: i }));
+    await el.updateComplete;
+    const frame = base(el);
+    await waitUntil(() => frame.scrollWidth <= frame.clientWidth + 1);
+    const header = el.shadowRoot!.querySelector('[part="header-cell"]') as HTMLElement;
+    const footer = el.shadowRoot!.querySelector('[part="footer-cell"]') as HTMLElement;
+    el.scrollIntoView({ block: 'start' });
+    window.scrollBy(0, 200);
+    return { el, header, footer };
+  }
+  const viewportBottom = () => document.documentElement.clientHeight;
+
+  for (const mode of ['page', 'auto']) {
+    it(`scroll-mode='${mode}' pins the header row and footer row inside the sticky offsets`, async () => {
+      const { header, footer } = await pagedTable(mode, { header: '53px', footer: '31px' });
+      try {
+        await waitUntil(
+          () => Math.abs(header.getBoundingClientRect().top - 53) < 1.5,
+          `the header did not pin 53px below the page top (top ${header.getBoundingClientRect().top})`
+        );
+        await waitUntil(
+          () => Math.abs(footer.getBoundingClientRect().bottom - (viewportBottom() - 31)) < 1.5,
+          `the footer did not pin 31px above the page bottom (bottom ${footer.getBoundingClientRect().bottom})`
+        );
+      } finally {
+        window.scrollTo(0, 0);
+      }
+    });
+  }
+
+  it("scroll-mode='page' keeps pinning the header and footer at the page edges with the offsets unset", async () => {
+    const { header, footer } = await pagedTable('page');
+    try {
+      await waitUntil(
+        () => Math.abs(header.getBoundingClientRect().top) < 1.5,
+        `the unset header offset did not pin at the page top (top ${header.getBoundingClientRect().top})`
+      );
+      await waitUntil(
+        () => Math.abs(footer.getBoundingClientRect().bottom - viewportBottom()) < 1.5,
+        `the unset footer offset did not pin at the page bottom (bottom ${footer.getBoundingClientRect().bottom})`
+      );
+    } finally {
+      window.scrollTo(0, 0);
+    }
+  });
+
+  it("scroll-mode='self' ignores the sticky offsets and pins at its own scrollport's edges", async () => {
+    const el = (await fixture(html`<lr-table aria-label="Accounts"></lr-table>`)) as LyraTable<Row>;
+    el.style.setProperty('--lr-table-max-height', '200px');
+    el.style.setProperty('--lr-table-sticky-header-offset', '53px');
+    el.style.setProperty('--lr-table-sticky-footer-offset', '31px');
+    el.columns = [
+      { key: 'name', label: 'Name', cell: (r) => r.name, footer: () => 'Total' },
+      { key: 'score', label: 'Score', cell: (r) => r.score },
+    ];
+    el.rows = Array.from({ length: 40 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}`, score: i }));
+    await el.updateComplete;
+    const scrollport = base(el);
+    const header = el.shadowRoot!.querySelector('[part="header-cell"]') as HTMLElement;
+    const footer = el.shadowRoot!.querySelector('[part="footer-cell"]') as HTMLElement;
+    scrollport.scrollTop = 120;
+    await waitUntil(() => scrollport.scrollTop > 0, 'the table never scrolled itself');
+    const port = scrollport.getBoundingClientRect();
+    expect(Math.abs(header.getBoundingClientRect().top - (port.top + scrollport.clientTop))).to.be.below(1.5);
+    expect(Math.abs(footer.getBoundingClientRect().bottom - (port.top + scrollport.clientTop + scrollport.clientHeight))).to.be.below(1.5);
+  });
+
   it('defaults the frame radius to the container radius token', async () => {
     const el = await tableWith();
     const probe = document.createElement('div');

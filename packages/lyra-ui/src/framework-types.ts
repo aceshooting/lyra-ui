@@ -4287,7 +4287,8 @@ export interface LyraComponentTypeMap {
       | '--lr-csv-viewer-header-row-bg'
       | '--lr-csv-viewer-highlight-color'
       | '--lr-csv-viewer-max-height'
-      | '--lr-csv-viewer-radius';
+      | '--lr-csv-viewer-radius'
+      | '--lr-csv-viewer-sticky-header-offset';
     attributeAliases: {
       'active-highlight-id'?: LyraCsvViewer['activeHighlightId'];
       'max-bytes'?: LyraCsvViewer['maxBytes'];
@@ -4588,7 +4589,8 @@ export interface LyraComponentTypeMap {
       | '--lr-dataset-viewer-header-row-bg'
       | '--lr-dataset-viewer-highlight-color'
       | '--lr-dataset-viewer-max-height'
-      | '--lr-dataset-viewer-radius';
+      | '--lr-dataset-viewer-radius'
+      | '--lr-dataset-viewer-sticky-header-offset';
     attributeAliases: {
       'active-highlight-id'?: LyraDatasetViewer['activeHighlightId'];
       'max-bytes'?: LyraDatasetViewer['maxBytes'];
@@ -13705,7 +13707,8 @@ export interface LyraComponentTypeMap {
       | '--lr-spreadsheet-viewer-highlight-color'
       | '--lr-spreadsheet-viewer-highlight-outline-offset'
       | '--lr-spreadsheet-viewer-max-height'
-      | '--lr-spreadsheet-viewer-radius';
+      | '--lr-spreadsheet-viewer-radius'
+      | '--lr-spreadsheet-viewer-sticky-header-offset';
     attributeAliases: {
       'active-highlight-id'?: LyraSpreadsheetViewer['activeHighlightId'];
       'max-bytes'?: LyraSpreadsheetViewer['maxBytes'];
@@ -14516,6 +14519,8 @@ export interface LyraComponentTypeMap {
       | '--lr-table-sortable-header-hover-bg'
       | '--lr-table-stack-breakpoint'
       | '--lr-table-stack-label-inline-size'
+      | '--lr-table-sticky-footer-offset'
+      | '--lr-table-sticky-header-offset'
       | '--lr-table-sticky-offset'
       | '--lr-table-surface'
       | '--lr-theme-scrollbar-color'
@@ -16552,7 +16557,8 @@ export interface LyraComponentTypeMap {
       | '--lr-virtual-list-row-mark-color'
       | '--lr-virtual-list-row-mark-padding'
       | '--lr-virtual-list-row-mark-radius'
-      | '--lr-virtual-list-sticky-group-bg';
+      | '--lr-virtual-list-sticky-group-bg'
+      | '--lr-virtual-list-sticky-header-offset';
     attributeAliases: {
       'active-item-id'?: LyraVirtualList['activeItemId'];
       'cell-aspect-ratio'?: LyraVirtualList['cellAspectRatio'];

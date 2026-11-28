@@ -48,3 +48,16 @@ export const PageScrolling: Story = {
     .workbook=${{ sheets: [{ name: 'People', rows: [['Name', 'Role'], ...Array.from({ length: 80 }, (_, index) => [`Scientist ${index + 1}`, 'Researcher'])] }] }}
   ></lr-spreadsheet-viewer>`,
 };
+
+/** An app shell with its own sticky top bar: `--lr-spreadsheet-viewer-sticky-header-offset` (the bar's
+ *  height) pins the page-mode header row below the bar instead of under it. */
+export const PageScrollingBelowAppBar: Story = {
+  render: () => html`
+    <div>
+      <header style="position: sticky; top: 0; z-index: 2; box-sizing: border-box; block-size: 53px; display: flex; align-items: center; padding-inline: 1rem; background: var(--lr-color-surface-raised); border-block-end: 1px solid var(--lr-color-border-subtle)">App bar</header>
+      <lr-spreadsheet-viewer scroll-mode="page" style="--lr-spreadsheet-viewer-sticky-header-offset: 53px"
+        .workbook=${{ sheets: [{ name: 'People', rows: [['Name', 'Role'], ...Array.from({ length: 80 }, (_, index) => [`Scientist ${index + 1}`, 'Researcher'])] }] }}
+      ></lr-spreadsheet-viewer>
+    </div>
+  `,
+};
