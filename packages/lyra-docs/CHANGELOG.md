@@ -1,5 +1,13 @@
 # @aceshooting/lyra-docs
 
+## 0.8.4
+
+### Patch Changes
+
+- 2e7fcd7: The DOCX editor's image layers, frames and tool swatches are positioned through the CSSOM from their first render, so they apply under a `style-src` Content-Security-Policy without `'unsafe-inline'`.
+- 8620688: `fetchDocxBytes()` and `<lr-docx-editor>.openUrl()` now accept relative and absolute URLs on the page's own custom-scheme origin (such as `app://host/files/a.docx`); other origins and credentialed URLs stay refused.
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 0.8.3
 
 ### Patch Changes

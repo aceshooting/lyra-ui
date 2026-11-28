@@ -1,5 +1,11 @@
 # @aceshooting/lyra-ide
 
+## 33.4.0
+
+### Patch Changes
+
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 33.3.0
 
 No changes in this release.

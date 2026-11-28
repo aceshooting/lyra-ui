@@ -1,5 +1,12 @@
 # @aceshooting/lyra-3d
 
+## 1.2.2
+
+### Patch Changes
+
+- c773d53: The README documents the `worker-src` directive the module workers need and that a blocked worker falls back to the main thread.
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 1.2.1
 
 ### Patch Changes

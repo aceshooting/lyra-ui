@@ -1,5 +1,14 @@
 # @aceshooting/lyra-map
 
+## 2.0.3
+
+### Patch Changes
+
+- 83d57fd: The README documents the Content Security Policy directives needed for the worker, styles, tiles, glyphs, sprites and control icons, with a minimal example policy.
+- ae5bd50: Update the map style specification dependency to 27.0.0 and refresh its bundled notice.
+- 404b4e4: The Vite worker plugin inserts the emitted worker reference verbatim, so a reference id containing `$` sequences no longer corrupts the built worker URL.
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 2.0.2
 
 ### Patch Changes

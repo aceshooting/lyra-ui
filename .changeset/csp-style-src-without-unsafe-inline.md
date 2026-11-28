@@ -1,4 +1,0 @@
----
-"@aceshooting/lyra-ui": patch
----
-Components now render under a `style-src 'self'` Content-Security-Policy with no `'unsafe-inline'`. Per-instance styles, including the first render of every `styleMap()`, are written through the CSSOM instead of `style` attributes; `lr-lite-chart` hit targets, `lr-rating` symbols and the `lr-flag` loading skeleton take their static rules from component stylesheets; `confirm()`, `prompt()` and `lr-archive-viewer` adopt constructed stylesheets instead of appending `<style>` elements; the `lr-mcp-app` proxy frame resets its body margin through the CSSOM; and the dark-theme probe used by `lr-markdown` and `lr-code-block` no longer sets a `style` attribute. Shiki token colours and third-party document content still carry inline styles; the styles guide lists these exceptions.

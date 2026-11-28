@@ -1,5 +1,11 @@
 # @aceshooting/lyra-flags
 
+## 2.3.2
+
+### Patch Changes
+
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 2.3.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+### Patch Changes
+
+- 2e7fcd7: The devtools panel's highlight outline and tree indentation are written through the CSSOM, so they apply under a `style-src` Content-Security-Policy without `'unsafe-inline'`.
+- eb3ac64: The published `package.json` no longer carries the repository's internal `scripts`, `devDependencies` or package-manager pin, so consumers see only the fields that describe the package.
+
 ## 1.5.0
 
 ### Minor Changes
