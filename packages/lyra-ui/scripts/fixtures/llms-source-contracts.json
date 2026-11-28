@@ -10025,7 +10025,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "loadMaplibre",
       "kind": "function",
-      "fingerprint": "9a198ea5b77da0901379",
+      "fingerprint": "bdf5fbf1195cfbb6532a",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10089,7 +10089,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreMarkerCapability",
       "kind": "interface",
-      "fingerprint": "879ccfd337c07d39a935",
+      "fingerprint": "cd0d4b6b2378f121ae91",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10105,7 +10105,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MaplibreModule",
       "kind": "interface",
-      "fingerprint": "d7acc01c15ed59c58f1f",
+      "fingerprint": "39b7d38a82fa62fb15ce",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -18662,7 +18662,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "loadModularMap",
       "kind": "function",
-      "fingerprint": "c8432f5069fc10c42e41",
+      "fingerprint": "b8896ecfe64102c77fcb",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -18700,7 +18700,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "ModularMapModule",
       "kind": "interface",
-      "fingerprint": "eeaa066124bdb836519c",
+      "fingerprint": "ee4e7493e36611df952d",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
