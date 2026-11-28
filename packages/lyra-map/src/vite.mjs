@@ -39,7 +39,7 @@ export function lyraMapWorkerPlugin({
         return {
           code:
             `import __lyraModularDevWorkerUrl from ${JSON.stringify(workerPath + '?worker&url')};\n` +
-            code.replace(pattern, 'new URL(__lyraModularDevWorkerUrl, import.meta.url).href'),
+            code.replace(pattern, () => 'new URL(__lyraModularDevWorkerUrl, import.meta.url).href'),
           map: null
         };
       }
@@ -47,7 +47,9 @@ export function lyraMapWorkerPlugin({
       hits++;
       pattern.lastIndex = 0;
       return {
-        code: code.replace(pattern, `new URL(import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url).href`),
+        // A replacement function: the emitted reference id can contain `$` sequences that a replacement
+        // string would expand (for example `$1` into the captured quote).
+        code: code.replace(pattern, () => `new URL(import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url).href`),
         map: null
       };
     },

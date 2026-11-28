@@ -124,3 +124,11 @@ test('the named plugin resolves its default worker beside its own module', () =>
     name: 'map-worker'
   }]);
 });
+
+test('inserts an emitted reference id verbatim even when it contains replacement patterns', () => {
+  const plugin = lyraMapWorkerPlugin({ workerEntry: '/engine/worker.mjs' });
+  plugin.configResolved({ command: 'build' });
+  const reference = "DJfVGxn$1ilX$&Z$'a$`";
+  const result = plugin.transform.call({ emitFile() { return reference; } }, bridge);
+  assert.ok(result.code.includes(`import.meta.ROLLUP_FILE_URL_${reference}, import.meta.url`));
+});
