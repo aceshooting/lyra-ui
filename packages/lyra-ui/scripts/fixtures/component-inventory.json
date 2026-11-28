@@ -94791,7 +94791,7 @@
           {
             "name": "lr-map-marker-activate",
             "type": "CustomEvent<LyraMapMarkerActivationDetail>",
-            "cancelable": "never",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {

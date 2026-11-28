@@ -3661,7 +3661,7 @@ it('exposes every declarative marker as a named button and emits one immutable a
   expect(Object.isFrozen(details[0]!.lngLat)).to.be.true;
   expect(Object.isFrozen(details[0]!.marker)).to.be.true;
   expect(events.every((event) => event.bubbles && event.composed)).to.be.true;
-  expect(events.every((event) => !event.cancelable)).to.be.true;
+  expect(events.every((event) => event.cancelable)).to.be.true;
 
   const repeated = new KeyboardEvent('keydown', {
     key: 'Enter', repeat: true, bubbles: true, cancelable: true,
@@ -4262,12 +4262,16 @@ it('attaches an openable popup when label or html is provided', async function (
   });
   markerEl.dispatchEvent(space);
   expect(space.defaultPrevented, 'Space activation must not also scroll the page').to.be.true;
-  markerEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await waitUntil(
     () => el.shadowRoot!.querySelector('.maplibregl-popup-content') != null,
     'popup never opened',
   );
   expect(el.shadowRoot!.querySelector('.maplibregl-popup-content')!.textContent).to.contain('Station A');
+  markerEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('.maplibregl-popup-content') == null,
+    'pointer activation toggles the open popup closed',
+  );
 });
 
 it('keeps one keyboard popup toggle while marker activation prevents Space scroll', async () => {
@@ -4319,7 +4323,7 @@ it('keeps one keyboard popup toggle while marker activation prevents Space scrol
     cancelable: true,
   });
   markerElement.dispatchEvent(enter);
-  expect(enter.defaultPrevented).to.be.false;
+  expect(enter.defaultPrevented, 'Enter is consumed like Space, so no peer keypress toggles again').to.be.true;
   expect(toggles).to.equal(2);
   expect(markerElement.getAttribute('aria-expanded')).to.equal('false');
 

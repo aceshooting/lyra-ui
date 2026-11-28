@@ -344,8 +344,9 @@ const bundleEntries = {
     // Thumbnail readiness isolation and density-aware rasterization bring it to 2,625,789 raw bytes;
     // the ceiling advances to the next 64-byte boundary. The workspace MapLibre 6.20.0 engine and
     // the CSP-safe inline styles bring it to 2,647,953 raw bytes; the ceiling advances to the next
-    // 64-byte boundary.
-    maxRawBytes: 2_648_000,
+    // 64-byte boundary. The cancelable marker activation brings it to 2,649,008 raw bytes; the ceiling
+    // advances to the next 64-byte boundary.
+    maxRawBytes: 2_649_024,
   },
   graph: {
     fixture: 'optional',

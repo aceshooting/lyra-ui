@@ -20,7 +20,7 @@
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 26358400,
+    "unpackedBytes": 26361152,
     "fileCount": 3353
   },
   "companions": {
@@ -47,7 +47,7 @@
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
-        "packedBytes": 2001856,
+        "packedBytes": 2001984,
         "unpackedBytes": 10890304,
         "fileCount": 10
       }

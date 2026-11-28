@@ -85,6 +85,7 @@ import { styles } from './map.styles.js';
 import { mapLayerHittable, queryMapHit, type MapHitRule, type LyraMapFeatureValue } from './map-hit-test.js';
 export type { LyraMapFeatureValue } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { syncMapControlRows } from './map-control-chrome.js';
 import { MapFeatureStateRouter, type MapFeatureStateRoute, type LyraMapFeatureOrigin, type LyraMapFeatureStateTarget,
   type LyraMapResolvedFeatureStateTarget } from './map-feature-state-router.js';
@@ -1117,6 +1118,14 @@ export interface LyraMapMarker {
 /** Input path that activated a declarative map marker. */
 export type LyraMapMarkerActivationSource = 'pointer' | 'keyboard';
 
+/** How a dispatched marker activation lets the popup toggle that follows it proceed. */
+interface MarkerToggleDecision {
+  /** False when a listener canceled the activation. */
+  readonly open: boolean;
+  /** False when a listener moved focus during dispatch. */
+  readonly focus: boolean;
+}
+
 /** Immutable payload emitted when a declarative marker is activated. */
 export interface LyraMapMarkerActivationDetail {
   /** Trimmed explicit marker identity, or `undefined` for an idless marker. */
@@ -2047,6 +2056,7 @@ export interface LyraMapEventMap {
   'lr-map-export-error': CustomEvent<LyraMapImageExportErrorDetail>;
   'lr-map-style-load': CustomEvent<LyraMapReadinessDetail>;
   'lr-map-idle': CustomEvent<LyraMapReadinessDetail>;
+  /** Cancelable: `preventDefault()` keeps the marker's popup as it is and focus where it is. */
   'lr-map-marker-activate': CustomEvent<LyraMapMarkerActivationDetail>;
   /** Cancelable proposal to change one legend category's visibility. */
   'lr-map-legend-toggle-request': CustomEvent<LyraMapLegendToggleDetail>;
@@ -2188,9 +2198,12 @@ export interface LyraMapEventMap {
  *   written, the rendered rows and the disclosure's `aria-expanded` do not change, which is what
  *   lets a host own the open state and write it itself. A programmatic `legendOpen` assignment
  *   reconciles without emitting anything, so a controlled host cannot loop.
- * @event lr-map-marker-activate - Fired once when an accepted declarative marker is activated by
- *   pointer/click or by Enter/Space. The immutable detail carries its normalized `id`, validated
- *   `lngLat`, accepted marker snapshot, and activation `source`.
+ * @event lr-map-marker-activate - **Cancelable.** Fired once when an accepted declarative marker
+ *   is activated by pointer/click or by Enter/Space. The immutable detail carries its normalized
+ *   `id`, validated `lngLat`, accepted marker snapshot, and activation `source`. The marker's popup
+ *   toggles only after the event has been dispatched, synchronously, and opening moves focus into
+ *   it. `preventDefault()` vetoes the toggle: the popup stays as it was and focus stays where it
+ *   is. A listener that moves focus itself keeps it: the popup still opens, without taking focus.
  * @event lr-map-feature-enter - Pointer entered a different admitted feature (anonymous hits start a fresh transition on every pointer query); frozen `detail: { lngLat, hit, feature }`, where `feature` is the hit as a detached GeoJSON feature with its geometry.
  * @event lr-map-feature-leave - Disconnect clears hover silently. Pointer left its previous admitted feature; frozen `detail: { lngLat, hit, feature }`, the detail its enter carried.
  * @event lr-map-pointer-move - Fired at most once per animation frame while a mouse pointer moves over the map, whatever lies under it, carrying the frozen `detail: { lngLat, point }` (`LyraMapPointerDetail`): the coordinate and the container position, for tooltips and coordinate read-outs. Not fired while the map is inert or disabled.
@@ -4298,6 +4311,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     HTMLElement,
     Omit<LyraMapMarkerActivationDetail, 'source'>
   >();
+  /** The marker owning each activation element whose popup toggle this component gates. */
+  private readonly markerByElement = new WeakMap<HTMLElement, MapLibreMarkerCapability>();
+  /** One activation's outcome, consumed by the popup toggle that follows it in the same input. */
+  private readonly markerToggleDecisions = new WeakMap<HTMLElement, MarkerToggleDecision>();
   private _configuredPopups = new WeakSet<object>();
   private _nextPopupId = 0;
   private peerChromeObserver?: MutationObserver;
@@ -9060,6 +9077,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           this.configurePopupSemantics(key, marker, popup);
         }
         marker.addTo(map);
+        this.gateMarkerPopupToggle(marker);
         this._markerInstances.set(key, marker);
         this._markerColors.set(key, markerColor);
       } else {
@@ -9127,8 +9145,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (this.configuredMarkerElements.has(markerElement)) return;
     this.configuredMarkerElements.add(markerElement);
     markerElement.addEventListener('click', (event) => {
+      this.markerToggleDecisions.delete(markerElement);
       if (event.defaultPrevented) return;
-      this.emitMarkerActivation(markerElement, 'pointer');
+      // The peer toggles the popup from this same click once it reaches the map container; the
+      // gated toggle consumes the decision there.
+      const decision = this.emitMarkerActivation(markerElement, 'pointer');
+      if (decision) this.markerToggleDecisions.set(markerElement, decision);
     });
     markerElement.addEventListener('keydown', (event) => {
       if (
@@ -9136,21 +9158,63 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         event.repeat || event.isComposing || event.keyCode === 229 ||
         event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
       ) return;
-      // MapLibre owns any popup toggle on its later keypress handler. Suppress only Space's page
-      // scroll here while preserving propagation, then publish the same activation as Enter.
-      if (event.key === ' ') event.preventDefault();
-      this.emitMarkerActivation(markerElement, 'keyboard');
+      // Activation owns the keyboard popup toggle. Canceling the keydown suppresses Space's page
+      // scroll and the peer's own keypress toggle (propagation is preserved), so the popup toggles
+      // exactly once, synchronously, after the activation event has been dispatched.
+      event.preventDefault();
+      this.markerToggleDecisions.delete(markerElement);
+      const decision = this.emitMarkerActivation(markerElement, 'keyboard');
+      const marker = this.markerByElement.get(markerElement);
+      if (!decision || !marker?.togglePopup) return;
+      this.markerToggleDecisions.set(markerElement, decision);
+      marker.togglePopup();
+      this.markerToggleDecisions.delete(markerElement);
     }, { capture: true });
+    // An engine that still delivers keypress after a canceled keydown must not toggle a second time.
+    markerElement.addEventListener('keypress', (event) => {
+      if ((event.key === ' ' || event.key === 'Enter') && this.markerByElement.has(markerElement)) {
+        event.stopImmediatePropagation();
+      }
+    }, { capture: true });
+  }
+
+  /**
+   * Routes the peer's own popup toggle (its map-click handler) through the activation outcome:
+   * a canceled activation neither opens nor closes the popup, and an activation whose listener
+   * moved focus elsewhere opens the popup without the peer pulling focus into it.
+   */
+  private gateMarkerPopupToggle(marker: MapLibreMarkerCapability): void {
+    const element = marker.getElement?.();
+    const toggle = marker.togglePopup;
+    if (!element || typeof toggle !== 'function') return;
+    this.markerByElement.set(element, marker);
+    marker.togglePopup = () => {
+      const decision = this.markerToggleDecisions.get(element);
+      this.markerToggleDecisions.delete(element);
+      if (decision && !decision.open) return marker;
+      const popup = marker.getPopup();
+      const options = decision && !decision.focus && popup && !popup.isOpen?.() ? popup.options : undefined;
+      if (!options) return toggle.call(marker);
+      const focusAfterOpen = options.focusAfterOpen;
+      options.focusAfterOpen = false;
+      try {
+        return toggle.call(marker);
+      } finally {
+        options.focusAfterOpen = focusAfterOpen;
+      }
+    };
   }
 
   private emitMarkerActivation(
     markerElement: HTMLElement,
     source: LyraMapMarkerActivationSource,
-  ): void {
-    if (!this.isConnected || this.mapInteractionBlocked()) return;
+  ): MarkerToggleDecision | undefined {
+    if (!this.isConnected || this.mapInteractionBlocked()) return undefined;
     const activation = this.markerActivationDetails.get(markerElement);
-    if (!activation) return;
-    this.emit('lr-map-marker-activate', { ...activation, source });
+    if (!activation) return undefined;
+    const before = deepActiveElementIn(this.ownerDocument);
+    const event = this.emit('lr-map-marker-activate', { ...activation, source }, { cancelable: true });
+    return { open: !event.defaultPrevented, focus: deepActiveElementIn(this.ownerDocument) === before };
   }
 
   private get effectiveMapLabel(): string {

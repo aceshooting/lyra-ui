@@ -62,6 +62,8 @@ export interface MapLibreMarkerCapability {
   addTo(map: MapLibreMapCapability): this;
   remove(): void;
   getElement?(): HTMLElement;
+  /** The peer's own popup toggle; `<lr-map>` gates it with marker activation. */
+  togglePopup?(): this;
 }
 
 /** Actual source, layer, projection and terrain descriptors to prepare before synchronous mutations. */

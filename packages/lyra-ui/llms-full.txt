@@ -40281,8 +40281,8 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   color, markers follow `--lr-color-brand` through CSS `currentColor`; rethemes preserve marker and
   popup identity, including an open popup. Explicit authored color changes still reconstruct markers.
   Every retained marker is a named `role="button"` tab stop, including one without a popup. Click,
-  Enter, and Space emit `lr-map-marker-activate`; Space suppresses its page-scroll default while
-  preserving MapLibre's popup toggle. A popup-bearing marker additionally exposes
+  Enter, and Space emit the cancelable `lr-map-marker-activate`; Enter and Space cancel their
+  keydown (no page scroll). A popup-bearing marker additionally exposes
   `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`.
 - `dataLayers: readonly LyraMapDataLayer[] = []` (attribute: false) accepts GeoJSON, vector,
   raster, image and canvas entries. The external-source forms are described under
@@ -40909,9 +40909,15 @@ open state and assign its own value from `event.detail.open`. A programmatic `le
 reconciles without emitting it, so a controlled host cannot loop. For either legend request, assigning
 the controlled property in a listener takes precedence, even if the value stays the same. Removing
 and reinserting the map during the request also cancels the pending change.
-Also `lr-map-marker-activate` (non-cancelable; frozen `LyraMapMarkerActivationDetail { id, lngLat,
+Also `lr-map-marker-activate` (cancelable; frozen `LyraMapMarkerActivationDetail { id, lngLat,
 marker, source }`; `id` is the trimmed explicit identity or `undefined`, `marker` is the accepted
-declarative snapshot, and `source` is `'pointer' | 'keyboard'`), and `lr-map-click`
+declarative snapshot, and `source` is `'pointer' | 'keyboard'`). The marker's popup toggles only
+after the event has been dispatched, synchronously in the same click or keydown, and opening moves
+focus to the popup's first focusable control. `preventDefault()` vetoes that toggle: the popup stays
+open or closed as it was and focus stays where it is. A listener that moves focus itself (for
+example to a rename field beside the map) keeps it: the popup still opens but does not take focus,
+so no frame wait is needed. Focus moved after the listener returns also wins, since the popup has
+already opened by then. Also `lr-map-click`
 (frozen `detail: { readonly lngLat: readonly [lng, lat], readonly feature?, readonly origin?,
 readonly sourceId?, readonly noData?, readonly trigger? }`, `trigger` being `'keyboard'` only for a
 `keyboardActivation`; the tuple and any hit GeoJSON feature are detached and
@@ -41508,9 +41514,9 @@ modular renderer, worker and every emitted feature chunk together.
   created peer instance, renders only the localized initialization failure, and can retry after a
   new style or reconnect without an unhandled promise rejection. Capability probes and error
   constructors come from the current owner document, including after same-origin adoption.
-- Every marker handles Enter and Space as button activation. Space suppresses the page-scroll
-  default whether or not a popup exists; when one does, MapLibre still receives its own popup
-  toggle and the component emits exactly one `lr-map-marker-activate` notification.
+- Every marker handles Enter and Space as button activation. Both cancel their keydown whether or
+  not a popup exists (no page scroll, no peer keypress toggle); the component emits exactly one
+  cancelable `lr-map-marker-activate` and then toggles the popup once unless it was prevented.
 - clearing or swapping the choropleth no longer leaks the old layer: setting `choropleth =
 undefined`, or changing `choropleth.sourceId` to a different value, now calls `removeLayer`/
   `removeSource` on whatever was previously applied before adding the new one (or nothing, if
@@ -45383,6 +45389,7 @@ These named interfaces and helper signatures are available to typed integrations
     addTo(map: MapLibreMapCapability): this;
     remove(): void;
     getElement?(): HTMLElement;
+    togglePopup?(): this;
   }`
   Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
   `MaplibreModule {

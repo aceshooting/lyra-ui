@@ -1,0 +1,236 @@
+import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { requireWebgl2 } from '../../../../test/webgl2.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapMarkerActivationDetail } from '../../lr-map.js';
+void LyraMap;
+
+/** Mirrors the peer popup: opening appends it to the map and focuses its first control. */
+class FakePopup {
+  readonly options: { focusAfterOpen?: boolean };
+  private readonly handlers = new Map<string, (() => void)[]>();
+  private container?: HTMLElement;
+  private map?: PopupMap;
+  private text = '';
+  constructor(options: Record<string, unknown> = {}) { this.options = { focusAfterOpen: true, ...options }; }
+  setHTML(value: string): this { this.text = value; return this; }
+  setText(value: string): this { this.text = value; return this; }
+  setLngLat(): this { return this; }
+  on(type: string, listener: () => void): this { this.handlers.set(type, [...this.handlers.get(type) ?? [], listener]); return this; }
+  isOpen(): boolean { return this.map !== undefined; }
+  getElement(): HTMLElement | undefined { return this.container; }
+  addTo(map: PopupMap): this {
+    this.map = map;
+    const container = document.createElement('div');
+    container.className = 'maplibregl-popup';
+    const content = document.createElement('div');
+    content.className = 'maplibregl-popup-content';
+    content.textContent = this.text;
+    const close = document.createElement('button');
+    close.className = 'maplibregl-popup-close-button';
+    content.append(close); container.append(content);
+    (map.options['container'] as HTMLElement).append(container);
+    this.container = container;
+    if (this.options.focusAfterOpen) close.focus();
+    for (const listener of this.handlers.get('open') ?? []) listener();
+    return this;
+  }
+  remove(): this {
+    this.container?.remove(); this.container = undefined; this.map = undefined;
+    for (const listener of this.handlers.get('close') ?? []) listener();
+    return this;
+  }
+}
+
+/** Mirrors the peer marker: keypress and the map container's click toggle the bound popup. */
+class FakeMarker {
+  readonly element = document.createElement('div');
+  private popup?: FakePopup;
+  private map?: PopupMap;
+  constructor() { this.element.className = 'maplibregl-marker'; }
+  setLngLat(): this { return this; }
+  setPopup(popup?: FakePopup): this { this.popup = popup; return this; }
+  getPopup(): FakePopup | undefined { return this.popup; }
+  getElement(): HTMLElement { return this.element; }
+  addTo(map: PopupMap): this {
+    this.map = map;
+    const container = map.options['container'] as HTMLElement;
+    container.append(this.element);
+    this.element.addEventListener('keypress', event => {
+      if (event.code === 'Space' || event.code === 'Enter') this.togglePopup();
+    });
+    container.addEventListener('click', event => {
+      if (this.popup && this.element.contains(event.target as Node)) this.togglePopup();
+    });
+    return this;
+  }
+  togglePopup(): this {
+    if (!this.popup || !this.map) return this;
+    if (this.popup.isOpen()) this.popup.remove(); else this.popup.addTo(this.map);
+    return this;
+  }
+  remove(): void { this.popup?.remove(); this.element.remove(); }
+}
+
+class PopupMap extends ControlMapEngine {
+  static override initialReady = true;
+  setPadding(): void {}
+}
+
+const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+const originalContext = HTMLCanvasElement.prototype.getContext;
+const settle = async () => {
+  for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+  await new Promise(resolve => setTimeout(resolve, 20));
+};
+const active = () => deepActiveElementIn(document);
+
+async function mount(onActivate?: (event: CustomEvent<LyraMapMarkerActivationDetail>, input: HTMLInputElement) => void) {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><input aria-label="Rename"></div>`);
+  const input = wrapper.querySelector('input')!;
+  const element = document.createElement('lr-map') as LyraMap;
+  element.engine = 'maplibre'; element.initialization = 'eager'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+  element.style.cssText = 'inline-size:400px;block-size:300px'; element.controls = { attribution: false };
+  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
+    Map: PopupMap, AttributionControl: FakeAttributionControl, Marker: FakeMarker, Popup: FakePopup,
+  });
+  const events: CustomEvent<LyraMapMarkerActivationDetail>[] = [];
+  element.addEventListener('lr-map-marker-activate', event => {
+    events.push(event);
+    onActivate?.(event, input);
+  });
+  wrapper.append(element);
+  await waitUntil(() => element.map !== undefined); await element.updateComplete;
+  (element.map as unknown as PopupMap).fire('load'); await element.updateComplete;
+  element.markers = [{ id: 'station', lngLat: [6.13, 49.61], label: 'Station' }];
+  await element.updateComplete;
+  const marker = await waitUntil(() => element.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker'))
+    .then(() => element.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker')!);
+  const popup = () => element.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]');
+  return { element, input, marker, events, popup };
+}
+
+describe('lr-map marker activation and popup focus', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
+      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
+    } as typeof originalContext;
+  });
+  afterEach(() => {
+    fixtureCleanup(); HTMLCanvasElement.prototype.getContext = originalContext;
+    if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
+    else Reflect.deleteProperty(window, 'IntersectionObserver');
+  });
+
+  it('opens the popup and focuses it after an unprevented keyboard activation', async () => {
+    const h = await mount();
+    await focusByKeyboard(h.marker);
+    await sendKeys({ press: 'Enter' });
+    expect(h.events.length).to.equal(1);
+    expect(h.events[0]!.cancelable).to.equal(true);
+    expect(h.events[0]!.defaultPrevented).to.equal(false);
+    await settle();
+    expect(h.popup() !== null).to.equal(true);
+    expect(h.marker.getAttribute('aria-expanded')).to.equal('true');
+    expect(active() === h.popup()!.querySelector('[part~="popup-close-button"]')).to.equal(true);
+  });
+
+  it('toggles the popup once per Enter or Space', async () => {
+    const h = await mount();
+    await focusByKeyboard(h.marker);
+    await sendKeys({ press: 'Space' });
+    expect(h.popup() !== null).to.equal(true);
+    await focusByKeyboard(h.marker);
+    await sendKeys({ press: 'Enter' });
+    await settle();
+    expect(h.events.length).to.equal(2);
+    expect(h.popup() === null).to.equal(true);
+    expect(h.marker.getAttribute('aria-expanded')).to.equal('false');
+  });
+
+  it('keeps the popup closed and focus on the marker when the activation is canceled', async () => {
+    const h = await mount(event => event.preventDefault());
+    await focusByKeyboard(h.marker);
+    for (const key of ['Enter', 'Space']) await sendKeys({ press: key });
+    await settle();
+    expect(h.events.length).to.equal(2);
+    expect(h.events.every(event => event.defaultPrevented)).to.equal(true);
+    expect(h.popup() === null).to.equal(true);
+    expect(h.marker.getAttribute('aria-expanded')).to.equal('false');
+    expect(active() === h.marker).to.equal(true);
+  });
+
+  it('keeps focus on a host control focused inside the activation listener', async () => {
+    const h = await mount((_event, input) => input.focus());
+    await focusByKeyboard(h.marker);
+    await sendKeys({ press: 'Enter' });
+    await settle();
+    expect(active() === h.input).to.equal(true);
+    expect(h.popup() !== null, 'the unprevented popup still opens').to.equal(true);
+    expect(h.marker.getAttribute('aria-expanded')).to.equal('true');
+  });
+
+  it('keeps a host focus move and a cancel for pointer activation', async () => {
+    const moved = await mount((_event, input) => input.focus());
+    moved.marker.click();
+    await settle();
+    expect(active() === moved.input).to.equal(true);
+    expect(moved.popup() !== null).to.equal(true);
+    fixtureCleanup();
+    const canceled = await mount(event => event.preventDefault());
+    canceled.marker.click();
+    await settle();
+    expect(canceled.popup() === null).to.equal(true);
+    const vetoedClick = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    vetoedClick.preventDefault();
+    canceled.marker.dispatchEvent(vetoedClick);
+    expect(canceled.events.length, 'a click canceled before activation does not activate').to.equal(1);
+    expect(canceled.popup() !== null, 'and leaves the peer toggle untouched').to.equal(true);
+  });
+});
+
+describe('lr-map marker activation on the real engine', () => {
+  afterEach(() => fixtureCleanup());
+
+  it('honors cancel and host focus moves against the peer keypress toggle', async function () {
+    requireWebgl2.call(this);
+    let mode: 'default' | 'cancel' | 'focus' = 'cancel';
+    const wrapper = await fixture<HTMLDivElement>(html`<div><input aria-label="Rename">
+      <lr-map engine="maplibre" style="inline-size:400px;block-size:300px"></lr-map></div>`);
+    const input = wrapper.querySelector('input')!;
+    const el = wrapper.querySelector('lr-map') as LyraMap;
+    el.addEventListener('lr-map-marker-activate', event => {
+      if (mode === 'cancel') event.preventDefault();
+      else if (mode === 'focus') input.focus();
+    });
+    el.mapStyle = LYRA_MAP_EMPTY_STYLE;
+    await waitUntil(() => el.map != null, 'map never initialized', { timeout: 5000 });
+    (el.map as unknown as { fire(type: string): void }).fire('load');
+    el.markers = [{ id: 'station', lngLat: [0, 0], label: 'Station' }];
+    await el.updateComplete;
+    const marker = await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker'))
+      .then(() => el.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker')!);
+    const popup = () => el.shadowRoot!.querySelector('.maplibregl-popup');
+
+    await focusByKeyboard(marker);
+    await sendKeys({ press: 'Enter' }); await settle();
+    expect(popup() === null).to.equal(true);
+    expect(active() === marker).to.equal(true);
+
+    mode = 'focus';
+    await sendKeys({ press: 'Enter' }); await settle();
+    expect(popup() !== null).to.equal(true);
+    expect(active() === input).to.equal(true);
+
+    mode = 'default';
+    await focusByKeyboard(marker);
+    await sendKeys({ press: 'Enter' }); await settle();
+    expect(popup() === null, 'Enter closes the open popup exactly once').to.equal(true);
+    await sendKeys({ press: 'Enter' }); await settle();
+    expect(popup() !== null).to.equal(true);
+    expect(popup()!.contains(active())).to.equal(true);
+  });
+});
