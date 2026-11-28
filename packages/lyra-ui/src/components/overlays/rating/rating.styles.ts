@@ -119,6 +119,10 @@ export const styles = css`
   [part="star"] [aria-hidden="true"] > * {
     max-inline-size: 100%;
   }
+  /* The renderer-output wrapper never takes pointer input, so the star stays the one target. */
+  .symbol {
+    pointer-events: none;
+  }
   /* white-space keeps a consumer getSymbol() glyph at its natural width inside the
      percentage-wide overlay, so overflow: hidden clips it mid-symbol -- the partial fill --
      instead of reflowing it. */

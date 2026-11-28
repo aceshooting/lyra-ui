@@ -1,7 +1,7 @@
 import { nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from './style-map.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { resolveLyraScopedString } from '@aceshooting/lyra-ui/localization.js';
 import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
@@ -2626,7 +2626,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         tabindex=${this.toolbarKey === name ? '0' : '-1'}
         @pointerdown=${() => this.retainToolbarSelection()}
         @keydown=${(event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') this.retainToolbarSelection(); }}>
-        <span class="tool-glyph" style=${swatch ? styleMap({ '--_tool-swatch': swatch }) : nothing}>${this.renderToolIcon(name)}</span>
+        <span class="tool-glyph" style=${styleMap(swatch ? { '--_tool-swatch': swatch } : {})}>${this.renderToolIcon(name)}</span>
       </${buttonTag}>
       ${content}
     </${popoverTag}>`;

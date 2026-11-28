@@ -12,6 +12,7 @@ import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import '../../lr-spreadsheet-viewer.js';
 import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { assertScrollFrameFollowsAdoption, shrinkAnchorRetry } from '../../../../test/viewer-scroll-test-support.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 
@@ -74,6 +75,26 @@ const GRID_WORKBOOK = {
 };
 
 describe('lr-spreadsheet-viewer', () => {
+  it('renders the column window and cells without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraSpreadsheetViewer;
+    const restore = fetchBuffer(buffer({ Sheet1: [['Name', 'Qty'], ['Ada', 1]] }));
+    try {
+      const writes = await recordInlineStyleWrites(async () => {
+        el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
+        el.src = 'https://example.test/book.xlsx';
+        await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part="data-row"]') != null);
+        await el.updateComplete;
+      });
+      expect(writes).to.deep.equal([]);
+      const row = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelector<HTMLElement>('[part="data-row"]')!;
+      expect(row.style.getPropertyValue('min-inline-size')).to.equal('calc(2 * var(--lr-size-8rem))');
+      const cells = [...row.querySelectorAll<HTMLElement>('[part~="cell"]')];
+      expect(cells.map((cell) => cell.style.getPropertyValue('grid-column-start'))).to.deep.equal(['1', '2']);
+      expect(cells.map((cell) => cell.style.getPropertyValue('--_lr-table-column-divider'))).to.deep.equal(['', '0']);
+    } finally {
+      restore();
+    }
+  });
   it('reports a current fetch AbortError and relocalizes the error without retrying', async () => {
     const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
     const original = window.fetch;

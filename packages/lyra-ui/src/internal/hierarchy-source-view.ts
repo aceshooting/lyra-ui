@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
+import { styleMap } from './style-map.js';
 import type { LyraHierarchyRow } from '../data-sources.js';
 import type { LyraVirtualList } from '../components/layout/virtual-list/virtual-list.class.js';
 import type { HierarchySourceController } from './hierarchy-source-controller.js';
@@ -60,7 +61,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       return slot.state === 'ready' && slot.value === row && epoch === control.epoch && projection === control.projection;
     };
     return html`<div part="source-row" role="treeitem" data-source-key=${row.key}
-      style=${`--source-depth: ${Math.min(32, row.level - 1)}`}
+      style=${styleMap({ '--source-depth': `${Math.min(32, row.level - 1)}` })}
       aria-label=${options.name(row.value)} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize}
       aria-expanded=${row.childCount ? String(row.expanded) : nothing} aria-selected=${String(row.selected)}
       aria-checked=${row.selectionState === 'partial' ? 'mixed' : nothing} aria-disabled=${String(Boolean(row.disabled || control.error))}

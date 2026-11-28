@@ -4,7 +4,7 @@ import { sourceCount, sourceRevision } from '../../../internal/source-request-co
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';

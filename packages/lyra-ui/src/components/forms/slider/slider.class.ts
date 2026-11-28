@@ -8,6 +8,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
@@ -1541,10 +1542,10 @@ export class LyraSlider extends LyraSliderBase {
   }
 
   /** Position one absolutely-placed child along the current value axis. */
-  private offsetStyle(percent: number): string {
+  private offsetStyle(percent: number): StyleInfo {
     return this.orientation === 'vertical'
-      ? `inset-block-end:${percent}%`
-      : `inset-inline-start:${percent}%`;
+      ? { 'inset-block-end': `${percent}%` }
+      : { 'inset-inline-start': `${percent}%` };
   }
 
   /** Tick positions (as percentages) for `with-markers`, or an empty list when
@@ -1641,11 +1642,10 @@ export class LyraSlider extends LyraSliderBase {
       : 'tooltip tooltip__tooltip';
     const showTooltip = this.withTooltip || this.tooltip !== 'none';
     const placement = this.tooltip === 'none' ? this.tooltipPlacement : this.tooltip;
-    const tooltipStyle = `${this.offsetStyle(percent)};--lr-slider-tooltip-distance:${finiteRange(
-      this.tooltipDistance,
-      8,
-      0,
-    )}`;
+    const tooltipStyle: StyleInfo = {
+      ...this.offsetStyle(percent),
+      '--lr-slider-tooltip-distance': `${finiteRange(this.tooltipDistance, 8, 0)}`,
+    };
     return html`
       <div
         part=${partName}
@@ -1662,7 +1662,7 @@ export class LyraSlider extends LyraSliderBase {
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-readonly=${this.readonly ? 'true' : 'false'}
         aria-invalid=${invalid ? 'true' : 'false'}
-        style=${this.offsetStyle(percent)}
+        style=${styleMap(this.offsetStyle(percent))}
         @pointerdown=${(e: PointerEvent) => this.onPointerDown(handle, e)}
         @keydown=${(e: KeyboardEvent) => this.onKeyDown(handle, e)}
         @keyup=${this.onKeyUp}
@@ -1674,7 +1674,7 @@ export class LyraSlider extends LyraSliderBase {
             part=${tooltipPart}
             data-placement=${placement}
             aria-hidden="true"
-            style=${tooltipStyle}
+            style=${styleMap(tooltipStyle)}
           >
             <span part="tooltip__content tooltip__body">${valueText ?? numeric}</span>
             <span part="tooltip__arrow"></span>
@@ -1707,9 +1707,9 @@ export class LyraSlider extends LyraSliderBase {
       ? this.percentOf(this.maxValue)
       : Math.max(valuePercent, offsetPercent);
     const span = Math.max(0, endPercent - startPercent);
-    const indicatorStyle = vertical
-      ? `inset-block-end:${startPercent}%;block-size:${span}%`
-      : `inset-inline-start:${startPercent}%;inline-size:${span}%`;
+    const indicatorStyle: StyleInfo = vertical
+      ? { 'inset-block-end': `${startPercent}%`, 'block-size': `${span}%` }
+      : { 'inset-inline-start': `${startPercent}%`, 'inline-size': `${span}%` };
     const markers = this.markerPercents();
     const marks = this.markPositions();
     const markLabels = marks.some((mark) => mark.label !== undefined);
@@ -1738,20 +1738,20 @@ export class LyraSlider extends LyraSliderBase {
       >
         <div class="track-axis">
           <div part="track"></div>
-          <div part="indicator" style=${indicatorStyle}></div>
+          <div part="indicator" style=${styleMap(indicatorStyle)}></div>
           ${markers.length > 0
             ? html`<div part="markers" aria-hidden="true">
                 ${markers.map(
-                  (percent) => html`<span part="marker" style=${this.offsetStyle(percent)}></span>`,
+                  (percent) => html`<span part="marker" style=${styleMap(this.offsetStyle(percent))}></span>`,
                 )}
               </div>`
             : nothing}
           ${marks.length > 0
             ? html`<div part="marks" aria-hidden="true">
                 ${marks.map(
-                  ({ percent, label }) => html`<span part="mark" style=${this.offsetStyle(percent)}></span>${label === undefined
+                  ({ percent, label }) => html`<span part="mark" style=${styleMap(this.offsetStyle(percent))}></span>${label === undefined
                     ? nothing
-                    : html`<span part="mark-label" style=${this.offsetStyle(percent)}>${label}</span>`}`,
+                    : html`<span part="mark-label" style=${styleMap(this.offsetStyle(percent))}>${label}</span>`}`,
                 )}
               </div>`
             : nothing}

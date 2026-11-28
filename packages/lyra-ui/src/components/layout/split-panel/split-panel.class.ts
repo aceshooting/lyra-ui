@@ -1,4 +1,5 @@
 import { html, type ComplexAttributeConverter, type PropertyValues, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -981,7 +982,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       <div
         part="base"
         data-orientation=${orientation}
-        style=${`--_lr-split-panel-start-position: ${startPosition}%`}
+        style=${styleMap({ '--_lr-split-panel-start-position': `${startPosition}%` })}
       >
         <div part="start panel"><slot name="start"></slot></div>
         <div

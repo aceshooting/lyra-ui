@@ -1,4 +1,5 @@
 import { fixture, expect, html } from '@open-wc/testing';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import '../../lr-sparkline.js';
 import type { LyraSparkline } from '../../lr-sparkline.js';
 import type { LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
@@ -641,4 +642,15 @@ describe('.strings overrides (every localize() key)', () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(sinkTexts('assertive')).to.include('UNAVAILABLE-MARKER');
   });
+});
+
+it('renders the gradient fill without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraSparkline;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-sparkline appearance="gradient" data="1 3 2" label="Gradient"></lr-sparkline>`)) as LyraSparkline;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const fill = el.shadowRoot!.querySelector<SVGPathElement>('[part~="fill"]')!;
+  expect(fill.style.getPropertyValue('fill')).to.match(/^url\(/);
 });

@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -2275,4 +2276,27 @@ it('degrades hostile or revoked proxies in the command list, a command, or its k
   el.hide();
   await el.updateComplete;
   expect(el.open).to.be.false;
+});
+
+it('renders grouped virtual rows without inline style attribute writes (style-src CSP)', async () => {
+  const commands = Array.from({ length: 12 }, (_, index) => ({
+    commandId: `command-${index}`,
+    label: `Command ${index}`,
+    group: index < 6 ? 'First' : 'Second',
+  }));
+  let el!: LyraCommandPalette;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${commands}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const spacer = el.shadowRoot!.querySelector<HTMLElement>('[part="list-spacer"]')!;
+  const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="command"]')];
+  const groups = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="group"]')];
+  expect(spacer.style.blockSize).to.match(/^\d+(\.\d+)?px$/);
+  expect(rows.length).to.be.greaterThan(0);
+  expect(rows.every((row) => row.style.transform.startsWith('translateY('))).to.equal(true);
+  expect(groups.length).to.be.greaterThan(0);
+  expect(groups.every((group) => group.style.transform.startsWith('translateY('))).to.equal(true);
 });

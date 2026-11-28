@@ -13,6 +13,7 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -772,7 +773,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
           })}
           ${layout.placed.map(
             (node) => svg`
-              <g part="node" data-id=${node.id} style=${`transform: translate(${node.x}px, ${node.y}px)`} @click=${() =>
+              <g part="node" data-id=${node.id} style=${styleMap({ transform: `translate(${node.x}px, ${node.y}px)` })} @click=${() =>
               current() && this.onNodeClick(node)}>
                 <line
                   class="node-hit"

@@ -7,6 +7,7 @@ import type {
   SchemaValidationIssue,
 } from '../../lr-json-schema-viewer.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { render } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -1222,4 +1223,23 @@ it('speaks each issue severity as text, isolates names and constraints, and inde
   const trigger = constraints.parentElement!.querySelector('[part="node-trigger"]') as HTMLElement;
   expect(getComputedStyle(constraints).marginInlineStart).to.equal(getComputedStyle(trigger).marginInlineStart);
   expect(getComputedStyle(constraints).marginInlineStart).to.not.equal('0px');
+});
+
+describe('lr-json-schema-viewer style-src CSP', () => {
+  it('indents nodes without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraJsonSchemaViewer;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraJsonSchemaViewer>(html`
+        <lr-json-schema-viewer .schema=${{ type: 'object', properties: { name: { type: 'string' } } } as JsonSchemaNode}></lr-json-schema-viewer>
+      `);
+      await el.updateComplete;
+      el.schema = { type: 'object', properties: { name: { type: 'string' }, age: { type: 'number' } } } as JsonSchemaNode;
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const depths = [...el.shadowRoot!.querySelectorAll<HTMLElement>('li[part~="node"]')]
+      .map((node) => node.style.getPropertyValue('--_lr-schema-depth'));
+    expect(depths.length).to.be.greaterThan(0);
+    expect(depths[0]).to.equal('0');
+  });
 });

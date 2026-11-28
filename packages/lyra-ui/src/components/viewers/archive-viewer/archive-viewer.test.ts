@@ -9,6 +9,12 @@ import type { LyraArchiveViewer } from '../../lr-archive-viewer.js';
 import type JSZipType from 'jszip';
 import { assembleZip, zipEntry } from './fixtures/zip-builder.js';
 import { viewerHostRole } from '../viewer-semantic-owner.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+
+/** Adopted constructed sheets in a root that carry the archive's nested highlight rules. */
+const highlightSheetCount = (root: ShadowRoot | null | undefined): number =>
+  (root?.adoptedStyleSheets ?? []).filter((sheet) =>
+    Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n').includes('--lr-archive-viewer-highlight-active-outline')).length;
 
 function deferred<T>(): {
   promise: Promise<T>;
@@ -155,6 +161,21 @@ expectLocaleFallback('ar-EG', ['archiveViewerFile', 'documentPreviewEmpty', 'doc
 describe('archive localization', () => { it('defines archive messages', () => { expect(LYRA_DEFAULT_STRINGS.archiveViewerEmpty).to.be.a('string'); expect(LYRA_DEFAULT_STRINGS.archiveViewerFolder).to.be.a('string'); expect(LYRA_DEFAULT_STRINGS.archiveViewerFile).to.be.a('string'); }); });
 
 describe('lr-archive-viewer', () => {
+  it('renders the last-entry divider without inline style attribute writes (style-src CSP)', async () => {
+    let listing!: Awaited<ReturnType<typeof listingWithEntries>>;
+    const writes = await recordInlineStyleWrites(async () => {
+      listing = await listingWithEntries(['a.txt', 'b.txt', 'c.txt']);
+      await listing.el.updateComplete;
+    });
+    try {
+      expect(writes).to.deep.equal([]);
+      expect(highlightSheetCount(listing.list.shadowRoot)).to.equal(1);
+      const entries = [...listing.list.shadowRoot!.querySelectorAll<HTMLElement>('[part="entry"]')];
+      expect(entries.map((entry) => entry.style.getPropertyValue('--_lr-archive-viewer-entry-divider'))).to.deep.equal(['', '', '0']);
+    } finally {
+      listing.restore();
+    }
+  });
   it('renders the empty state by default', async () => { const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`); expect(el.shadowRoot!.querySelector('.empty-note')!.textContent).to.equal('No document to display.'); });
 
   it('exposes max-height as a live scroll cap on the archive body', async () => {
@@ -373,7 +394,7 @@ describe('lr-archive-viewer', () => {
     const restore = stubFetch(await buildZip({ 'README.txt': 'hello world' }));
     try {
       el.src = 'https://example.test/archive.zip';
-      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('style[data-lr-archive-highlight-styles]') != null);
+      await waitUntil(() => highlightSheetCount(el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot) === 1);
       await el.updateComplete;
       let leaked = 0;
       el.addEventListener('lr-visible-range-change', () => leaked++);
@@ -1219,13 +1240,14 @@ describe('lr-archive-viewer part reachability through the embedded virtual list'
     }
   });
 
-  it('does not append a second highlight stylesheet when one is already present in the virtual-list shadow root', async () => {
+  it('does not adopt a second highlight stylesheet when one is already adopted in the virtual-list shadow root', async () => {
     const { el, vlistRoot, restore } = await listing();
     try {
-      expect(vlistRoot.querySelectorAll('style[data-lr-archive-highlight-styles]')).to.have.lengthOf(1);
+      expect(highlightSheetCount(vlistRoot)).to.equal(1);
+      expect(vlistRoot.querySelectorAll('style').length).to.equal(0);
       (el as unknown as { styledVirtualListRoot: ShadowRoot | null }).styledVirtualListRoot = null;
       (el as unknown as { syncArchiveNestedRoot(): void }).syncArchiveNestedRoot();
-      expect(vlistRoot.querySelectorAll('style[data-lr-archive-highlight-styles]')).to.have.lengthOf(1);
+      expect(highlightSheetCount(vlistRoot)).to.equal(1);
     } finally {
       restore();
     }

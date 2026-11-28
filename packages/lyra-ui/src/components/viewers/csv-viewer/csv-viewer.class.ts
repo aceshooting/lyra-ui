@@ -9,7 +9,7 @@ import { snapshotViewerRows } from '../../../internal/delimited-data.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import {
@@ -448,7 +448,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       part=${part}
       role=${header ? 'row' : 'presentation'}
       aria-rowindex=${header ? '1' : nothing}
-      style=${window.style}
+      style=${styleMap(window.style)}
     >
       ${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((index) =>
         this.renderCell(
@@ -649,9 +649,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     return html`<div
       part="base"
       role=${viewerSemanticRole(this, 'region') ?? nothing}
-      style=${maxHeight
-        ? styleMap({ '--lr-csv-viewer-max-height': maxHeight })
-        : nothing}
+      style=${styleMap(maxHeight ? { '--lr-csv-viewer-max-height': maxHeight } : {})}
       aria-label=${label ?? nothing}
       aria-busy=${(this.dataSource !== undefined ? this.provider.busy : this.fetchState.kind === 'loading') ? 'true' : 'false'}
     >

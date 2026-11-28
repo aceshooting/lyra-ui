@@ -2544,6 +2544,10 @@ response**, not the page's. Serve the same `Content-Security-Policy` header on t
 chunk (and its imported modules) so vector-tile and GeoJSON requests stay restricted. A `blob:` or
 `data:` worker inherits the page's policy.
 
+The map sets its own element styles through the CSSOM, so it needs no `style-src 'unsafe-inline'`;
+see [Content Security Policy: `style-src`](shared/styles-and-tokens.md#content-security-policy-style-src)
+for the library-wide rule and its exceptions.
+
 A minimal policy for one vector-tile host whose style, glyphs and sprites live there, merged into
 an application served from its own origin:
 

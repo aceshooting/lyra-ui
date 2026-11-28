@@ -2,6 +2,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-span-waterfall.js';
 import type { LyraSpanWaterfall } from '../../lr-span-waterfall.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { MAX_RENDERED_LYRA_SPANS, type LyraSpan } from '../trace-tree/span.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -891,7 +892,7 @@ it('renders a bounded finite axis at extreme finite public bounds', async () => 
   `);
   const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick"]')];
   expect(ticks.length).to.be.at.most(8);
-  expect(ticks.every((tick) => !tick.getAttribute('style')!.includes('Infinity'))).to.be.true;
+  expect(ticks.every((tick) => !(tick.getAttribute('style') ?? '').includes('Infinity'))).to.be.true;
 });
 
 it('aligns the ruler and bar track in wide, narrow, LTR, and RTL allocations', async () => {
@@ -957,12 +958,12 @@ describe('lr-span-waterfall trace extent past the render cap', () => {
     )) as LyraSpanWaterfall;
     await el.updateComplete;
 
-    const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')];
+    const bars = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="bar"]')];
     expect(bars.length, 'the row projection stays capped').to.equal(MAX_RENDERED_LYRA_SPANS);
     expect(
-      bars[0]!.getAttribute('style'),
+      bars[0]!.style.getPropertyValue('--_lr-span-waterfall-width'),
       'a 1s span in a 10s trace occupies a tenth of the track, not all of it',
-    ).to.contain('--_lr-span-waterfall-width:10%');
+    ).to.equal('10%');
     const tickLabels = [...el.shadowRoot!.querySelectorAll('[part="tick-label"]')].map(
       (tick) => tick.textContent?.trim() ?? '',
     );
@@ -1101,4 +1102,23 @@ it('shows status text and duration at a wide container width', async () => {
   const status = el.shadowRoot!.querySelector<HTMLElement>('[part="status-text"]')!;
   expect(getComputedStyle(status.parentElement!).display).to.not.equal('none');
   expect(status.getBoundingClientRect().width).to.be.greaterThan(0);
+});
+
+describe('lr-span-waterfall style-src CSP', () => {
+  it('places bars and ticks without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraSpanWaterfall;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${SPANS.slice(0, 2)}></lr-span-waterfall>`);
+      await el.updateComplete;
+      el.spans = SPANS;
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const root = el.shadowRoot!.querySelector<HTMLElement>('[part~="bar"]')!;
+    expect([root.style.getPropertyValue('--_lr-span-waterfall-start'), root.style.getPropertyValue('--_lr-span-waterfall-width')])
+      .to.deep.equal(['0%', '100%']);
+    const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick"]')];
+    expect(ticks.length).to.be.greaterThan(0);
+    expect(ticks.every((tick) => tick.style.getPropertyValue('inset-inline-start').endsWith('%'))).to.equal(true);
+  });
 });

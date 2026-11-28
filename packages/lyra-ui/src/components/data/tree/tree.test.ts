@@ -1,4 +1,5 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-tree.js';
 import type { LyraTree, LyraTreeNodeData } from '../../lr-tree.js';
@@ -1023,4 +1024,17 @@ describe('.strings overrides (every localize() key)', () => {
     expect(retry.trim()).to.equal('TR-RETRY');
     expect(error.textContent!.replace(retry, '').trim()).to.equal('TR-SOURCE-ERROR');
   });
+});
+
+it('renders nested row indentation without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraTree;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-tree><lr-tree-item expanded>Root<lr-tree-item>Child</lr-tree-item></lr-tree-item></lr-tree>`)) as LyraTree;
+    await el.updateComplete;
+    for (const item of el.querySelectorAll<LyraTreeItem>('lr-tree-item')) await item.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const depths = [...el.querySelectorAll<HTMLElement>('lr-tree-item')].map((item) =>
+    Number(item.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!.style.getPropertyValue('--lr-tree-depth')));
+  expect(depths[1]! - depths[0]!).to.equal(1);
 });

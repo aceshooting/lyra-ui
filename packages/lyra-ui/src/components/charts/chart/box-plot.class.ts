@@ -5,6 +5,7 @@ import { boundChartSeriesValues } from './chart-series-bounds.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
@@ -1450,7 +1451,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
               <span
                 part="legend-swatch"
                 data-encoding=${encoding ?? nothing}
-                style="background-color:${color}"
+                style=${styleMap({ 'background-color': color })}
               ></span>
               <span>${this.seriesDisplayLabel(series)}</span>
             </button>

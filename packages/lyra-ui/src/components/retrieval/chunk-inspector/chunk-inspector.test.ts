@@ -260,7 +260,7 @@ it('clamps hostile scores to the documented 0-100 display range and keeps sortin
   const rows = [...el.shadowRoot!.querySelectorAll('[part~="chunk"]')];
   expect(rows.map((row) => row.querySelector('[part~="title"]')!.textContent?.trim())).to.deep.equal(['high', 'nan', 'low']);
   expect(el.shadowRoot!.querySelector('[part~="score"]')!.textContent).to.include('100%');
-  expect(el.shadowRoot!.querySelectorAll('[part~="score-fill"]')[2]!.getAttribute('style')).to.include('inline-size:0%');
+  expect((el.shadowRoot!.querySelectorAll('[part~="score-fill"]')[2] as HTMLElement).style.getPropertyValue('inline-size')).to.equal('0%');
 });
 
 it('maps score tiers per thresholds: high >= 0.75 success, medium >= 0.5 warning, else low danger', async () => {

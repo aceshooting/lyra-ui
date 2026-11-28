@@ -15,6 +15,7 @@ import type { LyraDatasetViewer } from '../../lr-dataset-viewer.js';
 import { findDocumentRenderer } from '../document-viewer/registry.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { VIEWER_SEARCH_WORK_LIMIT } from '../viewer-search-limits.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 
 const TAB_DATA = 'name\tage\tcity\nAda\t30\tLondon\nGrace\t85\tArlington';
 const GRID_DATASET =
@@ -39,6 +40,27 @@ expectLocaleFallback('ar', ['datasetViewerCaption', 'documentPreviewEmpty', 'doc
 expectLocaleFallback('tr', ['datasetViewerCaption', 'documentPreviewEmpty', 'documentPreviewTypeDataset', 'loadingDocument', 'highlightWithLabel', 'cellHighlightWithLabel', 'datasetViewerLabel']);
 
 describe('lr-dataset-viewer', () => {
+  it('renders max-height, the column window and the last-row divider without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraDatasetViewer;
+    const restore = fetchText(GRID_DATASET);
+    try {
+      const writes = await recordInlineStyleWrites(async () => {
+        el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer max-height="12rem"></lr-dataset-viewer>`);
+        el.src = 'https://example.test/data.tsv';
+        await waitUntil(() => (el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelectorAll('[part="data-row"]').length ?? 0) === 3);
+        await el.updateComplete;
+      });
+      expect(writes).to.deep.equal([]);
+      const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      expect(base.style.getPropertyValue('--lr-dataset-viewer-max-height')).to.equal('12rem');
+      const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header-row"]')!;
+      expect(header.style.getPropertyValue('min-inline-size')).to.equal('calc(2 * var(--lr-size-8rem))');
+      const rows = [...el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelectorAll<HTMLElement>('[part="data-row"]')];
+      expect(rows.map((row) => row.style.getPropertyValue('--_lr-dataset-viewer-row-divider'))).to.deep.equal(['', '', '0']);
+    } finally {
+      restore();
+    }
+  });
   it('reports a current fetch AbortError and relocalizes the error without retrying', async () => {
     const el = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer></lr-dataset-viewer>`);
     const original = window.fetch;

@@ -6,7 +6,7 @@ import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSour
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { templateContent } from 'lit/directives/template-content.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates, type LyraAnchorTargetEventMap } from '../../../internal/anchor-target-base.js';
@@ -1314,9 +1314,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('notebookViewerLabel'));
     return html`<div
       part="base"
-      style=${maxHeight
-        ? styleMap({ '--lr-notebook-viewer-max-height': maxHeight })
-        : nothing}
+      style=${styleMap(maxHeight ? { '--lr-notebook-viewer-max-height': maxHeight } : {})}
       role=${viewerSemanticRole(this, 'region') ?? nothing}
       aria-label=${label ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}

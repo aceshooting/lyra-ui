@@ -4,6 +4,7 @@ import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
 import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
@@ -414,10 +415,10 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
             : nothing}
         </div>
         <div part="body" aria-busy=${this.streaming ? 'true' : 'false'}>
-          <slot style=${this.view === 'code' ? 'display:none' : nothing}></slot>
+          <slot style=${styleMap(this.view === 'code' ? { display: 'none' } : {})}></slot>
           <slot
             name="code"
-            style=${this.view === 'preview' ? 'display:none' : nothing}
+            style=${styleMap(this.view === 'preview' ? { display: 'none' } : {})}
             @slotchange=${this.onCodeSlotChange}
           ></slot>
           ${this.streaming

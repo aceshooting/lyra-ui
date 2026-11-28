@@ -10,7 +10,7 @@ import { snapshotViewerRows, ownTableValue } from '../../../internal/delimited-d
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -527,7 +527,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       part=${part}
       role=${header ? 'row' : 'presentation'}
       aria-rowindex=${header ? '1' : nothing}
-      style=${window.style}
+      style=${styleMap(window.style)}
       >${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((index) =>
         this.renderCell(
           row[index],
@@ -757,9 +757,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     return html`<div
       part="base"
       role=${viewerSemanticRole(this, 'region') ?? nothing}
-      style=${maxHeight
-        ? styleMap({ '--lr-spreadsheet-viewer-max-height': maxHeight })
-        : nothing}
+      style=${styleMap(maxHeight ? { '--lr-spreadsheet-viewer-max-height': maxHeight } : {})}
       aria-label=${viewerSemanticLabel(
         this,
         normalizeLabel(this.name) ?? this.localize('spreadsheetViewerLabel')

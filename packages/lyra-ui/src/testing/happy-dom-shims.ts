@@ -408,6 +408,7 @@ function installHappyDomDirectionShim(): void {
     probe.remove();
   }
   if (supported) return;
+  // policy-allow(inline-style): a Happy DOM test-environment shim, never loaded in a browser.
   const style = document.createElement('style');
   // Happy DOM's stylesheet matching also lacks case-insensitive attribute flags.
   const selector = (value: string): string => {

@@ -4,6 +4,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { property, query, state } from 'lit/decorators.js';
 import {
@@ -1439,9 +1440,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         <span class="scroll-hint-probe" aria-hidden="true"></span>
         <div
           part="track"
-          style=${`--_lr-carousel-computed-slide-basis: ${this.computedSlideBasis(
-            perPage
-          )}`}
+          style=${styleMap({
+            '--_lr-carousel-computed-slide-basis': this.computedSlideBasis(perPage),
+          })}
         >
           <span class="loop-clones" data-clone-set="before"></span>
           <slot @slotchange=${this.onSlotChange}></slot>

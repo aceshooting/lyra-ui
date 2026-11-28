@@ -5,6 +5,7 @@ import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state, query } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -1266,10 +1267,10 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (activeRow >= 0 && activeRow < start) visibleRows.unshift({ row: rows[activeRow]!, index: activeRow });
     else if (activeRow >= end) visibleRows.push({ row: rows[activeRow]!, index: activeRow });
     return html`
-      <div part="virtual-spacer" style=${`block-size: ${rows.length * rowHeight}px`}>
+      <div part="virtual-spacer" style=${styleMap({ 'block-size': `${rows.length * rowHeight}px` })}>
         ${repeat(visibleRows, ({ index }) => index,
           ({ row, index }) => html`
-            <div part="virtual-row" role="group" aria-label=${this.groupLabel(row.heading)} style=${`transform: translateY(${index * rowHeight}px)`}>
+            <div part="virtual-row" role="group" aria-label=${this.groupLabel(row.heading)} style=${styleMap({ transform: `translateY(${index * rowHeight}px)` })}>
               ${row.group ? html`<div part="group-label">${this.groupLabel(row.group)}</div>` : html`<div part="virtual-label" aria-hidden="true"></div>`}
               <div part="virtual-items">
                 ${row.items.map(({ item, index }) => this.renderEmojiButton(item, index, total, selectedIndex))}

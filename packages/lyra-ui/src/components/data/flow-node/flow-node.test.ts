@@ -1,4 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-node.js';
 import type { LyraFlowNode } from '../../lr-flow-node.js';
@@ -910,4 +911,16 @@ it('isolates the caller heading under an RTL host', async () => {
   const el = (await fixture(html`<lr-flow-node dir="rtl" heading=".gitignore"></lr-flow-node>`)) as LyraFlowNode;
   const node = el.shadowRoot!.querySelector('[part="heading"] > bdi');
   expect(node ? `${node.getAttribute('dir')}:${node.textContent}` : null).to.equal('auto:.gitignore');
+});
+
+it('renders the progress fill without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraFlowNode;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-flow-node progress="40"></lr-flow-node>`)) as LyraFlowNode;
+    await el.updateComplete;
+    el.progress = 60;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('.progress-fill')!.style.inlineSize).to.equal('60%');
 });

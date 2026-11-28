@@ -23,6 +23,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { announcementTexts } from '../../../../test/graph-test-support.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 
 // These fixtures test locale-sensitive search, not missing translations. Supply their UI
 // messages explicitly so strict-console checks do not interrupt an asynchronous render.
@@ -205,6 +206,28 @@ function deferred<T>(): {
  *  to have run (mirrors the identical helper in virtual-list.test.ts). */
 
 describe("lr-pdf-viewer", () => {
+  it("positions each page's highlight layer without inline style attribute writes (style-src CSP)", async () => {
+    let el!: LyraPdfViewer;
+    let restore = (): void => {};
+    try {
+      const writes = await recordInlineStyleWrites(async () => {
+        el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+        installFakeLoader(el, fakeDocument(1));
+        restore = stubFetch();
+        el.src = "https://example.test/report.pdf";
+        await waitFor(el, '[part="toolbar"]');
+        await waitUntil(() => listShadowRoot(el).querySelector("lr-highlight-layer") !== null);
+      });
+      expect(writes).to.deep.equal([]);
+      const layer = listShadowRoot(el).querySelector<HTMLElement>("lr-highlight-layer")!;
+      expect(layer.style.position).to.equal("absolute");
+      expect(layer.style.getPropertyValue("inset-block-start")).to.equal("var(--lr-space-m)");
+      expect(layer.style.getPropertyValue("inset-inline-start")).to.equal("50%");
+      expect(layer.style.transform).to.equal("translateX(-50%)");
+    } finally {
+      restore();
+    }
+  });
   it('starts only the replacement transport after its loading notification changes src', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     installFakeLoader(el, fakeDocument(2));

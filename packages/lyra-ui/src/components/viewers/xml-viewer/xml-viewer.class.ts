@@ -8,7 +8,7 @@ import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSour
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -609,7 +609,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const partial = !this.sourceSearch.exact && Boolean(this.searchQuery);
     const count = this.sourceSearch.count;
     this.renderedHighlights = this.resolveHighlights();
-    return html`<div class="source-shell" style=${sanitizeCssLength(this.maxHeight) ? styleMap({ '--lr-xml-viewer-max-height': sanitizeCssLength(this.maxHeight)! }) : nothing}>
+    return html`<div class="source-shell" style=${styleMap(sanitizeCssLength(this.maxHeight) ? { '--lr-xml-viewer-max-height': sanitizeCssLength(this.maxHeight)! } : {})}>
       ${this.copyable && hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
       ${hierarchySourceView(this.hierarchy, {
         label: hostAriaLabel(this) ?? normalizeLabel(this.name) ?? this.localize('xmlViewerLabel'), rtl: this.effectiveDirection === 'rtl', multiple: false,
@@ -1368,7 +1368,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const childCount = this.childCounts.get(el) ?? 0;
     const hasChildren = childCount > 0;
     const expanded = hasChildren && this.isExpanded(pathKey, depth);
-    const indentStyle = `padding-inline-start:calc(${depth} * var(--lr-space-l))`;
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${depth} * var(--lr-space-l))` };
     const isMatch = this.searchState.matches.has(pathKey);
     const activeMatchKey = this.searchState.ordered[this.activeSearchIndex];
     const highlight = this.renderedHighlights.get(pathKey);
@@ -1388,18 +1388,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       }
       budget.remaining--;
       if (node.nodeType === Node.TEXT_NODE) {
-        childRows.push(html`<div part="text" class="row" style=${indentStyle} ?data-match=${this.searchState.textMatches.has(pathKey)}>${node.textContent}</div>`);
+        childRows.push(html`<div part="text" class="row" style=${styleMap(indentStyle)} ?data-match=${this.searchState.textMatches.has(pathKey)}>${node.textContent}</div>`);
         continue;
       }
       if (node.nodeType === Node.COMMENT_NODE) {
-        childRows.push(html`<div part="comment" class="row" style=${indentStyle}>&lt;!--${node.textContent}--&gt;</div>`);
+        childRows.push(html`<div part="comment" class="row" style=${styleMap(indentStyle)}>&lt;!--${node.textContent}--&gt;</div>`);
         continue;
       }
       if (node.nodeType === Node.CDATA_SECTION_NODE) {
-        childRows.push(html`<div part="cdata" class="row" style=${indentStyle}>&lt;![CDATA[${node.textContent}]]&gt;</div>`);
+        childRows.push(html`<div part="cdata" class="row" style=${styleMap(indentStyle)}>&lt;![CDATA[${node.textContent}]]&gt;</div>`);
         continue;
       }
-      childRows.push(html`<div part="pi" class="row" style=${indentStyle}>&lt;?${(node as ProcessingInstruction).target} ${node.textContent}?&gt;</div>`);
+      childRows.push(html`<div part="pi" class="row" style=${styleMap(indentStyle)}>&lt;?${(node as ProcessingInstruction).target} ${node.textContent}?&gt;</div>`);
     }
 
     return html`
@@ -1407,7 +1407,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         part="node"
         ${ref(element => { if (element) this.nodeElements.set(pathKey, element); })}
         class="row"
-        style=${indentStyle}
+        style=${styleMap(indentStyle)}
         ?data-active=${this.activePath === pathKey}
         ?data-match=${isMatch}
         ?data-active-match=${isMatch && pathKey === activeMatchKey}
@@ -1513,9 +1513,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       <div
         part="base"
         role=${viewerSemanticRole(this, 'region') ?? nothing}
-        style=${maxHeight
-          ? styleMap({ '--lr-xml-viewer-max-height': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--lr-xml-viewer-max-height': maxHeight } : {})}
         aria-label=${label ?? nothing}
         aria-busy=${state.kind === 'loading' ? 'true' : 'false'}
       >

@@ -507,9 +507,9 @@ export class LyraFlag extends LyraElement {
         ? html`
             <span class="sr-only">${this.localize('loading')}</span>
             <lr-skeleton
+              class="skeleton"
               shape=${this.shape === 'circle' ? 'circle' : 'rect'}
               .announce=${false}
-              style="--lr-skeleton-border-radius: var(--lr-flag-radius, calc(var(--lr-radius) * 0.33))"
             ></lr-skeleton>
           `
         : null}

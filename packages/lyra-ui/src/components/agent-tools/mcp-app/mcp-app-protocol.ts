@@ -296,7 +296,10 @@ export class McpAppSession {
 
 /** Only trusted code runs in this outer sandbox. App bytes are assigned to a second opaque frame. */
 export const MCP_APP_PROXY_DOCUMENT = `<!doctype html><html><head><meta name="referrer" content="no-referrer"></head>
-<body style="margin:0"><script>
+<body><script>
+// CSSOM rather than a body style attribute: a srcdoc frame inherits its embedder's CSP, and a
+// style-src without 'unsafe-inline' blocks the attribute.
+document.body.style.margin = '0';
 (() => {
   let port, nonce, app, stopped = false, loaded = false;
   const envelope = message => ({ channel: 'lyra-mcp-app', version: 1, type: 'mcp-apps', nonce, message });

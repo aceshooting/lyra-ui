@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-zoomable-frame.js';
 import type { LyraZoomableFrame } from '../../lr-zoomable-frame.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import * as classModule from './zoomable-frame.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
@@ -1238,4 +1239,16 @@ describe('allow, name and label', () => {
     expect(frameOf(el).title).to.not.equal('');
     expect(frameOf(el).title).to.not.equal('Invoice preview');
   });
+});
+
+it('applies zoom without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraZoomableFrame;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame zoom="0.63"></lr-zoomable-frame>`);
+    await el.updateComplete;
+    el.zoom = 0.8;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  expect(frameOf(el).style.getPropertyValue('--lr-zoomable-frame-zoom')).to.equal('0.8');
 });

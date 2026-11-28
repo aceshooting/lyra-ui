@@ -32,21 +32,19 @@ export function resolveIsDarkTheme(host: Element): boolean {
   if (!view || typeof view.getComputedStyle !== 'function') return false;
   const probe = host.ownerDocument.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
-  // Set the detached probe's declaration as markup rather than mutating CSSStyleDeclaration.
-  // ThemeWatcher instruments live CSSOM setters as invalidation signals; using one from inside
-  // the resolver would recursively invalidate the very watcher that called us.
-  probe.setAttribute(
-    'style',
-    [
-      'position:fixed',
-      'inline-size:0',
-      'block-size:0',
-      'overflow:hidden',
-      'pointer-events:none',
-      'color:var(--lr-color-text)',
-      'background-color:var(--lr-color-surface)',
-    ].join(';')
-  );
+  // CSSOM rather than a style attribute: a style-src Content-Security-Policy without
+  // 'unsafe-inline' blocks the attribute. ThemeWatcher counts only rule-owned declarations
+  // (a non-null parentRule) as invalidation signals, so an element's own inline declaration on a
+  // detached probe never re-invalidates the watcher that called this resolver.
+  probe.style.cssText = [
+    'position:fixed',
+    'inline-size:0',
+    'block-size:0',
+    'overflow:hidden',
+    'pointer-events:none',
+    'color:var(--lr-color-text)',
+    'background-color:var(--lr-color-surface)',
+  ].join(';');
   try {
     const root = host.shadowRoot ?? host;
     root.append(probe);

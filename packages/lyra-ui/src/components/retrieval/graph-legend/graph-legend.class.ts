@@ -2,6 +2,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -186,10 +187,10 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     color: string
   ): TemplateResult {
     if (shape === 'square')
-      return svg`<rect x="1" y="1" width="10" height="10" style="fill: ${color}"></rect>`;
+      return svg`<rect x="1" y="1" width="10" height="10" style=${styleMap({ fill: color })}></rect>`;
     if (shape === 'diamond')
-      return svg`<polygon points="6,0 12,6 6,12 0,6" style="fill: ${color}"></polygon>`;
-    return svg`<circle cx="6" cy="6" r="5" style="fill: ${color}"></circle>`;
+      return svg`<polygon points="6,0 12,6 6,12 0,6" style=${styleMap({ fill: color })}></polygon>`;
+    return svg`<circle cx="6" cy="6" r="5" style=${styleMap({ fill: color })}></circle>`;
   }
 
   override render(): TemplateResult {

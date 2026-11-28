@@ -7,6 +7,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController } from '../../../internal/form-control-controller.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -1027,7 +1028,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
         <div part="track"></div>
         <div
           part="range"
-          style=${`inset-inline-start:${startPct}%;inline-size:${endPct - startPct}%`}
+          style=${styleMap({ 'inset-inline-start': `${startPct}%`, 'inline-size': `${endPct - startPct}%` })}
         ></div>
         <div
           part="handle-start"
@@ -1042,7 +1043,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuetext=${startValueText ?? nothing}
           ?data-at-domain-start=${startPct === 0}
           ?data-at-domain-end=${startPct === 100}
-          style=${`inset-inline-start:${startPct}%`}
+          style=${styleMap({ 'inset-inline-start': `${startPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('start', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('start', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
@@ -1062,7 +1063,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuetext=${endValueText ?? nothing}
           ?data-at-domain-start=${endPct === 0}
           ?data-at-domain-end=${endPct === 100}
-          style=${`inset-inline-start:${endPct}%`}
+          style=${styleMap({ 'inset-inline-start': `${endPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('end', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('end', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}

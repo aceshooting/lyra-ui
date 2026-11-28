@@ -5,6 +5,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -943,7 +944,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       sandbox=${safeZoomableFrameSandbox(this.sandbox)}
       tabindex=${this.withoutInteraction ? '-1' : '0'}
       .inert=${this.withoutInteraction}
-      style="--lr-zoomable-frame-zoom: ${zoom}"
+      style=${styleMap({ '--lr-zoomable-frame-zoom': String(zoom) })}
       @load=${(event: Event) => this.onFrameEvent('load', event, generation, navigationSignature)}
       @error=${(event: Event) => this.onFrameEvent('error', event, generation, navigationSignature)}
       @focusin=${this.onFrameFocus}

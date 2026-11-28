@@ -10,6 +10,7 @@ import {
   findOpaqueReviewTokens,
   findBareGlobalIsNaNCalls,
   findLiteralTagNames,
+  findInlineStyleWrites,
   findUnboundAnnouncerTimerHosts,
   findNulByteLines,
   findUnboundAnnouncementSinks,
@@ -19,6 +20,7 @@ import {
   findShadowLiveRegionMarkup,
   isSafeIntlLocaleExpression,
 } from './check-source-policy.mjs';
+import { isSuppressed } from './lib/source-text.mjs';
 
 const packageDir = path.resolve(import.meta.dirname, '..');
 
@@ -454,4 +456,50 @@ test('JSON module imports must carry the json import attribute', () => {
     "// import('pkg/e.json');",
   ].join('\n');
   assert.deepEqual(findJsonImportsWithoutAttribute(source), [1, 3]);
+});
+
+test('inline-style policy rejects CSP-blocked style writes and accepts CSSOM-only bindings', () => {
+  const source = [
+    "import { styleMap } from 'lit/directives/style-map.js';",
+    "import type { StyleInfo } from 'lit/directives/style-map.js';",
+    "el.setAttribute('style', 'color: red');",
+    "el.setAttributeNS(null, 'style', 'color: red');",
+    "const sheet = document.createElement('style');",
+    'const a = html`<span style="color: red"></span>`;',
+    'const b = html`<span style="--x: ${x}"></span>`;',
+    'const c = html`<span style=${`--x: ${x}`}></span>`;',
+    'const d = html`<span style=${this.baseStyle}></span>`;',
+    'const e = svg`<rect style="fill: transparent"></rect>`;',
+    "const f = '<p style=\"margin:0\"></p>';",
+    'const g = `<style>p{}</style>`;',
+    'const ok1 = html`<span style=${styleMap({ color })}></span>`;',
+    'const h = html`<span style=${on ? styleMap({ color }) : nothing}></span>`;',
+    'const ok2 = html`<span style=${styleMap(on ? { color } : {})}></span>`;',
+    'const ok3 = html`<span class="x" data-style="a"></span>`;',
+    "el.style.setProperty('--x', '1px'); el.style.cssText = 'color: red';",
+    "el.setAttribute('styles', 'x'); const div = document.createElement('div');",
+    "// el.setAttribute('style', 'x') in a comment is not code.",
+    'const ok4 = css`:host { color: red; }`;',
+  ].join('\n');
+
+  assert.deepEqual(findInlineStyleWrites(source, 'fixture.ts'), [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14]);
+});
+
+test('inline-style policy honours a policy-allow(inline-style) marker', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'inline-style-'));
+  try {
+    const file = path.join(dir, 'fixture.ts');
+    const source = [
+      '// policy-allow(inline-style): server-only branch with no CSSOM.',
+      "el.setAttribute('style', 'color: red');",
+      "el.setAttribute('style', 'color: blue');",
+    ].join('\n');
+    writeFileSync(file, source);
+    const lines = findInlineStyleWrites(source, file);
+    assert.deepEqual(lines, [2, 3]);
+    const rawLines = source.split('\n');
+    assert.deepEqual(lines.filter((line) => !isSuppressed(rawLines, rawLines.map((text) => text.replace(/\/\/.*$/u, '')), line, 'inline-style')), [3]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

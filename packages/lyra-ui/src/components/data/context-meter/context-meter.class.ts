@@ -2,7 +2,7 @@ import { collectionSupport, publicCollectionTruncation } from '../../../internal
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -589,10 +589,10 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
             const title = this.segmentTitle(segment, value);
             const selected = this.isSelected(index);
             const color = this.segmentColor(segment);
-            const style = styleMap({
+            const style: StyleInfo = {
               flexBasis: `${(ratio * 100).toFixed(4)}%`,
               ...(color ? { '--lr-context-meter-segment-color': color } : {}),
-            });
+            };
             // hit-area-exempt: a band's inline size IS the datum -- the share it stands for -- so a
             // minimum target size would make the meter lie about its own data. The legend row is
             // the same action at full row height, which is why `interactive` documents pairing with
@@ -606,14 +606,14 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
                   aria-pressed=${selected ? 'true' : 'false'}
                   aria-label=${title}
                   title=${title}
-                  style=${style}
+                  style=${styleMap(style)}
                   @click=${() => this.activateSegment(index, segment)}
                 ></button>`
               : html`<span
                   part="segment"
                   data-tone=${segment.tone ?? 'neutral'}
                   title=${title}
-                  style=${style}
+                  style=${styleMap(style)}
                 ></span>`;
           })}
         </div>

@@ -1,6 +1,7 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { composedParentElement } from '../../../internal/a11y.js';
@@ -1098,10 +1099,10 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
                 cy="10"
                 r="8"
                 pathLength="1"
-                style=${`animation-duration: ${duration}ms; animation-delay: -${Math.min(
-                  this.elapsedMs,
-                  duration
-                )}ms`}
+                style=${styleMap({
+                  'animation-duration': `${duration}ms`,
+                  'animation-delay': `-${Math.min(this.elapsedMs, duration)}ms`,
+                })}
               ></circle>
             </svg>
           `

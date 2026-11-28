@@ -55,7 +55,12 @@ import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 //                           (ERR_IMPORT_ATTRIBUTE_MISSING) even though bundlers accept it.
 //   type-only-import-form   An all-inline-type import/export block emits an empty runtime import
 //                           under verbatim module syntax; use import type/export type instead.
-// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css only): a comment on the
+//   inline-style            Shipped source must work under a `style-src` CSP without
+//                           'unsafe-inline': no setAttribute('style'), created <style> elements,
+//                           quoted style attributes in html/svg templates, non-styleMap() style
+//                           bindings, Lit's own styleMap (its first commit is an attribute write),
+//                           or markup strings carrying inline styles.
+// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / inline-style only): a comment on the
 // flagged line, or in the contiguous comment block immediately above it, of the form
 //   policy-allow(rule-id): specific reason
 // Ratchets (frozen baselines in scripts/source-policy-baselines.json; new code must comply):
@@ -206,6 +211,62 @@ export function findLiteralTagNames(source, file = '<source>') {
     if (hit) lines.add(lineOf(source, node.start ?? 0));
   });
   return [...lines];
+}
+
+const INLINE_STYLE_TEMPLATE_TAGS = new Set(['html', 'svg']);
+const QUOTED_STYLE_ATTRIBUTE = /(?:^|[\s"'])style\s*=\s*["']/iu;
+const BOUND_STYLE_ATTRIBUTE = /(?:^|[\s"'])style\s*=\s*$/iu;
+const STYLE_ELEMENT_MARKUP = /<style[\s>/]/iu;
+
+/**
+ * A `style=${...}` binding is CSSOM-only when it is one direct internal `styleMap()` call. A branch
+ * that swaps the directive for `nothing` is rejected too: the CSSOM-only directive never commits an
+ * attribute value, so Lit has nothing to remove and the old declarations would stay; select the
+ * declarations instead (`styleMap(on ? { ... } : {})`).
+ */
+function isCssomStyleBinding(node) {
+  const expression = unwrapSyntaxExpression(node);
+  return expression?.type === 'CallExpression' && syntaxIdentifierName(expression.callee) === 'styleMap';
+}
+
+/**
+ * Lines that write an inline style the way a `style-src` Content-Security-Policy without
+ * `'unsafe-inline'` blocks: a `style` attribute written with setAttribute(NS), a created `<style>`
+ * element, a quoted `style="..."` attribute in an html/svg template (static text is parsed into the
+ * template; interpolated text commits through setAttribute), a `style=${...}` binding that is not
+ * the CSSOM-only internal `styleMap()`, Lit's own `styleMap` import (its first commit writes the
+ * attribute), and markup strings carrying a style attribute or `<style>` element.
+ */
+export function findInlineStyleWrites(source, file = '<source>') {
+  const lines = new Set();
+  const add = (node) => lines.add(lineOf(source, node.start ?? 0));
+  const templateQuasis = new Set();
+  visitSyntaxNodes(parseSyntaxProgram(source, file), (node) => {
+    if (node.type === 'ImportDeclaration' && node.importKind !== 'type' && node.source?.value === 'lit/directives/style-map.js') {
+      add(node);
+    } else if (node.type === 'CallExpression') {
+      const method = syntaxMemberName(node.callee);
+      const argument = method === 'setAttributeNS' || method === 'createElementNS' ? node.arguments[1] : node.arguments[0];
+      if ((method === 'setAttribute' || method === 'setAttributeNS') && staticLiteralText(argument).trim().toLowerCase() === 'style') add(node);
+      if ((method === 'createElement' || method === 'createElementNS') && staticLiteralText(argument).trim().toLowerCase() === 'style') add(node);
+    } else if (node.type === 'TaggedTemplateExpression' && INLINE_STYLE_TEMPLATE_TAGS.has(syntaxIdentifierName(node.tag))) {
+      templateQuasis.add(node.quasi);
+      const { quasis, expressions } = node.quasi;
+      quasis.forEach((quasi, index) => {
+        const text = quasi.value.cooked ?? quasi.value.raw ?? '';
+        if (QUOTED_STYLE_ATTRIBUTE.test(text) || STYLE_ELEMENT_MARKUP.test(text)) add(quasi);
+        if (index < expressions.length && BOUND_STYLE_ATTRIBUTE.test(text) && !isCssomStyleBinding(expressions[index])) add(expressions[index]);
+      });
+    } else if (node.type === 'TemplateLiteral' && !templateQuasis.has(node)) {
+      if (node.quasis.some((quasi) => {
+        const text = quasi.value.cooked ?? quasi.value.raw ?? '';
+        return QUOTED_STYLE_ATTRIBUTE.test(text) || STYLE_ELEMENT_MARKUP.test(text);
+      })) add(node);
+    } else if (node.type === 'Literal' && typeof node.value === 'string') {
+      if (STYLE_ELEMENT_MARKUP.test(node.value) || QUOTED_STYLE_ATTRIBUTE.test(node.value)) add(node);
+    }
+  });
+  return [...lines].sort((left, right) => left - right);
 }
 
 /**
@@ -1331,6 +1392,20 @@ export function runSourcePolicy() {
     const source = fs.readFileSync(file, 'utf8');
     for (const { line, kind } of findAllInlineTypeBlocks(source)) {
       findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);
+    }
+  }
+
+  for (const file of shippedSourceFiles.filter((candidate) => candidate.endsWith('.ts'))) {
+    const source = fs.readFileSync(file, 'utf8');
+    const rawLines = source.split('\n');
+    const strippedLines = stripJsComments(source).split('\n');
+    for (const line of findInlineStyleWrites(source, file)) {
+      if (isSuppressed(rawLines, strippedLines, line, 'inline-style')) continue;
+      findings.push(
+        `${rel(file)}:${line} [inline-style] a style-src CSP without 'unsafe-inline' blocks this write; use ` +
+          'styleMap() from src/internal/style-map.ts, element.style.setProperty(), a class with static styles, or ' +
+          'an adopted constructed stylesheet (or add a policy-allow(inline-style): reason)',
+      );
     }
   }
 

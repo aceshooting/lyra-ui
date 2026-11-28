@@ -17,6 +17,7 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyDeclaration, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -3008,7 +3009,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         aria-valuemax=${Math.round(valueMax)}
         aria-disabled=${disabled ? 'true' : 'false'}
         tabindex=${disabled ? '-1' : '0'}
-        style=${`order:${i * 2 + 1}`}
+        style=${styleMap({ order: `${i * 2 + 1}` })}
         @pointerdown=${(e: PointerEvent) => this.onPointerDown(e, i)}
         @keydown=${(e: KeyboardEvent) => this.onDividerKeyDown(e, i)}
       ></div>`);

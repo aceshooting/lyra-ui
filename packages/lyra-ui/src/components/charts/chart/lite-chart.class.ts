@@ -28,7 +28,7 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -2633,7 +2633,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             y=${hitY}
             width=${hitWidth}
             height=${hitHeight}
-            style="fill: transparent; pointer-events: all"
             @click=${() => { if (prepared === this.preparedModel) this.emitPoint(di, i); }}
           ></rect>
         `;
@@ -2782,8 +2781,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               cx=${xFor(i, di)}
               cy=${yFor(v)}
               r=${n > 1 ? Math.min(12, plotW / (n - 1) / 2) : 12}
-              style="fill: transparent; pointer-events: all"
-              @click=${(event: MouseEvent) => { if (prepared === this.preparedModel) this.emitNearestLinePoint(event, hitPoints, di, i); }}
+                @click=${(event: MouseEvent) => { if (prepared === this.preparedModel) this.emitNearestLinePoint(event, hitPoints, di, i); }}
             ></circle>
             <circle
               part="point"
@@ -3147,7 +3145,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         <svg
           ?data-forced-colors=${this.forcedColors()}
           viewBox="0 0 ${w} ${h}"
-          style=${this.layout === 'scroll' ? `inline-size: ${w}px` : nothing}
+          style=${styleMap(this.layout === 'scroll' ? { 'inline-size': `${w}px` } : {})}
           role="group"
           aria-label=${chartLabel}
           aria-describedby=${this.preparedDescription() ? this.descriptionId : nothing}

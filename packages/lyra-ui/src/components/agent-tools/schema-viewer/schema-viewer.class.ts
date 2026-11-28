@@ -6,6 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -597,7 +598,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     )] as const);
     const nodePart = selected ? 'node node-selected' : 'node';
     return html`
-      <li part=${nodePart} style=${`--_lr-schema-depth:${depth}`}>
+      <li part=${nodePart} style=${styleMap({ '--_lr-schema-depth': `${depth}` })}>
         <button
           part="node-trigger"
           type="button"

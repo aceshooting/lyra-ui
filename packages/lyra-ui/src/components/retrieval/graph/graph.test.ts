@@ -1,4 +1,5 @@
 import * as graphSupport from '../../../../test/graph-test-support.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 const { fixture, expect, html, waitUntil, aTimeout, oneEvent, select, LyraGraphElement, layeredLayout, invalidateLyraTheme, ANNOUNCEMENT_SINK_ATTRIBUTE, resetMouse, sendMouse, asTestGraph, mediaQueryOverride, nodes, links, announcementSink, announcementTexts, stubPointerCapture, stubNoOwnerWindow, NODE_COUNT_TIMEOUT, ALPHA_SETTLE_TIMEOUT, waitForCanvasBackingStore, stubIntersectionObserver } = graphSupport;
 void [fixture, expect, html, waitUntil, aTimeout, oneEvent, select, LyraGraphElement, layeredLayout, invalidateLyraTheme, ANNOUNCEMENT_SINK_ATTRIBUTE, resetMouse, sendMouse, asTestGraph, mediaQueryOverride, nodes, links, announcementSink, announcementTexts, stubPointerCapture, stubNoOwnerWindow, NODE_COUNT_TIMEOUT, ALPHA_SETTLE_TIMEOUT, waitForCanvasBackingStore, stubIntersectionObserver];
 type GraphSimulationNode = graphSupport.GraphSimulationNode;
@@ -1507,3 +1508,39 @@ for (const mode of ['isPanning','isDragging','isCameraTweening'] as const) {
     expect(link.hasAttribute('data-hovered')).to.equal(false);
   });
 }
+
+it('sizes the loading skeleton and fills typed nodes without inline style attribute writes (style-src CSP)', async () => {
+  const el = document.createElement('lr-graph') as unknown as LyraGraph;
+  const internals = el as unknown as { loadLibrary: () => Promise<unknown> };
+  const loadLibrary = internals.loadLibrary;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  internals.loadLibrary = () => pending.then(loadLibrary);
+  el.width = 320;
+  el.height = 200;
+  let skeletonSize: string[] = [];
+  try {
+    const writes = await recordInlineStyleWrites(async () => {
+      document.body.append(el);
+      await el.updateComplete;
+      const skeleton = el.shadowRoot!.querySelector<HTMLElement>('lr-skeleton')!;
+      skeletonSize = [skeleton.style.getPropertyValue('--lr-skeleton-w'), skeleton.style.getPropertyValue('--lr-skeleton-h')];
+      el.nodeTypes = [
+        { id: 'square', label: 'Square', color: 'rgb(1, 2, 3)', shape: 'square' },
+        { id: 'round', label: 'Round', color: 'rgb(4, 5, 6)' },
+      ];
+      el.nodes = [{ id: 'a', label: 'A', type: 'square' }, { id: 'b', label: 'B', type: 'round' }, { id: 'c', label: 'C' }];
+      el.edges = [];
+      release();
+      await el.updateComplete;
+      await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === 3, undefined, { timeout: NODE_COUNT_TIMEOUT });
+    });
+    expect(writes).to.deep.equal([]);
+    expect(skeletonSize).to.deep.equal(['320px', '200px']);
+    const fills = [...el.shadowRoot!.querySelectorAll<SVGElement>('[part="node"]')]
+      .map((node) => `${node.localName} ${node.style.getPropertyValue('--lr-graph-node-fill')} ${node.hasAttribute('style')}`);
+    expect(fills).to.deep.equal(['path rgb(1, 2, 3) true', 'circle rgb(4, 5, 6) true', 'circle  false']);
+  } finally {
+    el.remove();
+  }
+});

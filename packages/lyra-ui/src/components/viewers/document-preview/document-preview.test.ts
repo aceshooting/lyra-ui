@@ -7,6 +7,7 @@ import type { LyraDocumentPreview } from "../../lr-document-preview.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
+import { recordInlineStyleWrites } from "../../../../test/inline-style-writes.js";
 
 const IMAGE_DATA_URI =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -935,6 +936,19 @@ describe('status="converting"', () => {
     );
     expect(el.shadowRoot!.querySelector('[part="download-link"]') == null).to.be
       .true;
+  });
+
+  it("renders determinate progress without inline style attribute writes (style-src CSP)", async () => {
+    let el!: LyraDocumentPreview;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraDocumentPreview>(html`<lr-document-preview status="converting" progress="42"></lr-document-preview>`);
+      await el.updateComplete;
+      el.progress = 64;
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const ring = el.shadowRoot!.querySelector<HTMLElement>(".ring.determinate")!;
+    expect(ring.style.getPropertyValue("--lr-document-preview-progress")).to.equal("64");
   });
 
   it('shows a determinate role="progressbar" once progress is set', async () => {

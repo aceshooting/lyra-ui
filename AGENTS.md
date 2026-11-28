@@ -140,6 +140,10 @@ Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions
   two components share lives in `src/internal`, never in one component's directory
   (`check:architecture` reports new cross-component imports).
 - Never hard-code `"lr-"`: `tag()` / `defineElement()` (`src/internal/prefix.ts`).
+- Inline styles go through the CSSOM so a `style-src` CSP without `'unsafe-inline'` holds: bind
+  `styleMap()` from `src/internal/style-map.ts` (Lit's own writes the attribute on first render),
+  adopt constructed sheets (`src/internal/adopted-styles.ts`); never `setAttribute('style')`, a
+  template `style="..."`, or a created `<style>` (`check:source-policy` rule `inline-style`).
 - Style values are `--lr-*` tokens (`internal/tokens.styles.ts`); raw hex/px only for
   algorithm literals, tokenized when data-driven.
 - A `true`-defaulting boolean `@property` uses `trueDefaultBooleanConverter`.

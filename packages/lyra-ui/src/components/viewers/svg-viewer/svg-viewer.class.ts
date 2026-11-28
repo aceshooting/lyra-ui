@@ -4,7 +4,7 @@ import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { ref } from 'lit/directives/ref.js';
 import { RegionHitTargetsController } from '../../../internal/region-hit-targets.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -390,7 +390,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       && regionHighlights.length === 0
       ? 'img'
       : 'region';
-    return html`<div part="base" role=${viewerSemanticRole(this, surfaceRole) ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('svgViewerLabel')) ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${maxHeight ? styleMap({ '--lr-svg-viewer-max-height': maxHeight }) : nothing}>
+    return html`<div part="base" role=${viewerSemanticRole(this, surfaceRole) ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('svgViewerLabel')) ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-svg-viewer-max-height': maxHeight } : {})}>
       <div part="body">${this.renderBody(regionHighlights)}</div>
       ${this.renderAnchorLiveRegion()}
     </div>`;

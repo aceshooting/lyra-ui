@@ -1,3 +1,5 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import {
@@ -276,8 +278,8 @@ it("keeps a 100,000-row indexed source sparse across ordinary state updates", as
     rowIdentities: string[];
   };
   expect(
-    el.shadowRoot!.querySelector('[part="spacer"]')?.getAttribute("style")
-  ).to.contain("4000000px");
+    parseFloat(el.shadowRoot!.querySelector<HTMLElement>('[part="spacer"]')?.style.height ?? '')
+  ).to.equal(4000000);
   expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.be.lessThan(
     40
   );
@@ -3227,8 +3229,8 @@ describe("sticky group overlay", () => {
       plain.scrollContainer!.hasAttribute("style"),
       "no inline style without the sticky layer"
     ).to.be.false;
-    expect(withSticky.scrollContainer!.getAttribute("style")).to.equal(
-      `scroll-padding-block-start:${STICKY_HEIGHT}px`
+    expect(withSticky.scrollContainer!.style.cssText).to.equal(
+      `scroll-padding-block-start: ${STICKY_HEIGHT}px;`
     );
   });
 
@@ -3652,6 +3654,43 @@ describe("sticky group overlay", () => {
     expect(overlay(el) === null, "overlay is present for the axe run").to.be
       .false;
     await expect(el).to.be.accessible();
+  });
+
+  it("renders the sticky inset and push-up shift without inline style attribute writes (style-src CSP)", async () => {
+    const cspRow = (item: unknown, index: number) =>
+      html`<div style=${styleMap({ "block-size": `${ROW}px`, "box-sizing": "border-box" })}>
+        item ${item}#${index}
+      </div>`;
+    const cspSticky = (group: { key: string | number; label?: string }) =>
+      html`<div
+        class="sticky-copy"
+        style=${styleMap({ "block-size": `${STICKY_HEIGHT}px`, "box-sizing": "border-box" })}
+      >
+        ${group.label || group.key}
+      </div>`;
+    let el!: LyraVirtualList;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = (await fixture(
+        html`<lr-virtual-list
+          style=${styleMap({ "--lr-virtual-list-height": "200px" })}
+          row-height=${String(ROW)}
+          overscan="0"
+          .items=${items}
+          .groups=${groups}
+          .renderItem=${cspRow}
+          .keyFunction=${numberKey}
+          .renderStickyGroup=${cspSticky}
+        ></lr-virtual-list>`
+      )) as LyraVirtualList;
+      await el.updateComplete;
+      await nextFrame();
+      await el.updateComplete;
+      await scrollTo(el, 10 * ROW);
+      // Group B's header now sits inside the pinned overlay's height, pushing the overlay up.
+      await scrollTo(el, 20 * ROW - STICKY_HEIGHT / 2);
+    });
+    expect(writes).to.deep.equal([]);
+    expect(el.scrollContainer!.style.scrollPaddingBlockStart).to.equal(`${STICKY_HEIGHT}px`);
   });
 });
 

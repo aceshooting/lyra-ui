@@ -4,6 +4,7 @@ import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devtools-strings.js';
 import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
 import { styles } from './devtools.styles.js';
+import { styleMap } from './style-map.js';
 import type { LyraGenReady, LyraGenStateChange, LyraGenViewElement } from './gen-view.class.js';
 import type { JsonValue, LyraGenNode } from './types.js';
 
@@ -285,7 +286,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
         </div>
         ${target ? this.renderTabs() : html`<p part="panel" class="quiet">${this.text('genDevtoolsNoTarget')}</p>`}
       </div>
-      ${this.highlight ? html`<div part="highlight" aria-hidden="true" style=${`top:${this.highlight.top}px;left:${this.highlight.left}px;width:${this.highlight.width}px;height:${this.highlight.height}px`}></div>` : nothing}
+      ${this.highlight ? html`<div part="highlight" aria-hidden="true" style=${styleMap({ top: `${this.highlight.top}px`, left: `${this.highlight.left}px`, width: `${this.highlight.width}px`, height: `${this.highlight.height}px` })}></div>` : nothing}
     `;
   }
 
@@ -325,7 +326,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   private renderRow(row: DevtoolsTreeRow, focusable: boolean): TemplateResult {
     const selected = row.id === this.selectedNodeId;
-    return html`<li role="treeitem" data-node-id=${row.id} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize} aria-selected=${selected ? 'true' : 'false'} aria-expanded=${row.hasChildren ? (row.expanded ? 'true' : 'false') : nothing} tabindex=${focusable ? '0' : '-1'} @focus=${() => { this.focusedNodeId = row.id; }} @click=${() => this.select(row.id)}><span part=${selected ? 'tree-row tree-row-selected' : 'tree-row'} style=${`--_level:${row.level - 1}`}><span part="twisty" aria-hidden="true" ?data-collapsed=${row.hasChildren && !row.expanded} @click=${(event: Event) => { if (row.hasChildren) { event.stopPropagation(); this.toggle(row.id); this.focusedNodeId = row.id; } }}>${row.hasChildren ? (row.expanded ? '▾' : '▸') : ''}</span><code>${row.id}</code> <span part="node-type">${row.type}</span></span></li>`;
+    return html`<li role="treeitem" data-node-id=${row.id} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize} aria-selected=${selected ? 'true' : 'false'} aria-expanded=${row.hasChildren ? (row.expanded ? 'true' : 'false') : nothing} tabindex=${focusable ? '0' : '-1'} @focus=${() => { this.focusedNodeId = row.id; }} @click=${() => this.select(row.id)}><span part=${selected ? 'tree-row tree-row-selected' : 'tree-row'} style=${styleMap({ '--_level': String(row.level - 1) })}><span part="twisty" aria-hidden="true" ?data-collapsed=${row.hasChildren && !row.expanded} @click=${(event: Event) => { if (row.hasChildren) { event.stopPropagation(); this.toggle(row.id); this.focusedNodeId = row.id; } }}>${row.hasChildren ? (row.expanded ? '▾' : '▸') : ''}</span><code>${row.id}</code> <span part="node-type">${row.type}</span></span></li>`;
   }
 
   private renderSelection(): TemplateResult {

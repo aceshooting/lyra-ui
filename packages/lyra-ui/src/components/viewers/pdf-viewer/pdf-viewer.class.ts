@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
@@ -2383,7 +2383,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       <lr-highlight-layer
         ${ref(this.highlightLayerRef(number))}
         aria-label=${this.localize('pdfViewerPageHighlights', undefined, { page: getNumberFormat(this.effectiveLocale).format(number) })}
-        style="position:absolute; inset-block-start:var(--lr-space-m); inset-inline-start:50%; transform:translateX(${highlightTransform});"
+        style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: `translateX(${highlightTransform})` })}
         @lr-highlight-activate=${this.onHighlightLayerActivate}
       ></lr-highlight-layer>
       <div part="text-layer" ${ref(this.textLayerContainerRef(number))}></div>
@@ -2424,9 +2424,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       part="base"
       role=${viewerSemanticRole(this, 'region') ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}
-      style=${maxHeight
-        ? styleMap({ '--lr-pdf-viewer-height': maxHeight })
-        : nothing}
+      style=${styleMap(maxHeight ? { '--lr-pdf-viewer-height': maxHeight } : {})}
       aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('pdfViewerLabel')) ?? nothing}
     >${this.renderBody()}${this.renderAnchorLiveRegion()}</div>`;
   }

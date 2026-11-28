@@ -2,7 +2,7 @@ import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import type { DocumentRef } from '../../../ai/types.js';
@@ -585,9 +585,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         part="base"
         role=${viewerSemanticRole(this, 'group') ?? nothing}
         aria-label=${viewerSemanticLabel(this, this.localize('documentCompareLabel')) ?? nothing}
-        style=${maxHeight
-          ? styleMap({ '--_lr-document-compare-pane-max-height-attr': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--_lr-document-compare-pane-max-height-attr': maxHeight } : {})}
       >
         ${this.view === 'side-by-side' ? this.renderSideBySide() : this.renderDiff()}
       </div>

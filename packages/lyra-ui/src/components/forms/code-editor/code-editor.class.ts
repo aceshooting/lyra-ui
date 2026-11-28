@@ -6,7 +6,7 @@ import { AutocorrectState, installNativeInputModeAliases } from '../../../intern
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {

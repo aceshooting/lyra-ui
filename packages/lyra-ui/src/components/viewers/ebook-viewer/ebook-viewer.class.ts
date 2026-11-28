@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { createRef, ref, type Ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DEFAULT_CANVAS_COLOR } from '../../../internal/canvas-color.js';
 import { LyraUserFacingError } from '../../../internal/resource-loader.js';
@@ -1567,9 +1567,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       <div
         part="base"
         aria-busy=${this.ebookState.kind === 'loading' ? 'true' : 'false'}
-        style=${maxHeight
-          ? styleMap({ '--lr-ebook-viewer-max-height': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--lr-ebook-viewer-max-height': maxHeight } : {})}
       >
         <div part="toolbar">
           ${renderViewerPagerButton('previous', this.localize('ebookViewerPreviousChapter'), disabled, () => this.previous())}

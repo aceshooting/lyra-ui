@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { nextFrame, elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-split-panel.js';
 import { SNAP_NONE, type LyraSplitPanel, type LyraSplitPanelSnapFunction } from '../../lr-split-panel.js';
@@ -1673,3 +1674,18 @@ for (const orientation of ['horizontal', 'vertical'] as const) {
     expect(hitAt(14) === handle, 'requested hit area can exceed the scoped floor').to.equal(true);
   });
 }
+
+it('renders the start position without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraSplitPanel;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraSplitPanel>(html`<lr-split-panel position="30"></lr-split-panel>`);
+    await el.updateComplete;
+    el.position = 40;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const value = base.style.getPropertyValue('--_lr-split-panel-start-position');
+  expect(value.endsWith('%')).to.equal(true);
+  expect(Number.parseFloat(value)).to.be.closeTo(40, 0.5);
+});

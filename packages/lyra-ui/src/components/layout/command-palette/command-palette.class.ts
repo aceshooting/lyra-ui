@@ -7,6 +7,7 @@ import { ModalSurfaceController } from '../../../internal/modal-surface-controll
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { parseHotkey, matchesHotkey, hasNonShiftModifier, isEditableKeyEventTarget, isIgnorableKeyEvent, registerHotkeyOwner, unregisterHotkeyOwner, resolveHotkeyOwner } from '../../../internal/hotkey.js';
@@ -973,7 +974,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       id=${this.optionId(row.index)}
       part="command"
       role="option"
-      style=${`transform:translateY(${row.top}px)`}
+      style=${styleMap({ transform: `translateY(${row.top}px)` })}
       data-active=${active ? 'true' : 'false'}
       aria-selected=${active ? 'true' : 'false'}
       aria-disabled=${command.disabled ? 'true' : 'false'}
@@ -1062,7 +1063,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
             ? html`<div
                 part="list-spacer"
                 role="presentation"
-                style=${`block-size:${model.totalHeight}px`}
+                style=${styleMap({ 'block-size': `${model.totalHeight}px` })}
               >
                 ${visibleGroups.map((group) => {
                   const headingId = `${this.listId}-group-${group.index}`;
@@ -1075,9 +1076,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
                       ? html`<div
                           id=${headingId}
                           part="group"
-                          style=${`transform:translateY(${
-                            group.headingTop ?? 0
-                          }px)`}
+                          style=${styleMap({
+                            transform: `translateY(${group.headingTop ?? 0}px)`,
+                          })}
                         >
                           ${group.label}
                         </div>`

@@ -2,7 +2,7 @@ import { html, nothing, svg, type TemplateResult, type SVGTemplateResult, type P
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { fileIcon, iconFrame } from '../../../internal/icons.js';
@@ -585,7 +585,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
           aria-valuemax="100"
           aria-label=${label}
         >
-          <span class="ring determinate" style=${`--lr-document-preview-progress:${clamped}`}></span>
+          <span class="ring determinate" style=${styleMap({ '--lr-document-preview-progress': `${clamped}` })}></span>
           <span class="spinner-text">${formatted}</span>
         </div>
       `;
@@ -784,9 +784,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     return html`
       <div
         part="base"
-        style=${maxHeight
-          ? styleMap({ '--lr-document-preview-max-height': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--lr-document-preview-max-height': maxHeight } : {})}
       >
         <div part="header" ?hidden=${!this.filename}>
           <span part="filename" dir="auto" title=${this.filename}>${this.filename}</span>

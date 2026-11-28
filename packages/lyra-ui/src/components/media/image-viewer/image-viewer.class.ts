@@ -9,7 +9,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -898,7 +898,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (!this.draft) return nothing;
     // Physical left/top for the same reason as renderHighlights(): the draft's x/y come from
     // physical pointer/arrow-key math over a non-mirroring raster.
-    return html`<div part="annotation-box" style="left:${this.draft.x}%;top:${this.draft.y}%;width:${this.draft.width}%;height:${this.draft.height}%"></div>`;
+    return html`<div part="annotation-box" style=${styleMap({ left: `${this.draft.x}%`, top: `${this.draft.y}%`, width: `${this.draft.width}%`, height: `${this.draft.height}%` })}></div>`;
   }
 
   private renderRevealTarget(): TemplateResult | typeof nothing {
@@ -927,12 +927,12 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     const safeSrc = safeMediaSrc(this.src);
     const swapped = this.rotation === 90 || this.rotation === 270;
     const layout = this.mediaLayoutSize;
-    const rotationFrameStyle = layout
-      ? styleMap({
+    const rotationFrameStyle: StyleInfo | null = layout
+      ? {
         width: `${swapped ? layout.height : layout.width}px`,
         height: `${swapped ? layout.width : layout.height}px`,
-      })
-      : nothing;
+      }
+      : null;
     const effectiveAnnotatable = this.annotatable && this.hasOperableContent && !this.panorama.ready;
     return html`<lr-pan-zoom
       part="frame"
@@ -950,7 +950,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         part="rotation-frame"
         data-rotation=${String(this.rotation)}
         ?data-measured=${layout !== null}
-        style=${rotationFrameStyle}
+        style=${styleMap(rotationFrameStyle ? rotationFrameStyle : {})}
       >
         <div
           part="image-wrapper"

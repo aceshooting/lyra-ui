@@ -1,6 +1,6 @@
 import { html, nothing, svg, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from './style-map.js';
 import { bdi } from './bidi.js';
 import { chartDataTableVisible } from './chart-data-table.js';
 import { ENGINE_CHART_PALETTE } from './engine-style.js';

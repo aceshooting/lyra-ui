@@ -66,15 +66,15 @@ describe('node typing', () => {
     const items = [
       ...el.shadowRoot!.querySelectorAll('[part="node"]'),
     ] as SVGElement[];
-    expect(items[1]!.getAttribute('style')).to.include(
-      '--lr-graph-node-fill:#112233'
+    expect(items[1]!.style.getPropertyValue('--lr-graph-node-fill')).to.equal(
+      '#112233'
     ); // b: doc.color
     expect(items[2]!.getAttribute('style') ?? '').to.include(
       '--lr-graph-cat-3'
     ); // c: concept is nodeTypes[2]
     expect(items[3]!.hasAttribute('style')).to.be.false; // d: unknown type -> no inline fill override
-    expect(items[4]!.getAttribute('style')).to.include(
-      '--lr-graph-node-fill:#ff0000'
+    expect(items[4]!.style.getPropertyValue('--lr-graph-node-fill')).to.equal(
+      '#ff0000'
     ); // e: node.color wins over type
   });
 

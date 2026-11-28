@@ -16,6 +16,7 @@ import '../../../translations/fr/viewers.js';
 import '../../../translations/fr/shared.js';
 import type { LyraCsvViewer } from '../../lr-csv-viewer.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-csv-viewer', 'has-header-row');
@@ -83,6 +84,30 @@ describe('lr-csv-viewer', () => {
     expect(getComputedStyle(base).borderTopLeftRadius).to.equal('7px');
   });
 
+  it('renders the column window, rows and an active cell highlight without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraCsvViewer;
+    const restore = fetchText(GRID_CSV);
+    try {
+      const writes = await recordInlineStyleWrites(async () => {
+        el = await fixture<LyraCsvViewer>(html`<lr-csv-viewer></lr-csv-viewer>`);
+        el.src = 'https://example.test/people.csv';
+        await waitUntil(() => el.shadowRoot!.querySelector('[part="header-row"]') !== null);
+        await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part="data-row"]') != null);
+        el.highlights = [{ id: 'near', anchor: { kind: 'cell-range', range: 'B1' }, label: 'Role' }];
+        el.activeHighlightId = 'near';
+        await el.updateComplete;
+      });
+      expect(writes).to.deep.equal([]);
+      const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header-row"]')!;
+      expect(header.style.getPropertyValue('min-inline-size')).to.equal('calc(2 * var(--lr-size-8rem))');
+      const highlighted = header.querySelector<HTMLElement>('[part~="cell-highlight"]')!;
+      expect(highlighted.style.getPropertyValue('grid-column-start')).to.equal('2');
+      expect(highlighted.style.getPropertyValue('--_lr-table-column-divider')).to.equal('0');
+      expect(highlighted.style.getPropertyValue('--_lr-csv-viewer-highlight-color')).to.equal('var(--lr-color-warning, var(--lr-color-brand))');
+    } finally {
+      restore();
+    }
+  });
   it('renders an empty localized state by default', async () => {
     const el = (await fixture(
       html`<lr-csv-viewer></lr-csv-viewer>`

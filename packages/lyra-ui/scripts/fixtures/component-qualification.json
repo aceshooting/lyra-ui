@@ -3600,7 +3600,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-chip/attachment-chip.test.ts",
-              "line": 1402,
+              "line": 1403,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -4275,7 +4275,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 559,
+              "line": 560,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5237,7 +5237,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5731,7 +5731,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6792,7 +6792,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -9398,7 +9398,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13472,7 +13472,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 17,
+              "line": 18,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20254,7 +20254,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29042,7 +29042,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33034,7 +33034,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33400,7 +33400,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40988,7 +40988,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 17,
+              "line": 18,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -42327,7 +42327,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
-              "line": 5459,
+              "line": 5482,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -43162,7 +43162,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43469,7 +43469,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46298,7 +46298,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50959,7 +50959,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 520,
+              "line": 521,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52969,7 +52969,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 889,
+              "line": 890,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54220,7 +54220,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.test.ts",
-              "line": 229,
+              "line": 230,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -60875,7 +60875,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2286,
+              "line": 2287,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -60971,7 +60971,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 530,
+              "line": 531,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61075,7 +61075,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2286,
+              "line": 2287,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -61160,7 +61160,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 530,
+              "line": 531,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64534,7 +64534,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 731,
+              "line": 732,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64789,7 +64789,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 731,
+              "line": 732,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67627,7 +67627,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 494,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

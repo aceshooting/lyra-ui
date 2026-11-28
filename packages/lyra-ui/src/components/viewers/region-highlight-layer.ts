@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../internal/style-map.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import { getNumberFormat } from '../../internal/intl-cache.js';
 import { resolveListMove } from '../../internal/list-navigation.js';

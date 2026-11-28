@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { finiteInteger } from '../../../internal/numbers.js';
@@ -867,9 +867,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         role=${viewerSemanticRole(this, 'region') ?? nothing}
         aria-label=${ariaLabel ?? nothing}
         aria-busy=${this.phase === 'loading' ? 'true' : 'false'}
-        style=${maxHeight
-          ? styleMap({ '--lr-pptx-viewer-max-height': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--lr-pptx-viewer-max-height': maxHeight } : {})}
       >
         <div part="header" ?hidden=${!this.name}><span part="name">${this.name}</span></div>
         <p part="notice" role="note">${this.localize('pptxViewerFidelityNotice')}</p>

@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
@@ -1278,4 +1279,17 @@ it('paints a neutral bar and ring indicator in the quiet text grey, not the bran
   expect([indicator(neutralBar!).backgroundColor, indicator(neutralRing!).stroke]).to.deep.equal([grey, grey]);
   expect(indicator(brandBar!).backgroundColor).to.not.equal(grey);
   expect(indicator(brandRing!).stroke).to.not.equal(grey);
+});
+
+it('renders the determinate indicator width without inline style attribute writes (style-src CSP)', async () => {
+  let bar!: LyraProgressBar;
+  const writes = await recordInlineStyleWrites(async () => {
+    bar = await fixture<LyraProgressBar>(html`<lr-progress-bar value="25"></lr-progress-bar>`);
+    await bar.updateComplete;
+    bar.value = 60;
+    await bar.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const indicator = bar.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!;
+  expect(indicator.style.inlineSize).to.equal('60%');
 });

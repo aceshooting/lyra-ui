@@ -29,7 +29,7 @@ import { activeElementIn, shadowFocusTarget } from '../../../internal/active-ele
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { checkIcon, chevronIcon, copyIcon, errorCircleIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { observeTextSelection } from '../../../internal/text-selection-observer.js';
 import { ref } from 'lit/directives/ref.js';
@@ -895,6 +895,11 @@ export function renderCodeBlockShell(
     normalizeLabel(options.accessibleLabel) ??
     codeBlockBodyLabel(options.localize, options.filename, options.language);
 
+  // `maxHeight` is a free-form public string on both <lr-code-block> and <lr-code-block-core>;
+  // interpolating it into a declaration list would let `max-height="1px;background-image:url(...)"`
+  // inject declarations here.
+  const safeMaxHeight = sanitizeCssLength(options.maxHeight);
+
   // Indentation preserved from both class files' own render() -- see renderCodeBlockHeader() above.
   // prettier-ignore
   return html`
@@ -910,13 +915,7 @@ export function renderCodeBlockShell(
           tabindex="0"
           ?hidden=${bodyHidden}
           data-dark-theme=${options.isDarkTheme ? 'true' : nothing}
-          style=${(() => {
-          // `maxHeight` is a free-form public string on both <lr-code-block> and
-          // <lr-code-block-core>; interpolating it into a declaration list would let
-          // `max-height="1px;background-image:url(...)"` inject declarations here.
-          const safeMaxHeight = sanitizeCssLength(options.maxHeight);
-          return safeMaxHeight ? styleMap({ '--lr-code-block-max-height': safeMaxHeight }) : nothing;
-        })()}
+          style=${styleMap(safeMaxHeight ? { '--lr-code-block-max-height': safeMaxHeight } : {})}
           ${ref(options.bindSelectionBody)}
           @click=${options.onBodyClick}
           @keydown=${options.onBodyKeyDown}

@@ -1,5 +1,6 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isRtl } from '../../../internal/rtl.js';
@@ -829,9 +830,10 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     >
       <slot name=${this.collapsed ? 'expand-icon' : 'collapse-icon'}
         ><span
-          style=${this.topBottomChevronDeg === undefined
-            ? 'display:inline-flex'
-            : `display:inline-flex;transform:rotate(${this.topBottomChevronDeg}deg)`}
+          style=${styleMap(this.topBottomChevronDeg === undefined ? { display: 'inline-flex' } : {
+                display: 'inline-flex',
+                transform: `rotate(${this.topBottomChevronDeg}deg)`,
+              })}
           >${chevronIcon()}</span
         ></slot
       >

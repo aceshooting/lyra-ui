@@ -7,7 +7,7 @@ export type { LyraMediaProjection, LyraPanoramaCamera, LyraPanoramaHotspot, Lyra
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';

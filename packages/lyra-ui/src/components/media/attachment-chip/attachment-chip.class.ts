@@ -7,6 +7,7 @@ import {
 } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { closeIcon, expandIcon, fileIcon, retryIcon } from '../../../internal/icons.js';
@@ -575,7 +576,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
                 >
                   <div
                     part="progress-fill"
-                    style=${`inline-size:${this.clampedProgress}%`}
+                    style=${styleMap({ 'inline-size': `${this.clampedProgress}%` })}
                   ></div>
                 </div>
               `

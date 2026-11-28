@@ -33,7 +33,7 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { fitTransform } from '../../../internal/fit-transform.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
@@ -4983,7 +4983,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           <lr-skeleton
             shape="rect"
             .announce=${false}
-            style=${`--lr-skeleton-w:${this.safeWidth}px;--lr-skeleton-h:${this.safeHeight}px`}
+            style=${styleMap({ '--lr-skeleton-w': `${this.safeWidth}px`, '--lr-skeleton-h': `${this.safeHeight}px` })}
           ></lr-skeleton>
           <span class="sr-only loading-label">${this.localize('loading')}</span>
           ${limitNotices}
@@ -5290,9 +5290,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
               // an empty string), an untyped/unknown-type node must render with NO style
               // attribute at all -- not just an empty one -- so hasAttribute('style') distinguishes
               // "no fill override" from "fill override present" for consumers/tests probing the DOM.
-              const style = fill
-                ? styleMap({ '--lr-graph-node-fill': fill })
-                : nothing;
+              // Both node shapes below therefore bind `fill ? styleMap(...) : nothing` inline.
               const title = svg`<title>${this.nodeTooltipText(n)}</title>`;
               const hitEl = svg`<line
                 data-hit-area="node"
@@ -5323,7 +5321,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                       r=${this.nodeRadius(n)}
                       cx=${n.x ?? 0}
                       cy=${n.y ?? 0}
-                      style=${style}
+                      style=${styleMap(fill ? { '--lr-graph-node-fill': fill } : {})}
                       @click=${(e: MouseEvent) => this.onNodeClick(n, e)}
                       @dblclick=${(e: MouseEvent) => this.onNodeDblClick(n, e)}
                       @focus=${() => this.onGraphItemFocus(itemIndex)}
@@ -5353,7 +5351,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                           : diamondPath(this.nodeRadius(n))
                       }
                       transform="translate(${n.x ?? 0},${n.y ?? 0})"
-                      style=${style}
+                      style=${styleMap(fill ? { '--lr-graph-node-fill': fill } : {})}
                       @click=${(e: MouseEvent) => this.onNodeClick(n, e)}
                       @dblclick=${(e: MouseEvent) => this.onNodeDblClick(n, e)}
                       @focus=${() => this.onGraphItemFocus(itemIndex)}

@@ -10,6 +10,7 @@ import {
   type SVGTemplateResult,
   type TemplateResult,
 } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
@@ -991,7 +992,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   /** Wraps renderer output so a consumer-supplied control cannot compete with the one slider
    * interaction surface. The star remains the event target carrying `data-value`. */
   private renderSymbol(star: number, selected: boolean): TemplateResult {
-    return html`<span aria-hidden="true" inert style="pointer-events: none"
+    return html`<span class="symbol" aria-hidden="true" inert
       >${this.symbol(star, selected)}</span
     >`;
   }
@@ -1028,7 +1029,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
           aria-hidden="true"
         >
           ${this.renderSymbol(star, false)}
-          <span part="star-fill" style=${`inline-size:${fraction * 100}%`}
+          <span part="star-fill" style=${styleMap({ 'inline-size': `${fraction * 100}%` })}
             >${this.renderSymbol(star, true)}</span
           >
         </span>`;

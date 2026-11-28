@@ -3,6 +3,7 @@ import type { LyraHierarchyRow } from '../../../data-sources.js';
 import type { LyraTraceTree, TraceTreeSource } from './trace-tree.class.js';
 import type { LyraSpan } from './span.js';
 import '../../lr-trace-tree.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 
 const span: LyraSpan = { id: 'work', name: 'Generate answer', detail: 'User-visible explanation', kind: 'tool', status: 'success', startMs: 100, endMs: 125 };
@@ -107,4 +108,18 @@ it('paints provider rows from the row hover token', async () => {
   } finally {
     await resetMouse();
   }
+});
+
+it('renders provider rows and bars without inline style attribute writes (style-src CSP)', async () => {
+  let element!: LyraTraceTree;
+  const writes = await recordInlineStyleWrites(async () => {
+    element = await fixture<LyraTraceTree>(html`<lr-trace-tree .treeSource=${provider([span]).source}></lr-trace-tree>`);
+    await ready(element);
+    await waitUntil(() => row(element).querySelector('[part="bar"]') !== null, 'the provider bar renders');
+  });
+  expect(writes).to.deep.equal([]);
+  // The shared hierarchy source row carries the depth; the trace span carries the bar geometry.
+  expect(row(element).style.getPropertyValue('--source-depth')).to.equal('0');
+  const bar = row(element).querySelector<HTMLElement>('[part="bar"]')!;
+  expect([bar.style.getPropertyValue('--_lr-trace-tree-bar-start'), bar.style.getPropertyValue('inline-size')]).to.deep.equal(['0%', '25%']);
 });

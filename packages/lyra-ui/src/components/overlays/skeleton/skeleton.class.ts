@@ -111,6 +111,8 @@ export class LyraSkeleton extends LyraElement {
   private applySize(name: string, value?: string): void {
     if (typeof document === 'undefined') {
       if (value && /^[\w\s.%+*/(),-]+$/.test(value)) {
+        // policy-allow(inline-style): server-only branch (no document, no CSSOM); the client's first
+        // update re-applies the size through style.setProperty() on hydration.
         this.setAttribute('style', [this.getAttribute('style'), `${name}:${value}`].filter(Boolean).join(';'));
       }
     } else if (value) {

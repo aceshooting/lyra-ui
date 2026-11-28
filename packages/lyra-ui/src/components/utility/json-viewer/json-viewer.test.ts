@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { twoFrames as nextFrames } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -2179,4 +2180,20 @@ it('leaves a scrolling ancestor in place when all JSON fits the viewer', async (
   expect(await viewer.runSearch('needle')).to.equal(1);
   expect(await viewer.searchNext()).to.equal(true);
   expect(outer.scrollTop).to.equal(0);
+});
+
+it('indents nested rows without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraJsonViewer;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(
+      html`<lr-json-viewer expand-depth="3" .data=${{ outer: { inner: [1, 2] } }}></lr-json-viewer>`
+    )) as LyraJsonViewer;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const indents = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="row"]')].map(
+    (row) => row.style.paddingInlineStart,
+  );
+  expect(indents).to.include('calc(0 * var(--lr-space-l))');
+  expect(indents).to.include('calc(1 * var(--lr-space-l))');
 });

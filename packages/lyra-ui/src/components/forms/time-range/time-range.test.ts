@@ -1,4 +1,5 @@
 import { assertCallsBaseWillUpdate } from '../../../../test/contracts/form-lifecycle.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { stubTimeRangePointerGeometry } from '../../../../test/contracts/time-range-pointer.js';
 import { assertNativeFocusBlurPair } from '../../../../test/contracts/native-focus-blur.js';
 // Focused interaction and event contracts cases. Test bodies and titles were moved intact from the prior suite.
@@ -2466,4 +2467,18 @@ it("omits aria-valuetext instead of failing the render when valueFormatter throw
   expect(startHandle.hasAttribute("aria-valuetext")).to.be.false;
   expect(startHandle.getAttribute("aria-valuenow")).to.equal("2");
   expect(endHandle.getAttribute("aria-valuetext")).to.equal("end 30");
+});
+
+it('renders the range fill and handles without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraTimeRange;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`)) as LyraTimeRange;
+    await el.updateComplete;
+    el.end = 90;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const style = (part: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!.style;
+  expect([style('range').insetInlineStart, style('range').inlineSize]).to.deep.equal(['20%', '70%']);
+  expect([style('handle-start').insetInlineStart, style('handle-end').insetInlineStart]).to.deep.equal(['20%', '90%']);
 });

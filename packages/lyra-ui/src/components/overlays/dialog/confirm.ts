@@ -2,6 +2,7 @@ import { LyraDialog, type DialogCloseReason } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraString } from '../../../internal/localization-runtime.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { LyraButton } from '../../forms/button/button.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -34,8 +35,9 @@ export interface ConfirmOptions {
   className?: string;
 }
 
-// Zero-specificity defaults, so any application rule (for example through `className`) wins. A
-// `<style>` element mounted inside the transient dialog is torn down with it.
+// Zero-specificity defaults, so any application rule (for example through `className`) wins.
+// Adopted as a constructed stylesheet on the dialog's document rather than a `<style>` element, so
+// it applies under a style-src Content-Security-Policy without 'unsafe-inline'.
 const DESCRIPTION_ATTRIBUTE = `data-${tag('confirm-description')}`;
 const ACTION_ATTRIBUTE = `data-${tag('confirm-action')}`;
 const DESCRIPTION_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0; color: var(--lr-color-text-quiet); }`;
@@ -109,12 +111,11 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
     if (className) dialog.classList.add(...className.split(/\s+/).filter(Boolean));
 
     if (description) {
-      const descriptionStyle = document.createElement('style');
-      descriptionStyle.textContent = DESCRIPTION_STYLE;
+      adoptStyles(document, DESCRIPTION_STYLE);
       const desc = document.createElement('p');
       desc.textContent = description;
       desc.setAttribute(DESCRIPTION_ATTRIBUTE, '');
-      dialog.append(descriptionStyle, desc);
+      dialog.append(desc);
     }
 
     dialog.addEventListener('lr-close', (event) => {

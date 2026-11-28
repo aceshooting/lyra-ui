@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from "@open-wc/testing";
@@ -4052,4 +4053,19 @@ it('parks focus on the viewport when the focused slide is hidden and restores an
   (el.lastElementChild as HTMLElement).hidden = false;
   await waitUntil(() => el.slides === 1);
   expect((el.lastElementChild as HTMLElement).inert).to.equal(false);
+});
+
+it('renders the multi-slide track basis without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraCarousel;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraCarousel>(html`
+      <lr-carousel slides-per-page="2"><div>One</div><div>Two</div><div>Three</div></lr-carousel>
+    `);
+    await el.updateComplete;
+    el.slidesPerPage = 3;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const track = el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!;
+  expect(track.style.getPropertyValue('--_lr-carousel-computed-slide-basis')).to.contain('/ 3)');
 });

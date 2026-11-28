@@ -1,5 +1,6 @@
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { prepareSparklineSeries, type PreparedChartSeries } from '../../../internal/chart-prepared-series.js';
 import type { LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
@@ -434,9 +435,7 @@ export class LyraSparkline extends LyraElement {
                   part="fill"
                   d=${paths.fillPath}
                   style=${
-                    appearance === 'gradient'
-                      ? `fill: url(#${this.gradientId})`
-                      : nothing
+                    styleMap(appearance === 'gradient' ? { fill: `url(#${this.gradientId})` } : {})
                   }
                 ></path>`
               : nothing}

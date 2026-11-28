@@ -5,7 +5,7 @@ import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSour
 import { guard } from 'lit/directives/guard.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { tag } from '../../../internal/prefix.js';
@@ -942,9 +942,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     return html`<div
       part="base"
       role=${role ?? nothing}
-      style=${maxHeight
-        ? styleMap({ '--lr-geojson-viewer-max-height': maxHeight })
-        : nothing}
+      style=${styleMap(maxHeight ? { '--lr-geojson-viewer-max-height': maxHeight } : {})}
       aria-label=${label ?? nothing}
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}
     >

@@ -5,7 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { property, state } from 'lit/decorators.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   addMonths,

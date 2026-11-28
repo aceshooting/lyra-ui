@@ -7,7 +7,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';

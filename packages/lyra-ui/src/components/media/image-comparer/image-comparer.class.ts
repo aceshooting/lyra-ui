@@ -7,6 +7,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { formatProgressPercent } from '../../../internal/progress-value.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
@@ -271,7 +272,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     return html`<div
       part="base comparison"
       data-orientation=${this.orientation}
-      style="--lr-comparer-position: ${position}"
+      style=${styleMap({ '--lr-comparer-position': position })}
       role="group"
       aria-label=${label}
     >

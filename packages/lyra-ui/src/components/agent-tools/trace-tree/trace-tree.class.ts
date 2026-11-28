@@ -7,6 +7,7 @@ import { html, svg, nothing, type TemplateResult, type PropertyValues, type SVGT
 import { property, state, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { formatShortDuration } from '../../../internal/duration.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -414,7 +415,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       <span part="detail">${span.detail ?? ''}</span>
       <span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
       ${!this.withoutBars ? html`<span part="bar-track"><span part="bar" data-status=${span.status}
-        style=${`--_lr-trace-tree-bar-start:${start}%;inline-size:${width}%`}></span></span>` : nothing}
+        style=${styleMap({ '--_lr-trace-tree-bar-start': `${start}%`, 'inline-size': `${width}%` })}></span></span>` : nothing}
       ${this.renderMetricCells(span, this.formatDuration(span.endMs === undefined ? undefined : span.endMs - span.startMs))}
     </span>`;
   }
@@ -923,7 +924,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         aria-current=${String(isActive)}
         aria-label=${fragments.join(this.localize('accessibleLabelSeparator'))}
         ?data-active=${isActive}
-        style=${`--_lr-trace-tree-depth:${depth}`}
+        style=${styleMap({ '--_lr-trace-tree-depth': `${depth}` })}
         @click=${() => { if (current()) this.selectRow(span.id); }}
         @focus=${() => {
           if (current()) this.focusedId = span.id;
@@ -949,7 +950,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         <span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
         ${!this.withoutBars
           ? html`<span part="bar-track"
-              ><span part="bar" data-status=${span.status} style=${`--_lr-trace-tree-bar-start:${startPct}%;inline-size:${widthPct}%`}></span
+              ><span part="bar" data-status=${span.status} style=${styleMap({ '--_lr-trace-tree-bar-start': `${startPct}%`, 'inline-size': `${widthPct}%` })}></span
             ></span>`
           : nothing}
         ${this.renderMetricCells(span, durationLabel)}

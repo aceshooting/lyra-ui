@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { adoptedClipboardProbe } from '../../../../test/contracts/adopted-clipboard.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import {
@@ -2391,4 +2392,19 @@ it('leaves the surrounding scroll position intact when the whole diff is visible
   const viewer = outer.querySelector<LyraDiffView>('lr-diff-view')!;
   expect(await viewer.scrollToAnchor({ kind: 'line-range', start: 0 })).to.equal(true);
   expect(outer.scrollTop).to.equal(0);
+});
+
+it('renders max-height without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraDiffView;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(
+      html`<lr-diff-view max-height="12rem" .oldText=${'a'} .newText=${'b'}></lr-diff-view>`,
+    )) as LyraDiffView;
+    await el.updateComplete;
+    el.maxHeight = '10rem';
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(base.style.getPropertyValue('--lr-diff-view-max-height')).to.equal('10rem');
 });

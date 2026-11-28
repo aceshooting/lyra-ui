@@ -17,7 +17,7 @@ import { MARKDOWN_CODE_HEADER_MAX, sanitizeCodeLanguageLabel, type MarkdownCodeB
 import type { MarkdownFallbackSegment } from './markdown-fallback-code.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { Slugger } from '../../../internal/slugger.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -981,6 +981,8 @@ function restoreMarkdownHighlightStyles(markup: string): string {
       },
     );
     if (declarations.length === 0) return cleanTag;
+    // policy-allow(inline-style): Shiki's generated token palette, rebuilt as strict hex colour
+    // declarations after sanitizing; documented as the code highlighting CSP exception.
     return `${cleanTag.slice(0, -1)} style="${declarations.join(';')}">`;
   });
 }
@@ -1490,16 +1492,14 @@ export function renderMarkdownContent(options: MarkdownContentOptions): Template
         ?data-fallback=${isFallback}
         ?data-unsanitized=${!options.sanitized}
         data-dark-theme=${options.isDarkTheme ? 'true' : nothing}
-        style=${sanitizedMaxHeight
-          ? styleMap({
+        style=${styleMap(sanitizedMaxHeight ? {
               '--lr-markdown-max-height': sanitizedMaxHeight,
               // Overrides the base stylesheet's overflow-block: hidden (see markdown.styles.ts'
               // comment on [part='content']) only once a cap is actually in effect, so the
               // sub-pixel-mismatch spurious-scrollbar risk that rule guards against never returns
               // for the unset (default 'none') case.
               'overflow-block': 'auto',
-            })
-          : nothing}
+            } : {})}
         @click=${options.onClick}
       >${options.progressive
         ? html`${progressiveMarkdownBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0)}${!tail ? nothing

@@ -1,4 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-context-meter.js';
@@ -985,4 +986,19 @@ it('isolates caller legend labels under an RTL host', async () => {
   const el = (await fixture(html`<lr-context-meter dir="rtl" with-legend total="100" .segments=${[{ label: 'C++', value: 40 }]}></lr-context-meter>`)) as LyraContextMeter;
   const node = el.shadowRoot!.querySelector('[part="legend-label"] > bdi');
   expect(node ? `${node.getAttribute('dir')}:${node.textContent}` : null).to.equal('auto:C++');
+});
+
+it('renders segment bands without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraContextMeter;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-context-meter total="100" interactive></lr-context-meter>`)) as LyraContextMeter;
+    el.segments = [{ label: 'features', value: 25, color: '#123456' }, { label: 'bugs', value: 50 }];
+    await el.updateComplete;
+    el.interactive = false;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const segment = el.shadowRoot!.querySelector<HTMLElement>('[part="segment"]')!;
+  expect(Number.parseFloat(segment.style.flexBasis)).to.equal(25);
+  expect(segment.style.getPropertyValue('--lr-context-meter-segment-color')).to.equal('#123456');
 });

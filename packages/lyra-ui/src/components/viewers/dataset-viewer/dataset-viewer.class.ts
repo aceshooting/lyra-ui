@@ -8,7 +8,7 @@ import { parseDelimitedRecordsYielding, snapshotViewerRows, ownTableValue } from
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import {
@@ -471,7 +471,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     // The body shrinks to its content, so the last row sits on the frame's own bottom border; its
     // cell dividers would double that edge.
     const last = this.fetchState.kind === 'loaded' && index === this.fetchState.table.rows.length - 1;
-    return html`<div part="data-row" role="presentation" style=${last ? `${window.style};--_lr-dataset-viewer-row-divider:0` : window.style}>
+    return html`<div part="data-row" role="presentation" style=${styleMap(last ? { ...window.style, '--_lr-dataset-viewer-row-divider': '0' } : window.style)}>
       ${window.columns.map((col) =>
         this.renderCell(row[fields[col]!] ?? '', col, rowHighlights, fields.length)
       )}
@@ -609,7 +609,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
             aria-rowcount=${rows.length + 1}
             aria-colcount=${fields.length}
           >
-            <div part="header-row" role="row" aria-rowindex="1" style=${window.style}>
+            <div part="header-row" role="row" aria-rowindex="1" style=${styleMap(window.style)}>
               ${guard([fields, window.columns, headerHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((col) =>
                 this.renderCell(fields[col]!, col, headerHighlights, fields.length, 'columnheader')
               ))}
@@ -661,15 +661,12 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     // with neither name source there is no unnamed region (mirroring <lr-archive-viewer>).
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? null);
     const role = viewerSemanticRole(this, label !== null || viewerHostOwnsName(this) ? 'region' : null);
-    const style = maxHeight
-      ? styleMap({ '--lr-dataset-viewer-max-height': maxHeight })
-      : nothing;
     return html`<div
       part="base"
       role=${role ?? nothing}
       aria-label=${label ?? nothing}
       aria-busy=${(this.dataSource !== undefined ? this.provider.busy : this.fetchState.kind === 'loading') ? 'true' : 'false'}
-      style=${style}
+      style=${styleMap(maxHeight ? { '--lr-dataset-viewer-max-height': maxHeight } : {})}
     >
       <div part="body" @scroll=${(event: Event) => this.dataSource !== undefined ? this.provider.scrollColumns(event.currentTarget as HTMLElement) : this.tableController.scrollColumns(this.fetchState, event.currentTarget as HTMLElement)}>${this.renderBody()}</div>
       ${this.renderAnchorLiveRegion()}

@@ -5,7 +5,7 @@ import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/li
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import type { AgentStatusKind } from '../../../ai/types.js';
 import {
   LyraElement,

@@ -4,6 +4,7 @@ import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibi
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-box-plot.js';
 import type { LyraBoxPlot, LyraBoxPlotSummary } from '../../lr-box-plot.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { loadBoxPlotAndRegister, LyraBoxPlot as LyraBoxPlotClass } from './box-plot.class.js';
 import type { ChartJsModule } from './chart-core-loader.js';
 import { styles } from './box-plot.styles.js';
@@ -2503,5 +2504,25 @@ describe('bidi isolation of formatted labels', () => {
     } finally {
       line.remove();
     }
+  });
+});
+
+describe('lr-box-plot style-src CSP', () => {
+  it('paints legend swatches without inline style attribute writes (style-src CSP)', async () => {
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot with-legend .labels=${['North']}></lr-box-plot>`);
+    const first = { label: 'Latency', color: 'rgb(10, 20, 30)', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] };
+    el.datasets = [first];
+    await el.updateComplete;
+    await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
+    // A second series renders a brand-new swatch, so its first style commit happens while recorded.
+    const writes = await recordInlineStyleWrites(async () => {
+      el.datasets = [first, { ...first, label: 'Throughput', color: 'rgb(40, 50, 60)' }];
+      await el.updateComplete;
+      await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="legend-swatch"]').length === 2);
+    });
+    expect(writes).to.deep.equal([]);
+    const swatches = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="legend-swatch"]')];
+    expect(swatches.map((swatch) => swatch.style.backgroundColor !== '')).to.deep.equal([true, true]);
+    expect(swatches.map((swatch) => getComputedStyle(swatch).backgroundColor === 'rgba(0, 0, 0, 0)')).to.deep.equal([false, false]);
   });
 });

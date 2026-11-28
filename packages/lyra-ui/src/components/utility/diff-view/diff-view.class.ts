@@ -4,7 +4,7 @@ import { guard } from 'lit/directives/guard.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
@@ -1089,17 +1089,20 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   override render(): TemplateResult {
     const sanitizedMaxHeight = sanitizeCssLength(this.maxHeight);
-    const maxHeightStyle = sanitizedMaxHeight
-      ? styleMap({ '--lr-diff-view-max-height': sanitizedMaxHeight })
-      : nothing;
     if (this.diffTooLarge) {
-      return html`<div part="base" style=${maxHeightStyle}>
+      return html`<div
+        part="base"
+        style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
+      >
         <div part="limit">${this.localize('diffViewTooLarge')}</div>
       </div>
       ${this.renderAnchorLiveRegion()}`;
     }
     return html`
-      <div part="base" style=${maxHeightStyle}>
+      <div
+        part="base"
+        style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
+      >
         ${this.copyable
           ? html`<button
               part="copy-button"

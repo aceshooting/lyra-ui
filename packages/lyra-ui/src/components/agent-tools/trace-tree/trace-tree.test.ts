@@ -6,6 +6,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-trace-tree.js';
 import type { LyraTraceTree } from '../../lr-trace-tree.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { MAX_RENDERED_LYRA_SPANS, normalizeLyraSpans, type LyraSpan } from './span.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 
@@ -1410,7 +1411,7 @@ describe('lr-trace-tree remediation', () => {
     ];
     const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${spans} .hiddenKinds=${['llm']}></lr-trace-tree>`);
     expect(el.shadowRoot!.querySelectorAll('[part="row"]')).to.have.lengthOf(MAX_RENDERED_LYRA_SPANS - 1);
-    expect(el.shadowRoot!.querySelector('[part="bar"]')!.getAttribute('style')).to.contain('inline-size:10%');
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!.style.getPropertyValue('inline-size')).to.equal('10%');
     expect(el.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
   });
 });
@@ -1432,12 +1433,12 @@ describe('lr-trace-tree trace extent past the render cap', () => {
     const el = (await fixture(html`<lr-trace-tree .spans=${spans}></lr-trace-tree>`)) as LyraTraceTree;
     await el.updateComplete;
 
-    const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')];
+    const bars = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="bar"]')];
     expect(bars.length, 'the row projection stays capped').to.equal(MAX_RENDERED_LYRA_SPANS);
     expect(
-      bars[0]!.getAttribute('style'),
+      bars[0]!.style.getPropertyValue('inline-size'),
       'a 1s span in a 10s trace occupies a tenth of the track, not all of it',
-    ).to.contain('inline-size:10%');
+    ).to.equal('10%');
   });
 });
 
@@ -1484,4 +1485,21 @@ it('crawls the running stripe linearly and exposes its duration hook', async () 
   el.style.setProperty('--lr-trace-tree-stripe-speed', '3s');
   expect(getComputedStyle(bar).animationDuration).to.equal('3s');
   expect(getComputedStyle(bar).animationTimingFunction).to.equal('linear');
+});
+
+describe('lr-trace-tree style-src CSP', () => {
+  it('indents rows and places bars without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraTraceTree;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${SPANS.slice(0, 1)}></lr-trace-tree>`);
+      await el.updateComplete;
+      el.spans = SPANS;
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="row"]')];
+    expect(rows.map((row) => row.style.getPropertyValue('--_lr-trace-tree-depth')).slice(0, 2)).to.deep.equal(['0', '1']);
+    const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="bar"]')!;
+    expect([bar.style.getPropertyValue('--_lr-trace-tree-bar-start'), bar.style.getPropertyValue('inline-size')]).to.deep.equal(['0%', '100%']);
+  });
 });

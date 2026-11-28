@@ -13,6 +13,7 @@ import { GraphSceneController, SceneReader } from '../../../internal/graph-scene
 import { flowSceneDomain } from '../../../internal/flow-scene-envelope.js';
 import { flowSourceRows, flowSourceSummary, flowSourceOverview, sameFlowBounds, type FlowSourceValue } from './flow-source.js';
 import { html, nothing, svg, type TemplateResult, type SVGTemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ref } from 'lit/directives/ref.js';
@@ -3167,7 +3168,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           role="group"
           aria-label=${this.nodeAccessibleText(node)}
           aria-disabled=${node.disabled ? 'true' : nothing}
-          style="transform:translate(${resolved.x}px,${resolved.y}px)"
+          style=${styleMap({ transform: `translate(${resolved.x}px,${resolved.y}px)` })}
           @click=${(e: MouseEvent) => { if (current()) this.onNodeClick(e, node); }}
           @pointerdown=${(e: PointerEvent) => { if (current()) this.onNodePointerDown(e, node); }}
         >
@@ -3345,7 +3346,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         <div class="world" @pointerdown=${this.onWorldPointerDown}>
           <div
             part="background"
-            style="--_lr-flow-canvas-grid-size:${this.safeGrid > 0 ? this.safeGrid : 8}px"
+            style=${styleMap({ '--_lr-flow-canvas-grid-size': `${this.safeGrid > 0 ? this.safeGrid : 8}px` })}
             @pointerdown=${this.onBackgroundPointerDown}
           ></div>
           <svg part="edges">

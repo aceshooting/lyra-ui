@@ -13,6 +13,7 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, query, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
@@ -3865,7 +3866,7 @@ export class LyraCombobox<
           ${o.dotColor
             ? html`<span
                 part="option-dot"
-                style=${'background:' + (sanitizeCssColor(o.dotColor) ?? 'transparent') + ';'}
+                style=${styleMap({ background: sanitizeCssColor(o.dotColor) ?? 'transparent' })}
               ></span>`
             : ''}
           <span part="option-label">

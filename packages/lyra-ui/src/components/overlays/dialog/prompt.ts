@@ -2,6 +2,7 @@ import { LyraDialog, type DialogCloseReason } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraString } from '../../../internal/localization-runtime.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { LyraButton } from '../../forms/button/button.class.js';
 import { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
@@ -43,8 +44,9 @@ export interface PromptOptions {
   className?: string;
 }
 
-// Zero-specificity defaults, so any application rule (for example through `className`) wins. A
-// `<style>` element mounted inside the transient dialog is torn down with it.
+// Zero-specificity defaults, so any application rule (for example through `className`) wins.
+// Adopted as a constructed stylesheet on the dialog's document rather than a `<style>` element, so
+// it applies under a style-src Content-Security-Policy without 'unsafe-inline'.
 const DESCRIPTION_ATTRIBUTE = `data-${tag('prompt-description')}`;
 const ACTION_ATTRIBUTE = `data-${tag('prompt-action')}`;
 const FIELD_ATTRIBUTE = `data-${tag('prompt-field')}`;
@@ -126,10 +128,8 @@ export function prompt(options: PromptOptions): Promise<string | null> {
     if (size) dialog.size = size;
     if (className) dialog.classList.add(...className.split(/\s+/).filter(Boolean));
 
-    const style = document.createElement('style');
-    style.textContent = PROMPT_STYLE;
-    dialog.append(style);
     if (description) {
+      adoptStyles(document, PROMPT_STYLE);
       const desc = document.createElement('p');
       desc.textContent = description;
       desc.setAttribute(DESCRIPTION_ATTRIBUTE, '');

@@ -6,7 +6,7 @@ import { styles } from './stack-trace.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { parseStackTrace, DEFAULT_INTERNAL_PATTERNS, type StackFrame, type StackGroup } from './stack-trace-parse.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -331,17 +331,15 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   }
 
   override render(): TemplateResult {
+    // A free-form consumer string must never reach a declaration list verbatim --
+    // `max-height="3rem;position:fixed"` would otherwise escape the custom property.
+    const safeMaxHeight = sanitizeCssLength(this.maxHeight);
     return html`
       <div
         part="base"
         role="group"
         aria-label=${hostAriaLabel(this) ?? this.localize('stackTraceLabel')}
-        style=${(() => {
-          // A free-form consumer string must never reach a declaration list verbatim --
-          // `max-height="3rem;position:fixed"` would otherwise escape the custom property.
-          const safeMaxHeight = sanitizeCssLength(this.maxHeight);
-          return safeMaxHeight ? styleMap({ '--lr-stack-trace-max-height': safeMaxHeight }) : nothing;
-        })()}
+        style=${styleMap(safeMaxHeight ? { '--lr-stack-trace-max-height': safeMaxHeight } : {})}
       >
         ${!this.withoutCopyButton
           ? html`<button part="copy-button" data-agent-action="neutral" type="button" data-copy-status=${this.copyFeedback.status} @click=${this.onCopy}>

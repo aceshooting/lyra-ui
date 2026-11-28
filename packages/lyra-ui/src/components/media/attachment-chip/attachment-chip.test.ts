@@ -4,6 +4,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-attachment-chip.js';
 import type { LyraAttachmentChip } from '../../lr-attachment-chip.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -1551,4 +1552,17 @@ it('falls back to the localized untitled and failure text for blank overrides', 
   )) as LyraAttachmentChip;
   expect(el.shadowRoot!.querySelector('[part="name"]')!.textContent!.trim()).to.equal('Untitled file');
   expect(el.shadowRoot!.textContent).to.contain('Upload failed');
+});
+
+it('renders upload progress without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraAttachmentChip;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip name="a.zip" status="uploading" progress="42"></lr-attachment-chip>`);
+    await el.updateComplete;
+    el.progress = 64;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const fill = el.shadowRoot!.querySelector<HTMLElement>('[part="progress-fill"]')!;
+  expect(fill.style.getPropertyValue('inline-size')).to.equal('64%');
 });

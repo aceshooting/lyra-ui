@@ -1,4 +1,5 @@
 import { assertNativeFocusBlurPair } from '../../../../test/contracts/native-focus-blur.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 // Focused interaction and event contracts cases. Test bodies and titles were moved intact from the prior suite.
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { aTimeout, fixture, expect, html, elementUpdated, oneEvent } from "@open-wc/testing";
@@ -2418,4 +2419,21 @@ it("keeps the numeric aria-valuetext and readout when a caller formatter throws"
   el.tooltipFormatter = () => { throw new Error("formatter failed"); };
   await el.updateComplete;
   expect(thumb.getAttribute("aria-valuetext")).to.equal("40");
+});
+
+it('renders the indicator, thumb, tooltip, markers and marks without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraSlider;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-slider with-tooltip with-markers tooltip-distance="12" min="0" max="10" step="5" value="5" .marks=${[{ value: 0, label: 'Zero' }, { value: 10 }]}></lr-slider>`)) as LyraSlider;
+    await el.updateComplete;
+    el.orientation = 'vertical';
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const style = (part: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${part}"]`)!.style;
+  expect([style('thumb').insetBlockEnd, style('thumb').insetInlineStart]).to.deep.equal(['50%', '']);
+  expect([style('indicator').insetBlockEnd, style('indicator').blockSize]).to.deep.equal(['0%', '50%']);
+  expect(style('tooltip').getPropertyValue('--lr-slider-tooltip-distance')).to.equal('12');
+  expect(style('marker').insetBlockEnd).to.equal('0%');
+  expect(style('mark-label').insetBlockEnd).to.equal('0%');
 });

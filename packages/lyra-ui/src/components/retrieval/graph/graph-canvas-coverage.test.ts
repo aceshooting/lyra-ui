@@ -2030,8 +2030,8 @@ describe('coverage: render()/buildCanvasScene position fallbacks and shape-branc
     const hullEl = el.shadowRoot!.querySelector(
       '[part="hull"]'
     ) as SVGPathElement;
-    expect(hullEl.getAttribute('style')).to.include(
-      '--lr-graph-hull-fill:#3355ff'
+    expect(hullEl.style.getPropertyValue('--lr-graph-hull-fill')).to.include(
+      '#3355ff'
     );
   });
 

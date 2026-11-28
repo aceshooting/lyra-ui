@@ -7,7 +7,7 @@ import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './browser-frame.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
@@ -315,15 +315,15 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
    *  range and emitted through `styleMap` -- interpolating them into a declaration string would let
    *  a crafted `x` inject arbitrary declarations onto `[part="ping"]`, and a non-finite value would
    *  serialize as `left:NaN%`. */
-  private pingStyle(ping: BrowserPing): ReturnType<typeof styleMap> {
+  private pingStyle(ping: BrowserPing): StyleInfo {
     const x = finiteRange(ping.x, 0, 0, 100);
     const y = finiteRange(ping.y, 0, 0, 100);
     const rect = this.contentRect;
-    if (!rect) return styleMap({ left: `${x}%`, top: `${y}%` });
-    return styleMap({
+    if (!rect) return { left: `${x}%`, top: `${y}%` };
+    return {
       left: `${rect.left + (x / 100) * rect.width}px`,
       top: `${rect.top + (y / 100) * rect.height}px`,
-    });
+    };
   }
 
   private onSlotChange = (): void => {
@@ -406,7 +406,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
               part="ping"
               data-kind=${ping.kind}
               aria-hidden="true"
-              style=${this.pingStyle(ping)}
+              style=${styleMap(this.pingStyle(ping))}
             ></span>`,
           )}
         </div>

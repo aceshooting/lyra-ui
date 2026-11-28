@@ -4,6 +4,7 @@ import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
@@ -334,7 +335,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
         <div
           part="content"
           data-zoom=${String(zoom)}
-          style="--lr-pan-zoom-zoom: ${zoom}"
+          style=${styleMap({ '--lr-pan-zoom-zoom': String(zoom) })}
         >
           ${safeSrc
             ? this.failedSrc === safeSrc

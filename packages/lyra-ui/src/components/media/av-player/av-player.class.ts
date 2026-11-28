@@ -13,6 +13,7 @@ import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget } from '../../../internal/anchor-target-base.js';
 import type {
@@ -1553,7 +1554,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         type="button"
         data-tone=${h.tone ?? 'accent'}
         ?data-active=${this.activeHighlightId === h.id}
-        style="--_lr-av-player-marker-start:${start}%;--_lr-av-player-marker-width:${end - start}%"
+        style=${styleMap({ '--_lr-av-player-marker-start': `${start}%`, '--_lr-av-player-marker-width': `${end - start}%` })}
         aria-label=${labelWithVisibleText(normalizeLabel(h.label) ?? this.localize('viewerHighlightLabel'), this.markerRangeText(startSeconds, endSeconds))}
         @click=${(event: MouseEvent) => {
           event.stopPropagation();
@@ -1566,7 +1567,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private renderPlayhead(): TemplateResult | typeof nothing {
     if (!(this.duration > 0)) return nothing;
     const percent = finiteRange((this.currentTimeState / this.duration) * 100, 0, 0, 100);
-    return html`<span part="timeline-playhead" aria-hidden="true" style="--_lr-playhead-position:${percent}%"></span>`;
+    return html`<span part="timeline-playhead" aria-hidden="true" style=${styleMap({ '--_lr-playhead-position': `${percent}%` })}></span>`;
   }
 
   private markerRangeText(start: number, end: number): string {

@@ -4,6 +4,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-graph-legend.js';
 import type { LyraGraphLegend } from '../../lr-graph-legend.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -700,4 +701,26 @@ it('keeps the hidden types a request listener wrote back unchanged', async () =>
   el.shadowRoot!.querySelector<HTMLButtonElement>('button')!.click();
   await el.updateComplete;
   expect([el.hiddenTypes.length, changes]).to.deep.equal([0, 0]);
+});
+
+describe('lr-graph-legend style-src CSP', () => {
+  it('fills every swatch shape without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraGraphLegend;
+    const shapes = [
+      { id: 'a', label: 'Circle', color: 'rgb(1, 2, 3)' },
+      { id: 'b', label: 'Square', color: 'rgb(4, 5, 6)', shape: 'square' as const },
+      { id: 'c', label: 'Diamond', color: 'rgb(7, 8, 9)', shape: 'diamond' as const },
+    ];
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${shapes.slice(0, 1)}></lr-graph-legend>`);
+      await el.updateComplete;
+      el.types = shapes;
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const fills = [...el.shadowRoot!.querySelectorAll('[part~="swatch"] > :first-child')].map(
+      (shape) => `${shape.localName} ${getComputedStyle(shape).fill}`
+    );
+    expect(fills).to.deep.equal(['circle rgb(1, 2, 3)', 'rect rgb(4, 5, 6)', 'polygon rgb(7, 8, 9)']);
+  });
 });

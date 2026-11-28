@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-image-comparer.js';
 import type { LyraImageComparer } from '../../lr-image-comparer.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
@@ -872,4 +873,16 @@ it('speaks the position as the range value text', async () => {
   const el = await fixture<LyraImageComparer>(html`<lr-image-comparer position="35" aria-label="Comparison"></lr-image-comparer>`);
   const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
   expect(input.getAttribute('aria-valuetext')).to.match(/35/);
+});
+
+it('positions the divider without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraImageComparer;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraImageComparer>(html`<lr-image-comparer position="35"></lr-image-comparer>`);
+    await el.updateComplete;
+    el.position = 60;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.style.getPropertyValue('--lr-comparer-position')).to.equal('60%');
 });

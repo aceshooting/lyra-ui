@@ -4,7 +4,7 @@ import { directive, type ElementPart } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './widget-renderer.styles.js';

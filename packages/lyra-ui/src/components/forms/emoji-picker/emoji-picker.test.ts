@@ -1,4 +1,5 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-emoji-picker.js';
@@ -2642,4 +2643,18 @@ describe('lr-emoji-picker frame', () => {
     await el.updateComplete;
     expect([surface(el).backgroundColor, surface(el).paddingTop]).to.deep.equal(['rgba(0, 0, 0, 0)', '9px']);
   });
+});
+
+it('renders the virtualized grid without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraEmojiPicker;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await connectEmojiPicker();
+    el.style.inlineSize = '320px';
+    el.groups = manyEmojis();
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const spacer = el.shadowRoot!.querySelector<HTMLElement>('[part="virtual-spacer"]')!;
+  expect(Number.parseFloat(spacer.style.blockSize)).to.be.greaterThan(0);
+  expect(rowOffsets(el).every(Number.isFinite)).to.be.true;
 });

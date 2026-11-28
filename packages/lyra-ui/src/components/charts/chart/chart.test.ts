@@ -12,6 +12,7 @@ import {
   type LyraChartAnnotation,
   type LyraChartSeries,
 } from '../../lr-chart.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import {
   loadChartAndZoom,
   loadChartJsWithDataLabelsResult,
@@ -8046,4 +8047,29 @@ it('preserves five full data series through the bounded raw configuration snapsh
   }
   expect((el.config!.options as { responsive: boolean }).responsive).to.equal(false);
   expect(datasets[4]!.data.length).to.equal(10_000);
+});
+
+describe('lr-chart style-src CSP', () => {
+  it('paints series and band legend swatches without inline style attribute writes (style-src CSP)', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="line" without-animation></lr-chart>`);
+    const line: LyraChartSeries = { label: 'Median', data: [5, 5, 5, 5], color: 'rgb(10, 20, 30)' };
+    el.labels = ['Mon', 'Tue', 'Wed', 'Thu'];
+    el.datasets = [line];
+    await el.updateComplete;
+    await waitUntil(() => (el as any).chart != null, undefined, { timeout: 5000 });
+    // The band renders a brand-new swatch whose computed property name differs from the line's.
+    const writes = await recordInlineStyleWrites(async () => {
+      el.datasets = [line, { label: 'Envelope', type: 'band', lower: [2, 2, 2, 2], upper: [8, 8, 8, 8], color: 'rgb(255, 0, 0)', bandOpacity: 0.5 }];
+      await el.updateComplete;
+      await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="legend-swatch"]').length === 2);
+    });
+    expect(writes).to.deep.equal([]);
+    const [series, band] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="legend-swatch"]')];
+    expect([series!.style.backgroundColor, series!.style.getPropertyValue('--_lr-chart-swatch-color')]).to.deep.equal(['rgb(10, 20, 30)', '']);
+    expect([
+      band!.style.backgroundColor,
+      band!.style.getPropertyValue('--_lr-chart-swatch-color'),
+      band!.style.getPropertyValue('--_lr-chart-swatch-opacity'),
+    ]).to.deep.equal(['', 'rgb(255, 0, 0)', '0.5']);
+  });
 });

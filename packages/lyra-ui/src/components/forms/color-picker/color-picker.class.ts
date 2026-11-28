@@ -7,7 +7,7 @@ import { capturePointer } from '../../../internal/pointer-capture.js';
 import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { live } from 'lit/directives/live.js';
 import { guard } from 'lit/directives/guard.js';
 import { isElementNode } from '../../../internal/dom-guards.js';

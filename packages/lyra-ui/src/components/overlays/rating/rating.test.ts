@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, html, waitUntil } from "@open-wc/testing";
@@ -2024,4 +2025,17 @@ it('leaves browser shortcuts and composing navigation keys uncanceled', async ()
     expect(event.defaultPrevented).to.equal(false);
     expect(el.value).to.equal(2);
   }
+});
+
+it('renders partial fills and inert symbol wrappers without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraRating;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraRating>(html`<lr-rating precision="0.5" .value=${2.5}></lr-rating>`);
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const fills = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="star-fill"]')];
+  expect(fills.map((fill) => fill.style.inlineSize).slice(0, 4)).to.deep.equal(['100%', '100%', '50%', '0%']);
+  const symbol = el.shadowRoot!.querySelector<HTMLElement>('[part="star"] > [aria-hidden="true"]')!;
+  expect(getComputedStyle(symbol).pointerEvents).to.equal('none');
 });

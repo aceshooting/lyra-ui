@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { closeIcon } from '../../../internal/icons.js';
 import {
@@ -871,7 +872,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
           ? html`<span
               class="countdown"
               aria-hidden="true"
-              style=${`transform-origin: ${countdownOrigin}`}
+              style=${styleMap({ 'transform-origin': countdownOrigin })}
             ></span>`
           : nothing}
       </div>

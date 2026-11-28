@@ -5,7 +5,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
@@ -597,7 +597,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private renderSource(): TemplateResult {
     const partial = !this.sourceSearch.exact && Boolean(this.query);
     const count = this.sourceSearch.count;
-    return html`<div class="source-shell" style=${sanitizeCssLength(this.maxHeight) ? styleMap({ '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)! }) : nothing}>
+    return html`<div class="source-shell" style=${styleMap(sanitizeCssLength(this.maxHeight) ? { '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)! } : {})}>
       ${this.copyable && hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
       ${hierarchySourceView(this.hierarchy, {
         label: hostAriaLabel(this) ?? this.localize('jsonValue'), rtl: this.effectiveDirection === 'rtl', multiple: false,
@@ -1052,7 +1052,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const toggleable = hasEntries && withinDepthBudget;
     const expanded = hasEntries && withinDepthBudget && this.isExpanded(pathKey, depth, search.forceExpand);
     const activeMatch = this.searchState.orderedMatches[this.activeSearchIndex];
-    const indentStyle = `padding-inline-start:calc(${depth} * var(--lr-space-l))`;
+    const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${depth} * var(--lr-space-l))` };
     // The full key path names a repeated key ("name" under every row) uniquely.
     const toggleLabel =
       (keyLabel === undefined ? undefined : path.map(String).join('.')) ??
@@ -1085,7 +1085,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     }
 
     const headRow = html`
-      <div class="row" part="row" style=${indentStyle}>
+      <div class="row" part="row" style=${styleMap(indentStyle)}>
         <button
           part="toggle"
           type="button"
@@ -1163,7 +1163,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
                   (_entry, i) => childRows[i],
                 )}
               </div>
-              <div class="row" part="row" style=${indentStyle}>
+              <div class="row" part="row" style=${styleMap(indentStyle)}>
                 <span class="toggle-space" aria-hidden="true"></span>
                 <span part="bracket">${closeBracket}</span>
               </div>
@@ -1365,11 +1365,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     return html`
       <div
         part="base"
-        style=${sanitizeCssLength(this.maxHeight)
-          ? styleMap({
+        style=${styleMap(sanitizeCssLength(this.maxHeight) ? {
               '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)!,
-            })
-          : nothing}
+            } : {})}
       >
         ${this.copyable
           ? html`<div part="toolbar">

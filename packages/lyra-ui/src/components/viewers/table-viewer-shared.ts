@@ -10,6 +10,7 @@ import type { LyraAnchor } from '../../internal/document-anchors.js';
 import { ThemeWatcher } from '../../internal/theme-watcher.js';
 import { tag } from '../../internal/prefix.js';
 import { resolveCssTokenLength } from '../../internal/css-token-length.js';
+import { styleMap, type StyleInfo } from '../../internal/style-map.js';
 import { html, nothing, type ReactiveController, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { parseCellRange, type ParsedCellRange } from '../../internal/cell-range.js';
 import { prioritizedHighlightCandidates } from '../../internal/anchor-target-base.js';
@@ -151,7 +152,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
   private readonly rowHighlights = new Map<string, ResolvedCellHighlight[]>();
   private readonly columnHighlights = new WeakMap<ResolvedCellHighlight[], Map<number, ResolvedCellHighlight[]>>();
-  private readonly windows = new Map<unknown, { start: number; end: number; count: number; width: number; offset: number; columns: number[]; style: string }>();
+  private readonly windows = new Map<unknown, { start: number; end: number; count: number; width: number; offset: number; columns: number[]; style: StyleInfo }>();
   private readonly renderers = new Map<unknown, { inputs: readonly unknown[]; render: (row: unknown, index: number) => TemplateResult }>();
   private resize?: ResizeObserver;
   private pageView?: Window;
@@ -303,13 +304,13 @@ export class TableViewerController<M extends { row: number; col: number }> {
     columnCount: number,
   ): TemplateResult {
     // The frame already draws the table's inline-end edge, so the last column drops its divider.
-    const place = colIndex === columnCount - 1 ? `grid-column:${colIndex + 1};--_lr-table-column-divider:0` : `grid-column:${colIndex + 1}`;
-    if (!rowHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${place}>${bdi(text)}</div>`;
+    const place: StyleInfo = colIndex === columnCount - 1 ? { 'grid-column': `${colIndex + 1}`, '--_lr-table-column-divider': '0' } : { 'grid-column': `${colIndex + 1}` };
+    if (!rowHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${styleMap(place)}>${bdi(text)}</div>`;
     let byColumn = this.columnHighlights.get(rowHighlights);
     if (!byColumn) { byColumn = new Map(); this.columnHighlights.set(rowHighlights, byColumn); }
     let colHighlights = byColumn.get(colIndex);
     if (!colHighlights) { colHighlights = tableHighlightsForColumn(rowHighlights, colIndex); byColumn.set(colIndex, colHighlights); }
-    if (!colHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${place}>${bdi(text)}</div>`;
+    if (!colHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${styleMap(place)}>${bdi(text)}</div>`;
     const active = colHighlights.find((entry) => entry.highlight.id === activeHighlightId);
     const primary = active ?? colHighlights[0]!;
     const highlightLabel = normalizeLabel(primary.highlight.label);
@@ -322,7 +323,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
       role=${role}
       aria-colindex=${colIndex + 1}
       ?data-active=${!!active}
-      style=${`${place};${active ? `${colorVar}: var(--lr-color-warning, var(--lr-color-brand))` : ''}`}
+      style=${styleMap(active ? { ...place, [colorVar]: 'var(--lr-color-warning, var(--lr-color-brand))' } : place)}
     >
       <button
         part="cell-highlight-action"
@@ -337,7 +338,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
 
 
   /** Shared geometry bounds both header and body work to the visible inline range. */
-  columnWindow(key: unknown, count: number, limit = count): { columns: number[]; style: string } {
+  columnWindow(key: unknown, count: number, limit = count): { columns: number[]; style: StyleInfo } {
     if (this.geometryWidth === undefined) {
       const view = this.host.ownerDocument.defaultView;
       const token = view?.getComputedStyle(this.host).getPropertyValue('--lr-size-8rem').trim() || '8rem';
@@ -357,7 +358,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     const start = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor(offset / width) - 2));
     const end = Math.min(count, start + Math.max(1, limit), Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
     if (!window || window.count !== count || window.width !== width || window.start !== start || window.end !== end) {
-      window = { start, end, count, width, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: `grid-template-columns:repeat(${count},minmax(var(--lr-size-8rem),1fr));min-inline-size:calc(${count} * var(--lr-size-8rem))` };
+      window = { start, end, count, width, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` } };
       this.windows.set(key, window);
     }
     return window;
@@ -792,11 +793,11 @@ export class TableViewerSourceController implements ReactiveController {
     if (row === this.firstRow && visible === this.visibleRows) return;
     this.visibleRows = visible; this.firstRow = row; this.requestWindow(); this.notify();
   };
-  private row(index: number, style: string, height: number): TemplateResult {
+  private row(index: number, style: StyleInfo, height: number): TemplateResult {
     const slot = this.slots.find(value => index >= value.row && index < value.row + value.rows && value.state === 'ready');
     const rawRow = index + 1 + Number(this.hooks.header());
     const highlights = this.chrome.highlightsForRow(rawRow, this.hooks.workbook ? this.sheet?.name : undefined);
-    return html`<div part="data-row" role="presentation" style=${`${style};height:${height}px;overflow:hidden`}>
+    return html`<div part="data-row" role="presentation" style=${styleMap({ ...style, height: `${height}px`, overflow: 'hidden' })}>
       ${this.windowColumns.map((column, position) => this.chrome.renderCell(slot?.values?.[index - slot.row]?.[position] ?? '', column, highlights,
         'cell', 'cell', this.hooks.colorVar, this.hooks.activeHighlight(), this.columns))}
     </div>`;
@@ -820,7 +821,7 @@ export class TableViewerSourceController implements ReactiveController {
         ${typeof search !== 'function' ? html`<p part="search-status" class="empty-note">${this.hooks.localize('sourceSearchUnavailable')}</p>` : nothing}
         <div part=${this.hooks.headerPart === 'header-cell' ? 'table' : 'sheet'} role="table" aria-label=${this.hooks.workbook ? this.sheet.name : this.hooks.label(this.rows)} aria-rowcount=${this.rows + Number(header)} aria-colcount=${this.columns}
           @scroll=${(event: Event) => { this.chrome.scrollColumns(this, event.currentTarget as HTMLElement); }}>
-          ${header ? html`<div part="header-row" role="row" aria-rowindex="1" style=${window.style}>${this.labels.map((column, index) => this.chrome.renderCell(column.label, this.columnStart + index,
+          ${header ? html`<div part="header-row" role="row" aria-rowindex="1" style=${styleMap(window.style)}>${this.labels.map((column, index) => this.chrome.renderCell(column.label, this.columnStart + index,
             this.chrome.highlightsForRow(1, this.hooks.workbook ? this.sheet?.name : undefined), 'columnheader', this.hooks.headerPart, this.hooks.colorVar, this.hooks.activeHighlight(), this.columns))}</div>` : nothing}
           <lr-virtual-list part=${this.hooks.headerPart === 'header-cell' ? nothing : 'rows'} exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
             .source=${this.sourceRows} .rowHeight=${height} .renderItem=${this.chrome.rowRenderer(this, [this.paint, window.columns, height, header, this.hooks.activeHighlight()], (_row, index) => this.row(index, window.style, height))}

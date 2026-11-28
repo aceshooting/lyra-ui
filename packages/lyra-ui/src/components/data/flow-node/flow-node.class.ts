@@ -1,5 +1,6 @@
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -348,7 +349,7 @@ export class LyraFlowNode extends LyraElement {
               aria-valuemax="100"
               aria-valuenow=${clampedProgress}
             >
-              <div class="progress-fill" style="inline-size:${clampedProgress}%"></div>
+              <div class="progress-fill" style=${styleMap({ 'inline-size': `${clampedProgress}%` })}></div>
             </div>`
           : nothing}
         <div part="body" ?hidden=${!this.slotPresence.has()}>

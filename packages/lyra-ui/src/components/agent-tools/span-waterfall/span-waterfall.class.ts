@@ -7,6 +7,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../internal/numbers.js';
@@ -672,7 +673,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
           return html`<span
             part="tick"
             data-edge=${pct > 95 ? 'end' : nothing}
-            style=${`inset-inline-start:${pct}%`}
+            style=${styleMap({ 'inset-inline-start': `${pct}%` })}
             ><span part="tick-label">${this.formatDuration(t)}</span></span
           >`;
         })}
@@ -718,7 +719,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
             tabindex=${tabbable ? '0' : '-1'}
             aria-current=${isActive ? 'true' : 'false'}
             aria-label=${fragments.join(this.localize('accessibleLabelSeparator'))}
-            style=${`--_lr-span-waterfall-start:${startPct}%;--_lr-span-waterfall-width:${widthPct}%`}
+            style=${styleMap({ '--_lr-span-waterfall-start': `${startPct}%`, '--_lr-span-waterfall-width': `${widthPct}%` })}
             @click=${() => { if (current()) this.selectRow(span.id); }}
             @focus=${() => {
               if (current()) this.focusedId = span.id;
@@ -748,7 +749,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       <span part="name">${span.name}</span>
       <span part="bar-track"><span part="bar" aria-hidden="true" data-tone=${STATUS_TONE[span.status]}
         data-status=${span.status} ?hidden=${!visible}
-        style=${`--_lr-span-waterfall-start:${startPct}%;--_lr-span-waterfall-width:${widthPct}%`}></span></span>
+        style=${styleMap({ '--_lr-span-waterfall-start': `${startPct}%`, '--_lr-span-waterfall-width': `${widthPct}%` })}></span></span>
       <span part="meta"><span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
         ${duration ? html`<span part="duration">${duration}</span>` : nothing}</span>
     </span>`;

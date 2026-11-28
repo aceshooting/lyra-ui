@@ -49,7 +49,7 @@ import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
@@ -5732,6 +5732,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             forcedColors
               ? forcedColorEncoding(index).name
               : undefined;
+          const band = !datumMode && chartBandLowerValues.has(dataset);
+          const swatchColor = this.legendColor(
+            dataset,
+            datasetIndex,
+            palette,
+            datumMode ? index : undefined,
+            colorCache,
+          );
+          const bandOpacity = band ? chartBandSwatchOpacity((dataset as { readonly bandOpacity?: unknown }).bandOpacity) : undefined;
           return html`
             <button
               part=${visible ? 'legend-item' : 'legend-item legend-item-hidden'}
@@ -5743,14 +5752,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
                 part="legend-swatch"
                 aria-hidden="true"
                 data-encoding=${encoding ?? nothing}
-                data-band=${!datumMode && chartBandLowerValues.has(dataset) ? '' : nothing}
-                style="${!datumMode && chartBandLowerValues.has(dataset) ? '--_lr-chart-swatch-color' : 'background-color'}:${this.legendColor(
-                  dataset,
-                  datasetIndex,
-                  palette,
-                  datumMode ? index : undefined,
-                  colorCache,
-                )}${!datumMode && chartBandLowerValues.has(dataset) ? chartBandSwatchOpacity((dataset as { readonly bandOpacity?: unknown }).bandOpacity) : ''}"
+                data-band=${band ? '' : nothing}
+                style=${styleMap({
+                  [band ? '--_lr-chart-swatch-color' : 'background-color']: swatchColor,
+                  '--_lr-chart-swatch-opacity': bandOpacity,
+                })}
               ></span>
               <span>${this.legendTextContent(
                 label,

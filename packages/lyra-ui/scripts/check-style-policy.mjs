@@ -67,6 +67,7 @@ const classCssPropertyDeclarationExemptions = new Set([
   'forms/color-picker/color-picker.class.ts:--lr-color-picker-grid-hue',
   'forms/color-picker/color-picker.class.ts:--lr-color-picker-opacity-gradient',
   'forms/color-picker/color-picker.class.ts:--lr-color-picker-swatch-color',
+  'forms/slider/slider.class.ts:--lr-slider-tooltip-distance',
   'layout/split-panel/split-panel.class.ts:--max',
   'layout/widget/widget.class.ts:--lr-widget-backdrop-inset',
   'layout/widget/widget.class.ts:--lr-widget-fullscreen-inset',

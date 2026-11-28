@@ -4,6 +4,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-browser-frame.js';
 import type { LyraBrowserFrame } from '../../lr-browser-frame.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -833,5 +834,20 @@ describe('lr-browser-frame remediation (evals batch)', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+});
+
+describe('lr-browser-frame style-src CSP', () => {
+  it('positions pings without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraBrowserFrame;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraBrowserFrame>(html`<lr-browser-frame .pings=${[{ id: 'p1', x: 25, y: 75, kind: 'click' }]}></lr-browser-frame>`);
+      await el.updateComplete;
+      el.pings = [{ id: 'p1', x: 25, y: 75, kind: 'click' }, { id: 'p2', x: 40, y: 10, kind: 'click' }];
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const pings = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="ping"]')];
+    expect(pings.map((ping) => [ping.style.left, ping.style.top])).to.deep.equal([['25%', '75%'], ['40%', '10%']]);
   });
 });

@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import {
@@ -6093,4 +6094,15 @@ it('keeps the divider hairline visible under forced colors', async () => {
   } finally {
     await setForcedColors('none');
   }
+});
+
+it('orders dividers without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraMultiSplit;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraMultiSplit>(html`<lr-multi-split><div>A</div><div>B</div><div>C</div></lr-multi-split>`);
+    await elementUpdated(el);
+  });
+  expect(writes).to.deep.equal([]);
+  const dividers = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="divider"]')];
+  expect(dividers.map((divider) => divider.style.order)).to.deep.equal(['1', '3']);
 });

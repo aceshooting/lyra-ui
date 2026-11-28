@@ -2441,6 +2441,34 @@ static `public/` directory as part of the build (re-copy on every package upgrad
 it by hand after the charset declaration:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
 
+### Content Security Policy: `style-src`
+
+Components work under `style-src 'self'` with no `'unsafe-inline'` and no nonce. Component styles
+are constructed stylesheets adopted into each shadow root, the `confirm()`/`prompt()` description
+rules are a constructed sheet adopted on the document, and every per-instance value (positions,
+sizes, colours, custom properties) is written through the CSSOM (`style.setProperty()`), which
+such a policy allows. No component writes a `style` attribute, creates a `<style>` element, or
+puts a `style` attribute in its template. Serve the stylesheets you link (`theme.css`, looks,
+utilities) from an origin the policy names.
+
+These still need `'unsafe-inline'` (or the content stays unstyled) because the markup comes from
+somewhere other than the component:
+
+- **Syntax highlighting.** Shiki emits its token colours as `style` attributes, so highlighted code
+  in `lr-code-block`, fenced code in `lr-markdown` and `lr-diff-view` renders in the base text
+  colour, with the policy reporting each refused attribute. Layout is unaffected.
+- **Third-party and authored document content.** KaTeX math and Mermaid diagrams in `lr-markdown`,
+  e-book stylesheets in `lr-ebook-viewer`, and inline styles inside documents shown by the HTML,
+  e-mail and office viewers keep their own `style` attributes and `<style>` elements, and the policy
+  refuses them. Markup you slot or pass in (including content a component clones, such as
+  separators or option adornments) keeps any `style` attribute you wrote.
+- **Server rendering.** Declarative shadow DOM serializes per-instance values as `style` attributes;
+  the policy refuses them on parse, and hydration re-applies the same values through the CSSOM, so
+  they are missing only until the component hydrates.
+- **Fallbacks outside supported browsers.** A shadow root moved into another document that rejects
+  this realm's constructed sheets, and a browser without constructable stylesheets, fall back to
+  `<style>` elements, as Lit itself does.
+
 ### Invalidating canvas theme values
 
 Canvas pixels do not participate in the CSS cascade after they are drawn. Lyra automatically

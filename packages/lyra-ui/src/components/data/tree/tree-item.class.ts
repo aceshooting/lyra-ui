@@ -3,6 +3,7 @@ import { capturePointer, releasePointer } from '../../../internal/pointer-captur
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import {
@@ -981,7 +982,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    *  come from the data model; the declarative one passes `nothing` for all three. */
   private renderRow(content: { icon: unknown; label: unknown; description: unknown; badges: unknown }): TemplateResult {
     return html`
-      <div part="row" style=${`--lr-tree-depth:${this.ownerContext.depth}`} @click=${this.onRowClick}>
+      <div part="row" style=${styleMap({ '--lr-tree-depth': `${this.ownerContext.depth}` })} @click=${this.onRowClick}>
         <span part="indentation" aria-hidden="true"></span>
         ${this.ownerContext.pointerReorderable && !this.isDisabled
           ? html`<span part="reorder-handle" aria-hidden="true">⠿</span>` : nothing}

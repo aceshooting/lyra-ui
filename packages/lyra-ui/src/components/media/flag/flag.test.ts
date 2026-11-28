@@ -7,6 +7,7 @@ import './flag-peer.js';
 import { loadFlagUrl, loadBulkFlagUrl, setFlagUrlResolver } from '../../lr-flag.js';
 import { registerLyraFlagPeer } from './flag-peer.js';
 import type { LyraFlag } from '../../lr-flag.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
@@ -1611,4 +1612,15 @@ it('ignores a whitespace-only label and keeps the derived region name as alt', a
   const el = (await fixture(html`<lr-flag country="fr" label="   "></lr-flag>`)) as LyraFlag;
   await waitUntil(() => el.shadowRoot!.querySelector('img') !== null, 'no image');
   expect((el.shadowRoot!.querySelector('img')!.getAttribute('alt') ?? '').trim()).to.not.equal('');
+});
+
+it('renders the loading skeleton without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraFlag;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-flag country="fr"></lr-flag>`)) as LyraFlag;
+  });
+  expect(writes).to.deep.equal([]);
+  const skeleton = el.shadowRoot!.querySelector<HTMLElement>('lr-skeleton');
+  expect(skeleton !== null).to.be.true;
+  expect(getComputedStyle(skeleton!).getPropertyValue('--lr-skeleton-border-radius').trim()).not.to.equal('');
 });

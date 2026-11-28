@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraSize } from '../../../internal/variants.js';
@@ -108,7 +109,7 @@ export class LyraProgressBar extends LyraProgressBase {
       aria-valuemin="0" aria-valuemax=${this.safeMax} aria-valuenow=${this.progressValueNow}
       aria-valuetext=${this.progressValueText}>
       <div part="label" ?hidden=${!hasVisibleLabel}><slot></slot><slot name="label"></slot>${this.withValue && !this.indeterminate ? html`<span>${this.formattedPercent}</span>` : nothing}</div>
-      <div part="track"><div part="indicator" style=${this.indeterminate ? nothing : `inline-size:${this.percent}%`}></div></div>
+      <div part="track"><div part="indicator" style=${styleMap(this.indeterminate ? {} : { 'inline-size': `${this.percent}%` })}></div></div>
     </div>`;
   }
 }

@@ -3,6 +3,7 @@ import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-media-card.js';
 import '../../lr-chat-message.js';
 import type { LyraMediaCard } from '../../lr-media-card.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import * as mediaCardExports from '../../lr-media-card.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -1451,4 +1452,21 @@ it('falls back past a whitespace-only alt and filename to the localized image na
   el.alt = '';
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('img[part="media"]')!.getAttribute('alt')).to.equal('');
+});
+
+it('applies max-height on every base shape without inline style attribute writes (style-src CSP)', async () => {
+  const kinds = [['image', 'https://example.test/a.png'], ['video', 'https://example.test/a.mp4'], ['file', 'https://example.test/a.pdf']] as const;
+  const values: string[] = [];
+  const writes = await recordInlineStyleWrites(async () => {
+    for (const [kind, src] of kinds) {
+      const el = await fixture<LyraMediaCard>(html`<lr-media-card kind=${kind} src=${src} filename="a" max-height="12rem"></lr-media-card>`);
+      await el.updateComplete;
+      values.push(el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.style.getPropertyValue('--lr-media-card-max-height'));
+    }
+    const plain = await fixture<LyraMediaCard>(html`<lr-media-card kind="file" filename="a.bin" max-height="8rem"></lr-media-card>`);
+    await plain.updateComplete;
+    values.push(plain.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.style.getPropertyValue('--lr-media-card-max-height'));
+  });
+  expect(writes).to.deep.equal([]);
+  expect(values).to.deep.equal(['12rem', '12rem', '12rem', '8rem']);
 });

@@ -27,6 +27,8 @@ export function adoptChartSyncStyles(host: HTMLElement): () => void {
     }
   }
 
+  // policy-allow(inline-style): only for a realm without adoptable constructed stylesheets; the
+  // constructed-sheet path above is what a style-src CSP without 'unsafe-inline' exercises.
   const style = doc.createElement('style');
   const nonce = (ownerWindow as (Window & { litNonce?: string }) | null)?.litNonce ??
     (globalThis as typeof globalThis & { litNonce?: string }).litNonce;

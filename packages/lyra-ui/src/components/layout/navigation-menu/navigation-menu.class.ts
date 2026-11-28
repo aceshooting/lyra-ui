@@ -6,7 +6,7 @@ import { DocumentPointerListener, listenUntilPointerEnd } from '../../../interna
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveCssLength } from '../../../internal/css-length.js';

@@ -1,4 +1,5 @@
 import { sinkTexts } from '../../../../test/announcements.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
@@ -5079,4 +5080,17 @@ describe('.strings overrides (every localize() key)', () => {
     await waitUntil(() => text(el, '.source-scene-status').startsWith('SCENE-ERROR-MARKER'), 'graphSourceSceneError');
     expect(text(el, '.source-scene-status button')).to.equal('RETRY-MARKER');
   });
+});
+
+it('renders nodes and the grid background without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraFlowCanvas;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .nodes=${[{ id: 'a', position: { x: 12, y: 34 } }]}></lr-flow-canvas>`);
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const node = el.shadowRoot!.querySelector<HTMLElement>('[part="node"]')!;
+  expect(node.style.transform).to.match(/^translate\(-?[\d.]+px, -?[\d.]+px\)$/);
+  const background = el.shadowRoot!.querySelector<HTMLElement>('[part="background"]')!;
+  expect(background.style.getPropertyValue('--_lr-flow-canvas-grid-size')).to.match(/^\d+px$/);
 });

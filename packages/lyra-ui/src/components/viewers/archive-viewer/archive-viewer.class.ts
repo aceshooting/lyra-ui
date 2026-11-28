@@ -4,7 +4,7 @@ import { motionScrollBehavior } from '../../../internal/motion.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -18,6 +18,7 @@ import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { assertZipArchiveMetadataWithinLimits } from './zip-resource-guard.js';
 import { styles, virtualListHighlightStyles } from './archive-viewer.styles.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
@@ -391,7 +392,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     // DOM id (the canonical DOM-clobbering primitive). applyAnchor() resolves a fragment anchor
     // by matching entry.name against the loaded DATA and then, for the exact scroll target,
     // against rendered text content -- never against a DOM id -- so no id was ever needed here.
-    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${last ? '--_lr-archive-viewer-entry-divider:0' : nothing}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.effectiveLocale)}</span>`}</div>`;
+    return html`<div part="entry" data-dir=${entry.dir ? 'true' : 'false'} style=${styleMap(last ? { '--_lr-archive-viewer-entry-divider': '0' } : {})}><span part="entry-icon">${entry.dir ? folderIcon() : fileIcon()}</span><span part="entry-kind">${kind}</span><span part=${entry.dir ? 'entry-name entry-name-dir' : 'entry-name'} dir="auto" title=${entry.name}>${entry.name}</span>${entry.dir ? nothing : html`<span part="entry-size" dir="auto">${formatFileSize(entry.size, this.effectiveLocale)}</span>`}</div>`;
   };
 
   /** Windowing events only need a host update until the nested list's text root and highlight
@@ -426,16 +427,10 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private syncArchiveNestedRoot(): void {
     const listRoot = this.archiveVirtualList()?.shadowRoot ?? null;
     if (listRoot && listRoot !== this.styledVirtualListRoot) {
-      const existing = listRoot.querySelector('style[data-lr-archive-highlight-styles]');
-      if (existing) {
-        this.styledVirtualListRoot = listRoot;
-      } else {
-        const style = this.ownerDocument.createElement('style');
-        style.dataset['lrArchiveHighlightStyles'] = '';
-        style.textContent = virtualListHighlightStyles.cssText;
-        listRoot.append(style);
-        this.styledVirtualListRoot = listRoot;
-      }
+      // A constructed sheet, shared per document and adopted once per root, rather than a
+      // `<style>` element: a style-src CSP without 'unsafe-inline' refuses the element.
+      adoptStyles(listRoot, virtualListHighlightStyles.cssText);
+      this.styledVirtualListRoot = listRoot;
     }
 
   }
@@ -504,7 +499,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     const label = viewerSemanticLabel(this, normalizeLabel(this.name) ?? null);
     const role = viewerSemanticRole(this, label !== null || viewerHostOwnsName(this) ? 'region' : null);
     const maxHeight = sanitizeCssLength(this.maxHeight);
-    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${maxHeight ? styleMap({ '--lr-archive-viewer-max-height': maxHeight }) : nothing}><div part="body">${this.renderBody()}</div>${this.renderAnchorLiveRegion()}</div>`;
+    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-archive-viewer-max-height': maxHeight } : {})}><div part="body">${this.renderBody()}</div>${this.renderAnchorLiveRegion()}</div>`;
   }
 }
 

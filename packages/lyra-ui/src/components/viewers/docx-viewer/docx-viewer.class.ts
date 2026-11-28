@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { property, state } from 'lit/decorators.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { boundedViewerSearchQuery } from '../viewer-search-limits.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -838,9 +838,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       <div
         part="base"
         aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'}
-        style=${maxHeight
-          ? styleMap({ '--lr-docx-viewer-max-height': maxHeight })
-          : nothing}
+        style=${styleMap(maxHeight ? { '--lr-docx-viewer-max-height': maxHeight } : {})}
       >
         <div part="body">${this.renderBody()}${this.renderHighlightActions()}</div>
         ${this.renderAnchorLiveRegion()}

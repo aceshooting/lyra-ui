@@ -4,6 +4,7 @@ import type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraSpan } from '../trace-tree/span.js';
 import type { LyraSpanWaterfall } from './span-waterfall.class.js';
 import '../../lr-span-waterfall.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 
 const span = (key: string, value: Partial<LyraSpan> & Record<string, unknown> = {}): LyraHierarchyRow<LyraSpan> => ({ key,
   value: { id: key, name: `Span ${key}`, kind: 'tool', status: 'success', startMs: 0, endMs: 5, ...value } as LyraSpan,
@@ -42,4 +43,16 @@ it('fits axis labels only once a hidden waterfall gains width', async () => {
   host.hidden = false;
   await waitUntil(() => el.shadowRoot!.querySelector('[part="axis"]')!.getBoundingClientRect().width > 0);
   expect(ticks().length).to.be.greaterThan(1);
+});
+
+it('places provider bars without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraSpanWaterfall;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .treeSource=${provider([span('a')])}></lr-span-waterfall>`);
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('.source-span [part="bar"]')), 'the provider span renders');
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const bar = el.shadowRoot!.querySelector<HTMLElement>('.source-span [part="bar"]')!;
+  expect(bar.style.getPropertyValue('--_lr-span-waterfall-width').endsWith('%')).to.equal(true);
 });

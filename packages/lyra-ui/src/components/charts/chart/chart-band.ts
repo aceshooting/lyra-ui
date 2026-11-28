@@ -21,10 +21,10 @@ function bandOwnOpacity(dataset: object): number | undefined {
   return ownOpacity((dataset as Record<string, unknown>)[CHART_BAND_OPACITY_KEY]);
 }
 
-/** Inline declaration giving a band's legend swatch its series' own `bandOpacity`, or `''` for the shared token. */
-export function chartBandSwatchOpacity(bandOpacity: unknown): string {
+/** A band legend swatch's own `bandOpacity` as a `--_lr-chart-swatch-opacity` value, or `undefined` for the shared token. */
+export function chartBandSwatchOpacity(bandOpacity: unknown): string | undefined {
   const own = ownOpacity(bandOpacity);
-  return own === undefined ? '' : `;--_lr-chart-swatch-opacity:${own}`;
+  return own === undefined ? undefined : String(own);
 }
 
 /** Default `--lr-chart-band-opacity`. */

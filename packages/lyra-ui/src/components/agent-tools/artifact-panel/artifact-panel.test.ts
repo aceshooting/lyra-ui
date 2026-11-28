@@ -1,6 +1,7 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-artifact-panel.js';
 import type { LyraArtifactPanel } from '../../lr-artifact-panel.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -804,4 +805,19 @@ it('gives a capped body of slotted prose a named tab stop only while it overflow
   await waitUntil(() => body.getAttribute('tabindex') === '0', 'overflowing body takes a tab stop');
   expect([body.getAttribute('role'), body.getAttribute('aria-label')]).to.deep.equal(['region', 'Report']);
   await expect(el).to.be.accessible();
+});
+
+describe('lr-artifact-panel style-src CSP', () => {
+  it('hides the inactive view slot without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraArtifactPanel;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel view="code"><p>Preview</p><pre slot="code">x</pre></lr-artifact-panel>`);
+      await el.updateComplete;
+      el.view = 'preview';
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const display = (selector: string) => el.shadowRoot!.querySelector<HTMLSlotElement>(`[part="body"] > ${selector}`)!.style.display;
+    expect([display('slot:not([name])'), display('slot[name="code"]')]).to.deep.equal(['', 'none']);
+  });
 });

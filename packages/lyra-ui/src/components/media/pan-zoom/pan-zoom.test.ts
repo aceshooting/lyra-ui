@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-pan-zoom.js';
 import type { LyraPanZoom } from '../../lr-pan-zoom.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { hoverUntilMatched, resetMouse, sendMouse, sendWheel, settlePointer } from '../../../../test/wtr-mouse.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 
@@ -670,4 +671,16 @@ it('leaves clicks on a fitted image and secondary presses on an overflowing imag
   } finally {
     await resetMouse();
   }
+});
+
+it('applies zoom without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraPanZoom;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+    await el.updateComplete;
+    el.zoom = 1.5;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!.style.getPropertyValue('--lr-pan-zoom-zoom').trim()).to.equal('1.5');
 });

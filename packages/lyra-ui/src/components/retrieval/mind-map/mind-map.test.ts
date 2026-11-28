@@ -2,6 +2,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-mind-map.js';
 import type { LyraMindMap, LyraTopic } from '../../lr-mind-map.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -1741,4 +1742,18 @@ it('paints links and node circles from their public tokens', async () => {
   expect(link.stroke).to.equal('rgb(1, 2, 3)');
   expect(link.strokeWidth).to.equal('3px');
   expect(getComputedStyle(el.shadowRoot!.querySelector('[part="node"] circle')!).fill).to.equal('rgb(4, 5, 6)');
+});
+
+describe('lr-mind-map style-src CSP', () => {
+  it('positions nodes without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraMindMap;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraMindMap>(html`<lr-mind-map .topics=${topics}></lr-mind-map>`);
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const transforms = [...el.shadowRoot!.querySelectorAll<SVGGElement>('[part="node"]')].map((node) => node.style.transform);
+    expect(transforms.length).to.be.greaterThan(1);
+    expect(transforms.every((transform) => /^translate\([-\d.]+px, [-\d.]+px\)$/.test(transform))).to.equal(true);
+  });
 });

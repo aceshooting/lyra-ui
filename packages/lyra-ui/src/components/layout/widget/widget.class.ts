@@ -7,7 +7,7 @@ import { SnapshotProperty } from '../../../internal/collection-source-tracker.js
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -881,9 +881,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       ${this.fullscreen
         ? html`<div
             part="backdrop"
-            style=${backdropInset
-              ? styleMap({ '--lr-widget-backdrop-inset': backdropInset })
-              : nothing}
+            style=${styleMap(backdropInset ? { '--lr-widget-backdrop-inset': backdropInset } : {})}
             @click=${this.onBackdropClick}
           ></div>`
         : nothing}
@@ -898,9 +896,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
               this.localize('widgetFullscreenPanel'))
           : nothing}
         tabindex=${this.fullscreen ? '-1' : nothing}
-        style=${fullscreenInset
-          ? styleMap({ '--lr-widget-fullscreen-inset': fullscreenInset })
-          : nothing}
+        style=${styleMap(fullscreenInset ? { '--lr-widget-fullscreen-inset': fullscreenInset } : {})}
       >
         <div part="header">
           <div part="title">

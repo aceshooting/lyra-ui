@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import {
   fixture,
   expect,
@@ -1927,4 +1928,18 @@ describe("lr-dock-panel canonical names and the retired edge and resizable attri
     expect(el.hasAttribute("without-resize")).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="handle"]') !== null).to.equal(true);
   });
+});
+
+it('renders the top-edge collapse chevron rotation without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraDockPanel;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraDockPanel>(html`<lr-dock-panel placement="top" collapsible>panel body</lr-dock-panel>`);
+    await el.updateComplete;
+    el.collapsed = true;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const glyph = el.shadowRoot!.querySelector<HTMLElement>('[part="collapse-toggle"] span')!;
+  expect(glyph.style.display).to.equal('inline-flex');
+  expect(glyph.style.transform).to.equal('rotate(90deg)');
 });

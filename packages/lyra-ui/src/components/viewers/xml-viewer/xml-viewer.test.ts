@@ -9,6 +9,7 @@ import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/loca
 import { DEFAULT_MAX_RESOURCE_BYTES } from '../../../internal/resource-loader.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-xml-viewer', 'collapsed-depth');
@@ -120,6 +121,18 @@ it('validates maxHeight before assigning the base custom property', async () => 
 });
 
 describe('parsing and tree rendering', () => {
+  it('indents element, text, comment, CDATA and PI rows without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraXmlViewer;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<root><!-- note --><![CDATA[raw]]><?pi body?><item>text</item></root>'}></lr-xml-viewer>`);
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const indent = (part: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!.style.getPropertyValue('padding-inline-start');
+    // Non-element children share their parent element's indent: root's at depth 0, item's at depth 1.
+    expect(['node', 'comment', 'cdata', 'pi'].map(indent)).to.deep.equal(Array(4).fill('calc(0 * var(--lr-space-l))'));
+    expect(indent('text')).to.equal('calc(1 * var(--lr-space-l))');
+  });
   it('caps expanded rows and localizes the truncation notice without rejecting the document', async () => {
     const xml = `<root>${'<item/>'.repeat(5_005)}</root>`;
     const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${xml}

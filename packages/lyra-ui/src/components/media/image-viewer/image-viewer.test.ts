@@ -1,6 +1,7 @@
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-image-viewer.js";
 import type { LyraImageViewer, LyraImageRotation } from "../../lr-image-viewer.js";
+import { recordInlineStyleWrites } from "../../../../test/inline-style-writes.js";
 import { resolvedInShadow } from "../../../../test/shadow-style.js";
 import type { LyraHighlight } from "../../../internal/document-anchors.js";
 import type { LyraPanZoom } from "../pan-zoom/pan-zoom.class.js";
@@ -2624,4 +2625,31 @@ it('keeps the first highlight keyboard target when an oversized collection has n
   expect(buttons[0]!.dataset['highlightId']).to.equal('bounded-0');
   expect(buttons.filter(button => button.tabIndex === 0).map(button => button.dataset['highlightId'])).to.deep.equal(['bounded-0']);
   expect(buttons.some(button => button.dataset['highlightId'] === 'bounded-200')).to.equal(false);
+});
+
+it("renders the measured rotation frame and a draft box without inline style attribute writes (style-src CSP)", async () => {
+  let el!: LyraImageViewer;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(
+      html`<lr-image-viewer fit="actual" src=${LOADABLE_PNG} annotatable></lr-image-viewer>`
+    )) as LyraImageViewer;
+    await el.updateComplete;
+    const img = el.shadowRoot!.querySelector('[part="image"]') as HTMLImageElement;
+    img.width = 1200;
+    img.height = 800;
+    await stubImageLoad(el, 1200, 800);
+    await waitUntil(
+      () => el.shadowRoot!.querySelector('[part="rotation-frame"]')?.hasAttribute("data-measured") === true,
+      "rotation footprint was not measured"
+    );
+    el.shadowRoot!.querySelector('[part="image-wrapper"]')!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const frame = el.shadowRoot!.querySelector<HTMLElement>('[part="rotation-frame"]')!;
+  expect(frame.style.width.endsWith("px")).to.equal(true);
+  const box = el.shadowRoot!.querySelector<HTMLElement>('[part="annotation-box"]')!;
+  expect(box.style.left).to.equal("37.5%");
 });

@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { fixture, expect, nextFrame, oneEvent, html, aTimeout, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-toast-item.js';
@@ -2309,3 +2310,15 @@ for (const dir of ['ltr', 'rtl'] as const) {
     expect(many.close.bottom, 'close control stays at the top').to.be.lessThan(many.text.bottom - 1);
   });
 }
+
+it('renders the countdown ring timing without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraToastItem;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(html`<lr-toast-item duration="60000">timed</lr-toast-item>`)) as LyraToastItem;
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const indicator = el.shadowRoot!.querySelector<SVGCircleElement>('[part="progress-ring__indicator"]')!;
+  expect(['60000ms', '60s']).to.include(indicator.style.animationDuration);
+  expect(indicator.style.animationDelay).to.not.equal('');
+});

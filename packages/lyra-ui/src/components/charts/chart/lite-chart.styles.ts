@@ -91,6 +91,10 @@ export const styles = css`
   }
   [data-mark-hit-target] {
     cursor: pointer;
+    /* Invisible but hit-testable enlarged target; a stylesheet rule rather than a template style
+       attribute so the chart renders under a style-src CSP without 'unsafe-inline'. */
+    fill: transparent;
+    pointer-events: all;
   }
   /* A mark's resting colour is its series colour -- anything a consumer passes, including pure
      white or pure black. brightness() multiplies every channel, so it is a no-op on those two and

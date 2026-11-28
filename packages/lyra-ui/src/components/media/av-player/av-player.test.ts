@@ -2,6 +2,7 @@ import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/t
 import '../../lr-av-player.js';
 import '../../lr-virtual-list.js';
 import type { LyraAvPlayer, LyraAvCue } from '../../lr-av-player.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { invalidateLyraTheme } from '../../../internal/theme-watcher.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -3528,4 +3529,26 @@ it('does not name the player region with a whitespace-only name', async () => {
   const el = (await fixture(html`<lr-av-player name="   " src="https://example.com/a.mp3"></lr-av-player>`)) as LyraAvPlayer;
   const base = el.shadowRoot!.querySelector('[part="base"]')!;
   expect(base.getAttribute('aria-label')?.trim() ?? 'none').to.not.equal('');
+});
+
+it('renders timeline markers and the playhead without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraAvPlayer;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = (await fixture(
+      html`<lr-av-player
+        src=${MP3_SRC}
+        .highlights=${[{ id: 'h1', anchor: { kind: 'time-range', start: 10, end: 30 } }]}
+      ></lr-av-player>`,
+    )) as LyraAvPlayer;
+    const media = mediaEl(el);
+    Object.defineProperty(media, 'duration', { value: 100, configurable: true });
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const marker = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline-marker"]')!;
+  expect(marker.style.getPropertyValue('--_lr-av-player-marker-start')).to.equal('10%');
+  expect(marker.style.getPropertyValue('--_lr-av-player-marker-width')).to.equal('20%');
+  const playhead = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline-playhead"]')!;
+  expect(playhead.style.getPropertyValue('--_lr-playhead-position')).to.equal('0%');
 });

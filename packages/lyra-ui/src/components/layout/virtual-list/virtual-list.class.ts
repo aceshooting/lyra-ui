@@ -15,7 +15,7 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
@@ -2936,9 +2936,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
         aria-hidden="true"
         inert
         ?data-inactive=${!state.active}
-        style=${state.shift !== 0
-          ? `transform:translateY(${state.shift}px)`
-          : nothing}
+        style=${styleMap(state.shift !== 0 ? { transform: `translateY(${state.shift}px)` } : {})}
       >
         ${render(state.group)}
       </div>
@@ -3008,9 +3006,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
         ?data-external-scroll=${isExternallyScrolled}
         ?data-lr-no-top-layer=${this.noTopLayer}
         tabindex=${transparent || isExternallyScrolled ? nothing : '0'}
-        style=${stickyInset > 0
-          ? `scroll-padding-block-start:${stickyInset}px`
-          : nothing}
+        style=${styleMap(stickyInset > 0 ? { 'scroll-padding-block-start': `${stickyInset}px` } : {})}
         aria-label=${transparent ? nothing : this.getAttribute('aria-label') === '' ? '' : resolveAccessibleName(this) ?? nothing}
         aria-busy=${transparent ? nothing : this.loading ? 'true' : 'false'}
         @focusout=${this.onFocusOut}

@@ -4,6 +4,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-stack-trace.js';
 import type { LyraStackTrace } from '../../lr-stack-trace.js';
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 
 async function settleClipboard(el: LyraStackTrace): Promise<void> {
@@ -832,5 +833,20 @@ describe('capped scroll region', () => {
     await expect(el).to.be.accessible();
     el.maxHeight = '';
     await waitUntil(() => !base.hasAttribute('tabindex'), 'an uncapped trace drops the stop');
+  });
+});
+
+describe('lr-stack-trace style-src CSP', () => {
+  it('applies max-height without inline style attribute writes (style-src CSP)', async () => {
+    let el!: LyraStackTrace;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraStackTrace>(html`<lr-stack-trace max-height="3rem" .trace=${trace}></lr-stack-trace>`);
+      await el.updateComplete;
+      el.maxHeight = '4rem';
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(base.style.getPropertyValue('--lr-stack-trace-max-height')).to.equal('4rem');
   });
 });

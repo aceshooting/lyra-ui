@@ -7,7 +7,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';

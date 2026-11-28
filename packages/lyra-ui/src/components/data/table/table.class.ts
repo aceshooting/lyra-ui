@@ -11,7 +11,7 @@ import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isRtl } from '../../../internal/rtl.js';
@@ -3728,7 +3728,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               ?data-editable=${doubleClickEditable}
                               tabindex=${doubleClickEditable ? '-1' : nothing}
                               title=${cellTitle || nothing}
-                              style=${tintedStyle && Object.keys(tintedStyle).length ? styleMap(tintedStyle) : nothing}
+                              style=${styleMap(tintedStyle && Object.keys(tintedStyle).length ? tintedStyle : {})}
                               >${label}${body}</th
                             >`;
                             }
@@ -3744,7 +3744,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               ?data-editable=${doubleClickEditable}
                               tabindex=${doubleClickEditable ? '-1' : nothing}
                               title=${cellTitle || nothing}
-                              style=${tintedStyle && Object.keys(tintedStyle).length ? styleMap(tintedStyle) : nothing}
+                              style=${styleMap(tintedStyle && Object.keys(tintedStyle).length ? tintedStyle : {})}
                               >${label}${body}</td
                             >`;
                           })}

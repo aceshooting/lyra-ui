@@ -1,3 +1,4 @@
+import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraAlert } from '../../lr-alert.js';
@@ -1504,4 +1505,17 @@ it('restores the alert role after an authored role is removed', async () => {
   await alert.updateComplete;
   expect(alert.getAttribute('role')).to.equal('alert');
   expect(alert.role).to.equal('alert');
+});
+
+it('renders the countdown bar origin without inline style attribute writes (style-src CSP)', async () => {
+  let el!: LyraAlert;
+  const writes = await recordInlineStyleWrites(async () => {
+    el = await fixture<LyraAlert>(html`<lr-alert open countdown="rtl" duration="60000">Message</lr-alert>`);
+    await el.updateComplete;
+    el.countdown = 'ltr';
+    await el.updateComplete;
+  });
+  expect(writes).to.deep.equal([]);
+  const bar = el.shadowRoot!.querySelector<HTMLElement>('.countdown')!;
+  expect(bar.style.transformOrigin.startsWith('left center')).to.equal(true);
 });

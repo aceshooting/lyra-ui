@@ -2,7 +2,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -306,11 +306,11 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   /** Per-instance override for `--lr-media-card-max-height`, applied
    *  inline on `[part="base"]` -- the only mechanism that reliably wins
    *  over the `:host{}`-declared default from outside the shadow root. */
-  private get baseStyle() {
+  private get baseStyle(): StyleInfo | null {
     const maxHeight = sanitizeCssLength(this.maxHeight);
     return maxHeight
-      ? styleMap({ '--lr-media-card-max-height': maxHeight })
-      : nothing;
+      ? { '--lr-media-card-max-height': maxHeight }
+      : null;
   }
 
   private eventDetail(): LyraMediaCardOpenDetail {
@@ -417,7 +417,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
       <button
         part="base"
         type="button"
-        style=${this.baseStyle}
+        style=${styleMap(this.baseStyle ? this.baseStyle : {})}
         aria-label=${this.actionLabel}
         aria-pressed=${this.forwardedPressed}
         aria-current=${this.forwardedCurrent}
@@ -433,7 +433,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
 
   private renderVideo(src: string): TemplateResult {
     return html`
-      <div part="base" style=${this.baseStyle}>
+      <div part="base" style=${styleMap(this.baseStyle ? this.baseStyle : {})}>
         ${this.renderMedia(src, html`<video part="media" controls src=${src} aria-label=${this.videoLabel} @error=${(event: Event) => this.onMediaError(event, src)}></video>`)}
         <button
           part="open-button"
@@ -473,7 +473,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
         <a
           part="base"
           href=${this.disabled ? nothing : href}
-          style=${this.baseStyle}
+          style=${styleMap(this.baseStyle ? this.baseStyle : {})}
           download=${this.disabled ? nothing : this.filename || ''}
           role=${this.disabled ? 'link' : nothing}
           aria-label=${label.includes(name) ? label : labelWithVisibleText(name, label)}
@@ -492,7 +492,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
     // doc describes: the filename/icon still display, but nothing is
     // clickable (there's nothing safe to point a download/open affordance
     // at, and no built-in lightbox to fall back to for this kind).
-    return html`<span part="base" style=${this.baseStyle}>${content}</span>`;
+    return html`<span part="base" style=${styleMap(this.baseStyle ? this.baseStyle : {})}>${content}</span>`;
   }
 
   override render(): TemplateResult {

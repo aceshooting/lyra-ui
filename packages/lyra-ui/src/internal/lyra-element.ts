@@ -471,6 +471,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const renderRoot = this.shadowRoot ?? this.attachShadow(constructor.shadowRootOptions);
       const owner = this.ownerDocument;
       for (const style of constructor.elementStyles as readonly CSSResultOrNative[]) {
+        // policy-allow(inline-style): only for a root whose document rejected this realm's
+        // constructed sheets (cross-document adoption), the same fallback Lit takes.
         const element = owner.createElement('style');
         element.textContent =
           style instanceof CSSStyleSheet

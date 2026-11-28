@@ -552,7 +552,7 @@ describe('lr-agent-trace', () => {
     const tree = el.shadowRoot!.querySelector('lr-trace-tree') as LyraTraceTree;
     await tree.updateComplete;
     expect(tree.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
-    expect(tree.shadowRoot!.querySelector('[part="bar"]')!.getAttribute('style')).to.contain('inline-size:10%');
+    expect((tree.shadowRoot!.querySelector('[part="bar"]') as HTMLElement).style.getPropertyValue('inline-size')).to.equal('10%');
   });
 
   it('keeps a handoff entry on its own span when an earlier agent span is added', async () => {

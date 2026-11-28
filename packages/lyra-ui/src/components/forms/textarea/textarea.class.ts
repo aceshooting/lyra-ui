@@ -6,7 +6,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { styleMap } from 'lit/directives/style-map.js';
+import { styleMap } from '../../../internal/style-map.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
