@@ -56070,7 +56070,7 @@
             "name": "--lr-document-preview-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-text-quiet)"
+            "default": "var(--lr-color-neutral)"
           },
           {
             "name": "--lr-document-preview-highlight-success-color",
@@ -73097,7 +73097,7 @@
             "name": "--lr-gauge-neutral-fill",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-text-quiet)"
+            "default": "var(--lr-color-neutral)"
           },
           {
             "name": "--lr-gauge-success-fill",
@@ -93958,6 +93958,16 @@
             "hasDefault": false
           },
           {
+            "name": "refresh-expired-tiles",
+            "property": "refreshExpiredTiles",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
             "name": "zoom",
             "property": "zoom",
             "type": "number",
@@ -94504,6 +94514,16 @@
             "reflects": true,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "refreshExpiredTiles",
+            "attribute": "refresh-expired-tiles",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
           },
           {
             "name": "renderWorldCopies",
@@ -108367,6 +108387,12 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-navigation-menu-auto-collapse-margin",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          },
           {
             "name": "--lr-navigation-menu-gap",
             "deprecated": null,
@@ -153848,7 +153874,7 @@
             "name": "--lr-svg-viewer-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-text-quiet)"
+            "default": "var(--lr-color-neutral)"
           },
           {
             "name": "--lr-svg-viewer-highlight-success-color",
@@ -174643,7 +174669,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement }",
                     "optional": true,
                     "hasDefault": false
                   }

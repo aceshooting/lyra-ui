@@ -1314,6 +1314,52 @@ alternate looks and an explicitly cleared accent require `theme.css` or
 [`theme-core.css`](#a-lean-entry-for-a-single-look--theme-corecss); the intrinsic component
 profile does not replace that scope resolver.
 
+#### Fonts are not bundled
+
+Lyra ships no font files and performs no font downloads. `--lr-font` reads
+`--lr-theme-font-family-body` and otherwise falls back to
+`'Geist', 'Inter', ui-sans-serif, system-ui, sans-serif`; `--lr-font-mono` reads
+`--lr-theme-font-family-mono` and otherwise falls back to
+`'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`. The Shadcn look of the
+built-in profile sets the same two stacks. Unless a device already has Geist or Inter installed,
+text renders in that platform's system font. Line lengths, wrapping, control widths and screenshots
+measured with one fallback therefore differ on another operating system, so pin the font before
+taking layout measurements or visual baselines.
+
+To get the intended face, self-host it and keep the stack, or point the theme inputs at a family
+the application already serves. An `@font-face` family name must match a name in the stack:
+
+```css
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+```
+
+Geist, Geist Mono and Inter are SIL Open Font License fonts; a Fontsource-style npm package
+(imported from the application's stylesheet or entry module) can supply the files and
+`@font-face` rules instead. Check the family name the package registers: when it differs from the
+stack (some variable-font packages append `Variable`), set the theme inputs to that name:
+
+```css
+:root {
+  --lr-theme-font-family-body: 'Your Sans', ui-sans-serif, system-ui, sans-serif;
+  --lr-theme-font-family-mono: 'Your Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+```
+
+Under a Content Security Policy, self-hosted files need `font-src 'self'` (or the font host's
+origin). Keep a generic family at the end of every stack so text stays readable while the files
+load or if they fail.
+
 Keep spotlights in application CSS, independent of the chosen control look. The public root-token
 stylesheet makes this static recipe follow both light/dark mode and the current accent:
 
@@ -15830,7 +15876,7 @@ supporting text rendered below the search/grid; unset renders no hint chrome. `e
 `error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
 label in an inline-start column beside the field, with the hint and error aligned under it, and
 collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-shared `label-placement` guide in `llms/forms.md`. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
+shared "Label beside the field: `label-placement`" guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
 visual size; scales the glyph and preferred emoji box while every interactive option remains
 floored at the shared `--lr-icon-button-size`.
 `frame: 'card' | 'plain' = 'card'` (reflected) — the shared container vocabulary: `card` keeps the
@@ -30978,8 +31024,13 @@ own main landmark. Multiple Page instances therefore never share a global `#main
 `skip-to-content`, and `subheader`.
 
 Set `accessibleLabel` to name the navigation landmark programmatically. Empty aside and footer
-slots expose no landmarks. The header becomes a landmark when it contains header content or a
-visible navigation toggle. A navigation request listener can write `navOpen` to resolve the
+slots expose no landmarks. Likewise, while nothing is assigned to `navigation`,
+`navigation-header` or `navigation-footer`, the internal `<nav>` (`navigation` part) is
+`role="presentation"` with no name, so a shell whose navigation lives in its header exposes no
+empty navigation landmark; assigning content to any of those slots restores the named landmark.
+Server markup keeps the landmark until the browser resolves the slots. The default mobile toggle
+is unaffected; set `disable-navigation-toggle` on a shell without side navigation. The header
+becomes a landmark when it contains header content or a visible navigation toggle. A navigation request listener can write `navOpen` to resolve the
 request before the component commits it.
 
 **Themeable custom properties:** `--lr-page-aside-width` (default `auto`),
@@ -31701,7 +31752,13 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
 - `mobileBreakpoint?: string` (attribute `mobile-breakpoint`) — a bare number or a `px`, `rem` or
   `em` length. The menu collapses while its own content-box inline size is at or below it (the same
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
-  unset or unresolvable means the menu never collapses and its row wraps instead.
+  unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
+  instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
+  measures the row's natural inline size (each item at its own width plus the gap) in either layout
+  and re-evaluates on resize, web-font loads, and item, label or slot changes. It collapses as soon
+  as the row overflows but expands only once the available size reaches the natural size plus
+  `--lr-navigation-menu-auto-collapse-margin`, so a width at the threshold never flaps; while a
+  collapsed panel is open the last measured size is kept.
 - `expanded: boolean = false` (reflected) — whether the list shows in the collapsed layout. Kept
   while the bar layout is active and applied at the next collapse; reset to `false` (with
   `lr-toggle`, source `programmatic`) when the menu leaves the collapsed layout.
@@ -31757,7 +31814,10 @@ logo, search or actions *outside* the menu.
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),
 `--lr-navigation-menu-indicator-color` (default
 `var(--lr-overlay-border, var(--lr-color-border-subtle))`, matching the panel edge), and
-`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`), and
+`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`),
+`--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
+`mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
+size before it expands again; negative values behave like `0`), and
 `--lr-positioning-strategy` (read by the items when positioning their panels). All are read through
 inline fallbacks, so they can be set on the menu or any ancestor.
 
@@ -32124,6 +32184,12 @@ when promoted; its progress ring resumes at the same elapsed fraction as that Ja
 The visible stack is safe-area bounded and vertically scrollable, so all three active items and their
 controls remain keyboard-reachable even with long localized content.
 
+While it holds at least one `lr-toast-item`, the stack is a `role="region"` landmark named by the
+localized `toastRegion` message (English `Notifications`), so visible toasts and their action and
+close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name. It is
+never a live region: messages are still announced through the shared light-DOM sink. An empty stack
+exposes no landmark.
+
 **Events:** `lr-toast-overflow` (noncancelable, `detail: { count: number }`) reports how many oldest
 queued items were discarded when admission exceeded the twenty-item queue. Losses in one synchronous
 burst coalesce into one event and one localized polite announcement; `create()` retains its existing
@@ -32295,7 +32361,8 @@ must have the toast elements registered in its own custom-element registry; othe
 
 **Known gotchas:**
 
-- the stack and each visible item have no live-region role. Their normalized message is appended as
+- the stack and each visible item have no live-region role (the stack is a plain labelled region
+  landmark while it holds items). Their normalized message is appended as
   one child of a shared non-atomic light-DOM sink at the variant's urgency; icon, action, and close
   controls remain outside that sink. Later meaningful message changes add only the changed normalized
   message, and appending an action does not re-announce it.
@@ -39881,6 +39948,14 @@ split), and is drawn right-to-left, aligned to the right edge, inside an RTL map
   constructed. Leave it unset to preserve MapLibre's own current default; set `false` before
   construction to stop repeating the world horizontally. This is a construction-time option, so a
   later change takes effect after the component is disconnected and reconnected.
+- `refreshExpiredTiles: boolean = true` (attribute `refresh-expired-tiles`) — whether the
+  constructed map re-requests raster, raster-DEM and vector tiles once their `Cache-Control` /
+  `Expires` headers say they expired. The default forwards nothing, so the engine's own default
+  (refresh, every tile loaded with `fetch()`) stays in force. Set `refresh-expired-tiles="false"`
+  to keep expired tiles; plain raster tiles may then load through an image element, so a
+  [Content Security Policy](#content-security-policy) can allow the tile host in `img-src`
+  instead of `connect-src`. A `true`-defaulting boolean: write `"false"`, not attribute absence,
+  to opt out. Construction-time only, like `renderWorldCopies`.
 - `mapStyle?: LyraMapStyleSpecification | string` (attribute: false) — required before a map is
   constructed. Object assignments are detached and recursively frozen; create and reassign a new
   style to update it. `LyraMapStyleSpecification` is the peer-neutral structural subset accepted from
@@ -41103,6 +41178,52 @@ var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-acti
   control group), `--lr-color-border-subtle` (popup, legend and legend-limit rule edges),
   `--lr-shadow`, `--lr-radius`.
 
+### Content Security Policy
+
+These are the directives the default modular engine (`@aceshooting/lyra-map`) and the component
+need, by resource. Merge them into the application's existing policy.
+
+| Resource | How it loads | Directive |
+| --- | --- | --- |
+| Renderer modules and feature chunks | dynamic `import()` from the application's origin | `script-src 'self'` |
+| Renderer worker (same-origin URL from `lyraMapWorkerPlugin()`) | `new Worker(url, { type: 'module' })` | `worker-src 'self'` (falls back to `child-src`, then `script-src`) |
+| Worker served from another origin | a `blob:` module that imports it | `worker-src blob:` plus that origin in `script-src` |
+| Worker in a sandboxed (opaque-origin) frame | a `data:` module that imports it | `worker-src data:` |
+| Style JSON, TileJSON, glyph PBFs, sprite JSON and PNG, style `font-faces` files | `fetch()` on the page | `connect-src` |
+| Vector tiles, GeoJSON `data` URLs | `fetch()` inside the worker | `connect-src` (see the worker note below) |
+| Raster and raster-DEM tiles, image sources | `fetch()` | `connect-src` |
+| Plain raster tiles with `refresh-expired-tiles="false"` | `<img crossorigin>` | `img-src` |
+| Video sources | `<video>` | `media-src` |
+| Navigation, compass and geolocate control icons | CSS `data:` SVG masks | `img-src data:` |
+| `images` / `imageProvider` URLs | CORS `fetch()`, then decoded through an `<img>` from a `blob:` (raster) or `data:` (SVG) URL | `connect-src` for the host, `img-src blob: data:` |
+| Image-layer `blob:` or `data:` URLs | the component decodes it through a `blob:` URL that the engine then fetches | `connect-src blob:`, `img-src blob:` |
+
+Sprites decode with `createImageBitmap()` and need no `blob:` source; only a browser without that
+API falls back to an `<img>` from a `blob:` URL. Style `font-faces` files are fetched and
+registered from their bytes, so they need `connect-src`, not `font-src`. Raster-DEM tiles, tiles
+behind a custom protocol, and tiles whose request a transform gives headers other than `Accept`
+always use `fetch()`, even with `refresh-expired-tiles="false"`; image elements still require the
+tile host to send CORS headers.
+
+A worker started from a network URL runs under the policy delivered with **its own script
+response**, not the page's. Serve the same `Content-Security-Policy` header on the emitted worker
+chunk (and its imported modules) so vector-tile and GeoJSON requests stay restricted. A `blob:` or
+`data:` worker inherits the page's policy.
+
+A minimal policy for one vector-tile host whose style, glyphs and sprites live there, merged into
+an application served from its own origin:
+
+```http
+Content-Security-Policy: script-src 'self'; worker-src 'self';
+  connect-src 'self' https://tiles.example.com; img-src 'self' data: blob:
+```
+
+Add `https://tiles.example.com` to `img-src` only for raster tiles loaded with
+`refresh-expired-tiles="false"`, and `blob:` to `connect-src` only for image layers with local
+`blob:`/`data:` URLs. Pages enforcing Trusted Types call `setTrustedTypesPolicy()` from
+`@aceshooting/lyra-map` before the first map is constructed. `engine="maplibre"` uses the native
+peer's own worker setup; apply that engine's CSP guidance to it.
+
 ### Migrating a raw engine map to `lr-map`
 
 Move the map's desired state into the component before connecting it. Keep `mapStyle` for the
@@ -42135,7 +42256,7 @@ The shared file-intake event detail and rejection types are available as type-on
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
   collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-  shared `label-placement` guide in `llms/forms.md`. The selected-file list wraps under the field like the hint
+  shared "Label beside the field: `label-placement`" guide in the forms reference. The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
   message appears after the control has been interacted with. Rich `error` slot content replaces

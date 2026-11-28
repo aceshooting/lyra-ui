@@ -211,6 +211,12 @@ when promoted; its progress ring resumes at the same elapsed fraction as that Ja
 The visible stack is safe-area bounded and vertically scrollable, so all three active items and their
 controls remain keyboard-reachable even with long localized content.
 
+While it holds at least one `lr-toast-item`, the stack is a `role="region"` landmark named by the
+localized `toastRegion` message (English `Notifications`), so visible toasts and their action and
+close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name. It is
+never a live region: messages are still announced through the shared light-DOM sink. An empty stack
+exposes no landmark.
+
 **Events:** `lr-toast-overflow` (noncancelable, `detail: { count: number }`) reports how many oldest
 queued items were discarded when admission exceeded the twenty-item queue. Losses in one synchronous
 burst coalesce into one event and one localized polite announcement; `create()` retains its existing
@@ -382,7 +388,8 @@ must have the toast elements registered in its own custom-element registry; othe
 
 **Known gotchas:**
 
-- the stack and each visible item have no live-region role. Their normalized message is appended as
+- the stack and each visible item have no live-region role (the stack is a plain labelled region
+  landmark while it holds items). Their normalized message is appended as
   one child of a shared non-atomic light-DOM sink at the variant's urgency; icon, action, and close
   controls remain outside that sink. Later meaningful message changes add only the changed normalized
   message, and appending an action does not re-announce it.

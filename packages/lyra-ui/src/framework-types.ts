@@ -8794,6 +8794,7 @@ export interface LyraComponentTypeMap {
       | 'overlays'
       | 'pickMode'
       | 'projection'
+      | 'refreshExpiredTiles'
       | 'renderWorldCopies'
       | 'scene'
       | 'strings'
@@ -8962,6 +8963,7 @@ export interface LyraComponentTypeMap {
       'max-zoom'?: LyraMap['maxZoom'];
       'min-zoom'?: LyraMap['minZoom'];
       'pick-mode'?: LyraMap['pickMode'];
+      'refresh-expired-tiles'?: LyraMap['refreshExpiredTiles'];
     };
   };
   'lr-map-anchor': {
@@ -10097,7 +10099,8 @@ export interface LyraComponentTypeMap {
     events: LyraNavigationMenuEventMap;
     eventNames:       | 'lr-toggle'
       | 'lr-toggle-request';
-    cssNames:       | '--lr-navigation-menu-gap'
+    cssNames:       | '--lr-navigation-menu-auto-collapse-margin'
+      | '--lr-navigation-menu-gap'
       | '--lr-navigation-menu-indicator-color'
       | '--lr-navigation-menu-indicator-size'
       | '--lr-navigation-menu-toggle-active-bg'

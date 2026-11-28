@@ -39615,6 +39615,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/navigation-menu/navigation-menu-allocation.test.ts",
+          "src/components/layout/navigation-menu/navigation-menu-auto.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-interactions.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-observer.test.ts",
           "src/components/layout/navigation-menu/navigation-menu.test.ts",
@@ -41292,6 +41293,12 @@
           "evidence": [
             {
               "file": "src/components/layout/page/page.test.ts",
+              "test": "exposes no navigation landmark while every navigation slot is empty",
+              "target": "page",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/page/page.test.ts",
               "test": "is accessible in populated desktop, mobile-closed, and mobile-open states",
               "target": "page",
               "state": "populated"
@@ -41311,6 +41318,12 @@
             {
               "file": "src/components/layout/page/page.test.ts",
               "test": "keeps slotted skip content and toggle glyph controls decorative while preserving the outer actions",
+              "target": "page",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/page/page.test.ts",
+              "test": "names the landmark once ${slot} receives content and withdraws it when emptied",
               "target": "page",
               "state": "populated"
             }

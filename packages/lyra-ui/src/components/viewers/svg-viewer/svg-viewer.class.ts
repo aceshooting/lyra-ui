@@ -134,7 +134,7 @@ class LyraSvgViewerBase extends LyraElement<LyraSvgViewerEventMap> {}
  * @cssprop [--lr-svg-viewer-highlight-success-color=var(--lr-color-success)] - Success highlight border and hover tint.
  * @cssprop [--lr-svg-viewer-highlight-warning-color=var(--lr-color-warning)] - Warning highlight border and hover tint.
  * @cssprop [--lr-svg-viewer-highlight-danger-color=var(--lr-color-danger)] - Danger highlight border and hover tint.
- * @cssprop [--lr-svg-viewer-highlight-neutral-color=var(--lr-color-text-quiet)] - Neutral highlight border and hover tint.
+ * @cssprop [--lr-svg-viewer-highlight-neutral-color=var(--lr-color-neutral)] - Neutral highlight border and hover tint.
  * @status stable
  * @since 4.0.0
  */

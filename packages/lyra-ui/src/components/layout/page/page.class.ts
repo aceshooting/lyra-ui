@@ -74,7 +74,12 @@ export interface LyraPageEventMap {
  *
  * Each instance owns unique main/drawer/navigation IDs. Its skip link therefore targets its own
  * main landmark even when several Pages coexist. The default skip and navigation controls are
- * localized, and a host `aria-label` overrides the navigation landmark's localized name.
+ * localized, and a host `aria-label` overrides the navigation landmark's localized name. While
+ * nothing is assigned to `navigation`, `navigation-header` or `navigation-footer`, the navigation
+ * wrapper exposes no landmark (like an empty aside or footer); it becomes the named landmark as
+ * soon as content is assigned. Server markup keeps the landmark until the browser resolves the
+ * slots. The default mobile toggle stays visible either way; set `disable-navigation-toggle` on a
+ * shell without side navigation.
  * Replacement skip text and navigation-toggle glyph content remain visual only: their assigned
  * subtrees are inert and hidden from assistive technology, while skip text still names the outer
  * link.
@@ -890,6 +895,11 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     const hasHeader = this.slotPresence.has('header') ||
       (mobile && (!this.disableNavigationToggle || this.slotPresence.has('navigation-toggle')));
     const navigationLabel = this.accessibleLabel ?? this.localize('navigation');
+    // An empty navigation subtree keeps its slots (so later content still assigns and signals
+    // slotchange) but exposes no landmark, like the empty aside and footer.
+    const hasNavigation = this.slotPresence.has('navigation') ||
+      this.slotPresence.has('navigation-header') ||
+      this.slotPresence.has('navigation-footer');
     return html`
       <div part="base page" @click=${this.onPageClick}>
         <a
@@ -948,7 +958,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
               <nav
                 id=${this.navigationId}
                 part="navigation navigation-desktop"
-                aria-label=${navigationLabel}
+                role=${hasNavigation ? nothing : 'presentation'}
+                aria-label=${hasNavigation ? navigationLabel : nothing}
               >
                 <div part="navigation-header">
                   <slot name="navigation-header"></slot>

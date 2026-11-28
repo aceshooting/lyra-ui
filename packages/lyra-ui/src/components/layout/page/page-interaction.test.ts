@@ -75,7 +75,7 @@ it('classifies a scaled container by its layout width before observer delivery',
 });
 
 it('accepts a programmatic accessibleLabel on the navigation', async () => {
-  const el = await fixture<HTMLElementTagNameMap['lr-page']>(html`<lr-page >Body</lr-page>`);
+  const el = await fixture<HTMLElementTagNameMap['lr-page']>(html`<lr-page >Body<a slot="navigation" href="#q">Q4</a></lr-page>`);
   el.accessibleLabel = 'Quarterly results';
   await el.updateComplete;
   const owner = el.shadowRoot!.querySelector('[part~="navigation"]')!;

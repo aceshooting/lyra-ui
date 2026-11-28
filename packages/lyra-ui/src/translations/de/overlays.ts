@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Schließen: {snippet}…',
   toastContentIncomplete: 'Benachrichtigung mit unvollständigem Inhalt',
   toastOverflow: 'Nicht angezeigte Benachrichtigungen: {count}.',
+  toastRegion: 'Benachrichtigungen',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tabulator',

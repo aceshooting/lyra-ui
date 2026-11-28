@@ -41,6 +41,22 @@ export const styles = css`
     display: none;
   }
 
+  /* One synchronous measurement of the one-row natural size for an automatic breakpoint, removed
+     before paint. The margin carries the expand hysteresis so the token resolves live. */
+  [part='list'][data-measure] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    inline-size: max-content;
+    max-inline-size: none;
+    margin-inline-end: var(--lr-navigation-menu-auto-collapse-margin, var(--lr-space-m));
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   [part='toggle'] {
     display: inline-flex;
     align-items: center;

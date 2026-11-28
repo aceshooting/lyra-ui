@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: '닫기: {snippet}…',
   toastContentIncomplete: '불완전한 콘텐츠가 있는 알림',
   toastOverflow: '표시되지 않는 알림: {count}.',
+  toastRegion: '알림',
   kbdEscapeVisual: 'Esc 키',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab 키',

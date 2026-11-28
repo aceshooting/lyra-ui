@@ -42,7 +42,8 @@ and no runtime dependency on either project.
 - **Composable looks.** Lyra, shadcn, Material, data, terminal and high contrast combine with independent
   surface, density, mode and accent choices; the built-in profile is Shadcn/Glass/Emerald/System with
   comfortable density ([styling setup](./llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density),
-  [signature starter](./llms/shared/styles-and-tokens.md#lyra-signature-starter)).
+  [signature starter](./llms/shared/styles-and-tokens.md#lyra-signature-starter)). No font files
+  ship; [self-host or choose the fonts](./llms/shared/styles-and-tokens.md#fonts-are-not-bundled).
 - **Conversation and agent UI.** Progressive [Markdown](./llms/components/lr-markdown.md) and expandable
   [tool-call blocks](./llms/components/lr-tool-call-block.md).
 - **Languages and typography.** 80 optional catalogs in `@aceshooting/lyra-translations` plus built-in English

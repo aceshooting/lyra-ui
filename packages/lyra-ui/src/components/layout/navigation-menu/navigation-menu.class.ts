@@ -1,7 +1,7 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { AllocationObserverController, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { AllocationObserverController, OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -109,6 +109,13 @@ function isAnchorWithHref(value: EventTarget): boolean {
  * panel opens in place below its trigger. The same nodes serve both layouts. Unset, the menu never
  * collapses and its row wraps instead.
  *
+ * `mobile-breakpoint="auto"` collapses instead when the items no longer fit on one row in the
+ * menu's content box: the menu measures the row's natural inline size (items at their own widths
+ * plus the gap) and re-evaluates on resize, web-font loads, and item, label or slot changes. To
+ * avoid flapping at the threshold it collapses as soon as the row overflows but expands only once
+ * the available size reaches the natural size plus `--lr-navigation-menu-auto-collapse-margin`.
+ * While a collapsed panel is open the last measured size is kept.
+ *
  * The host defaults to `flex: 1 1 0%`, so a flex-row header allocates the menu the remaining space
  * rather than its content size; a content-sized collapsed menu could otherwise never measure wide
  * enough to leave the collapsed layout. Give it `flex: none` in a column flex parent, and a
@@ -142,6 +149,9 @@ function isAnchorWithHref(value: EventTarget): boolean {
  * @cssprop [--lr-navigation-menu-toggle-hover-color] - Toggle hover color override.
  * @cssprop [--lr-navigation-menu-toggle-active-bg] - Toggle active background override.
  * @cssprop [--lr-navigation-menu-gap=var(--lr-space-xs)] - Gap between items, in both layouts.
+ * @cssprop [--lr-navigation-menu-auto-collapse-margin=var(--lr-space-m)] - With
+ *   `mobile-breakpoint="auto"`, the extra inline size beyond the one-row natural size required
+ *   before a collapsed menu expands again. Negative values behave like `0`.
  * @cssprop [--lr-navigation-menu-toggle-active-color=var(--lr-color-text)] - Text colour of the
  *   collapsed-layout toggle while it is pressed or open.
  * @cssprop [--lr-navigation-menu-indicator-size=var(--lr-size-0-375rem)] - Block size of the
@@ -180,8 +190,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   @property() label?: string;
 
   /** Allocation breakpoint: the menu collapses while its content-box inline size is at or below
-   * this length. Accepts a bare number or a `px`, `rem` or `em` length. Unset or unresolvable
-   * means the menu never collapses. */
+   * this length. Accepts a bare number or a `px`, `rem` or `em` length, or `auto` to collapse
+   * whenever the items no longer fit on one row (with hysteresis; see the class description).
+   * Unset or unresolvable means the menu never collapses. */
   @property({ attribute: 'mobile-breakpoint' }) mobileBreakpoint?: string;
 
   private _expanded = false;
@@ -296,6 +307,11 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private pendingFocus?: 'toggle' | 'first-base';
   private indicatorQueued = false;
   private lastDirection?: 'ltr' | 'rtl';
+  /** Last measured one-row natural inline size and expand margin for `mobile-breakpoint="auto"`. */
+  private autoRow?: { needed: number; margin: number };
+  private readonly autoItemObserver = new OwnedResizeObserver(this, () => this.queueAutoAllocation());
+  private readonly autoContentObserver = new OwnedMutationObserver(this, () => this.queueAutoAllocation());
+  private autoFonts?: FontFaceSet;
 
   constructor() {
     super();
@@ -339,6 +355,44 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
   }
 
+  private get autoMode(): boolean {
+    const value: unknown = this.mobileBreakpoint;
+    return typeof value === 'string' && value.trim().toLowerCase() === 'auto';
+  }
+
+  private readonly onFontsLoaded = (): void => this.queueAutoAllocation();
+
+  /** Observes what can change the one-row natural size while `mobile-breakpoint="auto"` is set. */
+  private syncAutoObservation(): void {
+    if (!this.autoMode || !this.isConnected) {
+      this.stopAutoObservation();
+      return;
+    }
+    this.autoItemObserver.clear();
+    for (const item of this.items) this.autoItemObserver.observe(item);
+    if (!this.autoContentObserver.active) {
+      this.autoContentObserver.observe(this, { childList: true, characterData: true, subtree: true });
+    }
+    const fonts = this.ownerDocument.fonts as FontFaceSet | undefined;
+    if (fonts !== this.autoFonts) {
+      this.autoFonts?.removeEventListener('loadingdone', this.onFontsLoaded);
+      this.autoFonts = fonts;
+      fonts?.addEventListener('loadingdone', this.onFontsLoaded);
+    }
+  }
+
+  private stopAutoObservation(): void {
+    this.autoItemObserver.clear();
+    this.autoContentObserver.clear();
+    this.autoFonts?.removeEventListener('loadingdone', this.onFontsLoaded);
+    this.autoFonts = undefined;
+  }
+
+  private queueAutoAllocation(): void {
+    if (!this.autoMode) return;
+    this.allocationFrame.schedule(() => this.applyAllocation(this.lastInlineSize ?? this.measureContentInlineSize()));
+  }
+
   override disconnectedCallback(): void {
     this.removeEventListener('pointerover', this.onPointerOver);
     this.removeEventListener('pointerout', this.onPointerOut);
@@ -347,6 +401,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.removeEventListener('keydown', this.onKeyDown);
     this.removeEventListener('focusout', this.onFocusOut);
     this.indicatorObserver.clear();
+    this.stopAutoObservation();
     this.allocationFrame.cancel();
     this.observedIndicatorTargets.clear();
     this.stopLightDismiss();
@@ -400,12 +455,21 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
   }
 
+  private lastAutoMode = false;
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const pending = this.pendingFocus;
     this.pendingFocus = undefined;
     if (pending === 'toggle') this.toggleElement?.focus({ preventScroll: true });
     else if (pending === 'first-base') this.firstNavigableBase()?.focus({ preventScroll: true });
+
+    if (this.autoMode !== this.lastAutoMode) {
+      this.lastAutoMode = this.autoMode;
+      if (!this.lastAutoMode) this.autoRow = undefined;
+      this.syncAutoObservation();
+      this.queueAutoAllocation();
+    }
 
     const direction = this.effectiveDirection;
     const directionChanged = this.lastDirection !== undefined && direction !== this.lastDirection;
@@ -476,6 +540,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     else this.stopLightDismiss();
     this.observeIndicatorTargets();
     this.queueIndicatorMeasure();
+    if (this.autoMode) {
+      this.syncAutoObservation();
+      this.queueAutoAllocation();
+    }
   }
 
   private releaseItem(item: HTMLElement): void {
@@ -997,9 +1065,43 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   private applyAllocation(width: number | undefined): void {
     if (width === undefined || !Number.isFinite(width)) return;
+    if (this.autoMode) {
+      const row = this.measureAutoRow();
+      if (!row) return;
+      // Collapse as soon as the row overflows; expand only past the margin, so a size inside the
+      // band keeps whichever layout is showing.
+      const next = this.collapsedLayout ? width < row.needed + row.margin : row.needed > width + 0.5;
+      this.updateBrowserDerivedState(() => this.setCollapsed(next));
+      return;
+    }
     const breakpoint = resolveCssLength(this.mobileBreakpoint, { host: this });
     const next = breakpoint !== undefined && Number.isFinite(breakpoint) && width <= breakpoint;
     this.updateBrowserDerivedState(() => this.setCollapsed(next));
+  }
+
+  /**
+   * Measures the one-row natural inline size of the items in either layout: the list is laid out
+   * for one synchronous read as an invisible, out-of-flow, unwrapped max-content row and restored
+   * before anything paints. An open collapsed panel sits in flow and would widen that row, so the
+   * last measurement is kept meanwhile.
+   */
+  private measureAutoRow(): { needed: number; margin: number } | undefined {
+    const list = this.listElement;
+    const view = this.ownerDocument.defaultView;
+    if (!list || !view || !this.isConnected) return this.autoRow;
+    if (this.collapsedLayout && this.openItem) return this.autoRow;
+    list.setAttribute('data-measure', '');
+    let width: number;
+    let margin: number;
+    try {
+      width = list.getBoundingClientRect().width / layoutScale(this).x;
+      margin = Number.parseFloat(view.getComputedStyle(list).marginInlineEnd);
+    } finally {
+      list.removeAttribute('data-measure');
+    }
+    if (!Number.isFinite(width)) return this.autoRow;
+    this.autoRow = { needed: Math.max(0, width), margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
+    return this.autoRow;
   }
 
   private setCollapsed(next: boolean): void {

@@ -82,7 +82,9 @@ only inside an authorized migration or redesign. To keep the pre-default look se
 `look: 'lyra'`, `surface: 'solid'`, `accent: null` explicitly (`accent: null` clears;
 `resetLyraStyle()` restores Emerald). Read the
 [Lyra signature starter](references/shared/styles-and-tokens.md#lyra-signature-starter) before
-changing startup or persistence.
+changing startup or persistence. No font files ship: the Geist/Inter stacks fall back to system
+fonts unless the app self-hosts them or sets `--lr-theme-font-family-body`/`-mono`
+([fonts](references/shared/styles-and-tokens.md#fonts-are-not-bundled)).
 
 ## Companion packages
 

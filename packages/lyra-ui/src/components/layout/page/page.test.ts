@@ -144,7 +144,10 @@ it('renders all 15 slots and all 22 documented parts, with base/page on one node
 
 it('uses semantic landmarks and per-instance skip/navigation targets', async () => {
   const wrapper = (await fixture(
-    html`<div><lr-page></lr-page><lr-page></lr-page></div>`
+    html`<div>
+      <lr-page><a slot="navigation" href="#a">A</a></lr-page>
+      <lr-page><a slot="navigation" href="#b">B</a></lr-page>
+    </div>`
   )) as HTMLElement;
   const [first, second] = [
     ...wrapper.querySelectorAll('lr-page'),
@@ -180,7 +183,7 @@ it('localizes the skip link, navigation landmark, and the constant toggle name',
         navigation: 'Navigation principale',
         toggleNavigation: 'Basculer la navigation',
       }}
-    ></lr-page>
+    ><a slot="navigation" href="#accueil">Accueil</a></lr-page>
   `)) as LyraPage;
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
@@ -2585,4 +2588,50 @@ it('paints the mobile navigation drawer from the shared modal surface family', a
   const drawer = byPart(page, 'drawer');
   expect(getComputedStyle(drawer).backgroundColor).to.equal('rgb(1, 2, 3)');
   expect(getComputedStyle(drawer).boxShadow).to.equal(resolvedInShadow(page, 'box-shadow: 0 0 0 3px rgb(255, 0, 0)', 'box-shadow'));
+});
+
+describe('navigation landmark presence', () => {
+  const navigationRole = (page: LyraPage): string | null =>
+    byPart(page, 'navigation').getAttribute('role');
+  const navigationName = (page: LyraPage): string | null =>
+    byPart(page, 'navigation').getAttribute('aria-label');
+
+  it('exposes no navigation landmark while every navigation slot is empty', async () => {
+    const page = (await fixture(html`<lr-page>
+      <strong slot="header">Lyra</strong>
+      <button slot="menu">Actions</button>
+      <p>Main content</p>
+    </lr-page>`)) as LyraPage;
+    expect(navigationRole(page)).to.equal('presentation');
+    expect(navigationName(page)).to.equal(null);
+    expect(byPart(page, 'navigation').localName).to.equal('nav');
+    await expect(page).to.be.accessible();
+  });
+
+  for (const slot of ['navigation', 'navigation-header', 'navigation-footer']) {
+    it(`names the landmark once ${slot} receives content and withdraws it when emptied`, async () => {
+      const page = (await fixture(html`<lr-page aria-label="Sections"><p>Main</p></lr-page>`)) as LyraPage;
+      expect(navigationRole(page)).to.equal('presentation');
+      const content = document.createElement('a');
+      content.slot = slot;
+      content.href = '#main';
+      content.textContent = 'Overview';
+      page.append(content);
+      await waitUntil(() => navigationRole(page) === null, `${slot} content did not restore the landmark`);
+      expect(navigationName(page)).to.equal('Sections');
+      await expect(page).to.be.accessible();
+      content.remove();
+      await waitUntil(() => navigationRole(page) === 'presentation', `emptying ${slot} kept the landmark`);
+      expect(navigationName(page)).to.equal(null);
+    });
+  }
+
+  it('keeps the named landmark for initially populated navigation', async () => {
+    const host = (await fixture(html`<div></div>`)) as HTMLElement;
+    host.innerHTML = `<lr-page>${populatedPage()}</lr-page>`;
+    const page = host.firstElementChild as LyraPage;
+    await page.updateComplete;
+    expect(navigationRole(page)).to.equal(null);
+    expect(navigationName(page)).to.equal('Navigation');
+  });
 });

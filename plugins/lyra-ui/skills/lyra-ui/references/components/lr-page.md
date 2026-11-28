@@ -133,8 +133,13 @@ own main landmark. Multiple Page instances therefore never share a global `#main
 `skip-to-content`, and `subheader`.
 
 Set `accessibleLabel` to name the navigation landmark programmatically. Empty aside and footer
-slots expose no landmarks. The header becomes a landmark when it contains header content or a
-visible navigation toggle. A navigation request listener can write `navOpen` to resolve the
+slots expose no landmarks. Likewise, while nothing is assigned to `navigation`,
+`navigation-header` or `navigation-footer`, the internal `<nav>` (`navigation` part) is
+`role="presentation"` with no name, so a shell whose navigation lives in its header exposes no
+empty navigation landmark; assigning content to any of those slots restores the named landmark.
+Server markup keeps the landmark until the browser resolves the slots. The default mobile toggle
+is unaffected; set `disable-navigation-toggle` on a shell without side navigation. The header
+becomes a landmark when it contains header content or a visible navigation toggle. A navigation request listener can write `navOpen` to resolve the
 request before the component commits it.
 
 **Themeable custom properties:** `--lr-page-aside-width` (default `auto`),

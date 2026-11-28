@@ -896,7 +896,7 @@ describe('region highlights', () => {
         success: '--lr-color-success',
         warning: '--lr-color-warning',
         danger: '--lr-color-danger',
-        neutral: '--lr-color-text-quiet',
+        neutral: '--lr-color-neutral',
       };
       for (const tone of tones) {
         const region = el.shadowRoot!.querySelector(`[data-id="${tone}"]`) as HTMLElement;

@@ -107,6 +107,52 @@ alternate looks and an explicitly cleared accent require `theme.css` or
 [`theme-core.css`](#a-lean-entry-for-a-single-look--theme-corecss); the intrinsic component
 profile does not replace that scope resolver.
 
+#### Fonts are not bundled
+
+Lyra ships no font files and performs no font downloads. `--lr-font` reads
+`--lr-theme-font-family-body` and otherwise falls back to
+`'Geist', 'Inter', ui-sans-serif, system-ui, sans-serif`; `--lr-font-mono` reads
+`--lr-theme-font-family-mono` and otherwise falls back to
+`'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`. The Shadcn look of the
+built-in profile sets the same two stacks. Unless a device already has Geist or Inter installed,
+text renders in that platform's system font. Line lengths, wrapping, control widths and screenshots
+measured with one fallback therefore differ on another operating system, so pin the font before
+taking layout measurements or visual baselines.
+
+To get the intended face, self-host it and keep the stack, or point the theme inputs at a family
+the application already serves. An `@font-face` family name must match a name in the stack:
+
+```css
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+```
+
+Geist, Geist Mono and Inter are SIL Open Font License fonts; a Fontsource-style npm package
+(imported from the application's stylesheet or entry module) can supply the files and
+`@font-face` rules instead. Check the family name the package registers: when it differs from the
+stack (some variable-font packages append `Variable`), set the theme inputs to that name:
+
+```css
+:root {
+  --lr-theme-font-family-body: 'Your Sans', ui-sans-serif, system-ui, sans-serif;
+  --lr-theme-font-family-mono: 'Your Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+```
+
+Under a Content Security Policy, self-hosted files need `font-src 'self'` (or the font host's
+origin). Keep a generic family at the end of every stack so text stays readable while the files
+load or if they fail.
+
 Keep spotlights in application CSS, independent of the chosen control look. The public root-token
 stylesheet makes this static recipe follow both light/dark mode and the current accent:
 

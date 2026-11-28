@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Mechie: {snippet}…',
   toastContentIncomplete: 'Ọkwa ngosi nwere ọdịnaya na-ezughị ezu',
   toastOverflow: 'Ọkwa ngosi {count} egosighi.',
+  toastRegion: 'Ọkwa',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Pụọ',
   kbdTabWord: 'Taabụ',

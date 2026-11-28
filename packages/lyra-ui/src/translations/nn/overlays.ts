@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Lukk: {snippet}…',
   toastContentIncomplete: 'Varsel med ufullstendig innhald',
   toastOverflow: 'Varsel som ikkje er viste: {count}.',
+  toastRegion: 'Varsel',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tabulator',

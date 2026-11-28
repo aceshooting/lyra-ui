@@ -1282,6 +1282,14 @@ split), and is drawn right-to-left, aligned to the right edge, inside an RTL map
   constructed. Leave it unset to preserve MapLibre's own current default; set `false` before
   construction to stop repeating the world horizontally. This is a construction-time option, so a
   later change takes effect after the component is disconnected and reconnected.
+- `refreshExpiredTiles: boolean = true` (attribute `refresh-expired-tiles`) — whether the
+  constructed map re-requests raster, raster-DEM and vector tiles once their `Cache-Control` /
+  `Expires` headers say they expired. The default forwards nothing, so the engine's own default
+  (refresh, every tile loaded with `fetch()`) stays in force. Set `refresh-expired-tiles="false"`
+  to keep expired tiles; plain raster tiles may then load through an image element, so a
+  [Content Security Policy](#content-security-policy) can allow the tile host in `img-src`
+  instead of `connect-src`. A `true`-defaulting boolean: write `"false"`, not attribute absence,
+  to opt out. Construction-time only, like `renderWorldCopies`.
 - `mapStyle?: LyraMapStyleSpecification | string` (attribute: false) — required before a map is
   constructed. Object assignments are detached and recursively frozen; create and reassign a new
   style to update it. `LyraMapStyleSpecification` is the peer-neutral structural subset accepted from
@@ -2504,6 +2512,52 @@ var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-acti
   control group), `--lr-color-border-subtle` (popup, legend and legend-limit rule edges),
   `--lr-shadow`, `--lr-radius`.
 
+### Content Security Policy
+
+These are the directives the default modular engine (`@aceshooting/lyra-map`) and the component
+need, by resource. Merge them into the application's existing policy.
+
+| Resource | How it loads | Directive |
+| --- | --- | --- |
+| Renderer modules and feature chunks | dynamic `import()` from the application's origin | `script-src 'self'` |
+| Renderer worker (same-origin URL from `lyraMapWorkerPlugin()`) | `new Worker(url, { type: 'module' })` | `worker-src 'self'` (falls back to `child-src`, then `script-src`) |
+| Worker served from another origin | a `blob:` module that imports it | `worker-src blob:` plus that origin in `script-src` |
+| Worker in a sandboxed (opaque-origin) frame | a `data:` module that imports it | `worker-src data:` |
+| Style JSON, TileJSON, glyph PBFs, sprite JSON and PNG, style `font-faces` files | `fetch()` on the page | `connect-src` |
+| Vector tiles, GeoJSON `data` URLs | `fetch()` inside the worker | `connect-src` (see the worker note below) |
+| Raster and raster-DEM tiles, image sources | `fetch()` | `connect-src` |
+| Plain raster tiles with `refresh-expired-tiles="false"` | `<img crossorigin>` | `img-src` |
+| Video sources | `<video>` | `media-src` |
+| Navigation, compass and geolocate control icons | CSS `data:` SVG masks | `img-src data:` |
+| `images` / `imageProvider` URLs | CORS `fetch()`, then decoded through an `<img>` from a `blob:` (raster) or `data:` (SVG) URL | `connect-src` for the host, `img-src blob: data:` |
+| Image-layer `blob:` or `data:` URLs | the component decodes it through a `blob:` URL that the engine then fetches | `connect-src blob:`, `img-src blob:` |
+
+Sprites decode with `createImageBitmap()` and need no `blob:` source; only a browser without that
+API falls back to an `<img>` from a `blob:` URL. Style `font-faces` files are fetched and
+registered from their bytes, so they need `connect-src`, not `font-src`. Raster-DEM tiles, tiles
+behind a custom protocol, and tiles whose request a transform gives headers other than `Accept`
+always use `fetch()`, even with `refresh-expired-tiles="false"`; image elements still require the
+tile host to send CORS headers.
+
+A worker started from a network URL runs under the policy delivered with **its own script
+response**, not the page's. Serve the same `Content-Security-Policy` header on the emitted worker
+chunk (and its imported modules) so vector-tile and GeoJSON requests stay restricted. A `blob:` or
+`data:` worker inherits the page's policy.
+
+A minimal policy for one vector-tile host whose style, glyphs and sprites live there, merged into
+an application served from its own origin:
+
+```http
+Content-Security-Policy: script-src 'self'; worker-src 'self';
+  connect-src 'self' https://tiles.example.com; img-src 'self' data: blob:
+```
+
+Add `https://tiles.example.com` to `img-src` only for raster tiles loaded with
+`refresh-expired-tiles="false"`, and `blob:` to `connect-src` only for image layers with local
+`blob:`/`data:` URLs. Pages enforcing Trusted Types call `setTrustedTypesPolicy()` from
+`@aceshooting/lyra-map` before the first map is constructed. `engine="maplibre"` uses the native
+peer's own worker setup; apply that engine's CSP guidance to it.
+
 ### Migrating a raw engine map to `lr-map`
 
 Move the map's desired state into the component before connecting it. Keep `mapStyle` for the
@@ -3536,7 +3590,7 @@ The shared file-intake event detail and rejection types are available as type-on
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
   collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-  shared `label-placement` guide in `llms/forms.md`. The selected-file list wraps under the field like the hint
+  shared "Label beside the field: `label-placement`" guide in the forms reference. The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
   message appears after the control has been interacted with. Rich `error` slot content replaces

@@ -118,7 +118,7 @@ The shared file-intake event detail and rejection types are available as type-on
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
   collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-  shared `label-placement` guide in `llms/forms.md`. The selected-file list wraps under the field like the hint
+  shared "Label beside the field: `label-placement`" guide in the forms reference. The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
   message appears after the control has been interacted with. Rich `error` slot content replaces

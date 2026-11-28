@@ -1133,3 +1133,60 @@ it('rejects an owner-realm item that has the public methods but lacks bounded-re
     frame.remove();
   }
 });
+
+describe('stack region landmark', () => {
+  const stackOf = (region: LyraToast): HTMLElement =>
+    region.shadowRoot!.querySelector<HTMLElement>('[part="stack"]')!;
+  const composedWithin = (node: Node | null, ancestor: Node): boolean => {
+    for (let current = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+      if (current === ancestor) return true;
+    }
+    return false;
+  };
+  const regionRuleNodesWithin = async (region: LyraToast): Promise<number> => {
+    // Load axe through the chai plugin, then run the page-level region rule over the document.
+    await expect(region).to.be.accessible();
+    const axe = (window as Window & { axe?: typeof import('axe-core') }).axe!;
+    const audit = await axe.run(document, { runOnly: ['region'], elementRef: true });
+    return audit.violations
+      .flatMap((violation) => violation.nodes)
+      .filter((node) => composedWithin(node.element ?? null, region)).length;
+  };
+
+  it('is a labelled, non-live region landmark only while it holds toasts', async () => {
+    const region = (await fixture(html`<lr-toast></lr-toast>`)) as LyraToast;
+    const stack = stackOf(region);
+    expect(stack.hasAttribute('role')).to.equal(false);
+    expect(stack.hasAttribute('aria-label')).to.equal(false);
+
+    const item = await region.create('Imported report.csv', {
+      duration: 0,
+      action: { label: 'Open', onClick: () => {} },
+    });
+    await oneEvent(item, 'lr-after-show');
+    await region.updateComplete;
+    expect(stack.getAttribute('role')).to.equal('region');
+    expect(stack.getAttribute('aria-label')).to.equal('Notifications');
+    expect(stack.hasAttribute('aria-live')).to.equal(false);
+    expect(stack.hasAttribute('aria-atomic')).to.equal(false);
+    expect(await regionRuleNodesWithin(region)).to.equal(0);
+
+    item.remove();
+    await waitUntil(() => !stack.hasAttribute('role'), 'the emptied stack kept its landmark');
+    expect(stack.hasAttribute('aria-label')).to.equal(false);
+  });
+
+  it('names the landmark from a host aria-label or a .strings override', async () => {
+    const region = (await fixture(html`<lr-toast .strings=${{ toastRegion: 'Avisos' }}></lr-toast>`)) as LyraToast;
+    const item = await region.create('Saved', { duration: 0 });
+    await region.updateComplete;
+    expect(stackOf(region).getAttribute('aria-label')).to.equal('Avisos');
+    region.setAttribute('aria-label', 'Import results');
+    await region.updateComplete;
+    expect(stackOf(region).getAttribute('aria-label')).to.equal('Import results');
+    region.removeAttribute('aria-label');
+    await region.updateComplete;
+    expect(stackOf(region).getAttribute('aria-label')).to.equal('Avisos');
+    item.remove();
+  });
+});

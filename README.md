@@ -125,7 +125,8 @@ import '@aceshooting/lyra-ui/components/lr-option.js';
 
 Per-component optional peers and the tree-shakeable import patterns:
 [`packages/lyra-ui/README.md#install`](./packages/lyra-ui/README.md#install).
-For new apps, start from the [Lyra signature starter](./packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter);
+For new apps, start from the [Lyra signature starter](./packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter)
+(Lyra ships no font files: [self-host or choose the fonts](./packages/lyra-ui/llms/shared/styles-and-tokens.md#fonts-are-not-bundled));
 for arbitrary server/CMS markup, use the guarded
 [autoloader](./packages/lyra-ui/README.md#optional-autoloader-and-cdn-entry).
 

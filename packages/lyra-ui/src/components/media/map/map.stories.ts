@@ -347,6 +347,23 @@ export const ExplicitStyleRequired: Story = {
 };
 
 /**
+ * `refresh-expired-tiles="false"` keeps expired tiles instead of re-requesting them, which also
+ * lets plain raster tiles load through an image element (CSP `img-src`) instead of `fetch()`
+ * (`connect-src`). Construction-only.
+ */
+export const KeepExpiredTiles: Story = {
+  render: () => html`
+    <lr-map
+      style="height: 20rem"
+      center="[2.3522, 48.8566]"
+      zoom="4"
+      refresh-expired-tiles="false"
+      .mapStyle=${OFFLINE_RASTER_STYLE}
+    ></lr-map>
+  `,
+};
+
+/**
  * The same map over a live OpenStreetMap raster tile source. Kept separate from `Default`
  * (which uses a self-contained offline tile so its screenshot is reproducible) so the docs
  * still show real geography. Needs network access to `tile.openstreetmap.org`.

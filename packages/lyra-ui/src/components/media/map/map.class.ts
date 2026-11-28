@@ -3167,6 +3167,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: false }) renderWorldCopies?: boolean;
 
   /**
+   * Whether the constructed peer re-requests raster, raster-DEM and vector tiles when their HTTP
+   * `Cache-Control`/`Expires` headers say they expired. Defaults to `true`, which leaves the
+   * engine's own default in force and loads tiles with `fetch()` (governed by a page's CSP
+   * `connect-src`). Set `refresh-expired-tiles="false"` to forward `refreshExpiredTiles: false`:
+   * expired tiles are then kept, and plain raster tiles may load through an `<img>` element
+   * (governed by `img-src`; CORS is still required). It is a `true`-defaulting boolean, so it uses
+   * `trueDefaultBooleanConverter`. Construction-only; a later change takes effect after the
+   * component is disconnected and reconnected.
+   */
+  @property({ attribute: 'refresh-expired-tiles', converter: trueDefaultBooleanConverter })
+  refreshExpiredTiles = true;
+
+  /**
    * Box the map may not pan outside, `[[west, south], [east, north]]`, or `null` for unconstrained.
    *
    * Exists because reaching for `map.setMaxBounds()` through the `.map` escape hatch can wedge
@@ -6180,6 +6193,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         ...(typeof this.renderWorldCopies === 'boolean'
           ? { renderWorldCopies: this.renderWorldCopies }
           : {}),
+        ...(this.refreshExpiredTiles === false ? { refreshExpiredTiles: false } : {}),
         locale: {
           'Map.Title': this.effectiveMapLabel,
           'Marker.Title': this.localize('mapMarker'),

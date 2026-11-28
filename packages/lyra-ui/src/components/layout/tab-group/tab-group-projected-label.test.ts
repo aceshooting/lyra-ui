@@ -263,12 +263,21 @@ it('rearms an unresolved child update after disconnect and adoption', async () =
   }
 });
 
-it('normalizes an invalid active key after an all-hidden initial staging batch settles', async () => {
+it('keeps an unmatched active key through an all-hidden initial staging batch until its tab arrives', async () => {
   const group = await fixture<LyraTabGroup>(html`<lr-tab-group active="absent">
     <lr-tab><span hidden>Hidden label</span></lr-tab>
   </lr-tab-group>`);
-  await waitUntil(() => group.active === '');
+  await group.updateComplete;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  await group.updateComplete;
+  expect(group.active).to.equal('absent');
   expect(names(group)).to.deep.equal([]);
+  const arriving = document.createElement('lr-tab');
+  arriving.panel = 'absent';
+  arriving.textContent = 'Arrived';
+  group.append(arriving);
+  await waitUntil(() => names(group).includes('Arrived'));
+  expect(group.active).to.equal('absent');
 });
 
 it('repairs a removed active tab in former order while a rich addition is being staged', async () => {

@@ -1,10 +1,10 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { html, render, type TemplateResult } from 'lit';
+import { html, nothing, render, type TemplateResult } from 'lit';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -22,7 +22,7 @@ import {
 } from './toast-region-protocol.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_toastOverflow } from '../../../internal/default-strings/overlays.generated.js';
+import { LYRA_DEFAULT_toastOverflow, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const MAX_VISIBLE_TOASTS = 3;
@@ -82,6 +82,12 @@ export interface LyraToastEventMap {
  * lasting region disconnect discards managed work instead of retaining nodes that could resurrect.
  * Mirrors the Web Awesome `<wa-toast>` API under the `lr-` prefix.
  *
+ * While it holds at least one toast item, the stack is a `role="region"` landmark named by the
+ * localized `toastRegion` message (`Notifications`), so visible toasts and their controls sit inside
+ * a landmark. A host `aria-label` overrides that name. The landmark is never a live region:
+ * messages are still announced through the shared light-DOM announcement sink. An empty stack
+ * exposes no landmark.
+ *
  * @customElement lr-toast
  * @slot - `<lr-toast-item>` elements.
  * @event lr-toast-overflow - Noncancelable notification that queued items were discarded to keep
@@ -123,6 +129,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     toastOverflow: LYRA_DEFAULT_toastOverflow,
+    toastRegion: LYRA_DEFAULT_toastRegion,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -142,6 +149,8 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   private readonly overflowSink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private pendingOverflowCount = 0;
   private overflowNotificationScheduled = false;
+  /** Whether the stack holds toast items, so it exposes its labelled region landmark. */
+  @state() private holdsToasts = false;
 
   /** Live stack element, or `null` before the render root is populated. */
   get stack(): HTMLElement | null {
@@ -153,6 +162,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
       this.isConnected &&
       Array.from(this.children).some((child) => isToastRegionEntry(child));
     setCustomState(this.toastInternals, 'visible', hasToast);
+    this.holdsToasts = hasToast;
   };
 
   override connectedCallback(): void {
@@ -177,6 +187,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     this.pendingOverflowCount = 0;
     this.overflowNotificationScheduled = false;
     setCustomState(this.toastInternals, 'visible', false);
+    this.holdsToasts = false;
     const releaseAfterLastingDisconnect = (): void => {
       if (
         connectionGeneration !== this.connectionGeneration ||
@@ -461,8 +472,16 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   override render(): TemplateResult {
     // Toast items announce their normalized messages through the shared
     // light-DOM sinks. Keeping a live role on this visible stack would pull
-    // its controls back into an atomic announcement subtree.
-    return html`<div part="stack">
+    // its controls back into an atomic announcement subtree. A plain labelled
+    // region (never live) still gives visible toasts a landmark to live in.
+    const label = this.holdsToasts
+      ? this.getAttribute('aria-label') ?? this.localize('toastRegion')
+      : null;
+    return html`<div
+      part="stack"
+      role=${label === null ? nothing : 'region'}
+      aria-label=${label === null ? nothing : label}
+    >
       <slot @slotchange=${this.syncVisibleState}></slot>
     </div>`;
   }

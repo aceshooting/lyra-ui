@@ -2,7 +2,7 @@ import { html, ssrFixture } from '../wtr-ssr-fixture.js';
 import { expect, waitUntil } from '@open-wc/testing';
 
 const footerHidden = (host: Element): boolean =>
-  host.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!.hidden;
+  host.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!.hidden === true;
 
 describe('hydrated dialog footers', () => {
   for (const tag of ['lr-dialog', 'lr-drawer', 'lr-tool-select-dialog', 'lr-tool-result-dialog'] as const) {

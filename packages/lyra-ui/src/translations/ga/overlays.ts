@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Dún: {snippet}…',
   toastContentIncomplete: 'Fógra le hábhar neamhiomlán',
   toastOverflow: 'Fógraí nár taispeánadh: {count}.',
+  toastRegion: 'Fógraí',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Éalú',
   kbdTabWord: 'Táb',

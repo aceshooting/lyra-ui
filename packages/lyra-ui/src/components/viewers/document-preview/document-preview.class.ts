@@ -262,7 +262,7 @@ export interface LyraDocumentPreviewEventMap {
  * @cssprop [--lr-document-preview-highlight-success-color=var(--lr-color-success)] - Success highlight border and hover tint.
  * @cssprop [--lr-document-preview-highlight-warning-color=var(--lr-color-warning)] - Warning highlight border and hover tint.
  * @cssprop [--lr-document-preview-highlight-danger-color=var(--lr-color-danger)] - Danger highlight border and hover tint.
- * @cssprop [--lr-document-preview-highlight-neutral-color=var(--lr-color-text-quiet)] - Neutral highlight border and hover tint.
+ * @cssprop [--lr-document-preview-highlight-neutral-color=var(--lr-color-neutral)] - Neutral highlight border and hover tint.
  * @cssprop [--lr-document-preview-action-bg=var(--lr-color-surface)] - Resting background of
  *   the region highlight action buttons.
  * @cssprop [--lr-document-preview-action-hover-bg=var(--lr-color-surface-raised)] - Hover background

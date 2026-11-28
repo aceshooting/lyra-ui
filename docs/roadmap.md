@@ -126,6 +126,13 @@ lyra-flags 2.x.
     `--lr-form-control-label-block-gap`), and a content-sized label column for
     `label-placement="start"`.
 
+### 34.0.0 — held-back corrections (major)
+
+- Corrections held back from 33.x because they change a published default:
+  - neutral colour defaults: `--lr-gauge-neutral-fill`, `--lr-document-preview-highlight-neutral-color`
+    and `--lr-svg-viewer-highlight-neutral-color` default to `var(--lr-color-text-quiet)` instead of
+    `var(--lr-color-neutral)`, which follows the brand in the default look.
+
 ### Independent companion programs
 
 | Program | Plan |

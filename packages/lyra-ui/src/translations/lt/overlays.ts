@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Uždaryti: {snippet}…',
   toastContentIncomplete: 'Pranešimas su neišsamiu turiniu',
   toastOverflow: 'Neparodytų pranešimų: {count}.',
+  toastRegion: 'Pranešimai',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab',

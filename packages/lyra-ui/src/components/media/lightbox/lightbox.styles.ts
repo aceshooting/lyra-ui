@@ -137,7 +137,7 @@ export const styles = css`
   [part="close-button"],
   [part~="previous-button"],
   [part~="next-button"] {
-    line-height: 1;
+    line-height: var(--lr-line-height-none);
   }
   [part="close-button"] {
     margin-inline-start: var(--lr-space-xs);

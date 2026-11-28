@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Isara: {snippet}…',
   toastContentIncomplete: 'Abiso na hindi kumpleto ang nilalaman',
   toastOverflow: '{count} abiso ang hindi ipinakita.',
+  toastRegion: 'Mga abiso',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab',

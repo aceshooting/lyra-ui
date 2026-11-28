@@ -115,6 +115,48 @@ configuration error; it does not load a different engine automatically.
 `lr-map` in `@aceshooting/lyra-ui` uses this companion by default. Its explicit `engine="maplibre"`
 mode uses the separate native `maplibre-gl` peer and retains that engine's full payload.
 
+## Content Security Policy
+
+Merge these directives into the application's policy, by resource:
+
+| Resource | How it loads | Directive |
+| --- | --- | --- |
+| Renderer modules and feature chunks | dynamic `import()` | `script-src 'self'` |
+| Same-origin worker (the Vite plugin's chunk, or a same-origin `setWorkerUrl()`) | `new Worker(url, { type: 'module' })` | `worker-src 'self'` (falls back to `child-src`, then `script-src`) |
+| Worker URL on another origin | a `blob:` module that imports it | `worker-src blob:` plus that origin in `script-src` |
+| Worker in a sandboxed (opaque-origin) frame | a `data:` module that imports it | `worker-src data:` |
+| Style JSON, TileJSON, glyph PBFs, sprite JSON and PNG, style `font-faces` files | `fetch()` on the page | `connect-src` |
+| Vector tiles, GeoJSON `data` URLs | `fetch()` inside the worker | `connect-src` |
+| Raster and raster-DEM tiles, image sources | `fetch()` | `connect-src` |
+| Plain raster tiles with `refreshExpiredTiles: false` | `<img crossorigin>` | `img-src` |
+| Video sources | `<video>` | `media-src` |
+| Control icons in `map.css` | CSS `data:` SVG images | `img-src data:` |
+
+`refreshExpiredTiles` defaults to `true`. Pass `refreshExpiredTiles: false` to the `Map` constructor
+to keep expired tiles and let plain raster tiles load through image elements (`img-src`, CORS still
+required). Raster-DEM tiles, custom-protocol tiles and requests whose `transformRequest` result
+sets headers other than `Accept` always use `fetch()`. Sprites decode with `createImageBitmap()`;
+only a browser without it falls back to an `<img>` from a `blob:` URL (`img-src blob:`). Style
+`font-faces` files are registered from fetched bytes, so they need `connect-src`, not `font-src`.
+
+A worker started from a network URL runs under the policy delivered with its own script response,
+not the page's. Send the same header on the worker chunk and its imported modules so worker
+requests stay restricted. `blob:` and `data:` workers inherit the page's policy.
+
+Minimal policy for one tile host serving the style, tiles, glyphs and sprites, merged into an
+application served from its own origin:
+
+```http
+Content-Security-Policy: script-src 'self'; worker-src 'self';
+  connect-src 'self' https://tiles.example.com; img-src 'self' data:
+```
+
+Add the tile host to `img-src` only when raster tiles load with `refreshExpiredTiles: false`.
+`setRTLTextPlugin()` is not required for bundled right-to-left shaping; a plugin loaded through it
+is imported inside the worker (`.mjs` through `script-src`; other module scripts need
+`script-src blob:`, and classic scripts `'unsafe-eval'`). Pages enforcing Trusted Types call
+`setTrustedTypesPolicy()` before creating a map.
+
 ## Migrating from Lyra Map 1.x to 2.x
 
 Version 2 uses MapLibre GL JS 6.19. Maps configured through the `Map` constructor can

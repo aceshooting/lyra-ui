@@ -90,6 +90,23 @@ export const CollapsedExpanded: Story = {
     canvas(html`<lr-navigation-menu aria-label="Main" mobile-breakpoint="100rem" expanded>${items(true)}</lr-navigation-menu>`),
 };
 
+export const AutoBreakpoint: Story = {
+  name: 'Automatic breakpoint',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `mobile-breakpoint="auto"` the menu collapses only when its items no longer fit on one row, and expands again once the row fits with `--lr-navigation-menu-auto-collapse-margin` to spare. Resize the frame to watch it switch.',
+      },
+    },
+  },
+  render: () => html`
+    <div style="inline-size: 36rem; max-inline-size: 100%; resize: horizontal; overflow: auto; padding: var(--lr-space-xs); border: var(--lr-border-width-thin) dashed var(--lr-color-border-subtle)">
+      <lr-navigation-menu aria-label="Main" mobile-breakpoint="auto">${items(true)}</lr-navigation-menu>
+    </div>
+  `,
+};
+
 export const Rtl: Story = {
   render: () => canvas(html`<lr-navigation-menu aria-label="Main" dir="rtl">${items(true)}</lr-navigation-menu>`),
 };

@@ -90,12 +90,10 @@ export const styles = css`
       var(--lr-color-danger)
     );
   }
-  /* --lr-color-neutral is the neutral row's loud tier, which follows the brand in the default look;
-     neutral is the quiet text grey instead. */
   [part="region-highlight"]:where([data-tone="neutral"]) {
     --_lr-svg-viewer-highlight-color: var(
       --lr-svg-viewer-highlight-neutral-color,
-      var(--lr-color-text-quiet)
+      var(--lr-color-neutral)
     );
   }
   [part="region-highlight-target"]:hover + [part="region-highlight"] {

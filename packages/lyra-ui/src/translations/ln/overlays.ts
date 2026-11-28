@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Kanga: {snippet}…',
   toastContentIncomplete: 'Notification na contenu oyo ezali mobimba te',
   toastOverflow: 'Ba notification {count} emonisami te.',
+  toastRegion: 'Ba notification',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Touche Escape',
   kbdTabWord: 'Touche Tab',

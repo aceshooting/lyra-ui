@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Pá: {snippet}…',
   toastContentIncomplete: 'Ìfitónilétí tó ní àkóónú tí kò pé',
   toastOverflow: 'Àwọn ìfitónilétí tí a kò fi hàn: {count}.',
+  toastRegion: 'Àwọn ìfitónilétí',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab',

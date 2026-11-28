@@ -354,6 +354,58 @@ it('forwards renderWorldCopies only when explicitly authored, preserving the pee
   }
 });
 
+it('forwards refreshExpiredTiles only when refresh-expired-tiles="false" opts out', async () => {
+  const OriginalIntersectionObserver = window.IntersectionObserver;
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
+  setCanvasGetContext(
+    HTMLCanvasElement.prototype,
+    function (this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
+      if (contextId === 'webgl2') return {};
+      return originalGetContext.call(this, contextId as never, ...(rest as []));
+    },
+  );
+
+  const constructed: Record<string, unknown>[] = [];
+  class ConstructionMap {
+    private readonly canvas = document.createElement('canvas');
+    constructor(options: Record<string, unknown>) { constructed.push(options); }
+    on(): this { return this; }
+    getCanvas(): HTMLCanvasElement { return this.canvas; }
+    resize(): void {}
+    remove(): void {}
+  }
+
+  const connect = async (attribute: string | undefined): Promise<LyraMap> => {
+    const el = document.createElement('lr-map') as LyraMap;
+    el.engine = 'maplibre';
+    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve({
+      Map: ConstructionMap,
+    });
+    if (attribute !== undefined) el.setAttribute('refresh-expired-tiles', attribute);
+    el.mapStyle = LOCAL_STYLE;
+    document.body.append(el);
+    await waitUntil(() => el.map != null, 'fake map never initialized', { timeout: 2000 });
+    return el;
+  };
+
+  const elements: LyraMap[] = [];
+  try {
+    elements.push(await connect(undefined), await connect('false'), await connect('true'));
+    expect(elements.map(el => el.refreshExpiredTiles)).to.deep.equal([true, false, true]);
+    expect(Object.prototype.hasOwnProperty.call(constructed[0], 'refreshExpiredTiles')).to.be.false;
+    expect(constructed[1]!['refreshExpiredTiles']).to.equal(false);
+    expect(Object.prototype.hasOwnProperty.call(constructed[2], 'refreshExpiredTiles')).to.be.false;
+  } finally {
+    for (const el of elements) el.remove();
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    Object.defineProperty(window, 'IntersectionObserver', {
+      configurable: true,
+      value: OriginalIntersectionObserver,
+    });
+  }
+});
+
 it('resizes only the current connected map when its allocated container changes', async () => {
   const OriginalResizeObserver = window.ResizeObserver;
   const callbacks: ResizeObserverCallback[] = [];

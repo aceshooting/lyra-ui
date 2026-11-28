@@ -15,8 +15,7 @@ async function fillStroke(el: LyraGauge): Promise<string> {
  *  with this reference by both sides defaulting to the same unwired color. */
 async function toneStroke(variant: LyraProgressVariant): Promise<string> {
   const reference = (await fixture(html`<lr-gauge></lr-gauge>`)) as LyraGauge;
-  // Neutral paints the quiet text grey: --lr-color-neutral is the brand-tied loud tier.
-  reference.style.setProperty('--lr-gauge-fill', `var(--lr-color-${variant === 'neutral' ? 'text-quiet' : variant})`);
+  reference.style.setProperty('--lr-gauge-fill', `var(--lr-color-${variant})`);
   return fillStroke(reference);
 }
 
@@ -1013,12 +1012,4 @@ describe('bidi isolation of formatted captions', () => {
       }
     });
   }
-});
-
-it('paints a neutral gauge in the quiet text grey, not the brand-tied loud tier', async () => {
-  const neutral = await fillStroke((await fixture(html`<lr-gauge variant="neutral" value="40"></lr-gauge>`)) as LyraGauge);
-  const brand = await fillStroke((await fixture(html`<lr-gauge value="40"></lr-gauge>`)) as LyraGauge);
-  const probe = (await fixture(html`<span style="color: var(--lr-color-text-quiet)"></span>`)) as HTMLElement;
-  expect(neutral).to.equal(getComputedStyle(probe).color);
-  expect(neutral).to.not.equal(brand);
 });

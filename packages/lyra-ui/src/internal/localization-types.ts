@@ -826,6 +826,7 @@ export type LyraMessageKey =
   | 'closeWithTruncatedContext'
   | 'toastContentIncomplete'
   | 'toastOverflow'
+  | 'toastRegion'
   | 'toolApprovalHeading'
   | 'toolApprovalGenericTool'
   | 'toolApprovalArgsLabel'

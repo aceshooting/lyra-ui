@@ -884,7 +884,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement | null },
+    options?: { returnFocusTo?: HTMLElement },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;

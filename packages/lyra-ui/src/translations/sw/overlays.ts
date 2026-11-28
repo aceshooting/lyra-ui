@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   closeWithTruncatedContext: 'Funga: {snippet}…',
   toastContentIncomplete: 'Arifa yenye maudhui yasiyokamilika',
   toastOverflow: 'Arifa zisizoonyeshwa: {count}.',
+  toastRegion: 'Arifa',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',
   kbdTabWord: 'Tab',

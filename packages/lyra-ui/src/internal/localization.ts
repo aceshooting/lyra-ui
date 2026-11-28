@@ -846,6 +846,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   closeWithTruncatedContext: 'Close: {snippet}…',
   toastContentIncomplete: 'Notification with incomplete content',
   toastOverflow: 'Notifications not shown: {count}.',
+  toastRegion: 'Notifications',
   toolApprovalHeading: 'Approve {tool} call?',
   toolApprovalGenericTool: 'tool',
   toolApprovalArgsLabel: 'Tool call arguments (JSON)',

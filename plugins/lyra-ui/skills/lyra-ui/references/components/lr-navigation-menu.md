@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Documented with** `lr-navigation-menu-item` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -62,7 +62,13 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
 - `mobileBreakpoint?: string` (attribute `mobile-breakpoint`) — a bare number or a `px`, `rem` or
   `em` length. The menu collapses while its own content-box inline size is at or below it (the same
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
-  unset or unresolvable means the menu never collapses and its row wraps instead.
+  unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
+  instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
+  measures the row's natural inline size (each item at its own width plus the gap) in either layout
+  and re-evaluates on resize, web-font loads, and item, label or slot changes. It collapses as soon
+  as the row overflows but expands only once the available size reaches the natural size plus
+  `--lr-navigation-menu-auto-collapse-margin`, so a width at the threshold never flaps; while a
+  collapsed panel is open the last measured size is kept.
 - `expanded: boolean = false` (reflected) — whether the list shows in the collapsed layout. Kept
   while the bar layout is active and applied at the next collapse; reset to `false` (with
   `lr-toggle`, source `programmatic`) when the menu leaves the collapsed layout.
@@ -118,7 +124,10 @@ logo, search or actions *outside* the menu.
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),
 `--lr-navigation-menu-indicator-color` (default
 `var(--lr-overlay-border, var(--lr-color-border-subtle))`, matching the panel edge), and
-`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`), and
+`--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`),
+`--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
+`mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
+size before it expands again; negative values behave like `0`), and
 `--lr-positioning-strategy` (read by the items when positioning their panels). All are read through
 inline fallbacks, so they can be set on the menu or any ancestor.
 
