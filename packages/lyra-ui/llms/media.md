@@ -3829,6 +3829,9 @@ an extension-only `accept` list.
 
 **Known gotchas:**
 
+- Image thumbnails are shown through `URL.createObjectURL`, which needs `blob:` in the page's
+  Content-Security-Policy `img-src`. Without it the thumbnails fail to load; the rows, names, sizes
+  and the form value still work.
 - Paste-from-clipboard **is** supported and on by default: a `paste` event on the dropzone reads
   `e.clipboardData.files` and routes it through the same accept/reject classification as a drop.
   Set `without-paste` (or `.withoutPaste = true`) to opt out.
@@ -3861,6 +3864,8 @@ Further custom properties:
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-height`: Field height the `label-placement="start"` label aligns its first line with.
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
 
 ---
 
@@ -6131,6 +6136,8 @@ file and validated again before reaching `<img>`; `#xywh=x,y,width,height` sprit
 supported. A generation token is checked after every await, and changing `thumbnails` or
 disconnecting prevents an older response from painting over newer state. Invalid, oversized,
 failed, or empty thumbnail files fail closed to no preview; no caught remote error text is shown.
+Under a Content-Security-Policy the thumbnail VTT is fetched, so its origin belongs in `connect-src`;
+the cue images it names load as `<img>` and need `img-src`.
 
 ```html
 <lr-video controls="full" poster="/posters/demo.jpg" title="Product demo">

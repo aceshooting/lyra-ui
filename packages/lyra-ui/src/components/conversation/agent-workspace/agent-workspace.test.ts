@@ -1332,3 +1332,30 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['unreadStartIndex'].map((key) => props[key])).to.deep.equal([null]);
 });
+
+describe("lr-agent-workspace header region", () => {
+  it("drops the empty header when the label is empty and nothing else fills it", async () => {
+    const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace label="" style="block-size: 300px"></lr-agent-workspace>`);
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const header = root.querySelector<HTMLElement>('[part="header"]')!;
+    expect(getComputedStyle(header).display).to.equal("none");
+    const base = root.querySelector<HTMLElement>('[part="base"]')!;
+    const body = root.querySelector<HTMLElement>('[part="body"]')!;
+    const composer = root.querySelector<HTMLElement>('[part="composer"]')!;
+    const box = base.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(base).borderBlockStartWidth);
+    const borderEnd = parseFloat(getComputedStyle(base).borderBlockEndWidth);
+    expect(Math.round(body.getBoundingClientRect().top - (box.top + border))).to.equal(0);
+    expect(Math.round(box.bottom - borderEnd - composer.getBoundingClientRect().bottom)).to.equal(0);
+    expect(body.getBoundingClientRect().height > 0).to.equal(true);
+  });
+
+  it("keeps the header for a label or slotted header actions", async () => {
+    const labelled = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace></lr-agent-workspace>`);
+    expect(getComputedStyle(labelled.shadowRoot!.querySelector('[part="header"]')!).display).to.equal("flex");
+    const actions = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace label=""><button slot="header-actions">Share</button></lr-agent-workspace>`);
+    await actions.updateComplete;
+    expect(getComputedStyle(actions.shadowRoot!.querySelector('[part="header"]')!).display).to.equal("flex");
+  });
+});

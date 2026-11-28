@@ -1021,3 +1021,27 @@ for (const [action, kind] of [['cancel', 'running'], ['retry', 'error']] as cons
     expect(el.shadowRoot!.querySelector(`[part="${action}-button"]`) === null).to.equal(true);
   });
 }
+
+describe('lr-agent-run actions region', () => {
+  it('drops the empty actions wrapper for a terminal run with nothing slotted', async () => {
+    const el = (await fixture(
+      html`<lr-agent-run .run=${makeRun({ status: { kind: 'done' }, endedAt: Date.now() })}></lr-agent-run>`
+    )) as LyraAgentRun;
+    const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    expect(getComputedStyle(actions).display).to.equal('none');
+  });
+
+  it('keeps the actions wrapper for slotted actions or a built-in cancel', async () => {
+    const slotted = (await fixture(
+      html`<lr-agent-run .run=${makeRun({ status: { kind: 'done' }, endedAt: Date.now() })}
+        ><button slot="actions">Share</button></lr-agent-run
+      >`
+    )) as LyraAgentRun;
+    const slottedActions = slotted.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    expect(getComputedStyle(slottedActions).display).to.equal('flex');
+    expect(slottedActions.getBoundingClientRect().width > 0).to.equal(true);
+
+    const running = (await fixture(html`<lr-agent-run .run=${makeRun()}></lr-agent-run>`)) as LyraAgentRun;
+    expect(getComputedStyle(running.shadowRoot!.querySelector('[part="actions"]')!).display).to.equal('flex');
+  });
+});

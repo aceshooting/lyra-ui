@@ -2,7 +2,7 @@ import { readCanvasRgba, resolveCanvasColor } from './canvas-color.js';
 import { contrastRatio, type Rgb } from './color-math.js';
 
 /** WCAG AA contrast for normal-size text. */
-export const READABLE_CONTRAST = 4.5;
+const READABLE_CONTRAST = 4.5;
 
 /** Foregrounds tried in order: the theme's own pairings first, so a brand-like fill keeps the
  *  library's on-brand text, then the two absolute extremes. */
@@ -14,7 +14,7 @@ const DEFAULT_FOREGROUND_CANDIDATES: readonly string[] = [
 ];
 
 /** `css` resolved in `scope`'s live theme to RGBA channels; `undefined` when it cannot resolve. */
-export function resolveRgba(scope: Element, css: string): readonly [number, number, number, number] | undefined {
+function resolveRgba(scope: Element, css: string): readonly [number, number, number, number] | undefined {
   const resolved = resolveCanvasColor(scope, css, '');
   return resolved ? readCanvasRgba(scope.ownerDocument, resolved) : undefined;
 }

@@ -1708,6 +1708,10 @@ Promise<string>`, `LyraIconLibraryMutator = (svg: SVGElement) => void`, and
 
 **Known gotchas:**
 
+- Under a Content-Security-Policy, a registered remote icon library and `src` are fetched, so their
+  origin belongs in `connect-src`, not only `img-src`. The Font Awesome and Bootstrap Icons presets
+  point at CDN origins (jsDelivr, Font Awesome kits); a sprite-sheet library is loaded by the browser
+  through `<use>`, so check its origin against your policy too.
 - Registration order doesn't matter. `registerIconLibrary()` re-resolves every currently rendered
   `<lr-icon>` using that name, so icons can be on the page first; re-registering the same name with
   a different resolver re-resolves them again, and `unregisterIconLibrary()` reverts them to the

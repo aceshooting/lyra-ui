@@ -134,15 +134,15 @@ test('waits for source text that renders after the expanded controls settle', { 
 });
 
 test('settles delayed source text after expanding exactly the click limit', async t => {
-  const { code, summary } = await inspectFixture(t, { controlCount: 80, delayedSource: true });
-  assert.equal(summary.clicked, 80);
+  const { code, summary } = await inspectFixture(t, { controlCount: 96, delayedSource: true });
+  assert.equal(summary.clicked, 96);
   assert.equal(code, 0, JSON.stringify(summary.structuralFailures));
 });
 
 test('fails without clicking the extra control above the click limit', async t => {
-  const { code, summary } = await inspectFixture(t, { controlCount: 81, immediateSource: true });
+  const { code, summary } = await inspectFixture(t, { controlCount: 97, immediateSource: true });
   assert.equal(code, 1);
-  assert.equal(summary.clicked, 80);
+  assert.equal(summary.clicked, 96);
   assert.equal(summary.structuralFailures.length, 1);
   assert.equal(summary.structuralFailures[0].remaining, 1);
 });

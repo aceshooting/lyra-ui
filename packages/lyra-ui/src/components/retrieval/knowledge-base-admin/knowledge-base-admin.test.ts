@@ -658,3 +658,36 @@ describe('tab width stability', () => {
     expect(reserve.blockSize).to.equal('0px');
   });
 });
+
+describe("lr-knowledge-base-admin settings region", () => {
+  it("drops the empty settings wrapper so the column ends without a trailing gap", async () => {
+    const el = (await fixture(html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`)) as LyraKnowledgeBaseAdmin;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const settings = root.querySelector<HTMLElement>('[part="settings"]')!;
+    expect(getComputedStyle(settings).display).to.equal("none");
+    const base = root.querySelector<HTMLElement>('[part="base"]')!;
+    const visible = [...base.children].filter(
+      (child) => child !== settings && getComputedStyle(child).display !== "none" && child.getBoundingClientRect().height > 0
+    );
+    const last = visible[visible.length - 1]!;
+    expect(Math.round(base.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom)).to.equal(0);
+  });
+
+  it("shows the settings wrapper for slotted settings, including content added later", async () => {
+    const el = (await fixture(html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`)) as LyraKnowledgeBaseAdmin;
+    const settings = el.shadowRoot!.querySelector<HTMLElement>('[part="settings"]')!;
+    const extra = document.createElement("div");
+    extra.slot = "settings";
+    extra.textContent = "Chunk size";
+    el.append(extra);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    await el.updateComplete;
+    expect(getComputedStyle(settings).display).not.to.equal("none");
+    expect(settings.getBoundingClientRect().height > 0).to.equal(true);
+
+    const seeded = (await fixture(html`<lr-knowledge-base-admin><div slot="settings">Model</div></lr-knowledge-base-admin>`)) as LyraKnowledgeBaseAdmin;
+    expect(getComputedStyle(seeded.shadowRoot!.querySelector('[part="settings"]')!).display).not.to.equal("none");
+  });
+});

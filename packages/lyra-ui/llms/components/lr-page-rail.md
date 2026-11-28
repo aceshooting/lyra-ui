@@ -52,7 +52,9 @@ numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the
 effective locale the page numbers are shown in. Alt/Ctrl/Meta-modified digits are left to browser or
 application shortcuts and never enter the buffer. A typed prefix that cannot be a page (for example
 `12` in a five-page document) restarts the buffer at the latest digit instead of ignoring further
-digits. A whitespace-only `label` falls back to the localized default name.
+digits. A whitespace-only `label` falls back to the localized default name. While the page count
+is 0 (nothing loaded yet) the rail exposes no navigation landmark or name; both appear with the
+first page.
 
 **CSS parts:** `base` (the rail), `pages` (the embedded `<lr-virtual-list>`), `page` (one page
 button), `page-current` (the button for the current `page`), `thumbnail` (the thumbnail canvas/DOM

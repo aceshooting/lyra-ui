@@ -5,6 +5,7 @@ import { statusErrorIcon, statusSuccessIcon } from '../../../internal/icons.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderApproveAction, renderDenyAction } from '../approval-action-buttons.js';
 import type { LyraFrame, LyraVariant, LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -370,6 +371,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   // child (CSS `:empty` only ignores text/comment nodes) -- same fix `lr-details`/`lr-empty`/
   // `lr-avatar`/`lr-stat` already established. Track real slot assignment in JS instead.
   @state() private hasBodySlot = false;
+  private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly headingId = nextId('confirm-bar-heading');
 
@@ -575,7 +577,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
               ></lr-json-viewer>
             </lr-details>`
           : nothing}
-        <div part="footer">
+        <div part="footer" ?hidden=${decided && !this.slotPresence.has('footer')}>
           <slot name="footer"></slot>
           ${decided
             ? nothing

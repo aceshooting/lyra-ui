@@ -67,7 +67,7 @@ const POLL_INTERVAL_MS = 120;
 /** Consecutive idle polls that end a page: docs blocks mount progressively, well after `load`. */
 const QUIET_POLLS = 3;
 const STABILISE_BUDGET_MS = 30_000;
-const MAX_CLICKS = 80;
+const MAX_CLICKS = 96;
 /**
  * A docs page may navigate under us at any moment — `.storybook/preview.js` reloads the preview
  * once when a lazily imported chunk fails to resolve, and a story is free to do the same. Playwright

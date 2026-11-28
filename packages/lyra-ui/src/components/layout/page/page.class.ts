@@ -892,8 +892,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   override render(): TemplateResult {
     const mobile = this.view === 'mobile';
     const overlayOpen = mobile && this.navOpen;
-    const hasHeader = this.slotPresence.has('header') ||
-      (mobile && (!this.disableNavigationToggle || this.slotPresence.has('navigation-toggle')));
+    const showToggle = mobile && (!this.disableNavigationToggle || this.slotPresence.has('navigation-toggle'));
+    const hasHeader = this.slotPresence.has('header') || showToggle;
     const navigationLabel = this.accessibleLabel ?? this.localize('navigation');
     // An empty navigation subtree keeps its slots (so later content still assigns and signals
     // slotchange) but exposes no landmark, like the empty aside and footer.
@@ -918,7 +918,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         <div part="banner"><slot name="banner"></slot></div>
         <header part="header" role=${hasHeader ? nothing : 'presentation'}>
           <slot name="header"></slot>
-          <div class="navigation-toggle-container">
+          <div class="navigation-toggle-container" ?hidden=${!showToggle}>
             <slot
               name="navigation-toggle"
               @click=${this.onToggleSlotClick}

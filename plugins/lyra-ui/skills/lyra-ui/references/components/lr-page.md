@@ -34,6 +34,11 @@ places it in the grid; mobile promotes that exact subtree into a logical-edge mo
 nodes are never cloned or recreated, so focus, custom-element instances, form state, scroll state,
 and event listeners survive every breakpoint crossing.
 
+In both presentations the `body` part takes the page height left over by the banner, header,
+subheader, and footer, and the `main` part stretches to fill it, so a short main still reaches the
+bottom of the page. Desktop does this in the grid; mobile stacks menu, main, and aside in a column
+whose main grows.
+
 **Properties:**
 
 - `view: 'mobile' | 'desktop' = 'desktop'` (reflected) — current allocation-derived presentation.
@@ -62,7 +67,8 @@ and event listeners survive every breakpoint crossing.
   skip link or URL fragment can transfer focus into the main content.
 - `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, reflected) —
   hides the built-in mobile toggle. One or more custom controls assigned to `navigation-toggle`, or
-  a slotted control carrying `data-toggle-nav`, can still own the action.
+  a slotted control carrying `data-toggle-nav`, can still own the action. While no toggle is shown,
+  its container takes no part in the header layout, so slotted header content spans the header.
 - `strings`/`locale` and host `aria-label` follow the shared localization contract. `aria-label`
   overrides the localized name of the internal navigation landmark.
 

@@ -372,6 +372,14 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  *   track) honored by the `grid` scroll container; set on `:root` or any ancestor to retune every internal scroll container.
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop --lr-form-control-height - Field height the `label-placement="start"` label aligns its first line with.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-gap] - Space between the label and the field: the label
+ *   column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a
+ *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the field.
  * @cssstate required - Matches while `required` is set. Style with `lr-emoji-picker:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any

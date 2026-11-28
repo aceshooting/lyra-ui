@@ -72,6 +72,9 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
   }
+  [part='actions'][hidden] {
+    display: none;
+  }
   @media (forced-colors: active) {
     /* Caller category colors stay an accent in ordinary themes; under forced colors the system
        palette owns every text/background/border channel, including values that arrived as inline

@@ -272,6 +272,7 @@ describe('public properties', () => {
       const link = () => viewer.shadowRoot!.querySelector<HTMLAnchorElement>('a[part="download"]')!;
       expect(link().getAttribute('target')).to.equal('_blank'); expect(link().rel.split(' ').sort()).to.deep.equal(['noopener', 'noreferrer']);
       expect(link().getAttribute('download')).to.equal('model.obj'); expect(link().href.endsWith('/model.obj')).to.equal(true);
+      expect(getComputedStyle(viewer.shadowRoot!.querySelector('[part="footer"]')!).display).to.equal('flex');
       viewer.rel = 'OPENER nofollow'; await viewer.updateComplete;
       expect(link().rel.split(' ').sort()).to.deep.equal(['nofollow', 'noopener', 'noreferrer']);
       viewer.target = ''; await viewer.updateComplete;
@@ -690,4 +691,12 @@ it('reloads when a name change alters the detected format', async () => {
   viewer.name = 'shape.stl';
   await viewer.updateComplete;
   expect((viewer as unknown as { status: string }).status).to.not.equal('ready');
+});
+
+describe('lr-model-viewer footer region', () => {
+  it('drops the footer while it has neither a download link nor a retry control', async () => {
+    const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer></lr-model-viewer>`);
+    const footer = viewer.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!;
+    expect(getComputedStyle(footer).display).to.equal('none');
+  });
 });

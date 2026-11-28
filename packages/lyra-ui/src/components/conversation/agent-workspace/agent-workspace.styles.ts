@@ -48,6 +48,11 @@ export const styles = css`
     padding: var(--lr-space-s) var(--lr-space-m);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
+  /* No heading, notice or header action: nothing to paint, so the padded, bordered row drops. The
+     body and composer keep their explicit rows so the conversation still takes the 1fr track. */
+  [part='header'][hidden] {
+    display: none;
+  }
   [part='heading'] {
     min-inline-size: 0;
     margin: 0;
@@ -72,6 +77,7 @@ export const styles = css`
     max-inline-size: 100%;
   }
   [part='body'] {
+    grid-row: 2;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(var(--lr-size-16rem), var(--lr-size-24rem));
     min-inline-size: 0;
@@ -144,6 +150,7 @@ export const styles = css`
      frame='plain' with no edge of its own, so this rule is the visible boundary of the text-entry
      control (WCAG 2.2 SC 1.4.11), not a decorative section divider. */
   [part='composer'] {
+    grid-row: 3;
     min-inline-size: 0;
     padding: var(--lr-space-s) var(--lr-space-m);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);

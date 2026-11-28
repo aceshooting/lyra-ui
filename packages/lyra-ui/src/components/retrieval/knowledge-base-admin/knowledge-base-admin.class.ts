@@ -11,6 +11,7 @@ import { setSourcePageScope } from '../../../internal/source-page-scope.js';
 import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { CancelEventDetail, RetryEventDetail } from '../../../ai/types.js';
 import type { KnowledgeBaseSource, KnowledgeSource, LyraKnowledgeBase } from '../knowledge-base/knowledge-base.class.js';
 export type { KnowledgeSource } from '../knowledge-base/knowledge-base.class.js';
@@ -181,6 +182,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     false;
 
   private readonly idPrefix = nextId('knowledge-base-admin');
+  private readonly slotPresence = new SlotPresenceController(this);
   private focusSourcesAfterUpdate = false;
 
   private tabId(tab: KnowledgeBaseAdminTab): string {
@@ -423,7 +425,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
                 ></lr-ingestion-queue>`
               : nothing}
           </div>`}
-      <div part="settings"><slot name="settings"></slot></div>
+      <div part="settings" ?hidden=${!this.slotPresence.has('settings')}><slot name="settings"></slot></div>
     </section>`;
   }
 }

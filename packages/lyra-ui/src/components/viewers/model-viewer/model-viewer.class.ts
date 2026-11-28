@@ -577,7 +577,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
       <p part="alternative">${this.alt || this.localize('modelViewerAlternative')}</p><slot></slot>
       ${this.status === 'error' || this.status === 'context-lost' ? html`<p part="error">${this.statusText()}</p>` : html`<p part="status">${this.statusText()}</p>`}
       ${this.software ? html`<p part="status">${this.localize('engine3dSoftwareRendering')}</p>` : nothing}
-      <div part="footer">${href ? html`<a part="download" href=${href} download=${this.name} target=${ifDefined(this.target || undefined)} rel=${ifDefined(resolveGuardedRel(this.rel, this.target))}>${this.localize('download')}</a>` : nothing}${this.status === 'error' ? html`<button part="control" type="button" @click=${this.retry}>${this.localize('retry')}</button>` : nothing}</div>
+      <div part="footer" ?hidden=${!href && this.status !== 'error'}>${href ? html`<a part="download" href=${href} download=${this.name} target=${ifDefined(this.target || undefined)} rel=${ifDefined(resolveGuardedRel(this.rel, this.target))}>${this.localize('download')}</a>` : nothing}${this.status === 'error' ? html`<button part="control" type="button" @click=${this.retry}>${this.localize('retry')}</button>` : nothing}</div>
     </section>`;
   }
 }

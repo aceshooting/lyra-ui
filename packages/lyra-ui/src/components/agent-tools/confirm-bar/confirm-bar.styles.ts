@@ -57,6 +57,10 @@ export const styles = css`
     justify-content: flex-end;
     gap: var(--lr-space-s);
   }
+  /* Decided with nothing slotted, the row is empty: drop it so it costs no gap at any size. */
+  [part='footer'][hidden] {
+    display: none;
+  }
   /* deny-button/approve-button are <lr-button> hosts (see render()): all their chrome lives in
      lr-button's styles.ts, keyed off its variant. Styling those parts here would compound what
      lr-button already applies (hover brightness, disabled opacity, on host and inner button) or be

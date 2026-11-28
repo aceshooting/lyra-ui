@@ -150,7 +150,7 @@ export const styles = css`
     display: none;
     flex: 0 0 auto;
   }
-  :host([view="mobile"]) .navigation-toggle-container {
+  :host([view="mobile"]) .navigation-toggle-container:not([hidden]) {
     display: block;
   }
   [part~="navigation-toggle"] {
@@ -278,7 +278,11 @@ export const styles = css`
   }
 
   :host([view="mobile"]) [part~="body"] {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
+  :host([view="mobile"]) [part~="main"] {
+    flex: 1 0 auto;
   }
   :host([view="mobile"]) [part~="menu"],
   :host([view="mobile"]) [part~="main"],

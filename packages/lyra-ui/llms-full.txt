@@ -16034,6 +16034,9 @@ Further custom properties:
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-height`: Field height the `label-placement="start"` label aligns its first line with.
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-label-gap`: Space between the label and the field: the label column gap while `label-placement="start"` (default `var(--lr-space-m)`), and the gap under a label above the field (default `var(--lr-space-xs)`).
 
 ## `lr-rubric-form`
 
@@ -30925,6 +30928,11 @@ places it in the grid; mobile promotes that exact subtree into a logical-edge mo
 nodes are never cloned or recreated, so focus, custom-element instances, form state, scroll state,
 and event listeners survive every breakpoint crossing.
 
+In both presentations the `body` part takes the page height left over by the banner, header,
+subheader, and footer, and the `main` part stretches to fill it, so a short main still reaches the
+bottom of the page. Desktop does this in the grid; mobile stacks menu, main, and aside in a column
+whose main grows.
+
 **Properties:**
 
 - `view: 'mobile' | 'desktop' = 'desktop'` (reflected) — current allocation-derived presentation.
@@ -30953,7 +30961,8 @@ and event listeners survive every breakpoint crossing.
   skip link or URL fragment can transfer focus into the main content.
 - `disableNavigationToggle: boolean = false` (attribute `disable-navigation-toggle`, reflected) —
   hides the built-in mobile toggle. One or more custom controls assigned to `navigation-toggle`, or
-  a slotted control carrying `data-toggle-nav`, can still own the action.
+  a slotted control carrying `data-toggle-nav`, can still own the action. While no toggle is shown,
+  its container takes no part in the header layout, so slotted header content spans the header.
 - `strings`/`locale` and host `aria-label` follow the shared localization contract. `aria-label`
   overrides the localized name of the internal navigation landmark.
 
@@ -37471,6 +37480,10 @@ Promise<string>`, `LyraIconLibraryMutator = (svg: SVGElement) => void`, and
 
 **Known gotchas:**
 
+- Under a Content-Security-Policy, a registered remote icon library and `src` are fetched, so their
+  origin belongs in `connect-src`, not only `img-src`. The Font Awesome and Bootstrap Icons presets
+  point at CDN origins (jsDelivr, Font Awesome kits); a sprite-sheet library is loaded by the browser
+  through `<use>`, so check its origin against your policy too.
 - Registration order doesn't matter. `registerIconLibrary()` re-resolves every currently rendered
   `<lr-icon>` using that name, so icons can be on the page first; re-registering the same name with
   a different resolver re-resolves them again, and `unregisterIconLibrary()` reverts them to the
@@ -42495,6 +42508,9 @@ an extension-only `accept` list.
 
 **Known gotchas:**
 
+- Image thumbnails are shown through `URL.createObjectURL`, which needs `blob:` in the page's
+  Content-Security-Policy `img-src`. Without it the thumbnails fail to load; the rows, names, sizes
+  and the form value still work.
 - Paste-from-clipboard **is** supported and on by default: a `paste` event on the dropzone reads
   `e.clipboardData.files` and routes it through the same accept/reject classification as a drop.
   Set `without-paste` (or `.withoutPaste = true`) to opt out.
@@ -42527,6 +42543,8 @@ Further custom properties:
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-height`: Field height the `label-placement="start"` label aligns its first line with.
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
 
 ---
 
@@ -44797,6 +44815,8 @@ file and validated again before reaching `<img>`; `#xywh=x,y,width,height` sprit
 supported. A generation token is checked after every await, and changing `thumbnails` or
 disconnecting prevents an older response from painting over newer state. Invalid, oversized,
 failed, or empty thumbnail files fail closed to no preview; no caught remote error text is shown.
+Under a Content-Security-Policy the thumbnail VTT is fetched, so its origin belongs in `connect-src`;
+the cue images it names load as `<img>` and need `img-src`.
 
 ```html
 <lr-video controls="full" poster="/posters/demo.jpg" title="Product demo">
@@ -51120,7 +51140,9 @@ numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the
 effective locale the page numbers are shown in. Alt/Ctrl/Meta-modified digits are left to browser or
 application shortcuts and never enter the buffer. A typed prefix that cannot be a page (for example
 `12` in a five-page document) restarts the buffer at the latest digit instead of ignoring further
-digits. A whitespace-only `label` falls back to the localized default name.
+digits. A whitespace-only `label` falls back to the localized default name. While the page count
+is 0 (nothing loaded yet) the rail exposes no navigation landmark or name; both appear with the
+first page.
 
 **CSS parts:** `base` (the rail), `pages` (the embedded `<lr-virtual-list>`), `page` (one page
 button), `page-current` (the button for the current `page`), `thumbnail` (the thumbnail canvas/DOM
@@ -51920,6 +51942,24 @@ const payload = {
 
 html`<lr-document-viewer open .payload=${payload}></lr-document-viewer>`;
 ```
+
+## Content Security Policy
+
+Merge these directives into the application's policy; list only the viewers you use.
+
+- Remote `src` (every viewer that takes one) is loaded with `fetch()`, so its origin belongs in
+  `connect-src`. A `blob:` or `data:` source needs no network origin.
+- `lr-notebook-viewer` renders `image/png` and `image/jpeg` outputs as `data:` images, and
+  `lr-docx-viewer` shows the images mammoth inlines as `data:` URIs: both need `img-src data:`.
+- `lr-pdf-viewer` runs PDF.js in a worker, so the `worker-src` URL's origin (or `blob:` for a
+  bundler-emitted `blob:` worker) needs `worker-src` (falls back to `child-src`, then `script-src`).
+  PDF.js also probes eval support with `new Function`, which this component leaves at the PDF.js
+  default: without `'unsafe-eval'` the probe reports a violation and PDF.js falls back to its
+  non-eval path, so the document still renders.
+- `lr-ebook-viewer` renders each chapter in an epub.js iframe that inherits the page policy and
+  adds its own (`default-src 'none'`, so a book can reach no network). The page must therefore
+  allow what the book's archived resources become: `img-src blob: data:`, `media-src blob: data:`,
+  `font-src blob: data:` and `style-src 'unsafe-inline' blob:`.
 
 ## Exported TypeScript contracts
 
@@ -55163,6 +55203,9 @@ one deliberate exception to every other color being a `--lr-*` token.
 
 **Known gotchas:**
 
+- The default JavaScript highlighting engine needs no extra Content-Security-Policy source. The opt-in
+  `createShikiOnigurumaEngine()` fetches `onig.wasm` from the package's own location (add that
+  origin to `connect-src`) and compiles it, which needs `'wasm-unsafe-eval'` in `script-src`.
 - The copy button is on by default; hide it with the `without-copy-button` presence attribute
   (`?without-copy-button=${hidden}` works in a Lit template).
 - if `code` or `language` changes while highlighting is loading, only the result matching the

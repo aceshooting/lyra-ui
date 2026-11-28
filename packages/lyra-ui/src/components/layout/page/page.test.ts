@@ -2635,3 +2635,54 @@ describe('navigation landmark presence', () => {
     expect(navigationName(page)).to.equal('Navigation');
   });
 });
+
+describe('mobile and desktop layout geometry', () => {
+  const layoutFixture = async (attributes: string): Promise<{ page: LyraPage; heading: HTMLElement }> => {
+    const host = (await fixture(html`<div style="inline-size:760px"></div>`)) as HTMLElement;
+    host.innerHTML = `<lr-page ${attributes}><strong slot="header">Lyra</strong><p>Short main</p></lr-page>`;
+    const page = host.firstElementChild as LyraPage;
+    const heading = page.querySelector<HTMLElement>('[slot="header"]')!;
+    heading.style.display = 'block';
+    heading.style.flex = '1 1 auto';
+    await page.updateComplete;
+    return { page, heading };
+  };
+
+  for (const [label, breakpoint, view] of [
+    ['desktop', '0', 'desktop'],
+    ['mobile', '1000px', 'mobile'],
+  ] as const) {
+    it(`stretches a short main to the bottom of the page in the ${label} view`, async () => {
+      const { page } = await layoutFixture(`mobile-breakpoint="${breakpoint}"`);
+      await waitUntil(() => page.view === view, `the page did not settle in the ${view} view`);
+      await nextFrame();
+      const pageRect = byPart(page, 'page').getBoundingClientRect();
+      const mainRect = byPart(page, 'main').getBoundingClientRect();
+      expect(mainRect.height).to.be.greaterThan(0);
+      expect(mainRect.bottom, `${label} main ends short of the page`).to.be.closeTo(pageRect.bottom, 1);
+    });
+
+    it(`spans slotted header content across the header with the toggle disabled in the ${label} view`, async () => {
+      const { page, heading } = await layoutFixture(
+        `mobile-breakpoint="${breakpoint}" disable-navigation-toggle`
+      );
+      await waitUntil(() => page.view === view, `the page did not settle in the ${view} view`);
+      await nextFrame();
+      const headerRect = byPart(page, 'header').getBoundingClientRect();
+      const headingRect = heading.getBoundingClientRect();
+      expect(headingRect.left).to.be.closeTo(headerRect.left, 1);
+      expect(headingRect.right, `${label} header content ends short of the header`).to.be.closeTo(headerRect.right, 1);
+    });
+  }
+
+  it('still shows the default toggle beside header content in the mobile view when not disabled', async () => {
+    const { page, heading } = await layoutFixture('mobile-breakpoint="1000px"');
+    await waitUntil(() => page.view === 'mobile', 'the page did not settle in the mobile view');
+    await nextFrame();
+    const toggleRect = byPart(page, 'navigation-toggle').getBoundingClientRect();
+    const headerRect = byPart(page, 'header').getBoundingClientRect();
+    expect(toggleRect.width).to.be.greaterThan(0);
+    expect(toggleRect.right).to.be.closeTo(headerRect.right, 1);
+    expect(heading.getBoundingClientRect().right).to.be.lessThan(toggleRect.left);
+  });
+});

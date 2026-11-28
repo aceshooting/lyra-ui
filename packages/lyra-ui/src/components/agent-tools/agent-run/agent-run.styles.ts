@@ -157,6 +157,9 @@ export const styles = css`
     flex: 0 0 auto;
     margin-inline-start: auto;
   }
+  [part="actions"][hidden] {
+    display: none;
+  }
   [part="cancel-button"],
   [part="retry-button"] {
     font-size: var(--lr-font-size-sm);

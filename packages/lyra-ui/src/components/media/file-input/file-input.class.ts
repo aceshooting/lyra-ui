@@ -281,6 +281,11 @@ export interface LyraFileInputEventMap {
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * required marker.
  * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop --lr-form-control-height - Field height the `label-placement="start"` label aligns its first line with.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
+ *   `label-placement="start"`; `auto` sizes the column to the label text.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
+ *   below which `label-placement="start"` returns the label above the field.
  * @status stable
  * @since 4.0.0
  */

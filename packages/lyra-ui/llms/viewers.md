@@ -2292,7 +2292,9 @@ numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the
 effective locale the page numbers are shown in. Alt/Ctrl/Meta-modified digits are left to browser or
 application shortcuts and never enter the buffer. A typed prefix that cannot be a page (for example
 `12` in a five-page document) restarts the buffer at the latest digit instead of ignoring further
-digits. A whitespace-only `label` falls back to the localized default name.
+digits. A whitespace-only `label` falls back to the localized default name. While the page count
+is 0 (nothing loaded yet) the rail exposes no navigation landmark or name; both appear with the
+first page.
 
 **CSS parts:** `base` (the rail), `pages` (the embedded `<lr-virtual-list>`), `page` (one page
 button), `page-current` (the button for the current `page`), `thumbnail` (the thumbnail canvas/DOM
@@ -3092,6 +3094,24 @@ const payload = {
 
 html`<lr-document-viewer open .payload=${payload}></lr-document-viewer>`;
 ```
+
+## Content Security Policy
+
+Merge these directives into the application's policy; list only the viewers you use.
+
+- Remote `src` (every viewer that takes one) is loaded with `fetch()`, so its origin belongs in
+  `connect-src`. A `blob:` or `data:` source needs no network origin.
+- `lr-notebook-viewer` renders `image/png` and `image/jpeg` outputs as `data:` images, and
+  `lr-docx-viewer` shows the images mammoth inlines as `data:` URIs: both need `img-src data:`.
+- `lr-pdf-viewer` runs PDF.js in a worker, so the `worker-src` URL's origin (or `blob:` for a
+  bundler-emitted `blob:` worker) needs `worker-src` (falls back to `child-src`, then `script-src`).
+  PDF.js also probes eval support with `new Function`, which this component leaves at the PDF.js
+  default: without `'unsafe-eval'` the probe reports a violation and PDF.js falls back to its
+  non-eval path, so the document still renders.
+- `lr-ebook-viewer` renders each chapter in an epub.js iframe that inherits the page policy and
+  adds its own (`default-src 'none'`, so a book can reach no network). The page must therefore
+  allow what the book's archived resources become: `img-src blob: data:`, `media-src blob: data:`,
+  `font-src blob: data:` and `style-src 'unsafe-inline' blob:`.
 
 ## Exported TypeScript contracts
 

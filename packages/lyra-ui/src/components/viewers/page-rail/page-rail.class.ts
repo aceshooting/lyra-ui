@@ -720,9 +720,11 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     return html`
       <div
         part="base"
-        role=${viewerSemanticRole(this, 'navigation') ?? nothing}
+        role=${viewerSemanticRole(this, count > 0 ? 'navigation' : null) ?? nothing}
         @keydown=${this.onKeyDown}
-        aria-label=${viewerSemanticLabel(this, normalizeLabel(this.label) ?? this.localize('pageRailLabel')) ?? nothing}
+        aria-label=${count > 0
+          ? viewerSemanticLabel(this, normalizeLabel(this.label) ?? this.localize('pageRailLabel')) ?? nothing
+          : nothing}
       >
         <lr-virtual-list
           part="pages"

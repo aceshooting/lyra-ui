@@ -358,6 +358,11 @@ be ready before the host receives `restored`.
   The worker module calls `serveLyra3dTask(createLayoutKernel)`. Vite, webpack 5 and Rollup with
   a worker plugin handle this pattern without extra configuration.
 
+  Under a Content-Security-Policy the module workers (graph layout and model preparation) need
+  `worker-src` to allow the origin that serves the package's worker files (`'self'` for a bundled
+  application; `worker-src` falls back to `child-src`, then `script-src`). A blocked or failing worker
+  is not an error: the same work runs on the main thread, only slower.
+
 ## TypeScript
 
 The renderer-facing declarations in `./core` reference three.js types. Install `@types/three`

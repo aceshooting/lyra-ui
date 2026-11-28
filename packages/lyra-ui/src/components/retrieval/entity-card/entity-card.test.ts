@@ -541,3 +541,25 @@ it('takes its title level from heading-level ahead of a host aria-level and hono
   await el.updateComplete;
   expect(title().getAttribute('aria-level')).to.equal('2');
 });
+
+describe('lr-entity-card actions region', () => {
+  it('drops the empty actions wrapper with without-focus-button and nothing slotted', async () => {
+    const el = (await fixture(
+      html`<lr-entity-card without-focus-button .entity=${entity}></lr-entity-card>`
+    )) as LyraEntityCard;
+    const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    expect(getComputedStyle(actions).display).to.equal('none');
+  });
+
+  it('keeps the actions wrapper for slotted actions or the default focus button', async () => {
+    const slotted = (await fixture(
+      html`<lr-entity-card without-focus-button .entity=${entity}><button slot="actions">Pin</button></lr-entity-card>`
+    )) as LyraEntityCard;
+    const slottedActions = slotted.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    expect(getComputedStyle(slottedActions).display).to.equal('flex');
+    expect(slottedActions.getBoundingClientRect().width > 0).to.equal(true);
+
+    const plain = (await fixture(html`<lr-entity-card .entity=${entity}></lr-entity-card>`)) as LyraEntityCard;
+    expect(getComputedStyle(plain.shadowRoot!.querySelector('[part="actions"]')!).display).to.equal('flex');
+  });
+});

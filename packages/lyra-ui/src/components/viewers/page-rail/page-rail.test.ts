@@ -15,6 +15,7 @@ import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
 import type { PptxRendererModule, PptxViewerApi } from '../pptx-viewer/pptx-loader.js';
+import { viewerHostRole } from '../viewer-semantic-owner.js';
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void;
@@ -1086,7 +1087,7 @@ describe('lr-page-rail', () => {
   });
 
   it('falls back to the built-in English label and honors a strings override', async () => {
-    const el = await fixture<LyraPageRail>(html`<lr-page-rail></lr-page-rail>`);
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="3"></lr-page-rail>`);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Page thumbnails');
     el.strings = { pageRailLabel: 'Vignettes de page' };
@@ -1096,14 +1097,14 @@ describe('lr-page-rail', () => {
 
   it('does not duplicate a non-empty host name and preserves explicit-empty ownership', async () => {
     const labeled = await fixture<LyraPageRail>(
-      html`<lr-page-rail label="Fallback" aria-label="Document pages"></lr-page-rail>`,
+      html`<lr-page-rail page-count="3" label="Fallback" aria-label="Document pages"></lr-page-rail>`,
     );
     const labeledBase = labeled.shadowRoot!.querySelector('[part="base"]')!;
     expect(labeledBase.getAttribute('role')).to.be.null;
     expect(labeledBase.getAttribute('aria-label')).to.be.null;
 
     const decorative = await fixture<LyraPageRail>(
-      html`<lr-page-rail label="Fallback" aria-label=""></lr-page-rail>`,
+      html`<lr-page-rail page-count="3" label="Fallback" aria-label=""></lr-page-rail>`,
     );
     const decorativeBase = decorative.shadowRoot!.querySelector('[part="base"]')!;
     expect(decorativeBase.getAttribute('role')).to.equal('navigation');
@@ -1775,5 +1776,30 @@ describe('thumbnail window ownership', () => {
     } finally {
       window.ResizeObserver = original;
     }
+  });
+});
+
+describe('lr-page-rail empty landmark', () => {
+  it('exposes no navigation landmark or name while there are no pages, then gains both', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail></lr-page-rail>`);
+    const base = el.shadowRoot!.querySelector('[part="base"]')!;
+    expect(base.hasAttribute('role')).to.equal(false);
+    expect(base.hasAttribute('aria-label')).to.equal(false);
+    el.pageCount = 3;
+    await el.updateComplete;
+    expect(base.getAttribute('role')).to.equal('navigation');
+    expect(base.getAttribute('aria-label')).to.equal('Page thumbnails');
+    el.pageCount = 0;
+    await el.updateComplete;
+    expect(base.hasAttribute('role')).to.equal(false);
+    expect(base.hasAttribute('aria-label')).to.equal(false);
+  });
+
+  it('gives a host-named empty rail no host role until pages arrive', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail aria-label="Document pages"></lr-page-rail>`);
+    expect(viewerHostRole(el)).to.equal(null);
+    el.pageCount = 2;
+    await el.updateComplete;
+    expect(viewerHostRole(el)).to.equal('navigation');
   });
 });

@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { firstByRetrievalIdentity, isNonBlankIdentity } from '../retrieval-identity.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
@@ -150,6 +151,8 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
   @property({ type: Boolean, attribute: 'without-focus-button' })
   withoutFocusButton = false;
 
+  private readonly slotPresence = new SlotPresenceController(this);
+
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding
    * and row gap for dense contexts (a dossier rendered in a sidebar or a result list) -- same
@@ -207,7 +210,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
           <span part="title" role=${titleLevel ? 'heading' : nothing} aria-level=${titleLevel ?? nothing}
             >${titleText}</span
           >
-          <div part="actions">
+          <div part="actions" ?hidden=${this.withoutFocusButton && !this.slotPresence.has('actions')}>
             <slot name="actions"></slot>
             ${!this.withoutFocusButton
               ? html`<lr-button

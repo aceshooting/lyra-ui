@@ -642,12 +642,14 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     const hasSlottedDetails = this.hasSlotted('details');
     const hasDetails = hasSlottedDetails || (!this.withoutDetails && this.hasBuiltInDetails);
     const hasSlottedComposer = this.hasSlotted('composer');
+    const inputLimits = this.inputLimitMessages();
+    const hasHeaderActions = this.hasSlotted('header-actions');
     return html`
       <div ${ref(this.labelRegion)} part="base" role="region" aria-label=${label}>
-        <div part="header">
+        <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions}>
           ${heading ? this.renderHeading(heading) : nothing}
-          ${this.inputLimitMessages().map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}
-          <span part="header-actions" ?hidden=${!this.hasSlotted('header-actions')}
+          ${inputLimits.map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}
+          <span part="header-actions" ?hidden=${!hasHeaderActions}
             ><slot name="header-actions" @slotchange=${this.onNamedSlotChange}></slot
           ></span>
         </div>

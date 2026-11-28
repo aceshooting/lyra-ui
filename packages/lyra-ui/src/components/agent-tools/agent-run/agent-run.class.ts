@@ -320,6 +320,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   @state() private retryAttempt = 0;
   @state() private hasHeaderSlot = false;
   @state() private hasSummarySlot = false;
+  @state() private hasActionsSlot = false;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
@@ -335,6 +336,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     this.seedFirstRenderState(() => {
       this.hasHeaderSlot = hasSlotContent(this, 'header');
       this.hasSummarySlot = hasSlotContent(this, 'summary');
+      this.hasActionsSlot = hasSlotContent(this, 'actions');
     });
     if (changed.has('run')) {
       if (this.run?.id !== this.previousRunId) this.retryAttempt = 0;
@@ -351,6 +353,10 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   private onSummarySlotChange = (): void => {
     this.hasSummarySlot = hasSlotContent(this, 'summary');
+  };
+
+  private onActionsSlotChange = (): void => {
+    this.hasActionsSlot = hasSlotContent(this, 'actions');
   };
 
   protected override updated(changed: PropertyValues): void {
@@ -537,8 +543,8 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                           `
                         : nothing}
                     </div>
-                <div part="actions">
-                  <slot name="actions"></slot>
+                <div part="actions" ?hidden=${!this.hasActionsSlot && !this.canCancel && !this.canRetry}>
+                  <slot name="actions" @slotchange=${this.onActionsSlotChange}></slot>
                   ${this.canCancel
                     ? html`<button part="cancel-button" data-agent-action="neutral" type="button" @click=${(event: Event) => this.onRunAction(event, run, runId, false)}>
                         ${this.localize('cancel')}

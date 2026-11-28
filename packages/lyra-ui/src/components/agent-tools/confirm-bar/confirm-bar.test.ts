@@ -1826,3 +1826,42 @@ it('retires an in-flight waitUntil decision when the proposal is rebound before 
   expect(el.decision, 'the stale save cannot decide the new proposal').to.equal(null);
   expect(settled).to.equal(0);
 });
+
+describe('lr-confirm-bar decided footer', () => {
+  it('drops the empty decided footer at the default size so it costs no column gap', async () => {
+    const el = (await fixture(html`<lr-confirm-bar tool-name="run_shell"></lr-confirm-bar>`)) as LyraConfirmBar;
+    el.decision = 'approved';
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const base = root.querySelector<HTMLElement>('[part="base"]')!;
+    const footer = root.querySelector<HTMLElement>('[part="footer"]')!;
+    const heading = root.querySelector<HTMLElement>('[part="heading"]')!;
+    const status = root.querySelector<HTMLElement>('[part="status"]')!;
+    expect(getComputedStyle(footer).display).to.equal('none');
+    const gap = parseFloat(getComputedStyle(base).rowGap);
+    const between = status.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+    expect(Math.abs(between - gap) < 1).to.equal(true);
+  });
+
+  it('keeps the decided footer laid out while it carries slotted content', async () => {
+    const el = (await fixture(html`<lr-confirm-bar tool-name="run_shell"
+      ><label slot="footer"><input type="checkbox" /> Remember</label></lr-confirm-bar
+    >`)) as LyraConfirmBar;
+    el.decision = 'denied';
+    await el.updateComplete;
+    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!;
+    expect(getComputedStyle(footer).display).to.equal('flex');
+    expect(footer.getBoundingClientRect().height > 0).to.equal(true);
+  });
+
+  it('keeps the undecided footer laid out with no slotted content', async () => {
+    const el = (await fixture(html`<lr-confirm-bar tool-name="run_shell"></lr-confirm-bar>`)) as LyraConfirmBar;
+    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!;
+    expect(getComputedStyle(footer).display).to.equal('flex');
+    el.decision = 'approved';
+    await el.updateComplete;
+    el.decision = null;
+    await el.updateComplete;
+    expect(getComputedStyle(footer).display).to.equal('flex');
+  });
+});

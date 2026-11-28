@@ -2639,6 +2639,9 @@ one deliberate exception to every other color being a `--lr-*` token.
 
 **Known gotchas:**
 
+- The default JavaScript highlighting engine needs no extra Content-Security-Policy source. The opt-in
+  `createShikiOnigurumaEngine()` fetches `onig.wasm` from the package's own location (add that
+  origin to `connect-src`) and compiles it, which needs `'wasm-unsafe-eval'` in `script-src`.
 - The copy button is on by default; hide it with the `without-copy-button` presence attribute
   (`?without-copy-button=${hidden}` works in a Lit template).
 - if `code` or `language` changes while highlighting is loading, only the result matching the
