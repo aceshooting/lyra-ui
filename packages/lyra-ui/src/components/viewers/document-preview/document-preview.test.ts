@@ -1836,7 +1836,7 @@ describe("region highlights (image format)", () => {
       success: "--lr-color-success",
       warning: "--lr-color-warning",
       danger: "--lr-color-danger",
-      neutral: "--lr-color-neutral",
+      neutral: "--lr-color-text-quiet",
     };
     for (const tone of tones) {
       const region = el.shadowRoot!.querySelector(

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -107,7 +107,8 @@ and press get outline affordances, and disabled toggles read as `GrayText` at fu
 
 **Themeable custom properties** (not declared on the host, so ancestor values win):
 `--lr-toggle-radius` (default `var(--lr-form-control-radius)`), `--lr-toggle-padding-inline`
-(default `var(--lr-space-s)`), `--lr-toggle-gap` (default `var(--lr-form-control-gap)`),
+(default `var(--lr-space-s)`), `--lr-toggle-min-inline-size` (unset; a minimum inline size that only
+raises the built-in floor, the larger of the control height and `1.5rem`), `--lr-toggle-gap` (default `var(--lr-form-control-gap)`),
 `--lr-toggle-color` (default `var(--lr-color-text)`), `--lr-toggle-bg` (default
 `transparent`), `--lr-toggle-border-color` (built-in default transparent for `plain`,
 `var(--lr-color-border)` for `outlined`), `--lr-toggle-hover-bg` (default

@@ -104,8 +104,13 @@ text), `error` (visible failure or context-lost text), `footer`, and `download`.
 is decorative (`aria-hidden`, not focusable). Visible state text is ordinary shadow content;
 transitions are spoken through the shared document-level polite and assertive sinks.
 
+`fill: boolean = false` (reflected) fills a parent with a definite block size, such as a dialog body
+or a sized flex column: the host takes `block-size: 100%`, the other rows keep their own height, and
+the camera `[part="viewport"]` takes the rest, replacing `--lr-model-viewer-height` while set; give
+an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`.
+
 **Themeable custom properties:** `--lr-model-viewer-height` (default `var(--lr-size-20rem)`) — block
-size of `[part="viewport"]`. Surfaces, text, accent and focus colors are resolved live from the
+size of `[part="viewport"]`, ignored while `fill` is set. Surfaces, text, accent and focus colors are resolved live from the
 design tokens, including ancestor and shadow-host changes, `prefers-color-scheme`,
 `prefers-reduced-motion` and `forced-colors`.
 

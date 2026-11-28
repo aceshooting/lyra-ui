@@ -106,7 +106,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
 - `defaultCountry: string = ''` (attribute `default-country`) — selected when `country` has not been
   set explicitly.
 - `flags: boolean = false` (reflected) — show the selected country's flag in the country trigger as
-  `<lr-flag variant="compact" aria-label="">` (decorative; the native select already announces the
+  `<lr-flag fidelity="compact" aria-label="">` (decorative; the native select already announces the
   country name). The `<lr-flag>` element definition is registered lazily the first time any
   `lr-phone-input` enables this, so nothing flag-related is bundled while it stays off. Flag
   _artwork_ still follows the standalone `<lr-flag>` contract: install the optional

@@ -158,6 +158,9 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * @csspart end - Wrapper of the `end` slot.
  * @cssprop [--lr-toggle-radius=var(--lr-form-control-radius)] - Corner radius of the button.
  * @cssprop [--lr-toggle-padding-inline=var(--lr-space-s)] - Inline padding of the button.
+ * @cssprop [--lr-toggle-min-inline-size] - Minimum inline size of the button (for example `6rem`
+ *   so a row of toggles shares one width). It only raises the built-in floor, the larger of the
+ *   control height and `1.5rem`, which unset it keeps.
  * @cssprop [--lr-toggle-gap=var(--lr-form-control-gap)] - Gap between the adornments and the label.
  * @cssprop [--lr-toggle-color=var(--lr-color-text)] - Text and icon colour while unpressed.
  * @cssprop [--lr-toggle-bg=transparent] - Fill while unpressed.
@@ -462,14 +465,19 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   };
 
   override render(): TemplateResult {
-    const grouped = this.groupLink !== null;
+    // A group can link and project before this toggle's hydrating first render, which must
+    // reproduce the standalone server markup (the server renders no group); the projection paints
+    // on the corrective render right after hydration.
+    const hydrating = this.renderSlotPresence(false);
+    const grouped = !hydrating && this.groupLink !== null;
+    const projection = hydrating ? STANDALONE : this.projection;
     return html`<button
       part="base button"
       type="button"
-      data-appearance=${this.projection.appearance ?? this.appearance}
-      data-run=${this.projection.run}
-      tabindex=${grouped ? (this.projection.tabbable ? '0' : '-1') : nothing}
-      ?disabled=${this.effectiveDisabled}
+      data-appearance=${projection.appearance ?? this.appearance}
+      data-run=${projection.run}
+      tabindex=${grouped ? (projection.tabbable ? '0' : '-1') : nothing}
+      ?disabled=${this.disabled || projection.disabled}
       aria-pressed=${this.pressed ? 'true' : 'false'}
       aria-label=${hostAriaLabel(this) ?? nothing}
       @click=${this.onClick}

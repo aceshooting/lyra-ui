@@ -34,6 +34,8 @@ export const mapOverlayCloseButton = css`
   background: transparent;
   color: var(--lr-color-text-quiet);
   font: inherit;
+  /* An inherited tall line-height would grow the glyph's line box past the hit-area square. */
+  line-height: 1;
   cursor: pointer;
 `;
 

@@ -190,11 +190,12 @@ export class LyraAccordionItem extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
+    // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
+    this.seedFirstRenderState(() => {
       this.hasLabel = Array.from(this.children).some(
         (child) => child.getAttribute('slot') === 'label'
       );
-    }
+    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {

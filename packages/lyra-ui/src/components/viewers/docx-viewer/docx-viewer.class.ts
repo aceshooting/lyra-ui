@@ -259,6 +259,14 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** A CSS `max-height` that caps the scrollable document body; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
+  /**
+   * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
+   * the host takes `block-size: 100%`, the other rows keep their own height, and `[part="body"]` takes
+   * the rest and becomes the single scroller, replacing the `max-height` cap while set. Without it
+   * the viewer sits at its content height. Needs a definite parent height: like any percentage,
+   * `block-size: 100%` resolves to `auto` against an auto-height parent. Defaults to `false`.
+   */
+  @property({ type: Boolean, reflect: true }) fill = false;
 
   /** Anchor kinds this viewer resolves via `scrollToAnchor()`. Readonly. */
   override readonly anchorKinds = ['fragment', 'text-quote'] as const;

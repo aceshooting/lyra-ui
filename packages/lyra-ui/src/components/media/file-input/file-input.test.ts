@@ -4609,3 +4609,65 @@ it("turning multiple off with several files held keeps the first and emits the v
   expect(event.detail.value.map((file) => file.name)).to.deep.equal(["a.csv"]);
   expect(el.files.length).to.equal(1);
 });
+
+describe("lr-file-input without-announcements", () => {
+  const zone = (el: LyraFileInput) => el.shadowRoot!.querySelector('[part~="file-input"]') as HTMLElement;
+  /** Drops onto a separate, unflagged input and waits for both of its announcements, so anything
+   *  the flagged input queued earlier has had the same chance to land. */
+  async function flush(marker: string): Promise<void> {
+    const control = await fixture<LyraFileInput>(html`<lr-file-input accept=".png" multiple accepted-message=${`${marker} accepted`}></lr-file-input>`);
+    dropWith(zone(control), [makeFile(`${marker}.png`, "image/png"), makeFile(`${marker}-skip.txt`, "text/plain")]);
+    await waitUntil(() => sinkTexts("polite").some((text) => text.includes(`${marker} accepted`)), "the control polite announcement lands");
+    await waitUntil(() => sinkTexts("assertive").some((text) => text.includes(`${marker}-skip.txt`)), "the control assertive announcement lands");
+  }
+
+  it("suppresses both outcome announcements and keeps the detail, value and visible status", async () => {
+    const el = await fixture<LyraFileInput>(html`<lr-file-input without-announcements accept=".png" multiple accepted-message="hushed {count} accepted"></lr-file-input>`);
+    expect(el.withoutAnnouncements).to.equal(true);
+    const result = oneEvent(el, "lr-files");
+    dropWith(zone(el), [makeFile("hushed-ok.png", "image/png"), makeFile("hushed-bad.txt", "text/plain")]);
+    const detail = (await result).detail as { files: File[]; rejected: { file: File }[] };
+    expect([detail.files.map((f) => f.name), detail.rejected.map((r) => r.file.name)]).to.deep.equal([["hushed-ok.png"], ["hushed-bad.txt"]]);
+    expect(el.files.map((f) => f.name)).to.deep.equal(["hushed-ok.png"]);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="rejection"]').length).to.equal(1);
+    await flush("hushed-ctl");
+    expect(sinkTexts("polite").filter((text) => text.includes("hushed ")).length, "no polite outcome").to.equal(0);
+    expect(sinkTexts("assertive").filter((text) => text.includes("hushed-bad")).length, "no assertive outcome").to.equal(0);
+  });
+
+  it("keeps the drag instruction, and unset or cleared it announces the outcome", async () => {
+    const el = await fixture<LyraFileInput>(html`<lr-file-input without-announcements accept=".png" .strings=${{ dropzoneReleaseToAdd: "Hushed: release to add." }}></lr-file-input>`);
+    dragEnterWith(zone(el), [makeFile("drag.png", "image/png")]);
+    await el.updateComplete;
+    await waitUntil(() => sinkTexts("polite").includes("Hushed: release to add."), "the drag instruction is announced");
+    dragLeave(zone(el));
+    const plain = await fixture<LyraFileInput>(html`<lr-file-input accept=".png"></lr-file-input>`);
+    expect([plain.withoutAnnouncements, plain.hasAttribute("without-announcements")]).to.deep.equal([false, false]);
+    el.withoutAnnouncements = false;
+    await el.updateComplete;
+    dropWith(zone(el), [makeFile("loud-again.txt", "text/plain")]);
+    await waitUntil(() => sinkTexts("assertive").some((text) => text.includes("loud-again.txt")), "clearing the flag restores announcements");
+  });
+});
+
+it("places the label in an inline-start column with label-placement=\"start\" and keeps it above by default", async () => {
+  const geometry = async (placement: string | null, width: number) => {
+    const wrapper = await fixture<HTMLElement>(placement
+      ? html`<div style="inline-size: ${width}px"><lr-file-input label="Attachments" hint="PDF only" label-placement=${placement}></lr-file-input></div>`
+      : html`<div style="inline-size: ${width}px"><lr-file-input label="Attachments" hint="PDF only"></lr-file-input></div>`);
+    const el = wrapper.querySelector("lr-file-input") as LyraFileInput;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const label = root.querySelector('[part~="form-control-label"]')!.getBoundingClientRect();
+    const field = root.querySelector('[part="dropzone"]')!.getBoundingClientRect();
+    const hint = root.querySelector('[part="hint"]')!.getBoundingClientRect();
+    return { el, beside: label.right <= field.left + 1 && label.top < field.bottom, hintUnderField: Math.abs(hint.left + parseFloat(getComputedStyle(root.querySelector('[part="hint"]')!).paddingInlineStart) - field.left) < 2 };
+  };
+  const start = await geometry("start", 640);
+  expect(start.el.labelPlacement).to.equal("start");
+  expect([start.beside, start.hintUnderField]).to.deep.equal([true, true]);
+  expect((await geometry("start", 200)).beside, "collapses above the field when narrow").to.equal(false);
+  const unset = await geometry(null, 640);
+  expect([unset.el.labelPlacement, unset.beside]).to.deep.equal(["top", false]);
+});

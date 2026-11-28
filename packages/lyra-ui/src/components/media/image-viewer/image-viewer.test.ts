@@ -325,6 +325,24 @@ describe("zoom, rotation, and fit", () => {
     expect(el.zoom).to.equal(1);
   });
 
+  it("steps from a zoom, step and maximum assigned in the same task", async () => {
+    const el = (await fixture(
+      html`<lr-image-viewer src=${PNG_SRC}></lr-image-viewer>`
+    )) as LyraImageViewer;
+    el.zoom = 2;
+    el.zoomIn();
+    expect(el.zoom).to.equal(2.25);
+    el.zoomStep = 0.5;
+    el.maxZoom = 2.5;
+    el.zoomIn();
+    el.zoomIn();
+    expect(el.zoom).to.equal(2.5);
+    el.zoom = 1.5;
+    el.zoomOut();
+    await el.updateComplete;
+    expect(el.zoom).to.equal(1);
+  });
+
   it("emits lr-zoom-change when zoom changes via the embedded frame", async () => {
     const el = (await fixture(
       html`<lr-image-viewer src=${PNG_SRC}></lr-image-viewer>`

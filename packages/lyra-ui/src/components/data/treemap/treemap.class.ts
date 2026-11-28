@@ -13,7 +13,7 @@ import { styles } from './treemap.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_chartTableValue, LYRA_DEFAULT_chartValuesTooSmall, LYRA_DEFAULT_treemapTileLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_chart, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_chart, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraTreemapNode } from './treemap-layout.js';
@@ -52,6 +52,7 @@ interface TreemapView {
   readonly children: ReadonlyMap<string | null, readonly number[]>;
   readonly truncated: boolean;
   readonly tooSmall: boolean;
+  readonly invalid: boolean;
 }
 
 /**
@@ -79,10 +80,11 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * A branch's value is the sum of its children and its header remains interactive above them.
  * Each top-level tile and its descendants share a legend color.
  *
- * Nodes with invalid values or repeated IDs are omitted. At most 1,000 tiles and table rows
- * render, chosen level by level and largest first so every top-level category remains, with a
- * notice when the chart reaches an input or rendering limit. Values too small to draw remain in
- * the data table, with a separate notice.
+ * Nodes with invalid values or repeated IDs are omitted with a localized `valueInvalid` notice
+ * (an error status when no node remains); a zero-valued leaf is omitted silently. At most 1,000
+ * tiles and table rows render, chosen level by level and largest first so every top-level
+ * category remains, with a notice when the chart reaches an input or rendering limit. Values
+ * too small to draw remain in the data table, with a separate notice.
  *
  * The plot fills the host's inline size, and its coordinate system follows the rendered size, so
  * tile labels keep their token font size at any width.
@@ -127,6 +129,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
     treemapTileLabel: LYRA_DEFAULT_treemapTileLabel,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -166,8 +169,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     if (memo?.nodes === this.nodes && memo.width === width && memo.height === height) return memo;
     let truncated = Boolean(publicCollectionTruncation(this, 'nodes'));
     let tooSmall = false;
+    let invalid = false;
     const rects = layoutTreemap(this.nodes, width, height, reason => {
       if (reason === 'input') truncated = true;
+      else if (reason === 'invalid') invalid = true;
       else tooSmall = true;
     });
     const kept = capFairly(rects, MAX_RENDERED_TILES);
@@ -204,7 +209,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
       children.set(rect.parentId, siblings);
       tiles.push({ ...rect, top, tileHeight, contentHeight: tileBlock - tileHeight, color, row });
     }
-    this.memo = { nodes: this.nodes, width, height, tiles, rows, byId, children, truncated, tooSmall };
+    this.memo = { nodes: this.nodes, width, height, tiles, rows, byId, children, truncated, tooSmall, invalid };
     return this.memo;
   }
 
@@ -266,10 +271,14 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
       description: normalizeLabel(this.description) ?? '',
       status: this.loading
         ? { part: 'loading', text: this.localize('loading') }
+        : tiles.length === 0 && view?.invalid
+        ? { part: 'error', text: this.localize('valueInvalid') }
         : tiles.length === 0
         ? { part: 'empty', text: this.localize('noData') }
         : undefined,
       notice: view?.truncated ? this.localize('chartInputLimit')
+        // An all-invalid input already reads as the error status; a partial one keeps its tiles.
+        : view?.invalid ? (tiles.length ? this.localize('valueInvalid') : undefined)
         : view?.tooSmall ? this.localize('chartValuesTooSmall') : undefined,
       viewBox: `0 0 ${view?.width ?? FALLBACK_WIDTH} ${view?.height ?? FALLBACK_HEIGHT}`,
       marks: tiles.map(tile => ({

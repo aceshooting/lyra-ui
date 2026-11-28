@@ -101,7 +101,7 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   unchanged and no DOM node moves; it leaves the top layer once it settles closed. Unset, promotion happens only
   when a trapping ancestor forces it.
 - `withoutFlags: boolean = false` (attribute `without-flags`) — omits each row's leading
-  `<lr-flag language={tag} variant="compact">` (or `<lr-flag country={country} variant="compact">`
+  `<lr-flag language={tag} fidelity="compact">` (or `<lr-flag country={country} fidelity="compact">`
   when the entry sets `country`) and the trigger flag entirely (not just visually).
 - `triggerDisplay: LyraLocaleTriggerDisplay = 'flag-label'` (attribute `trigger-display`) —
   `'flag' | 'label' | 'flag-label'`. The default keeps the flag, label and chevron. `label`

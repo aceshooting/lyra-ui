@@ -52,7 +52,8 @@ semantics.
 - `valueFormatter?: TimeRangeValueFormatter` (attribute: false) — maps each finite, clamped
   `aria-valuenow` to optional human-readable `aria-valuetext`; called as
   `(value, handle: TimeRangeHandle)`, where `TimeRangeHandle = 'start' | 'end'`. The formatter may
-  return `string | null | undefined`; a nullish result omits `aria-valuetext` for that handle.
+  return `string | null | undefined`; a nullish result, or a formatter that throws, omits
+  `aria-valuetext` for that handle.
   Leaving the property unset preserves the numeric-only contract
 - `presets: readonly TimeRangePreset[] = []` (attribute: false) — readonly `TimeRangePreset {
 label: string; start: number; end: number; id?: string }`; a bounded frozen array of the caller's

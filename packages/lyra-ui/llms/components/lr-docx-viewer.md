@@ -55,7 +55,10 @@ viewer's role through `ElementInternals` and the shadow owner drops its role and
 explicitly empty host label, the shadow document keeps `role="document"` and an empty accessible
 name; when the attribute is absent, `name` and the localized label are fallbacks. `maxHeight` caps the
 scrollable document body; invalid CSS `max-height` values, declaration breaks, and `url()` are
-ignored. The inherited anchor-target properties are `highlights: readonly LyraHighlight[] = []` (property
+ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. The inherited anchor-target properties are `highlights: readonly LyraHighlight[] = []` (property
 only; reassign after mutation), `activeHighlightId: string | null = null` (attribute
 `active-highlight-id`), `anchor: LyraAnchor | string | null = null` (property only), and
 `anchorKinds: readonly LyraAnchorKind[] = ['fragment', 'text-quote']` (this viewer's supported

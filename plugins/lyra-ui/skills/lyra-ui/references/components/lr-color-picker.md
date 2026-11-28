@@ -9,7 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 47 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 47 parts, 49 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-color-picker-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -129,6 +130,11 @@ and:
   trigger. In this mode `focus()` targets the grid handle and `click()` targets the value field.
   The panel stays visible regardless of `open`; `show()`/`hide()` still update that lifecycle state
   and its events so switching back to popup mode has a deterministic result
+- `frame: LyraFrame = 'card'` (reflected) — container treatment of the `inline` panel. `card` keeps
+  the padded, filled, bordered panel; `plain` removes the background and border and drops the
+  padding (still settable through `--lr-color-picker-padding`), so an inline picker placed in a
+  surface that already frames it (`lr-popover`, a card, a drawer) draws one frame. The popup panel
+  always keeps its overlay frame
 - `hoist: boolean = false` (reflected) — uses fixed popup positioning to escape clipping
   ancestors; the default absolute strategy stays in the component's local scrolling context
 - `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) —
@@ -334,6 +340,8 @@ height of the field label.
   activates the editable value field instead. It is a no-op while effectively disabled.
 - `--lr-color-picker-gap` — Gap between field chrome and panel rows. Default: `var(--lr-space-xs)`.
 - `--lr-color-picker-radius` — Trigger, grid, field and panel corner radius. Default: `var(--lr-radius)`.
+- `--lr-color-picker-padding` — Padding of the editor panel (`[part="panel"]`). Default:
+  `var(--lr-space-s)`; an inline `frame="plain"` picker falls back to `0`.
 - `--lr-color-picker-border-color` — Resting trigger border color. Default: `var(--lr-color-border)`.
 - `--lr-color-picker-hover-border-color` — Hover border color, shared by the trigger, handles, text
   field, format/eyedropper buttons and palette swatches. Default: `var(--lr-color-brand)`.

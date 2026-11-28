@@ -63,6 +63,13 @@ describe('spatial chart geometry and export', () => {
     expect(seen).to.deep.equal(['sourceIndex', 'x', 'y', 'radius']);
   });
 
+  it('honors a CSV delimiter and line ending', () => {
+    const point = { seriesId: 's', id: 'p', sourceIndex: 0, label: 'a;b', x: 1, y: 2 };
+    const lines = spatialCsv([{ id: 's', label: 'S' }], [point], [], undefined, { delimiter: ';', lineEnding: '\n' }).split('\n');
+    expect(lines[0]).to.equal('kind;seriesId;seriesLabel;id;sourceIndex;label;x;y;radius;minX;maxX;minY;maxY;count');
+    expect(lines[1]).to.equal('point;s;S;p;0;"a;b";1;2;;;;;;');
+  });
+
   it('keeps absent radius and point count empty and refuses oversized exports', () => {
     const point = { seriesId: 's', id: 'p', sourceIndex: 0, x: 0, y: 0 };
     expect(spatialCsv([{ id: 's', label: '' }], [point], []).split('\r\n')[1])

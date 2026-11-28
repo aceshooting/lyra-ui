@@ -1543,3 +1543,56 @@ describe('neutral variant palette', () => {
     });
   }
 });
+
+describe('slotted heading semantics', () => {
+  const wrapperOf = (el: LyraCallout) => el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+
+  it('drops the wrapper role and level while the heading slot holds a heading element', async () => {
+    const native = await fixture<LyraCallout>(html`<lr-callout heading-level="2"><h2 slot="heading">Update</h2>Message</lr-callout>`);
+    expect(wrapperOf(native).hasAttribute('role')).to.equal(false);
+    expect(wrapperOf(native).hasAttribute('aria-level')).to.equal(false);
+    await expect(native).to.be.accessible();
+    const aria = await fixture<LyraCallout>(html`<lr-callout><div slot="heading" role="heading" aria-level="4">Update</div>Message</lr-callout>`);
+    expect(wrapperOf(aria).hasAttribute('role')).to.equal(false);
+  });
+
+  it('re-derives the wrapper semantics when the slotted heading is swapped', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><span slot="heading">Plain</span>Message</lr-callout>`);
+    const wrapper = wrapperOf(el);
+    expect(wrapper.getAttribute('role')).to.equal('heading');
+    el.querySelector('span')!.remove();
+    const heading = document.createElement('h3');
+    heading.slot = 'heading';
+    heading.textContent = 'Real';
+    el.append(heading);
+    await waitUntil(() => !wrapper.hasAttribute('role'), 'role dropped for the slotted h3');
+    heading.remove();
+    await waitUntil(() => wrapper.getAttribute('role') === 'heading', 'role restored');
+    expect(wrapper.getAttribute('aria-level')).to.equal('3');
+  });
+});
+
+for (const dir of ['ltr', 'rtl'] as const) {
+  it(`centres a one-line message on the close control and top-aligns a wrapped one (${dir})`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div dir=${dir} style="inline-size: 320px">
+        <lr-callout closable><span slot="icon" style="display:block;inline-size:16px;block-size:16px"></span><span class="msg">Saved</span></lr-callout>
+        <lr-callout closable><span slot="icon" style="display:block;inline-size:16px;block-size:16px"></span><span class="msg">${'A long callout message that wraps onto several lines of text. '.repeat(3)}</span></lr-callout>
+      </div>
+    `);
+    const [single, multi] = Array.from(wrapper.querySelectorAll('lr-callout')) as LyraCallout[];
+    const centre = (rect: DOMRect): number => rect.top + rect.height / 2;
+    const rects = (el: LyraCallout) => ({
+      text: el.querySelector('.msg')!.getBoundingClientRect(),
+      icon: el.querySelector('[slot="icon"]')!.getBoundingClientRect(),
+      close: el.shadowRoot!.querySelector('[part="close-button"]')!.getBoundingClientRect(),
+    });
+    const one = rects(single!);
+    expect(Math.abs(centre(one.text) - centre(one.close)), 'text on the close centre').to.be.at.most(1);
+    expect(Math.abs(centre(one.icon) - centre(one.close)), 'icon on the close centre').to.be.at.most(1);
+    const many = rects(multi!);
+    expect(many.text.height, 'the long message wraps').to.be.greaterThan(many.close.height * 1.5);
+    expect(many.text.top, 'wrapped text starts at the row top').to.be.at.most(many.close.top + 4);
+    expect(Math.abs(centre(many.icon) - centre(many.close)), 'icon stays on the first line band').to.be.at.most(1);
+  });
+}

@@ -6256,6 +6256,22 @@ describe('dataLayers clustering and heatmap', () => {
     expect(paint['text-halo-width']).to.equal(2);
   });
 
+  it('derives a readable count foreground per caller cluster fill when countColor is unset', async () => {
+    const el = (await fixture(html`<lr-map engine="maplibre" data-lr-theme-scope style="--lr-color-on-brand: rgb(255, 255, 255)"></lr-map>`)) as LyraMap;
+    const { layers } = stubMaplibreMap(el, { glyphs: 'https://example.invalid/{range}.pbf' });
+    el.dataLayers = entry({ cluster: { colorSteps: [[0, '#ffeb3b'], [25, '#1a237e']] } });
+    await el.updateComplete;
+    const id = `${dataLayerResourceId(el, 'pins')}-cluster-count`;
+    expect(layers.get(id)!.paint!['text-color']).to.deep.equal(
+      ['step', ['get', 'point_count'], 'rgb(0, 0, 0)', 0, 'rgb(0, 0, 0)', 25, 'rgb(255, 255, 255)']);
+    el.dataLayers = entry({ color: '#ffeb3b', cluster: {} });
+    await el.updateComplete;
+    expect(layers.get(id)!.paint!['text-color']).to.equal('rgb(0, 0, 0)');
+    el.dataLayers = entry({ color: '#ffeb3b', cluster: { countColor: '#123456' } });
+    await el.updateComplete;
+    expect(layers.get(id)!.paint!['text-color']).to.equal('rgb(18, 52, 86)');
+  });
+
   it('keeps the default on-tone count with no halo and clears overrides on a retained cluster', async () => {
     const el = (await fixture(html`<lr-map engine="maplibre"></lr-map>`)) as LyraMap;
     const { layers, sources } = stubMaplibreMap(el, { glyphs: 'https://example.invalid/{range}.pbf' });

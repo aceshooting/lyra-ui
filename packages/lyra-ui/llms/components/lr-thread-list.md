@@ -242,7 +242,8 @@ conversation item's label/excerpt/meta content area with custom non-interactive 
 Excerpt, meta and row-content output is part of the row's accessible name, so keep it short,
 non-focusable text; a pinned row adds the localized "Pinned" status (the `pin-icon` part is a
 named image) to that name. `renderStart` output stays out of the name.
-`formatDate?: (date: Date) => string` (attribute: false) — overrides month-group date formatting.
+`formatDate?: (date: Date) => string` (attribute: false) — overrides month-group date formatting;
+a formatter that throws, or returns `null`/`undefined`, falls back to the localized month label.
 Use `getGroupLabel` for every date/custom group label. When `wrapRow` is set, its
 returned content is placed inside the library-owned `row-wrapper` part; that wrapper surrounds the
 complete built-in row, including built-in `rowActions` and appended `renderActions` content inside

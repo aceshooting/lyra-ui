@@ -13,6 +13,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveIdReferencesIn, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_usageBadgeCostLabel, LYRA_DEFAULT_usageBadgeLabel, LYRA_DEFAULT_usageBadgeLatencyLabel, LYRA_DEFAULT_usageBadgeTokensIn, LYRA_DEFAULT_usageBadgeTokensInLabel, LYRA_DEFAULT_usageBadgeTokensOut, LYRA_DEFAULT_usageBadgeTokensOutLabel, LYRA_DEFAULT_usageBadgeTotalTokensLabel } from '../../../internal/default-strings/conversation.generated.js';
@@ -120,7 +121,8 @@ export class LyraUsageBadge extends LyraElement {
 
   /** Overrides the shared short-duration rendering of `latencyMs` (`'{ms}ms'`, or one-decimal
    *  seconds above 1000ms — no minutes/hours tier) in both the visible strip and the tooltip row.
-   *  Mirrors `<lr-activity-feed>`'s `formatTimestamp` convention. */
+   *  Mirrors `<lr-activity-feed>`'s `formatTimestamp` convention. A formatter that throws, or
+   *  returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatLatency?: (ms: number) => string;
 
   /** Token counts render via `Intl.NumberFormat` `notation: 'compact'` (e.g. `12345 -> "12K"`)
@@ -289,8 +291,8 @@ export class LyraUsageBadge extends LyraElement {
     return getNumberFormat(this.effectiveLocale).format(n);
   }
   private localizedDuration(ms: number): string {
-    if (this.formatLatency) return this.formatLatency(ms);
-    return formatShortDuration(this.localize.bind(this), this.effectiveLocale, ms);
+    return callerFormattedText(this.formatLatency, [ms], () =>
+      formatShortDuration(this.localize.bind(this), this.effectiveLocale, ms));
   }
 
   private loadTooltipOverlayRuntime(): Promise<typeof import('./usage-badge-overlay-runtime.js')> {

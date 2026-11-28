@@ -156,3 +156,12 @@ export const LivePressedState: Story = {
   render: () => html`<style>lr-toggle.live-state:state(pressed) { --lr-toggle-pressed-bg: var(--lr-color-brand-quiet); }</style>
     <lr-toggle class="live-state">Pin item</lr-toggle>`,
 };
+
+export const EqualWidthToggles: Story = {
+  render: () => html`
+    <div style="display:flex;gap:var(--lr-space-s);--lr-toggle-min-inline-size:6rem">
+      <lr-toggle value="bold">Bold</lr-toggle>
+      <lr-toggle value="strike" appearance="outlined">Strikethrough</lr-toggle>
+    </div>
+  `,
+};

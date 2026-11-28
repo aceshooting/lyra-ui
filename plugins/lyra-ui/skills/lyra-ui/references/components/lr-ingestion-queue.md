@@ -79,6 +79,11 @@ embeddedChunkCount?: number; attempts?: number; error?: string }` (exported here
   any host `role="status"`/`role="alert"` hand-added once it is set —
   otherwise the initial failures are announced twice, through the native role and again through
   the shared sink
+- `withoutAnnouncements: boolean = false` (reflected, attribute `without-announcements`) —
+  suppresses the assertive failure announcements (later failures and the mount-time failures
+  `announce` would speak), for an application that reports failures itself. The rows, their
+  visible error text and the `[part="failure-live"]` mirror are unchanged, and the polite
+  source-status and input-limit announcements still speak
 
 Queue item ids must be nonblank and unique. Malformed rows and later duplicates are omitted
 first-wins before empty state, counts, virtualization, failure announcements, rendering, or actions.

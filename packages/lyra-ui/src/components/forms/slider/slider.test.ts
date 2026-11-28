@@ -2405,3 +2405,17 @@ it('paints the track, indicator and markers from lr-prefixed tokens over the ups
   expect(paint('indicator')).to.equal('rgb(4, 5, 6)');
   expect(paint('marker')).to.equal('rgb(7, 8, 9)');
 });
+
+it("keeps the numeric aria-valuetext and readout when a caller formatter throws", async () => {
+  const el = (await fixture(html`
+    <lr-slider min="0" max="100" value="40" with-value value-display="formatted"
+      .valueFormatter=${() => { throw new Error("formatter failed"); }}></lr-slider>
+  `)) as LyraSlider;
+  const thumb = el.shadowRoot!.querySelector('[part~="thumb"]') as HTMLElement;
+  expect(thumb.getAttribute("aria-valuetext")).to.equal("40");
+  expect(el.shadowRoot!.querySelector('[part~="value"]')?.textContent?.trim()).to.equal("40");
+  el.valueFormatter = undefined;
+  el.tooltipFormatter = () => { throw new Error("formatter failed"); };
+  await el.updateComplete;
+  expect(thumb.getAttribute("aria-valuetext")).to.equal("40");
+});

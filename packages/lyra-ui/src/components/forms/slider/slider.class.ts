@@ -42,6 +42,7 @@ import { activeElementIn, shadowFocusTarget } from '../../../internal/active-ele
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
+import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart, LYRA_DEFAULT_sliderLabel } from '../../../internal/default-strings/forms.generated.js';
@@ -745,10 +746,11 @@ export class LyraSlider extends LyraSliderBase {
    *  its `with-tooltip` bubble). It receives the same finite, clamped number
    *  exposed through `aria-valuenow` plus the handle it belongs to; leaving
    *  it unset preserves the existing numeric `aria-valuetext`. Return
-   *  `null`/`undefined` to omit the attribute. */
+   *  `null`/`undefined` to omit the attribute. A formatter that throws keeps the numeric text. */
   @property({ attribute: false }) valueFormatter?: SliderValueFormatter;
 
-  /** Shoelace-compatible single-argument tooltip formatter. */
+  /** Shoelace-compatible single-argument tooltip formatter. A formatter that throws keeps the
+   *  numeric text. */
   @property({ attribute: false }) tooltipFormatter?: (value: number) => string;
 
   /** Renders the visible value readout (`part="value"`). `with-value="false"` is accepted as off. */
@@ -1521,7 +1523,9 @@ export class LyraSlider extends LyraSliderBase {
   private readoutText(): string[] {
     const format = (value: number, handle: SliderHandle): string => {
       if (this.valueDisplay === 'formatted') {
-        const text = this.valueFormatter ? this.valueFormatter(value, handle) : this.tooltipFormatter?.(value);
+        const text = this.valueFormatter
+          ? callerFormattedOptionalText(this.valueFormatter, [value, handle], () => undefined)
+          : callerFormattedOptionalText(this.tooltipFormatter, [value], () => undefined);
         if (text != null) return text;
       }
       return this.formatValue(value);
@@ -1619,9 +1623,9 @@ export class LyraSlider extends LyraSliderBase {
     const ariaOrientation = SLIDER_ORIENTATION.normalize(this.orientation);
     const numeric = this.formatValue(value);
     const valueText = this.valueFormatter
-      ? this.valueFormatter(value, handle)
+      ? callerFormattedOptionalText(this.valueFormatter, [value, handle], () => numeric)
       : this.tooltipFormatter
-        ? this.tooltipFormatter(value)
+        ? callerFormattedOptionalText(this.tooltipFormatter, [value], () => numeric)
         : numeric;
     const partName = { value: 'thumb', min: 'thumb thumb-min', max: 'thumb thumb-max' }[handle];
     const handleLabel = {

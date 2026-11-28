@@ -270,7 +270,8 @@ player, `play()` and `toggle()` apply a pending source assignment before acting.
 call either method in the same task when switching clips. `pause()` proxies the native element.
 A toggle that cannot start playback renders the error state and emits `lr-render-error`.
 `seek(seconds)` sets `currentTime` and forces an immediate
-`lr-time-change`. `search(query)` resolves the match count; `searchNext()`/`searchPrevious()` wrap
+`lr-time-change`. A `seek()` or `currentTime` write right after a `src` change lands on the new
+source's element, like `play()`. `search(query)` resolves the match count; `searchNext()`/`searchPrevious()` wrap
 and reveal the active match in the virtualized transcript without seeking playback; `clearSearch()`
 resets the query and match state. `focus(options?)`, `blur()`, and `click()` forward to the native
 `[part='media']` element, which carries `controls` and is therefore the player's primary focusable

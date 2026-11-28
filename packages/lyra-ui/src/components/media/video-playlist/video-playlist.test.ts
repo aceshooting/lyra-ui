@@ -485,6 +485,27 @@ describe('lr-video-playlist public contract', () => {
     expect(changes[0]?.video?.sources).to.deep.equal([]);
   });
 
+  it('navigates to a video appended or removed in the same task', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist><lr-video title="A"></lr-video><lr-video title="B"></lr-video></lr-video-playlist>
+    `);
+    await settle(el);
+    const details: LyraVideoPlaylistChangeDetail[] = [];
+    el.addEventListener('lr-video-change', (event) => details.push(event.detail));
+    const added = document.createElement('lr-video') as LyraVideo;
+    added.title = 'C';
+    el.append(added);
+    el.goTo(2);
+    expect(details.at(-1)?.currentIndex).to.equal(2);
+    expect(details.at(-1)?.video?.title).to.equal('C');
+    await settle(el);
+    expect(added.hidden).to.be.false;
+    added.remove();
+    el.next();
+    await settle(el);
+    expect(childVideos(el).filter((video) => !video.hidden).map((video) => video.title)).to.deep.equal(['B']);
+  });
+
   it('emits for goTo(current), while invalid and boundary navigation are inert', async () => {
     const el = await fixture<LyraVideoPlaylist>(html`
       <lr-video-playlist><lr-video title="A"></lr-video><lr-video title="B"></lr-video></lr-video-playlist>

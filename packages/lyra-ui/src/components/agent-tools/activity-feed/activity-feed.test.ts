@@ -660,6 +660,21 @@ describe('withTimestamps', () => {
     expect(el.shadowRoot!.querySelector('[part="entry-timestamp"]')!.textContent!.trim()).to.equal('CUSTOM');
   });
 
+  it('falls back to the default time when formatTimestamp throws', async () => {
+    const ts = new Date('2024-01-01T10:30:00Z');
+    const el = (await fixture(
+      html`<lr-activity-feed expanded with-timestamps></lr-activity-feed>`,
+    )) as LyraActivityFeed;
+    el.entries = [{ id: '1', text: 'x', timestamp: ts }];
+    await el.updateComplete;
+    const expected = el.shadowRoot!.querySelector('[part="entry-timestamp"]')!.textContent!.trim();
+    el.formatTimestamp = () => { throw new Error('formatter failed'); };
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="entry-timestamp"]') !== null);
+    expect(el.shadowRoot!.querySelector('[part="entry-timestamp"]')!.textContent!.trim()).to.equal(expected);
+    expect(expected.length).to.be.greaterThan(0);
+  });
+
   it('treats an invalid timestamp string as unset', async () => {
     const el = (await fixture(
       html`<lr-activity-feed

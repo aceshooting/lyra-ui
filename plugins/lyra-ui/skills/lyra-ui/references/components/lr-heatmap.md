@@ -497,6 +497,13 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   — short month + day, **not** a weekday abbreviation (calendar). Matrix row/column placeholders,
   no-data wording, template order, calendar wording/date formatting, and numeric values all follow
   `locale` plus `registerLyraLocale()`/`.strings`; use `cellText` for application-specific wording.
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats every number the
+  heatmap prints itself: the gradient legend's `legend-lo`/`legend-hi` endpoints, a `legendStops`
+  entry without its own `label`, the value range in the generated accessible summary, and the
+  value inside the default cell tooltip/announcement (`cellText` still replaces that whole
+  string). A throwing formatter or a `null`/`undefined` result falls back to the locale-aware
+  default; any other result is converted to text. Unset, the locale-aware default applies; CSV
+  export keeps raw numbers either way.
 - `cellInteractive?: (pos: MatrixCellPos | CalendarCellPos, value: number) => boolean` (attribute:
   false) — opts individual cells out of the interaction model; receives the cell position and its
   value, return `false` to make that cell present-but-non-interactive (no hover tooltip, click, or
@@ -545,7 +552,8 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   than 2 entries) keeps the 2-endpoint interpolation. Invalid colors use the canvas
   fallback color and prevent the custom legend gradient from being assigned.
 - `legendStops?: readonly HeatmapLegendStop[]` (attribute: false) — clone-owned, bounded, frozen `HeatmapLegendStop { value: number;
-color?: string; label?: string; partOfRamp?: boolean }`: a discrete legend key rendered **instead of** the
+color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one with neither a
+  finite `value` nor a string `label`, is skipped rather than printed as `NaN`): a discrete legend key rendered **instead of** the
   `--lr-heatmap-scale-lo`/`-hi` gradient bar and its `[part="legend-lo"]`/`[part="legend-hi"]`
   endpoint labels — one `[part="legend-stop"]` per entry, in array order, each a
   `[part="legend-swatch"]` filled with that entry's `color` plus a `[part="legend-stop-label"]`.
@@ -571,8 +579,8 @@ color?: string; label?: string; partOfRamp?: boolean }`: a discrete legend key r
   "no data" color next to an N-step ramp) to exclude just that stop from the comparison; defaults to
   `true`. A caption-only stop (no `color`) is already excluded regardless of this flag.
 
-**Getters/methods:** `exportData('csv'|'png')` returns a spreadsheet-safe CSV snapshot of the
-underlying matrix/calendar values or a PNG data URL for the most recently completed canvas paint.
+**Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
+underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain

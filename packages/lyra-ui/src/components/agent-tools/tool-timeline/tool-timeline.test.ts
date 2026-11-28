@@ -1249,3 +1249,15 @@ describe('lr-tool-timeline grouped disclosure', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="empty"]').length).to.equal(1);
   });
 });
+
+it('falls back to the default time when formatTimestamp throws', async () => {
+  const timestamp = new Date('2024-01-01T13:05:00Z');
+  const entries = [makeEntry({ startedAt: timestamp.getTime() })];
+  const plain = (await fixture(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`)) as LyraToolTimeline;
+  const expected = entryAt(plain).querySelector('[part="entry-timestamp"]')!.textContent;
+  const el = (await fixture(html`
+    <lr-tool-timeline .entries=${entries} .formatTimestamp=${() => { throw new Error('formatter failed'); }}></lr-tool-timeline>
+  `)) as LyraToolTimeline;
+  expect(entryAt(el).querySelector('[part="entry-timestamp"]')!.textContent).to.equal(expected);
+  expect(expected!.length).to.be.greaterThan(0);
+});

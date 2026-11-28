@@ -1,5 +1,6 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-ingestion-queue.js';
 import type { IngestionQueueItem, LyraIngestionQueue } from '../../lr-ingestion-queue.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -89,4 +90,36 @@ it('keeps the virtual list scroll and range events inside', async () => {
     for (const name of names) document.removeEventListener(name, onLeak);
   }
   expect(leaked).to.deep.equal([]);
+});
+
+describe('lr-ingestion-queue without-announcements', () => {
+  const failed = (id: string, error: string) => ({ id, document: { id: `d-${id}`, name: 'Document' }, stage: 'failed' as const, error });
+  const queued = (id: string) => ({ id, document: { id: `d-${id}`, name: 'Document' }, stage: 'queued' as const });
+
+  it('keeps later and mount-time failures silent while the rows and mirror still update', async () => {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue without-announcements announce .items=${[failed('m', 'Hushed mount failure')]}></lr-ingestion-queue>`);
+    expect(el.withoutAnnouncements).to.equal(true);
+    el.items = [failed('m', 'Hushed mount failure'), failed('l', 'Hushed later failure')];
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).to.include('Hushed later failure');
+    expect(el.shadowRoot!.querySelector('[part="failure-live"]')!.textContent).to.include('Hushed later failure');
+    const control = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .items=${[queued('c')]}></lr-ingestion-queue>`);
+    control.items = [failed('c', 'Control failure')];
+    await control.updateComplete;
+    await waitUntil(() => sinkTexts('assertive').includes('Control failure'), 'the control failure lands');
+    expect(sinkTexts('assertive').filter((text) => text.includes('Hushed')).length).to.equal(0);
+  });
+
+  it('announces later failures while unset, and again once the flag is cleared', async () => {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .items=${[queued('u')]}></lr-ingestion-queue>`);
+    expect([el.withoutAnnouncements, el.hasAttribute('without-announcements')]).to.deep.equal([false, false]);
+    el.withoutAnnouncements = true;
+    el.items = [failed('u', 'Quiet again')];
+    await el.updateComplete;
+    el.withoutAnnouncements = false;
+    el.items = [failed('u', 'Quiet again'), failed('v', 'Loud again')];
+    await el.updateComplete;
+    await waitUntil(() => sinkTexts('assertive').includes('Loud again'), 'clearing the flag restores the announcement');
+    expect(sinkTexts('assertive').includes('Quiet again')).to.equal(false);
+  });
 });

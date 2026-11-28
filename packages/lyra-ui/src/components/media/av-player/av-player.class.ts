@@ -761,11 +761,15 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   };
 
   /** Live playback position: the media element's own `currentTime` once mounted, else the last
-   *  locally-tracked value (e.g. a `seek()` issued before metadata loaded). */
+   *  locally-tracked value (e.g. a `seek()` issued before metadata loaded). A write right after a
+   *  `src` change lands on the new source's element. */
   get currentTime(): number {
     return this.mediaController.currentTime;
   }
   set currentTime(value: number) {
+    // Like play(), commit a pending source replacement first: the keyed render swaps the native
+    // element and resets the position, which would otherwise discard this write.
+    this.nativeMediaForPlayback();
     this.mediaController.currentTime = value;
     this.currentTimeState = this.mediaController.currentTime;
   }
@@ -1166,7 +1170,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       });
     } else this.pause();
   }
-  /** Sets `currentTime` and forces an immediate `lr-time-change`, bypassing the playing-time throttle. */
+  /** Sets `currentTime` and forces an immediate `lr-time-change`, bypassing the playing-time throttle.
+   *  Called right after a `src` change, it seeks the new source. */
   seek(seconds: number): void {
     this.currentTime = seconds;
     this.emitTimeChange(true, true);

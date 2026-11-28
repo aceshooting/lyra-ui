@@ -666,21 +666,33 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.emitChange(previousIndex, index, incoming);
   }
 
-  /** Jumps to a direct child video at a finite integer index. Invalid indexes are inert. */
+  /** Adopts children added, removed or reordered in the current task before an imperative
+   *  navigation reads them; the slot change that would otherwise reconcile them arrives later. */
+  private reconcileIfStale(): void {
+    if (this.isConnected && this.hasUpdated && !sameVideos(this.playlistVideos, this.directVideos())) {
+      this.reconcileChildren();
+    }
+  }
+
+  /** Jumps to a direct child video at a finite integer index, read from the live children (one
+   *  appended in the same task is reachable). Invalid indexes are inert. */
   goTo(index: number): void {
     if (!Number.isFinite(index) || !Number.isInteger(index)) return;
+    this.reconcileIfStale();
     if (index < 0 || index >= this.playlistVideos.length) return;
     this.switchTo(index);
   }
 
   /** Selects the next enabled video when one exists. */
   next(): void {
+    this.reconcileIfStale();
     const index = this.nearestEnabledIndex(this.playlistVideos, this.activeIndex + 1);
     if (index > this.activeIndex) this.switchTo(index);
   }
 
   /** Selects the previous enabled video when one exists. */
   previous(): void {
+    this.reconcileIfStale();
     for (let index = this.activeIndex - 1; index >= 0; index -= 1) {
       if (this.isEnabled(this.playlistVideos[index]!)) {
         this.switchTo(index);

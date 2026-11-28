@@ -839,3 +839,15 @@ export const AxisLabelSelection: Story = {
     ></lr-heatmap>`;
   },
 };
+
+/** `valueFormatter` formats the legend endpoints, the range summary and the default cell text. */
+export const FormattedValues: Story = {
+  render: () => html`
+    <lr-heatmap cell-size="24" value-label="energy" .valueFormatter=${(value: number) => `${value} kWh`}
+      .data=${{ kind: 'matrix', rowLabels: ['Mon', 'Tue', 'Wed'], colLabels: ['0h', '6h', '12h', '18h'], values: [
+        [1, 4, 9, 2],
+        [0, 2, 6, 3],
+        [5, 8, 3, 1],
+      ] }}></lr-heatmap>
+  `,
+};

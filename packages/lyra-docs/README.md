@@ -378,7 +378,8 @@ Hosts that need other credentials, headers or caching fetch the bytes themselves
 
 Session API users can call `fetchDocxBytes(url, { signal, baseUrl, fetch })` from
 `@aceshooting/lyra-docs/docx` for the same bounded download, then pass the bytes to
-`session.open({ kind: 'docx', bytes })`. `baseUrl` resolves a relative URL; `fetch` selects
+`session.open({ kind: 'docx', bytes })`. `baseUrl` resolves a relative URL; a page served from its
+own custom scheme (`app://host/`) may also fetch URLs on exactly that origin. `fetch` selects
 the requesting realm's implementation. `DOCX_REMOTE_LIMITS` reports the byte and chunk
 ceilings.
 

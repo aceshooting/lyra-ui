@@ -1076,3 +1076,32 @@ it('keeps the exact square when a wrapped inline glyph sits under a tall inherit
     root.style.fontSize = previous;
   }
 });
+
+it('forwards flip and rotate to the nested lr-icon and leaves both unset by default', async () => {
+  const plain = await fixture<LyraIconButton>(html`<lr-icon-button name="chevron-right" label="Next"></lr-icon-button>`);
+  const plainIcon = plain.shadowRoot!.querySelector('lr-icon')!;
+  expect([plainIcon.hasAttribute('flip'), plainIcon.hasAttribute('rotate')]).to.deep.equal([false, false]);
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button name="chevron-right" label="Next" flip="rtl" rotate="90"></lr-icon-button>`);
+  const icon = el.shadowRoot!.querySelector('lr-icon') as HTMLElement & { flip?: string; rotate: number; updateComplete: Promise<unknown> };
+  expect([icon.flip, icon.rotate]).to.deep.equal(['rtl', 90]);
+  el.flip = 'x';
+  el.rotate = 0;
+  await el.updateComplete;
+  await icon.updateComplete;
+  expect([icon.flip, icon.rotate, icon.hasAttribute('rotate')]).to.deep.equal(['x', 0, false]);
+});
+
+it('mirrors a flip="rtl" chevron only under a right-to-left direction', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <lr-icon-button name="chevron-right" label="Next" flip="rtl"></lr-icon-button>
+    <div dir="rtl"><lr-icon-button name="chevron-right" label="Next" flip="rtl"></lr-icon-button></div>
+  </div>`);
+  const [ltr, rtl] = [...wrapper.querySelectorAll<LyraIconButton>('lr-icon-button')];
+  const scale = async (button: LyraIconButton) => {
+    const icon = button.shadowRoot!.querySelector('lr-icon') as HTMLElement & { updateComplete: Promise<unknown> };
+    await icon.updateComplete;
+    return new DOMMatrix(getComputedStyle(icon).transform === 'none' ? undefined : getComputedStyle(icon).transform).a;
+  };
+  expect(await scale(ltr!)).to.equal(1);
+  expect(await scale(rtl!)).to.equal(-1);
+});

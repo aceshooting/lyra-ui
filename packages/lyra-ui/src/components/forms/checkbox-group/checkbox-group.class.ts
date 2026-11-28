@@ -279,8 +279,15 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   private _disabled = false;
   private _value: string[] = [];
   private pendingRestoreValues?: string[];
-  /** A `value` assignment made before any checkbox child existed; applied on the next slotchange. */
+  /** A `value` assignment some entry of which no owned checkbox carries yet (including one made
+   *  before any checkbox existed). It is applied again whenever a checkbox arrives or changes its
+   *  `value`, until every entry matches or a user toggle, a direct `checked` write, a newer
+   *  assignment, a reset or a restore supersedes it, so a renderer that assigns the group before
+   *  its options' own values still lands on the intended boxes. */
   private pendingValues?: string[];
+  /** Each box's `value`/`checked` as the last `applyValues()` left them, to tell a box gaining the
+   *  pending value apart from a direct `checked` write. */
+  private appliedOptionStates = new WeakMap<LyraCheckbox, { value: string; checked: boolean }>();
   private childControllers = new Map<LyraCheckbox, ReactiveController>();
   // Shared with every other veto point in this library: `emit()` is synchronous, so a host that
   // answers `lr-checkbox-group-toggle-request` by assigning `value` itself finishes before the
@@ -307,7 +314,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    *  Assigning mirrors the array onto the owned checkboxes: a child whose `value` (defaulting to
    *  `'on'`) appears in the array becomes checked, every other child becomes unchecked, and
    *  duplicate entries check that many same-valued children. Assignment is controlled input, so it
-   *  emits no `lr-change`; only user interaction does. Values naming no child are ignored.
+   *  emits no `lr-change`; only user interaction does. A value naming no child stays pending: a
+   *  child that later arrives with, or is given, that value becomes checked, until a user toggle,
+   *  a direct child `checked` write, a newer assignment, a form reset or a restore supersedes it.
    *
    *  This used to be a getter with no setter. Reading it was fine, but `.value=${...}` -- the
    *  binding every other form control in this library accepts -- compiles to a plain property
@@ -330,8 +339,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       this.pendingValues = requested;
       return;
     }
-    this.pendingValues = undefined;
-    this.applyValues(requested);
+    this.pendingValues = this.applyValues(requested) ? undefined : requested;
   }
 
   get required(): boolean { return this._required; }
@@ -500,7 +508,18 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   /** @internal Same-task child-to-owner state transaction; emits no user event. */
   notifyCheckboxStateChange(checkbox: LyraCheckbox): void {
     if (this.suppressCheckboxSync) return;
-    if (this.isConnected && this.ownsCheckbox(checkbox)) this.sync();
+    if (!this.isConnected || !this.ownsCheckbox(checkbox)) return;
+    if (this.pendingValues !== undefined) {
+      const applied = this.appliedOptionStates.get(checkbox);
+      // A box gaining (or changing) its value may now carry a pending entry.
+      if (!applied || applied.value !== (checkbox.value ?? 'on')) {
+        this.applyPendingValues();
+        return;
+      }
+      // A direct `checked` write supersedes the pending assignment, like a user toggle does.
+      if (applied.checked !== checkbox.checked) this.pendingValues = undefined;
+    }
+    this.sync();
   }
 
   /** Shared with every other form control: disabled (own or fieldset-cascaded) bars validation. */
@@ -536,6 +555,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     event.stopImmediatePropagation();
     if (event.type !== 'change' || this.effectiveDisabled) return;
     this.hasInteracted = true;
+    this.pendingValues = undefined;
     this.sync();
     const value = this.value;
     const option = event.target;
@@ -639,7 +659,11 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     if (records.some((record) => record.attributeName === 'size' && this.isOwnedCheckbox(record.target))) {
       this.propagateSize();
     }
-    if (records.some((record) => this.isOwnedCheckbox(record.target))) this.sync();
+    if (records.some((record) => this.isOwnedCheckbox(record.target))) {
+      // A `value` attribute that arrives before its box upgrades never reaches the owner hook.
+      const valueChanged = records.some((record) => record.attributeName === 'value');
+      if (!valueChanged || !this.applyPendingValues()) this.sync();
+    }
   };
 
   private onSlotChange = (): void => {
@@ -653,21 +677,28 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   /** Checks exactly the children named by `values`, matching duplicates one-for-one, then re-syncs
    *  the owned value/validity. Shared by the `value` setter and by form restore. */
-  private applyValues(values: readonly string[]): void {
+  /** Returns whether every entry of `values` found a child. */
+  private applyValues(values: readonly string[]): boolean {
     const remaining = new Map<string, number>();
     for (const value of values) remaining.set(value, (remaining.get(value) ?? 0) + 1);
+    let unmatched = values.length;
     this.suppressCheckboxSync = true;
     try {
       for (const box of this.boxes) {
         const value = box.value ?? 'on';
         const count = remaining.get(value) ?? 0;
         box.checked = count > 0;
-        if (count > 0) remaining.set(value, count - 1);
+        this.appliedOptionStates.set(box, { value, checked: count > 0 });
+        if (count > 0) {
+          remaining.set(value, count - 1);
+          unmatched -= 1;
+        }
       }
     } finally {
       this.suppressCheckboxSync = false;
     }
     this.sync();
+    return unmatched === 0;
   }
 
   /** Applies a restore only once real option children exist; FACE callbacks may run before them. */
@@ -675,6 +706,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     if (this.pendingRestoreValues === undefined || this.boxes.length === 0) return false;
     const values = this.pendingRestoreValues;
     this.pendingRestoreValues = undefined;
+    this.pendingValues = undefined;
     // A restore is not user interaction, so it clears the interacted flag; a plain `value`
     // assignment deliberately does not.
     this.hasInteracted = false;
@@ -682,12 +714,11 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     return true;
   }
 
-  /** Applies a `value` assignment that arrived before any checkbox child existed. */
+  /** Re-applies a `value` assignment not every entry of which has found a child yet. */
   private applyPendingValues(): boolean {
     if (this.pendingValues === undefined || this.boxes.length === 0) return false;
     const values = this.pendingValues;
-    this.pendingValues = undefined;
-    this.applyValues(values);
+    this.pendingValues = this.applyValues(values) ? undefined : values;
     return true;
   }
 
@@ -906,6 +937,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   }
 
   formResetCallback(): void {
+    this.pendingValues = undefined;
     this.suppressCheckboxSync = true;
     try {
       this.boxes.forEach((box) => box.resetFromGroup());

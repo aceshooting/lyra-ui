@@ -561,3 +561,13 @@ it('forwards host focus() and blur() to the restore button, including before the
   el.blur();
   expect(el.shadowRoot!.activeElement === null, 'blurred').to.be.true;
 });
+
+it('falls back to the default time when formatTimestamp throws', async () => {
+  const ts = new Date('2024-01-01T10:30:00Z');
+  const el = (await fixture(html`<lr-checkpoint .timestamp=${ts}></lr-checkpoint>`)) as LyraCheckpoint;
+  const expected = el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent;
+  el.formatTimestamp = () => { throw new Error('formatter failed'); };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
+  expect(expected!.trim().length).to.be.greaterThan(0);
+});

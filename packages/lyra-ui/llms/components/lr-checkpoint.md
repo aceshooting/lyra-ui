@@ -30,7 +30,8 @@ fallback renders while empty. `timestamp?: LyraTimestamp` (`Date | string | numb
 false) — optional creation
 time, rendered as `<time datetime>`, default `hour:minute` in `effectiveLocale`; invalid strings are
 treated as unset. `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the
-default rendering. `withoutRestore: boolean = false` (attribute `without-restore`) — renders a
+default rendering; a formatter that throws, or returns `null`/`undefined`, falls back to the
+default. `withoutRestore: boolean = false` (attribute `without-restore`) — renders a
 plain marker with no button.
 `withoutRestoreConfirmation: boolean = false` (attribute `without-restore-confirmation`) — skips
 the inline confirm step so Restore fires the event immediately.

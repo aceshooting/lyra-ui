@@ -48,7 +48,9 @@ read, and neither is deprecated.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected) — `1`–`6` expose
   the generated visible title (string property or rich `label` slot) at that semantic level;
   invalid untyped values retain level 3, while `none` keeps visual title text without heading
-  semantics. A direct light-DOM heading retains its own native/ARIA level.
+  semantics. A direct light-DOM heading retains its own native/ARIA level, and so does a heading
+  element (`h1`–`h6` or `role="heading"`) slotted into `label`: the title wrapper (a block `div`)
+  then drops its own role and `aria-level`, re-checked whenever the slot's content changes.
 - `heading?: string` — legacy visible-title fallback, after the `label` slot and `label` property;
   it has no effect when a direct light-DOM heading already supplies custom chrome
 - `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected) — removes the
@@ -78,17 +80,30 @@ read, and neither is deprecated.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily
   yields focus/Escape ownership to a third-party modal; balanced `deactivateExternal()` resumes it
   without changing `open`
+- `returnFocusTo: HTMLElement | null = null` (property only) — persistent focus-return target for
+  every close (Escape, backdrop, close button, `close()`, `hide()`, `open = false`), for a dialog
+  opened from an element that will not be focusable when it closes, such as a menu item hidden
+  with its menu. It replaces the opener as the target and writes no ARIA on the element; a per-call
+  `show({ returnFocusTo })` wins over it. A target that is disconnected, disabled, inert or
+  otherwise unfocusable at close falls back to the opener. Persists across close and reconnect.
 
 A plain host `aria-label` is the strongest naming override. It changes naming only: mapped title
 chrome remains visible. The fallback order appears below.
 
 **Methods:**
 
-- `show(): Promise<void>` — opens the dialog and resolves after `lr-after-show`; no-op/veto returns
-  an already-resolved promise
+- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — opens the dialog and
+  resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
+  `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
+  property for this opening only and is forgotten on close; passed while already open, it re-targets
+  the pending close.
+
+```js
+menuItem.addEventListener('click', () => dialog.show({ returnFocusTo: menuTrigger }));
+```
 - `hide(): Promise<void>` — identical to `close('api')`, resolving after `lr-after-hide`
 - `close(reason: DialogCloseReason = 'api'): Promise<void>` — closes the dialog, returns focus to
-  whatever had it right before opening, and resolves after `lr-after-hide`. The return is attempted
+  an explicit `returnFocusTo` that can take focus, else whatever had it right before opening, and resolves after `lr-after-hide`. The return is attempted
   as the close begins and, if that attempt could not land (a host commonly hides its own opener
   while the dialog is open and re-shows it in response to `lr-hide`, `lr-close` or
   `lr-after-hide`), again once the exit animation has finished and one animation frame has passed.

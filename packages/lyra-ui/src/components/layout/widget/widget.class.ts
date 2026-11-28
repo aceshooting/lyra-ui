@@ -475,36 +475,46 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    *  `persistReady`. */
   private persistReady = false;
 
+  /** Reads the slotted label text and restores a persisted `collapsed` preference, once: before the
+   *  first render of a browser-only mount, or right after a hydrating first render. */
+  private readonly restoreFirstRenderState = (): void => {
+    const labelChildren = Array.from(this.children).filter(
+      (el) => el.getAttribute('slot') === 'label'
+    );
+    this.labelSlotText = this.readLabelSlotText(labelChildren);
+    // Restore a persisted `collapsed` preference once, before the first render, so the restored
+    // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
+    // (after the first render) would schedule a second update and trip Lit's dev warning. Mirrors
+    // lr-table's/lr-app-rail's restore in their own willUpdate(). The `persistReady` gate in
+    // updated() keeps this restored value from being written straight back.
+    // Never overwrites `collapsed` when the consumer already assigned it before this point --
+    // a controlled `.collapsed=${false}` binding stays authoritative over stale `localStorage`
+    // state instead of being silently clobbered by it, with no `lr-toggle` firing for
+    // a change the consumer never asked for. The guard reports whether the property's setter
+    // ever ran, which `changed.has('collapsed')` cannot: a declared default lands in the same
+    // first-update batch as a consumer's binding. Mirrors `lr-app-rail`'s and `lr-table`'s
+    // identical restores, which share this mechanism.
+    const parsed = readPersistedState(
+      this.storageFullKey,
+      (v): v is { collapsed?: unknown } => typeof v === 'object' && v !== null
+    );
+    if (
+      parsed &&
+      typeof parsed.collapsed === 'boolean' &&
+      !isPersistedPropertyExplicitlySet(this, 'collapsed') &&
+      parsed.collapsed !== this.collapsed
+    ) {
+      this.collapsed = parsed.collapsed;
+      // A restore deferred past hydration lands in a later update; it is not a change to persist.
+      if (this.hasUpdated) this.persistReady = false;
+    }
+  };
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
-      const labelChildren = Array.from(this.children).filter(
-        (el) => el.getAttribute('slot') === 'label'
-      );
-      this.labelSlotText = this.readLabelSlotText(labelChildren);
-      // Restore a persisted `collapsed` preference once, before the first render, so the restored
-      // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
-      // (after the first render) would schedule a second update and trip Lit's dev warning. Mirrors
-      // lr-table's/lr-app-rail's restore in their own willUpdate(). The `persistReady` gate in
-      // updated() keeps this restored value from being written straight back.
-      // Never overwrites `collapsed` when the consumer already assigned it before this point --
-      // a controlled `.collapsed=${false}` binding stays authoritative over stale `localStorage`
-      // state instead of being silently clobbered by it, with no `lr-toggle` firing for
-      // a change the consumer never asked for. The guard reports whether the property's setter
-      // ever ran, which `changed.has('collapsed')` cannot: a declared default lands in the same
-      // first-update batch as a consumer's binding. Mirrors `lr-app-rail`'s and `lr-table`'s
-      // identical restores, which share this mechanism.
-      const parsed = readPersistedState(
-        this.storageFullKey,
-        (v): v is { collapsed?: unknown } => typeof v === 'object' && v !== null
-      );
-      if (
-        parsed &&
-        typeof parsed.collapsed === 'boolean' &&
-        !isPersistedPropertyExplicitlySet(this, 'collapsed')
-      )
-        this.collapsed = parsed.collapsed;
-    }
+    // Both reads are browser-only (light DOM, localStorage), so they are deferred past a hydrating
+    // first render, which must reproduce the server markup; see `restoreFirstRenderState`.
+    this.seedFirstRenderState(this.restoreFirstRenderState);
     if (changed.has('collapsed') && this.hasUpdated && this.collapsed) {
       const active = deepActiveElementIn(this.ownerDocument);
       this.collapseHadFocus = active !== null && composedContains(this, active);

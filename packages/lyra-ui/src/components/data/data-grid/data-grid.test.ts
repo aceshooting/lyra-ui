@@ -967,3 +967,22 @@ describe('data-grid user action events', () => {
     expect(commits).to.equal(0);
   });
 });
+
+it("falls back to the raw value when a column formatter throws, in cells, group aggregates and CSV", async () => {
+  const fail = (): never => {
+    throw new Error("formatter failed");
+  };
+  const failingColumns: DataGridColumn<Person>[] = [
+    { field: "team", label: "Team", formatter: fail },
+    { field: "score", label: "Score", aggregation: "sum", aggregatedFormatter: fail },
+  ];
+  const element = await dataGrid(html`
+    <lr-data-grid label="People" row-key="id" .columns=${failingColumns} .data=${rows}></lr-data-grid>
+  `);
+  expect(dataCells(element).map((cell) => cell.textContent?.trim())).to.include("Compiler");
+  expect(element.getDataAsCsv()).to.contain("Compiler");
+  element.groupBy = "team";
+  await element.updateComplete;
+  const groupText = [...element.shadowRoot!.querySelectorAll('[part~="group-row"]')].map((row) => row.textContent).join(" ");
+  expect(groupText).to.contain("16");
+});

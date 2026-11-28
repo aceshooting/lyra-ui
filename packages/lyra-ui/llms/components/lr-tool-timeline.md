@@ -64,7 +64,8 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
 - `groupSummary: string = ''` (attribute `group-summary`) — overrides the generated summary text
   in grouped mode. The `summary` slot takes precedence over this property.
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
-  `hour:minute` rendering of each entry's `startedAt`
+  `hour:minute` rendering of each entry's `startedAt`; a formatter that throws, or returns
+  `null`/`undefined`, falls back to the default
 - `pendingApproval: ToolTimelineApprovalPending = null` (read-only) — `'approve'` or `'deny'` while
   a listener has vetoed `lr-tool-approval-decide-request` and the timeline is holding the shared dialog for
   host persistence; otherwise `null`

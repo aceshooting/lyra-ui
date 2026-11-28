@@ -1,5 +1,6 @@
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
 import {
   formControlLabelTypography,
@@ -303,4 +304,5 @@ export const styles = css`
     );
     overflow-wrap: anywhere;
   }
+  ${formControlLabelPlacement}
 `;

@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `emoji-picker-element-data` — see `llms/peers.md`
-- **Themeable via** 19 parts, 38 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `grid`: `--lr-theme-scrollbar-color`; `search-wrapper`: `--lr-emoji-picker-search-clear-gap`
+- **Themeable via** 19 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-emoji-picker-padding`; `form-control-label`: `--lr-form-control-required-content`; `grid`: `--lr-theme-scrollbar-color`; `search-wrapper`: `--lr-emoji-picker-search-clear-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -84,9 +84,16 @@ search/grid; unset renders no label chrome. When `label` (or the `label` slot) i
 localized default to `aria-labelledby` pointing at the visible label. `hint: string = ''` —
 supporting text rendered below the search/grid; unset renders no hint chrome. `errorText: string =
 ''` (attribute `error-text`) — validation-error text rendered below the hint (overridden by slotted
-`error` content when provided); unset renders no error chrome. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
+`error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+label in an inline-start column beside the field, with the hint and error aligned under it, and
+collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
+shared `label-placement` guide in `llms/forms.md`. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
 visual size; scales the glyph and preferred emoji box while every interactive option remains
 floored at the shared `--lr-icon-button-size`.
+`frame: 'card' | 'plain' = 'card'` (reflected) — the shared container vocabulary: `card` keeps the
+padded, filled, bordered picker surface; `plain` removes the background and border and drops
+the padding (still settable through `--lr-emoji-picker-padding`), so a picker
+inside an `lr-popover`, card or drawer draws only one frame.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` delegate to the search input/current owned
 focus target, plus `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
@@ -221,6 +228,9 @@ those through `registerLyraLocale()` or `.strings`. An unknown future group id u
 - `--lr-emoji-picker-search-clear-gap` — Gap between the search field and the clear button inside
   `search-wrapper`. Default: `var(--lr-space-xs)`.
 - `--lr-emoji-picker-radius` — Outer picker corner radius. Default: `var(--lr-radius)`.
+- `--lr-emoji-picker-padding` — Padding of the picker surface (`[part="base"]`). Default: `var(--lr-space-s)`; `frame="plain"` reads it with a `0` fallback.
+- `--lr-emoji-picker-bg` — Background of the picker surface. Default: `var(--lr-color-surface)`; `frame="plain"` stays transparent.
+- `--lr-emoji-picker-border-color` — Border color of the picker surface. Default: `var(--lr-color-border)`; `frame="plain"` draws no border.
 - `--lr-emoji-picker-item-radius` — Search and emoji corner radius. Default: `var(--lr-radius-xs)`.
 - `--lr-emoji-picker-search-border-color` — Resting search border color, independent of the hover
   color below. Default: `var(--lr-color-border)`.

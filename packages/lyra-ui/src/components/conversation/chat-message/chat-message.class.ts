@@ -12,6 +12,7 @@ import { activeElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { styles } from './chat-message.styles.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chatCompleteAnnounce, LYRA_DEFAULT_chatFailedAnnounce, LYRA_DEFAULT_chatFailedToSend, LYRA_DEFAULT_chatResponding, LYRA_DEFAULT_chatSending, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_toggleMessage } from '../../../internal/default-strings/conversation.generated.js';
@@ -241,7 +242,8 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   @property({ attribute: false }) timestamp?: LyraTimestamp;
 
   /** Overrides the localized default `hour:minute` rendering of `timestamp` for applications
-   *  that need a domain-specific date/time contract. */
+   *  that need a domain-specific date/time contract. A formatter that throws, or returns
+   *  `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
 
   /** Shows the built-in collapse/expand toggle in the header. */
@@ -445,7 +447,6 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
 
   override render(): TemplateResult {
     const ts = this.normalizedTimestamp;
-    const formatter = this.formatTimestamp ?? ((date: Date) => formatTimeOfDay(date, this.effectiveLocale));
     // Once the `failure` slot is populated it takes over full responsibility for presenting the
     // failed state -- suppress the built-in status text and retry button so a consumer is never
     // shown both at once (see the class doc's `failure` slot entry).
@@ -506,7 +507,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
                   >${statusText}</span
                 >`
             : nothing}
-          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${formatter(ts)}</time>` : nothing}
+          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>` : nothing}
           ${this.status === 'failed' && !suppressBuiltInFailedUi
             ? this.renderRetryButton()
             : nothing}

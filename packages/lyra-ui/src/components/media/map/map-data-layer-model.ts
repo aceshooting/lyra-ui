@@ -4,7 +4,7 @@ import { projectMapLocalImageUrl } from './map-local-image-url.js';
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, type OwnDataDescriptorResult, readOwnArrayLength, readOwnDataValueOr, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { projectMapInteractionOptions, type LyraMapInteractionOptions, type CanonicalMapInteraction } from './map-interaction-options.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
-import { safeFetchUrl } from '../../../internal/safe-url.js';
+import { isFetchableProtocolUrl, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 import { invalidDataLayer as invalid, numeric, type CanonicalMapLabel, type LyraMapLabelAnchor, type LyraMapLabelValue } from './map-label-layer.js';
 export { buildMapLabelLayer } from './map-label-layer.js';
 export type { CanonicalMapLabel, LyraMapLabelAnchor, LyraMapLabelValue } from './map-label-layer.js';
@@ -170,7 +170,8 @@ function canvas(value: unknown): HTMLCanvasElement {
   } catch { /* Invalid native identity. */ }
   return invalid();
 }
-function url(value: unknown, base: string, tiled = false): string {
+type DocumentLocation = SafeUrlDocumentLocation | null | undefined;
+function url(value: unknown, base: string, place: DocumentLocation, tiled = false): string {
   const input = text(value, 4096);
   const marker = 'lyratileplaceholder';
   if (input.toLowerCase().includes(marker) || base.toLowerCase().includes(marker)) return invalid();
@@ -179,9 +180,10 @@ function url(value: unknown, base: string, tiled = false): string {
     if (!tiled || !TILE_TOKENS.has(token)) return invalid();
     tokens.push(token); return `${marker}${tokens.length - 1}token`;
   });
-  if (/[{}]/u.test(substituted) || safeFetchUrl(substituted) === null) return invalid();
+  if (/[{}]/u.test(substituted) || safeFetchUrl(substituted, URL, place) === null) return invalid();
   const parsed = new URL(substituted, base);
-  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return invalid();
+  // Web origins, or the document's own custom-scheme origin (an app served from `app://host/`).
+  if (!isFetchableProtocolUrl(parsed, place) || parsed.username || parsed.password) return invalid();
   let result = parsed.href;
   for (const [index, token] of tokens.entries()) {
     const placeholder = `${marker}${index}token`;
@@ -216,7 +218,7 @@ export function projectMapRowPlacement(value: unknown): CanonicalMapRowPlacement
   } catch { return undefined; }
 }
 
-function tileSource(value: unknown, kind: 'vector' | 'raster', base: string): Readonly<Record<string, unknown>> {
+function tileSource(value: unknown, kind: 'vector' | 'raster', base: string, place: DocumentLocation): Readonly<Record<string, unknown>> {
   const source = record(value, ['url', 'tiles', 'minZoom', 'maxZoom', 'attribution', 'scheme', ...(kind === 'raster' ? ['tileSize'] : [])]);
   const sourceUrl = own(source, 'url'); const tiles = own(source, 'tiles');
   if ((sourceUrl === undefined) === (tiles === undefined)) return invalid();
@@ -227,11 +229,11 @@ function tileSource(value: unknown, kind: 'vector' | 'raster', base: string): Re
   const native: Record<string, unknown> = { type: kind,
     ...(own(source, 'minZoom') !== undefined ? { minzoom } : {}),
     ...(own(source, 'maxZoom') !== undefined ? { maxzoom } : {}), ...(scheme !== undefined ? { scheme } : {}) };
-  if (sourceUrl !== undefined) native['url'] = url(sourceUrl, base);
+  if (sourceUrl !== undefined) native['url'] = url(sourceUrl, base, place);
   else {
     const entries = dense(tiles, 16);
     if (!entries.length) return invalid();
-    native['tiles'] = Object.freeze(entries.map(entry => url(entry, base, true)));
+    native['tiles'] = Object.freeze(entries.map(entry => url(entry, base, place, true)));
   }
   if (attribution !== undefined) native['attribution'] = escapeHtml(text(attribution, 4096, false));
   if (kind === 'raster' && own(source, 'tileSize') !== undefined) native['tileSize'] = numeric(own(source, 'tileSize'), 512, 1, 4096);
@@ -292,16 +294,16 @@ export function projectMapLabelOptions(value: unknown): CanonicalMapLabel | unde
   } catch { return undefined; }
 }
 
-function external(value: unknown, base: string, ownerOrigin: string, kind: unknown): CanonicalMapExternalLayer {
+function external(value: unknown, base: string, ownerOrigin: string, kind: unknown, place: DocumentLocation): CanonicalMapExternalLayer {
   if (!isPlainDataRecord(value)) return invalid();
   if (typeof kind !== 'string' || !EXTERNAL_KINDS.has(kind)) return invalid();
   const extra = kind === 'vector' ? ['source', 'sourceLayer', 'render', 'color', 'strokeColor', 'width', 'radius', 'categoryField', 'label', 'paint', 'layout', 'filter']
     : kind === 'raster' ? ['source'] : kind === 'image' ? ['url', 'coordinates'] : ['canvas', 'coordinates', 'animate', 'redrawRevision'];
   const input = record(value, [...COMMON_KEYS, ...extra], kind);
   const [minZoom, maxZoom] = zoomRange(input);
-  const source = kind === 'vector' || kind === 'raster' ? tileSource(own(input, 'source'), kind, base)
+  const source = kind === 'vector' || kind === 'raster' ? tileSource(own(input, 'source'), kind, base, place)
     : Object.freeze({ type: kind, coordinates: coordinates(own(input, 'coordinates')),
-      ...(kind === 'image' ? { url: projectMapLocalImageUrl(own(input, 'url'), ownerOrigin)?.url ?? url(own(input, 'url'), base) } : { canvas: canvas(own(input, 'canvas')), animate: boolean(own(input, 'animate'), true) }) });
+      ...(kind === 'image' ? { url: projectMapLocalImageUrl(own(input, 'url'), ownerOrigin)?.url ?? url(own(input, 'url'), base, place) } : { canvas: canvas(own(input, 'canvas')), animate: boolean(own(input, 'animate'), true) }) });
   const authoredRevision = kind === 'canvas' ? own(input, 'redrawRevision') : undefined;
   const revision = kind === 'canvas' ? (authoredRevision === undefined ? 0 : authoredRevision) : undefined;
   if (revision !== undefined && (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0)) return invalid();
@@ -331,7 +333,10 @@ export type MapDataLayerModel<T> = { readonly ok: true; readonly geojson: readon
 
 /** Mixed first-100 admission; legacy row validation remains with its existing projector. */
 export function projectMapDataLayerModel<T extends { readonly sourceId: string }>(value: unknown, options: {
-  readonly baseUrl: string; readonly ownerOrigin?: string; readonly projectGeoJson: (row: unknown, kind: OwnDataDescriptorResult) => T | undefined;
+  readonly baseUrl: string; readonly ownerOrigin?: string;
+  /** Vouches for a same-origin custom-scheme source URL; defaults to `globalThis.location`. */
+  readonly documentLocation?: SafeUrlDocumentLocation | null;
+  readonly projectGeoJson: (row: unknown, kind: OwnDataDescriptorResult) => T | undefined;
 }): MapDataLayerModel<T> {
   let requestedExternal = false;
   let invalidPlacement = false;
@@ -348,7 +353,7 @@ export function projectMapDataLayerModel<T extends { readonly sourceId: string }
       const kind = descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
       if (typeof kind === 'string' && EXTERNAL_KINDS.has(kind)) {
         requestedExternal = true;
-        const layer = external(row, options.baseUrl, options.ownerOrigin ?? 'null', kind);
+        const layer = external(row, options.baseUrl, options.ownerOrigin ?? 'null', kind, options.documentLocation);
         if (seen.has(layer.sourceId)) continue;
         if (sources.length >= 32) return { ok: false };
         seen.add(layer.sourceId); sources.push(layer);

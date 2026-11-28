@@ -1,0 +1,86 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import type { LyraTooltip } from './tooltip.class.js';
+import '../../lr-tooltip.js';
+
+interface Scene {
+  root: HTMLElement;
+  tooltip: LyraTooltip;
+  trigger: HTMLButtonElement;
+  target: HTMLButtonElement;
+  inner: HTMLButtonElement;
+}
+
+async function scene(): Promise<Scene> {
+  const root = await fixture<HTMLElement>(html`<div>
+    <button id="target">Target</button>
+    <lr-tooltip trigger="manual" style="--show-duration: 0ms; --hide-duration: 0ms">
+      <button slot="trigger" id="trigger">Help</button>
+      <button id="inner">Learn more</button>
+    </lr-tooltip>
+  </div>`);
+  const tooltip = root.querySelector<LyraTooltip>('lr-tooltip')!;
+  await tooltip.updateComplete;
+  return {
+    root,
+    tooltip,
+    trigger: root.querySelector<HTMLButtonElement>('#trigger')!,
+    target: root.querySelector<HTMLButtonElement>('#target')!,
+    inner: root.querySelector<HTMLButtonElement>('#inner')!,
+  };
+}
+
+const activeId = (): string => document.activeElement?.id ?? '';
+
+async function escapeFromContent(s: Scene): Promise<void> {
+  await s.tooltip.updateComplete;
+  await focusByKeyboard(s.inner, s.root);
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !s.tooltip.open, 'Escape closes');
+}
+
+describe('lr-tooltip returnFocusTo', () => {
+  it('keeps returning Escape focus to the trigger when unset', async () => {
+    const s = await scene();
+    expect(s.tooltip.returnFocusTo === null, 'unset by default').to.equal(true);
+    await s.tooltip.show();
+    await escapeFromContent(s);
+    expect(activeId()).to.equal('trigger');
+  });
+
+  it('returns focus to show({ returnFocusTo }) for that opening only', async () => {
+    const s = await scene();
+    await s.tooltip.show({ returnFocusTo: s.target });
+    await escapeFromContent(s);
+    expect(activeId()).to.equal('target');
+
+    await s.tooltip.show();
+    await escapeFromContent(s);
+    expect(activeId(), 'a bare show() forgets the per-call target').to.equal('trigger');
+  });
+
+  it('returns focus to the property, falling back to the trigger when it cannot take focus', async () => {
+    const s = await scene();
+    s.tooltip.returnFocusTo = s.target;
+    await s.tooltip.show();
+    await escapeFromContent(s);
+    expect(activeId()).to.equal('target');
+
+    await s.tooltip.show();
+    s.target.hidden = true;
+    await escapeFromContent(s);
+    expect(activeId(), 'a hidden target falls back to the trigger').to.equal('trigger');
+  });
+
+  it('lets the property supply a showAt() focus-return target', async () => {
+    const s = await scene();
+    s.tooltip.returnFocusTo = s.target;
+    s.tooltip.showAt({ x: 40, y: 40 });
+    await s.tooltip.updateComplete;
+    await focusByKeyboard(s.trigger, s.root);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !s.tooltip.open, 'Escape closes');
+    expect(activeId()).to.equal('target');
+  });
+});

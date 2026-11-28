@@ -7,6 +7,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -64,7 +65,9 @@ export interface LyraAppRailGroupEventMap {
  *   children mirror the group's `icon-only` state automatically; anything else is rendered as
  *   given.
  * @slot heading - Rich heading content, replacing the `heading` property. Becomes the collapse
- *   control's own accessible name while `collapsible` is set.
+ *   control's own accessible name while `collapsible` is set. A heading element slotted here
+ *   (`h1`–`h6` or `role="heading"`) keeps its own level: the `heading` part then drops its role and
+ *   `aria-level`, re-checked whenever the slot's content changes.
  * @slot header-actions - Controls rendered beside the heading — an "add" button, an overflow menu.
  *   A SIBLING of the heading (and so of the collapse control inside it), matching `<lr-details>`'s
  *   header-actions shape, so activating one never toggles the group or closes the rail's mobile overlay.
@@ -80,7 +83,8 @@ export interface LyraAppRailGroupEventMap {
  * @csspart base - The `role="group"` container.
  * @csspart header - The row holding the heading and any header actions. With `collapsible` and
  *   `highlight="header"` it paints the hover, focus and press fills behind both.
- * @csspart heading - The heading landmark. Carries `role="heading"` and `aria-level`.
+ * @csspart heading - The heading landmark. Carries `role="heading"` and `aria-level`, unless the
+ *   `heading` slot holds its own heading element.
  * @csspart heading-text - The wrapper around the heading text/slot; visually clipped while
  *   `icon-only`, keeping the group's accessible name intact.
  * @csspart toggle - The collapse control, only rendered while `collapsible` is set. Renders
@@ -303,7 +307,11 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
   private applyHeadingSlotPresence(slot: HTMLSlotElement): void {
     this.hasHeadingSlot =
       slot.assignedNodes().length > 0 && slot.assignedNodes({ flatten: true }).length > 0;
+    if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
   }
+
+  /** Whether the last render saw a heading element in the heading slot. */
+  private slottedHeadingSemantics = false;
 
   private onHeaderActionsSlotChange = (event: Event): void => {
     this.applyHeaderActionsSlotPresence(event.target as HTMLSlotElement);
@@ -335,6 +343,9 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
 
   override render(): TemplateResult {
     const named = this.hasHeadingSlot || (this.heading?.trim() ?? '') !== '';
+    this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
+    // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
+    const headingLevel = this.slottedHeadingSemantics ? undefined : this.safeHeadingLevel;
     const headingContent = html`<span part="heading-text"
       ><slot name="heading" @slotchange=${this.onHeadingSlotChange}
         >${this.hasHeadingSlot ? nothing : this.heading}</slot
@@ -346,8 +357,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
           <div
             part="heading"
             id=${this.headingId}
-            role=${this.safeHeadingLevel ? 'heading' : nothing}
-            aria-level=${this.safeHeadingLevel ?? nothing}
+            role=${headingLevel ? 'heading' : nothing}
+            aria-level=${headingLevel ?? nothing}
           >
             ${this.collapsible
               ? html`<button

@@ -34,8 +34,11 @@ context; standalone fallback is `m`. Explicitly writing even the same-default `m
 medium mapping, and removing the attribute restores contextual inheritance), `heading: string = ''`,
 `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected; `1`–`6` expose the
 property and rich-slot heading wrapper at that semantic level, invalid untyped values retain level
-3, and `none` is the visual-only opt-out),
-`closable: boolean = false` (reflected), `inline: boolean = false` (reflected),
+3, and `none` is the visual-only opt-out; a heading element (`h1`–`h6` or `role="heading"`)
+slotted into `heading` keeps its own level and the wrapper drops its role and `aria-level`,
+re-checked whenever the slot's content changes),
+`closable: boolean = false` (reflected; beside the close control a one-line message and the icon
+sit on its centre line, while a wrapped message fills the row from its top), `inline: boolean = false` (reflected),
 `announce: boolean = false` (reflected — opts the callout into announcing the content it already
 carries when it first mounts; see the announcement paragraph that closes this section),
 `open: boolean = true`

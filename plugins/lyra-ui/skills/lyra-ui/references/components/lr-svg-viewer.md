@@ -40,7 +40,10 @@ its registry entry declares `capabilities: { anchors: ['region'], search: false,
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`). `maxHeight` caps the scrollable body; invalid CSS `max-height` values, declaration
-breaks, and `url()` are ignored.
+breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`.
 `zoomable: boolean = false` (reflected) — wraps the rendered content in an
 internal `<lr-pan-zoom>`. `false` (the default) preserves the exact pre-`zoomable` DOM — an
 inline thumbnail (e.g. in a chat stream) must not unexpectedly grow a focusable zoom-chrome viewport;
@@ -105,7 +108,8 @@ exactly the tokens the rule used before. The tone-specific resting border and ho
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger/neutral color tokens).
+brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
+neutral).
 
 **Optional peer dependency:** `dompurify`.
 

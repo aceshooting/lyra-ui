@@ -56,7 +56,9 @@ inherit` picks up the same value, so retuning the track retunes both without a
 
 `--lr-progress-indicator-variant-color` is the palette slot the active `variant` feeds: it resolves
 to that variant's loud fill from the shared semantic grid (`var(--lr-color-fill-loud)`), falling back
-to `var(--lr-color-brand)` on an element that has not updated yet. It sits _inside_
+to `var(--lr-color-brand)` on an element that has not updated yet. `neutral` resolves to the quiet
+text grey (`var(--lr-color-text-quiet)`) instead, because the neutral loud tier follows the brand in
+the default look; `lr-progress-ring` does the same. It sits _inside_
 `--lr-progress-indicator-color` and the upstream `--indicator-color` alias in the fallback chain, so
 setting either of those still wins outright. Set the variant-color slot instead when you want to retheme one semantic
 tone while leaving the rest of the grid alone.

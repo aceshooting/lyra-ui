@@ -108,6 +108,8 @@ older structural sources that do not.
 **Methods:** `nextPage()`, `previousPage()`, `zoomIn()`, and `zoomOut()` update the corresponding
 controlled state within its supported range. `getPageText(page)` resolves the raw reading-order text
 of one page (per-page LRU-cached, 64 pages), rejecting on no loaded document or an out-of-range page.
+Until a newly assigned `src` has loaded, the previous document answers none of `getPageText()`,
+`goToPage()`, `getOutline()` or `renderPageThumbnail()`.
 `pageViewerSnapshot` is a synchronously readable readonly lifecycle/page/count snapshot for page
 rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` renders `page` into a caller-owned `canvas` at
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
@@ -209,7 +211,8 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 ```
 
 `workerSrc` accepts a document-relative URL (resolved against the document base) as well as an
-absolute one; only `http:`, `https:`, `blob:` and `file:` URLs are accepted, and anything else — a
+absolute one; only `http:`, `https:`, `blob:` and `file:` URLs, plus URLs on the page's own
+custom-scheme origin (`app://host/...` in a desktop shell), are accepted, and anything else — a
 `javascript:` or `data:` URL in particular — is ignored rather than handed to `new Worker()`.
 
 `GlobalWorkerOptions` is PDF.js's process-wide singleton and the PDF.js module itself is loaded once

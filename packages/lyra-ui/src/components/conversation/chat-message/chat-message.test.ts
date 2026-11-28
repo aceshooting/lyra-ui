@@ -2045,3 +2045,15 @@ it("floors the retry button at the icon-button hit area", async () => {
   expect(box.height).to.be.at.least(44);
   expect(box.width).to.be.at.least(44);
 });
+
+it("falls back to the default time when formatTimestamp throws", async () => {
+  const date = new Date("2024-03-01T10:30:00Z");
+  const el = (await fixture(
+    html`<lr-chat-message .timestamp=${date}>hi</lr-chat-message>`
+  )) as LyraChatMessage;
+  const expected = el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent;
+  el.formatTimestamp = () => { throw new Error("formatter failed"); };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
+  expect(expected!.trim().length).to.be.greaterThan(0);
+});

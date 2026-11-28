@@ -75,6 +75,17 @@ describe('resolveSpriteSheetHref', () => {
       expect(resolveSpriteSheetHref(value, base), String(value)).to.equal(null);
     }
   });
+  it('accepts a sheet on the document\'s own custom-scheme origin and nowhere else on that scheme', () => {
+    const app = { protocol: 'app:', host: 'host', origin: 'app://host' };
+    expect(resolveSpriteSheetHref('/s.svg#a', 'app://host/dir/', app)).to.equal('app://host/s.svg#a');
+    expect(resolveSpriteSheetHref('app://host/s.svg#a', 'app://host/dir/', app)).to.equal('app://host/s.svg#a');
+    for (const [value, documentBase] of [['app://other/s.svg#a', 'app://host/'], ['/s.svg#a', 'app://other/'],
+      ['app://user@host/s.svg#a', 'app://host/'], ['blob:app://host/x#a', 'app://host/']] as const) {
+      expect(resolveSpriteSheetHref(value, documentBase, app), value).to.equal(null);
+    }
+    expect(resolveSpriteSheetHref('/s.svg#a', 'app://host/', null)).to.equal(null);
+    expect(resolveSpriteSheetHref('/s.svg#a', 'app://host/')).to.equal(null);
+  });
 });
 
 describe('lr-icon spriteSheet libraries', () => {

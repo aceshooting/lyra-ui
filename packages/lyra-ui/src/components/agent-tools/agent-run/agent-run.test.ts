@@ -214,6 +214,14 @@ describe('model + cost summary', () => {
     expect(el.shadowRoot!.querySelector('lr-usage-badge')!.getAttribute('cost-text')).to.equal('$0.012');
   });
 
+  it('falls back to the default cost text when formatCost throws', async () => {
+    const el = (await fixture(
+      html`<lr-agent-run locale="en-US" .run=${makeRun({ costEstimate: 0.012 })}
+        .formatCost=${() => { throw new Error('formatter failed'); }}></lr-agent-run>`,
+    )) as LyraAgentRun;
+    expect(el.shadowRoot!.querySelector('lr-usage-badge')!.getAttribute('cost-text')).to.equal('0.012');
+  });
+
   it('keeps an empty summary section hidden while preserving its late-slot observer', async () => {
     const el = (await fixture(html`<lr-agent-run .run=${makeRun()}></lr-agent-run>`)) as LyraAgentRun;
     const summary = el.shadowRoot!.querySelector('[part="summary"]') as HTMLElement;

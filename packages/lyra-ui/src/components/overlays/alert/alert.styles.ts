@@ -11,6 +11,23 @@ export const styles = css`
        to stay inside it. An explicit tier re-points this; with no tier it keeps the pre-ladder
        value the panel always had. Same indirection lr-callout uses for its own gutter. */
     --_lr-alert-padding: var(--lr-space-m);
+    /* The tone the appearances spend: ink (text and status glyph), solid and on-solid (the accent
+       fill and its label). Every variant reads its loud tier, except neutral below. */
+    --_lr-alert-ink: var(--lr-color-fill-loud);
+    --_lr-alert-solid: var(--lr-color-fill-loud);
+    --_lr-alert-on-solid: var(--lr-color-on-loud);
+    /* How far the close control is pulled into the gutter; see the close-button rule. Declared here
+       so the icon and message bands can match the close control's laid-out height. */
+    --_lr-alert-close-pull: min(var(--lr-space-xs), var(--_lr-alert-padding));
+  }
+
+  /* The neutral row's loud tier follows the brand in the default look (it is the primary-action
+     colour), so neutral text and glyphs painted from it read as brand. Neutral keeps the body text
+     colour, and its accent solid uses the row's normal fill. Same mapping as lr-callout. */
+  :host([variant='neutral']) {
+    --_lr-alert-ink: var(--lr-color-text);
+    --_lr-alert-solid: var(--lr-color-neutral-fill-normal);
+    --_lr-alert-on-solid: var(--lr-color-neutral-on-normal);
   }
 
   :host([open]),
@@ -44,16 +61,16 @@ export const styles = css`
   }
 
   :host([appearance='accent']) {
-    --_lr-alert-fill: var(--lr-color-fill-loud);
-    --_lr-alert-text: var(--lr-color-on-loud);
-    --_lr-alert-border: var(--lr-color-fill-loud);
+    --_lr-alert-fill: var(--_lr-alert-solid);
+    --_lr-alert-text: var(--_lr-alert-on-solid);
+    --_lr-alert-border: var(--_lr-alert-solid);
   }
   :host(:is([appearance='filled'], [appearance='plain'])) {
     --_lr-alert-border: transparent;
   }
   :host(:is([appearance='outlined'], [appearance='plain'])) {
     --_lr-alert-fill: transparent;
-    --_lr-alert-text: var(--lr-color-fill-loud);
+    --_lr-alert-text: var(--_lr-alert-ink);
   }
 
   /* A queued alert renders its base with both hidden and inert. inert is platform-enforced, but
@@ -108,7 +125,7 @@ export const styles = css`
     /* The status ink follows the appearance's own text slot: on-loud over the accent fill, the loud
        fill everywhere else. The literal loud token painted the glyph in the accent panel's own
        background colour. */
-    color: var(--_lr-alert-text, var(--lr-color-fill-loud));
+    color: var(--_lr-alert-text, var(--_lr-alert-ink));
     font-size: var(--lr-font-size-lg);
     line-height: var(--lr-line-height-none);
     min-inline-size: 0;
@@ -131,6 +148,30 @@ export const styles = css`
     unicode-bidi: plaintext;
   }
 
+  /* Beside a close control the row is at least that control's laid-out height (its hit area less
+     the pull-out on both block edges). The message stretches to the row and centres its single
+     block, so a one-line message sits on the close control's centre line while a wrapped message,
+     the tallest item, fills the row from its top. The icon centres in a band of the same height at
+     the row start, so it stays on the first line either way. */
+  :host([closable]) [part='message'] {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+  }
+  /* The slot is the message part's single flex item: as one block box it keeps slotted text and
+     inline elements in one inline formatting context rather than separate flex items. The bidi rule
+     is repeated because unicode-bidi does not inherit and this block now owns the paragraph. */
+  :host([closable]) [part='message'] > slot {
+    display: block;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    unicode-bidi: plaintext;
+  }
+  :host([closable]) [part='icon'] {
+    align-items: center;
+    min-block-size: calc(var(--lr-icon-button-size) - 2 * var(--_lr-alert-close-pull));
+  }
+
   [part~='close-button'] {
     ${iconAction}
     grid-column: 3;
@@ -147,7 +188,6 @@ export const styles = css`
        The hit-area floor above holds the shared tappable-target token at every tier, because it is
        a WCAG 2.5.8 minimum rather than a density knob -- a dense alert shrinks its gutter and its
        text and keeps its hit area. */
-    --_lr-alert-close-pull: min(var(--lr-space-xs), var(--_lr-alert-padding));
     margin-block: calc(-1 * var(--_lr-alert-close-pull));
     margin-inline-end: calc(-1 * var(--_lr-alert-close-pull));
     padding: var(--lr-space-xs);
@@ -176,7 +216,7 @@ export const styles = css`
     inset-inline: 0;
     inset-block-end: 0;
     block-size: var(--lr-size-4px);
-    background: var(--_lr-alert-text, var(--lr-color-fill-loud));
+    background: var(--_lr-alert-text, var(--_lr-alert-ink));
     transform: scaleX(1);
   }
 

@@ -17,9 +17,14 @@ export const styles = css`
     justify-content: center;
     gap: var(--lr-toggle-gap, var(--lr-form-control-gap));
     /* WCAG 2.5.8: the whole button is the target, and both axes keep a 1.5rem floor so even an
-       empty 2xs tier stays conformant. The inline floor also makes an icon-only toggle square. */
+       empty 2xs tier stays conformant. The inline floor also makes an icon-only toggle square; the
+       opt-in token can only raise it, never drop below the conformant floor. */
     min-block-size: max(var(--lr-form-control-height), var(--lr-size-1-5rem));
-    min-inline-size: max(var(--lr-form-control-height), var(--lr-size-1-5rem));
+    min-inline-size: max(
+      var(--lr-toggle-min-inline-size, var(--lr-size-1-5rem)),
+      var(--lr-form-control-height),
+      var(--lr-size-1-5rem)
+    );
     max-inline-size: 100%;
     margin: 0;
     padding-block: 0;

@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -176,7 +176,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   /** The pressed chips' values: a string in `single` (empty when none), an array otherwise. In
    *  `single` an array assignment keeps its first entry; in `multiple` a string is read as a
-   *  comma-separated list. `null`/`undefined` clears. Silent: never fires `lr-change`.
+   *  comma-separated list. `null`/`undefined` clears. Silent: never fires `lr-change`. A chip whose
+   *  own `value` is assigned or changed later is pressed or released to match.
    *  @default '' */
   @property()
   get value(): string | string[] {
@@ -229,7 +230,10 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     this.armVisibilityObserver();
     // A synchronous disconnect/reconnect has no reactive property change, so updated() does not
     // rerun. Re-snapshot the restored author state and reapply collapse ownership immediately.
-    if (this.hasUpdated) this.reconcileChildVisibilityAndFocus();
+    if (this.hasUpdated) {
+      this.reconcileChildVisibilityAndFocus();
+      this.observeChipValues();
+    }
   }
 
   private armVisibilityObserver(): void {
@@ -287,6 +291,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    this.observeChipValues();
     this.syncSelectedChips();
     const overflowRepair = this.overflowFocusRepair;
     this.overflowFocusRepair = undefined;
@@ -294,6 +299,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.observeChipValues();
     this.resetVisibilityObserver();
     this.observedChildren.clear();
     this.pendingHiddenWrites.clear();
@@ -571,6 +577,45 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   private isAllChip(chip: { value?: string }): boolean {
     return this.allValue != null && chip.value === this.allValue;
+  }
+
+  /** Per-child observers of a chip's own `value`, which is a plain property no attribute or slot
+   *  change reports: a chip given its value after the group's `value` must still be pressed. */
+  private readonly chipValueControllers = new Map<Element, ReactiveController>();
+  private chipValueSyncQueued = false;
+
+  private observeChipValues(): void {
+    const children = new Set(this.selection === 'none' || !this.isConnected ? [] : this.assignedChildren());
+    for (const [child, controller] of this.chipValueControllers) {
+      if (children.has(child)) continue;
+      (child as Element & Partial<ReactiveControllerHost>).removeController?.(controller);
+      this.chipValueControllers.delete(child);
+    }
+    for (const child of children) {
+      const host = child as Element & Partial<ReactiveControllerHost> & { value?: unknown };
+      if (this.chipValueControllers.has(child) || typeof host.addController !== 'function') continue;
+      let seen = host.value;
+      const controller: ReactiveController = {
+        hostUpdated: () => {
+          if (host.value === seen) return;
+          seen = host.value;
+          this.scheduleChipValueSync();
+        },
+      };
+      host.addController(controller);
+      this.chipValueControllers.set(child, controller);
+    }
+  }
+
+  /** Coalesces the value changes of one task; writing `selected` inside a chip's own update cycle
+   *  would schedule a second update from within the first. */
+  private scheduleChipValueSync(): void {
+    if (this.chipValueSyncQueued) return;
+    this.chipValueSyncQueued = true;
+    queueMicrotask(() => {
+      this.chipValueSyncQueued = false;
+      if (this.isConnected) this.syncSelectedChips();
+    });
   }
 
   /** Writes the selection onto the chips. Idempotent; a no-op while `selection` is `none`. */

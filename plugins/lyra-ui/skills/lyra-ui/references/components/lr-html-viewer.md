@@ -27,7 +27,10 @@ preview.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS
-`max-height` values, declaration breaks, and `url()` are ignored. A nonempty host `aria-label`
+`max-height` values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. A nonempty host `aria-label`
 makes the host the sole named semantic owner (the host takes the `document` role through
 `ElementInternals`); an explicitly empty host label keeps the shadow
 `document` role with an empty name, and an absent host label falls back to `name` or the localized

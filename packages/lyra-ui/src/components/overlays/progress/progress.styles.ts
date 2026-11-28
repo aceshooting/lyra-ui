@@ -22,6 +22,11 @@ export const styles = css`
   :host([variant]) {
     --_lr-progress-indicator-variant-color: var(--lr-color-fill-loud);
   }
+  /* The neutral row's loud tier follows the brand in the default look (it is the primary-action
+     colour), so a neutral indicator painted from it read as brand; neutral is the quiet text grey. */
+  :host([variant='neutral']) {
+    --_lr-progress-indicator-variant-color: var(--lr-color-text-quiet);
+  }
   /* The track-thickness size ladder. Both spellings of every non-'m' tier are matched, matching
      internal/sizes.styles.ts's own convention; 'm'/'medium' need no rule of their own since the
      unconditional --_lr-progress-track-height above already IS that tier. */
@@ -156,6 +161,11 @@ export const ringStyles = css`
      bare :host default above still guards a not-yet-updated element. */
   :host([variant]) {
     --_lr-progress-ring-indicator-variant-color: var(--lr-color-fill-loud);
+  }
+  /* The neutral row's loud tier follows the brand in the default look (it is the primary-action
+     colour), so a neutral indicator painted from it read as brand; neutral is the quiet text grey. */
+  :host([variant='neutral']) {
+    --_lr-progress-ring-indicator-variant-color: var(--lr-color-text-quiet);
   }
   /* The diameter size ladder. Both spellings of every non-'m' tier are matched, matching
      internal/sizes.styles.ts's own convention; 'm'/'medium' need no rule of their own since the

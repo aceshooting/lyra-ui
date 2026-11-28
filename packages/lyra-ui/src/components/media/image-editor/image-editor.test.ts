@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 function photo(): string {
   const canvas = document.createElement('canvas');
@@ -173,4 +174,25 @@ describe('<lr-image-editor>', () => {
     expect(!!root.querySelector('canvas')).to.equal(false);
     expect(root.textContent).to.contain('The image failed to load.');
   });
+});
+
+it('paints the pressed before/after toggle with the system selection pair under forced colors', async () => {
+  const { root } = await gradientEditor();
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'forced-color-adjust: none; color: Highlight; background: HighlightText';
+    root.append(probe);
+    const [before, after] = [...root.querySelectorAll<HTMLButtonElement>('.actions button')].map((button) => getComputedStyle(button));
+    expect([after!.backgroundColor, after!.color]).to.deep.equal([getComputedStyle(probe).color, getComputedStyle(probe).backgroundColor]);
+    expect(before!.backgroundColor).to.not.equal(after!.backgroundColor);
+    probe.remove();
+  } finally {
+    await setForcedColors('none');
+  }
 });

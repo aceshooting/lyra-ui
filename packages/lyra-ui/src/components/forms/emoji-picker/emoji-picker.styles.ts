@@ -1,5 +1,6 @@
 import { activeFill, activeFillTowardText, disabledControl, focusRing, focusRingInset, focusRingInwardOffset, focusRingOffsetInward, hoverFill, hoverFillTowardText, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlFocusHalo, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 
 export const styles = css`
@@ -74,10 +75,18 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default));
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border: var(--lr-border-width-thin) solid var(--lr-emoji-picker-border-color, var(--lr-color-border));
     border-radius: var(--lr-emoji-picker-radius, var(--_lr-emoji-picker-radius-default));
-    padding: var(--lr-space-s);
-    background: var(--lr-color-surface);
+    padding: var(--lr-emoji-picker-padding, var(--lr-space-s));
+    background: var(--lr-emoji-picker-bg, var(--lr-color-surface));
+  }
+  /* frame='plain' dissolves the container into whatever frames it (a popover, a card, a drawer),
+     so only one frame is drawn. It still reads --lr-emoji-picker-padding, with its own 0 fallback;
+     the background and border tokens are card chrome and stay unpainted. */
+  :host([frame='plain']) [part='base'] {
+    padding: var(--lr-emoji-picker-padding, 0);
+    background: transparent;
+    border: none;
   }
   /* :host(:disabled), not :host([disabled]): as a form-associated element (FormAssociated mixin ->
      static formAssociated = true), :disabled tracks its own disabled attribute or an ancestor
@@ -384,4 +393,5 @@ export const styles = css`
     }
   }
   ${formControlTouchFontFloor(css`[part='search']`)}
+  ${formControlLabelPlacement}
 `;

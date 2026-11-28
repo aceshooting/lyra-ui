@@ -86,7 +86,8 @@ selection.
 - `active: string = ''` (reflected) — the active tab's panel name; falls back to the first enabled
   tab whenever the current value doesn't resolve to one, and to the following (else preceding)
   enabled tab when the active tab is removed, disabled or made inert (tracked via a
-  `MutationObserver`)
+  `MutationObserver`). A name assigned while the group has no tabs yet is kept and selected once
+  its tab arrives
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
   `role="tablist"` strip; attribute-reflects from a host-level `aria-label`. `null` omits the
   attribute; an explicitly empty value is preserved (there is no localized default name).

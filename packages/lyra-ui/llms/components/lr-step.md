@@ -23,13 +23,15 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 **Properties:** `name: string = ''` (reflected; matched by the stepper's `active`, `goTo()` and events);
 `completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable; a disabled button while the
 stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
-'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline);
+'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
+`neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier);
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off under
 `prefers-reduced-motion`); `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
 `clickable`; nothing else needs setting by hand.
 
-More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`.
+More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`; a
+call before the first render is applied once the step has rendered. `blur()` releases that button.
 `withDescription` (attribute `with-description`, default `false`): Server rendering only: set it
 when a `description` is slotted so the server markup includes it before hydration.
 

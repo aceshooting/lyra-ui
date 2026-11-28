@@ -110,6 +110,12 @@ export const styles = css`
   [part='icon'][hidden], [part='close-button'][hidden] { display: none; }
   [part='heading'] { margin-block-end: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold); }
   [part='content'] { grid-column: 2; min-inline-size: 0; overflow-wrap: break-word; }
+  /* Beside a close control the row is at least that control tall. The content stretches to the row
+     and centres its column, so a one-line message sits on the close control's centre line while a
+     wrapped message, the tallest item, fills the row from its top. The icon centres in a band of
+     the close control's height at the row start, so it stays on the first line either way. */
+  :host([closable]) [part='content'] { display: flex; flex-direction: column; justify-content: center; align-self: stretch; }
+  :host([closable]) [part='icon'] { align-items: center; min-block-size: var(--lr-icon-button-size); }
   [part='message'] { min-inline-size: 0; overflow-wrap: break-word; }
   /* The hit target meets --lr-icon-button-size in both the default panel and the compact [inline]
      variant below; only the visible glyph shrinks for [inline], on the separate

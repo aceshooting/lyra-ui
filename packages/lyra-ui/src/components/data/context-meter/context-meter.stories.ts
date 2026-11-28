@@ -258,3 +258,12 @@ export const FilterWithEmptyAndDisabledBands: Story = {
     ]);
   },
 };
+
+/** `valueFormatter` formats every token count, including the legend's values. */
+export const FormattedCounts: Story = {
+  render: () => html`<lr-context-meter total="131072" label="128K context window" with-legend legend-display="label-value"
+    .valueFormatter=${(value: number) => `${Math.round(value / 1024)}K`}></lr-context-meter>`,
+  play: async ({ canvasElement }) => {
+    withSegments(canvasElement.querySelector('lr-context-meter')!, CONTEXT_SEGMENTS);
+  },
+};

@@ -276,7 +276,7 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-color-picker-gap, var(--_lr-color-picker-gap));
-    padding: var(--lr-space-s);
+    padding: var(--lr-color-picker-padding, var(--lr-space-s));
     /* Fill and edge from the shared overlay-surface family
        (internal/overlay-surface.styles.ts). The radius arm stays this component's own hook, with
        the family only as its middle fallback, so a component-scoped override still wins. */
@@ -299,6 +299,14 @@ export const styles = css`
     position: static;
     inset: auto;
     box-shadow: none;
+  }
+  /* An inline frame='plain' panel dissolves into whatever frames it (a popover, a card, a drawer),
+     so only one frame is drawn. It still reads --lr-color-picker-padding, with its own 0 fallback.
+     The popup panel floats over page content and keeps its overlay frame. */
+  :host([inline][frame='plain']) [part~="panel"] {
+    padding: var(--lr-color-picker-padding, 0);
+    background: transparent;
+    border: none;
   }
   :host([inline]) .glass-scroll-layer { display: none; }
   :host(:not([inline])) .glass-scroll-layer {

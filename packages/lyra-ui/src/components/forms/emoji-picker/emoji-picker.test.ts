@@ -2582,3 +2582,64 @@ it('falls back to a localized group name and the glyph content for blank caller 
   const labels = [...el.shadowRoot!.querySelectorAll('[part="group-label"]')].map((node) => node.textContent?.trim());
   expect(labels).to.deep.equal(['Group custom']);
 });
+
+it('places the label in an inline-start column with label-placement="start" and keeps it above by default', async () => {
+  const geometry = async (placement: string | null, width: number) => {
+    const el = await connectEmojiPicker();
+    el.groups = groups;
+    el.label = 'Reaction';
+    el.hint = 'Pick one';
+    if (placement) el.setAttribute('label-placement', placement);
+    el.style.inlineSize = `${width}px`;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const label = root.querySelector('[part~="form-control-label"]')!.getBoundingClientRect();
+    const base = root.querySelector('[part="base"]')!.getBoundingClientRect();
+    const hint = root.querySelector('[part~="hint"]')!.getBoundingClientRect();
+    return { el, beside: label.right <= base.left + 1 && Math.abs(label.top - base.top) < base.height, hintUnderField: Math.abs(hint.left + parseFloat(getComputedStyle(root.querySelector('[part~="hint"]')!).paddingInlineStart) - base.left) < 2 };
+  };
+  const start = await geometry('start', 640);
+  expect(start.el.labelPlacement).to.equal('start');
+  expect([start.beside, start.hintUnderField]).to.deep.equal([true, true]);
+  const narrow = await geometry('start', 200);
+  expect(narrow.beside, 'collapses above the field when narrow').to.equal(false);
+  const unset = await geometry(null, 640);
+  expect([unset.el.labelPlacement, unset.el.getAttribute('label-placement'), unset.beside]).to.deep.equal(['top', 'top', false]);
+});
+
+describe('lr-emoji-picker frame', () => {
+  const surface = (el: LyraEmojiPicker) => getComputedStyle(el.shadowRoot!.querySelector('[part="base"]')!);
+  const resolved = (el: LyraEmojiPicker, property: 'backgroundColor' | 'borderTopColor' | 'paddingTop', declaration: string) => {
+    const probe = document.createElement('span');
+    probe.setAttribute('style', `display:block;border-top:1px solid transparent;${declaration}`);
+    el.shadowRoot!.append(probe);
+    const value = getComputedStyle(probe)[property];
+    probe.remove();
+    return value;
+  };
+
+  it('defaults to the card frame and frame="plain" drops the background, border and padding', async () => {
+    const el = await connectEmojiPicker();
+    el.groups = groups;
+    await el.updateComplete;
+    expect([el.frame, el.getAttribute('frame')]).to.deep.equal(['card', 'card']);
+    expect(surface(el).backgroundColor).to.equal(resolved(el, 'backgroundColor', 'background-color:var(--lr-color-surface)'));
+    expect(surface(el).borderTopStyle).to.equal('solid');
+    expect(surface(el).paddingTop).to.equal(resolved(el, 'paddingTop', 'padding-top:var(--lr-space-s)'));
+    el.frame = 'plain';
+    await el.updateComplete;
+    const plain = surface(el);
+    expect([plain.backgroundColor, plain.borderTopStyle, plain.paddingTop]).to.deep.equal(['rgba(0, 0, 0, 0)', 'none', '0px']);
+  });
+
+  it('restyles the card through the frame tokens, and plain still reads the padding token', async () => {
+    const el = await connectEmojiPicker();
+    el.groups = groups;
+    el.style.cssText = '--lr-emoji-picker-bg: rgb(1, 2, 3); --lr-emoji-picker-border-color: rgb(4, 5, 6); --lr-emoji-picker-padding: 9px';
+    await el.updateComplete;
+    expect([surface(el).backgroundColor, surface(el).borderTopColor, surface(el).paddingTop]).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)', '9px']);
+    el.frame = 'plain';
+    await el.updateComplete;
+    expect([surface(el).backgroundColor, surface(el).paddingTop]).to.deep.equal(['rgba(0, 0, 0, 0)', '9px']);
+  });
+});

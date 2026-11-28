@@ -34,9 +34,9 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { decimalPlaces, finiteAdd, finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
-import { csvRow } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
@@ -1073,24 +1073,26 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * empty aligned cells, so a longer or ragged series is never truncated or shifted. Prepared
    * ordered series export each displayed observation on a separate row, with original index
    * and coordinates in its label and empty cells for other series. No source read is started.
+   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
+   * SVG ignores them.
    */
-  exportData(format: LyraLiteChartExportFormat): string {
+  exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'svg') {
       const XMLSerializerCtor = this.ownerDocument.defaultView?.XMLSerializer;
       if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
       return new XMLSerializerCtor().serializeToString(this.svgEl);
     }
-    const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)]);
+    const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)], options);
     if (this.preparedModel?.kind === 'series') {
       const rows: string[] = [];
       this.preparedModel.series.forEach((entry, datasetIndex) => entry.samples.forEach((point, index) => {
         if (!point || point.y === null) return;
         const label = this.datumLabel(datasetIndex, index);
-        const value = this.formatter?.({ value: point.y, surface: 'export', datasetIndex, index,
+        const value = callerFormatterCell(this.formatter, { value: point.y, surface: 'export', datasetIndex, index,
           label, seriesLabel: entry.label, axis: 'y' }) ?? point.y;
-        rows.push(csvRow([label, ...this.displayDatasets.map((_series, position) => position === datasetIndex ? value : '')]));
+        rows.push(csvRow([label, ...this.displayDatasets.map((_series, position) => position === datasetIndex ? value : '')], options));
       }));
-      return [header, ...rows].join('\r\n');
+      return csvLines([header, ...rows], options);
     }
     const rows = Array.from({ length: this.recordCount() }, (_, index) => {
       const label = this.displayLabels[index] ?? '';
@@ -1099,7 +1101,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ...this.displayDatasets.map((series, datasetIndex) => {
           const value = series.data[index];
           return typeof value === 'number' && Number.isFinite(value)
-            ? this.formatter?.({
+            ? callerFormatterCell(this.formatter, {
                 value,
                 surface: 'export',
                 datasetIndex,
@@ -1110,9 +1112,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               }) ?? value
             : '';
         }),
-      ]);
+      ], options);
     });
-    return [header, ...rows].join('\r\n');
+    return csvLines([header, ...rows], options);
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -1686,7 +1688,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     datasetIndex: number,
     index?: number,
   ): string | undefined {
-    return this.formatter?.({
+    return callerFormatterText(this.formatter, {
       value,
       surface: 'visual',
       datasetIndex,
@@ -1694,7 +1696,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       label,
       seriesLabel: this.displayDatasets[datasetIndex]?.label,
       axis: 'y',
-    }) ?? this.pointText?.(label, value, datasetIndex);
+    }) ?? callerFormatterText(this.pointText, label, value, datasetIndex);
   }
 
   private formatTableCell(
@@ -1702,7 +1704,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     context: LyraLiteChartTableCellContext,
     numberFormat: Intl.NumberFormat,
   ): string {
-    return this.formatter?.({
+    return callerFormatterText(this.formatter, {
       value,
       surface: 'table',
       datasetIndex: context.datasetIndex ?? undefined,
@@ -1711,7 +1713,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       seriesLabel: context.seriesLabel ?? undefined,
       axis: 'y',
       ...(context.kind === 'total' ? { statistic: 'total' as const } : {}),
-    }) ?? this.tableCellFormatter?.(value, context) ??
+    }) ?? callerFormatterText(this.tableCellFormatter, value, context) ??
       formatChartValue(value, this.effectiveLocale, numberFormat);
   }
 
@@ -1863,7 +1865,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const mark = marks[index];
     if (!mark) return undefined;
     const series = normalizeLabel(this.displayDatasets[mark.datasetIndex]?.label) ?? this.localize('chartSeriesLabel');
-    const custom = this.formatter?.({
+    const custom = callerFormatterText(this.formatter, {
       value: mark.value,
       surface: 'spoken',
       datasetIndex: mark.datasetIndex,
@@ -2343,8 +2345,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // This chart has exactly one value scale, but the formatter contract is shared with
     // `<lr-chart>`, where it is the field that tells a dual-axis formatter which unit to render.
     // Naming it here too is what lets one formatter serve both components unchanged.
-    return this.formatter?.({ value, surface: 'tick', axis: 'y' }) ??
-      (this.tickFormat ? this.tickFormat(value) : formatTick(value, this.effectiveLocale));
+    return callerFormatterText(this.formatter, { value, surface: 'tick', axis: 'y' }) ??
+      callerFormatterText(this.tickFormat, value) ?? formatTick(value, this.effectiveLocale);
   }
 
   private renderGrid(
@@ -3238,7 +3240,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
                       style=${styleMap({ backgroundColor: this.colorFor(i, s) })}
                     ></span>
                     ${s.label}${this.formatter || this.legendText
-                      ? html`<span part="legend-text">${isolateHtml(this.formatter?.({
+                      ? html`<span part="legend-text">${isolateHtml(callerFormatterText(this.formatter, {
                           value: recordSample.rowIndexes.reduce(
                             (sum, index) => {
                               const value = s.data[index];
@@ -3252,7 +3254,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
                           datasetIndex: i,
                           seriesLabel: s.label,
                           axis: 'y',
-                        }) ?? this.legendText?.(s.label, i), direction)}</span>`
+                        }) ?? callerFormatterText(this.legendText, s.label, i), direction)}</span>`
                       : nothing}
                   </span>
                 `;

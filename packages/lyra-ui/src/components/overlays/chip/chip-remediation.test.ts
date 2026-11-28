@@ -46,3 +46,13 @@ it('preserves authored hidden and inert states while replacing a collapsed child
   expect(group.querySelector<HTMLElement>('#inert')!.hidden).to.be.false;
   expect(group.querySelector<HTMLElement>('#visible')!.hidden).to.be.false;
 });
+
+it('sets the label font family through --lr-chip-font-family and inherits the surrounding family when unset', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="font-family: serif">
+    <lr-chip>Plain</lr-chip><lr-chip style="--lr-chip-font-family: monospace">v1.2.3</lr-chip>
+  </div>`);
+  const [plain, mono] = [...wrapper.querySelectorAll('lr-chip')];
+  await (plain as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const family = (chip: Element) => getComputedStyle(chip.shadowRoot!.querySelector('[part="base"]')!).fontFamily;
+  expect([family(plain!), family(mono!)]).to.deep.equal([getComputedStyle(plain!).fontFamily, 'monospace']);
+});

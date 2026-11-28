@@ -15,7 +15,7 @@ export const DOCX_REMOTE_LIMITS: Readonly<{ bytes: number; chunks: number }> = O
 export interface DocxFetchOptions {
   /** Cancels the request and any body read; the result is then `aborted`. */
   readonly signal?: AbortSignal;
-  /** Absolute web base for a relative URL. Defaults to the global `location`, when one exists. */
+  /** Absolute base for a relative URL. Defaults to the global `location`, when one exists. */
   readonly baseUrl?: string;
   /** The requesting realm's `fetch`. Defaults to `globalThis.fetch`. */
   readonly fetch?: typeof globalThis.fetch;
@@ -26,24 +26,50 @@ export interface DocxFetchOptions {
 const fetchSchemes = new Set(['http:', 'https:', 'blob:', 'data:']);
 const parseBase = 'https://lyra.invalid/';
 
+// The core library's same-origin custom-scheme rule (`isFetchableProtocolUrl()` / `safeFetchUrl()`
+// in lyra-ui's internal safe-url module), replicated because that module is not a public entry
+// point: a document served from its own scheme (`app://host/`) may fetch exactly its own origin.
+// The document must hold a real tuple origin; script-executing, `file:` and `about:` schemes and
+// credentialed URLs never qualify.
+const neverSameOriginSchemes = new Set(['javascript:', 'vbscript:', 'file:', 'about:']);
+
+function isDocumentOriginUrl(href: string): boolean {
+  const place = (globalThis as { location?: { protocol?: unknown; host?: unknown; origin?: unknown } }).location;
+  if (!place) return false;
+  const { protocol, host, origin } = place;
+  if (typeof protocol !== 'string' || typeof host !== 'string' || typeof origin !== 'string') return false;
+  if (host === '' || origin === 'null' || origin !== `${protocol}//${host}` || neverSameOriginSchemes.has(protocol)) return false;
+  let parsed: URL;
+  try { parsed = new URL(href); }
+  catch { return false; }
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  if (parsed.protocol !== protocol || parsed.host !== host) return false;
+  return parsed.origin === 'null' || parsed.origin === origin;
+}
+
 function scheme(url: string): string | null {
   try { return new URL(url, parseBase).protocol; }
   catch { return null; }
 }
 
+/** True for an allowlisted scheme or the document's own custom-scheme origin. */
+function fetchable(url: string): boolean {
+  const raw = scheme(url);
+  return raw !== null && (fetchSchemes.has(raw) || isDocumentOriginUrl(url));
+}
+
 /**
  * Returns an absolute URL that is safe to fetch, or null. The source is checked before resolution,
  * so an executable scheme never reaches a URL sink, and again after resolution against `base`.
- * Relative input needs an absolute web base.
+ * Relative input needs an absolute base: a web one, or the document's own custom-scheme origin.
  */
 function safeDocxFetchUrl(url: unknown, base: string | undefined): string | null {
   if (typeof url !== 'string') return null;
   const trimmed = url.trim();
-  const raw = trimmed && scheme(trimmed);
-  if (!raw || !fetchSchemes.has(raw)) return null;
+  if (!trimmed || !fetchable(trimmed)) return null;
   try {
     const absolute = new URL(trimmed, base === undefined ? undefined : new URL(base)).href;
-    return fetchSchemes.has(new URL(absolute).protocol) ? absolute : null;
+    return fetchable(absolute) ? absolute : null;
   } catch { return null; }
 }
 
@@ -155,8 +181,8 @@ export async function fetchDocxBytes(url: string, options: DocxFetchOptions = {}
     if (typeof response.arrayBuffer !== 'function') { cancelBody(response); return refused('fetch-failed'); }
     if (controller.signal.aborted) { cancelBody(response); return refused('aborted'); }
     // A redirect cannot leave the allowlist in a browser; check anyway so a foreign fetch cannot either.
-    const final = typeof response.url === 'string' && response.url ? scheme(response.url) : null;
-    if (!response.ok || (final !== null && !fetchSchemes.has(final))) { cancelBody(response); return refused('fetch-failed'); }
+    const final = typeof response.url === 'string' && response.url && scheme(response.url) !== null ? response.url : null;
+    if (!response.ok || (final !== null && !fetchable(final))) { cancelBody(response); return refused('fetch-failed'); }
     try { return Object.freeze({ ok: true, value: await readBounded(response, controller.signal) }); }
     catch (error) { return refused(controller.signal.aborted ? 'aborted' : error instanceof ReadRefusal ? error.code : 'fetch-failed'); }
   } catch {

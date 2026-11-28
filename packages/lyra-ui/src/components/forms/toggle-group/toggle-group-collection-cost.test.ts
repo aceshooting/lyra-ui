@@ -58,7 +58,7 @@ function countValueReads(toggles: readonly LyraToggle[], operation: () => void):
 
 function assignWithMatchingReads(group: LyraToggleGroup, requested: readonly string[]): number {
   const seam = group as unknown as {
-    applyValue(current: readonly LyraToggle[], wanted: readonly string[]): void;
+    applyValue(current: readonly LyraToggle[], wanted: readonly string[]): boolean;
   };
   const original = seam.applyValue;
   const descriptor = Object.getOwnPropertyDescriptor(group, 'applyValue');
@@ -66,9 +66,13 @@ function assignWithMatchingReads(group: LyraToggleGroup, requested: readonly str
   let calls = 0;
   Object.defineProperty(group, 'applyValue', {
     configurable: true,
-    value: (current: readonly LyraToggle[], wanted: readonly string[]): void => {
+    value: (current: readonly LyraToggle[], wanted: readonly string[]): boolean => {
       calls += 1;
-      reads += countValueReads(current, () => original.call(group, current, wanted));
+      let matched = false;
+      reads += countValueReads(current, () => {
+        matched = original.call(group, current, wanted);
+      });
+      return matched;
     },
   });
   try {

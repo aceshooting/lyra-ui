@@ -124,7 +124,9 @@ slot="spark">`, or other compact trend visual — `lr-stat` only reserves the sl
 render one itself), `sub` (rich sub-line content — overrides the `sub` attribute when slotted content
 is provided), `actions` (compact controls such as `<lr-help>` or an `<lr-icon-button>`, placed at the
 inline end of the label row in `[part="actions"]`, which collapses while empty). In a linked stat, an interactive slotted descendant keeps its own focus and action;
-clicking non-interactive slotted content still follows the whole-card link.
+clicking non-interactive slotted content still follows the whole-card link. Host `click()`,
+`focus()` and `blur()` reach the whole-card anchor of a linked stat (a `focus()` before the first
+render is applied once it has rendered).
 
 **CSS parts:** `base` (a `<div>`, or an `<a>` for a safe `href`), `icon`, `label` (carries `hidden`,
 and is collapsed, whenever `label` is empty — a label-less stat leaves no blank line above the

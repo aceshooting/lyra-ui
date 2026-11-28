@@ -59,6 +59,10 @@ shows a localized `limit` notice with the admitted and source counts.
   from the previous stage otherwise rendered above each later stage.
 - `sharePrecision: number = 0` (attribute `share-precision`; fraction digits for every share and
   drop-off percentage, clamped to `0`–`20`)
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats each stage's absolute
+  value (`[part="stage-value"]`); shares and drop-offs stay percentages. A throwing formatter or a
+  `null`/`undefined` result falls back to the locale number format; any other result is converted
+  to text. Unset, the locale number format applies.
 
 ```ts
 interface LyraFunnelStage {

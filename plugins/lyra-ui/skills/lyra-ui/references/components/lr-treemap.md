@@ -37,7 +37,10 @@ weights are derived from their children. The table identifies descendants by the
 and remains available to assistive technology while visually collapsed. The chart displays up to
 1,000 tiles and table rows, chosen level by level and largest first so every top-level category
 remains, and shows a notice when it reaches a data or rendering limit. A value too small to draw
-stays in the table, with its own notice. A node with an invalid value or no valid children does
+stays in the table, with its own notice. A node with a missing, blank or repeated `id`, or a leaf
+whose `value` is negative, non-finite or not a number, is omitted with a localized `valueInvalid`
+notice ("The value is invalid."); when no node remains, that text is the error status instead. A
+zero-valued leaf is omitted silently. A node with an invalid value or no valid children does
 not reserve its ID, so a later valid node can use it. If `valueFormatter` throws, the value uses
 the default formatting.
 

@@ -16,8 +16,10 @@ export const styles = css`
   :host(:where([size])) {
     font-size: var(--lr-form-control-font-size);
   }
+  /* --lr-color-neutral is the neutral row's loud tier, which follows the brand in the default look;
+     neutral is the quiet text grey instead. */
   :host([data-effective-variant='neutral']) {
-    --_lr-gauge-variant-fill: var(--lr-gauge-neutral-fill, var(--lr-color-neutral));
+    --_lr-gauge-variant-fill: var(--lr-gauge-neutral-fill, var(--lr-color-text-quiet));
   }
   :host([data-effective-variant='brand']) {
     --_lr-gauge-variant-fill: var(--lr-gauge-brand-fill, var(--lr-color-brand));

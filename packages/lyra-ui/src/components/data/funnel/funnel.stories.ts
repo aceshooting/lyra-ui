@@ -190,3 +190,9 @@ export const ExtremeFiniteRatios: StoryObj = {
     { label: 'Baseline', value: 1e-308 }, { label: 'Expanded', value: 1e308 },
   ]}></lr-funnel>`,
 };
+
+/** `valueFormatter` formats each stage's absolute value; shares stay percentages. */
+export const FormattedValues: StoryObj = {
+  render: () => html`<lr-funnel label="Self-serve signup" .stages=${SIGNUP}
+    .valueFormatter=${(value: number) => `${value} users`} style="max-inline-size: 32rem"></lr-funnel>`,
+};

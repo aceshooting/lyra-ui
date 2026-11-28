@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
@@ -316,10 +317,9 @@ export class LyraStat extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed); // no-op today, but keeps any future LyraElement/mixin willUpdate logic wired in
-    if (!this.hasUpdated) {
-      // Lit's server element shim has no light-DOM `children` collection. Slot assignment is a
-      // browser-only refinement, so seed from an empty collection during SSR and let slotchange
-      // establish the real browser state after hydration.
+    // Slot assignment is a browser-only refinement: the server render has no light DOM, and a
+    // hydrating first render must reproduce that markup, so the seed waits until after it.
+    this.seedFirstRenderState(() => {
       const lightChildren = Array.from(this.children ?? []);
       this.hasIcon = lightChildren.some((el) => {
         const slotName = el.getAttribute('slot');
@@ -329,7 +329,7 @@ export class LyraStat extends LyraElement {
       this.hasSparkSlot = lightChildren.some((el) => el.getAttribute('slot') === 'spark');
       this.hasSubSlot = lightChildren.some((el) => el.getAttribute('slot') === 'sub');
       this.hasActionsSlot = lightChildren.some((el) => el.getAttribute('slot') === 'actions');
-    }
+    });
     if (changed.has('rows')) {
       this.rowLabelIds = this.rows.map(() => nextId('stat-row-label'));
     }
@@ -420,6 +420,22 @@ export class LyraStat extends LyraElement {
     const anchor = this.shadowRoot?.querySelector<HTMLAnchorElement>('[part="base"][href]');
     if (anchor) anchor.click();
     else super.click();
+  }
+
+  /** Focuses the real whole-card anchor when this stat is linked. A call before the first render is
+   *  applied once the stat has rendered. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    const anchor = this.shadowRoot?.querySelector<HTMLAnchorElement>('[part="base"][href]');
+    if (anchor) anchor.focus(options);
+    else super.focus(options);
+  }
+
+  /** Removes focus from whichever of this stat's internal elements holds it. */
+  override blur(): void {
+    const focused = shadowFocusTarget(this) as HTMLElement | null;
+    if (focused) focused.blur();
+    else super.blur();
   }
 
   private readonly announcements = new AnnouncementSinkController(this);

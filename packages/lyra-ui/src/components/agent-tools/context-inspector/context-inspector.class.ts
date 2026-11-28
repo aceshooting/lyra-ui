@@ -10,9 +10,12 @@ import type { ContextMeterSegment, ContextMeterTone } from '../../data/context-m
 import type { LyraCitationBadgeEventMap } from '../../retrieval/citation-badge/citation-badge.class.js';
 import type { LyraCopyButtonEventMap } from '../../utility/copy-button/copy-button.class.js';
 import type {
+  LyraExportDelimiter,
   LyraExportFormatOption,
   LyraExportButtonEventMap,
+  LyraExportLineEnding,
 } from '../../utility/export-button/export-button.class.js';
+import { exportDelimiterConverter, exportLineEndingConverter } from '../../../internal/export-text-converters.js';
 import { styles } from './context-inspector.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
@@ -213,6 +216,20 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   /** Download filename (no extension) passed through to `<lr-export-button>`. */
   @property({ attribute: 'export-filename' }) exportFilename = 'context';
 
+  /** CSV field separator passed through to `<lr-export-button>`'s `delimiter`: `','` (default),
+   *  `';'`, `'\t'` (attribute `tab`) or `'auto'`. Applies only to a CSV entry in `exportFormats`. */
+  @property({ attribute: 'export-delimiter', converter: exportDelimiterConverter })
+  exportDelimiter: LyraExportDelimiter = ',';
+
+  /** CSV row terminator passed through to `<lr-export-button>`'s `lineEnding`: `'\r\n'` (default,
+   *  attribute `crlf`) or `'\n'` (attribute `lf`). Applies only to a CSV entry in `exportFormats`. */
+  @property({ attribute: 'export-line-ending', converter: exportLineEndingConverter })
+  exportLineEnding: LyraExportLineEnding = '\r\n';
+
+  /** Prepends a UTF-8 byte-order mark to the CSV download, passed through to
+   *  `<lr-export-button>`'s `bom`. Defaults to `false`; never applies to JSON. */
+  @property({ attribute: 'export-bom', type: Boolean }) exportBom = false;
+
   private normalizedFor?: readonly ContextInspectorSegment[];
   private normalizedCache: ContextInspectorSegment[] = [];
   private readonly renderedRedactions = new WeakMap<ContextInspectorSegment, NormalizedRedaction[]>();
@@ -351,6 +368,9 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
             .rows=${this.derivedViews.rows}
             .formats=${this.exportFormats}
             filename=${this.exportFilename}
+            .delimiter=${this.exportDelimiter}
+            .lineEnding=${this.exportLineEnding}
+            ?bom=${this.exportBom}
           ></lr-export-button>
         </div>
         <div part="segments" role="list">

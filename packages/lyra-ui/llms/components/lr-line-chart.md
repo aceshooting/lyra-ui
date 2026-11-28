@@ -60,7 +60,7 @@ of every entry in these lists.**
 `1000`, range 2–1,000), `chartArea` (readonly), and `chart`.
 `type` differs only in its initial value.
 
-**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png')`, `renderChart()`, `resetZoom()`,
+**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `renderChart()`, `resetZoom()`,
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 

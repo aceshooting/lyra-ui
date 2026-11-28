@@ -458,7 +458,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       this.renderRoot.querySelector<HTMLElement>('[part="panorama-engine"]'));
   }
 
-  /** Increases the embedded pan/zoom scale by one configured step. */
+  /** Increases the embedded pan/zoom scale by one configured step, starting from the current
+   *  `zoom` even when it was assigned in the same task. */
   zoomIn(): void {
     this.changeFrameZoom('zoomIn');
   }
@@ -474,6 +475,12 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private changeFrameZoom(action: 'zoomIn' | 'zoomOut' | 'resetZoom'): void {
     const frame = this.frameEl;
     if (frame) {
+      // The frame receives these through the next render; a zoom, bound or step assigned in the
+      // same task as this call must already be the one the step starts from.
+      frame.minZoom = this.minZoom;
+      frame.maxZoom = this.maxZoom;
+      frame.zoomStep = this.zoomStep;
+      frame.zoom = this.zoom;
       frame[action]();
       this.zoom = frame.zoom;
     }

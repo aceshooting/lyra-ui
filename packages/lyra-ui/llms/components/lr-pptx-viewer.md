@@ -28,7 +28,10 @@ header text, while `label` only names the region (other viewers spell the same a
 override `label`; media spell their text alternative `alt`). A host
 `aria-label` takes precedence over
 `label` and `name`. `maxHeight` caps the scrollable `[part="container"]`; invalid CSS `max-height`
-values, declaration breaks, and `url()` are ignored. `highlights`, `activeHighlightId`, `anchor`,
+values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and the slide `[part="container"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `highlights`, `activeHighlightId`, `anchor`,
 and `anchorKinds`
 (`['text-quote', 'fragment', 'page']`) provide the shared text-viewer contract when the renderer
 exposes DOM text. A `text-quote` anchor resolves anywhere in the deck (its `prefix`/`suffix` picking
@@ -38,7 +41,8 @@ renderer-owned ids are not a stable Lyra navigation contract. Use `page`/`goToSl
 text-quote anchor instead.
 
 **Methods:** `goToSlide(index)` returns a promise and navigates the mounted presentation using the
-renderer's zero-based index. A current renderer rejection, `AbortError` included, is contained, enters the localized error
+renderer's zero-based index; it is a no-op until a newly assigned `src` has mounted, as is
+`renderPageThumbnailToContainer()` (resolving `false`). A current renderer rejection, `AbortError` included, is contained, enters the localized error
 state, emits `lr-render-error`, and does not escape as an unhandled promise rejection.
 `renderPageThumbnailToContainer(page, container, options?)` renders a
 one-based, width-bounded DOM/SVG slide preview and resolves to a caller-owned disposable handle (or

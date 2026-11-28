@@ -837,7 +837,9 @@ never disagree with what is rendered inside it.
 - `heading: string = ''` — the section title. The `heading` slot replaces it when populated.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`) — `'1'`–`'6'` set the heading
   landmark's level; `'none'` keeps the title visible without heading semantics. Invalid values
-  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls.
+  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls. A heading
+  element (`h1`–`h6` or `role="heading"`) slotted into `heading` keeps its own level: the `heading`
+  part then drops its role and `aria-level`, re-checked whenever the slot's content changes.
 - `collapsible: boolean = false` (reflected) — opts in the built-in collapse control. The heading's
   own text becomes the button carrying `aria-expanded` and `aria-controls`, which is the accordion
   pattern; an unnamed group falls back to a localized `Collapse`/`Expand` name.

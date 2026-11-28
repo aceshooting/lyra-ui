@@ -1022,6 +1022,23 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  by the time `updated()` runs, so a dedicated flag is needed. Mirrors `lr-app-rail`'s
    *  `persistReady`. */
   private persistReady = false;
+
+  private readonly restorePriorityColumnsVisible = (): void => {
+    const parsed = readPersistedState(
+      this.storageFullKey,
+      (v): v is { priorityColumnsVisible?: unknown } => typeof v === 'object' && v !== null
+    );
+    if (
+      parsed &&
+      typeof parsed.priorityColumnsVisible === 'boolean' &&
+      !isPersistedPropertyExplicitlySet(this, 'priorityColumnsVisible') &&
+      parsed.priorityColumnsVisible !== this.priorityColumnsVisible
+    ) {
+      this.priorityColumnsVisible = parsed.priorityColumnsVisible;
+      // A restore deferred past hydration lands in a later update; it is not a change to persist.
+      if (this.hasUpdated) this.persistReady = false;
+    }
+  };
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private firstUpdateAnnouncementsReady = false;
 
@@ -2258,20 +2275,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // point (an attribute present at parse time, or a `.priorityColumnsVisible=${...}` binding) --
     // a controlled declaration stays authoritative over stale `localStorage` state instead of being
     // silently clobbered by it. The guard is `isPersistedPropertyExplicitlySet()`, which reports
-    // whether the property's setter ever ran. Neither cheaper test can answer that:
-    if (!this.hasUpdated) {
-      const parsed = readPersistedState(
-        this.storageFullKey,
-        (v): v is { priorityColumnsVisible?: unknown } => typeof v === 'object' && v !== null
-      );
-      if (
-        parsed &&
-        typeof parsed.priorityColumnsVisible === 'boolean' &&
-        !isPersistedPropertyExplicitlySet(this, 'priorityColumnsVisible')
-      ) {
-        this.priorityColumnsVisible = parsed.priorityColumnsVisible;
-      }
-    }
+    // whether the property's setter ever ran. localStorage is browser-only, so a hydrating first
+    // render (which must reproduce the server markup) restores right after that render instead.
+    this.seedFirstRenderState(this.restorePriorityColumnsVisible);
     // Ordered before the rowsByKey rebuild below, not after: client-mode sorting resolves the
     // active column through `columnsByKey`, so rebuilding it second would have the very first
     // update (where `columns` and `rows` land together) key rowsByKey off an *unsorted* order

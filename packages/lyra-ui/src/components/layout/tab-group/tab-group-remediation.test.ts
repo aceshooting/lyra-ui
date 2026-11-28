@@ -108,3 +108,39 @@ describe('keyboard chords', () => {
     expect(group.active).to.equal('a');
   });
 });
+
+describe('lr-tab-group active assigned before its tabs load', () => {
+  const appendTabs = (group: LyraTabGroup, names: string[]): void => {
+    for (const name of names) {
+      const tab = document.createElement('lr-tab');
+      tab.setAttribute('panel', name);
+      tab.textContent = name;
+      const panel = document.createElement('lr-tab-panel');
+      panel.setAttribute('name', name);
+      panel.textContent = `${name} panel`;
+      group.append(tab, panel);
+    }
+  };
+
+  it('keeps an active name assigned while the group has no tabs and selects it once they arrive', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group label="Account"></lr-tab-group>`);
+    group.active = 'settings';
+    await group.updateComplete;
+    expect(group.active).to.equal('settings');
+    appendTabs(group, ['general', 'settings']);
+    await waitUntil(() => group.shadowRoot!.querySelectorAll('[part="tab"]').length === 2, 'tabs render');
+    await group.updateComplete;
+    expect(group.active).to.equal('settings');
+    expect(group.shadowRoot!.querySelector('[part="tab"][aria-selected="true"]')?.getAttribute('data-slot')).to.equal('settings');
+  });
+
+  it('still falls back to the first tab when the pending name never arrives (unset regression)', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group label="Account"></lr-tab-group>`);
+    group.active = 'missing';
+    await group.updateComplete;
+    appendTabs(group, ['general', 'settings']);
+    await waitUntil(() => group.shadowRoot!.querySelectorAll('[part="tab"]').length === 2, 'tabs render');
+    await group.updateComplete;
+    expect(group.active).to.equal('general');
+  });
+});

@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
-import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -122,6 +122,12 @@ export class LyraRadialBar extends LyraElement {
    *  non-finite or non-positive uses the largest value among those segments. */
   @property({ converter: blankNumberConverter(undefined) }) max?: number;
 
+  /** Formats every value and maximum in the segment list (the legend text and its accessible
+   *  copy). Host-only (no attribute). A throwing formatter or a nullish result falls back to the
+   *  locale number format; any other result is converted to text. Unset (the default) uses the
+   *  locale number format. */
+  @property({ attribute: false }) valueFormatter?: (value: number) => string;
+
   private resolveSegments(): ResolvedSegment[] {
     const source: unknown = this.segments;
     if (!Array.isArray(source)) return [];
@@ -160,7 +166,8 @@ export class LyraRadialBar extends LyraElement {
   }
 
   private formatValue(value: number): string {
-    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
+    return callerFormatterText(this.valueFormatter, value) ??
+      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private segmentText(segment: ResolvedSegment): string {

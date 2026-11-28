@@ -432,9 +432,11 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
+    // A hydrating first render must reproduce the server markup, which never saw the light DOM;
+    // the seed re-reads the children right after it, so a slotted footer is revealed.
+    this.seedFirstRenderState(() => {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
-    }
+    });
     if (changed.has('tools')) {
       this.canonicalToolsCache = undefined;
       this.renderedToolLimit = MAX_RENDERED_TOOLS;

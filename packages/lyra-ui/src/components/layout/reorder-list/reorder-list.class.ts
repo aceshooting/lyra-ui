@@ -16,6 +16,7 @@ import type { LyraReorderItem } from './reorder-item.class.js';
 import {
   releaseReorderOwnerState,
   reorderIdentityChange,
+  reorderOwnerUpdate,
   updateReorderOwnerState,
 } from './reorder-owner.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -212,11 +213,40 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  at most one is ever outstanding: `moveItem()` refuses to start another while this is set. */
   private pendingReconciliation: ReorderReconciliation | null = null;
 
+  /** The upgraded direct items. A list can upgrade before its items (definitions loading after the
+   *  markup, or a server-rendered tree hydrating in document order); those wait for their
+   *  definition, see {@link awaitItemUpgrade}. */
   private get directItemElements(): LyraReorderItem[] {
     const itemTag = tag('reorder-item');
     return [...this.children].filter(
-      (element): element is LyraReorderItem => element.localName === itemTag
+      (element): element is LyraReorderItem =>
+        element.localName === itemTag &&
+        typeof (element as Partial<LyraReorderItem>)[reorderOwnerUpdate] === 'function'
     );
+  }
+
+  private itemUpgradePending = false;
+  /** Un-upgraded items already waited for once, so one that never upgrades cannot re-arm forever. */
+  private readonly awaitedItems = new WeakSet<Element>();
+
+  /** Re-syncs once the item definition is available, when a direct item has not upgraded yet. */
+  private awaitItemUpgrade(): void {
+    if (this.itemUpgradePending) return;
+    const itemTag = tag('reorder-item');
+    // The server host has no document, and no upgrades to wait for either.
+    const registry = (this as Partial<Element>).ownerDocument?.defaultView?.customElements;
+    if (!registry) return;
+    const waiting = [...this.children].filter((element) => element.localName === itemTag &&
+      typeof (element as Partial<LyraReorderItem>)[reorderOwnerUpdate] !== 'function' &&
+      !this.awaitedItems.has(element));
+    if (waiting.length === 0) return;
+    for (const element of waiting) this.awaitedItems.add(element);
+    this.itemUpgradePending = true;
+    // A defined tag resolves on the next microtask, after the upgrade pass that is still running.
+    void registry.whenDefined(itemTag).then(() => {
+      this.itemUpgradePending = false;
+      if (this.isConnected) this.onSlotChange();
+    });
   }
 
   private get itemElements(): LyraReorderItem[] {
@@ -230,6 +260,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   }
 
   private syncBoundaryState(): void {
+    this.awaitItemUpgrade();
     const directItems = this.directItemElements;
     const items = this.itemElements;
     const indexOf = new Map(items.map((item, index) => [item, index]));

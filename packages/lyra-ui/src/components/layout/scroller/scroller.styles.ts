@@ -55,6 +55,17 @@ export const styles = css`
     display: none;
   }
 
+  /* A horizontal strip with its own previous/next controls would otherwise show two scroll
+     affordances; touch, trackpad, wheel and keyboard scrolling remain. A vertical scroller keeps
+     its native scrollbar. */
+  :host([controls]:not([orientation="vertical"])) [part="viewport"] {
+    scrollbar-width: none;
+  }
+
+  :host([controls]:not([orientation="vertical"])) [part="viewport"]::-webkit-scrollbar {
+    display: none;
+  }
+
   .viewport-wrap {
     position: relative;
     min-inline-size: 0;

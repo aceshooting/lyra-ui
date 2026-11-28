@@ -9,6 +9,7 @@ import {
   parseLinkSchemes,
   safeLinkHrefWithin,
   safeActionLinkHref,
+  isFetchableProtocolUrl,
   type SafeUrlDocumentLocation,
 } from './safe-url.js';
 
@@ -290,5 +291,30 @@ describe('same-origin custom-scheme resources', () => {
   it('reads the current document location by default', () => {
     expect(safeMediaSrc('app://host/x.svg')).to.be.null;
     expect(safeMediaSrc(`${location.origin}/x.svg`)).to.equal(`${location.origin}/x.svg`);
+  });
+});
+
+describe('isFetchableProtocolUrl', () => {
+  const app: SafeUrlDocumentLocation = { protocol: 'app:', host: 'host', origin: 'app://host' };
+  const check = (url: string, documentLocation?: SafeUrlDocumentLocation | null) =>
+    isFetchableProtocolUrl(new URL(url), documentLocation);
+
+  it('admits web URLs and the document\'s own custom-scheme origin only', () => {
+    for (const url of ['http://example.test/a', 'https://example.test/a']) {
+      for (const documentLocation of [app, null, undefined]) expect(check(url, documentLocation), url).to.equal(true);
+    }
+    expect(check('app://host/assets/worker.mjs', app)).to.equal(true);
+    for (const url of ['app://other/x', 'app://host:8080/x', 'other://host/x', 'app://user:pw@host/x', 'app://user@host/x',
+      'blob:app://host/id', 'data:text/plain,x', 'javascript:alert(1)', 'file:///etc/passwd', 'about:blank']) {
+      expect(check(url, app), url).to.equal(false);
+    }
+    expect(check('app://host/x', null)).to.equal(false);
+    expect(check('app://host/x', { protocol: 'app:', host: 'host', origin: 'null' })).to.equal(false);
+    expect(check('file:///x', { protocol: 'file:', host: '', origin: 'file://' })).to.equal(false);
+  });
+
+  it('reads the current document location by default', () => {
+    expect(isFetchableProtocolUrl(new URL('app://host/x'))).to.equal(false);
+    expect(isFetchableProtocolUrl(new URL(`${location.origin}/x`))).to.equal(true);
   });
 });

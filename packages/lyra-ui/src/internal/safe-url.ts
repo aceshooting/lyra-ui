@@ -78,6 +78,23 @@ function isSameOriginCustomScheme(
   return parsed.origin === 'null' || parsed.origin === origin;
 }
 
+/** True when an already-resolved absolute `url` may be requested by a loader that only talks to
+ * web origins: an `http:`/`https:` URL, or one that names exactly the current document's own
+ * non-opaque custom-scheme origin under the rule `safeMediaSrc()` applies (so an app served from
+ * `app://host/` can load its own assets). A custom-scheme URL carrying credentials, on another
+ * origin, on an opaque-origin document, or on `javascript:`, `vbscript:`, `file:` or `about:` is
+ * refused. Credentials on an `http:`/`https:` URL are left to the caller's own check.
+ * `documentLocation` defaults to `globalThis.location`; without one only `http:`/`https:` pass. */
+export function isFetchableProtocolUrl(
+  url: URL,
+  documentLocation: SafeUrlDocumentLocation | null | undefined = currentDocumentLocation(),
+  URLCtor: typeof URL = URL,
+): boolean {
+  if (url.protocol === 'http:' || url.protocol === 'https:') return true;
+  if (url.username !== '' || url.password !== '') return false;
+  return isSameOriginCustomScheme(url.href, documentLocation, URLCtor);
+}
+
 function safeResourceUrlOrNull(
   url: unknown,
   URLCtor: typeof URL,

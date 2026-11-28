@@ -123,7 +123,8 @@ Every field-shaped control takes `label-placement="start"` (property
 `labelPlacement: 'top' | 'start'`, default `'top'`, reflected) for settings forms with an aligned
 label column: `lr-input` (and `lr-number-input`, `lr-native-time-input`), `lr-textarea`,
 `lr-select`, `lr-combobox`, `lr-date-input`, `lr-time-input`, `lr-phone-input`, `lr-token-input`,
-`lr-otp-input`, `lr-code-editor`, `lr-signature-pad`, `lr-color-picker`, `lr-locale-picker`, the
+`lr-otp-input`, `lr-code-editor`, `lr-signature-pad`, `lr-color-picker`, `lr-emoji-picker`,
+`lr-file-input`, `lr-locale-picker`, the
 catalog pickers (`lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`,
 `lr-unit-picker`), `lr-slider` (horizontal only; with `value-placement="label"` the label and
 readout row take the column), the legend-style groups `lr-checkbox-group` and `lr-radio-group` (their
@@ -3053,6 +3054,9 @@ until `<lr-icon>` is registered by something else.
 - `library?: string` / `src?: string` — forwarded to the nested `lr-icon`, preserving Shoelace
   icon-library and remote-SVG markup. Remote SVG loading inherits `lr-icon`'s URL, byte-ceiling,
   sanitization, and stale-generation guards
+- `flip?: LyraIconFlip` / `rotate: number = 0` — forwarded to the nested `lr-icon`'s `flip` and
+  `rotate`; unset by default. `flip="rtl"` mirrors the glyph only under a right-to-left direction,
+  so a directional chevron follows reading order. Slotted custom icon content is not affected
 - `accessibleLabel: string = ''` (attribute: `aria-label`) — the typed override for the button's
   accessible name; wins over `label`
 - `label: string = ''` — accessible name when `accessibleLabel` is unset
@@ -3228,6 +3232,7 @@ them leaves rendering unchanged.
 <lr-icon-button name="search" library="default" label="Search"></lr-icon-button>
 <lr-icon-button
   name="chevron-right"
+  flip="rtl"
   label="Open documentation"
   href="https://example.com/docs"
   target="_blank"
@@ -4339,7 +4344,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
 - `defaultCountry: string = ''` (attribute `default-country`) — selected when `country` has not been
   set explicitly.
 - `flags: boolean = false` (reflected) — show the selected country's flag in the country trigger as
-  `<lr-flag variant="compact" aria-label="">` (decorative; the native select already announces the
+  `<lr-flag fidelity="compact" aria-label="">` (decorative; the native select already announces the
   country name). The `<lr-flag>` element definition is registered lazily the first time any
   `lr-phone-input` enables this, so nothing flag-related is bundled while it stays off. Flag
   _artwork_ still follows the standalone `<lr-flag>` contract: install the optional
@@ -4619,7 +4624,8 @@ semantics.
 - `valueFormatter?: TimeRangeValueFormatter` (attribute: false) — maps each finite, clamped
   `aria-valuenow` to optional human-readable `aria-valuetext`; called as
   `(value, handle: TimeRangeHandle)`, where `TimeRangeHandle = 'start' | 'end'`. The formatter may
-  return `string | null | undefined`; a nullish result omits `aria-valuetext` for that handle.
+  return `string | null | undefined`; a nullish result, or a formatter that throws, omits
+  `aria-valuetext` for that handle.
   Leaving the property unset preserves the numeric-only contract
 - `presets: readonly TimeRangePreset[] = []` (attribute: false) — readonly `TimeRangePreset {
 label: string; start: number; end: number; id?: string }`; a bounded frozen array of the caller's
@@ -5712,7 +5718,8 @@ single numeric string entry.
   clamped `aria-valuenow` number to optional human-readable `aria-valuetext`, and supplies the
   `with-tooltip` bubble's text. The second argument identifies which handle is being formatted
   (`'value'` on a single-handle slider). A nullish result omits `aria-valuetext`. Leaving the
-  property unset preserves the numeric `aria-valuetext`.
+  property unset preserves the numeric `aria-valuetext`. A `valueFormatter` or `tooltipFormatter`
+  that throws keeps the numeric text in `aria-valuetext`, the tooltip and the formatted readout.
 - `withValue: boolean = false` (attribute `with-value`) — opt-in numeric readout next to the track;
   a range readout joins both values with an en dash. The explicit HTML spelling
   `with-value="false"` stays false.
@@ -6664,10 +6671,13 @@ group owns its own descendants and form entries. `connectedCallback()` runs that
 first render.
 
 Assigning checks every child whose `value` (defaulting to `'on'`) appears in the array and unchecks
-every other one; duplicate entries check that many same-valued children, and values naming no child
-are ignored. `null`/`undefined` clear the selection. It is controlled input, so it emits no
-`lr-change` — only user interaction does. An assignment made before the children exist (the shape of
-a `.value=${...}` binding on first render) is applied once they arrive.
+every other one; duplicate entries check that many same-valued children. A value naming no child
+stays pending: a child that later arrives with, or is given, that value becomes checked, until a
+user toggle, a direct child `checked` write, a newer assignment, a form reset or a restore
+supersedes it. `null`/`undefined` clear the selection. It is controlled input, so it emits no
+`lr-change` — only user interaction does. An assignment made before the children exist, or before
+they carry their own values (the shape of a `.value=${...}` binding on first render), is applied
+once they arrive.
 
 - **To preselect**, either set `checked` on the children (`<lr-checkbox value="a" checked>`) or
   assign the group's `value`.
@@ -7248,6 +7258,11 @@ and:
   trigger. In this mode `focus()` targets the grid handle and `click()` targets the value field.
   The panel stays visible regardless of `open`; `show()`/`hide()` still update that lifecycle state
   and its events so switching back to popup mode has a deterministic result
+- `frame: LyraFrame = 'card'` (reflected) — container treatment of the `inline` panel. `card` keeps
+  the padded, filled, bordered panel; `plain` removes the background and border and drops the
+  padding (still settable through `--lr-color-picker-padding`), so an inline picker placed in a
+  surface that already frames it (`lr-popover`, a card, a drawer) draws one frame. The popup panel
+  always keeps its overlay frame
 - `hoist: boolean = false` (reflected) — uses fixed popup positioning to escape clipping
   ancestors; the default absolute strategy stays in the component's local scrolling context
 - `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) —
@@ -7453,6 +7468,8 @@ height of the field label.
   activates the editable value field instead. It is a no-op while effectively disabled.
 - `--lr-color-picker-gap` — Gap between field chrome and panel rows. Default: `var(--lr-space-xs)`.
 - `--lr-color-picker-radius` — Trigger, grid, field and panel corner radius. Default: `var(--lr-radius)`.
+- `--lr-color-picker-padding` — Padding of the editor panel (`[part="panel"]`). Default:
+  `var(--lr-space-s)`; an inline `frame="plain"` picker falls back to `0`.
 - `--lr-color-picker-border-color` — Resting trigger border color. Default: `var(--lr-color-border)`.
 - `--lr-color-picker-hover-border-color` — Hover border color, shared by the trigger, handles, text
   field, format/eyedropper buttons and palette swatches. Default: `var(--lr-color-brand)`.
@@ -7585,9 +7602,16 @@ search/grid; unset renders no label chrome. When `label` (or the `label` slot) i
 localized default to `aria-labelledby` pointing at the visible label. `hint: string = ''` —
 supporting text rendered below the search/grid; unset renders no hint chrome. `errorText: string =
 ''` (attribute `error-text`) — validation-error text rendered below the hint (overridden by slotted
-`error` content when provided); unset renders no error chrome. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
+`error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+label in an inline-start column beside the field, with the hint and error aligned under it, and
+collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
+shared `label-placement` guide in `llms/forms.md`. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
 visual size; scales the glyph and preferred emoji box while every interactive option remains
 floored at the shared `--lr-icon-button-size`.
+`frame: 'card' | 'plain' = 'card'` (reflected) — the shared container vocabulary: `card` keeps the
+padded, filled, bordered picker surface; `plain` removes the background and border and drops
+the padding (still settable through `--lr-emoji-picker-padding`), so a picker
+inside an `lr-popover`, card or drawer draws only one frame.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` delegate to the search input/current owned
 focus target, plus `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
@@ -7722,6 +7746,9 @@ those through `registerLyraLocale()` or `.strings`. An unknown future group id u
 - `--lr-emoji-picker-search-clear-gap` — Gap between the search field and the clear button inside
   `search-wrapper`. Default: `var(--lr-space-xs)`.
 - `--lr-emoji-picker-radius` — Outer picker corner radius. Default: `var(--lr-radius)`.
+- `--lr-emoji-picker-padding` — Padding of the picker surface (`[part="base"]`). Default: `var(--lr-space-s)`; `frame="plain"` reads it with a `0` fallback.
+- `--lr-emoji-picker-bg` — Background of the picker surface. Default: `var(--lr-color-surface)`; `frame="plain"` stays transparent.
+- `--lr-emoji-picker-border-color` — Border color of the picker surface. Default: `var(--lr-color-border)`; `frame="plain"` draws no border.
 - `--lr-emoji-picker-item-radius` — Search and emoji corner radius. Default: `var(--lr-radius-xs)`.
 - `--lr-emoji-picker-search-border-color` — Resting search border color, independent of the hover
   color below. Default: `var(--lr-color-border)`.
@@ -7958,7 +7985,7 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   unchanged and no DOM node moves; it leaves the top layer once it settles closed. Unset, promotion happens only
   when a trapping ancestor forces it.
 - `withoutFlags: boolean = false` (attribute `without-flags`) — omits each row's leading
-  `<lr-flag language={tag} variant="compact">` (or `<lr-flag country={country} variant="compact">`
+  `<lr-flag language={tag} fidelity="compact">` (or `<lr-flag country={country} fidelity="compact">`
   when the entry sets `country`) and the trigger flag entirely (not just visually).
 - `triggerDisplay: LyraLocaleTriggerDisplay = 'flag-label'` (attribute `trigger-display`) —
   `'flag' | 'label' | 'flag-label'`. The default keeps the flag, label and chevron. `label`
@@ -8615,7 +8642,8 @@ and press get outline affordances, and disabled toggles read as `GrayText` at fu
 
 **Themeable custom properties** (not declared on the host, so ancestor values win):
 `--lr-toggle-radius` (default `var(--lr-form-control-radius)`), `--lr-toggle-padding-inline`
-(default `var(--lr-space-s)`), `--lr-toggle-gap` (default `var(--lr-form-control-gap)`),
+(default `var(--lr-space-s)`), `--lr-toggle-min-inline-size` (unset; a minimum inline size that only
+raises the built-in floor, the larger of the control height and `1.5rem`), `--lr-toggle-gap` (default `var(--lr-form-control-gap)`),
 `--lr-toggle-color` (default `var(--lr-color-text)`), `--lr-toggle-bg` (default
 `transparent`), `--lr-toggle-border-color` (built-in default transparent for `plain`,
 `var(--lr-color-border)` for `outlined`), `--lr-toggle-hover-bg` (default
@@ -8670,7 +8698,9 @@ when `detail.value.length === 0`.
 - `value: readonly string[]` (property only) — the distinct `value`s of the pressed owned toggles in
   DOM order, as a frozen snapshot. Assigning presses the toggles it names and releases the rest,
   silently; in `single` mode only the first owned toggle matching the first listed value that names
-  any toggle is pressed. An assignment made before any toggle exists is applied once they arrive.
+  any toggle is pressed. An assignment none of whose values names an owned toggle yet (made before
+  any toggle exists, or while the toggles still lack their `value`s) is held and applied once a
+  toggle carrying one of those values arrives; a later assignment or press drops it.
 - `disabled: boolean` (reflected, default `false`) — disables every owned toggle without changing any
   toggle's own `disabled`, leaving zero tab stops; re-enabling restores each toggle's own state.
 - `orientation: LyraOrientation` (reflected, default `'horizontal'`) — arrow-key axis and layout.

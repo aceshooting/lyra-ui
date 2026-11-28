@@ -35,6 +35,7 @@ import { litDevWarnings } from '../../../internal/dev-warning.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
+import { pickReadableForeground } from '../../../internal/readable-foreground.js';
 import { finiteDuration, finiteInterpolate, finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -876,7 +877,9 @@ export interface LyraMapClusterOptions {
    * readable native `font-faces`, since a text layer without a font source cannot paint text.
    */
   readonly countFont?: readonly string[];
-  /** Count label foreground. Defaults to the layer tone's on-color. CSS token references resolve against this map. */
+  /** Count label foreground. Unset, each count takes the layer tone's on-color when it reaches
+   *  4.5:1 contrast with its own circle fill, otherwise white or black. CSS token references
+   *  resolve against this map. */
   readonly countColor?: string;
   /** Optional count label halo color. Without it, the label has no halo. */
   readonly countHaloColor?: string;
@@ -8622,6 +8625,41 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   /**
+   * The cluster count's text color: the validated `countColor` when set, else a readable
+   * foreground per cluster fill -- the layer tone's on-tone token when it reaches 4.5:1 against
+   * that fill, otherwise white or black, whichever contrasts more. Following the same step breaks
+   * as `clusterColorExpression()` keeps each count legible over a caller-chosen fill (a pale
+   * yellow step would otherwise carry white text).
+   */
+  private clusterCountColorExpression(
+    layer: CanonicalMapDataLayer,
+    cluster: NormalizedClusterOptions,
+  ): unknown[] | string {
+    const explicit = resolvedClusterCountColor(this, cluster.countColor);
+    if (explicit) return explicit;
+    const tone = layer.tone;
+    const onTone = resolvedLayerColor(this, `var(${ON_TONE_TOKEN[tone ?? 'accent']})`, tone);
+    const channels = (color: string): readonly [number, number, number] | undefined => {
+      const rgba = readCanvasRgba(this.ownerDocument, color);
+      return rgba ? [rgba[0], rgba[1], rgba[2]] : undefined;
+    };
+    const candidates = [onTone, '#ffffff', '#000000'].flatMap((color) => {
+      const rgb = channels(color);
+      return rgb ? [[color, rgb] as const] : [];
+    });
+    const readable = (fill: string): string => {
+      const rgb = channels(fill);
+      const picked = rgb ? pickReadableForeground(rgb, candidates) : undefined;
+      return picked === undefined || picked === onTone ? onTone : resolvedMapPaintColor(this, picked, false) ?? onTone;
+    };
+    return clusterColorExpression(
+      cluster.colorSteps.map(([count, stepColor]) =>
+        [count, readable(resolvedLayerColor(this, stepColor, tone))] as const),
+      () => readable(resolvedLayerColor(this, layer.color, tone)),
+    );
+  }
+
+  /**
    * The three layers native MapLibre clustering needs: an aggregate circle over the clustered
    * points, its count label, and the points that stayed unclustered.
    *
@@ -8634,15 +8672,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     cluster: NormalizedClusterOptions,
   ): void {
     if (!this._map) return;
-    const tone = layer.tone;
     const stroke = resolvedClusterStrokeColor(this, cluster.strokeColor, layer);
     const clusterId = `${sourceId}-cluster`;
     const countId = `${sourceId}-cluster-count`;
     const circleId = `${sourceId}-circle`;
     const clusterColor = this.clusterColorExpression(layer, cluster);
     const clusterRadius = stepExpression(['get', 'point_count'], cluster.radiusSteps);
-    const countColor = resolvedClusterCountColor(this, cluster.countColor)
-      ?? resolvedLayerColor(this, `var(${ON_TONE_TOKEN[tone ?? 'accent']})`, tone);
+    const countColor = this.clusterCountColorExpression(layer, cluster);
     const countHaloColor = resolvedClusterCountColor(this, cluster.countHaloColor);
     if (!this._map.getLayer(clusterId)) {
       this._map.addLayer({
@@ -8701,7 +8737,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     cluster: NormalizedClusterOptions,
   ): void {
     if (!this._map) return;
-    const tone = layer.tone;
     const stroke = resolvedClusterStrokeColor(this, cluster.strokeColor, layer);
     const clusterId = `${sourceId}-cluster`;
     this.setMapPaint(clusterId, 'circle-color', this.clusterColorExpression(layer, cluster));
@@ -8717,8 +8752,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.setMapPaint(
         `${sourceId}-cluster-count`,
         'text-color',
-        resolvedClusterCountColor(this, cluster.countColor)
-          ?? resolvedLayerColor(this, `var(${ON_TONE_TOKEN[tone ?? 'accent']})`, tone),
+        this.clusterCountColorExpression(layer, cluster),
       );
       const countHaloColor = resolvedClusterCountColor(this, cluster.countHaloColor);
       this.setMapPaint(

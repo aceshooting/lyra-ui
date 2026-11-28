@@ -138,3 +138,15 @@ it('keeps early-year local month dates and orders them from newest to oldest', a
   expect(labels).to.deep.equal(['Archive 100', 'Archive 99']);
   expect(received).to.deep.equal([[100, 0, 1, 0], [99, 11, 1, 0]]);
 });
+
+it('falls back to the localized month label when the authored date formatter throws', async () => {
+  const formatDate = (): string => {
+    throw new Error('formatter failed');
+  };
+  const element = await fixture<LyraThreadList>(html`<lr-thread-list style="block-size:400px" locale="en-US" .formatDate=${formatDate}
+    .threads=${[{ id: 'old', title: 'Older conversation', timestamp: new Date(2020, 1, 15) }]}></lr-thread-list>`);
+  await waitUntil(() => element.itemElement('old') !== null);
+  const list = element.shadowRoot!.querySelector('lr-virtual-list')!;
+  const labels = list.renderedRows.flatMap(row => [...row.querySelectorAll<HTMLElement>('[part="group-label"]')].map(label => label.textContent));
+  expect(labels).to.deep.equal(['February 2020']);
+});

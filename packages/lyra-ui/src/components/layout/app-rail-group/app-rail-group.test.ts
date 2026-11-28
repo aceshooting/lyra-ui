@@ -662,3 +662,36 @@ it('themes the heading independently of the space between items', async () => {
   expect(getComputedStyle(root.querySelector('[part="base"]')!).rowGap).to.equal('13px');
   expect(getComputedStyle(root.querySelector('[part="content"]')!).rowGap).to.equal('7px');
 });
+
+describe('slotted heading semantics', () => {
+  const headingPart = (el: LyraAppRailGroup): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+
+  it('drops the heading role and level while the heading slot holds a heading element', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group heading-level="2"><h2 slot="heading">Workspaces</h2></lr-app-rail-group>`);
+    expect(headingPart(el).hasAttribute('role')).to.equal(false);
+    expect(headingPart(el).hasAttribute('aria-level')).to.equal(false);
+    const group = el.shadowRoot!.querySelector('[part="base"]')!;
+    expect(group.getAttribute('aria-labelledby')).to.equal(headingPart(el).id);
+    await expect(el).to.be.accessible();
+  });
+
+  it('re-derives the heading semantics when the slotted content is swapped', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group><span slot="heading">Plain</span></lr-app-rail-group>`);
+    expect(headingPart(el).getAttribute('role')).to.equal('heading');
+    el.querySelector('span')!.remove();
+    const heading = document.createElement('div');
+    heading.slot = 'heading';
+    heading.setAttribute('role', 'heading');
+    heading.setAttribute('aria-level', '4');
+    heading.textContent = 'Real';
+    el.append(heading);
+    await waitUntil(() => !headingPart(el).hasAttribute('role'), 'role dropped for the slotted heading');
+    heading.remove();
+    const span = document.createElement('span');
+    span.slot = 'heading';
+    span.textContent = 'Plain again';
+    el.append(span);
+    await waitUntil(() => headingPart(el).getAttribute('role') === 'heading', 'role restored');
+    expect(headingPart(el).getAttribute('aria-level')).to.equal('3');
+  });
+});

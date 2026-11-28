@@ -43,6 +43,34 @@ test('the URL gate mirrors the shared fetch allowlist and checks the resolved ad
   assert.equal(await requested('relative.docx', 'javascript:void(0)//'), null, 'an executable base is refused after resolution');
 });
 
+test('a document served from its own custom scheme fetches exactly its own origin', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const requested = async (url: string, response = new Response(new Uint8Array([1]))) => {
+    const { calls, fetch } = recordingFetch(() => response);
+    const result = await fetchDocxBytes(url, { fetch });
+    return result.ok ? calls[0]!.url : result.code;
+  };
+  try {
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: {
+      protocol: 'app:', host: 'host', origin: 'app://host', href: 'app://host/editor/' } });
+    assert.equal(await requested('files/a.docx'), 'app://host/editor/files/a.docx');
+    assert.equal(await requested('app://host/a.docx'), 'app://host/a.docx');
+    for (const url of ['app://other/a.docx', 'app://user:pw@host/a.docx', 'other://host/a.docx', 'file:///a.docx']) {
+      assert.equal(await requested(url), 'invalid-option', url);
+    }
+    const redirected = new Response(new Uint8Array([1]));
+    Object.defineProperty(redirected, 'url', { value: 'app://other/a.docx' });
+    assert.equal(await requested('files/a.docx', redirected), 'fetch-failed');
+    assert.equal(await requested('https://example.test/a.docx'), 'https://example.test/a.docx');
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: {
+      protocol: 'app:', host: 'host', origin: 'null', href: 'app://host/editor/' } });
+    assert.equal(await requested('files/a.docx'), 'invalid-option', 'an opaque-origin document vouches for nothing');
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor);
+    else delete (globalThis as { location?: unknown }).location;
+  }
+});
+
 test('a disallowed or malformed URL is refused before fetch is called', async () => {
   const { calls, fetch } = recordingFetch(() => new Response(new Uint8Array([1])));
   for (const url of ['javascript:alert(1)', 'file:///x.docx', '', 'relative.docx']) {

@@ -312,6 +312,15 @@ export const styles = css`
     color: var(--lr-time-input-column-selected-color, var(--lr-color-on-brand));
     font-weight: var(--lr-time-input-column-selected-font-weight, var(--lr-font-weight-semibold));
   }
+  /* Forced colours flatten the selected fill into the column; the system selection pair keeps the
+     selected option distinguishable. */
+  @media (forced-colors: active) {
+    [part~='column-item-selected'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
   :where([part~='column-item-selected']):hover {
     background: var(
       --lr-time-input-column-selected-hover-bg,

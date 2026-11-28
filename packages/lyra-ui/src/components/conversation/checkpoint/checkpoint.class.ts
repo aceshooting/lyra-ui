@@ -8,6 +8,7 @@ import { iconFrame, spinnerIcon } from '../../../internal/icons.js';
 import { styles } from './checkpoint.styles.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { nextId } from '../../../internal/a11y.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkpointConfirmPrompt, LYRA_DEFAULT_checkpointLabel, LYRA_DEFAULT_checkpointRestore, LYRA_DEFAULT_checkpointRestoreWithContext, LYRA_DEFAULT_checkpointRestoring } from '../../../internal/default-strings/conversation.generated.js';
@@ -105,7 +106,8 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
    *  `effectiveLocale`. Invalid strings are treated as unset. */
   @property({ attribute: false }) timestamp?: LyraTimestamp;
 
-  /** Overrides the default `hour:minute` rendering of `timestamp`. */
+  /** Overrides the default `hour:minute` rendering of `timestamp`.
+   * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
 
   /** Renders a plain marker with no button — for read-only views, or the currently-restored
@@ -256,7 +258,6 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
     const authored = this.getAttribute('aria-label');
     const ariaLabel = authored === '' ? '' : normalizeLabel(authored) ?? label;
     const ts = this.normalizedTimestamp;
-    const formatter = this.formatTimestamp ?? ((date: Date) => formatTimeOfDay(date, this.effectiveLocale));
 
     return html`
       <div part="base" role="group" aria-label=${ariaLabel}>
@@ -264,7 +265,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
         <div class="checkpoint-controls">
           <span part="icon" aria-hidden="true">${bookmarkIcon()}</span>
           <span part="label">${label}</span>
-          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${formatter(ts)}</time>` : nothing}
+          ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>` : nothing}
           ${!this.withoutRestore
             ? this.confirming
               ? html`

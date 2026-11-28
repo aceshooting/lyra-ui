@@ -36,8 +36,9 @@ interface WeightedNode {
 const MAX_NODES = 10000;
 const MAX_DEPTH = 64;
 
-function collect(roots: readonly LyraTreemapNode[], onTruncate?: () => void): WeightedNode[] {
+function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 'invalid') => void): WeightedNode[] {
   let truncated = false;
+  let invalid = false;
   let visited = 0;
   const ids = new Set<string>();
 
@@ -58,9 +59,13 @@ function collect(roots: readonly LyraTreemapNode[], onTruncate?: () => void): We
       return { id, label, children, value, logWeight: max + Math.log(scaled) };
     }
     const value = readOwnDataValue(node, 'value');
-    return typeof value === 'number' && finiteNumber(value, 0) > 0
-      ? { id, label, value, children: [], logWeight: Math.log(value) }
-      : undefined;
+    if (typeof value === 'number' && finiteNumber(value, 0) > 0) {
+      return { id, label, value, children: [], logWeight: Math.log(value) };
+    }
+    // A zero leaf represents nothing to draw; any other non-positive or non-numeric value is bad
+    // input the caller should hear about.
+    if (value !== 0) invalid = true;
+    return undefined;
   }
 
   function read(nodes: readonly unknown[], depth: number): WeightedNode[] {
@@ -72,9 +77,15 @@ function collect(roots: readonly LyraTreemapNode[], onTruncate?: () => void): We
         break;
       }
       const node = readOwnDataValue(nodes, index);
-      if (!isPlainDataRecord(node)) continue;
+      if (!isPlainDataRecord(node)) {
+        invalid = true;
+        continue;
+      }
       const id = readOwnDataValue(node, 'id');
-      if (typeof id !== 'string' || !id || ids.has(id)) continue;
+      if (typeof id !== 'string' || !id || ids.has(id)) {
+        invalid = true;
+        continue;
+      }
       // Hold the ID while descendants are read, so a descendant cannot reuse it, and release it
       // when the node is rejected so a later valid node with the same ID is still accepted.
       ids.add(id);
@@ -86,12 +97,15 @@ function collect(roots: readonly LyraTreemapNode[], onTruncate?: () => void): We
   }
 
   const result = read(roots, 0);
-  if (truncated) onTruncate?.();
+  if (truncated) onOmit?.('input');
+  if (invalid) onOmit?.('invalid');
   return result;
 }
 
-/** Why a layout omitted nodes: an input limit, or tiles too small to occupy any area. */
-export type TreemapOmission = 'input' | 'size';
+/** Why a layout omitted nodes: an input limit, tiles too small to occupy any area, or nodes
+ *  rejected for a missing, repeated or non-string `id`, or a negative, non-finite or non-numeric
+ *  leaf `value`. */
+export type TreemapOmission = 'input' | 'size' | 'invalid';
 
 /**
  * Squarifies each sibling group in the supplied bounds and returns parent-first rectangles.
@@ -178,7 +192,7 @@ export function layoutTreemap(
     }
   }
 
-  tile(collect(nodes, () => onTruncate?.('input')), { x: 0, y: 0, width, height }, null, 0);
+  tile(collect(nodes, reason => onTruncate?.(reason)), { x: 0, y: 0, width, height }, null, 0);
   if (truncated) onTruncate?.('size');
   return result;
 }

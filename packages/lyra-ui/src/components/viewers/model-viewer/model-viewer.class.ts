@@ -62,7 +62,7 @@ const KEY_ACTIONS: Readonly<Record<string, ModelAction>> = Object.freeze({
  * @cssprop --lr-model-viewer-action-bg - Resting background of viewer actions.
  * @cssprop --lr-model-viewer-action-hover-bg - Hover background of viewer actions.
  * @cssprop --lr-model-viewer-action-active-bg - Pressed background of viewer actions.
- * @cssprop [--lr-model-viewer-height=var(--lr-size-20rem)] - Block size of the camera surface.
+ * @cssprop [--lr-model-viewer-height=var(--lr-size-20rem)] - Block size of the camera surface. Ignored while `fill` is set.
  * @event lr-load - The current model finished parsing, including a valid model with no visible geometry. `detail: { format }`.
  * @event lr-render-error - The source or the engine failed. `detail: { error }`.
  * @event lr-camera-change - The user moved the camera with a pointer, key or toolbar button. Assigning `camera` is silent. `detail: { camera }`.
@@ -172,6 +172,14 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
 
   /** Text alternative rendered in every loading, ready and failure state. A built-in sentence is used when empty. */
   @property() alt = '';
+  /**
+   * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
+   * the host takes `block-size: 100%`, the other rows keep their own height, and the camera
+   * `[part="viewport"]` takes the rest, replacing `--lr-model-viewer-height` while set. Needs a
+   * definite parent height: like any percentage, `block-size: 100%` resolves to `auto` against an
+   * auto-height parent. Defaults to `false`.
+   */
+  @property({ type: Boolean, reflect: true }) fill = false;
 
   /** Browsing context of the download link. A nonempty target always adds `noopener noreferrer`. */
   @property() target = '_blank';

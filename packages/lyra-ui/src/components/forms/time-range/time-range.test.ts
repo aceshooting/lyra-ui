@@ -2451,3 +2451,19 @@ it('paints the track and selected range from public tokens', async () => {
   expect(paint('track')).to.equal('rgb(1, 2, 3)');
   expect(paint('range')).to.equal('rgb(4, 5, 6)');
 });
+
+it("omits aria-valuetext instead of failing the render when valueFormatter throws", async () => {
+  const el = (await fixture(
+    html`<lr-time-range min="0" max="38" start="2" end="30"></lr-time-range>`
+  )) as LyraTimeRange;
+  el.valueFormatter = (value, handle) => {
+    if (handle === "start") throw new Error("formatter failed");
+    return `end ${value}`;
+  };
+  await el.updateComplete;
+  const startHandle = el.shadowRoot!.querySelector('[part="handle-start"]') as HTMLElement;
+  const endHandle = el.shadowRoot!.querySelector('[part="handle-end"]') as HTMLElement;
+  expect(startHandle.hasAttribute("aria-valuetext")).to.be.false;
+  expect(startHandle.getAttribute("aria-valuenow")).to.equal("2");
+  expect(endHandle.getAttribute("aria-valuetext")).to.equal("end 30");
+});

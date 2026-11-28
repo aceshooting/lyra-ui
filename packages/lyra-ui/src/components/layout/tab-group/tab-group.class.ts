@@ -307,6 +307,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private _active = '';
 
   /** The active tab's panel name. Falls back to the first enabled tab whenever the current value doesn't resolve to one.
+   * A name assigned while the group has no tabs yet is kept and selected once its tab arrives.
    * @default '' */
   @property({ reflect: true })
   get active(): string { return this._active; }
@@ -1053,6 +1054,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const justHidden = current?.hidden && !changed.has('active') &&
       before.some(tab => tab.element === current.element && !tab.hidden);
     if (current && this.canSelect(current) && !justHidden) return;
+    // With no tabs at all there is nothing to repair to: a name assigned while the tabs are still
+    // loading is kept for them. Only the last tab leaving an existing selection still clears it.
+    if (this.tabs.length === 0 && (before.length === 0 || changed.has('active'))) return;
     this.rehomeTabFocus = this.rehomeTabFocus || focusedSlot !== null;
     const outgoing = this.active;
     const at = this.hasUpdated && changed.has('tabs') && !changed.has('active')

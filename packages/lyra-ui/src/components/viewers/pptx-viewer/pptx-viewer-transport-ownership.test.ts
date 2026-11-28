@@ -109,6 +109,28 @@ describe('lr-pptx-viewer transport ownership', () => {
     expect(errors.length).to.equal(1);
   });
 
+  it('never navigates or previews the previous presentation after a same-task src change', async () => {
+    const fresh = await bytes(true);
+    window.fetch = async () => new Response(fresh.slice(0));
+    const { element } = await mount();
+    const opened: PptxViewerApi[] = [];
+    installRenderer(element, async () => {
+      const viewer = fakeViewer(2);
+      opened.push(viewer);
+      return viewer;
+    });
+    element.src = 'https://example.test/first';
+    await loaded(element);
+    const previous = opened[0]!;
+    element.src = 'https://example.test/second';
+    await element.goToSlide(1);
+    expect(previous.currentSlideIndex).to.equal(0);
+    expect(await element.renderPageThumbnailToContainer(1, document.createElement('div'))).to.equal(false);
+    await waitUntil(() => opened.length === 2 && element.pageViewerSnapshot.status === 'ready', 'second source loads');
+    await element.goToSlide(1);
+    expect(opened[1]!.currentSlideIndex).to.equal(1);
+  });
+
   for (const outcome of ['response', 'failure'] as const) {
     it(`ignores a fetch ${outcome} queued just before src is replaced`, async () => {
       const pending = deferred<Response>();

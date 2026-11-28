@@ -115,6 +115,10 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string = ''`
   remains empty when omitted and can be supplied through the named slot as well
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+  label in an inline-start column beside the field, with the hint and error aligned under it, and
+  collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
+  shared `label-placement` guide in `llms/forms.md`. The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
   message appears after the control has been interacted with. Rich `error` slot content replaces
@@ -161,6 +165,11 @@ The shared file-intake event detail and rejection types are available as type-on
   files; `{count}` is replaced with the rejected count. Absence uses the localized plural
   `fileInputRejected` default. Every explicit string, including empty
   and the former `'{count} file(s) rejected.'` English default, wins verbatim.
+- `withoutAnnouncements: boolean = false` (reflected, attribute `without-announcements`) —
+  suppresses both selection-outcome announcements (the polite accepted/rejected summary and the
+  assertive rejection reasons), for an application that validates further and announces the
+  outcome itself. The `lr-files` detail, the selected files, the `[part="status"]` text and the
+  visible rejection list are unchanged, and the drag instruction is still announced.
 
 **Methods:** `openPicker()` programmatically opens the native file dialog; `focus(options?)`,
 `blur()`, and `click()` forward to the interactive dropzone. Standard FACE methods are

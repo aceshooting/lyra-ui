@@ -34,6 +34,7 @@ import {
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
@@ -261,7 +262,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   /** Optional human-readable formatter for each handle's `aria-valuetext`. Receives the same
    *  finite, clamped number exposed through `aria-valuenow` plus `'start'`/`'end'`; leaving it
    *  unset preserves the numeric-only slider contract. Return `null`/`undefined` to omit
-   *  `aria-valuetext` for a handle. */
+   *  `aria-valuetext` for a handle; a formatter that throws omits it the same way. */
   @property({ attribute: false }) valueFormatter?: TimeRangeValueFormatter;
   private _presets: readonly TimeRangePreset[] = Object.freeze([]);
   private presetSource?: WeakRef<readonly TimeRangePreset[]>;
@@ -996,9 +997,9 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       ? finiteRange(this.end, endBounds.min, endBounds.min, endBounds.max)
       : undefined;
     const startValueText =
-      startValue === undefined ? undefined : this.valueFormatter?.(startValue, 'start');
+      startValue === undefined ? undefined : callerFormattedOptionalText(this.valueFormatter, [startValue, 'start'], () => undefined);
     const endValueText =
-      endValue === undefined ? undefined : this.valueFormatter?.(endValue, 'end');
+      endValue === undefined ? undefined : callerFormattedOptionalText(this.valueFormatter, [endValue, 'end'], () => undefined);
     return html`
       ${this.presets.length > 0
         ? html`<div part="presets">

@@ -692,7 +692,8 @@ after the write fulfills.
 - `timestamp?: LyraTimestamp` (`Date | string | number`, attribute: false) — normalizes through the
   ECMAScript TimeClip domain; invalid or throwing input is treated as unset (no timestamp rendered)
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
-  `hour:minute` (`Intl.DateTimeFormat`, runtime locale) rendering of `timestamp`
+  `hour:minute` (`Intl.DateTimeFormat`, runtime locale) rendering of `timestamp`; a formatter that
+  throws, or returns `null`/`undefined`, falls back to the default
 - `collapsible: boolean = false` (reflected) — shows the built-in collapse/expand toggle in the header
 - `collapsed: boolean = false` (reflected) — whether the message body is hidden; effective whenever
   set, independent of `collapsible` (which only controls whether the toggle button itself is
@@ -3912,7 +3913,8 @@ conversation item's label/excerpt/meta content area with custom non-interactive 
 Excerpt, meta and row-content output is part of the row's accessible name, so keep it short,
 non-focusable text; a pinned row adds the localized "Pinned" status (the `pin-icon` part is a
 named image) to that name. `renderStart` output stays out of the name.
-`formatDate?: (date: Date) => string` (attribute: false) — overrides month-group date formatting.
+`formatDate?: (date: Date) => string` (attribute: false) — overrides month-group date formatting;
+a formatter that throws, or returns `null`/`undefined`, falls back to the localized month label.
 Use `getGroupLabel` for every date/custom group label. When `wrapRow` is set, its
 returned content is placed inside the library-owned `row-wrapper` part; that wrapper surrounds the
 complete built-in row, including built-in `rowActions` and appended `renderActions` content inside
@@ -4137,7 +4139,8 @@ fallback renders while empty. `timestamp?: LyraTimestamp` (`Date | string | numb
 false) — optional creation
 time, rendered as `<time datetime>`, default `hour:minute` in `effectiveLocale`; invalid strings are
 treated as unset. `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the
-default rendering. `withoutRestore: boolean = false` (attribute `without-restore`) — renders a
+default rendering; a formatter that throws, or returns `null`/`undefined`, falls back to the
+default. `withoutRestore: boolean = false` (attribute `without-restore`) — renders a
 plain marker with no button.
 `withoutRestoreConfirmation: boolean = false` (attribute `without-restore-confirmation`) — skips
 the inline confirm step so Restore fires the event immediately.
@@ -4199,7 +4202,8 @@ pre-formatted cost (e.g. `"$0.012"`), rendered verbatim. `latencyMs?: number` (a
 `latency-ms`) — formatted with the shared duration algorithm (`820 -> "820ms"`, `1500 -> "1.5s"`), or
 `formatLatency` when set. `formatLatency?: (ms: number) => string` — overrides the built-in duration
 algorithm (which has no minutes/hours tier) in both the visible strip and the tooltip row; mirrors
-`lr-activity-feed`'s `formatTimestamp` convention. `abbreviate: boolean = false` (reflected) — token
+`lr-activity-feed`'s `formatTimestamp` convention, including the fallback to the built-in text
+when it throws or returns `null`/`undefined`. `abbreviate: boolean = false` (reflected) — token
 counts render via `Intl.NumberFormat` `notation: 'compact'` (`12345 -> "12K"`); the tooltip always
 shows full grouped figures. This badge has no density mode: use `abbreviate` for compact counts; a `compact` attribute is inert. `summary: string =
 ''` supplies visible fallback text when no built-in segment is present. `topLayer: boolean = false`

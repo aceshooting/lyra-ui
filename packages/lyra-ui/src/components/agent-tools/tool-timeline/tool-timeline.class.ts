@@ -29,6 +29,7 @@ import {
   type RedactedToolDetail,
 } from '../tool-redaction.js';
 import { tag } from '../../../internal/prefix.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_toolCallBlockHeaderDenied, LYRA_DEFAULT_toolCallBlockHeaderError, LYRA_DEFAULT_toolCallBlockHeaderIncomplete, LYRA_DEFAULT_toolCallBlockHeaderPending, LYRA_DEFAULT_toolCallBlockHeaderRunning, LYRA_DEFAULT_toolCallBlockHeaderSuccess, LYRA_DEFAULT_toolTimelineDetailsFor, LYRA_DEFAULT_toolTimelineInputLimit, LYRA_DEFAULT_toolTimelineLimit, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -412,7 +413,8 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   /** Override the localized summary of distinct displayed tool names in grouped mode. */
   @property({ attribute: 'group-summary' }) groupSummary = '';
 
-  /** Overrides the default `hour:minute` rendering of every entry's `startedAt`. */
+  /** Overrides the default `hour:minute` rendering of every entry's `startedAt`.
+   * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
 
   /** The `(sourceKey,id)` identity of the entry currently under review, or `undefined` while the
@@ -757,7 +759,6 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const retryCount = finiteCount(entry.retryCount ?? 0);
     const redactedFields = entry.redactedFields ?? [];
     const pendingApproval = entry.needsApproval === true && entry.approved === undefined;
-    const formatter = this.formatTimestamp ?? ((date: Date) => formatTimeOfDay(date, this.effectiveLocale));
     const detailsOpened = this.openedEntryIds.has(entryIdentity(entry));
 
     return html`
@@ -771,7 +772,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         <div part="entry-body">
           <div part="entry-header">
             ${started
-              ? html`<time part="entry-timestamp" datetime=${started.toISOString()}>${formatter(started)}</time>`
+              ? html`<time part="entry-timestamp" datetime=${started.toISOString()}>${callerFormattedText(this.formatTimestamp, [started], () => formatTimeOfDay(started, this.effectiveLocale))}</time>`
               : nothing}
             <lr-tool-call-chip
               .name=${entry.name}

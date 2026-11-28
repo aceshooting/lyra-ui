@@ -1264,3 +1264,18 @@ describe('shared progress surface', () => {
     expect(ring.indicatorOffset).to.be.closeTo(2 * Math.PI * 42 * 0.75, 1e-9);
   });
 });
+
+it('paints a neutral bar and ring indicator in the quiet text grey, not the brand-tied loud tier', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <lr-progress-bar value="50"></lr-progress-bar><lr-progress-bar variant="neutral" value="50"></lr-progress-bar>
+    <lr-progress-ring value="50"></lr-progress-ring><lr-progress-ring variant="neutral" value="50"></lr-progress-ring>
+    <span style="color: var(--lr-color-text-quiet)"></span>
+  </div>`);
+  const grey = getComputedStyle(wrapper.querySelector('span')!).color;
+  const [brandBar, neutralBar] = [...wrapper.querySelectorAll<LyraProgressBar>('lr-progress-bar')];
+  const [brandRing, neutralRing] = [...wrapper.querySelectorAll<LyraProgressRing>('lr-progress-ring')];
+  const indicator = (el: Element) => getComputedStyle(el.shadowRoot!.querySelector('[part="indicator"]')!);
+  expect([indicator(neutralBar!).backgroundColor, indicator(neutralRing!).stroke]).to.deep.equal([grey, grey]);
+  expect(indicator(brandBar!).backgroundColor).to.not.equal(grey);
+  expect(indicator(brandRing!).stroke).to.not.equal(grey);
+});

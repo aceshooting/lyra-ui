@@ -25,6 +25,7 @@ import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { agentStatusKind, agentStatusMessage } from '../agent-status-presentation.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunCurrentStepLabel, LYRA_DEFAULT_agentRunStatusAnnounce, LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -271,7 +272,8 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   /** Overrides the default plain `Intl.NumberFormat` rendering of `run.costEstimate` fed to the
    *  composed `<lr-usage-badge>`'s `cost-text` -- e.g. to add a currency symbol/code, which this
-   *  library never assumes on a host's behalf. */
+   *  library never assumes on a host's behalf. A formatter that throws, or returns
+   *  `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatCost?: (cost: number) => string;
 
   /** Clone-owned labels for application-defined lifecycle kinds. Built-in kinds remain localized
@@ -424,9 +426,8 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     const value = finiteRange(cost, cost, 0);
     const locale = this.effectiveLocale;
     // Widens below 0.0001 so a real but tiny cost never reads as `0`.
-    const formatter = this.formatCost ?? ((c: number) =>
-      formatChartValue(c, locale, getNumberFormat(locale, { maximumFractionDigits: 4 }), 4));
-    return formatter(value);
+    return callerFormattedText(this.formatCost, [value], () =>
+      formatChartValue(value, locale, getNumberFormat(locale, { maximumFractionDigits: 4 }), 4));
   }
 
   private get canCancel(): boolean {

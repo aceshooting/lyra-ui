@@ -80,6 +80,23 @@ describe('lr-context-meter legendDisplay', () => {
     expect(texts(el, 'legend-percent').length, 'no percent spans render').to.equal(0);
   });
 
+  it('formats legend values through valueFormatter, falling back when it throws', async () => {
+    const el = await meter({ legend: true });
+    el.legendDisplay = 'label-value';
+    const seen: string[] = [];
+    el.valueFormatter = (value, { locale }) => {
+      seen.push(locale);
+      if (value === 1000) throw new Error('formatter failed');
+      return `${value / 1000}K`;
+    };
+    await el.updateComplete;
+    expect(texts(el, 'legend-value')).to.deep.equal(['2K', '5K', (1000).toLocaleString()]);
+    expect(seen.length > 0 && seen.every((locale) => typeof locale === 'string' && locale.length > 0)).to.equal(true);
+    el.valueFormatter = undefined;
+    await el.updateComplete;
+    expect(texts(el, 'legend-value')).to.deep.equal([(2000).toLocaleString(), (5000).toLocaleString(), (1000).toLocaleString()]);
+  });
+
   it('adds each segment share under label-percent', async () => {
     const el = await meter({ legend: true });
     el.legendDisplay = 'label-percent';

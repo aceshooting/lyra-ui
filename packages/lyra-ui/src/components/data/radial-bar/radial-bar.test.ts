@@ -25,6 +25,21 @@ function text(node: Element | null | undefined): string {
 expectLocaleFallback('de-DE', ['chart', 'radialBarSegment']);
 
 describe('<lr-radial-bar>', () => {
+  it('formats legend values and maxima through valueFormatter, falling back when it throws', async () => {
+    const formatter = (value: number) => {
+      if (value === 150) throw new Error('formatter failed');
+      return `${value} visits`;
+    };
+    const el = await fixture<LyraRadialBar>(
+      html`<lr-radial-bar max="400" .segments=${BROWSERS} .valueFormatter=${formatter}></lr-radial-bar>`,
+    );
+    expect(parts(el, 'legend-item').map(text)).to.deep.equal([
+      'Chrome: 275 visits of 300 visits',
+      'Safari: 200 visits of 400 visits',
+      'Firefox: 150 of 400 visits',
+    ]);
+  });
+
   it('draws one decorative ring per segment and reads as a labeled "label: value of max" list', async () => {
     const el = await fixture<LyraRadialBar>(
       html`<lr-radial-bar label="Visitors" max="400" .segments=${BROWSERS}></lr-radial-bar>`,

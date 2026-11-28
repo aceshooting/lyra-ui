@@ -81,7 +81,8 @@ inherited anchor-target surface is
 `anchorKinds: readonly LyraAnchorKind[] = ['region']`.
 
 **Methods:** `rotate()` advances `rotation` by 90°. `zoomIn()`, `zoomOut()`, and `resetZoom()` adjust
-the embedded pan-zoom surface's zoom; `resetZoom()` keeps the pan position. `scrollToAnchor(target: LyraAnchor | string):
+the embedded pan-zoom surface's zoom, stepping from the current `zoom`/`minZoom`/`maxZoom`/`zoomStep`
+even when they were assigned in the same task; `resetZoom()` keeps the pan position. `scrollToAnchor(target: LyraAnchor | string):
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions

@@ -488,6 +488,11 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
    *  otherwise the initial failures are announced twice, through the native role and again
    *  through the shared sink. */
   @property({ type: Boolean, reflect: true }) announce = false;
+  /** Suppresses the assertive failure announcements -- later `stage: 'failed'` rows and the
+   *  mount-time failures `announce` would speak -- for an application that reports failures
+   *  itself. Defaults to `false`. The rows, their visible error text and the `[part="failure-live"]`
+   *  mirror are unchanged, and the polite source-status and input-limit announcements still speak. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-announcements' }) withoutAnnouncements = false;
 
   @state() private failureLiveText = '';
   private isMounting = true;
@@ -703,7 +708,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     // Announced from the computation, not from a rendered text change: the shared region appends
     // each announcement as its own node, so an identical repeat (the same row failing the same way
     // twice) is read again instead of being a silent no-op.
-    if (this.failureLiveText !== '') this.announcements.announceAssertive(this.failureLiveText);
+    if (this.failureLiveText !== '' && !this.withoutAnnouncements) this.announcements.announceAssertive(this.failureLiveText);
   }
 
   private stageLabel(stage: RenderedIngestionStage): string {

@@ -379,8 +379,10 @@ overridden independently.
 
 **Known gotchas:** selection and expansion are only stable across sort/filter/server page changes
 when `rowKey` names a unique string/number field. CSV/copy uses a formatter only when it returns a
-string; templates and Nodes fall back to the raw value. Server export/copy includes currently loaded
-rows because the browser does not possess unloaded pages.
+string; templates and Nodes fall back to the raw value. A `formatter` or `aggregatedFormatter` that
+throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid.
+Server export/copy includes currently loaded rows because the browser does not possess unloaded
+pages.
 
 ---
 

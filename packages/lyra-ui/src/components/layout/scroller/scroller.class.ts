@@ -109,7 +109,9 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   /** Scroll axis: `horizontal` scrolls inline, `vertical` scrolls block. */
   @property({ reflect: true, converter: declaredDefaultConverter<LyraOrientation>('horizontal') })
   orientation: LyraOrientation = 'horizontal';
-  /** Renders previous/next buttons that scroll the viewport along its `orientation`. */
+  /** Renders previous/next buttons that scroll the viewport along its `orientation`. A horizontal
+   *  scroller with controls hides its native scrollbar (touch, wheel, trackpad and keyboard
+   *  scrolling remain); a vertical one keeps it. Defaults to `false`. */
   @property({ type: Boolean, reflect: true }) controls = false;
   /** Hides the native scrollbar while preserving scrolling. */
   @property({ type: Boolean, attribute: 'without-scrollbar', reflect: true })

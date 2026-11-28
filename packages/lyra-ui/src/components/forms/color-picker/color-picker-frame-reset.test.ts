@@ -1,0 +1,81 @@
+// Form reset discards a rejected text draft; the inline `frame` treatment of `[part="panel"]`.
+import { expect, fixture, html } from '@open-wc/testing';
+import '../../lr-color-picker.js';
+import type { LyraColorPicker } from '../../lr-color-picker.js';
+
+const panel = (el: LyraColorPicker): HTMLElement => el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
+const field = (el: LyraColorPicker): HTMLInputElement => el.shadowRoot!.querySelector('[part~="input"]') as HTMLInputElement;
+
+describe('lr-color-picker form reset', () => {
+  for (const commit of ['change', 'enter'] as const) {
+    it(`clears a rejected draft committed by ${commit} when its form resets`, async () => {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-color-picker inline name="c" label="Color" value="#ff0000"></lr-color-picker></form>`);
+      const el = form.querySelector('lr-color-picker') as LyraColorPicker;
+      const input = field(el);
+      input.value = 'zzz';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      if (commit === 'enter') input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      else input.dispatchEvent(new Event('change', { bubbles: true }));
+      await el.updateComplete;
+      expect(input.hasAttribute('data-rejected')).to.equal(true);
+      form.reset();
+      await el.updateComplete;
+      expect(el.value).to.equal('#ff0000');
+      expect(input.value).to.equal('#ff0000');
+      expect(input.hasAttribute('data-rejected')).to.equal(false);
+      expect(input.getAttribute('aria-invalid')).to.equal('false');
+    });
+  }
+
+  it('clears an uncommitted draft when its form resets', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-color-picker inline name="c" label="Color" value="#00ff00"></lr-color-picker></form>`);
+    const el = form.querySelector('lr-color-picker') as LyraColorPicker;
+    const input = field(el);
+    input.value = '#123';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    form.reset();
+    await el.updateComplete;
+    expect(input.value).to.equal('#00ff00');
+  });
+});
+
+describe('lr-color-picker inline frame', () => {
+  it('defaults to frame="card" and keeps the filled, bordered, padded inline panel (unset regression)', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Color"></lr-color-picker>`);
+    expect(el.frame).to.equal('card');
+    const style = getComputedStyle(panel(el));
+    expect(style.borderTopStyle).to.equal('solid');
+    expect(style.backgroundColor).not.to.equal('rgba(0, 0, 0, 0)');
+    expect(style.paddingTop).not.to.equal('0px');
+  });
+
+  it('frame="plain" drops the inline panel fill, border and padding', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline frame="plain" label="Color"></lr-color-picker>`);
+    const style = getComputedStyle(panel(el));
+    expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(style.borderTopStyle).to.equal('none');
+    expect(style.paddingTop).to.equal('0px');
+    expect(style.paddingInlineStart).to.equal('0px');
+  });
+
+  it('--lr-color-picker-padding sets the panel padding in both frames', async () => {
+    for (const frame of ['card', 'plain'] as const) {
+      const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline frame=${frame} label="Color" style="--lr-color-picker-padding: 9px"></lr-color-picker>`);
+      expect(getComputedStyle(panel(el)).paddingTop, frame).to.equal('9px');
+    }
+  });
+
+  it('frame="plain" leaves the popup panel framed', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker frame="plain" label="Color" open></lr-color-picker>`);
+    await el.updateComplete;
+    const style = getComputedStyle(panel(el));
+    expect(style.borderTopStyle).to.equal('solid');
+    expect(style.paddingTop).not.to.equal('0px');
+  });
+
+  it('a plain inline picker passes axe', async () => {
+    const host = await fixture<HTMLElement>(html`<div><lr-color-picker inline frame="plain" label="Color"></lr-color-picker></div>`);
+    await (host.querySelector('lr-color-picker') as LyraColorPicker).updateComplete;
+    await expect(host).to.be.accessible();
+  });
+});

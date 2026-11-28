@@ -21,7 +21,7 @@ import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePoi
 import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { getScratchCtx, resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
@@ -69,7 +69,7 @@ import {
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { HeatmapLabelCache } from './heatmap-label-cache.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { csvRow } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -666,10 +666,11 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * preserves finite numeric values without display rounding or locale formatting. Text cells
    * remain guarded against spreadsheet formulas. It omits no-data cells (the `-1`/non-finite
    * sentinel `isNoData()` already honors for painting),
-   * the same way the canvas draw path skips them.
+   * the same way the canvas draw path skips them. `options.delimiter` (default `,`) and
+   * `options.lineEnding` (default CRLF) shape the CSV text; PNG ignores them.
    */
-  exportData(format: LyraHeatmapExportFormat): string {
-    if (format === 'csv') return this.exportCsv();
+  exportData(format: LyraHeatmapExportFormat, options: LyraCsvTextOptions = {}): string {
+    if (format === 'csv') return this.exportCsv(options);
     if (this.matrixSource && (!this.matrixController || this.matrixController!.loading || this.matrixController!.error || this.sourceNeedsConfigure)) return '';
     if (format !== 'png' || !this.canvasHasContent || this.drawDirty || !this.canvas) return '';
     if (this.canvas.width <= 0 || this.canvas.height <= 0) return '';
@@ -696,27 +697,27 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** `exportData('csv')`'s worker: one header row plus one data row per real (non-no-data) cell,
    *  reading `data` directly rather than any bounded render cache. */
-  private exportCsv(): string {
-    if (this.matrixSource) return this.matrixController ? sourceCsv(this as unknown as HeatmapSourceHost) : '';
+  private exportCsv(options: LyraCsvTextOptions): string {
+    if (this.matrixSource) return this.matrixController ? sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
     const data = this.data;
     if (data.kind === 'calendar') {
-      const header = 'date,value';
+      const header = csvRow(['date', 'value'], options);
       const rows = data.days
         .filter((day) => !this.isNoData(day.value))
-        .map((day) => csvRow([day.date, day.value]));
-      return [header, ...rows].join('\r\n');
+        .map((day) => csvRow([day.date, day.value], options));
+      return csvLines([header, ...rows], options);
     }
-    const header = 'row,column,value';
+    const header = csvRow(['row', 'column', 'value'], options);
     const rows: string[] = [];
     data.values.forEach((rowValues, rowIndex) => {
       const rowLabel = data.rowLabels[rowIndex] ?? '';
       rowValues.forEach((value, colIndex) => {
         if (this.isNoData(value)) return;
         const colLabel = data.colLabels[colIndex] ?? '';
-        rows.push(csvRow([rowLabel, colLabel, value]));
+        rows.push(csvRow([rowLabel, colLabel, value], options));
       });
     });
-    return [header, ...rows].join('\r\n');
+    return csvLines([header, ...rows], options);
   }
 
   /** The geometry the last `drawMatrix()` pass painted with, frozen and shared with the
@@ -1300,6 +1301,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     pos: MatrixCellPos | CalendarCellPos,
     value: number
   ) => string;
+  /** Formats every value this component prints itself: the gradient legend's endpoints, a
+   *  `legendStops` entry without its own `label`, the value range in the accessible summary, and
+   *  the default cell tooltip/announcement text (`cellText` still replaces that whole string).
+   *  A throwing formatter or a nullish result falls back to the locale-aware default; any other
+   *  result is converted to text. Unset (the default) keeps the locale-aware number format. */
+  @property({ attribute: false }) valueFormatter?: (value: number) => string;
   /** Opts individual cells out of the interaction model — receives the cell position and its
    *  value, return `false` to make that cell present-but-non-interactive (no hover tooltip,
    *  click, or keyboard roving-focus stop), without losing the layout/color-ramp machinery. Lets
@@ -1971,8 +1978,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private rebuildBoundedDecorations(): void {
     this.cachedAnnotations = this.annotations
       .slice(0, MAX_HEATMAP_DECORATIONS).map(entry => entry ?? {});
+    // A stop with neither a finite value nor its own label has nothing to print; drop it rather
+    // than render "NaN".
     this.cachedLegendStops = (this.legendStops ?? [])
-      .slice(0, MAX_HEATMAP_DECORATIONS).map(entry => entry ?? {});
+      .slice(0, MAX_HEATMAP_DECORATIONS)
+      .filter((entry): entry is HeatmapLegendStop => entry != null &&
+        (typeof entry.label === 'string' || (typeof entry.value === 'number' && Number.isFinite(entry.value))));
     this.cachedColorSteps = (this.colorSteps ?? []).slice(
       0,
       MAX_HEATMAP_DECORATIONS
@@ -2157,7 +2168,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private formatNumericValue(value: number): string {
-    return formatChartValue(value, this.effectiveLocale);
+    return formatCallerChartValue(this.valueFormatter, value, this.effectiveLocale);
   }
 
   // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
@@ -5202,7 +5213,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (this.matrixSource) return this.matrixController ? renderSource(this as unknown as HeatmapSourceHost) : html`<div part="source-status">${this.localize('loading')}</div>`;
     const range = this.cachedValueRange;
     const projectionDescription = this.projectionDescription();
-    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.valueLabel, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));
+    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));
     const legendFirst = this.legendPlacement === 'top';
     return html`
       <div

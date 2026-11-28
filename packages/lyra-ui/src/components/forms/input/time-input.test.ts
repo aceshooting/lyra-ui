@@ -12,6 +12,7 @@ import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollb
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-time-input.js';
 import type { LyraTimeInput } from './time-input.class.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 interface WindowWithEventConstructors extends Window {
   Event: typeof Event;
@@ -2400,4 +2401,28 @@ describe('lr-time-input valueAsLocalDate and valueAsUTCDate', () => {
     el.valueAsUTCDate = null;
     expect(el.value).to.equal('');
   });
+});
+
+it('paints the selected column option with the system selection pair under forced colors', async () => {
+  const el = await fixture<LyraTimeInput>(html`<lr-time-input value="10:00"></lr-time-input>`);
+  await el.show();
+  await el.updateComplete;
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'forced-color-adjust: none; color: Highlight; background: HighlightText';
+    el.shadowRoot!.append(probe);
+    const selected = getComputedStyle(el.shadowRoot!.querySelector('[part~="column-item-selected"]')!);
+    const expected = [getComputedStyle(probe).color, getComputedStyle(probe).backgroundColor].join('|');
+    // The option's interactive transition eases into the forced pair.
+    await waitUntil(() => [selected.backgroundColor, selected.color].join('|') === expected, 'the selected option takes the system pair', { timeout: 3000 });
+    probe.remove();
+  } finally {
+    await setForcedColors('none');
+  }
 });

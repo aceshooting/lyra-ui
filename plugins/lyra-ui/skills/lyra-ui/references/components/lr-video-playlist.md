@@ -41,7 +41,8 @@ make stale seed rows reappear.
 Live-child updates no longer scan the superseded seed metadata. Removing every adopted child
 keeps live-child ownership; it does not reactivate the original seed rows.
 
-**Methods:** `goTo(index)` selects a finite integer direct-child index; invalid, fractional, and
+**Methods:** `goTo(index)` selects a finite integer direct-child index, read from the live children
+(a video appended in the same task is reachable); invalid, fractional, and
 inert-child indexes are no-ops. Calling it for the current index still emits `lr-video-change`, matching
 the mirrored contract. `next()` and `previous()` select the next or previous enabled child when one
 exists. `focus(options?)`, `blur()`, and `click()` forward to the playlist row that currently owns

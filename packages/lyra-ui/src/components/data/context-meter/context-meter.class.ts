@@ -9,7 +9,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
-import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -313,6 +313,14 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  `<lr-graph-legend>`. */
   @property({ type: Boolean, reflect: true, attribute: 'with-legend' }) withLegend = false;
 
+  /** Formats every token count this component prints: the used/total summary, each segment's
+   *  hover title and breakdown entry, and the legend's `[part="legend-value"]`. Receives the
+   *  count and the effective locale, the same shape as `<lr-budget-meter>`'s `valueFormatter`.
+   *  Host-only (no attribute). A throwing formatter or a nullish result falls back to the locale
+   *  number format; any other result is converted to text. Shares stay percentages. Unset (the
+   *  default) uses the locale number format. */
+  @property({ attribute: false }) valueFormatter?: (value: number, context: { readonly locale: string }) => string;
+
   /**
    * What each legend row shows beside its swatch. `label` (the default) is exactly the output this
    * component has always produced. The other three add the segment's own count, its share of
@@ -433,7 +441,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   }
 
   private formatCount(value: number): string {
-    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
+    return callerFormatterText(this.valueFormatter, value, { locale: this.effectiveLocale }) ??
+      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private get summary(): string {

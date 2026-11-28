@@ -172,6 +172,8 @@ function isSourceLabelAvailable(node: Node): boolean {
  * toggleable chip's hover/press wash mixes from.
  * @cssprop [--lr-chip-border=var(--lr-color-border)] - Border color of the pill. Every non-neutral
  * `variant` changes its private default to `transparent`.
+ * @cssprop [--lr-chip-font-family=inherit] - Label font family; unset, the label inherits the
+ *   surrounding family. Useful for monospace code or version chips.
  * @cssprop [--lr-chip-font-size=var(--lr-font-size-sm)] - Label font size. Each `size` changes its
  * private default to that step's font size; an inherited or direct public value still wins.
  * @cssprop [--lr-chip-gap=var(--lr-space-xs)] - Gap between the icon, label, and remove button.

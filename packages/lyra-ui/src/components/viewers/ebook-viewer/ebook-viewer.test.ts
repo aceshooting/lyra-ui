@@ -1554,6 +1554,33 @@ describe("location", () => {
     }
   });
 
+  it("keeps a location and table-of-contents read assigned with a new src off the previous book", async () => {
+    const first = fakeBookWithFeatures({ "ch1.xhtml": "hello" });
+    __setEpubJsForTesting(first.factory as never);
+    const restore = stubFetch();
+    try {
+      const el = (await fixture(
+        html`<lr-ebook-viewer
+          src="https://example.test/first.epub"
+        ></lr-ebook-viewer>`
+      )) as LyraEbookViewer;
+      await twoFrames();
+      const second = fakeBookWithFeatures({ "ch1.xhtml": "hello" });
+      __setEpubJsForTesting(second.factory as never);
+      el.src = "https://example.test/second.epub";
+      el.location = "epubcfi(/6/10!)";
+      const toc = el.getToc();
+      expect(await toc).to.deep.equal([]);
+      await waitUntil(() => second.displayedCfis.length > 0, "the second book displays");
+      expect(first.displayedCfis).not.to.include("epubcfi(/6/10!)");
+      expect(second.displayedCfis).to.deep.equal(["epubcfi(/6/10!)"]);
+      expect(el.location).to.equal("epubcfi(/6/10!)");
+      expect((await el.getToc()).length).to.equal(3);
+    } finally {
+      restore();
+    }
+  });
+
   it("handles a rejected controlled-location display as a localized render failure", async () => {
     const fake = fakeBookWithFeatures({ "ch1.xhtml": "hello" });
     fake.rendition.display = (target?: string) =>

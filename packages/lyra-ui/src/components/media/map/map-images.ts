@@ -2,6 +2,7 @@ import { isSvgElement } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import { isResourceLimitError, readResponseArrayBuffer, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
+import { isFetchableProtocolUrl } from '../../../internal/safe-url.js';
 import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { inspectMapImageMetadata } from './map-image-metadata.js';
@@ -61,7 +62,8 @@ function webUrl(owner: Element, source: string): ReturnType<typeof resolveOwnerF
   const target = resolveOwnerFetchTarget(owner, source);
   if (!target) return fail('unsafe-url');
   const parsed = new target.view.URL(target.url);
-  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return fail('unsafe-url');
+  // Web origins, or the owner document's own custom-scheme origin (an app served from `app://host/`).
+  if (!isFetchableProtocolUrl(parsed, target.view.location, target.view.URL) || parsed.username || parsed.password) return fail('unsafe-url');
   return target;
 }
 async function readRemoteImage(

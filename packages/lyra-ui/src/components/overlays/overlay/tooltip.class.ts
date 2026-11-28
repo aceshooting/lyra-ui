@@ -18,7 +18,7 @@ import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
-import { isActionableElement } from '../../../internal/focus-navigation.js';
+import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { imageMapImageFor } from '../../../internal/dom-guards.js';
 import {
   deferredPlaceReady as place,
@@ -225,7 +225,10 @@ export interface LyraTooltipEventMap {
  * @event lr-after-show - The tooltip is open and its transition has finished.
  * @event lr-hide - The tooltip is about to close. Cancelable — `preventDefault()` keeps it open.
  * @event lr-after-hide - The tooltip is closed and its transition has finished.
- * @method show - `show(): Promise<void>` — open immediately and settle after `lr-after-show`.
+ * @method show - `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — open
+ *   immediately and settle after `lr-after-show`. `options.returnFocusTo` sets where a
+ *   focus-returning close sends focus for this opening only; it wins over the `returnFocusTo`
+ *   property and is cleared on close.
  * @method hide - `hide(): Promise<void>` — close immediately and settle after `lr-after-hide`.
  * @csspart trigger - The trigger wrapper.
  * @csspart base - Compatibility name for the tooltip popup wrapper; it is the same node as
@@ -429,6 +432,17 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   @property() content = '';
   /** Accessible name for the tooltip and its trigger description; a host `aria-label` wins, and empty falls back to the tooltip content. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
+  /**
+   * Persistent focus-return target for the closes that return focus -- Escape while focus is inside
+   * actionable tooltip content, a forced close that strands focus inside it, and any close of a
+   * `showAt()` tooltip -- for a tooltip whose trigger will not be the right place to land. It
+   * replaces the slotted/`for` trigger as the target and also applies to `showAt()`; it writes no
+   * ARIA on the element. A per-call `show()`/`showAt()` `options.returnFocusTo` wins over it for
+   * that opening. A target that is disconnected, disabled, inert or otherwise unfocusable at close
+   * falls back to the default target. Persists across close and reconnect.
+   * @default null
+   */
+  @property({ attribute: false }) returnFocusTo: HTMLElement | null = null;
   private triggerElement?: HTMLElement;
   private slottedTriggerElement?: HTMLElement;
   /** True when the default slot is tooltip content (WA mode). False only when an explicit
@@ -459,9 +473,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    *  while set. Cleared whenever the tooltip closes, so a later `open = true` with no fresh
    *  `showAt()` call reverts to plain trigger-based behavior. */
   private virtualAnchor?: VirtualAnchor;
-  /** `options.returnFocusTo` from the `showAt()` call that opened the tooltip, if any -- see
-   *  `showAt()`'s doc comment and `activateTooltipOverlay()`'s `onEscape` callback. */
-  private returnFocusTo?: HTMLElement;
+  /** The per-call `options.returnFocusTo` from the `show()` or `showAt()` call that opened (or
+   *  last re-targeted) the tooltip, if any. Wins over the `returnFocusTo` property and is cleared
+   *  whenever the tooltip closes -- see `restoreFocusTarget()`. */
+  private callReturnFocusTo?: HTMLElement;
   private cleanup?: DeferredOperationHandle;
   /** True only while the deferred runtime intentionally conceals an otherwise-open popup. */
   private placementPending = false;
@@ -594,6 +609,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (changed.has('for') || changed.has('anchor') || changed.has('open')) {
       this.syncAnchorIdentityObservation();
     }
+    if (changed.has('returnFocusTo') && !changed.has('open') && this.overlayHandle?.isActive()) {
+      this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
+    }
     if (
       this.directionChanged ||
       changed.has('open') ||
@@ -647,7 +665,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           this.overlayHandle = undefined;
           this.restoreFocusOnClose = false;
           this.virtualAnchor = undefined;
-          this.returnFocusTo = undefined;
+          this.callReturnFocusTo = undefined;
           this.syncInteractionTrigger();
           if (this.contentSnapshot) this.bindContentObservation(this.contentSnapshot);
         }
@@ -792,7 +810,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    *  `trapFocus`) would be meaningless here -- only Escape ownership is needed. */
   private activateTooltipOverlay(): void {
     if (!this.isConnected) return;
-    const restoreFocusTarget = this.virtualAnchor ? (this.returnFocusTo ?? null) : this.accessibleTrigger;
+    const restoreFocusTarget = this.restoreFocusTarget();
     if (this.overlayHandle?.isActive()) {
       this.overlayHandle.updateRestoreFocusTo(restoreFocusTarget);
       return;
@@ -808,8 +826,28 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.overlayHandle.focusAutofocus();
   }
 
+  /**
+   * The focus-return target handed to the overlay manager. Precedence: the per-call
+   * `options.returnFocusTo` of `show()`/`showAt()`, then the `returnFocusTo` property, then the
+   * default -- the accessible trigger for DOM anchors, nothing for a virtual anchor. An explicit
+   * target is resolved at close: one that is disconnected, in another document, disabled, inert
+   * or otherwise not focusable falls back to that default.
+   */
+  private restoreFocusTarget(): HTMLElement | null | (() => HTMLElement | null) {
+    const virtual = this.virtualAnchor !== undefined;
+    const fallback = (): HTMLElement | null => (virtual ? null : this.accessibleTrigger);
+    const explicit = this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
+    if (!explicit) return fallback();
+    return () => {
+      const target = explicit.isConnected && explicit.ownerDocument === this.ownerDocument
+        ? resolveOverlayAccessibleTrigger(explicit)
+        : null;
+      return target && isComposedFocusAvailable(target) ? target : fallback();
+    };
+  }
+
   private shouldRestoreFocusAfterEscape(): boolean {
-    if (this.virtualAnchor) return this.returnFocusTo !== undefined;
+    if (this.virtualAnchor) return (this.callReturnFocusTo ?? this.returnFocusTo) != null;
     // The document reports only the outermost shadow host when focus sits inside a shadow root,
     // so read the innermost focused node before asking whether it lies within this tooltip.
     const active = deepActiveElementIn(this.ownerDocument);
@@ -846,14 +884,14 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement },
+    options?: { returnFocusTo?: HTMLElement | null },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
     const previousAnchor = this.virtualAnchor;
-    const previousReturnFocusTo = this.returnFocusTo;
+    const previousReturnFocusTo = this.callReturnFocusTo;
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
-    this.returnFocusTo = options?.returnFocusTo;
+    this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.syncInteractionTrigger();
     if (this.open) {
       this.activateTooltipOverlay();
@@ -863,15 +901,34 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     void this.show();
     if (this.open) return;
     this.virtualAnchor = previousAnchor;
-    this.returnFocusTo = previousReturnFocusTo;
+    this.callReturnFocusTo = previousReturnFocusTo;
     this.syncInteractionTrigger();
   }
 
   /** Open immediately, bypassing `show-delay` and whatever `trigger` allows. Emits `lr-show`
-   *  first — vetoing it leaves the tooltip closed — then `lr-after-show`. */
-  show(): Promise<void> {
+   *  first — vetoing it leaves the tooltip closed — then `lr-after-show`.
+   *
+   *  `options.returnFocusTo` names where a focus-returning close (see the `returnFocusTo`
+   *  property) sends focus for this opening only. It writes no ARIA on that element, wins over
+   *  the `returnFocusTo` property and is forgotten once the tooltip closes. Passed while already
+   *  open, it re-targets the pending close. Omitted or `null`, nothing changes. */
+  show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void> {
+    const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
-    return this.disabled ? Promise.resolve() : this.disclosure.show();
+    if (this.disabled) return Promise.resolve();
+    if (this.open) {
+      if (returnFocusTo) {
+        this.callReturnFocusTo = returnFocusTo;
+        if (this.overlayHandle?.isActive()) this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
+      }
+      return this.disclosure.show();
+    }
+    if (!returnFocusTo) return this.disclosure.show();
+    const previous = this.callReturnFocusTo;
+    this.callReturnFocusTo = returnFocusTo;
+    const opening = this.disclosure.show();
+    if (!this.open) this.callReturnFocusTo = previous;
+    return opening;
   }
 
   /** Close immediately, bypassing `hide-delay`. Emits `lr-hide` first — vetoing it leaves the
@@ -1010,7 +1067,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.accessibleTriggerAria = acquireAriaOwnership(distinctAccessibleTrigger, contribution);
     }
     if (this.overlayHandle?.isActive() && !this.virtualAnchor) {
-      this.overlayHandle.updateRestoreFocusTo(accessibleTrigger);
+      this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
     }
   }
 

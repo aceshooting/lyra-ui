@@ -12,8 +12,11 @@ import {
 // `--lr-icon-button-bg` keeps its identity under the pointer.
 const restingFill = 'var(--lr-icon-button-bg, var(--lr-color-surface))';
 
+// line-height: 1 restores what font: inherit takes away: a glyph inside an inline wrapper sits in a
+// line box never shorter than the inherited line-height, which outgrows --lr-icon-button-size at
+// large root text sizes. The hit-area floor still pads a short glyph.
 export const iconAction = css`
-  font: inherit; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
+  font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
   ${interactiveTransition}
 `;
 

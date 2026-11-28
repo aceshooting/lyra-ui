@@ -938,6 +938,33 @@ describe('playback controls', () => {
     });
   }
 
+  for (const operation of ['seek', 'currentTime'] as const) {
+    it(`commits a replaced source before a same-task ${operation} write`, async () => {
+      const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}></lr-av-player>`);
+      const oldMedia = mediaEl(el);
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!;
+      const writes: Array<{ src: string | null; value: number }> = [];
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+        ...descriptor,
+        set(this: HTMLMediaElement, value: number) {
+          writes.push({ src: this.getAttribute('src'), value });
+          descriptor.set!.call(this, value);
+        },
+      });
+      try {
+        el.src = `${MP3_SRC}?next`;
+        if (operation === 'seek') el.seek(12);
+        else el.currentTime = 12;
+        expect(mediaEl(el) === oldMedia).to.equal(false);
+        expect(writes).to.deep.equal([{ src: `${MP3_SRC}?next`, value: 12 }]);
+        await el.updateComplete;
+        expect(el.currentTime).to.equal(12);
+      } finally {
+        Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', descriptor);
+      }
+    });
+  }
+
   it('never plays the superseded source when the pending URL is rejected', async () => {
     const el = await fixture<LyraAvPlayer>(html`<lr-av-player preload="none" src=${MP4_SRC}></lr-av-player>`);
     const media = mediaEl(el);

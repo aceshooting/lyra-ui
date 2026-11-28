@@ -131,6 +131,14 @@ export const styles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
+  /* After the shared rule, whose font shorthand resets line-height. The icon-only controls: an inherited tall line-height would grow the glyph's line box past the
+     hit-area square. The labelled retry action keeps its leading. */
+  [part="zoom-button"],
+  [part="close-button"],
+  [part~="previous-button"],
+  [part~="next-button"] {
+    line-height: 1;
+  }
   [part="close-button"] {
     margin-inline-start: var(--lr-space-xs);
   }

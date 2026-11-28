@@ -184,22 +184,28 @@ export class LyraSourceCard extends LyraSourceCardBase {
   @state() private hasExcerptSlot = false;
   @state() private fullExpanded = false;
 
-  private readonly fullId = nextId('source-card-full');
+  private fullId = nextId('source-card-full');
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
+    // Deferred past a hydrating first render: `full` switches the toggle button in and out, and
+    // the server, which sees no light DOM, rendered it out.
+    this.seedFirstRenderState(() => {
       this.hasFullSlot = Array.from(this.children).some(
         (el) => el.getAttribute('slot') === 'full'
       );
       this.hasExcerptSlot = Array.from(this.children).some(
         (el) => el.getAttribute('slot') === 'excerpt'
       );
-    }
+    });
   }
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
+    // Hydration adopts the server's `full` region with the server's generated id and never
+    // rewrites it, so a toggle rendered after hydration must reference that id, not this one.
+    const full = this.renderRoot.querySelector<HTMLElement>('[part="full"]');
+    if (full?.id) this.fullId = full.id;
     // Reads the light-DOM `slot` attribute directly rather than the rendered slots' live
     // `assignedElements()` snapshot: WebKit has been observed reporting the latter transiently
     // empty for an unrelated forwarding-slot chain nested inside the assigned element (see

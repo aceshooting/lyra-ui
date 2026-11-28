@@ -115,3 +115,15 @@ export const TextLabelPadding: Story = {
     </div>
   `,
 };
+
+/** `flip="rtl"` mirrors a directional glyph only under a right-to-left direction; `rotate` turns it. */
+export const FlipAndRotate: Story = {
+  name: 'Flip and rotate',
+  render: () => html`
+    <div style="display:flex;gap:0.5rem;align-items:center">
+      <lr-icon-button icon="chevron-right" flip="rtl" aria-label="Next"></lr-icon-button>
+      <span dir="rtl"><lr-icon-button icon="chevron-right" flip="rtl" aria-label="Next"></lr-icon-button></span>
+      <lr-icon-button icon="chevron-right" rotate="90" aria-label="Expand"></lr-icon-button>
+    </div>
+  `,
+};

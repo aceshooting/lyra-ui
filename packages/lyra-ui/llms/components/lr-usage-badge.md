@@ -35,7 +35,8 @@ pre-formatted cost (e.g. `"$0.012"`), rendered verbatim. `latencyMs?: number` (a
 `latency-ms`) — formatted with the shared duration algorithm (`820 -> "820ms"`, `1500 -> "1.5s"`), or
 `formatLatency` when set. `formatLatency?: (ms: number) => string` — overrides the built-in duration
 algorithm (which has no minutes/hours tier) in both the visible strip and the tooltip row; mirrors
-`lr-activity-feed`'s `formatTimestamp` convention. `abbreviate: boolean = false` (reflected) — token
+`lr-activity-feed`'s `formatTimestamp` convention, including the fallback to the built-in text
+when it throws or returns `null`/`undefined`. `abbreviate: boolean = false` (reflected) — token
 counts render via `Intl.NumberFormat` `notation: 'compact'` (`12345 -> "12K"`); the tooltip always
 shows full grouped figures. This badge has no density mode: use `abbreviate` for compact counts; a `compact` attribute is inert. `summary: string =
 ''` supplies visible fallback text when no built-in segment is present. `topLayer: boolean = false`

@@ -2,7 +2,7 @@ import type { LyraChartInstance } from './chart-types.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
 export { SpatialSourceController, spatialContains } from '../../../internal/spatial-source-controller.js';
 import type { LyraSpatialBounds, LyraSpatialBin, LyraSpatialChartPoint, LyraSpatialChartSeries } from '../../../utilities/data-spatial.js';
-import { csvRow } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 
 /** Resolve an exact visible point against the same source that accepted the lookup. */
 export async function revealSpatialViewport(
@@ -71,7 +71,7 @@ export type SpatialCsvNumericFormatter = (
   value: number,
   record: LyraSpatialChartPoint | LyraSpatialBin,
   column: SpatialCsvNumericColumn,
-) => string | undefined;
+) => string | number | undefined;
 
 /** Exports only accepted bounded snapshots, with density counts separate from point overlays. */
 export function spatialCsv(
@@ -79,12 +79,13 @@ export function spatialCsv(
   points: readonly LyraSpatialChartPoint[],
   bins: readonly LyraSpatialBin[],
   format?: SpatialCsvNumericFormatter,
+  options: LyraCsvTextOptions = {},
 ): string {
   if (series.length > 1000 || points.length + bins.length > 1000) {
     throw new RangeError('Spatial export exceeds its record budget.');
   }
   const labels = new Map(series.map(entry => [entry.id, entry.label]));
-  const rows = ['kind,seriesId,seriesLabel,id,sourceIndex,label,x,y,radius,minX,maxX,minY,maxY,count'];
+  const rows = [csvRow(['kind', 'seriesId', 'seriesLabel', 'id', 'sourceIndex', 'label', 'x', 'y', 'radius', 'minX', 'maxX', 'minY', 'maxY', 'count'], options)];
   const numeric = (value: number, record: LyraSpatialChartPoint | LyraSpatialBin, column: SpatialCsvNumericColumn) =>
     format?.(value, record, column) ?? value;
   for (const point of points) {
@@ -93,7 +94,7 @@ export function spatialCsv(
       numeric(point.sourceIndex, point, 'sourceIndex'), point.label,
       numeric(point.x, point, 'x'), numeric(point.y, point, 'y'),
       point.radius === undefined ? '' : numeric(point.radius, point, 'radius'), '', '', '', '', '',
-    ]));
+    ], options));
   }
   for (const bin of bins) {
     rows.push(csvRow([
@@ -101,9 +102,9 @@ export function spatialCsv(
       numeric(bin.bounds.minX, bin, 'minX'), numeric(bin.bounds.maxX, bin, 'maxX'),
       numeric(bin.bounds.minY, bin, 'minY'), numeric(bin.bounds.maxY, bin, 'maxY'),
       numeric(bin.count, bin, 'count'),
-    ]));
+    ], options));
   }
-  return rows.join('\r\n');
+  return csvLines(rows, options);
 }
 
 interface SpatialDensityOptions {

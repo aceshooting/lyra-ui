@@ -179,7 +179,8 @@ every other element that read them. The tone-specific resting border and hover t
 `--lr-document-preview-highlight-accent-color`, `--lr-document-preview-highlight-success-color`,
 `--lr-document-preview-highlight-warning-color`, `--lr-document-preview-highlight-danger-color`,
 and `--lr-document-preview-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger/neutral color tokens). `--lr-document-preview-download-link-hover-bg`
+brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
+neutral). `--lr-document-preview-download-link-hover-bg`
 defaults to `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner)
 var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` uses the same mix with
 `var(--lr-color-mix-active)`, styling the native download action's hover and pressed backgrounds.
@@ -522,7 +523,10 @@ viewer's role through `ElementInternals` and the shadow owner drops its role and
 explicitly empty host label, the shadow document keeps `role="document"` and an empty accessible
 name; when the attribute is absent, `name` and the localized label are fallbacks. `maxHeight` caps the
 scrollable document body; invalid CSS `max-height` values, declaration breaks, and `url()` are
-ignored. The inherited anchor-target properties are `highlights: readonly LyraHighlight[] = []` (property
+ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. The inherited anchor-target properties are `highlights: readonly LyraHighlight[] = []` (property
 only; reassign after mutation), `activeHighlightId: string | null = null` (attribute
 `active-highlight-id`), `anchor: LyraAnchor | string | null = null` (property only), and
 `anchorKinds: readonly LyraAnchorKind[] = ['fragment', 'text-quote']` (this viewer's supported
@@ -905,7 +909,9 @@ anchor's trimmed quote is found section by section, its `prefix`/`suffix` pickin
 **Methods:** `getToc()` resolves the EPUB's own navigation document (`book.navigation.toc`,
 populated once `book.ready` resolves) flattened into document-ordered `EbookTocItem[]` (`{ id,
 label, href, level }`, `level` starting at 1 for a top-level entry, `id` falling back to `href`
-when a navigation entry has none), `[]` before a book has loaded or when navigation is absent. TOC
+when a navigation entry has none), `[]` before a book has loaded (including while a newly assigned
+`src` loads) or when navigation is absent. A `location` assigned together with a new `src` is shown in
+the new book, never on the previous one. TOC
 projection examines at most 10,000 positions, nodes, and depth 100; malformed entries are skipped
 without preventing later valid entries. `search(query)` resolves the
 match count across every spine section, in document order, via epub.js's own `item.load()`/
@@ -998,7 +1004,10 @@ header text, while `label` only names the region (other viewers spell the same a
 override `label`; media spell their text alternative `alt`). A host
 `aria-label` takes precedence over
 `label` and `name`. `maxHeight` caps the scrollable `[part="container"]`; invalid CSS `max-height`
-values, declaration breaks, and `url()` are ignored. `highlights`, `activeHighlightId`, `anchor`,
+values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and the slide `[part="container"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `highlights`, `activeHighlightId`, `anchor`,
 and `anchorKinds`
 (`['text-quote', 'fragment', 'page']`) provide the shared text-viewer contract when the renderer
 exposes DOM text. A `text-quote` anchor resolves anywhere in the deck (its `prefix`/`suffix` picking
@@ -1008,7 +1017,8 @@ renderer-owned ids are not a stable Lyra navigation contract. Use `page`/`goToSl
 text-quote anchor instead.
 
 **Methods:** `goToSlide(index)` returns a promise and navigates the mounted presentation using the
-renderer's zero-based index. A current renderer rejection, `AbortError` included, is contained, enters the localized error
+renderer's zero-based index; it is a no-op until a newly assigned `src` has mounted, as is
+`renderPageThumbnailToContainer()` (resolving `false`). A current renderer rejection, `AbortError` included, is contained, enters the localized error
 state, emits `lr-render-error`, and does not escape as an unhandled promise rejection.
 `renderPageThumbnailToContainer(page, container, options?)` renders a
 one-based, width-bounded DOM/SVG slide preview and resolves to a caller-owned disposable handle (or
@@ -1128,7 +1138,10 @@ its registry entry declares `capabilities: { anchors: ['region'], search: false,
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`). `maxHeight` caps the scrollable body; invalid CSS `max-height` values, declaration
-breaks, and `url()` are ignored.
+breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`.
 `zoomable: boolean = false` (reflected) — wraps the rendered content in an
 internal `<lr-pan-zoom>`. `false` (the default) preserves the exact pre-`zoomable` DOM — an
 inline thumbnail (e.g. in a chat stream) must not unexpectedly grow a focusable zoom-chrome viewport;
@@ -1193,7 +1206,8 @@ exactly the tokens the rule used before. The tone-specific resting border and ho
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger/neutral color tokens).
+brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
+neutral).
 
 **Optional peer dependency:** `dompurify`.
 
@@ -1212,7 +1226,10 @@ preview.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS
-`max-height` values, declaration breaks, and `url()` are ignored. A nonempty host `aria-label`
+`max-height` values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set; give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. A nonempty host `aria-label`
 makes the host the sole named semantic owner (the host takes the `document` role through
 `ElementInternals`); an explicitly empty host label keeps the shadow
 `document` role with an empty name, and an absent host label falls back to `name` or the localized
@@ -1590,6 +1607,8 @@ older structural sources that do not.
 **Methods:** `nextPage()`, `previousPage()`, `zoomIn()`, and `zoomOut()` update the corresponding
 controlled state within its supported range. `getPageText(page)` resolves the raw reading-order text
 of one page (per-page LRU-cached, 64 pages), rejecting on no loaded document or an out-of-range page.
+Until a newly assigned `src` has loaded, the previous document answers none of `getPageText()`,
+`goToPage()`, `getOutline()` or `renderPageThumbnail()`.
 `pageViewerSnapshot` is a synchronously readable readonly lifecycle/page/count snapshot for page
 rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` renders `page` into a caller-owned `canvas` at
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
@@ -1691,7 +1710,8 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 ```
 
 `workerSrc` accepts a document-relative URL (resolved against the document base) as well as an
-absolute one; only `http:`, `https:`, `blob:` and `file:` URLs are accepted, and anything else — a
+absolute one; only `http:`, `https:`, `blob:` and `file:` URLs, plus URLs on the page's own
+custom-scheme origin (`app://host/...` in a desktop shell), are accepted, and anything else — a
 `javascript:` or `data:` URL in particular — is ignored rather than handed to `new Worker()`.
 
 `GlobalWorkerOptions` is PDF.js's process-wide singleton and the PDF.js module itself is loaded once
@@ -1729,7 +1749,10 @@ matching `lr-csv-viewer`/`lr-dataset-viewer` (it wrongly reported `found: true` 
 **Properties:** `src: string = ''` and `name: string = ''`. `maxHeight: string = ''` (attribute
 `max-height`) is a CSS length that caps the scrollable body — setting it writes
 `--lr-spreadsheet-viewer-max-height` inline on `[part="base"]`; invalid CSS `max-height` values are
-ignored. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
+ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set (ignored under `scroll-mode="page"`); give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
 `LyraAnchor.kind` values for the shared anchor-target contract).
 
 Input properties and legacy limits:
@@ -1911,7 +1934,10 @@ Host `aria-label` names both the viewer region and loaded table by attribute pre
 explicitly empty value; `name` and the localized label are fallbacks.
 `maxHeight: string = ''` (attribute `max-height`) is a CSS length that caps the body allocation —
 setting it writes `--lr-csv-viewer-max-height` inline on `[part="base"]`; invalid CSS `max-height`
-values, declaration breaks, and `url()` are ignored. `anchorKinds: readonly LyraAnchorKind[] =
+values, declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
+dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
+own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
+`max-height` cap while set (ignored under `scroll-mode="page"`); give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] =
 ['cell-range']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract).
 
@@ -2991,8 +3017,13 @@ text), `error` (visible failure or context-lost text), `footer`, and `download`.
 is decorative (`aria-hidden`, not focusable). Visible state text is ordinary shadow content;
 transitions are spoken through the shared document-level polite and assertive sinks.
 
+`fill: boolean = false` (reflected) fills a parent with a definite block size, such as a dialog body
+or a sized flex column: the host takes `block-size: 100%`, the other rows keep their own height, and
+the camera `[part="viewport"]` takes the rest, replacing `--lr-model-viewer-height` while set; give
+an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`.
+
 **Themeable custom properties:** `--lr-model-viewer-height` (default `var(--lr-size-20rem)`) — block
-size of `[part="viewport"]`. Surfaces, text, accent and focus colors are resolved live from the
+size of `[part="viewport"]`, ignored while `fill` is set. Surfaces, text, accent and focus colors are resolved live from the
 design tokens, including ancestor and shadow-host changes, `prefers-color-scheme`,
 `prefers-reduced-motion` and `forced-colors`.
 

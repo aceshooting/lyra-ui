@@ -48,6 +48,16 @@ export const styles = css`
     padding-inline: var(--lr-space-s);
   }
   button:where([aria-pressed='true']) { background: var(--lr-color-brand-quiet); }
+  /* Forced colours flatten the pressed fill into the resting button; the system selection pair
+     keeps the pressed toggle distinguishable. */
+  @media (forced-colors: active) {
+    button:where([aria-pressed='true']) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+  }
   button:hover, select:hover, input:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
   button:focus-visible, select:focus-visible, input:focus-visible { ${focusRing} }
   .ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }

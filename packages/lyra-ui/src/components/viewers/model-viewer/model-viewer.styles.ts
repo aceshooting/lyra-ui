@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { activeFill, focusRingOffsetInward, focusRingShorthand, focusRingShorthandOutline } from '../../../internal/interactive-control.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
@@ -108,4 +109,5 @@ export const styles = css`
       flex: 1 1 auto;
     }
   }
+  ${viewerFillStyles('[part="viewport"]')}
 `;

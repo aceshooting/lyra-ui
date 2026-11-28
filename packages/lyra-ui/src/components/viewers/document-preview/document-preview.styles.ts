@@ -118,10 +118,12 @@ export const styles = css`
       var(--lr-color-danger)
     );
   }
+  /* --lr-color-neutral is the neutral row's loud tier, which follows the brand in the default look;
+     neutral is the quiet text grey instead. */
   [part="region-highlight"]:where([data-tone="neutral"]) {
     --_lr-document-preview-highlight-color: var(
       --lr-document-preview-highlight-neutral-color,
-      var(--lr-color-neutral)
+      var(--lr-color-text-quiet)
     );
   }
   /* A border colour alone matched a warning-toned region and collapsed under forced colours, so

@@ -57,7 +57,8 @@ value: string | number; variant?: BadgeVariant }` (exported here), e.g. prompt/c
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s
-  `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf
+  `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf.
+  A formatter that throws, or returns `null`/`undefined`, falls back to the default
 - `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned labels for
   _application-defined_ `AgentStatusKind` values; the nine built-in kinds stay localized by Lyra
 - `statusVariants: Readonly<Record<string, BadgeVariant>> = {}` (attribute: false) — clone-owned

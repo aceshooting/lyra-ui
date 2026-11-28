@@ -24,7 +24,9 @@ well as full-width layouts.
 **Properties:**
 
 - `orientation: 'horizontal' | 'vertical' = 'horizontal'` (reflected)
-- `controls: boolean = false` (reflected) — show previous/next controls
+- `controls: boolean = false` (reflected) — show previous/next controls; a horizontal scroller
+  with controls hides its native scrollbar (touch, wheel, trackpad and keyboard scrolling remain),
+  a vertical one keeps it
 - `withoutScrollbar: boolean = false` (attribute `without-scrollbar`, reflected) — hides the
   native scrollbar while preserving scrolling
 - `withoutShadow: boolean = false` (attribute `without-shadow`, reflected) — suppresses both

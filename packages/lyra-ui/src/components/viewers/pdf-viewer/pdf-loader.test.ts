@@ -79,6 +79,21 @@ describe('loadPdfJsDeps()', () => {
     }
   });
 
+  it('admits a custom-scheme worker URL only on the document\'s own origin', async () => {
+    // The test document is served over http(s), so any `app://` worker names another origin.
+    for (const candidate of ['app://host/assets/pdf.worker.mjs', 'app://user@host/pdf.worker.mjs']) {
+      const authored = fakePdfJsModule();
+      await loadPdfJsDeps(() => Promise.resolve(authored), () => null, candidate);
+      expect(authored.GlobalWorkerOptions.workerSrc, candidate).to.equal('');
+      const resolved = fakePdfJsModule();
+      await loadPdfJsDeps(() => Promise.resolve(resolved), () => candidate);
+      expect(resolved.GlobalWorkerOptions.workerSrc, candidate).to.equal('');
+    }
+    const own = fakePdfJsModule();
+    await loadPdfJsDeps(() => Promise.resolve(own), () => null, `${location.origin}/assets/pdf.worker.mjs`);
+    expect(own.GlobalWorkerOptions.workerSrc).to.equal(`${location.origin}/assets/pdf.worker.mjs`);
+  });
+
   it('fails closed on a malformed consumer worker URL', async () => {
     const fake = fakePdfJsModule();
     await loadPdfJsDeps(() => Promise.resolve(fake), () => null, 'http://[::1');

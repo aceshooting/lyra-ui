@@ -15,6 +15,9 @@ import { safeActionLinkHref, safeDownloadHref } from '../../../internal/safe-url
 import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
+import { finiteNumber } from '../../../internal/numbers.js';
+import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -278,6 +281,13 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   @property() library?: string;
   /** Remote SVG URL forwarded to the nested `<lr-icon>` and handled by its guarded loader. */
   @property() src?: string;
+  /** Mirrors the `icon`/`src` glyph, forwarded to the nested `<lr-icon>`'s `flip`. `rtl` mirrors
+   *  only under a right-to-left direction, so a directional chevron follows reading order. Unset by
+   *  default: no mirroring. Slotted custom icon content is not affected. */
+  @property() flip?: LyraIconFlip;
+  /** Clockwise rotation in degrees, forwarded to the nested `<lr-icon>`'s `rotate`. Defaults to
+   *  `0` (no transform). Slotted custom icon content is not affected. */
+  @property({ converter: blankNumberConverter(0) }) rotate = 0;
   /** Accessible name forwarded to the internal native button or anchor; bound to the host's `aria-label` attribute. Takes precedence over `label`. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
   /** Host `aria-haspopup` value, forwarded to the internal native button or anchor; `null` omits it. */
@@ -535,6 +545,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
           name=${this.icon || nothing}
           library=${this.library || nothing}
           src=${this.src || nothing}
+          flip=${this.flip || nothing}
+          rotate=${finiteNumber(this.rotate, 0) || nothing}
         ></lr-icon>`
       : nothing}${this.hasBareGeometry
       ? html`<svg part="fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>`

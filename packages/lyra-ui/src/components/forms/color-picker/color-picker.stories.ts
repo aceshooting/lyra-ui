@@ -107,6 +107,19 @@ export const InlineCompatibility: StoryObj = {
   `,
 };
 
+/** `frame="plain"` drops the inline panel's own background, border and padding so a surface that
+ * already frames it, here an `lr-popover`, draws the only frame. `--lr-color-picker-padding` sets
+ * the panel padding in either frame. */
+export const PlainFrameInPopover: StoryObj = {
+  name: 'Plain inline frame inside a popover',
+  render: (_args, context) => html`
+    <lr-popover .open=${context.viewMode !== 'docs'} placement="bottom-start">
+      <button slot="trigger">Pick a colour</button>
+      <lr-color-picker inline frame="plain" label="Accent colour" value=${ACCENT}></lr-color-picker>
+    </lr-popover>
+  `,
+};
+
 /** `hoist` switches the popup to fixed positioning so it can escape a clipping ancestor. */
 export const Hoisted: StoryObj = {
   render: () => html`

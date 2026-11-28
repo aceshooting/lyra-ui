@@ -609,7 +609,7 @@ ancestor's `class`/`style`/`data-theme`/`data-color-scheme` attribute mutates, a
 change. A consumer rarely needs to call it by hand; it remains public as the
 escape hatch for theme changes those signals can't observe. Canvas redraw remains visibility-gated;
 when a DOM legend is present its computed swatch colors are refreshed too.
-`exportData('csv' | 'png')` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
+`exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
 Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
 `<series> label` columns so radius and per-point labels are not flattened away. CSV keeps its

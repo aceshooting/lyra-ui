@@ -18,7 +18,7 @@ import { styles } from './box-plot.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import '../../overlays/skeleton/skeleton.class.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
 import {
@@ -52,7 +52,7 @@ import {
   bidiStyles,
   isolateHtml,
 } from './chart-bidi.js';
-import { csvRow } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type {
   LyraChartValueFormatter,
   LyraChartValueFormatterContext,
@@ -958,14 +958,20 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         : surface === 'visual'
           ? undefined
           : surface;
-    return this.formatter?.({ value, surface, ...metadata }) ??
-      (legacyContext ? this.valueFormatter?.(value, legacyContext) : undefined) ??
-      (surface === 'export' ? value : formatChartValue(value, this.effectiveLocale));
+    if (surface === 'export') {
+      return callerFormatterCell(this.formatter, { value, surface, ...metadata }) ??
+        callerFormatterCell(this.valueFormatter, value, 'table') ?? value;
+    }
+    return callerFormatterText(this.formatter, { value, surface, ...metadata }) ??
+      (legacyContext ? callerFormatterText(this.valueFormatter, value, legacyContext) : undefined) ??
+      formatChartValue(value, this.effectiveLocale);
   }
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL.
-   * CSV preserves raw summary precision unless `formatter` or `valueFormatter` supplies text. */
-  exportData(format: 'csv' | 'png'): string {
+   * CSV preserves raw summary precision unless `formatter` or `valueFormatter` supplies text.
+   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
+   * PNG ignores them. */
+  exportData(format: 'csv' | 'png', options: LyraCsvTextOptions = {}): string {
     if (format === 'png') {
       return (this.chart as BoxPlotChartRuntime & { toBase64Image?(): string } | undefined)
         ?.toBase64Image?.() ?? '';
@@ -978,7 +984,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       'median',
       'q3',
       'max',
-    ]);
+    ], options);
     const rows: string[] = [];
     this.datasets.forEach((series, datasetIndex) => {
       series.data.forEach((point, index) => {
@@ -998,10 +1004,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           this.formatValue(point.median, 'export', { ...metadata, statistic: 'median' }),
           this.formatValue(point.q3, 'export', { ...metadata, statistic: 'q3' }),
           this.formatValue(point.max, 'export', { ...metadata, statistic: 'max' }),
-        ]));
+        ], options));
       });
     });
-    return [header, ...rows].join('\r\n');
+    return csvLines([header, ...rows], options);
   }
 
   private descriptionMemo?: { keys: readonly unknown[]; value: string };

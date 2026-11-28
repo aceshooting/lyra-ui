@@ -25,7 +25,7 @@ import {
   dispatchNativeInputEvent,
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { revealRange, revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -319,6 +319,12 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  * @cssprop [--lr-emoji-picker-search-clear-gap=var(--lr-space-xs)] - Gap between the search
  *   field and the clear button inside `search-wrapper`.
  * @cssprop [--lr-emoji-picker-radius=var(--lr-radius)] - Outer picker corner radius.
+ * @cssprop [--lr-emoji-picker-padding=var(--lr-space-s)] - Padding of the picker surface
+ *   (`[part="base"]`). `frame="plain"` reads it too, with `0` as its fallback.
+ * @cssprop [--lr-emoji-picker-bg=var(--lr-color-surface)] - Background of the picker surface.
+ *   `frame="plain"` still paints transparent.
+ * @cssprop [--lr-emoji-picker-border-color=var(--lr-color-border)] - Border color of the picker
+ *   surface. `frame="plain"` draws no border.
  * @cssprop [--lr-emoji-picker-item-radius=var(--lr-radius-xs)] - Search and emoji corner radius.
  * @cssprop [--lr-emoji-picker-search-border-color=var(--lr-color-border)] - Resting search border
  * color, independent of the hover color below.
@@ -491,12 +497,26 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
    *  attribute rewrite. */
   @property({ reflect: true }) size: LyraSize = 'm';
+  /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
+   *  the padded, filled, bordered picker surface; `'plain'` removes the background and border
+   *  and drops the padding (still settable through
+   *  `--lr-emoji-picker-padding`), for a picker placed inside a surface that already frames it, such
+   *  as an `lr-popover`, a card or a drawer, so only one frame is drawn. */
+  @property({ reflect: true }) frame: LyraFrame = 'card';
 
   /** Visible label content, rendered above the search/grid. Empty (the default) renders no label
    *  chrome at all -- see the class doc above for the full label/hint/error contract. */
   @property() label = '';
   /** Supporting text rendered below the search/grid. */
   @property() hint = '';
+  /**
+   * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   */
+  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
   /** Validation-error text rendered below the hint. */
   @property({ attribute: 'error-text' }) errorText = '';
 

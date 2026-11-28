@@ -129,10 +129,13 @@ group owns its own descendants and form entries. `connectedCallback()` runs that
 first render.
 
 Assigning checks every child whose `value` (defaulting to `'on'`) appears in the array and unchecks
-every other one; duplicate entries check that many same-valued children, and values naming no child
-are ignored. `null`/`undefined` clear the selection. It is controlled input, so it emits no
-`lr-change` — only user interaction does. An assignment made before the children exist (the shape of
-a `.value=${...}` binding on first render) is applied once they arrive.
+every other one; duplicate entries check that many same-valued children. A value naming no child
+stays pending: a child that later arrives with, or is given, that value becomes checked, until a
+user toggle, a direct child `checked` write, a newer assignment, a form reset or a restore
+supersedes it. `null`/`undefined` clear the selection. It is controlled input, so it emits no
+`lr-change` — only user interaction does. An assignment made before the children exist, or before
+they carry their own values (the shape of a `.value=${...}` binding on first render), is applied
+once they arrive.
 
 - **To preselect**, either set `checked` on the children (`<lr-checkbox value="a" checked>`) or
   assign the group's `value`.

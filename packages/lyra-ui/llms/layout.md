@@ -1023,7 +1023,9 @@ well as full-width layouts.
 **Properties:**
 
 - `orientation: 'horizontal' | 'vertical' = 'horizontal'` (reflected)
-- `controls: boolean = false` (reflected) — show previous/next controls
+- `controls: boolean = false` (reflected) — show previous/next controls; a horizontal scroller
+  with controls hides its native scrollbar (touch, wheel, trackpad and keyboard scrolling remain),
+  a vertical one keeps it
 - `withoutScrollbar: boolean = false` (attribute `without-scrollbar`, reflected) — hides the
   native scrollbar while preserving scrolling
 - `withoutShadow: boolean = false` (attribute `without-shadow`, reflected) — suppresses both
@@ -1154,7 +1156,8 @@ selection.
 - `active: string = ''` (reflected) — the active tab's panel name; falls back to the first enabled
   tab whenever the current value doesn't resolve to one, and to the following (else preceding)
   enabled tab when the active tab is removed, disabled or made inert (tracked via a
-  `MutationObserver`)
+  `MutationObserver`). A name assigned while the group has no tabs yet is kept and selected once
+  its tab arrives
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name applied to the
   `role="tablist"` strip; attribute-reflects from a host-level `aria-label`. `null` omits the
   attribute; an explicitly empty value is preserved (there is no localized default name).
@@ -1781,13 +1784,15 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 **Properties:** `name: string = ''` (reflected; matched by the stepper's `active`, `goTo()` and events);
 `completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable; a disabled button while the
 stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
-'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline);
+'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
+`neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier);
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off under
 `prefers-reduced-motion`); `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
 `clickable`; nothing else needs setting by hand.
 
-More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`.
+More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`; a
+call before the first render is applied once the step has rendered. `blur()` releases that button.
 `withDescription` (attribute `with-description`, default `false`): Server rendering only: set it
 when a `description` is slotted so the server markup includes it before hydration.
 
@@ -3577,7 +3582,9 @@ never disagree with what is rendered inside it.
 - `heading: string = ''` — the section title. The `heading` slot replaces it when populated.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`) — `'1'`–`'6'` set the heading
   landmark's level; `'none'` keeps the title visible without heading semantics. Invalid values
-  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls.
+  fall back to `'3'`. JavaScript callers use strings, matching the other heading controls. A heading
+  element (`h1`–`h6` or `role="heading"`) slotted into `heading` keeps its own level: the `heading`
+  part then drops its role and `aria-level`, re-checked whenever the slot's content changes.
 - `collapsible: boolean = false` (reflected) — opts in the built-in collapse control. The heading's
   own text becomes the button carrying `aria-expanded` and `aria-controls`, which is the accordion
   pattern; an unnamed group falls back to a localized `Collapse`/`Expand` name.

@@ -31,7 +31,9 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
 - `open: boolean = false` (reflected) — controls visibility. Initial `open` markup establishes
   state without a transition event; later property or attribute changes run the full lifecycle
   below.
-- `closable: boolean = false` (reflected) — renders a localized close action.
+- `closable: boolean = false` (reflected) — renders a localized close action. Beside it a one-line
+  message and the icon sit on the close action's centre line; a wrapped message fills the row from
+  its top.
 - `size?: LyraSize` (reflected, unset by default) — density tier on the library's one size ladder:
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'`, or the Web Awesome / Shoelace spellings `'small'|'medium'|'large'`,
   which are accepted as authored rather than rewritten to the short form. This is the one Lyra
@@ -50,8 +52,10 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
   tier's own gutter, so the two smallest tiers cannot push it through the panel's clipped border. An
   unsupported value normalizes to the omitted state and removes the attribute.
 - `variant: 'primary' | 'brand' | 'success' | 'neutral' | 'warning' | 'danger' = 'primary'` (reflected) —
-  `primary` and `brand` resolve through Lyra's shared brand semantic tokens. Unsupported attributes and
-  untyped property writes normalize to reflected `primary`.
+  `primary` and `brand` resolve through Lyra's shared brand semantic tokens. `neutral` never paints
+  from the brand-tied loud tier: its outlined/plain text and default icon use the body text colour,
+  and its `accent` fill uses the neutral normal fill and its on-colour, as on `lr-callout`.
+  Unsupported attributes and untyped property writes normalize to reflected `primary`.
 - `duration: number = Infinity` — milliseconds before automatic dismissal. Removing the attribute
   restores `Infinity` and keeps the alert open. An explicit `0` dismisses immediately when eligible.
   Hover or focus pauses the timer, and leaving interaction restarts the full duration. A hidden

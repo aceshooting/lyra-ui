@@ -13,11 +13,16 @@ export const stepStyles = css`
     --_gap: var(--connector-gap, var(--lr-stepper-connector-gap, var(--lr-size-0-35em)));
     --_fill: var(--lr-color-brand);
     --_on: var(--lr-color-on-brand);
+    --_edge: var(--_fill);
     --_line: var(--connector-color, var(--lr-stepper-connector-color, var(--lr-color-neutral-fill-normal)));
   }
+  /* The neutral row's loud tier follows the brand in the default look, so a neutral step painted
+     from it reads as brand. Neutral fills with the row's normal fill and draws its edges and the
+     completed connector in the row's normal border, which stays distinct from the pending line. */
   :host([variant='neutral']) {
-    --_fill: var(--lr-color-neutral);
-    --_on: var(--lr-color-on-neutral);
+    --_fill: var(--lr-color-neutral-fill-normal);
+    --_on: var(--lr-color-neutral-on-normal);
+    --_edge: var(--lr-color-neutral-border-normal);
   }
   :host([variant='success']) {
     --_fill: var(--lr-color-success);
@@ -96,7 +101,7 @@ export const stepStyles = css`
     inline-size: var(--_size);
     block-size: var(--_size);
     border-radius: var(--lr-radius-pill);
-    border: var(--lr-border-width-medium) solid var(--_fill);
+    border: var(--lr-border-width-medium) solid var(--_edge);
     background: transparent;
     color: var(--_fill);
     font-size: var(--lr-font-size-sm);
@@ -106,6 +111,9 @@ export const stepStyles = css`
   :host([variant='brand']) .step:not([data-active]):not([data-completed]) .marker {
     border-color: var(--lr-color-neutral-fill-normal);
     color: var(--lr-color-text-quiet);
+  }
+  :host([variant='neutral']) .step:not([data-active]):not([data-completed]) .marker {
+    color: var(--lr-color-text);
   }
   .step[data-active] .marker,
   .step[data-completed] .marker {
@@ -137,7 +145,7 @@ export const stepStyles = css`
     pointer-events: none;
   }
   .connector-end {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--_fill)));
+    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--_edge)));
   }
   .step:not([data-completed]) .connector-end {
     background: var(--_line);
@@ -146,7 +154,7 @@ export const stepStyles = css`
     background: var(--_line);
   }
   .connector-start[data-variant='neutral'] {
-    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-neutral)));
+    background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-neutral-border-normal)));
   }
   .connector-start[data-variant='brand'] {
     background: var(--connector-color-active, var(--lr-stepper-connector-active-color, var(--lr-color-brand)));

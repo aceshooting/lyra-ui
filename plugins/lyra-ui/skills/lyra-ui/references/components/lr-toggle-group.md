@@ -47,7 +47,9 @@ when `detail.value.length === 0`.
 - `value: readonly string[]` (property only) — the distinct `value`s of the pressed owned toggles in
   DOM order, as a frozen snapshot. Assigning presses the toggles it names and releases the rest,
   silently; in `single` mode only the first owned toggle matching the first listed value that names
-  any toggle is pressed. An assignment made before any toggle exists is applied once they arrive.
+  any toggle is pressed. An assignment none of whose values names an owned toggle yet (made before
+  any toggle exists, or while the toggles still lack their `value`s) is held and applied once a
+  toggle carrying one of those values arrives; a later assignment or press drops it.
 - `disabled: boolean` (reflected, default `false`) — disables every owned toggle without changing any
   toggle's own `disabled`, leaving zero tab stops; re-enabling restores each toggle's own state.
 - `orientation: LyraOrientation` (reflected, default `'horizontal'`) — arrow-key axis and layout.

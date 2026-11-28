@@ -108,7 +108,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RADIUS;
  * gauges. The token default follows the effective variant -- `variant`, or the matching
  * `thresholds` entry -- rather than always `brand`. Outranks every per-variant token below, so
  * setting it retints the fill uniformly regardless of the effective variant.
- * @cssprop [--lr-gauge-neutral-fill=var(--lr-color-neutral)] - Fill stroke used when the
+ * @cssprop [--lr-gauge-neutral-fill=var(--lr-color-text-quiet)] - Fill stroke used when the
  * effective variant is `neutral`, without disturbing `--lr-gauge-fill`'s higher-priority role.
  * @cssprop [--lr-gauge-brand-fill=var(--lr-color-brand)] - Fill stroke used when the effective
  * variant is `brand`.

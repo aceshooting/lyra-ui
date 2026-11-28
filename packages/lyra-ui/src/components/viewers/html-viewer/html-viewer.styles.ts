@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -33,4 +34,5 @@ export const styles = css`
   [part="error"] {
     color: var(--lr-color-danger);
   }
+  ${viewerFillStyles('[part="body"]')}
 `;

@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { chartValueFractionDigits, significantFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText, chartValueFractionDigits, significantFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -172,12 +172,19 @@ export class LyraFunnel extends LyraElement {
   /** Fraction digits used for every share and drop-off percentage. */
   @property({ converter: blankNumberConverter(0), attribute: 'share-precision' }) sharePrecision = 0;
 
+  /** Formats each stage's absolute value (`[part="stage-value"]`). Host-only (no attribute). A
+   *  throwing formatter or a nullish result falls back to the locale number format; any other
+   *  result is converted to text. Shares and drop-offs stay percentages. Unset (the default) uses
+   *  the locale number format. */
+  @property({ attribute: false }) valueFormatter?: (value: number) => string;
+
   private get precision(): number {
     return finiteInteger(this.sharePrecision, 0, 0, MAX_SHARE_PRECISION);
   }
 
   private formatAbsoluteValue(value: number): string {
-    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
+    return callerFormatterText(this.valueFormatter, value) ??
+      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private formatShare(ratio: number): string {

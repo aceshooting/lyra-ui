@@ -72,8 +72,8 @@ import { styles } from './chart.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import '../../overlays/skeleton/skeleton.class.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
-import { csvRow } from '../../../internal/csv.js';
+import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
@@ -285,6 +285,8 @@ export type LyraChartTooltipGroupFormatter = (
 ) => string;
 
 export type LyraChartExportFormat = 'csv' | 'png';
+// The `exportData('csv', options)` shape shared by the chart family and `lr-heatmap`.
+export type { LyraCsvTextOptions } from '../../../internal/csv.js';
 
 interface ChartLegendItem {
   [key: string]: unknown;
@@ -2045,13 +2047,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /**
    * Returns a spreadsheet-safe CSV snapshot of the effective chart data. Point datasets expand to
    * x/y and, when present, radius/per-point-label columns so export never flattens point meaning.
+   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
+   * PNG ignores them.
    */
-  exportData(format: LyraChartExportFormat): string {
+  exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'png') return this.chart?.toBase64Image?.() ?? '';
     if (this.spatialActive) return spatialTools!.spatialCsv(this.spatial.binding?.chart?.series ?? [], this.spatialPoints(), this.spatial.result?.bins ?? [], (value, record, column) => {
       const datasetIndex = 'seriesId' in record ? this.spatial.binding!.chart!.series.findIndex(series => series.id === record.seriesId) : undefined;
       return this.formatExportValue(value, { datasetIndex, ...('sourceIndex' in record ? { index: record.sourceIndex, label: record.label } : {}), ...(column === 'x' || column === 'y' || column === 'radius' ? { statistic: column === 'radius' ? 'r' : column } : {}) });
-    });
+    }, options);
     const effective = this.effectiveData();
     const columns = effective.datasets.map((dataset, datasetIndex) => {
       const values = this.datasetValues(dataset);
@@ -2082,7 +2086,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             ]
           : [column.label]
       ),
-    ]);
+    ], options);
     let rowCount = effective.labels.length;
     for (const dataset of effective.datasets) {
       rowCount = Math.max(rowCount, this.datasetValues(dataset).length);
@@ -2131,9 +2135,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             ...(column.pointLabel ? [point.label ?? ''] : []),
           ];
         }),
-      ]);
+      ], options);
     });
-    return [header, ...rows].join('\r\n');
+    return csvLines([header, ...rows], options);
   }
 
   /** True until the lazy-loaded `chart.js` peer dependency has settled (success or failure). */
@@ -3314,8 +3318,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     metadata: LyraChartFormatterMetadata = {},
   ): string {
     if (this.formatter || this.valueFormatter) {
-      const formatted = this.formatter?.({ value, surface: 'visual', ...metadata }) ??
-        this.valueFormatter?.(value, 'tooltip');
+      const formatted = callerFormatterText(this.formatter, { value, surface: 'visual', ...metadata }) ??
+        callerFormatterText(this.valueFormatter, value, 'tooltip');
       if (formatted != null) return String(formatted);
     }
     return formatChartValue(value, this.effectiveLocale);
@@ -4091,8 +4095,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const numeric = chartDatumNumericValue(value);
     if (numeric === undefined) return value;
     return (
-      this.formatter?.({ value: numeric, surface: context, ...metadata }) ??
-      this.valueFormatter?.(numeric, context) ??
+      callerFormatterResult(this.formatter, { value: numeric, surface: context, ...metadata }) ??
+      callerFormatterResult(this.valueFormatter, numeric, context) ??
       value
     );
   }
@@ -4378,7 +4382,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       .map((item) => this.tooltipItemContext(item, horizontal, effective))
       .filter((context): context is LyraChartFormatterContext => context !== undefined);
     if (!contexts.length) return undefined;
-    return formatter(contexts);
+    return callerFormatterText(formatter, contexts);
   }
 
   private updateAutoLegendPosition(): boolean {
@@ -4575,7 +4579,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             const point = pointFor(context); if (!point) return '';
             const datasetIndex = context.datasetIndex!;
             const metadata = { datasetIndex, index: point.sourceIndex, label: point.label, seriesLabel: series[datasetIndex]!.label, axis: 'y' as const };
-            return this.formatter?.({ value: point.y, surface: 'tooltip', ...metadata }) ?? this.valueFormatter?.(point.y, 'tooltip') ?? this.spatialPointText(point);
+            return callerFormatterText(this.formatter, { value: point.y, surface: 'tooltip', ...metadata }) ?? callerFormatterText(this.valueFormatter, point.y, 'tooltip') ?? this.spatialPointText(point);
           } } },
         zoom: this.zoomable && this.zoomFeatureState !== 'unavailable' ? { pan: { enabled: false }, zoom: { wheel: { enabled: true }, drag: { enabled: true }, pinch: { enabled: true }, mode: 'x',
           onZoomComplete: ({ chart }: { chart: RuntimeChart & { scales: { x: { min: number; max: number } } } }) => {
@@ -5087,8 +5091,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     metadata: LyraChartFormatterMetadata = {},
   ): string {
     return (
-      this.formatter?.({ value, surface: 'table', ...metadata }) ??
-      this.valueFormatter?.(value, 'table') ??
+      callerFormatterText(this.formatter, { value, surface: 'table', ...metadata }) ??
+      callerFormatterText(this.valueFormatter, value, 'table') ??
       this.formatSummaryValue(value)
     );
   }
@@ -5106,9 +5110,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private formatExportValue(
     value: number,
     metadata: LyraChartFormatterMetadata = {},
-  ): string | undefined {
-    return this.formatter?.({ value, surface: 'export', ...metadata }) ??
-      this.valueFormatter?.(value, 'table');
+  ): string | number | undefined {
+    return callerFormatterCell(this.formatter, { value, surface: 'export', ...metadata }) ??
+      callerFormatterCell(this.valueFormatter, value, 'table');
   }
 
   /** The `'spoken'` surface, for the live announcement a keyboard user hears. Falls back to the
@@ -5119,8 +5123,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     metadata: LyraChartFormatterMetadata = {},
   ): string {
     return (
-      this.formatter?.({ value, surface: 'spoken', ...metadata }) ??
-      this.valueFormatter?.(value, 'table') ??
+      callerFormatterText(this.formatter, { value, surface: 'spoken', ...metadata }) ??
+      callerFormatterText(this.valueFormatter, value, 'table') ??
       this.formatSummaryValue(value)
     );
   }

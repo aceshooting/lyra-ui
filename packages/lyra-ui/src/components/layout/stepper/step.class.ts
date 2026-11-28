@@ -5,6 +5,7 @@ import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -13,6 +14,29 @@ import { stepStyles } from './step.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_stepperStateCompleted, LYRA_DEFAULT_stepperStateDisabled, LYRA_DEFAULT_stepperStateLoading, LYRA_DEFAULT_stepperStateLocked, LYRA_DEFAULT_stepperStatePending } from '../../../internal/default-strings/layout.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+/** The stepper-owned state a step renders. */
+interface StepOwnerView {
+  readonly position: number;
+  readonly clickable: boolean;
+  readonly locked: boolean;
+  readonly vertical: boolean;
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly tabStop: boolean;
+  readonly connectorStartVariant?: LyraVariant;
+}
+
+/** What the server renders: it sees no owning stepper. */
+const SERVER_OWNER_VIEW: StepOwnerView = Object.freeze({
+  position: 0,
+  clickable: false,
+  locked: false,
+  vertical: false,
+  first: false,
+  last: false,
+  tabStop: false,
+});
 
 /** Attention animation drawn on a step's marker. */
 export type LyraStepAttention = 'none' | 'pulse' | 'bounce';
@@ -209,37 +233,55 @@ export class LyraStep extends LyraElement {
     }
   }
 
-  /** Focuses the step's button when the stepper is `clickable`. */
+  /** Focuses the step's button when the stepper is `clickable`. A call before the first render is
+   *  applied once the step has rendered. */
   override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
     const button = this.renderRoot?.querySelector<HTMLElement>('[part="button"]');
     if (button) button.focus(options);
     else super.focus(options);
   }
 
-  private statusText(): string {
+  /** Removes focus from the step's button, or from the step itself. */
+  override blur(): void {
+    const focused = shadowFocusTarget(this) as HTMLElement | null;
+    if (focused) focused.blur();
+    else super.blur();
+  }
+
+  /** The owning stepper's projected state, except during a hydrating first render: the stepper can
+   *  project before this step hydrates, and that render must reproduce the stepper-less server
+   *  markup. The corrective render right after hydration paints the projection. */
+  private ownerView(): StepOwnerView {
+    if (this.renderSlotPresence(false)) return SERVER_OWNER_VIEW;
+    return this;
+  }
+
+  private statusText(owner: StepOwnerView): string {
     if (this.completed) return this.localize('stepperStateCompleted');
     if (this.loading) return this.localize('stepperStateLoading');
     if (this.disabled) return this.localize('stepperStateDisabled');
-    if (this.locked) return this.localize('stepperStateLocked');
+    if (owner.locked) return this.localize('stepperStateLocked');
     if (this.active) return '';
     return this.localize('stepperStatePending');
   }
 
-  private markerContent(): TemplateResult | string | typeof nothing {
+  private markerContent(owner: StepOwnerView): TemplateResult | string | typeof nothing {
     if (this.loading) return html`<span part="spinner" class="spinner" aria-hidden="true">${spinnerIcon()}</span>`;
     if (this.completed) return html`<span class="check" aria-hidden="true">${checkIcon()}</span>`;
-    return this.position > 0 ? getNumberFormat(this.effectiveLocale).format(this.position) : nothing;
+    return owner.position > 0 ? getNumberFormat(this.effectiveLocale).format(owner.position) : nothing;
   }
 
   override render(): TemplateResult {
+    const owner = this.ownerView();
     const hasDescription = this.withDescription || this.slots.has('description');
     const body = html`
       <span part="marker" class="marker" data-attention=${this.attention}>
-        <slot name="icon">${this.markerContent()}</slot>
+        <slot name="icon">${this.markerContent(owner)}</slot>
       </span>
       <span part="content" class="content">
         <span part="label" class="label"><slot></slot></span>
-        <span part="status" class="visually-hidden">${this.statusText()}</span>
+        <span part="status" class="visually-hidden">${this.statusText(owner)}</span>
         <span part="description" class="description" ?hidden=${!hasDescription}>
           <slot name="description"></slot>
         </span>
@@ -251,25 +293,25 @@ export class LyraStep extends LyraElement {
         class="step"
         ?data-active=${this.active}
         ?data-completed=${this.completed}
-        ?data-locked=${this.locked}
+        ?data-locked=${owner.locked}
         ?data-disabled=${this.disabled}
-        ?data-vertical=${this.vertical}
-        ?data-first=${this.first}
-        ?data-last=${this.last}
+        ?data-vertical=${owner.vertical}
+        ?data-first=${owner.first}
+        ?data-last=${owner.last}
       >
         <span
           part="connector"
           class="connector connector-start"
-          data-variant=${this.connectorStartVariant ?? nothing}
+          data-variant=${owner.connectorStartVariant ?? nothing}
         ></span>
         <span part="connector" class="connector connector-end"></span>
-        ${this.clickable
+        ${owner.clickable
           ? html`<button
               part="button"
               class="body"
               type="button"
-              tabindex=${this.tabStop ? '0' : '-1'}
-              ?disabled=${this.disabled || this.locked}
+              tabindex=${owner.tabStop ? '0' : '-1'}
+              ?disabled=${this.disabled || owner.locked}
               aria-current=${this.active ? 'step' : nothing}
             >${body}</button>`
           : html`<div class="body">${body}</div>`}

@@ -340,6 +340,22 @@ it('forwards the explicit exportFormats/exportFilename vocabulary to the export 
   expect(exportButton.filename).to.equal('model-context');
 });
 
+it('forwards the CSV delimiter, line ending and BOM to the export control, keeping its defaults unset', async () => {
+  const el = (await fixture(html`<lr-context-inspector
+    .segments=${[{ id: 's1', label: 'System', text: 'Prompt', tokens: 1 }]}></lr-context-inspector>`)) as LyraContextInspector;
+  const exportButton = el.shadowRoot!.querySelector('lr-export-button') as LyraExportButton;
+  expect([exportButton.delimiter, exportButton.lineEnding, exportButton.bom]).to.deep.equal([',', '\r\n', false]);
+  el.setAttribute('export-delimiter', 'tab');
+  el.setAttribute('export-line-ending', 'lf');
+  el.setAttribute('export-bom', '');
+  await el.updateComplete;
+  expect([el.exportDelimiter, el.exportLineEnding, el.exportBom]).to.deep.equal(['\t', '\n', true]);
+  expect([exportButton.delimiter, exportButton.lineEnding, exportButton.bom]).to.deep.equal(['\t', '\n', true]);
+  el.exportDelimiter = ';';
+  await el.updateComplete;
+  expect(exportButton.delimiter).to.equal(';');
+});
+
 it('renders the default English built-in copy with no locale registered and no .strings override', async () => {
   const el = (await fixture(html`<lr-context-inspector></lr-context-inspector>`)) as LyraContextInspector;
   expect(el.shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('No context segments');

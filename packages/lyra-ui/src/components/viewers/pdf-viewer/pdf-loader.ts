@@ -1,4 +1,5 @@
 import { createOptionalPeerLoader, hasPeerMethods, isPeerObject } from '../../../internal/optional-peer-capabilities.js';
+import { isFetchableProtocolUrl } from '../../../internal/safe-url.js';
 
 const PDF_JS_WARNING_KEY = 'lyra-pdf-viewer-pdfjs-unavailable';
 const PDF_JS_WARNING = '<lr-pdf-viewer> could not load its optional pdfjs-dist peer.';
@@ -70,7 +71,13 @@ const pdfjs = /* @__PURE__ */ createOptionalPeerLoader<PdfJsApi>({
 type WorkerModuleResolver = (specifier: string) => string | null | undefined;
 
 const PDF_WORKER_MODULE_SPECIFIER = 'pdfjs-dist/build/pdf.worker.min.mjs';
-const ALLOWED_WORKER_PROTOCOLS = ['http:', 'https:', 'blob:', 'file:'];
+const ALLOWED_WORKER_PROTOCOLS = ['blob:', 'file:'];
+
+/** `http:`/`https:`, the document's own custom-scheme origin (an app served from `app://host/`
+ *  ships its worker chunk there), and the `blob:`/`file:` worker URLs bundlers and local builds emit. */
+function isAllowedWorkerUrl(url: URL): boolean {
+  return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol) || isFetchableProtocolUrl(url);
+}
 
 function defaultWorkerModuleResolver(specifier: string): string | null {
   const resolver = (import.meta as ImportMeta & {
@@ -88,7 +95,7 @@ function safeWorkerModuleUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol) ? url.href : null;
+    return isAllowedWorkerUrl(url) ? url.href : null;
   } catch {
     return null;
   }
@@ -104,7 +111,7 @@ function safeAuthoredWorkerUrl(value: string | null | undefined): string | null 
   if (!value) return null;
   try {
     const url = new URL(value, typeof document === 'undefined' ? undefined : document.baseURI);
-    return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol) ? url.href : null;
+    return isAllowedWorkerUrl(url) ? url.href : null;
   } catch {
     return null;
   }

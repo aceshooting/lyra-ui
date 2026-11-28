@@ -900,6 +900,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
   }
 
+  /** The loaded document, only while it still belongs to the current `src`. A `src` assigned in
+   *  the same task as a document query has not started loading yet, so the previous document must
+   *  not answer for it. */
+  private currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined {
+    return this.loadState.kind === 'ready' && this.loadSrc === this.src ? this.loadState : undefined;
+  }
+
   private isLoadStale(token: ViewerSourceToken): boolean {
     return this.source.isStale(token) || this.loadSrc !== this.src;
   }
@@ -966,10 +973,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   /** Sets `page` and resolves once the target page's canvas has actually mounted inside the
    *  virtualized list (bounded by a timeout, so a page that somehow never mounts can't hang this
-   *  promise forever). Resolves `false` without changing `page` for an out-of-range value. */
+   *  promise forever). Resolves `false` without changing `page` for an out-of-range value, or while
+   *  a newly assigned `src` has not finished loading. */
   async goToPage(page: number): Promise<boolean> {
-    if (this.loadState.kind !== 'ready') return false;
-    if (!Number.isInteger(page) || page < 1 || page > this.loadState.pageCount) return false;
+    const ready = this.currentDocument();
+    if (!ready) return false;
+    if (!Number.isInteger(page) || page < 1 || page > ready.pageCount) return false;
     if (page === this.page && this.pageCanvases.has(page)) return true;
     this.scrollDrivenPage = false;
     this.page = page;
@@ -1253,11 +1262,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   // -- text/thumbnail exposure -------------------------------------------------------------------------
 
   /** Raw reading-order text of one page, independent of DOM materialization. Rejects on no loaded
-   *  document or an out-of-range page. Per-page LRU cache (64 pages) with shared in-flight promises.
+   *  document (including the previous one while a newly assigned `src` loads) or an out-of-range page. Per-page LRU cache (64 pages) with shared in-flight promises.
    *  Deliberately no `getDocumentText()` -- callers loop pages. */
   async getPageText(page: number): Promise<string> {
-    if (this.loadState.kind !== 'ready') throw new Error('No PDF document is loaded.');
-    const { pageCount } = this.loadState;
+    const ready = this.currentDocument();
+    if (!ready) throw new Error('No PDF document is loaded.');
+    const { pageCount } = ready;
     if (!Number.isInteger(page) || page < 1 || page > pageCount) {
       throw new Error(`Page ${page} is out of range (1-${pageCount}).`);
     }
@@ -1376,8 +1386,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  prior in-flight render for the same canvas. Resolves `false` when not ready or out of range.
    *  Caller owns the canvas -- no bitmap transfer, no hidden cache. */
   async renderPageThumbnail(page: number, canvas: HTMLCanvasElement, options?: { width?: number }): Promise<boolean> {
-    if (this.loadState.kind !== 'ready') return false;
-    const { pageCount } = this.loadState;
+    const ready = this.currentDocument();
+    if (!ready) return false;
+    const { pageCount } = ready;
     if (!Number.isInteger(page) || page < 1 || page > pageCount) return false;
     const width = options?.width ?? DEFAULT_THUMBNAIL_WIDTH;
     if (!Number.isFinite(width) || width <= 0 || width > MAX_THUMBNAIL_WIDTH) return false;
@@ -1385,7 +1396,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.thumbnailRenderTasks.delete(canvas);
     const version = ++this.thumbnailRenderGeneration;
     this.thumbnailRenderVersions.set(canvas, version);
-    const doc = this.loadState.doc;
+    const doc = ready.doc;
     let renderTask: { promise: Promise<void>; cancel(): void } | undefined;
     try {
       const pdfPage = await doc.getPage(page);
@@ -1432,8 +1443,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  10,000 unique entries and 100 levels; cycles are ignored. `[]` for a document with no outline
    *  or before one is loaded. */
   async getOutline(): Promise<PdfOutlineItem[]> {
-    if (this.loadState.kind !== 'ready') return [];
-    const doc = this.loadState.doc;
+    const doc = this.currentDocument()?.doc;
+    if (!doc) return [];
     if (!doc.getOutline) return [];
     const raw = await doc.getOutline();
     if (

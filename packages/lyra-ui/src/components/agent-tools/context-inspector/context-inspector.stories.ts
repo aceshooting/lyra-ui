@@ -75,6 +75,22 @@ export const ExportFormatMenu: Story = {
   `,
 };
 
+/** CSV delimiter, line ending and BOM forwarded to the embedded export button. */
+export const SpreadsheetCsvExport: Story = {
+  name: 'Semicolon CSV with BOM',
+  render: () => html`
+    <lr-context-inspector
+      label="8K context window"
+      total="8000"
+      .segments=${SEGMENTS}
+      .exportFormats=${['csv']}
+      export-delimiter=";"
+      export-line-ending="crlf"
+      export-bom
+    ></lr-context-inspector>
+  `,
+};
+
 /** Narrow-allocation evidence for the inspector embedded in a side panel or dialog. */
 export const Narrow: Story = {
   name: 'Narrow (320px)',

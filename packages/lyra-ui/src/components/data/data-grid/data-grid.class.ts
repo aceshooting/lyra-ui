@@ -72,6 +72,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 export * from './data-grid-types.js';
 import { selectableConverter, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
+import { callerFormatted } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridColumnMenu, LYRA_DEFAULT_dataGridColumns, LYRA_DEFAULT_dataGridFilterColumn, LYRA_DEFAULT_dataGridPinEnd, LYRA_DEFAULT_dataGridPinStart, LYRA_DEFAULT_dataGridRowLimit, LYRA_DEFAULT_dataGridRowsPerPage, LYRA_DEFAULT_dataGridSelectPage, LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_dataGridTreeLimitReached, LYRA_DEFAULT_dataGridUnpin, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn } from '../../../internal/default-strings/data.generated.js';
@@ -94,6 +95,9 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * `<lr-data-grid>` — a virtualized data grid for client or server data, with sorting, filtering,
  * grouping, trees, paging, pinning, resizing, reordering, selection, copying, and CSV export.
  * Mirrors the public `<wa-data-grid>` surface under the `lr-` prefix.
+ *
+ * A column `formatter` or `aggregatedFormatter` that throws renders the raw value as text, and
+ * CSV/copy then uses the raw value.
  *
  * Arrays are shallow-reactive: reassign `data`, `columns`, and controlled state arrays after
  * changing them. Set `label` or a host `aria-label` to name the internal grid. Initial declarative
@@ -2318,7 +2322,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       id,
       value: (row: Row): unknown => {
         const raw = columnValue(column, row);
-        const formatted = column.formatter?.(raw, row);
+        const formatted = callerFormatted(column.formatter, [raw, row], () => undefined);
         return typeof formatted === 'string' ? formatted : raw;
       },
       hidden: false,
@@ -5155,7 +5159,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   private renderCellValue(column: DataGridColumn<Row>, row: Row): unknown {
     const value = columnValue(column, row);
-    return column.formatter ? column.formatter(value, row) : safeText(value);
+    return callerFormatted(column.formatter, [value, row], () => safeText(value));
   }
 
   private renderExpandButton(
@@ -5369,9 +5373,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
               item.rows.map((row) => columnValue(column, row))
             ));
             return html`<span
-              >${column.aggregatedFormatter
-                ? column.aggregatedFormatter(aggregate, item.rows)
-                : safeText(aggregate)}</span
+              >${callerFormatted(column.aggregatedFormatter, [aggregate, item.rows], () => safeText(aggregate))}</span
             >`;
           })}
         </div>

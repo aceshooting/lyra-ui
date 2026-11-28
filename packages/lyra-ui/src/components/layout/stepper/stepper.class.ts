@@ -534,7 +534,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
             return target.parentElement === this && target.localName === tag('step');
           return target === this || target.closest?.(tag('stepper')) === this;
         });
-        if (own) this.syncChildSteps();
+        if (own) this.updateBrowserDerivedState(this.syncChildStepsNow);
       },
     });
   }
@@ -599,8 +599,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (this.observesContainer)
       this.armResizeObserver();
     this.registerInvokers();
-    this.syncChildSteps();
+    // The server renders no light DOM, so a hydrating first render must reproduce that markup;
+    // the child steps are read and projected right after it instead of before it.
+    if (this.hasUpdated) this.syncChildSteps();
+    else this.seedFirstRenderState(this.syncChildStepsNow);
   }
+
+  private readonly syncChildStepsNow = (): void => this.syncChildSteps();
 
   private invokerDocument?: Document;
 
@@ -621,6 +626,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const hostWidth = this.getBoundingClientRect().width;
     if (hostWidth > 0) this.measuredInlineSize = hostWidth;
   }
+
+  private readonly seedInlineSizeNow = (): void => {
+    this.seedInlineSize();
+    if (this.hasUpdated) this.updateEffectiveOrientation(this.orientationInlineSize(), false);
+  };
 
   private orientationInlineSize(): number {
     return this.observesContainer
@@ -683,8 +693,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     }
     // Property bindings can be committed after connection in the same turn. Resolve them before
     // taking the first container measurement so the initial layout uses the authored breakpoint.
+    // Deferred past a hydrating first render, which must keep the server's unmeasured axis; the
+    // late seed then re-derives the axis itself, since this update's pass below has already run.
     if (!this.hasUpdated && this.isConnected && this.observesContainer)
-      this.seedInlineSize();
+      this.seedFirstRenderState(this.seedInlineSizeNow);
     if (
       changed.has('orientation') ||
       (changed.has('steps') && this.orientation === 'auto') ||
@@ -1152,7 +1164,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   };
 
   override render(): TemplateResult {
-    if (this.childMode) return this.renderChildren();
+    // While a server (or a hydrating first render) cannot see the light DOM, an empty `steps`
+    // renders the child-mode shell, so slotted <lr-step>s stay in the server markup.
+    if (this.childMode || (this.steps.length === 0 && this.renderSlotPresence(false))) return this.renderChildren();
     // Roving tabindex needs exactly one stop in the tab order at all times -- the `current` step
     // when there is one, otherwise the first step a keyboard user could actually land on. Without
     // this fallback, an all-`completed`/all-`pending`/no-`current` `steps` array would leave every

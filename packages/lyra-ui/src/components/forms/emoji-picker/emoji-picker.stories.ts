@@ -214,3 +214,13 @@ export const CrossAxisContainment: Story = {
 export const InputLimit: Story = {
   render: () => html`<lr-emoji-picker label="Bounded catalog" .groups=${Array.from({length:65}, (_, i) => ({key:`group-${i}`,label:`Group ${i}`,emojis:[{emoji:'😀',name:'Smile'}]}))}></lr-emoji-picker>`,
 };
+
+/** `frame="plain"` draws no second frame inside a surface that already frames the picker. */
+export const PlainFrame: Story = {
+  render: () => html`<lr-emoji-picker frame="plain" .groups=${groups}></lr-emoji-picker>`,
+};
+
+/** `label-placement="start"` puts the label in an inline-start column beside the picker. */
+export const LabelStart: Story = {
+  render: () => html`<lr-emoji-picker label="Reaction" hint="Pick one" label-placement="start" .groups=${groups}></lr-emoji-picker>`,
+};

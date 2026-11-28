@@ -49,7 +49,9 @@ the slide animation are its own.
   an explicitly empty value, ahead of any slotted heading.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected) — semantic level of
   the generated title, from `1` through `6`, or `none` for visual-only title text. A direct slotted
-  heading retains its own native level.
+  heading retains its own native level, and so does a heading element in the `label` slot.
+- `returnFocusTo: HTMLElement | null = null` (property only) — inherited from `lr-dialog`: an
+  explicit focus-return target for every close.
 - `size: LyraSize = 'm'` (reflected) — inherited unchanged from `lr-dialog`; caps the panel's
   `max-inline-size` on the same six-step ladder for `start`/`end` placements (`top`/`bottom` are
   unaffected, since those axes are already unconditionally `100%`). At the `m` default the 32rem
@@ -59,7 +61,7 @@ the slide animation are its own.
 
 More properties: `with-label`: see the component JSDoc.
 
-**Methods:** `show(): Promise<void>`, `hide(): Promise<void>`,
+**Methods:** `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>`, `hide(): Promise<void>`,
 `close(reason?: DialogCloseReason): Promise<void>` — inherited unchanged from `lr-dialog`; each
 promise settles after the matching `lr-after-*` event.
 
@@ -143,7 +145,7 @@ slide too and the reduced-motion flattening of the shared `--lr-duration-*` toke
 ```html
 <lr-drawer open placement="end" heading="Filters">
   <button slot="header-actions" type="button">Reset</button>
-  <lr-checkbox label="Only active"></lr-checkbox>
+  <lr-checkbox>Only active</lr-checkbox>
   <div slot="footer"><button type="button">Apply</button></div>
 </lr-drawer>
 ```

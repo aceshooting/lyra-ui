@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 
 export const styles = css`
   :host {
@@ -49,4 +50,5 @@ export const styles = css`
     padding: var(--lr-space-l);
     color: var(--lr-color-danger);
   }
+  ${viewerFillStyles('[part="container"]')}
 `;

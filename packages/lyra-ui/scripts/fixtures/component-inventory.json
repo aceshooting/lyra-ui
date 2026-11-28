@@ -15464,6 +15464,13 @@
                     "type": "'csv' | 'png'",
                     "optional": false,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
                   }
                 ],
                 "returnType": "string"
@@ -23907,6 +23914,13 @@
                     "type": "LyraChartExportFormat",
                     "optional": false,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
                   }
                 ],
                 "returnType": "string"
@@ -29024,6 +29038,12 @@
             "default": "var(--lr-color-border)"
           },
           {
+            "name": "--lr-chip-font-family",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
             "name": "--lr-chip-font-size",
             "deprecated": null,
             "hasDefault": true,
@@ -34109,6 +34129,16 @@
             "default": "hex"
           },
           {
+            "name": "frame",
+            "property": "frame",
+            "type": "LyraFrame",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "hint",
             "property": "hint",
             "type": "string",
@@ -34399,6 +34429,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "hex"
+          },
+          {
+            "name": "frame",
+            "attribute": "frame",
+            "type": "LyraFrame",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
           },
           {
             "name": "hint",
@@ -35024,6 +35064,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-color-picker-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
             "name": "--lr-color-picker-palette-swatch-size",
             "deprecated": null,
             "hasDefault": true,
@@ -35296,6 +35342,15 @@
                     "hasDefault": false
                   }
                 ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formResetCallback",
+            "overloads": [
+              {
+                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -40551,6 +40606,26 @@
       "surface": {
         "attributes": [
           {
+            "name": "export-bom",
+            "property": "exportBom",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "export-delimiter",
+            "property": "exportDelimiter",
+            "type": "LyraExportDelimiter",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ","
+          },
+          {
             "name": "export-filename",
             "property": "exportFilename",
             "type": "string",
@@ -40559,6 +40634,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "context"
+          },
+          {
+            "name": "export-line-ending",
+            "property": "exportLineEnding",
+            "type": "LyraExportLineEnding",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "\\r\\n"
           },
           {
             "name": "label",
@@ -40592,6 +40677,26 @@
         ],
         "properties": [
           {
+            "name": "exportBom",
+            "attribute": "export-bom",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "exportDelimiter",
+            "attribute": "export-delimiter",
+            "type": "LyraExportDelimiter",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ","
+          },
+          {
             "name": "exportFilename",
             "attribute": "export-filename",
             "type": "string",
@@ -40610,6 +40715,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['json']"
+          },
+          {
+            "name": "exportLineEnding",
+            "attribute": "export-line-ending",
+            "type": "LyraExportLineEnding",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "\\r\\n"
           },
           {
             "name": "label",
@@ -41326,6 +41441,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "valueFormatter",
+            "attribute": null,
+            "type": "(value: number, context: { readonly locale: string }) => string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "withLegend",
@@ -44169,6 +44293,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -44298,6 +44432,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -52803,6 +52947,16 @@
             "default": false
           },
           {
+            "name": "returnFocusTo",
+            "attribute": null,
+            "type": "HTMLElement | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "size",
             "attribute": "size",
             "type": "LyraSize",
@@ -53214,7 +53368,14 @@
             "name": "show",
             "overloads": [
               {
-                "parameters": [],
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "Promise<void>"
               }
             ]
@@ -55909,7 +56070,7 @@
             "name": "--lr-document-preview-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-text-quiet)"
           },
           {
             "name": "--lr-document-preview-highlight-success-color",
@@ -56448,6 +56609,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -56518,6 +56689,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['fragment', 'text-quote']"
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -58871,7 +59052,14 @@
             "name": "show",
             "overloads": [
               {
-                "parameters": [],
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "Promise<void>"
               }
             ]
@@ -62575,6 +62763,16 @@
             "default": null
           },
           {
+            "name": "frame",
+            "property": "frame",
+            "type": "LyraFrame",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "hint",
             "property": "hint",
             "type": "string",
@@ -62593,6 +62791,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "label-placement",
+            "property": "labelPlacement",
+            "type": "LyraLabelPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
           },
           {
             "name": "locale",
@@ -62716,6 +62924,16 @@
             "default": null
           },
           {
+            "name": "frame",
+            "attribute": "frame",
+            "type": "LyraFrame",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "groups",
             "attribute": null,
             "type": "readonly EmojiPickerGroup[]",
@@ -62743,6 +62961,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "labelPlacement",
+            "attribute": "label-placement",
+            "type": "LyraLabelPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
           },
           {
             "name": "labels",
@@ -62995,6 +63223,18 @@
             "default": "var(--lr-color-brand-quiet)"
           },
           {
+            "name": "--lr-emoji-picker-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-emoji-picker-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
             "name": "--lr-emoji-picker-control-gap",
             "deprecated": null,
             "hasDefault": true,
@@ -63047,6 +63287,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-emoji-picker-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
           },
           {
             "name": "--lr-emoji-picker-pressed-bg",
@@ -67095,6 +67341,16 @@
             "hasDefault": false
           },
           {
+            "name": "label-placement",
+            "property": "labelPlacement",
+            "type": "LyraLabelPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -67228,6 +67484,16 @@
             "property": "withLabel",
             "type": "boolean",
             "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-announcements",
+            "property": "withoutAnnouncements",
+            "type": "boolean",
+            "reflects": true,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
@@ -67420,6 +67686,16 @@
             "hasDefault": false
           },
           {
+            "name": "labelPlacement",
+            "attribute": "label-placement",
+            "type": "LyraLabelPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
+          },
+          {
             "name": "labels",
             "attribute": null,
             "type": "NodeList",
@@ -67609,6 +67885,16 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutAnnouncements",
+            "attribute": "without-announcements",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
             "deprecated": null,
             "hasDefault": true,
             "default": false
@@ -72396,6 +72682,15 @@
             "default": "[]"
           },
           {
+            "name": "valueFormatter",
+            "attribute": null,
+            "type": "(value: number) => string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "withoutDropoff",
             "attribute": "without-dropoff",
             "type": "boolean",
@@ -72802,7 +73097,7 @@
             "name": "--lr-gauge-neutral-fill",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-text-quiet)"
           },
           {
             "name": "--lr-gauge-success-fill",
@@ -76856,6 +77151,15 @@
             "default": "none"
           },
           {
+            "name": "valueFormatter",
+            "attribute": null,
+            "type": "(value: number) => string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "valueLabel",
             "attribute": "value-label",
             "type": "string | undefined",
@@ -77208,6 +77512,13 @@
                     "type": "LyraHeatmapExportFormat",
                     "optional": false,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
                   }
                 ],
                 "returnType": "string"
@@ -79176,6 +79487,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -79246,6 +79567,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['text-quote', 'fragment']"
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -80238,6 +80569,15 @@
             "hasDefault": false
           },
           {
+            "name": "flip",
+            "property": "flip",
+            "type": "LyraIconFlip | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "href",
             "property": "href",
             "type": "string | undefined",
@@ -80305,6 +80645,16 @@
             "hasDefault": false
           },
           {
+            "name": "rotate",
+            "property": "rotate",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "src",
             "property": "src",
             "type": "string | undefined",
@@ -80367,6 +80717,15 @@
             "attribute": null,
             "type": "boolean",
             "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "flip",
+            "attribute": "flip",
+            "type": "LyraIconFlip | undefined",
+            "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
@@ -80447,6 +80806,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "rotate",
+            "attribute": "rotate",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "src",
@@ -82433,6 +82802,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 100
+          },
+          {
+            "name": "without-announcements",
+            "property": "withoutAnnouncements",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -82522,6 +82901,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 100
+          },
+          {
+            "name": "withoutAnnouncements",
+            "attribute": "without-announcements",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -91807,6 +92196,13 @@
                     "type": "LyraLiteChartExportFormat",
                     "optional": false,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
                   }
                 ],
                 "returnType": "string"
@@ -104675,6 +105071,16 @@
             "default": ""
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "format",
             "property": "format",
             "type": "LyraModelFormatPreference",
@@ -104764,6 +105170,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "format",
@@ -123250,6 +123666,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string | undefined",
@@ -123339,6 +123765,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['text-quote', 'fragment', 'page']"
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -128699,6 +129135,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "valueFormatter",
+            "attribute": null,
+            "type": "(value: number) => string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "withLegend",
@@ -148032,6 +148477,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -148151,6 +148606,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -149647,10 +150112,35 @@
         "cssStates": [],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "click",
             "overloads": [
               {
                 "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "void"
               }
             ]
@@ -149669,7 +150159,9 @@
         "native": {
           "forwardedEvents": [],
           "delegatedMethods": [
-            "click"
+            "blur",
+            "click",
+            "focus"
           ]
         }
       }
@@ -150056,6 +150548,15 @@
         ],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "focus",
             "overloads": [
               {
@@ -150086,6 +150587,7 @@
         "native": {
           "forwardedEvents": [],
           "delegatedMethods": [
+            "blur",
             "focus"
           ]
         }
@@ -153047,6 +153549,16 @@
             "default": null
           },
           {
+            "name": "fill",
+            "property": "fill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -153127,6 +153639,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "['region']"
+          },
+          {
+            "name": "fill",
+            "attribute": "fill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "highlights",
@@ -153326,7 +153848,7 @@
             "name": "--lr-svg-viewer-highlight-neutral-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-neutral)"
+            "default": "var(--lr-color-text-quiet)"
           },
           {
             "name": "--lr-svg-viewer-highlight-success-color",
@@ -167643,6 +168165,11 @@
             "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
           },
           {
+            "name": "--lr-toggle-min-inline-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-toggle-padding-inline",
             "deprecated": null,
             "hasDefault": true,
@@ -173854,6 +174381,16 @@
             "default": "absolute"
           },
           {
+            "name": "returnFocusTo",
+            "attribute": null,
+            "type": "HTMLElement | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "showDelay",
             "attribute": "show-delay",
             "type": "number",
@@ -174081,7 +174618,14 @@
             "name": "show",
             "overloads": [
               {
-                "parameters": [],
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "Promise<void>"
               }
             ]
@@ -174099,7 +174643,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement }",
+                    "type": "{ returnFocusTo?: HTMLElement | null }",
                     "optional": true,
                     "hasDefault": false
                   }

@@ -662,7 +662,7 @@ ancestor's `class`/`style`/`data-theme`/`data-color-scheme` attribute mutates, a
 change. A consumer rarely needs to call it by hand; it remains public as the
 escape hatch for theme changes those signals can't observe. Canvas redraw remains visibility-gated;
 when a DOM legend is present its computed swatch colors are refreshed too.
-`exportData('csv' | 'png')` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
+`exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
 Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
 `<series> label` columns so radius and per-point labels are not flattened away. CSV keeps its
@@ -1329,7 +1329,7 @@ different series' expanded line-point targets overlap, pointer activation select
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
 
-**Methods:** `exportData('csv' | 'svg')` returns a spreadsheet-safe CSV snapshot or the current SVG
+**Methods:** `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
 markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
@@ -1513,7 +1513,7 @@ of every entry in these lists.**
 `1000`, range 2–1,000), `chartArea` (readonly), and `chart`.
 `type` differs only in its initial value.
 
-**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png')`, `renderChart()`, `resetZoom()`,
+**Methods:** `appendData(label, values, maxPoints?)`, `exportData('csv' | 'png', options?)`, `renderChart()`, `resetZoom()`,
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
@@ -1842,7 +1842,7 @@ their structural parameter and result types are available through the function's
   carries `aria-expanded` plus `aria-controls` pointing at the `data-table` wrapper. A supplied
   `slot="data-table"` follows this same disclosure state. Unset, nothing renders.
 
-**Methods:** `exportData('csv'|'png')` returns spreadsheet-safe summary rows or the current canvas
+**Methods:** `exportData('csv'|'png', options?)` returns spreadsheet-safe summary rows or the current canvas
 PNG data URL. `refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
 change. Canvas work remains connected/visible-gated, while a rendered DOM legend also refreshes
 its computed color swatches.
@@ -2169,7 +2169,17 @@ radius/point-label columns. `lr-box-plot.exportData('csv'|'png')` exports all fi
 Its default CSV cells preserve numeric precision without display rounding or locale formatting.
 An explicit `formatter` still receives the `export` surface and takes precedence over the legacy
 `valueFormatter` (`table` context); returned text, including empty strings, is preserved and guarded
-against spreadsheet formulas.
+against spreadsheet formulas. Every CSV `exportData` takes an optional
+`LyraCsvTextOptions { delimiter?: string; lineEnding?: string }`: `delimiter` defaults to `,` and
+`lineEnding` to CRLF (`\r\n`), an empty string keeps the default, and a field containing the
+delimiter, a quote or a line break is quoted. Pass `{ delimiter: ';' }` for a comma-decimal locale.
+Spatial CSV follows the same options; PNG/SVG ignore them.
+
+Across `lr-chart`, `lr-lite-chart` and `lr-box-plot`, a caller formatter (`formatter`,
+`valueFormatter`, `tooltipTitleFormatter`/`tooltipFooterFormatter`, and lite-chart's `pointText`,
+`legendText`, `tableCellFormatter` and `tickFormat`) that throws or returns `null`/`undefined`
+falls through to the next formatter in its chain and then to the built-in text; a non-string
+result is converted to a string. A throwing formatter never breaks a render, tooltip or export.
 These helpers do not download files; compose them with
 `lr-export-button` so the host owns filenames and download policy.
 
@@ -2500,6 +2510,12 @@ These named interfaces and helper signatures are available to typed integrations
     readonly upper?: readonly (number | null)[];
     readonly bandOpacity?: number;
   }`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraCsvTextOptions {
+    readonly delimiter?: string;
+    readonly lineEnding?: string;
+  }` — the `exportData('csv', options)` shape of `lr-chart`, `lr-lite-chart`, `lr-box-plot` and
+  `lr-heatmap`; `delimiter` defaults to `,`, `lineEnding` to CRLF.
 
 - **`components-charts-chart-histogram-bin-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui`.

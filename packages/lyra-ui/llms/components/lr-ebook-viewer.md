@@ -47,7 +47,9 @@ anchor's trimmed quote is found section by section, its `prefix`/`suffix` pickin
 **Methods:** `getToc()` resolves the EPUB's own navigation document (`book.navigation.toc`,
 populated once `book.ready` resolves) flattened into document-ordered `EbookTocItem[]` (`{ id,
 label, href, level }`, `level` starting at 1 for a top-level entry, `id` falling back to `href`
-when a navigation entry has none), `[]` before a book has loaded or when navigation is absent. TOC
+when a navigation entry has none), `[]` before a book has loaded (including while a newly assigned
+`src` loads) or when navigation is absent. A `location` assigned together with a new `src` is shown in
+the new book, never on the previous one. TOC
 projection examines at most 10,000 positions, nodes, and depth 100; malformed entries are skipped
 without preventing later valid entries. `search(query)` resolves the
 match count across every spine section, in document order, via epub.js's own `item.load()`/

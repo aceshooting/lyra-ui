@@ -87,6 +87,17 @@ describe('map image preparation boundaries', () => {
     } finally { window.fetch = nativeFetch; }
   });
 
+  it('refuses a response URL on a custom-scheme origin other than the owner document\'s', async () => {
+    const ctx = await context(), nativeFetch = window.fetch;
+    window.fetch = async () => {
+      const value = response(svg, 'image/svg+xml');
+      Object.defineProperty(value, 'url', { value: 'app://host/icon.svg' });
+      return value;
+    };
+    try { failure(await prepareMapImages([urlRow], ctx, services()), 'unsafe-url'); }
+    finally { window.fetch = nativeFetch; }
+  });
+
   it('rejects fetched SVG with invalid UTF-8 or an excessive encoded payload before rasterization', async () => {
     const ctx = await context(), nativeFetch = window.fetch;
     let decodes = 0;

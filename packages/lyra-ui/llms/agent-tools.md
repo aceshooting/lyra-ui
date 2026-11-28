@@ -2371,7 +2371,8 @@ set the header's pointer feedback.
 `entries` retains the newest 10,000 identities. The visible `limit` part discloses omitted entries
 through `activityFeedInputLimit`, with `count` and `total` placeholders. The existing follow and
 tail controls reach the newest retained entry. After changing external state read by a stable
-`renderText` or `formatTimestamp` callback, call `requestUpdate()` to refresh rendered rows.
+`renderText` or `formatTimestamp` callback, call `requestUpdate()` to refresh rendered rows. A
+`formatTimestamp` that throws, or returns `null`/`undefined`, falls back to the default time.
 
 **Properties:** `entries: ActivityEntry[] = []` (attribute: false) — `ActivityEntry { id: string;
 text: string; icon?: string; timestamp?: Date | string; variant?: LyraVariant; data?: unknown }`
@@ -3120,7 +3121,8 @@ value: string | number; variant?: BadgeVariant }` (exported here), e.g. prompt/c
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s
-  `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf
+  `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf.
+  A formatter that throws, or returns `null`/`undefined`, falls back to the default
 - `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned labels for
   _application-defined_ `AgentStatusKind` values; the nine built-in kinds stay localized by Lyra
 - `statusVariants: Readonly<Record<string, BadgeVariant>> = {}` (attribute: false) — clone-owned
@@ -3317,6 +3319,10 @@ end: number; reason?: string }` marks character ranges within `text` that are re
   `lr-export-button`; one id renders a plain button, more than one a format-choice menu
 - `exportFilename: string = 'context'` (attribute `export-filename`) — download filename (no
   extension) passed to `lr-export-button`
+- `exportDelimiter: LyraExportDelimiter = ','` (attribute `export-delimiter`; `tab` for a tab),
+  `exportLineEnding: LyraExportLineEnding = '\r\n'` (attribute `export-line-ending`: `crlf`/`lf`)
+  and `exportBom: boolean = false` (attribute `export-bom`) — forwarded to `lr-export-button`'s
+  `delimiter`/`lineEnding`/`bom`; they shape a CSV download only
 
 **Events:** `lr-citation-activate` (`detail: { sourceId: string; index: number }`, surfaced by a
 segment's embedded `lr-citation-badge`), `lr-citation-open` (`detail: { sourceId: string; index:
@@ -3761,7 +3767,8 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
 - `groupSummary: string = ''` (attribute `group-summary`) — overrides the generated summary text
   in grouped mode. The `summary` slot takes precedence over this property.
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
-  `hour:minute` rendering of each entry's `startedAt`
+  `hour:minute` rendering of each entry's `startedAt`; a formatter that throws, or returns
+  `null`/`undefined`, falls back to the default
 - `pendingApproval: ToolTimelineApprovalPending = null` (read-only) — `'approve'` or `'deny'` while
   a listener has vetoed `lr-tool-approval-decide-request` and the timeline is holding the shared dialog for
   host persistence; otherwise `null`

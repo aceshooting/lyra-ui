@@ -49,6 +49,19 @@ describe('<lr-funnel>', () => {
     await expect(el).to.be.accessible();
   });
 
+  it('formats stage values through valueFormatter, falling back when it throws, and leaves shares alone', async () => {
+    const formatter = (value: number) => {
+      if (value === 1200) throw new Error('formatter failed');
+      return `${value / 1000}K users`;
+    };
+    const el = await fixture<LyraFunnel>(html`<lr-funnel .stages=${SIGNUP_FUNNEL} .valueFormatter=${formatter}></lr-funnel>`);
+    expect(parts(el, 'stage-value').map(text)).to.deep.equal(['12K users', '4.8K users', '1,200']);
+    expect(parts(el, 'stage-share').map(text)).to.deep.equal(['100%', '40%', '10%']);
+    el.valueFormatter = undefined;
+    await el.updateComplete;
+    expect(parts(el, 'stage-value').map(text)).to.deep.equal(['12,000', '4,800', '1,200']);
+  });
+
   it('names the stage list from label, and lets a host aria-label win', async () => {
     const el = await fixture<LyraFunnel>(
       html`<lr-funnel label="Signup funnel" .stages=${SIGNUP_FUNNEL}></lr-funnel>`,

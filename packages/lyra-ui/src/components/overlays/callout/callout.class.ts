@@ -18,6 +18,7 @@ import {
   type LyraHeadingLevel,
 } from '../../../internal/heading-level.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
 import type {
   LyraAppearance,
   LyraSize,
@@ -104,11 +105,14 @@ const calloutAppearanceConverter = {
  * context instead of replacing it; the complete order and punctuation come from the localized
  * `calloutAnnouncementWithContext` message. An explicitly empty host label still leaves visible
  * text live. Property and rich-slot headings default to semantic level 3; set `heading-level`
- * from `1`–`6` to fit the surrounding outline, or `none` for visual-only heading text.
+ * from `1`–`6` to fit the surrounding outline, or `none` for visual-only heading text. A heading
+ * element slotted into `heading` (`h1`–`h6` or `role="heading"`) keeps its own level instead: the
+ * wrapper then drops its role and `aria-level`, re-checked whenever the slot's content changes.
  *
  * @customElement lr-callout
  * @slot - Message content.
- * @slot heading - Optional rich heading content; its wrapper owns the configured heading level.
+ * @slot heading - Optional rich heading content; its wrapper owns the configured heading level,
+ *   unless the slot holds its own heading element (`h1`–`h6` or `role="heading"`).
  * @slot icon - Optional icon.
  * @event lr-close-request - Cancelable proposal before hiding; detail is `{ reason: 'close-button' }`.
  * @event lr-close - Non-cancelable notification after hiding; detail is `{ reason: 'close-button' }`.
@@ -120,7 +124,8 @@ const calloutAppearanceConverter = {
  * @csspart base - The visible grid wrapper inside the host-owned callout surface.
  * @csspart icon - The icon wrapper.
  * @csspart content - The message content.
- * @csspart heading - The heading wrapper (`role="heading"` at the configured level unless opted out).
+ * @csspart heading - The heading wrapper (`role="heading"` at the configured level unless opted
+ *   out or the `heading` slot holds its own heading element).
  * @csspart message - The message content wrapper.
  * @csspart close-button - The close button, sized to the shared minimum tappable size
  *   (`--lr-icon-button-size`) in both the default panel and the compact `inline` variant. As of
@@ -427,10 +432,19 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
       this.emit('lr-close', { reason: 'close-button' });
     }
   };
+  /** Whether the last render saw a heading element in the heading slot. */
+  private slottedHeadingSemantics = false;
+
+  private readonly onHeadingSlotChange = (): void => {
+    if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
+  };
+
   override render(): TemplateResult {
     if (!this.open) return html``;
     const label = this.resolvedAccessibleLabel() || undefined;
-    const headingLevel = resolveHeadingLevel(this.headingLevel);
+    this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
+    // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
+    const headingLevel = this.slottedHeadingSemantics ? undefined : resolveHeadingLevel(this.headingLevel);
     return html`<div
       part="base"
       role=${label ? 'group' : nothing}
@@ -450,7 +464,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
           aria-level=${headingLevel ?? nothing}
           ?hidden=${!this.heading && !this.slotPresence.has('heading')}
         >
-          ${this.heading}<slot name="heading"></slot>
+          ${this.heading}<slot name="heading" @slotchange=${this.onHeadingSlotChange}></slot>
         </div>
         <div part="message"><slot></slot></div>
       </div>

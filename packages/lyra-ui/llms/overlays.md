@@ -625,7 +625,9 @@ the slide animation are its own.
   an explicitly empty value, ahead of any slotted heading.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected) — semantic level of
   the generated title, from `1` through `6`, or `none` for visual-only title text. A direct slotted
-  heading retains its own native level.
+  heading retains its own native level, and so does a heading element in the `label` slot.
+- `returnFocusTo: HTMLElement | null = null` (property only) — inherited from `lr-dialog`: an
+  explicit focus-return target for every close.
 - `size: LyraSize = 'm'` (reflected) — inherited unchanged from `lr-dialog`; caps the panel's
   `max-inline-size` on the same six-step ladder for `start`/`end` placements (`top`/`bottom` are
   unaffected, since those axes are already unconditionally `100%`). At the `m` default the 32rem
@@ -635,7 +637,7 @@ the slide animation are its own.
 
 More properties: `with-label`: see the component JSDoc.
 
-**Methods:** `show(): Promise<void>`, `hide(): Promise<void>`,
+**Methods:** `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>`, `hide(): Promise<void>`,
 `close(reason?: DialogCloseReason): Promise<void>` — inherited unchanged from `lr-dialog`; each
 promise settles after the matching `lr-after-*` event.
 
@@ -719,7 +721,7 @@ slide too and the reduced-motion flattening of the shared `--lr-duration-*` toke
 ```html
 <lr-drawer open placement="end" heading="Filters">
   <button slot="header-actions" type="button">Reset</button>
-  <lr-checkbox label="Only active"></lr-checkbox>
+  <lr-checkbox>Only active</lr-checkbox>
   <div slot="footer"><button type="button">Apply</button></div>
 </lr-drawer>
 ```
@@ -767,7 +769,9 @@ read, and neither is deprecated.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected) — `1`–`6` expose
   the generated visible title (string property or rich `label` slot) at that semantic level;
   invalid untyped values retain level 3, while `none` keeps visual title text without heading
-  semantics. A direct light-DOM heading retains its own native/ARIA level.
+  semantics. A direct light-DOM heading retains its own native/ARIA level, and so does a heading
+  element (`h1`–`h6` or `role="heading"`) slotted into `label`: the title wrapper (a block `div`)
+  then drops its own role and `aria-level`, re-checked whenever the slot's content changes.
 - `heading?: string` — legacy visible-title fallback, after the `label` slot and `label` property;
   it has no effect when a direct light-DOM heading already supplies custom chrome
 - `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected) — removes the
@@ -797,17 +801,30 @@ read, and neither is deprecated.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily
   yields focus/Escape ownership to a third-party modal; balanced `deactivateExternal()` resumes it
   without changing `open`
+- `returnFocusTo: HTMLElement | null = null` (property only) — persistent focus-return target for
+  every close (Escape, backdrop, close button, `close()`, `hide()`, `open = false`), for a dialog
+  opened from an element that will not be focusable when it closes, such as a menu item hidden
+  with its menu. It replaces the opener as the target and writes no ARIA on the element; a per-call
+  `show({ returnFocusTo })` wins over it. A target that is disconnected, disabled, inert or
+  otherwise unfocusable at close falls back to the opener. Persists across close and reconnect.
 
 A plain host `aria-label` is the strongest naming override. It changes naming only: mapped title
 chrome remains visible. The fallback order appears below.
 
 **Methods:**
 
-- `show(): Promise<void>` — opens the dialog and resolves after `lr-after-show`; no-op/veto returns
-  an already-resolved promise
+- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — opens the dialog and
+  resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
+  `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
+  property for this opening only and is forgotten on close; passed while already open, it re-targets
+  the pending close.
+
+```js
+menuItem.addEventListener('click', () => dialog.show({ returnFocusTo: menuTrigger }));
+```
 - `hide(): Promise<void>` — identical to `close('api')`, resolving after `lr-after-hide`
 - `close(reason: DialogCloseReason = 'api'): Promise<void>` — closes the dialog, returns focus to
-  whatever had it right before opening, and resolves after `lr-after-hide`. The return is attempted
+  an explicit `returnFocusTo` that can take focus, else whatever had it right before opening, and resolves after `lr-after-hide`. The return is attempted
   as the close begins and, if that attempt could not land (a host commonly hides its own opener
   while the dialog is open and re-shows it in response to `lr-hide`, `lr-close` or
   `lr-after-hide`), again once the exit animation has finished and one animation frame has passed.
@@ -1340,7 +1357,9 @@ chip's from `--lr-chip-bg`), the density quintet `--lr-chip-font-size`, `--lr-ch
 `--lr-chip-padding-inline`, `--lr-chip-gap`, `--lr-chip-icon-size` (all five have private defaults
 that follow each `size`, so setting one on the element or a theme ancestor remains authoritative; the
 `m` defaults are `--lr-font-size-sm` / `--lr-size-0-25rem` / `--lr-space-s` / `--lr-space-xs` /
-`--lr-font-size-sm`), the height pair `--lr-chip-min-height` / `--lr-chip-height` (below),
+`--lr-font-size-sm`), `--lr-chip-font-family` (default `inherit`: the label keeps the surrounding
+family; set a monospace stack for code or version chips), the height pair `--lr-chip-min-height` /
+`--lr-chip-height` (below),
 `--lr-chip-radius` (default `var(--lr-radius)`; `pill` changes its private default to
 `var(--lr-radius-pill)`) — the
 corner radius of both `[part='base']` and `[part='remove-button']`, kept in sync so retuning one
@@ -1393,7 +1412,7 @@ A flex-wrap container for a set of `<lr-chip>` children — plain light-DOM comp
 children are the chips (the same shape `<lr-multi-split>`'s panels / `<lr-source-list>`'s cards take,
 no `.items` array prop).
 
-**Selection (opt-in).** `selection="single|multiple"` (default `none`: the group manages nothing) makes the group own the pressed state of every direct `<lr-chip>` child that has a `value`: it sets them `toggleable` and presses the ones in `value`. In `single` pressing a chip releases the others; pressing a pressed chip releases it, so the selection can be empty. `value` is a string in `single` and a `string[]` in `multiple` (as an attribute, comma-separated in `multiple`); assigning it is silent. `lr-change` (`detail: { value }`, same shape) fires only from a user press. `all-value="all"` (property `allValue`) marks the child chip whose `value` is `all` as the "all" chip: pressed while the selection is empty, pressing it clears the selection, and it cannot be un-pressed; it is never part of `value`. Chips without a `value` are left alone.
+**Selection (opt-in).** `selection="single|multiple"` (default `none`: the group manages nothing) makes the group own the pressed state of every direct `<lr-chip>` child that has a `value`: it sets them `toggleable` and presses the ones in `value`. A chip whose own `value` is assigned or changed after the group's is pressed or released to match. In `single` pressing a chip releases the others; pressing a pressed chip releases it, so the selection can be empty. `value` is a string in `single` and a `string[]` in `multiple` (as an attribute, comma-separated in `multiple`); assigning it is silent. `lr-change` (`detail: { value }`, same shape) fires only from a user press. `all-value="all"` (property `allValue`) marks the child chip whose `value` is `all` as the "all" chip: pressed while the selection is empty, pressing it clears the selection, and it cannot be un-pressed; it is never part of `value`. Chips without a `value` are left alone.
 
 ```html
 <lr-chip-group aria-label="Status" selection="multiple" all-value="all" value="open,blocked">
@@ -2168,22 +2187,30 @@ later text renders normally.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
   attribute presence, including an explicitly empty value. When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
+- `returnFocusTo: HTMLElement | null = null` (property only) — persistent target for the closes
+  that return focus: Escape while focus is inside actionable content, a forced close that strands
+  focus inside it, and any close of a `showAt()` tooltip. It replaces the trigger as the target,
+  also applies to `showAt()`, and writes no ARIA on the element; a per-call `show()`/`showAt()`
+  `options.returnFocusTo` wins over it. A target that is disconnected, disabled, inert or otherwise
+  unfocusable at close falls back to the trigger (nothing for a virtual anchor). Same semantics as
+  `lr-popover`'s `returnFocusTo`.
 
 To preserve the previous Lyra-shaped visual defaults explicitly, use `distance="6" without-arrow`;
 origin-aware migration emits those tokens.
 
 **Methods:**
 
-- `show(): Promise<void>` — open immediately, bypassing `show-delay` and interaction policy, then
-  resolve after `lr-after-show`
+- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — open immediately,
+  bypassing `show-delay` and interaction policy, then resolve after `lr-after-show`.
+  `options.returnFocusTo` is the per-call form of the `returnFocusTo` property, forgotten on close
 - `hide(): Promise<void>` — close immediately, bypassing `hide-delay`, then resolve after
   `lr-after-hide`
-- `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?: HTMLElement })`
+- `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?: HTMLElement | null })`
   — same virtual-anchor contract as `lr-popover.showAt()` (`llms/components/lr-popover.md`)
   (anchors to an arbitrary rectangle
   instead of any DOM anchor, `width`/`height` default to `0`, `contextElement` gives
-  `autoUpdate()` something to observe, Escape returns focus to `options.returnFocusTo` or skips
-  focus-return, re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
+  `autoUpdate()` something to observe, Escape returns focus to `options.returnFocusTo`, else the
+  `returnFocusTo` property, or skips focus-return, re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
   bypassing `show-delay`/`trigger`/`manual` (all are interaction-debounce concerns for a slotted
   trigger, not a deliberate programmatic call); while active it removes every DOM interaction/ARIA
   owner. Close it with `hide()` or `open = false`. Non-finite coordinates or dimensions are a no-op.
@@ -2839,7 +2866,9 @@ inherit` picks up the same value, so retuning the track retunes both without a
 
 `--lr-progress-indicator-variant-color` is the palette slot the active `variant` feeds: it resolves
 to that variant's loud fill from the shared semantic grid (`var(--lr-color-fill-loud)`), falling back
-to `var(--lr-color-brand)` on an element that has not updated yet. It sits _inside_
+to `var(--lr-color-brand)` on an element that has not updated yet. `neutral` resolves to the quiet
+text grey (`var(--lr-color-text-quiet)`) instead, because the neutral loud tier follows the brand in
+the default look; `lr-progress-ring` does the same. It sits _inside_
 `--lr-progress-indicator-color` and the upstream `--indicator-color` alias in the fallback chain, so
 setting either of those still wins outright. Set the variant-color slot instead when you want to retheme one semantic
 tone while leaving the rest of the grid alone.
@@ -3117,7 +3146,9 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
 - `open: boolean = false` (reflected) — controls visibility. Initial `open` markup establishes
   state without a transition event; later property or attribute changes run the full lifecycle
   below.
-- `closable: boolean = false` (reflected) — renders a localized close action.
+- `closable: boolean = false` (reflected) — renders a localized close action. Beside it a one-line
+  message and the icon sit on the close action's centre line; a wrapped message fills the row from
+  its top.
 - `size?: LyraSize` (reflected, unset by default) — density tier on the library's one size ladder:
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'`, or the Web Awesome / Shoelace spellings `'small'|'medium'|'large'`,
   which are accepted as authored rather than rewritten to the short form. This is the one Lyra
@@ -3136,8 +3167,10 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
   tier's own gutter, so the two smallest tiers cannot push it through the panel's clipped border. An
   unsupported value normalizes to the omitted state and removes the attribute.
 - `variant: 'primary' | 'brand' | 'success' | 'neutral' | 'warning' | 'danger' = 'primary'` (reflected) —
-  `primary` and `brand` resolve through Lyra's shared brand semantic tokens. Unsupported attributes and
-  untyped property writes normalize to reflected `primary`.
+  `primary` and `brand` resolve through Lyra's shared brand semantic tokens. `neutral` never paints
+  from the brand-tied loud tier: its outlined/plain text and default icon use the body text colour,
+  and its `accent` fill uses the neutral normal fill and its on-colour, as on `lr-callout`.
+  Unsupported attributes and untyped property writes normalize to reflected `primary`.
 - `duration: number = Infinity` — milliseconds before automatic dismissal. Removing the attribute
   restores `Infinity` and keeps the alert open. An explicit `0` dismisses immediately when eligible.
   Hover or focus pauses the timer, and leaving interaction restarts the full duration. A hidden
@@ -3251,8 +3284,11 @@ context; standalone fallback is `m`. Explicitly writing even the same-default `m
 medium mapping, and removing the attribute restores contextual inheritance), `heading: string = ''`,
 `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected; `1`–`6` expose the
 property and rich-slot heading wrapper at that semantic level, invalid untyped values retain level
-3, and `none` is the visual-only opt-out),
-`closable: boolean = false` (reflected), `inline: boolean = false` (reflected),
+3, and `none` is the visual-only opt-out; a heading element (`h1`–`h6` or `role="heading"`)
+slotted into `heading` keeps its own level and the wrapper drops its role and `aria-level`,
+re-checked whenever the slot's content changes),
+`closable: boolean = false` (reflected; beside the close control a one-line message and the icon
+sit on its centre line, while a wrapped message fills the row from its top), `inline: boolean = false` (reflected),
 `announce: boolean = false` (reflected — opts the callout into announcing the content it already
 carries when it first mounts; see the announcement paragraph that closes this section),
 `open: boolean = true`

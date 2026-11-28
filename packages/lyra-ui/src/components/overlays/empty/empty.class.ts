@@ -2,6 +2,7 @@ import { html, isServer, nothing, type PropertyValues, type TemplateResult } fro
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
+import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -274,12 +275,6 @@ export class LyraEmpty extends LyraElement {
       </div>
     `;
   }
-}
-
-/** Whether a slotted element carries its own heading semantics. */
-function hasHeadingSemantics(element: Element): boolean {
-  if (/^h[1-6]$/.test(element.localName)) return true;
-  return (element.getAttribute('role') ?? '').trim().split(/\s+/)[0]?.toLowerCase() === 'heading';
 }
 
 declare global {

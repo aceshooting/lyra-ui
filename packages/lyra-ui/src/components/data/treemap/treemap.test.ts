@@ -54,6 +54,7 @@ expectLocaleFallback('de-DE', [
   'noData',
   'queryBuilderValueLabel',
   'treemapTileLabel',
+  'valueInvalid',
 ]);
 
 function plot(el: LyraTreemap): SVGSVGElement {
@@ -370,6 +371,23 @@ describe('<lr-treemap>', () => {
     expect(partText(el, 'limit')).to.equal(
       'Some chart data was omitted because an input limit was reached. Provide a smaller or pre-aggregated dataset to represent the omitted values.',
     );
+  });
+
+  it('announces omitted duplicate-ID and invalid nodes with a notice, and an all-invalid input as an error', async () => {
+    const el = await fixture<LyraTreemap>(html`<lr-treemap .nodes=${[{ id: 'a', label: 'A', value: 2 }, { id: 'zero', label: 'Zero', value: 0 }]}></lr-treemap>`);
+    expect(partText(el, 'limit'), 'a zero leaf is omitted silently').to.equal('');
+    el.nodes = [
+      { id: 'a', label: 'A', value: 2 },
+      { id: 'a', label: 'Duplicate', value: 3 },
+      { id: 'b', label: 'Negative', value: -1 },
+    ];
+    await el.updateComplete;
+    expect(tiles(el).map((mark) => mark.getAttribute('aria-label'))).to.deep.equal(['A: 2']);
+    expect(partText(el, 'limit')).to.equal('The value is invalid.');
+    el.nodes = [{ id: '', label: 'Blank', value: 1 }, { id: 'n', label: 'NaN', value: Number.NaN }];
+    await el.updateComplete;
+    expect(partText(el, 'error')).to.equal('The value is invalid.');
+    expect(partText(el, 'empty')).to.equal('');
   });
 
   it('distinguishes the too-small notice from the input-limit notice and lists the hidden value', async () => {

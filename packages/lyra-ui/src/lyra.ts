@@ -674,6 +674,7 @@ export type {
   LyraChartType,
   LyraChartValueFormatter,
   LyraChartValueFormatterContext,
+  LyraCsvTextOptions,
 } from './components/charts/chart/chart.class.js';
 export { preloadCharts } from './components/charts/chart/chart-preload.js';
 export type {

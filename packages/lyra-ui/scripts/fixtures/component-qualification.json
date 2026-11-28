@@ -245,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 481,
+              "line": 482,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -462,7 +462,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 481,
+              "line": 482,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -691,7 +691,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 493,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -1701,8 +1701,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/alert/alert.test.ts",
-              "test": "keeps countdown direction explicit inside an RTL page",
+              "file": "src/components/overlays/alert/alert-palette-alignment.test.ts",
+              "line": 42,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -1723,8 +1723,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/alert/alert.test.ts",
-              "test": "fits long populated content in a 320px allocation",
+              "file": "src/components/overlays/alert/alert-palette-alignment.test.ts",
+              "test": "centres a one-line alert message on the close control and top-aligns a wrapped one (${dir})",
               "kind": "320px allocation test signal"
             }
           ]
@@ -1829,6 +1829,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/alert/alert-coverage.test.ts",
+          "src/components/overlays/alert/alert-palette-alignment.test.ts",
           "src/components/overlays/alert/alert-toast-activation-lifecycle.test.ts",
           "src/components/overlays/alert/alert.test.ts",
           "src/components/overlays/alert/notification-dismissal.test.ts",
@@ -2554,6 +2555,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
+              "test": "drops the heading role and level while the heading slot holds a heading element",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
               "test": "is accessible populated, and collapsed",
@@ -5296,6 +5303,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -5789,6 +5797,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -6849,6 +6858,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -7967,7 +7977,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -7995,6 +8004,12 @@
               "file": "src/components/overlays/callout/callout.test.ts",
               "test": "announces its initial content on mount when announce is set, at the danger urgency",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/overlays/callout/callout.test.ts",
+              "test": "drops the wrapper role and level while the heading slot holds a heading element",
+              "target": "native",
               "state": "populated"
             },
             {
@@ -8060,9 +8075,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/callout/callout.test.ts",
+              "test": "centres a one-line message on the close control and top-aligns a wrapped one (${dir})",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -8152,7 +8172,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -9453,6 +9472,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -10770,6 +10790,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/checkbox-group/checkbox-group-pending-value.test.ts",
           "src/components/forms/checkbox-group/checkbox-group-selection-cost.test.ts",
           "src/components/forms/checkbox-group/checkbox-group.test.ts"
         ],
@@ -10911,7 +10932,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/checkpoint/checkpoint.class.ts",
-              "line": 154,
+              "line": 156,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12997,6 +13018,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
+              "test": "a plain inline picker passes axe",
+              "target": "host",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/color-picker/color-picker-remediation.test.ts",
               "test": "is one roving radiogroup with a single tab stop",
               "target": "picker",
@@ -13040,8 +13067,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/color-picker/color-picker-remediation.test.ts",
-              "test": "preserves the enabled ${draft === '' ? 'empty' : 'nonempty'} native draft through unrelated updates",
+              "file": "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
+              "test": "clears a rejected draft committed by ${commit} when its form resets",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -13140,7 +13167,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1305,
+              "line": 1322,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13188,6 +13215,7 @@
           "src/components/forms/color-picker/color-core.test.ts",
           "src/components/forms/color-picker/color-picker-change-request.test.ts",
           "src/components/forms/color-picker/color-picker-coverage.test.ts",
+          "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
           "src/components/forms/color-picker/color-picker-percentage-boundaries.test.ts",
           "src/components/forms/color-picker/color-picker-placement-recovery.test.ts",
           "src/components/forms/color-picker/color-picker-remediation.test.ts",
@@ -17346,7 +17374,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2463,
+              "line": 2467,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18240,7 +18268,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 481,
+              "line": 482,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18540,6 +18568,7 @@
           "src/components/overlays/dialog/dialog-declarative-actions.test.ts",
           "src/components/overlays/dialog/dialog-exit-layering.test.ts",
           "src/components/overlays/dialog/dialog-header-body-tokens.test.ts",
+          "src/components/overlays/dialog/dialog-heading-focus-return.test.ts",
           "src/components/overlays/dialog/dialog-heading-letter-spacing.test.ts",
           "src/components/overlays/dialog/dialog-remediation.test.ts",
           "src/components/overlays/dialog/dialog-reparent-layering.test.ts",
@@ -20291,6 +20320,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -21187,6 +21217,7 @@
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-placement-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-property-normalization.test.ts",
+          "src/components/overlays/overlay/tooltip-return-focus.test.ts",
           "src/components/overlays/overlay/tooltip-top-layer.test.ts",
           "src/components/overlays/overlay/tooltip-visibility.test.ts",
           "src/components/overlays/overlay/tooltip-width-convergence.test.ts",
@@ -21562,7 +21593,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 744,
+              "line": 748,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22366,7 +22397,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/empty/empty.class.ts",
-              "line": 147,
+              "line": 148,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28496,6 +28527,7 @@
           "src/components/data/heatmap/heatmap-scale.test.ts",
           "src/components/data/heatmap/heatmap-selection-ownership.test.ts",
           "src/components/data/heatmap/heatmap-selection.test.ts",
+          "src/components/data/heatmap/heatmap-value-formatter.test.ts",
           "src/components/data/heatmap/heatmap-windowless-document.test.ts",
           "src/components/data/heatmap/heatmap.test.ts"
         ],
@@ -29076,6 +29108,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -30643,7 +30676,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
-              "line": 811,
+              "line": 816,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33067,6 +33100,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -33432,6 +33466,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -42376,7 +42411,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 1696,
+              "line": 1707,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43187,6 +43222,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -43486,6 +43522,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -44227,6 +44264,7 @@
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-placement-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-property-normalization.test.ts",
+          "src/components/overlays/overlay/tooltip-return-focus.test.ts",
           "src/components/overlays/overlay/tooltip-top-layer.test.ts",
           "src/components/overlays/overlay/tooltip-visibility.test.ts",
           "src/components/overlays/overlay/tooltip-width-convergence.test.ts",
@@ -44565,7 +44603,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 204,
+              "line": 212,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46313,6 +46351,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -48427,7 +48466,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 398,
+              "line": 429,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48467,6 +48506,7 @@
           "src/components/layout/reorder-list/reorder-item-composition.test.ts",
           "src/components/layout/reorder-list/reorder-item.test.ts",
           "src/components/layout/reorder-list/reorder-list-coverage.test.ts",
+          "src/components/layout/reorder-list/reorder-list-late-upgrade.test.ts",
           "src/components/layout/reorder-list/reorder-list-locked.test.ts",
           "src/components/layout/reorder-list/reorder-list-move-guards.test.ts",
           "src/components/layout/reorder-list/reorder-list-nested-controls.test.ts",
@@ -48633,7 +48673,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 398,
+              "line": 429,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48673,6 +48713,7 @@
           "src/components/layout/reorder-list/reorder-item-composition.test.ts",
           "src/components/layout/reorder-list/reorder-item.test.ts",
           "src/components/layout/reorder-list/reorder-list-coverage.test.ts",
+          "src/components/layout/reorder-list/reorder-list-late-upgrade.test.ts",
           "src/components/layout/reorder-list/reorder-list-locked.test.ts",
           "src/components/layout/reorder-list/reorder-list-move-guards.test.ts",
           "src/components/layout/reorder-list/reorder-list-nested-controls.test.ts",
@@ -50971,6 +51012,7 @@
           "src/components/charts/chart/chart-feature-loader.test.ts",
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
+          "src/components/charts/chart/chart-guarded-formatters.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -52914,7 +52956,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 887,
+              "line": 889,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54879,6 +54921,7 @@
           "src/components/data/stat/stat-accessible-names.test.ts",
           "src/components/data/stat/stat-align-truncate-border.test.ts",
           "src/components/data/stat/stat-boundaries.test.ts",
+          "src/components/data/stat/stat-focus.test.ts",
           "src/components/data/stat/stat-remediation-b09.test.ts",
           "src/components/data/stat/stat-remediation.test.ts",
           "src/components/data/stat/stat-value-font.test.ts",
@@ -55061,6 +55104,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/stepper/step-focus-and-neutral.test.ts",
           "src/components/layout/stepper/stepper-child-mode.test.ts",
           "src/components/layout/stepper/stepper-consumer-regression.test.ts",
           "src/components/layout/stepper/stepper-coverage.test.ts",
@@ -55287,6 +55331,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/stepper/step-focus-and-neutral.test.ts",
           "src/components/layout/stepper/stepper-child-mode.test.ts",
           "src/components/layout/stepper/stepper-consumer-regression.test.ts",
           "src/components/layout/stepper/stepper-coverage.test.ts",
@@ -57242,7 +57287,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 576,
+              "line": 577,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57531,7 +57576,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 576,
+              "line": 577,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57815,7 +57860,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 576,
+              "line": 577,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59678,7 +59723,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 892,
+              "line": 894,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61337,6 +61382,7 @@
         "tests": [
           "src/components/forms/toggle/toggle-icon-only-halo.test.ts",
           "src/components/forms/toggle/toggle-immediate-disabled.test.ts",
+          "src/components/forms/toggle/toggle-min-inline-size.test.ts",
           "src/components/forms/toggle/toggle.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -61490,7 +61536,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 612,
+              "line": 627,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61529,6 +61575,7 @@
           "src/components/forms/toggle-group/toggle-group-collection-cost.test.ts",
           "src/components/forms/toggle-group/toggle-group-foreign-children.test.ts",
           "src/components/forms/toggle-group/toggle-group-late-definition.test.ts",
+          "src/components/forms/toggle-group/toggle-group-pending-value.test.ts",
           "src/components/forms/toggle-group/toggle-group.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -63488,6 +63535,7 @@
           "src/components/overlays/overlay/tooltip-placement-focus-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-placement-recovery.test.ts",
           "src/components/overlays/overlay/tooltip-property-normalization.test.ts",
+          "src/components/overlays/overlay/tooltip-return-focus.test.ts",
           "src/components/overlays/overlay/tooltip-top-layer.test.ts",
           "src/components/overlays/overlay/tooltip-visibility.test.ts",
           "src/components/overlays/overlay/tooltip-width-convergence.test.ts",

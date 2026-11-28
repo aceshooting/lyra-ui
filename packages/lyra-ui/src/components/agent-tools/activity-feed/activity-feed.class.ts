@@ -33,6 +33,7 @@ import {
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -280,7 +281,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   /** Trailing `<time datetime>` per entry, default `hour:minute` in `effectiveLocale`. */
   @property({ type: Boolean, attribute: 'with-timestamps' }) withTimestamps = false;
 
-  /** Overrides the default `hour:minute` rendering of every entry's `timestamp`. */
+  /** Overrides the default `hour:minute` rendering of every entry's `timestamp`.
+   * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
 
   /** Overrides the default plain text inside every `[part="entry-text"]` wrapper with an arbitrary
@@ -665,7 +667,6 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   private entryTemplate(entry: ActivityEntry, ownRole: boolean): TemplateResult {
     const ts = this.normalizedTimestamp(entry.timestamp);
-    const formatter = this.formatTimestamp ?? ((date: Date) => formatTimeOfDay(date, this.effectiveLocale));
     const variant = entry.variant ?? 'neutral';
     const dotPart = variantDotPart(variant);
     return html`
@@ -675,7 +676,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
         >
         <span part="entry-text" data-lr-virtual-list-link>${this.renderText ? this.renderText(entry) : entry.text}</span>
         ${this.withTimestamps && ts
-          ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${formatter(ts)}</time>`
+          ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>`
           : nothing}
       </div>
     `;

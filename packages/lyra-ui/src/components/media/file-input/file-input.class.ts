@@ -30,7 +30,7 @@ import { DropSessionController, isFileValue, readFileList, type DropSessionState
 import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { closeIcon, fileIcon } from '../../../internal/icons.js';
 import { styles } from './file-input.styles.js';
 import {
@@ -431,6 +431,14 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   @property() label?: string;
   /** Optional hint copy. Removing the attribute removes its text and description association. */
   @property() hint = '';
+  /**
+   * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
+   * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
+   * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
+   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * @attr label-placement
+   */
+  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
   /** Plain-text validation error. A custom-validity message is shown when this is empty. */
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hint for label content. */
@@ -461,6 +469,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    * files. `undefined` uses the localized singular/plural default; every supplied string,
    * including `''` and the former English default, is caller-owned. */
   @property({ attribute: 'rejected-message' }) rejectedMessage?: string;
+  /** Suppresses both selection-outcome announcements -- the polite accepted/rejected summary and
+   *  the assertive rejection reasons -- for an application that validates further and announces
+   *  the outcome itself. Defaults to `false`. The `lr-files` detail, the selected files, the
+   *  `[part="status"]` mirror and the visible rejection list are unchanged, and the drag
+   *  instruction is still announced. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-announcements' }) withoutAnnouncements = false;
 
   @state() private dragState: DropSessionState = 'default';
   @state() private resultStatus = '';
@@ -976,8 +990,10 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     const { files, rejected } = detail;
     this.rejectedFiles = rejected;
     this.resultStatus = selectionMessage(detail, this.effectiveLocale, this.intakeMessage, this.acceptedMessage, this.rejectedMessage);
-    if (this.resultStatus) this.announcements.announcePolite(this.resultStatus);
-    if (rejected.length > 0) this.announcements.announceAssertive(rejectionMessages(rejected, this.effectiveLocale, this.intakeMessage).join(' '));
+    if (!this.withoutAnnouncements) {
+      if (this.resultStatus) this.announcements.announcePolite(this.resultStatus);
+      if (rejected.length > 0) this.announcements.announceAssertive(rejectionMessages(rejected, this.effectiveLocale, this.intakeMessage).join(' '));
+    }
     if (files.length || rejected.length) {
       this.touched = true;
       this.updateValidity();
@@ -1220,7 +1236,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
           </div>
         </div>
         ${this._files.length
-          ? html`<div part="file-list">${this._files.slice(0, MAX_RENDERED_FILE_ROWS).map((file, index) => this.renderFile(file, index))}${this._files.length > MAX_RENDERED_FILE_ROWS
+          ? html`<div part="file-list" data-form-control-row>${this._files.slice(0, MAX_RENDERED_FILE_ROWS).map((file, index) => this.renderFile(file, index))}${this._files.length > MAX_RENDERED_FILE_ROWS
               ? html`<div part="file-more">${this.localize('fileInputRejectionsMore', undefined, {
                   count: this.formatLocaleNumber(this._files.length - MAX_RENDERED_FILE_ROWS),
                   pluralCount: this._files.length - MAX_RENDERED_FILE_ROWS,

@@ -1,3 +1,4 @@
+import { viewerFillStyles } from '../../internal/viewer-fill.styles.js';
 import { css, unsafeCSS, type CSSResult } from 'lit';
 
 /**
@@ -29,6 +30,7 @@ export function delimitedGridStyles(maxHeightToken: CSSResult): CSSResult {
     overflow-x: hidden;
     max-block-size: var(${maxHeightToken}, none);
   }
+  ${viewerFillStyles('[part="body"]', '[fill]:not([scroll-mode="page"])')}
   /* The body caps the vertical axis and the sheet owns horizontal overflow; both axes stay pinned
      non-visible because pinning only overflow-x forces overflow-y to auto (phantom scrollbar). */
   [part='sheet'] {

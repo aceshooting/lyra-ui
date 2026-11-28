@@ -109,3 +109,20 @@ it('reports the rendered image after navigation and discards superseded requests
   await el.updateComplete;
   expect(changes).to.deep.equal(['2/c']);
 });
+
+it('keeps the icon controls at the icon-button square under a tall inherited line-height at 200% root size', async () => {
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  root.style.fontSize = '200%';
+  try {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="line-height: 1.6">
+      <lr-lightbox open style="--lr-icon-button-size: 44px"><span slot="close-icon">×</span><img src=${pixel} alt="One"><img src=${pixel} alt="Two"></lr-lightbox>
+    </div>`);
+    const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
+    await el.updateComplete;
+    const close = el.shadowRoot!.querySelector('[part="close-button"]')!.getBoundingClientRect();
+    expect([close.width, close.height]).to.deep.equal([44, 44]);
+  } finally {
+    root.style.fontSize = previous;
+  }
+});

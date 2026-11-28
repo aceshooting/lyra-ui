@@ -2933,6 +2933,7 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-chip-accent'
       | '--lr-chip-bg'
       | '--lr-chip-border'
+      | '--lr-chip-font-family'
       | '--lr-chip-font-size'
       | '--lr-chip-gap'
       | '--lr-chip-height'
@@ -3413,6 +3414,7 @@ export interface LyraComponentTypeMap {
       | 'errorText'
       | 'form'
       | 'format'
+      | 'frame'
       | 'hint'
       | 'hoist'
       | 'inline'
@@ -3468,6 +3470,7 @@ export interface LyraComponentTypeMap {
       | '--lr-color-picker-hue-stops'
       | '--lr-color-picker-invalid-border-color'
       | '--lr-color-picker-opacity-gradient'
+      | '--lr-color-picker-padding'
       | '--lr-color-picker-palette-swatch-size'
       | '--lr-color-picker-radius'
       | '--lr-color-picker-selected-border-color'
@@ -3936,8 +3939,11 @@ export interface LyraComponentTypeMap {
     element: LyraContextInspector;
     properties: LyraElementProperties<
       LyraContextInspector,
+      | 'exportBom'
+      | 'exportDelimiter'
       | 'exportFilename'
       | 'exportFormats'
+      | 'exportLineEnding'
       | 'label'
       | 'locale'
       | 'segments'
@@ -3959,7 +3965,10 @@ export interface LyraComponentTypeMap {
       | 'lr-toolbar-actions-change';
     cssNames: never;
     attributeAliases: {
+      'export-bom'?: LyraContextInspector['exportBom'];
+      'export-delimiter'?: LyraContextInspector['exportDelimiter'];
       'export-filename'?: LyraContextInspector['exportFilename'];
+      'export-line-ending'?: LyraContextInspector['exportLineEnding'];
     };
   };
   'lr-context-menu': {
@@ -4007,6 +4016,7 @@ export interface LyraComponentTypeMap {
       | 'shape'
       | 'strings'
       | 'total'
+      | 'valueFormatter'
       | 'withLegend',
       {}
     >;
@@ -4248,6 +4258,7 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'dataSource'
+      | 'fill'
       | 'highlights'
       | 'locale'
       | 'maxBytes'
@@ -4920,6 +4931,7 @@ export interface LyraComponentTypeMap {
       | 'modal'
       | 'noHeader'
       | 'open'
+      | 'returnFocusTo'
       | 'size'
       | 'strings'
       | 'withFooter'
@@ -5288,6 +5300,7 @@ export interface LyraComponentTypeMap {
       LyraDocxViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'fill'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -5482,6 +5495,7 @@ export interface LyraComponentTypeMap {
       | 'noHeader'
       | 'open'
       | 'placement'
+      | 'returnFocusTo'
       | 'size'
       | 'strings'
       | 'withFooter'
@@ -5885,9 +5899,11 @@ export interface LyraComponentTypeMap {
       | 'disabled'
       | 'errorText'
       | 'form'
+      | 'frame'
       | 'groups'
       | 'hint'
       | 'label'
+      | 'labelPlacement'
       | 'locale'
       | 'name'
       | 'required'
@@ -5910,6 +5926,8 @@ export interface LyraComponentTypeMap {
       | 'lr-invalid'
       | 'lr-load-error';
     cssNames:       | '--lr-emoji-picker-active-bg'
+      | '--lr-emoji-picker-bg'
+      | '--lr-emoji-picker-border-color'
       | '--lr-emoji-picker-control-gap'
       | '--lr-emoji-picker-gap'
       | '--lr-emoji-picker-glyph-size'
@@ -5919,6 +5937,7 @@ export interface LyraComponentTypeMap {
       | '--lr-emoji-picker-item-size'
       | '--lr-emoji-picker-keyboard-active-bg'
       | '--lr-emoji-picker-keyboard-active-outline-color'
+      | '--lr-emoji-picker-padding'
       | '--lr-emoji-picker-pressed-bg'
       | '--lr-emoji-picker-pressed-outline-color'
       | '--lr-emoji-picker-radius'
@@ -5950,6 +5969,7 @@ export interface LyraComponentTypeMap {
       'aria-label'?: LyraEmojiPicker['accessibleLabel'];
       'custom-error'?: LyraEmojiPicker['customError'];
       'error-text'?: LyraEmojiPicker['errorText'];
+      'label-placement'?: LyraEmojiPicker['labelPlacement'];
       'search-placeholder'?: LyraEmojiPicker['searchPlaceholder'];
       'value'?: LyraEmojiPicker['defaultValue'];
     };
@@ -6318,6 +6338,7 @@ export interface LyraComponentTypeMap {
       | 'heldTotalSize'
       | 'hint'
       | 'label'
+      | 'labelPlacement'
       | 'locale'
       | 'maxFiles'
       | 'maxFileSize'
@@ -6335,6 +6356,7 @@ export interface LyraComponentTypeMap {
       | 'withError'
       | 'withHint'
       | 'withLabel'
+      | 'withoutAnnouncements'
       | 'withoutPaste',
       {
         form: HTMLFormElement | string | null;
@@ -6394,6 +6416,7 @@ export interface LyraComponentTypeMap {
       'error-text'?: LyraFileInput['errorText'];
       'held-file-count'?: LyraFileInput['heldFileCount'];
       'held-total-size'?: LyraFileInput['heldTotalSize'];
+      'label-placement'?: LyraFileInput['labelPlacement'];
       'max-file-size'?: LyraFileInput['maxFileSize'];
       'max-files'?: LyraFileInput['maxFiles'];
       'max-total-size'?: LyraFileInput['maxTotalSize'];
@@ -6403,6 +6426,7 @@ export interface LyraComponentTypeMap {
       'with-error'?: LyraFileInput['withError'];
       'with-hint'?: LyraFileInput['withHint'];
       'with-label'?: LyraFileInput['withLabel'];
+      'without-announcements'?: LyraFileInput['withoutAnnouncements'];
       'without-paste'?: LyraFileInput['withoutPaste'];
     };
   };
@@ -6775,6 +6799,7 @@ export interface LyraComponentTypeMap {
       | 'sharePrecision'
       | 'stages'
       | 'strings'
+      | 'valueFormatter'
       | 'withoutDropoff',
       {}
     >;
@@ -7168,6 +7193,7 @@ export interface LyraComponentTypeMap {
       | 'selectedCells'
       | 'stickyLabels'
       | 'strings'
+      | 'valueFormatter'
       | 'valueLabel'
       | 'withoutLegend',
       {}
@@ -7432,6 +7458,7 @@ export interface LyraComponentTypeMap {
       LyraHtmlViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'fill'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -7534,6 +7561,7 @@ export interface LyraComponentTypeMap {
       | 'accessibleLabel'
       | 'disabled'
       | 'download'
+      | 'flip'
       | 'href'
       | 'icon'
       | 'label'
@@ -7542,6 +7570,7 @@ export interface LyraComponentTypeMap {
       | 'name'
       | 'pressed'
       | 'rel'
+      | 'rotate'
       | 'src'
       | 'strings'
       | 'target',
@@ -7743,7 +7772,8 @@ export interface LyraComponentTypeMap {
       | 'sourcePage'
       | 'sourcePageSize'
       | 'strings'
-      | 'virtualizeAt',
+      | 'virtualizeAt'
+      | 'withoutAnnouncements',
       {}
     >;
     events: LyraIngestionQueueEventMap;
@@ -7759,6 +7789,7 @@ export interface LyraComponentTypeMap {
       'source-page'?: LyraIngestionQueue['sourcePage'];
       'source-page-size'?: LyraIngestionQueue['sourcePageSize'];
       'virtualize-at'?: LyraIngestionQueue['virtualizeAt'];
+      'without-announcements'?: LyraIngestionQueue['withoutAnnouncements'];
     };
   };
   'lr-input': {
@@ -9800,6 +9831,7 @@ export interface LyraComponentTypeMap {
       LyraModelViewer,
       | 'alt'
       | 'camera'
+      | 'fill'
       | 'format'
       | 'locale'
       | 'mimeType'
@@ -11440,6 +11472,7 @@ export interface LyraComponentTypeMap {
       LyraPptxViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'fill'
       | 'highlights'
       | 'label'
       | 'locale'
@@ -11940,6 +11973,7 @@ export interface LyraComponentTypeMap {
       | 'max'
       | 'segments'
       | 'strings'
+      | 'valueFormatter'
       | 'withLegend',
       {}
     >;
@@ -13633,6 +13667,7 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'dataSource'
+      | 'fill'
       | 'highlights'
       | 'locale'
       | 'maxBytes'
@@ -14110,6 +14145,7 @@ export interface LyraComponentTypeMap {
       LyraSvgViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'fill'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -15409,6 +15445,7 @@ export interface LyraComponentTypeMap {
       | '--lr-toggle-color'
       | '--lr-toggle-gap'
       | '--lr-toggle-hover-bg'
+      | '--lr-toggle-min-inline-size'
       | '--lr-toggle-padding-inline'
       | '--lr-toggle-pressed-bg'
       | '--lr-toggle-pressed-border-color'
@@ -15933,6 +15970,7 @@ export interface LyraComponentTypeMap {
       | 'open'
       | 'placement'
       | 'positioningStrategy'
+      | 'returnFocusTo'
       | 'showDelay'
       | 'skidding'
       | 'strings'

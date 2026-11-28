@@ -523,3 +523,43 @@ export const DeclarativeOpenAndClose: Story = {
     </div>
   `,
 };
+
+function onMenuItemOpen(event: MouseEvent): void {
+  const item = event.currentTarget as HTMLButtonElement;
+  const root = item.closest('[data-story-root]')!;
+  const menu = root.querySelector<HTMLElement>('[data-story-menu]')!;
+  const menuButton = root.querySelector<HTMLButtonElement>('[data-story-menu-button]')!;
+  menu.hidden = true;
+  void root.querySelector<LyraDialog>('lr-dialog')!.show({ returnFocusTo: menuButton });
+}
+
+function onMenuButtonClick(event: MouseEvent): void {
+  const root = (event.currentTarget as HTMLElement).closest('[data-story-root]')!;
+  const menu = root.querySelector<HTMLElement>('[data-story-menu]')!;
+  menu.hidden = !menu.hidden;
+}
+
+export const ReturnFocusTo: Story = {
+  name: 'Focus return for a dialog opened from a menu item',
+  parameters: {
+    docs: {
+      description: {
+        story: 'The menu item that opened this dialog is hidden by the time it closes, so focus would fall to the page. `show({ returnFocusTo })` returns focus to the menu button on every close for that opening only, without writing ARIA on it. The `returnFocusTo` property is the persistent form; a per-call option wins over it, and a target that cannot take focus falls back to the opener.',
+      },
+    },
+  },
+  render: () => html`
+    <div data-story-root>
+      <button type="button" data-story-menu-button @click=${onMenuButtonClick}>Actions</button>
+      <div data-story-menu hidden>
+        <button type="button" @click=${onMenuItemOpen}>Rename</button>
+      </div>
+      <lr-dialog label="Rename">
+        <p style="margin: 0;">Close this dialog: focus returns to the Actions button.</p>
+        <div slot="footer">
+          <button type="button" data-dialog="close">Close</button>
+        </div>
+      </lr-dialog>
+    </div>
+  `,
+};

@@ -124,6 +124,7 @@ export const styles = css`
     background: var(--lr-chip-bg, var(--_lr-chip-bg));
     color: var(--lr-chip-accent, var(--_lr-chip-accent));
     font: inherit;
+    font-family: var(--lr-chip-font-family, inherit);
     font-size: var(--lr-chip-font-size, var(--_lr-chip-font-size));
     font-weight: var(--lr-font-weight-medium);
     line-height: var(--lr-line-height-snug);

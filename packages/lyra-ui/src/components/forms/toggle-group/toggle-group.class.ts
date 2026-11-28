@@ -110,7 +110,7 @@ interface TrackedFocus {
  * `disabled` and its opt-in `size`/`appearance` onto every owned toggle without rewriting their own
  * attributes, and joins horizontally adjacent toggles into one bordered run measured from their
  * rendered geometry. A toggle that upgrades after the group, or is added later, is adopted, and a
- * `value` assigned before any toggle exists is applied once they arrive.
+ * `value` assigned before any toggle carries one of its values is applied once one does.
  *
  * The group is the aggregate event surface, like `<lr-checkbox-group>`: it consumes each owned
  * toggle's `lr-toggle-toggle-request` and `lr-change` and republishes them as
@@ -286,7 +286,10 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
    *
    * Assigning presses the toggles the array names and releases every other one, silently. In
    * `single` mode only the first owned toggle matching the first listed value that names any
-   * toggle is pressed. An assignment made before any toggle exists is applied once they arrive.
+   * toggle is pressed. An assignment none of whose values names an owned toggle yet -- made before
+   * any toggle exists, or while the toggles still lack their `value`s -- is held and applied once a
+   * toggle carrying one of those values arrives; a later assignment, a press or a programmatic
+   * `pressed` write on an owned toggle drops it.
    */
   get value(): readonly string[] {
     const values = new Set<string>();
@@ -305,8 +308,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       this.pendingValue = requested;
       return;
     }
-    this.pendingValue = undefined;
-    this.applyValue(toggles, requested);
+    this.pendingValue = this.applyValue(toggles, requested) || requested.length === 0 ? undefined : requested;
     this.sync();
   }
 
@@ -315,7 +317,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     new HostChildrenObserver(this, {
       subtree: true,
       attributeFilter: OBSERVED_ATTRIBUTES,
-      onChange: () => this.sync(),
+      onChange: () => this.updateBrowserDerivedState(this.syncNow),
     });
     // Capture phase on the host: it runs before any bubble-phase listener on this node and before
     // any listener on the toggle itself, so consuming the toggle's own events here is reliable
@@ -332,8 +334,13 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncGroupLabel();
-    this.sync();
+    // A server-rendered group and its toggles hydrate standalone, as the server rendered them; the
+    // group links and projects onto its toggles right after that render instead of before it.
+    if (this.hasUpdated) this.sync();
+    else this.seedFirstRenderState(this.syncNow);
   }
+
+  private readonly syncNow = (): void => this.sync();
 
   override adoptedCallback(): void {
     super.adoptedCallback();
@@ -456,9 +463,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       this.linked = current;
       if (this.selectionMode === 'single') this.keepOnePressed(toggles);
       if (this.pendingValue !== undefined && toggles.length > 0) {
+        // Held until one of its values names a toggle, like `lr-radio-group`'s pending selection.
         const pending = this.pendingValue;
-        this.pendingValue = undefined;
-        this.applyValue(toggles, pending);
+        if (this.applyValue(toggles, pending) || pending.length === 0) this.pendingValue = undefined;
       }
     } finally {
       this.syncing = false;
@@ -476,7 +483,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     for (const toggle of pressed) if (toggle !== keep) toggle.pressed = false;
   }
 
-  private applyValue(toggles: readonly LyraToggle[], requested: readonly string[]): void {
+  /** Presses the toggles `requested` names and releases the rest; returns whether any value named a toggle. */
+  private applyValue(toggles: readonly LyraToggle[], requested: readonly string[]): boolean {
     const wasSyncing = this.syncing;
     this.syncing = true;
     try {
@@ -498,10 +506,15 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
         }
         for (const toggle of toggles) toggle.pressed = toggle === chosen;
         if (chosen) this.lastPressed = chosen;
-      } else {
-        const wanted = new Set(requested);
-        for (const toggle of toggles) toggle.pressed = wanted.has(toggle.value);
+        return chosen !== undefined;
       }
+      const wanted = new Set(requested);
+      let matched = false;
+      for (const toggle of toggles) {
+        toggle.pressed = wanted.has(toggle.value);
+        matched ||= toggle.pressed;
+      }
+      return matched;
     } finally {
       this.syncing = wasSyncing;
     }
@@ -509,6 +522,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
 
   private onPressedWritten(toggle: LyraToggle): void {
     if (this.syncing || !this.isConnected || !this.ownsToggle(toggle)) return;
+    // An explicit press supersedes a value still waiting for its toggle.
+    this.pendingValue = undefined;
     if (this.selectionMode !== 'single' || !toggle.pressed) return;
     this.lastPressed = toggle;
     this.syncing = true;
@@ -757,7 +772,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   };
 
   private onSlotChange = (): void => {
-    this.sync();
+    this.updateBrowserDerivedState(this.syncNow);
   };
 
   override render(): TemplateResult {

@@ -1,5 +1,5 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -156,6 +156,12 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
 
   /** @internal Applies state from the reorder list that currently owns this item. */
   [reorderOwnerUpdate](owner: object, state?: unknown): void {
+    // The owning list can push before this item's hydrating first render, which must reproduce
+    // the owner-less server markup; the state lands right after that render instead.
+    this.updateBrowserDerivedState(() => this.applyOwnerUpdate(owner, state));
+  }
+
+  private applyOwnerUpdate(owner: object, state?: unknown): void {
     if (!isReorderOwnerState(state)) {
       if (this.owner === owner) {
         this.owner = null;
@@ -324,7 +330,14 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
       (this.owner as Partial<ReorderIdentityOwner> | null)?.[reorderIdentityChange]?.(this);
     }
     if (this.getAttribute('role') !== 'listitem') this.setAttribute('role', 'listitem');
+    // The item label is read from light DOM, which the server never sees: a hydrating first render
+    // keeps the server's empty label, and this re-reads it right after that render.
+    this.seedFirstRenderState(this.resetContentLabel);
   }
+
+  private readonly resetContentLabel = (): void => {
+    this.contentLabel = undefined;
+  };
 
   override render(): TemplateResult {
     if (this.locked) {
@@ -332,14 +345,16 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
         <span part="content"><slot @slotchange=${this.onContentSlotChange}></slot></span>
       </div>`;
     }
-    const itemLabel = this.resolvedItemLabel;
+    // `nothing` rather than '' when empty: a hydrated empty text binding has no text node to update,
+    // so the label read after hydration would otherwise never reach the DOM.
+    const itemLabel = this.renderSlotPresence(false) ? this.hostAccessibleLabel ?? '' : this.resolvedItemLabel;
     return html`
       <div part="base">
         <span id=${this.moveUpLabelId} hidden>${this.localize('moveUp')}</span>
         <span id=${this.moveDownLabelId} hidden
           >${this.localize('moveDown')}</span
         >
-        <span id=${this.itemLabelId} hidden>${itemLabel}</span>
+        <span id=${this.itemLabelId} hidden>${itemLabel || nothing}</span>
         <lr-icon-button
           part="move-up-button"
           exportparts="button:move-up-button-control"

@@ -252,14 +252,15 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
+    // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
+    this.seedFirstRenderState(() => {
       this.hasSummarySlot = Array.from(this.children).some(
         (el) => el.getAttribute('slot') === 'summary'
       );
       this.hasHeaderActionsSlot = Array.from(this.children).some(
         (el) => el.getAttribute('slot') === 'header-actions'
       );
-    }
+    });
     if (
       this.hasUpdated &&
       changed.has('name') &&

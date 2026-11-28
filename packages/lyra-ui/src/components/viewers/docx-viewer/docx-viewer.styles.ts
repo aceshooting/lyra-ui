@@ -1,5 +1,6 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 
@@ -138,4 +139,5 @@ export const styles = css`
       var(--lr-color-on-warning)
     );
   }
+  ${viewerFillStyles('[part="body"]')}
 `;

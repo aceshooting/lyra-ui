@@ -101,7 +101,7 @@ their structural parameter and result types are available through the function's
   carries `aria-expanded` plus `aria-controls` pointing at the `data-table` wrapper. A supplied
   `slot="data-table"` follows this same disclosure state. Unset, nothing renders.
 
-**Methods:** `exportData('csv'|'png')` returns spreadsheet-safe summary rows or the current canvas
+**Methods:** `exportData('csv'|'png', options?)` returns spreadsheet-safe summary rows or the current canvas
 PNG data URL. `refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
 change. Canvas work remains connected/visible-gated, while a rendered DOM legend also refreshes
 its computed color swatches.

@@ -172,6 +172,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   /** A CSS `max-height` that caps the scrollable renderer output container; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
   /**
+   * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
+   * the host takes `block-size: 100%`, the other rows keep their own height, and the slide `[part="container"]` takes
+   * the rest and becomes the single scroller, replacing the `max-height` cap while set. Without it
+   * the viewer sits at its content height. Needs a definite parent height: like any percentage,
+   * `block-size: 100%` resolves to `auto` against an auto-height parent. Defaults to `false`.
+   */
+  @property({ type: Boolean, reflect: true }) fill = false;
+  /**
    * Searches the renderer's complete presentation model, including slides that windowed rendering
    * has not mounted. Queries are capped at 4,096 code units, peer output validation at 4,000,000
    * code units, and retained results at 10,000. Navigation uses renderer-owned node overlays;
@@ -502,10 +510,17 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.announcements.adopted();
   }
 
+  /** The mounted renderer, only while it still belongs to the current `src`. A `src` assigned in
+   *  the same task has not started mounting yet, so the previous presentation must not answer. */
+  private currentViewer(): PptxViewerAdapter | undefined {
+    return this.loadSrc === this.src ? this.viewer : undefined;
+  }
+
   /** Navigates to a zero-based slide index. A current renderer rejection is contained, enters the
-   * localized error state, and emits `lr-render-error`; invalid or stale navigation is a no-op. */
+   * localized error state, and emits `lr-render-error`; invalid or stale navigation, including one
+   * issued before a newly assigned `src` has mounted, is a no-op. */
   async goToSlide(index: number): Promise<void> {
-    const viewer = this.viewer;
+    const viewer = this.currentViewer();
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return;
     const generation = this.generation;
     try {
@@ -529,13 +544,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     }
   }
 
-  /** Renders a one-based slide preview into `container`. The caller owns the returned handle. */
+  /** Renders a one-based slide preview into `container`. The caller owns the returned handle.
+   *  Resolves `false` for an invalid page or while a newly assigned `src` has not mounted. */
   async renderPageThumbnailToContainer(
     page: number,
     container: HTMLElement,
     options?: { width?: number },
   ): Promise<PageThumbnailRenderHandle | false> {
-    const viewer = this.viewer;
+    const viewer = this.currentViewer();
     const generation = this.generation;
     const width = options?.width ?? 96;
     if (

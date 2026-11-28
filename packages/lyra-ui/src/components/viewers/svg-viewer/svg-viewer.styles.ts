@@ -1,5 +1,6 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 
 export const styles = css`
   :host {
@@ -89,10 +90,12 @@ export const styles = css`
       var(--lr-color-danger)
     );
   }
+  /* --lr-color-neutral is the neutral row's loud tier, which follows the brand in the default look;
+     neutral is the quiet text grey instead. */
   [part="region-highlight"]:where([data-tone="neutral"]) {
     --_lr-svg-viewer-highlight-color: var(
       --lr-svg-viewer-highlight-neutral-color,
-      var(--lr-color-neutral)
+      var(--lr-color-text-quiet)
     );
   }
   [part="region-highlight-target"]:hover + [part="region-highlight"] {
@@ -145,4 +148,5 @@ export const styles = css`
   [part="region-highlight-action"]:focus-visible {
     ${focusRingShorthand}
   }
+  ${viewerFillStyles('[part="body"]')}
 `;

@@ -81,3 +81,19 @@ it('composes a bordered surface action that mixes hover and press and skips disa
   expect(style('off').opacity).to.equal('0.5');
   expect(style('off').cursor).to.equal('not-allowed');
 });
+
+it('keeps a wrapped inline glyph inside the icon-button square under a tall inherited line-height at 200% root size', async () => {
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  root.style.fontSize = '200%';
+  try {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="line-height: 1.6; --lr-icon-button-size: 44px">
+      <style>.sq { ${iconAction.cssText} min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }</style>
+      <button class="sq"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 2h8v8H2z"></path></svg></span></button>
+    </div>`);
+    const rect = wrapper.querySelector('button')!.getBoundingClientRect();
+    expect([rect.width, rect.height]).to.deep.equal([44, 44]);
+  } finally {
+    root.style.fontSize = previous;
+  }
+});

@@ -9,12 +9,15 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import {
   activateOverlay,
   collectFocusableElements,
   composedContains,
   deepActiveElement,
   type OverlayDeactivateOptions,
+  type OverlayRestoreFocusTarget,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import {
@@ -123,7 +126,8 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * reflected attribute, and the two method calls can never disagree. Markup that renders open
  * from the start emits nothing, matching `<lr-menu>`.
  *
- * Closing returns focus to the element that held it when the dialog opened. The return is
+ * Closing returns focus to the element that held it when the dialog opened, or to an explicit
+ * `returnFocusTo` (the `show()` option, then the property) whenever that one can take focus. The return is
  * attempted as the close begins and, when that attempt could not land (a host commonly hides its
  * own opener while the dialog is open and re-shows it from its own render in response to
  * `lr-hide`, `lr-close` or `lr-after-hide`), again once the exit animation has finished and one
@@ -187,7 +191,9 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @customElement lr-dialog
  * @slot - The dialog body.
  * @slot label - Rich header content, rendered in the header row and used as the panel's
- *   accessible name. Wins over the plain-string `label` and legacy `heading` properties.
+ *   accessible name. Wins over the plain-string `label` and legacy `heading` properties. A heading
+ *   element slotted here (`h1`–`h6` or `role="heading"`) keeps its own level: the title wrapper
+ *   then drops its role and `aria-level`, re-checked whenever the slot's content changes.
  * @slot header-actions - Extra controls rendered in the header row, before the built-in close
  *   button.
  * @slot footer - Action buttons, rendered in a bottom row.
@@ -233,8 +239,9 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  *   is set (and no heading is slotted into the default slot), `header-actions` is filled, and/or
  *   the close button is rendered (`without-close-button` is not set) — and never when `noHeader` or
  *   `withoutHeader` is set.
- * @csspart heading - The visible title inside `header`; also carries `title` and `label`, and owns
- *   the configured heading semantics unless opted out.
+ * @csspart heading - The visible title inside `header` (a block wrapper); also carries `title` and
+ *   `label`, and owns the configured heading semantics unless opted out or the `label` slot holds
+ *   its own heading element.
  * @csspart title - Mapped alias on the visible title.
  * @csspart header-actions - The wrapper around the `header-actions` slot.
  * @csspart close-button - The built-in close button, rendered inside `header`
@@ -435,6 +442,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  to warn on is worse than no rename at all, so the polarity now matches upstream exactly. */
   @property({ type: Boolean, attribute: 'light-dismiss' }) lightDismiss = false;
 
+  /**
+   * Persistent focus-return target for every close (Escape, backdrop, the close button, `close()`,
+   * `hide()`, `open = false`), for a dialog opened from an element that will not be able to take
+   * focus back -- a menu item hidden once its menu closes, a row removed by the action the dialog
+   * confirms. It replaces the element that held focus when the dialog opened as the target and
+   * writes no ARIA on the element. A per-call `show({ returnFocusTo })` wins over it for that
+   * opening. A target that is disconnected, disabled, inert or otherwise unfocusable at close
+   * falls back to the element that held focus at opening. Persists across close and reconnect;
+   * `null` (the default) keeps the opener as the only target.
+   * @default null
+   */
+  @property({ attribute: false }) returnFocusTo: HTMLElement | null = null;
+
   /** Releases the `fullscreen-narrow` breakpoint listener; set only while one is attached. */
   private releaseFullscreenQuery?: () => void;
 
@@ -451,6 +471,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private overlay?: OverlayHandle;
   /** Whatever held focus outside this dialog when it opened -- the deferred focus return's target. */
   private focusReturnOpener: HTMLElement | null = null;
+  /** The per-call `show({ returnFocusTo })` of the current opening. Wins over the `returnFocusTo`
+   *  property and is cleared whenever the dialog closes -- see `restoreFocusTarget()`. */
+  private callReturnFocusTo?: HTMLElement;
   /** The pending close's `lr-after-hide` settle, awaited by the deferred focus return. */
   private hideSettled?: Promise<void>;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -536,7 +559,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('fullscreenNarrow')) this.syncFullscreenQuery();
-    if (!this.hasUpdated || (changed.has('open') && this.open)) {
+    if (!this.hasUpdated) {
+      // A hydrating first render must reproduce the server markup, which never saw the light DOM;
+      // the seed then re-reads the children right after it, so a slotted footer is revealed.
+      this.seedFirstRenderState(() => {
+        this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+        this.detectLightDomChrome();
+      });
+    } else if (changed.has('open') && this.open) {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
       this.detectLightDomChrome();
     }
@@ -558,11 +588,13 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         // The synchronous return above keeps the established timing whenever the opener can
         // already take focus; this covers an opener the host only re-shows afterward.
         const opener = this.focusReturnOpener;
+        const explicit = this.explicitReturnFocusTarget();
         this.focusReturnOpener = null;
-        if (returnsFocus && opener && this.isConnected) {
+        this.callReturnFocusTo = undefined;
+        if (returnsFocus && (opener || explicit) && this.isConnected) {
           scheduleDeferredFocusReturn({
             host: this,
-            candidates: () => [opener],
+            candidates: () => [this.usableExplicitTarget(explicit), opener],
             settled: this.hideSettled,
             isCurrent: () => !this.open,
           });
@@ -585,6 +617,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   // focus targets, including controls projected through either slot.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has('returnFocusTo') && !changed.has('open') && this.overlay?.isActive()) {
+      this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
+    }
     if (changed.has('open')) this.armHeadingObserver();
     this.syncBodyTabIndex();
     this.armBodyOverflowObserver();
@@ -795,6 +830,13 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.armBodyOverflowObserver();
   };
 
+  /** Whether the last render saw a heading element in the `label` slot. */
+  private slottedLabelHeading = false;
+
+  private onLabelSlotChange = (): void => {
+    if (slotHoldsHeading(this, 'label') !== this.slottedLabelHeading) this.requestUpdate();
+  };
+
   // Reads the light-DOM `slot` attribute directly rather than the live `assignedElements()`
   // snapshot: WebKit has been observed reporting the latter transiently empty for an unrelated
   // forwarding-slot chain nested inside the assigned element (see `<lr-switch>`'s equivalent
@@ -839,10 +881,23 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    * Open the dialog. Emits `lr-show` first — a listener calling `preventDefault()` leaves the
    * dialog closed and the `open` attribute untouched — then `lr-after-show` once the enter
    * animation has finished.
+   *
+   * `options.returnFocusTo` names where every close returns focus for this opening only -- for a
+   * dialog opened from an element that will not be focusable when it closes, such as a menu item.
+   * It writes no ARIA on that element, wins over the `returnFocusTo` property and is forgotten once
+   * the dialog closes, so a later bare `show()` falls back to the property or the opener. Passed
+   * while already open, it re-targets the pending close. Omitted or `null`, nothing changes.
    */
-  show(): Promise<void> {
+  show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void> {
+    const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (this.openRequest.coalesce(true)) return Promise.resolve();
-    if (this._open) return Promise.resolve();
+    if (this._open) {
+      if (returnFocusTo) {
+        this.callReturnFocusTo = returnFocusTo;
+        this.overlay?.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
+      }
+      return Promise.resolve();
+    }
     this.openRequest.begin(true);
     const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
     const superseded = this.openRequest.superseded(true);
@@ -851,6 +906,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.syncOpenAttribute();
       return Promise.resolve();
     }
+    this.callReturnFocusTo = returnFocusTo;
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     this.applyOpenState(true);
@@ -1060,9 +1116,33 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.overlay?.focusInitial();
   }
 
+  /** The explicit focus-return target: the per-call `show()` option, then the property. */
+  private explicitReturnFocusTarget(): HTMLElement | undefined {
+    return this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
+  }
+
+  /** `target` when it is connected in this document and can take focus right now, else `null`. */
+  private usableExplicitTarget(target: HTMLElement | undefined): HTMLElement | null {
+    if (!target?.isConnected || target.ownerDocument !== this.ownerDocument) return null;
+    return isComposedFocusAvailable(target) ? target : null;
+  }
+
+  /**
+   * The focus-return target handed to the overlay manager. With no explicit target this is
+   * `undefined`, so the manager keeps capturing the opener exactly as before. Otherwise a resolver
+   * evaluated at close: the explicit target when it can take focus, else the captured opener.
+   */
+  private restoreFocusTarget(): OverlayRestoreFocusTarget | undefined {
+    const explicit = this.explicitReturnFocusTarget();
+    if (!explicit) return undefined;
+    const opener = this.focusReturnOpener;
+    return () => this.usableExplicitTarget(explicit) ?? opener;
+  }
+
   protected activateOverlay(): void {
     if (!this.isConnected || this.overlay?.isActive()) return;
     this.overlay = activateOverlay({
+      ...(this.explicitReturnFocusTarget() ? { restoreFocusTo: this.restoreFocusTarget() } : {}),
       host: this,
       panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part~="panel"]') ?? null,
       onEscape: () => {
@@ -1115,7 +1195,9 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const useHeadingForName = !hasExplicitName && renderHeading;
     const showHeader =
       !suppressHeader && (renderHeading || this.hasHeaderActionsSlot || !this.withoutCloseButton);
-    const headingLevel = resolveHeadingLevel(this.headingLevel);
+    this.slottedLabelHeading = renderHeading && slotHoldsHeading(this, 'label');
+    // A heading element slotted into `label` owns the semantics; a second heading would nest them.
+    const headingLevel = this.slottedLabelHeading ? undefined : resolveHeadingLevel(this.headingLevel);
     return this.nativeModal.render(html`
         <div part="backdrop overlay" @click=${this.onBackdropClick}></div>
         <div
@@ -1131,12 +1213,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
             ? html`
                 <div part="header">
                   ${renderHeading
-                    ? html`<span
+                    ? html`<div
                         id=${this.headingId}
                         part="heading title label"
                         role=${headingLevel ? 'heading' : nothing}
                         aria-level=${headingLevel ?? nothing}
-                        ><slot name="label">${this.label || this.heading}</slot></span
+                        ><slot name="label" @slotchange=${this.onLabelSlotChange}
+                          >${this.label || this.heading}</slot
+                        ></div
                       >`
                     : nothing}
                   ${this.hasHeaderActionsSlot

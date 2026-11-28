@@ -143,7 +143,8 @@ single numeric string entry.
   clamped `aria-valuenow` number to optional human-readable `aria-valuetext`, and supplies the
   `with-tooltip` bubble's text. The second argument identifies which handle is being formatted
   (`'value'` on a single-handle slider). A nullish result omits `aria-valuetext`. Leaving the
-  property unset preserves the numeric `aria-valuetext`.
+  property unset preserves the numeric `aria-valuetext`. A `valueFormatter` or `tooltipFormatter`
+  that throws keeps the numeric text in `aria-valuetext`, the tooltip and the formatted readout.
 - `withValue: boolean = false` (attribute `with-value`) — opt-in numeric readout next to the track;
   a range readout joins both values with an en dash. The explicit HTML spelling
   `with-value="false"` stays false.

@@ -877,8 +877,10 @@ images within an aggregate budget of 16,777,216 backing pixels and 8 MiB of enco
 sprite catalog fits. `sdf: true` registers a signed-distance-field image that `icon-color` and
 `icon-halo-color` recolor. Reassigning `images` adds, replaces and removes images in place, without
 removing or re-adding the layers that use them. These resources are restored after style
-replacement; keep IDs distinct from basemap and generated resources. A remote URL source that
-does not deliver its headers and body within the image decode timeout fails with `fetch`.
+replacement; keep IDs distinct from basemap and generated resources. A URL source is HTTP(S), or
+on the page's own custom-scheme origin (`app://host/...` when `location.origin` is `app://host`);
+credentialed URLs fail with `unsafe-url`. A remote URL source that does not deliver its headers
+and body within the image decode timeout fails with `fetch`.
 
 `imageProvider?: LyraMapImageProvider` (attribute: false) supplies images on demand:
 `(id) => LyraMapImage | null | undefined` (or a promise of one), called through the engine's
@@ -986,8 +988,9 @@ The map owns a separately validated object URL; it never revokes the caller's bl
 local URLs share an 8 MiB encoded-byte retention budget, including older URLs awaiting native retirement.
 This local-source budget is separate from the atlas-image budget used by `images` and `imageProvider`.
 Keep an input blob URL available until preparation finishes. The owned URL survives style replay
-and is released after its native use retires or the map disconnects. Tile and style URLs keep
-their HTTP(S)-only policy.
+and is released after its native use retires or the map disconnects. Tile and remote image URLs
+are HTTP(S), or on the page's own custom-scheme origin (`app://host/...`); credentials and other
+custom-scheme origins are refused.
 
 Paint-only data-layer and choropleth changes request one repaint per synchronous mutation batch.
 Equal paint produces no repaint; camera movement is not needed to show a metric or theme change.
@@ -1596,12 +1599,14 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   declares none gets the graduated circles without the numbers
   (adding a text layer against a glyph-less style paints nothing and only emits peer errors), and
   `countFont` names the font stack when your style's glyph source lacks MapLibre's spec default.
-  `countColor` overrides the on-tone label foreground, which is useful when `colorSteps` mixes light
-  and dark circles. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
+  Without `countColor`, each count takes a readable foreground for its own circle fill: the
+  on-tone color when it reaches 4.5:1 contrast with that fill, otherwise white or black, so a
+  light `colorSteps` or `color` fill keeps a legible count. `countColor` sets one foreground for
+  every circle instead. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
   CSS pixel with a halo color and is bounded to 0–3 (one quarter of the 12px label size). An
   explicit width of 0 disables the outline. Both count colors accept CSS colors or `var(--lr-…)`
   references resolved against the host on theme repaint. Omitting or removing these options
-  restores the previous on-tone label and halo-free default.
+  restores the derived label foreground and halo-free default.
   `zoomOnClick` (default `false`) eases the camera into a clicked cluster: after `lr-map-click`
   fires with `origin: 'cluster'`, the element asks the cluster's source for the zoom at which it
   breaks apart (promise or callback peers both work) and calls `easeTo({ center: <cluster>, zoom })`,
@@ -3528,6 +3533,10 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string = ''`
   remains empty when omitted and can be supplied through the named slot as well
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+  label in an inline-start column beside the field, with the hint and error aligned under it, and
+  collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
+  shared `label-placement` guide in `llms/forms.md`. The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
   message appears after the control has been interacted with. Rich `error` slot content replaces
@@ -3574,6 +3583,11 @@ The shared file-intake event detail and rejection types are available as type-on
   files; `{count}` is replaced with the rejected count. Absence uses the localized plural
   `fileInputRejected` default. Every explicit string, including empty
   and the former `'{count} file(s) rejected.'` English default, wins verbatim.
+- `withoutAnnouncements: boolean = false` (reflected, attribute `without-announcements`) —
+  suppresses both selection-outcome announcements (the polite accepted/rejected summary and the
+  assertive rejection reasons), for an application that validates further and announces the
+  outcome itself. The `lr-files` detail, the selected files, the `[part="status"]` text and the
+  visible rejection list are unchanged, and the drag instruction is still announced.
 
 **Methods:** `openPicker()` programmatically opens the native file dialog; `focus(options?)`,
 `blur()`, and `click()` forward to the interactive dropzone. Standard FACE methods are
@@ -5429,7 +5443,8 @@ inherited anchor-target surface is
 `anchorKinds: readonly LyraAnchorKind[] = ['region']`.
 
 **Methods:** `rotate()` advances `rotation` by 90°. `zoomIn()`, `zoomOut()`, and `resetZoom()` adjust
-the embedded pan-zoom surface's zoom; `resetZoom()` keeps the pan position. `scrollToAnchor(target: LyraAnchor | string):
+the embedded pan-zoom surface's zoom, stepping from the current `zoom`/`minZoom`/`maxZoom`/`zoomStep`
+even when they were assigned in the same task; `resetZoom()` keeps the pan position. `scrollToAnchor(target: LyraAnchor | string):
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions
@@ -5779,7 +5794,8 @@ player, `play()` and `toggle()` apply a pending source assignment before acting.
 call either method in the same task when switching clips. `pause()` proxies the native element.
 A toggle that cannot start playback renders the error state and emits `lr-render-error`.
 `seek(seconds)` sets `currentTime` and forces an immediate
-`lr-time-change`. `search(query)` resolves the match count; `searchNext()`/`searchPrevious()` wrap
+`lr-time-change`. A `seek()` or `currentTime` write right after a `src` change lands on the new
+source's element, like `play()`. `search(query)` resolves the match count; `searchNext()`/`searchPrevious()` wrap
 and reveal the active match in the virtualized transcript without seeking playback; `clearSearch()`
 resets the query and match state. `focus(options?)`, `blur()`, and `click()` forward to the native
 `[part='media']` element, which carries `controls` and is therefore the player's primary focusable
@@ -6103,7 +6119,8 @@ make stale seed rows reappear.
 Live-child updates no longer scan the superseded seed metadata. Removing every adopted child
 keeps live-child ownership; it does not reactivate the original seed rows.
 
-**Methods:** `goTo(index)` selects a finite integer direct-child index; invalid, fractional, and
+**Methods:** `goTo(index)` selects a finite integer direct-child index, read from the live children
+(a video appended in the same task is reachable); invalid, fractional, and
 inert-child indexes are no-ops. Calling it for the current index still emits `lr-video-change`, matching
 the mirrored contract. `next()` and `previous()` select the next or previous enabled child when one
 exists. `focus(options?)`, `blur()`, and `click()` forward to the playlist row that currently owns

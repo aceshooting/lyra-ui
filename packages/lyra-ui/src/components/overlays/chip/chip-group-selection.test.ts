@@ -102,3 +102,33 @@ describe('lr-chip-group selection', () => {
     expect(late.toggleable).to.be.true;
   });
 });
+
+describe('lr-chip-group selection with chip values assigned late', () => {
+  const settle = async (group: LyraChipGroup): Promise<void> => {
+    await group.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  };
+
+  it('presses a chip whose value arrives after the group value', async () => {
+    const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="multiple"><lr-chip>A</lr-chip><lr-chip>B</lr-chip></lr-chip-group>`);
+    group.value = ['b'];
+    await settle(group);
+    const [first, second] = chips(group);
+    first!.value = 'a';
+    second!.value = 'b';
+    await settle(group);
+    expect(pressed(group)).to.deep.equal(['b']);
+    expect(second!.toggleable).to.equal(true);
+  });
+
+  it('releases a chip whose value changes away from the selection', async () => {
+    const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="single" value="a"><lr-chip value="a">A</lr-chip><lr-chip value="b">B</lr-chip></lr-chip-group>`);
+    await settle(group);
+    expect(pressed(group)).to.deep.equal(['a']);
+    chips(group)[0]!.value = 'z';
+    await settle(group);
+    expect(pressed(group)).to.deep.equal([]);
+    expect(group.value).to.equal('a');
+  });
+});

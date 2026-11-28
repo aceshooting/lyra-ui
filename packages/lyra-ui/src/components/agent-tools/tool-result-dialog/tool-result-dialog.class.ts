@@ -256,9 +256,11 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
+    // A hydrating first render must reproduce the server markup, which never saw the light DOM;
+    // the seed re-reads the children right after it, so a slotted footer is revealed.
+    this.seedFirstRenderState(() => {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
-    }
+    });
     if (changed.has('open')) {
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
@@ -374,7 +376,9 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
   private syncBodyRegion(rearm = false): void {
     const body = this.open && this.isConnected
       ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
-    const name = body ? resolveAccessibleName(this, this.accessibleLabel, this.renderRoot.querySelector(`[id="${this.titleId}"]`)!.textContent) : undefined;
+    // Read the title by part, not by id: a hydrated panel keeps the server-generated id.
+    const title = this.renderRoot.querySelector('[part="tool-name"]')?.textContent ?? null;
+    const name = body ? resolveAccessibleName(this, this.accessibleLabel, title) : undefined;
     if (!rearm && body === this.bodyRegionEl && name === this.bodyRegionName) return;
     this.disposeBodyRegion?.();
     this.disposeBodyRegion = undefined;

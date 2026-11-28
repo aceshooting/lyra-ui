@@ -709,3 +709,16 @@ it("rounds the focusable base, not the host, and keeps its footprint equal to th
   expect(parseFloat(cs.paddingInlineStart) + parseFloat(cs.marginInlineStart)).to.equal(0);
   expect(Math.abs(el.getBoundingClientRect().width - base.getBoundingClientRect().width)).to.be.lessThan(0.5);
 });
+
+it("falls back to the built-in duration when formatLatency throws", async () => {
+  const el = (await fixture(
+    html`<lr-usage-badge latency-ms="312000"></lr-usage-badge>`
+  )) as LyraUsageBadge;
+  el.formatLatency = () => {
+    throw new Error("formatter failed");
+  };
+  await el.updateComplete;
+  expect(
+    el.shadowRoot!.querySelector('[part="latency"]')!.textContent!.trim()
+  ).to.equal("312s");
+});

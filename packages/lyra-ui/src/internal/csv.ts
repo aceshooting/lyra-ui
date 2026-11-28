@@ -98,7 +98,23 @@ export function downloadBlob(
   }
 }
 
-/** Joins already-raw values into one escaped CSV row (no trailing line break). */
-export function csvRow(values: readonly unknown[]): string {
-  return values.map((value) => escapeCsvField(value)).join(',');
+/** Delimiter and row terminator of a component's `exportData('csv', options)` text. */
+export interface LyraCsvTextOptions {
+  /** Field separator; an empty string falls back to `,`. Defaults to `,`. A field containing it,
+   *  a quote or a line break is quoted. */
+  readonly delimiter?: string;
+  /** Row terminator; an empty string falls back to CRLF. Defaults to CRLF (`\r\n`). */
+  readonly lineEnding?: string;
+}
+
+/** Joins already-raw values into one escaped CSV row (no trailing line break), separated by
+ *  `options.delimiter` (default `,`). */
+export function csvRow(values: readonly unknown[], options: LyraCsvTextOptions = {}): string {
+  const delimiter = options.delimiter || ',';
+  return values.map((value) => escapeDelimitedField(value, { delimiter })).join(delimiter);
+}
+
+/** Joins CSV rows with `options.lineEnding` (default CRLF). */
+export function csvLines(rows: readonly string[], options: LyraCsvTextOptions = {}): string {
+  return rows.join(options.lineEnding || '\r\n');
 }

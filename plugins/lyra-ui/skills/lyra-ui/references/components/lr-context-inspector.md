@@ -45,6 +45,10 @@ end: number; reason?: string }` marks character ranges within `text` that are re
   `lr-export-button`; one id renders a plain button, more than one a format-choice menu
 - `exportFilename: string = 'context'` (attribute `export-filename`) — download filename (no
   extension) passed to `lr-export-button`
+- `exportDelimiter: LyraExportDelimiter = ','` (attribute `export-delimiter`; `tab` for a tab),
+  `exportLineEnding: LyraExportLineEnding = '\r\n'` (attribute `export-line-ending`: `crlf`/`lf`)
+  and `exportBom: boolean = false` (attribute `export-bom`) — forwarded to `lr-export-button`'s
+  `delimiter`/`lineEnding`/`bom`; they shape a CSV download only
 
 **Events:** `lr-citation-activate` (`detail: { sourceId: string; index: number }`, surfaced by a
 segment's embedded `lr-citation-badge`), `lr-citation-open` (`detail: { sourceId: string; index:

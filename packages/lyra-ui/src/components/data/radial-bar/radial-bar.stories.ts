@@ -55,3 +55,9 @@ export const RightToLeft: StoryObj = {
     <lr-radial-bar label="Visitors by browser" max="300" with-legend .segments=${BROWSERS}></lr-radial-bar>
   </div>`,
 };
+
+/** `valueFormatter` formats every value and maximum in the legend and its accessible list. */
+export const FormattedValues: StoryObj = {
+  render: () => html`<lr-radial-bar label="Visitors by browser" max="300" with-legend .segments=${BROWSERS}
+    .valueFormatter=${(value: number) => `${value} visits`}></lr-radial-bar>`,
+};

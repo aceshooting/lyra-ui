@@ -595,6 +595,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   private readonly mountRef: Ref<HTMLDivElement> = createRef();
   private book?: SafeEpubBook;
+  /** The `src` the current `book` was opened from; a newer assignment has not loaded yet. */
+  private bookSrc?: string;
+  private loadingSrc?: string;
   private rendition?: SafeEpubRendition;
   private generation = 0;
   private failedGeneration = -1;
@@ -648,7 +651,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     if (changed.has('location')) {
       const fromRelocated = this.relocatedLocation === this.location;
       this.relocatedLocation = undefined;
-      if (!fromRelocated && this.rendition && this.location) this.displayLocation(this.location);
+      // A location assigned with a new `src` belongs to the next book, which displays it on open.
+      if (!fromRelocated && !changed.has('src') && this.rendition && this.location) this.displayLocation(this.location);
     }
     if ((changed.has('highlights') || changed.has('activeHighlightId')) && this.rendition) {
       this.repaintAnnotations();
@@ -793,6 +797,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       return;
     }
     this.ebookState = { kind: 'loading' };
+    this.loadingSrc = this.src;
     await this.source.begin(this.src);
   }
 
@@ -875,6 +880,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         }
       });
       this.book = book;
+      this.bookSrc = this.loadingSrc;
       this.rendition = rendition;
       candidateBook = undefined;
       this.ebookState = { kind: 'ready' };
@@ -1054,14 +1060,19 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private previous = (): void => { this.runRenditionNavigation('previous'); };
   private next = (): void => { this.runRenditionNavigation('next'); };
 
+  /** The open book, only while it still belongs to the current `src`. */
+  private currentBook(): SafeEpubBook | undefined {
+    return this.bookSrc !== undefined && this.bookSrc !== this.src ? undefined : this.book;
+  }
+
   // -- table of contents -------------------------------------------------------------------------
 
   /** Flattens the EPUB's own navigation document (`book.navigation.toc`, populated once
    *  `book.ready` resolves) into a document-ordered outline. `level` starts at 1 for a top-level
    *  entry and increases with nesting depth; `id` falls back to `href` when a navigation entry
-   *  has none. Resolves `[]` before a book has loaded. */
+   *  has none. Resolves `[]` before a book has loaded, including while a newly assigned `src` loads. */
   async getToc(): Promise<EbookTocItem[]> {
-    const book = this.book;
+    const book = this.currentBook();
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!book || !ownerView) return [];
@@ -1320,7 +1331,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.emitSearchChange();
       return 0;
     }
-    if (!this.book || !ownerView || !boundedQuery.needle) {
+    const book = this.currentBook();
+    if (!book || !ownerView || !boundedQuery.needle) {
       this.searchMatches = [];
       this.searchMatchCountExact = true;
       this.searchActiveIndex = -1;
@@ -1330,7 +1342,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const matches: EbookSearchMatch[] = [];
     let matchCountExact = true;
     let matchCeilingExceeded = false;
-    const book = this.book;
     const work = new ViewerSearchWorkBudget();
     const spine = projectSpineItems(book);
     if (!spine.exact) matchCountExact = false;

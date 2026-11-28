@@ -44,6 +44,23 @@ describe('map data layer model', () => {
     }
     expect(project([{ ...vector, source: { tiles: ['https://example.test/a'], url: 'https://example.test/b' } }]).ok).to.equal(false);
   });
+  it('admits tile and image URLs on the document\'s own custom-scheme origin only', () => {
+    const documentLocation = { protocol: 'app:', host: 'host', origin: 'app://host' };
+    const appProject = (rows: unknown, place: typeof documentLocation | null | undefined = documentLocation) =>
+      projectMapDataLayerModel(rows, { baseUrl: 'app://host/maps/', documentLocation: place, projectGeoJson: legacy });
+    const result = appProject([vector, { kind: 'raster', sourceId: 'sat', source: { url: 'app://host/sat.json' } },
+      { kind: 'image', sourceId: 'img', coordinates, url: 'overlay.png' }]);
+    expect(result.ok).to.equal(true);
+    if (!result.ok) return;
+    expect(result.external[0]!.source['tiles']).to.deep.equal(['app://host/tiles/{z}/{x}/{y}.pbf']);
+    expect(result.external[1]!.source['url']).to.equal('app://host/sat.json');
+    expect(result.external[2]!.source['url']).to.equal('app://host/maps/overlay.png');
+    for (const tile of ['app://other/{z}', 'app://user:pw@host/{z}', 'other://host/{z}']) {
+      expect(appProject([{ ...vector, source: { tiles: [tile] } }]).ok, tile).to.equal(false);
+    }
+    expect(appProject([vector], null).ok).to.equal(false);
+    expect(appProject([vector], { protocol: 'app:', host: 'host', origin: 'null' } as never).ok).to.equal(false);
+  });
   it('rejects sparse tiles, nonfinite paint and reversed zoom ranges', () => {
     expect(project([{ ...vector, source: { tiles: new Array(1) } }]).ok).to.equal(false);
     expect(project([{ ...vector, width: Infinity }]).ok).to.equal(false);

@@ -24,6 +24,20 @@ describe('treemap layout limits', () => {
     expect(rects.filter(rect => rect.width === 0).length).to.be.greaterThan(0);
   });
 
+  it('reports rejected IDs and leaf values as an invalid omission, but not a zero leaf', () => {
+    const reasons: TreemapOmission[] = [];
+    layoutTreemap([{ id: 'a', label: 'a', value: 1 }, { id: 'z', label: 'z', value: 0 }], 10, 10, reason => reasons.push(reason));
+    expect(reasons).to.deep.equal([]);
+    const rects = layoutTreemap([
+      { id: 'a', label: 'a', value: 1 },
+      { id: 'a', label: 'dup', value: 2 },
+      { id: 'n', label: 'n', value: Number.POSITIVE_INFINITY },
+      null as unknown as LyraTreemapNode,
+    ], 10, 10, reason => reasons.push(reason));
+    expect(rects.map(rect => rect.id)).to.deep.equal(['a']);
+    expect(reasons).to.deep.equal(['invalid']);
+  });
+
   it('returns nothing for an invalid frame or a non-array input', () => {
     expect(layoutTreemap([{ id: 'a', label: 'a', value: 1 }], 0, 10)).to.deep.equal([]);
     expect(layoutTreemap('x' as unknown as LyraTreemapNode[], 10, 10)).to.deep.equal([]);

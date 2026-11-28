@@ -62,4 +62,14 @@ export const formControlPresetButton = css`
   [part~='preset-button']:disabled {
     cursor: not-allowed;
   }
+  /* Forced colours flatten the brand selected fill into the resting button; the system selection
+     pair keeps the active preset distinguishable. */
+  @media (forced-colors: active) {
+    [part~='preset-button'][data-active] {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+  }
 `;

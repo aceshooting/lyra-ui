@@ -228,7 +228,9 @@ slot="spark">`, or other compact trend visual — `lr-stat` only reserves the sl
 render one itself), `sub` (rich sub-line content — overrides the `sub` attribute when slotted content
 is provided), `actions` (compact controls such as `<lr-help>` or an `<lr-icon-button>`, placed at the
 inline end of the label row in `[part="actions"]`, which collapses while empty). In a linked stat, an interactive slotted descendant keeps its own focus and action;
-clicking non-interactive slotted content still follows the whole-card link.
+clicking non-interactive slotted content still follows the whole-card link. Host `click()`,
+`focus()` and `blur()` reach the whole-card anchor of a linked stat (a `focus()` before the first
+render is applied once it has rendered).
 
 **CSS parts:** `base` (a `<div>`, or an `<a>` for a safe `href`), `icon`, `label` (carries `hidden`,
 and is collapsed, whenever `label` is empty — a label-less stat leaves no blank line above the
@@ -693,8 +695,10 @@ overridden independently.
 
 **Known gotchas:** selection and expansion are only stable across sort/filter/server page changes
 when `rowKey` names a unique string/number field. CSV/copy uses a formatter only when it returns a
-string; templates and Nodes fall back to the raw value. Server export/copy includes currently loaded
-rows because the browser does not possess unloaded pages.
+string; templates and Nodes fall back to the raw value. A `formatter` or `aggregatedFormatter` that
+throws renders the raw value as text (and CSV/copy uses the raw value) instead of breaking the grid.
+Server export/copy includes currently loaded rows because the browser does not possess unloaded
+pages.
 
 ---
 
@@ -1947,7 +1951,8 @@ set), `label` (rendered only while `label` is non-empty)
 entirely and falls back to the effective variant's shared semantic token —
 `--lr-color-brand` by default). Each variant also has its own scoped fill, read as the innermost
 fallback before the shared token so a consumer can retint one variant without `--lr-gauge-fill`'s
-uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-neutral)`),
+uniform override touching the others: `--lr-gauge-neutral-fill` (default `var(--lr-color-text-quiet)`, the quiet text grey, because
+the neutral loud tier follows the brand in the default look),
 `--lr-gauge-brand-fill` (default `var(--lr-color-brand)`), `--lr-gauge-success-fill` (default
 `var(--lr-color-success)`), `--lr-gauge-warning-fill` (default `var(--lr-color-warning)`), and
 `--lr-gauge-danger-fill` (default `var(--lr-color-danger)`). `--lr-gauge-track-color` (default
@@ -2075,6 +2080,10 @@ shows a localized `limit` notice with the admitted and source counts.
   from the previous stage otherwise rendered above each later stage.
 - `sharePrecision: number = 0` (attribute `share-precision`; fraction digits for every share and
   drop-off percentage, clamped to `0`–`20`)
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats each stage's absolute
+  value (`[part="stage-value"]`); shares and drop-offs stay percentages. A throwing formatter or a
+  `null`/`undefined` result falls back to the locale number format; any other result is converted
+  to text. Unset, the locale number format applies.
 
 ```ts
 interface LyraFunnelStage {
@@ -2911,6 +2920,13 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   — short month + day, **not** a weekday abbreviation (calendar). Matrix row/column placeholders,
   no-data wording, template order, calendar wording/date formatting, and numeric values all follow
   `locale` plus `registerLyraLocale()`/`.strings`; use `cellText` for application-specific wording.
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats every number the
+  heatmap prints itself: the gradient legend's `legend-lo`/`legend-hi` endpoints, a `legendStops`
+  entry without its own `label`, the value range in the generated accessible summary, and the
+  value inside the default cell tooltip/announcement (`cellText` still replaces that whole
+  string). A throwing formatter or a `null`/`undefined` result falls back to the locale-aware
+  default; any other result is converted to text. Unset, the locale-aware default applies; CSV
+  export keeps raw numbers either way.
 - `cellInteractive?: (pos: MatrixCellPos | CalendarCellPos, value: number) => boolean` (attribute:
   false) — opts individual cells out of the interaction model; receives the cell position and its
   value, return `false` to make that cell present-but-non-interactive (no hover tooltip, click, or
@@ -2959,7 +2975,8 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   than 2 entries) keeps the 2-endpoint interpolation. Invalid colors use the canvas
   fallback color and prevent the custom legend gradient from being assigned.
 - `legendStops?: readonly HeatmapLegendStop[]` (attribute: false) — clone-owned, bounded, frozen `HeatmapLegendStop { value: number;
-color?: string; label?: string; partOfRamp?: boolean }`: a discrete legend key rendered **instead of** the
+color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one with neither a
+  finite `value` nor a string `label`, is skipped rather than printed as `NaN`): a discrete legend key rendered **instead of** the
   `--lr-heatmap-scale-lo`/`-hi` gradient bar and its `[part="legend-lo"]`/`[part="legend-hi"]`
   endpoint labels — one `[part="legend-stop"]` per entry, in array order, each a
   `[part="legend-swatch"]` filled with that entry's `color` plus a `[part="legend-stop-label"]`.
@@ -2985,8 +3002,8 @@ color?: string; label?: string; partOfRamp?: boolean }`: a discrete legend key r
   "no data" color next to an N-step ramp) to exclude just that stop from the comparison; defaults to
   `true`. A caption-only stop (no `color`) is already excluded regardless of this flag.
 
-**Getters/methods:** `exportData('csv'|'png')` returns a spreadsheet-safe CSV snapshot of the
-underlying matrix/calendar values or a PNG data URL for the most recently completed canvas paint.
+**Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
+underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain
@@ -4803,6 +4820,11 @@ boolean }[]`. `value` is an _absolute_
   unlike `lr-chart`'s `label | value | percentage` legend vocabulary, because a part-to-whole key is
   ordinarily read as "count AND share". A foreign attribute value normalizes to `'label'`. No
   effect while `withLegend` is unset.
+- `valueFormatter?: (value: number, context: { readonly locale: string }) => string` (attribute:
+  false) — formats every token count: the used/total summary, each segment's title and breakdown
+  entry, and `[part="legend-value"]`. Same shape as `lr-budget-meter`'s `valueFormatter`; receives
+  `effectiveLocale`. A throwing formatter or a `null`/`undefined` result falls back to the locale
+  number format; any other result is converted to text. Shares stay percentages.
 - `interactive: boolean = false` (reflected) — opt-in filter mode. Every band, and every legend row,
   becomes a real `<button>` emitting the cancelable `lr-segment-activate-request`; the ring's arcs carry
   `role="button"` with their own tab stop and Enter/Space handling, since an SVG shape cannot be a
@@ -6579,7 +6601,10 @@ weights are derived from their children. The table identifies descendants by the
 and remains available to assistive technology while visually collapsed. The chart displays up to
 1,000 tiles and table rows, chosen level by level and largest first so every top-level category
 remains, and shows a notice when it reaches a data or rendering limit. A value too small to draw
-stays in the table, with its own notice. A node with an invalid value or no valid children does
+stays in the table, with its own notice. A node with a missing, blank or repeated `id`, or a leaf
+whose `value` is negative, non-finite or not a number, is omitted with a localized `valueInvalid`
+notice ("The value is invalid."); when no node remains, that text is the error status instead. A
+zero-valued leaf is omitted silently. A node with an invalid value or no valid children does
 not reserve its ID, so a later valid node can use it. If `valueFormatter` throws, the value uses
 the default formatting.
 
@@ -7030,6 +7055,10 @@ stacks under the drawing.
 - `label: string = ''` (accessible name of the segment list)
 - `withLegend: boolean = false` (attribute `with-legend`, reflected)
 - `max?: number` (attribute `max`; the full-circle value for segments without their own `max`)
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats every value and maximum
+  in the segment list (visible legend and its accessible copy). A throwing formatter or a
+  `null`/`undefined` result falls back to the locale number format; any other result is converted
+  to text. Unset, the locale number format applies.
 
 ```ts
 interface LyraRadialBarSegment {

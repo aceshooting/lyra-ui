@@ -1,0 +1,125 @@
+import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import '../../lr-dialog.js';
+import '../../lr-drawer.js';
+import type { LyraDialog } from '../../lr-dialog.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+
+const motionless = '--lr-duration-base: 0ms; --lr-duration-fast: 0ms; --show-duration: 0ms; --hide-duration: 0ms';
+const headingWrapper = (el: LyraDialog): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
+const activeId = (): string => document.activeElement?.id ?? '';
+
+for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
+  describe(`${tag} label-slot heading semantics`, () => {
+    it('renders a neutral block wrapper with the default heading semantics and unchanged type', async () => {
+      const el = await fixture<LyraDialog>(`<${tag} label="Settings"></${tag}>`);
+      const wrapper = headingWrapper(el);
+      expect(wrapper.localName).to.equal('div');
+      expect(wrapper.getAttribute('role')).to.equal('heading');
+      expect(wrapper.getAttribute('aria-level')).to.equal('3');
+      const style = getComputedStyle(wrapper);
+      expect(style.display).to.equal('block');
+      expect(style.marginBlockStart).to.equal('0px');
+      expect(style.flexGrow).to.equal('1');
+    });
+
+    it('drops the wrapper role and level while the label slot holds a heading element', async () => {
+      const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}"><h2 slot="label">Settings</h2>Body</${tag}>`);
+      const wrapper = headingWrapper(el);
+      expect(wrapper.hasAttribute('role')).to.equal(false);
+      expect(wrapper.hasAttribute('aria-level')).to.equal(false);
+      const panel = el.shadowRoot!.querySelector('[part~="panel"]')!;
+      expect(panel.getAttribute('aria-labelledby')).to.equal(wrapper.id);
+      await expect(el).to.be.accessible();
+      el.open = false;
+    });
+
+    it('re-derives the wrapper semantics when the label content is swapped', async () => {
+      const el = await fixture<LyraDialog>(`<${tag}><span slot="label">Plain</span></${tag}>`);
+      const wrapper = headingWrapper(el);
+      expect(wrapper.getAttribute('role')).to.equal('heading');
+      el.querySelector('span')!.remove();
+      const heading = document.createElement('h2');
+      heading.slot = 'label';
+      heading.textContent = 'Real';
+      el.append(heading);
+      await waitUntil(() => !headingWrapper(el).hasAttribute('role'), 'role dropped for the slotted h2');
+      heading.remove();
+      const span = document.createElement('span');
+      span.slot = 'label';
+      span.textContent = 'Plain again';
+      el.append(span);
+      await waitUntil(() => headingWrapper(el).getAttribute('role') === 'heading', 'role restored');
+    });
+  });
+
+  describe(`${tag} returnFocusTo`, () => {
+    async function scene(): Promise<{ root: HTMLElement; dialog: LyraDialog; opener: HTMLButtonElement; target: HTMLButtonElement }> {
+      const root = await fixture<HTMLElement>(`<div>
+        <button id="opener">Opener</button>
+        <button id="target">Target</button>
+        <${tag} label="Edit" style="${motionless}"><button id="inner">Inside</button></${tag}>
+      </div>`);
+      return {
+        root,
+        dialog: root.querySelector<LyraDialog>(tag)!,
+        opener: root.querySelector<HTMLButtonElement>('#opener')!,
+        target: root.querySelector<HTMLButtonElement>('#target')!,
+      };
+    }
+
+    it('keeps returning focus to the opener when unset', async () => {
+      const s = await scene();
+      expect(s.dialog.returnFocusTo === null, 'unset by default').to.equal(true);
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'opener', 'focus back on the opener');
+    });
+
+    it('returns focus to show({ returnFocusTo }) for that opening only', async () => {
+      const s = await scene();
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show({ returnFocusTo: s.target });
+      await sendKeys({ press: 'Escape' });
+      await waitUntil(() => !s.dialog.open, 'Escape closes');
+      await waitUntil(() => activeId() === 'target', 'focus on the per-call target');
+
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'opener', 'a bare show() forgets the per-call target');
+    });
+
+    it('returns focus to the property, and to the opener when that target cannot take focus', async () => {
+      const s = await scene();
+      s.dialog.returnFocusTo = s.target;
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'target', 'focus on the property target');
+
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      s.target.hidden = true;
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'opener', 'a hidden target falls back to the opener');
+      expect(s.dialog.returnFocusTo === s.target, 'the property persists').to.equal(true);
+    });
+
+    it('rescues focus from a menu item hidden by the time the dialog closes', async () => {
+      const s = await scene();
+      const menu = document.createElement('div');
+      const item = document.createElement('button');
+      item.id = 'item';
+      item.textContent = 'Rename';
+      menu.append(item);
+      s.root.prepend(menu);
+      await focusByKeyboard(item, s.root);
+      await s.dialog.show({ returnFocusTo: s.opener });
+      menu.hidden = true;
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'opener', 'focus on the explicit target, not the body');
+    });
+  });
+}

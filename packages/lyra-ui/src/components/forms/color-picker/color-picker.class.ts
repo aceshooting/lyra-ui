@@ -60,7 +60,7 @@ import {
   type LyraColorPickerOutputFormat,
 } from './color-core.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { styles } from './color-picker.styles.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -395,6 +395,8 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   form-control height ladder, so the visible swatch follows neighbouring field density.
  * @cssprop [--lr-color-picker-gap=var(--lr-space-xs)] - Gap between field chrome and panel rows.
  * @cssprop [--lr-color-picker-radius=var(--lr-radius)] - Trigger, grid, and panel corner radius.
+ * @cssprop [--lr-color-picker-padding=var(--lr-space-s)] - Padding of the editor panel
+ *   (`[part="panel"]`). An inline `frame="plain"` picker reads it too, with `0` as its fallback.
  * @cssprop [--lr-color-picker-border-color=var(--lr-color-border)] - Resting trigger border color.
  * @cssprop [--lr-color-picker-hover-border-color=var(--lr-color-brand)] - Hover border color.
  * @cssprop [--lr-color-picker-invalid-border-color=var(--lr-form-control-invalid-border-color,var(--lr-color-danger))] - Text field border while a rejected entry is kept.
@@ -564,6 +566,13 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   @property({ type: Boolean, attribute: 'no-format-toggle', reflect: true }) noFormatToggle = false;
   /** Renders the full picker panel in normal flow instead of behind a popup trigger. */
   @property({ type: Boolean, reflect: true }) inline = false;
+  /** Container treatment of the `inline` panel — the shared `frame` vocabulary, not a fill.
+   *  `'card'` (the default) keeps the padded, filled, bordered panel; `'plain'` removes the
+   *  background and border and drops the padding (still
+   *  settable through `--lr-color-picker-padding`), for an inline picker placed inside a surface
+   *  that already frames it, such as an `lr-popover`, a card or a drawer. The popup panel always
+   *  keeps its overlay frame. */
+  @property({ reflect: true }) frame: LyraFrame = 'card';
   private readonly strategy = new PositioningStrategyState(this);
   /**
    * CSS positioning scheme the popup panel is laid out with -- the same property, spelled the same
@@ -783,6 +792,14 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   override set disabled(next: boolean) {
     if (next) this.cancelEyeDropper();
     super.disabled = next;
+  }
+
+  /** A reset form is pristine again: a half-typed or rejected text draft is discarded with it. */
+  override formResetCallback(): void {
+    super.formResetCallback();
+    this.pendingInput = undefined;
+    this.inputRejected = false;
+    this.requestUpdate();
   }
 
   override formDisabledCallback(disabled: boolean): void {

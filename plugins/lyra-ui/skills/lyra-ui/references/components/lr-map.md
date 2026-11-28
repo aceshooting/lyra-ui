@@ -456,8 +456,10 @@ images within an aggregate budget of 16,777,216 backing pixels and 8 MiB of enco
 sprite catalog fits. `sdf: true` registers a signed-distance-field image that `icon-color` and
 `icon-halo-color` recolor. Reassigning `images` adds, replaces and removes images in place, without
 removing or re-adding the layers that use them. These resources are restored after style
-replacement; keep IDs distinct from basemap and generated resources. A remote URL source that
-does not deliver its headers and body within the image decode timeout fails with `fetch`.
+replacement; keep IDs distinct from basemap and generated resources. A URL source is HTTP(S), or
+on the page's own custom-scheme origin (`app://host/...` when `location.origin` is `app://host`);
+credentialed URLs fail with `unsafe-url`. A remote URL source that does not deliver its headers
+and body within the image decode timeout fails with `fetch`.
 
 `imageProvider?: LyraMapImageProvider` (attribute: false) supplies images on demand:
 `(id) => LyraMapImage | null | undefined` (or a promise of one), called through the engine's
@@ -565,8 +567,9 @@ The map owns a separately validated object URL; it never revokes the caller's bl
 local URLs share an 8 MiB encoded-byte retention budget, including older URLs awaiting native retirement.
 This local-source budget is separate from the atlas-image budget used by `images` and `imageProvider`.
 Keep an input blob URL available until preparation finishes. The owned URL survives style replay
-and is released after its native use retires or the map disconnects. Tile and style URLs keep
-their HTTP(S)-only policy.
+and is released after its native use retires or the map disconnects. Tile and remote image URLs
+are HTTP(S), or on the page's own custom-scheme origin (`app://host/...`); credentials and other
+custom-scheme origins are refused.
 
 Paint-only data-layer and choropleth changes request one repaint per synchronous mutation batch.
 Equal paint produces no repaint; camera movement is not needed to show a metric or theme change.
@@ -1175,12 +1178,14 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   declares none gets the graduated circles without the numbers
   (adding a text layer against a glyph-less style paints nothing and only emits peer errors), and
   `countFont` names the font stack when your style's glyph source lacks MapLibre's spec default.
-  `countColor` overrides the on-tone label foreground, which is useful when `colorSteps` mixes light
-  and dark circles. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
+  Without `countColor`, each count takes a readable foreground for its own circle fill: the
+  on-tone color when it reaches 4.5:1 contrast with that fill, otherwise white or black, so a
+  light `colorSteps` or `color` fill keeps a legible count. `countColor` sets one foreground for
+  every circle instead. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
   CSS pixel with a halo color and is bounded to 0–3 (one quarter of the 12px label size). An
   explicit width of 0 disables the outline. Both count colors accept CSS colors or `var(--lr-…)`
   references resolved against the host on theme repaint. Omitting or removing these options
-  restores the previous on-tone label and halo-free default.
+  restores the derived label foreground and halo-free default.
   `zoomOnClick` (default `false`) eases the camera into a clicked cluster: after `lr-map-click`
   fires with `origin: 'cluster'`, the element asks the cluster's source for the zoom at which it
   breaks apart (promise or callback peers both work) and calls `easeTo({ center: <cluster>, zoom })`,

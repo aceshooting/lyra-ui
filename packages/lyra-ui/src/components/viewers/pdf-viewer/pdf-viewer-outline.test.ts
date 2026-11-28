@@ -67,6 +67,28 @@ it('clears document query results with the source and supports loading the same 
   });
 });
 
+it('never answers document queries from the previous source after a same-task src change', async () => {
+  await withPdf(outlinedPdf(false), async viewer => {
+    const next = URL.createObjectURL(new Blob([outlinedPdf(true)], { type: 'application/pdf' }));
+    try {
+      viewer.src = next;
+      const text = viewer.getPageText(1).catch((error: unknown) => error);
+      const navigated = viewer.goToPage(2);
+      const outline = viewer.getOutline();
+      const thumbnail = viewer.renderPageThumbnail(1, document.createElement('canvas'));
+      const rejected = await text;
+      expect(rejected instanceof Error).to.equal(true);
+      expect((rejected as Error).message).to.equal('No PDF document is loaded.');
+      expect(await navigated).to.equal(false);
+      expect(await outline).to.deep.equal([]);
+      expect(await thumbnail).to.equal(false);
+      expect(viewer.page).to.equal(1);
+      await waitUntil(() => viewer.pageViewerSnapshot.status === 'ready', 'next source loads');
+      expect(await viewer.goToPage(2)).to.equal(true);
+    } finally { URL.revokeObjectURL(next); }
+  });
+});
+
 for (const named of [false, true]) {
   it(`resolves ${named ? 'named' : 'explicit'} integer PDF outline destinations to the first and last pages`, async () => {
     await withPdf(outlinedPdf(named), async viewer => {

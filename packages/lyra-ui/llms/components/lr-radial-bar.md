@@ -40,6 +40,10 @@ stacks under the drawing.
 - `label: string = ''` (accessible name of the segment list)
 - `withLegend: boolean = false` (attribute `with-legend`, reflected)
 - `max?: number` (attribute `max`; the full-circle value for segments without their own `max`)
+- `valueFormatter?: (value: number) => string` (attribute: false) — formats every value and maximum
+  in the segment list (visible legend and its accessible copy). A throwing formatter or a
+  `null`/`undefined` result falls back to the locale number format; any other result is converted
+  to text. Unset, the locale number format applies.
 
 ```ts
 interface LyraRadialBarSegment {

@@ -31,4 +31,20 @@ describe('map overlay panel styles', () => {
     expect(button.cursor).to.equal('pointer');
     expect(button.borderTopWidth).to.equal('0px');
   });
+
+  it('keeps the close glyph inside the hit-area square under a tall inherited line-height at 200% root size', async () => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = '200%';
+    try {
+      const wrapper = await fixture<HTMLDivElement>(html`<div style="line-height: 1.6">
+        <style>.sq { ${mapOverlayCloseButton.cssText} display: inline-flex; align-items: center; justify-content: center; min-inline-size: 44px; min-block-size: 44px; }</style>
+        <button class="sq" type="button"><span style="display: inline-flex; font-size: 30px">×</span></button>
+      </div>`);
+      const rect = wrapper.querySelector('button')!.getBoundingClientRect();
+      expect([rect.width, rect.height]).to.deep.equal([44, 44]);
+    } finally {
+      root.style.fontSize = previous;
+    }
+  });
 });

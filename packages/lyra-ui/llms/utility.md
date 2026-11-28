@@ -1569,7 +1569,8 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 - Sprite sheets: `registerIconLibrary(name, { resolver, spriteSheet: true })` makes the resolver
   return a same-origin `sheet.svg#symbol-id` URL, rendered as `<svg part="svg"><use part="use"
   href>`. Nothing is fetched or sanitized, so cross-origin, `data:`, `blob:` and fragment-less
-  results fail with `lr-error` (the library `mutator` does not run).
+  results fail with `lr-error` (the library `mutator` does not run). A page served from its own
+  custom scheme (`app://host/`) may reference a sheet on that same origin.
 - `src: string = ''` — URL of a single SVG document to fetch. It applies only when no registered
   library owns the icon: no `library` set, an unregistered one, or an empty `name`. Once a
   registered library does own the name it decides alone — a resolver that returns `''` or throws

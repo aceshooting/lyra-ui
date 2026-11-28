@@ -56,6 +56,7 @@ import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import type { LyraChatThread, ThreadBucketKey, ThreadListGrouping } from './thread-list-types.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_archiveConversation, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_deleteConversation, LYRA_DEFAULT_pinConversation, LYRA_DEFAULT_searchThreads, LYRA_DEFAULT_threadGroupArchived, LYRA_DEFAULT_threadGroupPinned, LYRA_DEFAULT_threadGroupPrevious30Days, LYRA_DEFAULT_threadGroupPrevious7Days, LYRA_DEFAULT_threadGroupToday, LYRA_DEFAULT_threadGroupYesterday, LYRA_DEFAULT_threadListEmpty, LYRA_DEFAULT_threadListInputLimit, LYRA_DEFAULT_threadListLabel, LYRA_DEFAULT_threadListMatchAnnounce, LYRA_DEFAULT_unarchiveConversation, LYRA_DEFAULT_unpinConversation } from '../../../internal/default-strings/conversation.generated.js';
@@ -699,7 +700,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     thread: LyraChatThread
   ) => TemplateResult;
 
-  /** Overrides the default locale-aware formatting used for month group dates. */
+  /** Overrides the default locale-aware formatting used for month group dates.
+   * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatDate?: (date: Date) => string;
 
   /** Data mode: include `archived` threads (in their own trailing group under `grouping="date"`). */
@@ -1009,8 +1011,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       case 'archived':
         return this.localize('threadGroupArchived');
       default: {
-        return (
-          this.formatDate?.(groupDate!) ??
+        return callerFormattedText(this.formatDate, [groupDate!], () =>
           getDateTimeFormat(this.effectiveLocale, {
             month: 'long',
             year: 'numeric',
