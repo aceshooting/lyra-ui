@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'ڪٽائيءَ جي پاسن جو تناسب',
   imageEditorCropScale: 'ڪٽائيءَ جي ماپ',
   imageEditorStraighten: 'سڌو ڪرڻ جو زاويہ (°)',
+  imageEditorFree: 'مقرر تناسب کان سواءِ',
+  imageEditorCropKeyboard: 'ڪٽائيءَ وارو حصو هلائڻ لاءِ تير واريون ڪنجيون استعمال ڪريو. ماپ بدلائڻ لاءِ Shift سان تير واريون ڪنجيون دٻايو.',
   imageEditorCropX: 'ڪٽائيءَ جي افقي جاءِ',
   imageEditorCropY: 'ڪٽائيءَ جي عمودي جاءِ',
   imageEditorFlipX: 'افقي طرح اٿلايو',

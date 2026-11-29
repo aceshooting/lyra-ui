@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Kärpe küljesuhe',
   imageEditorCropScale: 'Kärpe suurus',
   imageEditorStraighten: 'Sirgendusnurk (°)',
+  imageEditorFree: 'Vaba',
+  imageEditorCropKeyboard: 'Liigutage kärpeala nooleklahvidega. Suuruse muutmiseks hoidke nooleklahve vajutades all tõstuklahvi (Shift).',
   imageEditorCropX: 'Kärpe asend horisontaalselt',
   imageEditorCropY: 'Kärpe asend vertikaalselt',
   imageEditorFlipX: 'Peegelda horisontaalselt',

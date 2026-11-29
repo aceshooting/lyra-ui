@@ -262,26 +262,45 @@ mapEl.overlays = {
 mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, { color: '#0d6efd' });
 ```
 
-### Composing independent map modules
+### Route playback
 
 Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
 `LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
-uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 4,096 observations in
+uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 16,384 observations in
 strictly increasing time order. Assignment snapshots the points, stops playback and starts at
 the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
 and oversized or empty lists clear the route. A single observation displays a stationary head.
+The trail preserves every reached observation, including when a fast playback tick spans several
+points. An application with a longer track can replay separate segments.
 
 `playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
 one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
-timestamp to the ends and preserves a running clock. Set `playbackSpeed` (`playback-speed`,
+timestamp to the ends and preserves a running clock until the last sample. Read the boolean
+`playbackPlaying` to synchronize a play/pause control. Set `playbackSpeed` (`playback-speed`,
 default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
 and the shortest longitude interval. With reduced motion it steps between recorded observations.
-Set `playbackFollow` (`playback-follow`, default false) to center the camera with instant jumps.
-A genuine disconnect stops the clock. Reconnecting displays the first observation again.
+Set `playbackFollow` (`playback-follow`, default false) to center the camera on the head. The default
+`playbackFollowDuration` (`playback-follow-duration`) is 0 for immediate camera updates. Set it to
+a duration up to 1,000 milliseconds to ease toward each new head position. Reduced motion keeps
+camera updates immediate. Set `playbackFollowZoom` (`playback-follow-zoom`) to follow at a fixed
+zoom within the configured map zoom range. Leave it unset to preserve the current zoom.
+A genuine disconnect stops the clock. Reconnecting displays the first observation and stays paused.
+
+Set `.playbackPaint` with a `LyraMapPlaybackPaint` object to repaint the current route in place.
+
+`LyraMapPlaybackPaint { readonly trailColor?: string | undefined; readonly trailWidth?: number | undefined; readonly trailOpacity?: number | undefined; readonly headColor?: string | undefined; readonly headRadius?: number | undefined; readonly headStrokeColor?: string | undefined; readonly headStrokeWidth?: number | undefined }`
+
+`trailColor` and `headColor` default to `var(--lr-color-brand)`. `headStrokeColor` defaults to
+`var(--lr-color-surface)`. All three accept CSS colors and token references. Widths and radius
+use CSS pixels in `[0, 200]`, with defaults of 3 for `trailWidth`, 6 for `headRadius`, and 2 for
+`headStrokeWidth`. `trailOpacity` defaults to 1 and clamps to `[0, 1]`. Assign `undefined` to
+restore the default paint. Changing paint preserves the current time and playing state.
 
 The modular and MapLibre engines both restore the current route after a style swap. When using
 playback, reserve the native source
 `lyra-track-playback` and the layer IDs `lyra-track-playback-trail` and `lyra-track-playback-head`.
+
+### Composing independent map modules
 
 `setOverlayGroup(key, { sources, layers, images, styleOverrides }, { order })` registers one
 module's contribution without an application-side aggregator; `removeOverlayGroup(key)` removes
@@ -1283,10 +1302,14 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   `dash: [3, 2]` applies to every line. Pattern lengths are multiples of the stroke width, with
   1–32 finite entries between 0 and 256 and a positive total. `opacity` sets the base opacity (default 1).
   `opacities` supplies `[category, opacity]` pairs that override it for matching features.
+  Set `opacityField: 'day'` and `opacities: [['weekday', 0.5]]` to dim weekday routes while
+  keeping their colors and dashes keyed by `field: 'mode'`. An omitted or blank `opacityField`
+  uses `field`. Missing, non-string, and unmatched values use the base `opacity`.
   Finite opacities clamp to `[0, 1]`. All categorical options inspect the first 32 pairs and keep the
   first valid entry for each category. For an interactive
-  legend, use each category as the legend row’s `value`. A hidden line category multiplies its
-  configured opacity by `--lr-map-hidden-category-opacity`.
+  legend, use the categories from `field` as the legend rows’ values, or use `opacityField`
+  when `field` is omitted. A hidden line category multiplies the feature’s resolved opacity
+  by `--lr-map-hidden-category-opacity`.
 
   `point?: LyraMapPointOptions` styles individual points on ordinary and clustered auto entries.
   It is ignored for heatmaps. `field` names a **string** feature property; `colors` maps exact
@@ -1769,6 +1792,9 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
   to look up the latest reached observation in the original list, such as an associated photo.
   Use `time` to synchronize an external scrubber. Normal playback updates up to about 12 times per
   second. Seeks and endpoints are delivered immediately.
+- `lr-map-playback-ended` fires once when a running clock naturally reaches the final observation.
+  It follows final progress with the same frozen `{ time, index }` values. `playbackPlaying` is
+  false at delivery. Seeking, pausing, replacing, or disconnecting a track does not emit it.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),

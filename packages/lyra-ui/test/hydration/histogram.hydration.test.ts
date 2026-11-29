@@ -2,12 +2,15 @@ import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect, oneEvent, waitUntil } from '@open-wc/testing';
 import type { LyraHistogram } from '../../src/components/lr-histogram.js';
 
+function plotRoot(host: Element): ShadowRoot {
+  return host.shadowRoot!.querySelector('lr-lite-chart')!.shadowRoot!;
+}
+
 it('serves the builtin histogram legend and keeps original dataset indices on its first hydrated toggle', async () => {
   const template = html`<lr-histogram renderer="builtin" bins="2" .samples=${[
     { value: 0, category: 'North' }, { value: 5, category: 'South' }, { value: 10, category: 'North' },
   ]}></lr-histogram>`;
   const server = await ssrStaticDocument(template);
-  const plotRoot = (host: Element) => host.shadowRoot!.querySelector('lr-lite-chart')!.shadowRoot!;
   const buttons = (root: ShadowRoot) => root.querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]');
   const served = buttons(plotRoot(server.querySelector('lr-histogram')!));
   expect(Array.from(served, button => button.textContent!.trim())).to.deep.equal(['North', 'South']);
@@ -22,4 +25,26 @@ it('serves the builtin histogram legend and keeps original dataset indices on it
   expect(histogram.hiddenDatasets).to.deep.equal([0]);
   expect(root.querySelectorAll('[part="bar"][data-dataset-index="0"]').length).to.equal(0);
   expect(root.querySelectorAll('[part="bar"][data-dataset-index="1"]').length).to.equal(2);
+});
+
+it('keeps fixed intervals and named series colors from the server table to the first hydrated bar activation', async () => {
+  const template = html`<lr-histogram renderer="builtin" bins="1" with-data-table
+    .binEdges=${[0, 20, 60, 100]} .categoryColors=${[['North', 'teal'], ['South', 'coral']]}
+    .samples=${[{ value: 1, category: 'North' }, { value: 60, category: 'South' }, { value: 100, category: 'South' }]}>
+  </lr-histogram>`;
+  const server = await ssrStaticDocument(template);
+  const served = plotRoot(server.querySelector('lr-histogram')!);
+  const counts = Array.from(served.querySelectorAll('tbody tr'), row =>
+    Array.from(row.querySelectorAll('td'), cell => cell.textContent!.trim()));
+  expect(counts).to.deep.equal([['1', '0'], ['0', '0'], ['0', '2']]);
+  const swatches = served.querySelectorAll('[part="legend-swatch"]');
+  expect(Array.from(swatches, swatch => server.defaultView!.getComputedStyle(swatch).backgroundColor))
+    .to.deep.equal(['rgb(0, 128, 128)', 'rgb(255, 127, 80)']);
+
+  const histogram = await ssrFixture<LyraHistogram>(template);
+  const last = plotRoot(histogram).querySelector('[part="bar"][data-dataset-index="1"][data-index="2"]')!;
+  expect(getComputedStyle(last).fill).to.equal('rgb(255, 127, 80)');
+  const activated = oneEvent(histogram, 'lr-datum-activate');
+  last.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect((await activated).detail).to.deep.include({ binRange: [60, 100], upperInclusive: true, value: 2 });
 });

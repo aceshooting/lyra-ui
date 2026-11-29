@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Rabon faɗi da tsayin yankewa',
   imageEditorCropScale: 'Girman yankewa',
   imageEditorStraighten: 'Kusurwar daidaita hoto (°)',
+  imageEditorFree: 'Ba tare da ƙayyadadden rabo ba',
+  imageEditorCropKeyboard: 'Maɓallan kibiya suna matsar da firam ɗin yankewa. Riƙe Shift ka danna maɓallan kibiya don canza girmansa.',
   imageEditorCropX: 'Matsayin yankewa a kwance',
   imageEditorCropY: 'Matsayin yankewa a tsaye',
   imageEditorFlipX: 'Juya a kwance',

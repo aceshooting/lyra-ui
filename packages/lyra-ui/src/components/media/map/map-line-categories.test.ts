@@ -26,7 +26,7 @@ for (const engine of ['modular', 'maplibre'] as const) {
     const layer: LyraMapGeoJsonDataLayer = {
       sourceId: 'routes',
       geojson: { type: 'FeatureCollection', features: ['air', 'rail'].map((mode, index) => ({
-        type: 'Feature', properties: { mode },
+        type: 'Feature', properties: { mode, day: mode === 'air' ? 'weekday' : 'weekend' },
         geometry: { type: 'LineString', coordinates: [[-0.1, index * 0.01], [0.1, index * 0.01]] },
       })) },
       line: { field: 'mode', width: 5, colors: [['air', 'red'], ['rail', 'blue']], dash: [['air', [3, 3]]] },
@@ -60,8 +60,9 @@ for (const engine of ['modular', 'maplibre'] as const) {
       }
       return count / source.width;
     }));
-    const opacityAt = (latitude: number) => capture((context, source) =>
-      context.getImageData(source.width / 2, rowAt(latitude, source), 1, 1).data[3]!);
+    const pixelAt = (latitude: number) => capture((context, source) =>
+      context.getImageData(source.width / 2, rowAt(latitude, source), 1, 1).data);
+    const opacityAt = async (latitude: number) => (await pixelAt(latitude))[3]!;
     const railWidth = () => capture((context, source) => {
       const ratio = source.height / source.clientHeight;
       const radius = Math.ceil(8 * ratio);
@@ -102,7 +103,7 @@ for (const engine of ['modular', 'maplibre'] as const) {
       field: 'mode', width: 3, widthStops: [[13, 12], [11, 4]], opacity: 0.8, opacities: [['air', 0.5]],
     } }];
     await el.updateComplete; await el.whenIdle();
-    const lineId = map.getStyle().layers.find(row => row.type === 'line')!.id;
+    let lineId = map.getStyle().layers.find(row => row.type === 'line')!.id;
     expect(map.getPaintProperty(lineId, 'line-width')).to.deep.equal([
       'interpolate', ['linear'], ['zoom'], 11, 4, 13, 12,
     ]);
@@ -130,6 +131,47 @@ for (const engine of ['modular', 'maplibre'] as const) {
     await el.updateComplete; await el.whenIdle();
     expect(map.getPaintProperty(lineId, 'line-opacity')).to.equal(1);
     expect(map.getPaintProperty(lineId, 'line-width')).to.equal(2);
+
+    const separate: LyraMapGeoJsonDataLayer['line'] = {
+      field: 'mode', colors: [['air', 'red'], ['rail', 'blue']], width: 5,
+      opacity: 0.8, opacityField: 'day', opacities: [['weekday', 0.5]],
+    };
+    el.dataLayers = [{ ...layer, line: separate }];
+    await el.updateComplete; await el.whenIdle();
+    expect(await opacityAt(0)).to.be.closeTo(128, 8);
+    expect(await opacityAt(0.01)).to.be.closeTo(204, 8);
+    expect((await pixelAt(0))[0]).to.be.greaterThan(200);
+    expect((await pixelAt(0.01))[2]).to.be.greaterThan(200);
+    el.hiddenCategories = ['air'];
+    await el.updateComplete; await el.whenIdle();
+    expect(await opacityAt(0)).to.be.closeTo(19, 5);
+    expect(await opacityAt(0.01)).to.be.closeTo(204, 8);
+    const source = map.getSource(map.getLayer(lineId)!.source);
+    el.dataLayers = [{ ...layer, line: separate, geojson: { type: 'FeatureCollection', features: [{
+      type: 'Feature', properties: { mode: 'air', day: 'weekend' },
+      geometry: { type: 'LineString', coordinates: [[-0.1, 0], [0.1, 0]] },
+    }] } }];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getSource(map.getLayer(lineId)!.source) === source).to.equal(true);
+    expect(await opacityAt(0)).to.be.closeTo(31, 5);
+    el.mapStyle = { version: 8, sources: {}, layers: [
+      { id: 'transparent', type: 'background', paint: { 'background-opacity': 0 } },
+    ] };
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getLayer('transparent')?.id).to.equal('transparent');
+    lineId = map.getStyle().layers.find(row => row.type === 'line')!.id;
+    expect(await opacityAt(0)).to.be.closeTo(31, 5);
+    el.dataLayers = [{ ...layer, line: { ...separate, opacityField: 'mode', opacities: [['rail', 0.4]] } }];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.deep.equal([
+      'match', ['get', 'mode'], 'rail', 0.4, 'air', 0.12, 0.8,
+    ]);
+    el.hiddenCategories = [];
+    el.dataLayers = [{ ...layer, line: { opacityField: 'day', opacities: [['weekday', 0.5]] } }];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.deep.equal([
+      'match', ['get', 'day'], 'weekday', 0.5, 1,
+    ]);
     expect(errors).to.deep.equal([]);
   });
 }

@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'ਕ੍ਰੌਪ ਦਾ ਆਕਾਰ ਅਨੁਪਾਤ',
   imageEditorCropScale: 'ਕ੍ਰੌਪ ਦਾ ਆਕਾਰ',
   imageEditorStraighten: 'ਸਿੱਧਾ ਕਰਨ ਦਾ ਕੋਣ (°)',
+  imageEditorFree: 'ਤੈਅ ਅਨੁਪਾਤ ਤੋਂ ਬਿਨਾਂ',
+  imageEditorCropKeyboard: 'ਕ੍ਰੌਪ ਨੂੰ ਹਿਲਾਉਣ ਲਈ ਤੀਰ ਕੁੰਜੀਆਂ ਵਰਤੋ। ਇਸ ਦਾ ਆਕਾਰ ਬਦਲਣ ਲਈ Shift ਨਾਲ ਤੀਰ ਕੁੰਜੀਆਂ ਦਬਾਓ।',
   imageEditorCropX: 'ਕ੍ਰੌਪ ਦੀ ਲੇਟਵੀਂ ਸਥਿਤੀ',
   imageEditorCropY: 'ਕ੍ਰੌਪ ਦੀ ਖੜ੍ਹਵੀਂ ਸਥਿਤੀ',
   imageEditorFlipX: 'ਲੇਟਵੇਂ ਰੁਖ ਪਲਟੋ',

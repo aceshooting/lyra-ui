@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'क्रॉप का अनुपात',
   imageEditorCropScale: 'क्रॉप का आकार',
   imageEditorStraighten: 'सीधा करने का कोण (°)',
+  imageEditorFree: 'बिना तय अनुपात',
+  imageEditorCropKeyboard: 'क्रॉप खिसकाने के लिए तीर कुंजियाँ दबाएँ। उसका आकार बदलने के लिए Shift के साथ तीर कुंजियाँ दबाएँ।',
   imageEditorCropX: 'क्रॉप की क्षैतिज स्थिति',
   imageEditorCropY: 'क्रॉप की ऊर्ध्वाधर स्थिति',
   imageEditorFlipX: 'क्षैतिज रूप से पलटें',

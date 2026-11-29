@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: '자르기 가로세로 비율',
   imageEditorCropScale: '자르기 크기',
   imageEditorStraighten: '기울기 보정 (°)',
+  imageEditorFree: '비율 제한 없음',
+  imageEditorCropKeyboard: '방향키로 자르기 영역을 이동합니다. Shift 키를 누른 채 방향키를 누르면 영역의 크기를 조절할 수 있습니다.',
   imageEditorCropX: '가로 자르기 위치',
   imageEditorCropY: '세로 자르기 위치',
   imageEditorFlipX: '좌우 뒤집기',

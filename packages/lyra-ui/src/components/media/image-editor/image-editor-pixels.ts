@@ -13,6 +13,7 @@ export interface EditorSettings {
     vignette: number;
   };
   aspect: number;
+  freeCrop: boolean;
   cropScale: number;
   cropX: number;
   cropY: number;
@@ -36,6 +37,7 @@ export function defaultEditorSettings(): EditorSettings {
       vignette: 0,
     },
     aspect: 0,
+    freeCrop: false,
     cropScale: 100,
     cropX: 50,
     cropY: 50,
@@ -108,6 +110,18 @@ export function renderEditorImage(
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Image canvas is unavailable');
 
+  drawEditorImage(context, image, settings, geometry);
+  applyAdjustments(context, geometry.width, geometry.height, settings.adjustments);
+}
+
+function drawEditorImage(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  settings: EditorSettings,
+  geometry: ReturnType<typeof editorImageGeometry>,
+): void {
+  const sourceWidth = image.naturalWidth;
+  const sourceHeight = image.naturalHeight;
   const scaleX = geometry.width / geometry.cropWidth;
   const scaleY = geometry.height / geometry.cropHeight;
   context.setTransform(scaleX, 0, 0, scaleY, -geometry.cropLeft * scaleX, -geometry.cropTop * scaleY);
@@ -126,7 +140,61 @@ export function renderEditorImage(
   context.drawImage(image, -sourceWidth / 2, -sourceHeight / 2);
   context.resetTransform();
 
-  applyAdjustments(context, geometry.width, geometry.height, settings.adjustments);
+}
+
+/** Preview resolution is capped independently of full-resolution export. */
+export function normalizeEditorPreviewEdge(value: number): number {
+  return finiteInteger(value, 1024, 1, 4096);
+}
+
+const comparisonFrames = new WeakMap<HTMLCanvasElement, {
+  image: HTMLImageElement;
+  settings: EditorSettings;
+  edge: number;
+}>();
+
+/** Compose the neutral and adjusted portions of the same crop on one preview surface. */
+export function renderEditorComparison(
+  canvas: HTMLCanvasElement,
+  scratch: HTMLCanvasElement,
+  image: HTMLImageElement,
+  settings: EditorSettings,
+  maxEdge: number,
+  position: number,
+  rtl: boolean,
+): void {
+  const frame = comparisonFrames.get(scratch);
+  if (frame?.image !== image || frame.settings !== settings || frame.edge !== maxEdge) {
+    renderEditorImage(scratch, image, settings, maxEdge);
+    comparisonFrames.set(scratch, { image, settings, edge: maxEdge });
+  }
+  const { width, height } = scratch;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Image canvas is unavailable');
+
+  const ratio = finiteRange(position, 50, 0, 100) / 100;
+  const split = Math.round(width * (rtl ? 1 - ratio : ratio));
+  context.clearRect(0, 0, width, height);
+  context.drawImage(scratch, 0, 0);
+  if (ratio > 0) {
+    context.save();
+    context.beginPath();
+    context.rect(rtl ? split : 0, 0, rtl ? width - split : split, height);
+    context.clip();
+    context.clearRect(0, 0, width, height);
+    const geometry = editorImageGeometry(image.naturalWidth, image.naturalHeight, settings, maxEdge);
+    drawEditorImage(context, image, settings, geometry);
+    context.restore();
+  }
+  if (split > 0 && split < width) {
+    // Adjacent dark and light pixels keep the divider visible over bright and dark photo regions.
+    context.fillStyle = '#000';
+    context.fillRect(split - 1, 0, 1, height);
+    context.fillStyle = '#fff';
+    context.fillRect(split, 0, 1, height);
+  }
 }
 
 function applyAdjustments(

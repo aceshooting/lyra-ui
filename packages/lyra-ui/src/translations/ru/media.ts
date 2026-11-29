@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Соотношение сторон кадра',
   imageEditorCropScale: 'Размер кадра',
   imageEditorStraighten: 'Угол выравнивания (°)',
+  imageEditorFree: 'Свободные пропорции',
+  imageEditorCropKeyboard: 'Перемещайте рамку кадрирования клавишами со стрелками. Чтобы изменить её размер, удерживайте Shift и нажимайте клавиши со стрелками.',
   imageEditorCropX: 'Положение кадра по горизонтали',
   imageEditorCropY: 'Положение кадра по вертикали',
   imageEditorFlipX: 'Отразить по горизонтали',

@@ -89,3 +89,14 @@ describe('histogram bucket properties', () => {
       }), propertyRuns());
   });
 });
+
+it('counts each raw observation by the supplied half-open interval, including the final upper edge', () => {
+  fc.assert(fc.property(fc.uniqueArray(sample, { minLength: 2, maxLength: 32 }), fc.array(sample), (unordered, samples) => {
+    const binEdges = [...unordered].sort((a, b) => a - b);
+    const values = [...binEdges, ...samples, NaN, Infinity, -Infinity];
+    const buckets = binnedBuckets({ ...host(values, 1), binEdges });
+    const expected = binEdges.slice(1).map((upper, index) => values.filter(value =>
+      value >= binEdges[index]! && (value < upper || (index === binEdges.length - 2 && value === upper))).length);
+    expect(buckets.map(bucket => bucket.count)).to.deep.equal(expected);
+  }), propertyRuns());
+});

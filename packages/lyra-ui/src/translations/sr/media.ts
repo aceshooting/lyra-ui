@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Однос страница исечка',
   imageEditorCropScale: 'Величина исечка',
   imageEditorStraighten: 'Угао исправљања (°)',
+  imageEditorFree: 'Слободан однос страница',
+  imageEditorCropKeyboard: 'Померајте оквир исечка тастерима са стрелицама. Држите Shift и притискајте стрелице да бисте променили величину оквира.',
   imageEditorCropX: 'Водоравни положај исечка',
   imageEditorCropY: 'Усправни положај исечка',
   imageEditorFlipX: 'Пресликај водоравно',

@@ -29,6 +29,13 @@ export const styles = css`
     object-fit: contain;
     background: var(--lr-color-surface-raised);
   }
+  .comparison-stage {
+    display: grid;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  .comparison-stage > canvas { cursor: ew-resize; }
+  .comparison-stage > canvas:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
   label { gap: var(--lr-space-2xs); }
   .adjustment {
     display: grid;
@@ -67,6 +74,14 @@ export const styles = css`
   button:hover, select:hover, input:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
   button:focus-visible, select:focus-visible, input:focus-visible { ${focusRing} }
   .ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :host([density='compact']) [part='controls'],
+  :host([density='compact']) .ranges { gap: var(--lr-space-xs); }
+  :host([density='compact']) .adjustment { align-items: center; }
+  :host([density='compact']) .adjustment > label {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--lr-space-xs);
+  }
   @container ${mediumContainerQuery} {
     .ranges { grid-template-columns: minmax(0, 1fr); }
   }

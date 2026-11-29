@@ -438,12 +438,11 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // Each segment's own intrinsic geometry (a label, image, font, or slot change) can alter scroll
-    // reachability without [part="base"]'s own border box changing at all -- the primary observer
-    // above only watches that one container, so every current segment rides along on its single
-    // ResizeObserver instance instead of a second one of its own.
+    // A segment's label, image or padding can change scroll reachability without resizing the track.
+    // Observe the segments' border boxes with the same observer as the track.
     this.scrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="segment"]')
+      this.renderRoot.querySelectorAll('[part="segment"]'),
+      'border-box',
     );
     if (this.rehomeSegmentFocus) {
       this.rehomeSegmentFocus = false;

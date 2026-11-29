@@ -258,6 +258,7 @@ const strings: LyraLocaleStrings = {
   audioVisualizerSpeaking: 'A falar',
   fileTreeLabel: 'Ficheiros',
   gitStatusDeleted: 'Eliminado',
+  imageEditorCropKeyboard: 'Utilize as teclas de seta para mover o recorte. Mantenha a tecla Shift premida e utilize as setas para o redimensionar.',
   imageViewerRotate: 'Rodar',
   imageViewerAnnotationHint: 'Modo de anotação ativado. Prima Enter para posicionar uma região, use as setas para a mover, Shift mais as setas para a redimensionar, Enter para guardar ou Escape para cancelar.',
   transcriptFeedInterim: 'A transcrever…',

@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Iškirptos srities kraštinių santykis',
   imageEditorCropScale: 'Iškirptos srities dydis',
   imageEditorStraighten: 'Ištiesinimo kampas (°)',
+  imageEditorFree: 'Laisvas',
+  imageEditorCropKeyboard: 'Rodyklių klavišais perkelkite kirpimo sritį. Norėdami keisti srities dydį, spauskite rodyklių klavišus laikydami nuspaustą klavišą „Shift“.',
   imageEditorCropX: 'Horizontali iškirptos srities padėtis',
   imageEditorCropY: 'Vertikali iškirptos srities padėtis',
   imageEditorFlipX: 'Apversti horizontaliai',

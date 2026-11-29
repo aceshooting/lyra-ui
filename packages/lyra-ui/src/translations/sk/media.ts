@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Pomer strán výrezu',
   imageEditorCropScale: 'Veľkosť výrezu',
   imageEditorStraighten: 'Uhol vyrovnania (°)',
+  imageEditorFree: 'Voľný',
+  imageEditorCropKeyboard: 'Výrez presuniete klávesmi so šípkami. Ak chcete zmeniť jeho veľkosť, pri stláčaní šípok podržte kláves Shift.',
   imageEditorCropX: 'Vodorovná poloha výrezu',
   imageEditorCropY: 'Zvislá poloha výrezu',
   imageEditorFlipX: 'Prevrátiť vodorovne',

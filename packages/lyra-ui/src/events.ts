@@ -630,18 +630,18 @@ export type LyraCellMoveEvent = LyraDashboardGridEventMap['lr-cell-move'];
 export type LyraCellResizeEvent = LyraDashboardGridEventMap['lr-cell-resize'];
 
 /**
- * `lr-change` — dispatched by 49 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
+ * `lr-change` — dispatched by 50 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
  * `<lr-checkbox>`, `<lr-chip-group>`, `<lr-code-editor>`, `<lr-color-picker>`, `<lr-combobox>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`, `<lr-date-picker>`,
  * `<lr-emoji-picker>`, `<lr-file-input>`, `<lr-graph-query-builder>`, `<lr-image-comparer>`,
- * `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`,
+ * `<lr-image-editor>`, `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`,
  * `<lr-model-settings-panel>`, `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`,
  * `<lr-phone-input>`, `<lr-prompt-input>`, `<lr-prompt-studio>`, `<lr-radio-button>`,
  * `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`, `<lr-rubric-form>`, `<lr-segmented>`,
  * `<lr-select>`, `<lr-signature-pad>`, `<lr-slider>`, `<lr-style-panel>`, `<lr-swatch-picker>`,
  * `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`, `<lr-time-zone-picker>`,
  * `<lr-toggle-group>`, `<lr-toggle>`, `<lr-token-input>`, `<lr-tool-param-form>`,
- * `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 43, e.g.
+ * `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 44, e.g.
  * `LyraCatalogPickerEventMap['lr-change']`.
  */
 export type LyraChangeEvent =
@@ -659,6 +659,7 @@ export type LyraChangeEvent =
   | LyraFileInputEventMap['lr-change']
   | LyraGraphQueryBuilderEventMap['lr-change']
   | LyraImageComparerEventMap['lr-change']
+  | LyraImageEditorEventMap['lr-change']
   | LyraInputEventMap['lr-change']
   | LyraKnownDateEventMap['lr-change']
   | LyraLocalePickerEventMap['lr-change']
@@ -2071,6 +2072,12 @@ export type LyraMapPickCancelEvent = LyraMapEventMap['lr-map-pick-cancel'];
  * `LyraMapEventMap['lr-map-pick-cancel-request']`.
  */
 export type LyraMapPickCancelRequestEvent = LyraMapEventMap['lr-map-pick-cancel-request'];
+
+/**
+ * `lr-map-playback-ended` — dispatched by `<lr-map>`; detail
+ * `LyraMapEventMap['lr-map-playback-ended']`.
+ */
+export type LyraMapPlaybackEndedEvent = LyraMapEventMap['lr-map-playback-ended'];
 
 /**
  * `lr-map-playback-progress` — dispatched by `<lr-map>`; detail
@@ -4243,6 +4250,7 @@ export interface LyraGlobalEventMap {
   'lr-map-pick': LyraMapPickEvent;
   'lr-map-pick-cancel': LyraMapPickCancelEvent;
   'lr-map-pick-cancel-request': LyraMapPickCancelRequestEvent;
+  'lr-map-playback-ended': LyraMapPlaybackEndedEvent;
   'lr-map-playback-progress': LyraMapPlaybackProgressEvent;
   'lr-map-pointer-leave': LyraMapPointerLeaveEvent;
   'lr-map-pointer-move': LyraMapPointerMoveEvent;

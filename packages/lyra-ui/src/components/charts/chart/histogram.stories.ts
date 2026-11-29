@@ -58,3 +58,13 @@ export const StackedCategories: Story = {
     .samples=${[{ value: 0, category: 'Morning' }, { value: 6, category: 'Morning' },
       { value: 4, category: 'Afternoon' }, { value: 6, category: 'Afternoon' }]}></lr-histogram>`,
 };
+
+export const FixedCategoryThresholds: Story = {
+  render: () => html`<lr-histogram renderer="builtin" rounded-bars with-data-table
+    label="Light readings by time of day" x-label="Illuminance (lux)" y-label="Readings"
+    .binEdges=${[0, 20, 60, 100]}
+    .categoryColors=${[['Morning', 'steelblue'], ['Afternoon', 'darkorange']]}
+    .samples=${[{ value: 8, category: 'Morning' }, { value: 20, category: 'Morning' },
+      { value: 35, category: 'Afternoon' }, { value: 60, category: 'Afternoon' }]}>
+  </lr-histogram>`,
+};

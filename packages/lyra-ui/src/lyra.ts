@@ -852,6 +852,7 @@ export type {
   LyraMapStyleValue,
   LyraMapTileSource,
   LyraMapTrackPoint,
+  LyraMapPlaybackPaint,
   LyraMapVectorDataLayer,
   LyraMapVectorPaintProperty,
   LyraMapVectorLayoutProperty,
@@ -1354,7 +1355,15 @@ export type {
   LyraImageComparerEventMap,
   LyraImageComparerOrientation,
 } from './components/media/image-comparer/image-comparer.class.js';
-export type { LyraImageEditorEventMap, LyraImageEditorPreset } from './components/media/image-editor/image-editor.class.js';
+export type {
+  LyraImageEditorAdjustments,
+  LyraImageEditorComparison,
+  LyraImageEditorCropRatio,
+  LyraImageEditorDensity,
+  LyraImageEditorEditState,
+  LyraImageEditorEventMap,
+  LyraImageEditorPreset,
+} from './components/media/image-editor/image-editor.class.js';
 export type { LyraPanZoomEventMap, LyraPanZoomPoint } from './components/media/pan-zoom/pan-zoom.class.js';
 export type {
   LyraZoomableFrameEventMap,

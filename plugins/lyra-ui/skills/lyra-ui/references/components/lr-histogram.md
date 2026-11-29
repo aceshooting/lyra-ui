@@ -17,7 +17,7 @@
 
 ## `lr-histogram`
 
-Bins `values` into `bins` equal-width buckets and renders as a bar chart (extends `LyraChart`,
+Bins numeric values or categorized samples and renders the counts as a bar chart (extends `LyraChart`,
 `type` fixed to `'bar'`).
 
 **Properties:**
@@ -27,12 +27,23 @@ Bins `values` into `bins` equal-width buckets and renders as a bar chart (extend
   The SVG renderer supplies axes, axis labels, a legend, an accessible table, and pointer and
   keyboard activation through `lr-lite-chart`. Chart.js plugins and canvas configuration apply
   to the canvas backend.
+- `roundedBars: boolean = false` (attribute `rounded-bars`) rounds the top corners of builtin SVG bars.
+  Chart.js uses its configured bar radius, including the chart’s `--border-radius` override.
 - `samples: readonly LyraHistogramSample[] | null = null` takes categorized observations.
   `LyraHistogramSample { readonly value: number; readonly category: string }`.
   A supplied array takes priority over `values`; `distribution` takes priority over both.
   Finite values with a string category contribute to one colored stack per category, in order of
   first appearance. The newest 10,000 samples are retained. Inputs exceeding 64 categories or
   40,000 category-by-bin cells show an unavailable state. Reassign a new array to update.
+- `binEdges: readonly number[] | null = null` fixes the intervals for raw values and categorized
+  samples across filter changes. Supply 2–1,001 strictly increasing finite boundaries. For
+  example, `[0, 20, 60, 100]` gives [0, 20), [20, 60), and [60, 100]. Values outside the
+  domain are excluded and empty intervals keep their positions. Invalid boundaries show the
+  unavailable state. Clear the property to restore automatic equal-width bins.
+- `categoryColors: readonly (readonly [category: string, color: string])[] = []` maps exact
+  sample category names to CSS colors. For example, `[['Morning', 'steelblue'], ['Afternoon', 'darkorange']]`
+  keeps those colors when filtering or reordering samples. With a valid partial map, other
+  categories receive stable palette colors. An empty map keeps the default series palette order.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
   The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
@@ -40,8 +51,8 @@ Bins `values` into `bins` equal-width buckets and renders as a bar chart (extend
 - `lr-datum-activate` includes `binRange: readonly [number, number]` and
   `upperInclusive: boolean` alongside `kind`, `datasetIndex`, `index`, `label`, and `value`.
   For a sample `x` and endpoints `[lo, hi]`, filter with
-  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. Constant input produces one inclusive
-  bin with equal endpoints.
+  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. With automatic boundaries, constant input produces one
+  inclusive bin with equal endpoints.
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)

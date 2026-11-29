@@ -39,3 +39,20 @@ export const SeparatePreview: StoryObj = {
       })}
       @lr-export=${downloadEdit}></lr-image-editor>`,
 };
+
+/** A compact side panel with application crop ratios and a draggable before/after divider. */
+export const PhotoPanel: StoryObj = {
+  render: () => {
+    let editor: LyraImageEditor | undefined;
+    return html`<label><input type="checkbox" @change=${(event: Event) => {
+      if (editor) editor.cropBox = (event.currentTarget as HTMLInputElement).checked;
+    }}> Show crop handles</label>
+    <button type="button" @click=${() => editor?.reset()}>Reset edits</button>
+    <lr-image-editor ${ref(node => { editor = node as LyraImageEditor | undefined; })}
+      src=${source} alt="Mountain river" density="compact" comparison="split"
+      preview-max-edge="1800" without-builtin-presets
+      .cropRatios=${['original', 'free', [4, 5], [3, 2], [1, 1]]}
+      .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
+      @lr-export=${downloadEdit}></lr-image-editor>`;
+  },
+};

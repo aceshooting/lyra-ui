@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Apgriešanas malu attiecība',
   imageEditorCropScale: 'Apgrieztā apgabala lielums',
   imageEditorStraighten: 'Iztaisnošanas leņķis (°)',
+  imageEditorFree: 'Brīva',
+  imageEditorCropKeyboard: 'Ar bulttaustiņiem pārvietojiet apgriešanas apgabalu. Lai mainītu tā lielumu, nospiediet bulttaustiņus, turot nospiestu taustiņu Shift.',
   imageEditorCropX: 'Apgrieztā apgabala horizontālā pozīcija',
   imageEditorCropY: 'Apgrieztā apgabala vertikālā pozīcija',
   imageEditorFlipX: 'Apvērst horizontāli',

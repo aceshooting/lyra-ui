@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Tỷ lệ khung cắt',
   imageEditorCropScale: 'Kích thước vùng cắt',
   imageEditorStraighten: 'Góc căn thẳng (°)',
+  imageEditorFree: 'Tỷ lệ tự do',
+  imageEditorCropKeyboard: 'Dùng các phím mũi tên để di chuyển vùng cắt. Giữ Shift rồi nhấn các phím mũi tên để đổi kích thước vùng cắt.',
   imageEditorCropX: 'Vị trí vùng cắt theo chiều ngang',
   imageEditorCropY: 'Vị trí vùng cắt theo chiều dọc',
   imageEditorFlipX: 'Lật ngang',

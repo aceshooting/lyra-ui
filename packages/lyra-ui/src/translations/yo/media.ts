@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Ìpín ìbú sí gíga ibi gígé',
   imageEditorCropScale: 'Ìwọ̀n ibi gígé',
   imageEditorStraighten: 'Igun títọ́ àwòrán (°)',
+  imageEditorFree: 'Láìsí ìpín àìyípadà',
+  imageEditorCropKeyboard: 'Lo àwọn bọ́tìnì ọfà láti gbé ààlà ibi gígé. Di Shift mú, kí o sì lo àwọn bọ́tìnì ọfà láti yí ìwọ̀n ààlà náà padà.',
   imageEditorCropX: 'Ipò gígé láti òsì sí ọ̀tún',
   imageEditorCropY: 'Ipò gígé láti òkè sí ìsàlẹ̀',
   imageEditorFlipX: 'Yí padà láti òsì sí ọ̀tún',

@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: '切り抜きの縦横比',
   imageEditorCropScale: '切り抜きサイズ',
   imageEditorStraighten: '傾き補正 (°)',
+  imageEditorFree: '比率を固定しない',
+  imageEditorCropKeyboard: '矢印キーで切り抜き範囲を移動します。Shift キーを押しながら矢印キーを押すと、範囲のサイズを変更できます。',
   imageEditorCropX: '切り抜きの水平位置',
   imageEditorCropY: '切り抜きの垂直位置',
   imageEditorFlipX: '左右に反転',

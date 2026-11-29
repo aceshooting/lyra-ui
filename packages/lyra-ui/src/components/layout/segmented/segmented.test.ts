@@ -896,6 +896,31 @@ describe("item icon", () => {
     expect(getComputedStyle(base).maskImage).to.contain("linear-gradient");
   });
 
+  it('updates the edge fade when only the segment padding changes', async () => {
+    const el = await fixture<LyraSegmented>(html`
+      <lr-segmented .items=${items()} value="week"
+        style="--lr-segmented-segment-padding: 4px 8px"></lr-segmented>
+    `);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    base.style.scrollbarWidth = 'none';
+    for (const segment of segmentButtons(el)) segment.style.flex = 'none';
+    base.style.inlineSize = `${base.getBoundingClientRect().width}px`;
+    await nextFrames();
+    const width = base.clientWidth;
+    expect(base.scrollWidth - width).to.be.at.most(1);
+    expect(getComputedStyle(base).maskImage).to.equal('none');
+
+    el.style.setProperty('--lr-segmented-segment-padding', '4px 26px');
+    expect(base.clientWidth).to.equal(width);
+    expect(base.scrollWidth).to.be.greaterThan(width);
+    await waitUntil(() => getComputedStyle(base).maskImage.includes('linear-gradient'));
+
+    el.style.setProperty('--lr-segmented-segment-padding', '4px 8px');
+    expect(base.clientWidth).to.equal(width);
+    expect(base.scrollWidth - width).to.be.at.most(1);
+    await waitUntil(() => getComputedStyle(base).maskImage === 'none');
+  });
+
   it("fades only the reachable logical edge, RTL-aware, instead of dimming an edge already fully in view", async () => {
     for (const direction of ["ltr", "rtl"] as const) {
       const el = (await fixture(

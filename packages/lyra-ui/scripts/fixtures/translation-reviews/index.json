@@ -3,8 +3,8 @@
   "schemaVersion": 2,
   "source": {
     "path": "src/internal/localization.ts#DEFAULT_STRINGS",
-    "keyCount": 1821,
-    "sha256": "sha256:29d2f921f68473279bb39d1c5f779c68baa5c04c703a2af933ece076e22fc139"
+    "keyCount": 1823,
+    "sha256": "sha256:f832be85f603e8940d8b2aa8badbe65dc9517a4151463fde208a424cbfff1823"
   },
   "upstreamLocaleBreadth": {
     "webAwesome": {

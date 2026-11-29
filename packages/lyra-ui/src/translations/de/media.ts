@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Seitenverhältnis des Ausschnitts',
   imageEditorCropScale: 'Größe des Ausschnitts',
   imageEditorStraighten: 'Ausrichtungswinkel (°)',
+  imageEditorFree: 'Frei',
+  imageEditorCropKeyboard: 'Verschieben Sie den Ausschnitt mit den Pfeiltasten. Halten Sie die Umschalttaste gedrückt und verwenden Sie die Pfeiltasten, um die Größe zu ändern.',
   imageEditorCropX: 'Horizontale Position des Ausschnitts',
   imageEditorCropY: 'Vertikale Position des Ausschnitts',
   imageEditorFlipX: 'Horizontal spiegeln',

@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Proportions du recadrage',
   imageEditorCropScale: 'Taille du recadrage',
   imageEditorStraighten: 'Angle de redressement (°)',
+  imageEditorFree: 'Libre',
+  imageEditorCropKeyboard: 'Déplacez le cadre de recadrage avec les touches fléchées. Maintenez la touche Maj enfoncée et utilisez les flèches pour le redimensionner.',
   imageEditorCropX: 'Position horizontale du recadrage',
   imageEditorCropY: 'Position verticale du recadrage',
   imageEditorFlipX: 'Retourner horizontalement',

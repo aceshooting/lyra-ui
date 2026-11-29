@@ -2322,6 +2322,17 @@ export class LyraMapPickCancelRequestEvent extends LyraEvent<LyraEventDetailOf<L
 }
 
 /**
+ * Class of every `lr-map-playback-ended` event; `event instanceof LyraMapPlaybackEndedEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraMapPlaybackEndedEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-map-playback-ended']>> {
+  static override readonly eventName = 'lr-map-playback-ended';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-map-playback-ended']>, options?: LyraEventOptions) {
+    super('lr-map-playback-ended', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-map-playback-progress` event; `event instanceof LyraMapPlaybackProgressEvent`
  * is true for the events components dispatch and narrows `detail`.
  */

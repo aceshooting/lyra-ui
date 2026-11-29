@@ -6,41 +6,44 @@ import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
-it('renders colored bins without loading Chart.js and activates exact intervals by pointer and keyboard', async () => {
-  const host = await fixture<HTMLDivElement>(html`<div></div>`);
-  const el = document.createElement('lr-histogram');
-  let loads = 0;
-  Object.assign(el, { loadLibrary: () => { loads++; return Promise.resolve(null); } });
-  el.renderer = 'builtin';
-  el.bins = 2;
-  el.values = [0, 5, 10];
-  el.zones = [{ from: 0, color: 'red' }, { from: 5, color: 'blue' }];
-  host.append(el);
-  await el.updateComplete;
-  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
-  await lite.updateComplete;
-  await waitUntil(() => lite.shadowRoot!.querySelectorAll('[part~="bar"]').length === 2);
-  const bars = lite.shadowRoot!.querySelectorAll<SVGRectElement>('[part="bar"]');
-  expect(bars.length).to.equal(2);
-  expect(getComputedStyle(bars[1]!).fill).to.equal('rgb(0, 0, 255)');
-  expect(loads).to.equal(0);
-  const activation = oneEvent(el, 'lr-datum-activate');
-  const bounds = bars[0]!.getBoundingClientRect();
-  try {
-    await sendMouse({ type: 'click', position: [Math.floor(bounds.x + bounds.width / 2), Math.floor(bounds.y + bounds.height / 2)] });
-    expect((await activation).detail).to.include({ index: 0, value: 1, upperInclusive: false });
-  } finally {
-    await resetMouse();
-  }
-  await focusByKeyboard(bars[1]! as unknown as HTMLElement);
-  const second = oneEvent(el, 'lr-datum-activate');
-  await sendKeys({ press: 'Enter' });
-  const detail = (await second).detail;
-  expect(detail.binRange).to.deep.equal([5, 10]);
-  expect(Object.isFrozen(detail)).to.equal(true);
-  expect(Object.isFrozen(detail.binRange)).to.equal(true);
-  expect(detail.upperInclusive).to.equal(true);
-});
+for (const rounded of [false, true]) {
+  it(`activates exact intervals by pointer and keyboard on ${rounded ? 'rounded' : 'square'} colored bars without Chart.js`, async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-histogram');
+    let loads = 0;
+    Object.assign(el, { loadLibrary: () => { loads++; return Promise.resolve(null); } });
+    el.renderer = 'builtin';
+    el.roundedBars = rounded;
+    el.bins = 2;
+    el.values = [0, 5, 10];
+    el.zones = [{ from: 0, color: 'red' }, { from: 5, color: 'blue' }];
+    host.append(el);
+    await el.updateComplete;
+    const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+    await lite.updateComplete;
+    await waitUntil(() => lite.shadowRoot!.querySelectorAll('[part~="bar"]').length === 2);
+    const bars = lite.shadowRoot!.querySelectorAll<SVGGraphicsElement>('[part="bar"]');
+    expect(bars.length).to.equal(2);
+    expect(getComputedStyle(bars[1]!).fill).to.equal('rgb(0, 0, 255)');
+    expect(loads).to.equal(0);
+    const activation = oneEvent(el, 'lr-datum-activate');
+    const bounds = bars[0]!.getBoundingClientRect();
+    try {
+      await sendMouse({ type: 'click', position: [Math.floor(bounds.x + bounds.width / 2), Math.floor(bounds.y + bounds.height / 2)] });
+      expect((await activation).detail).to.include({ index: 0, value: 1, upperInclusive: false });
+    } finally {
+      await resetMouse();
+    }
+    await focusByKeyboard(bars[1]! as unknown as HTMLElement);
+    const second = oneEvent(el, 'lr-datum-activate');
+    await sendKeys({ press: 'Enter' });
+    const detail = (await second).detail;
+    expect(detail.binRange).to.deep.equal([5, 10]);
+    expect(Object.isFrozen(detail)).to.equal(true);
+    expect(Object.isFrozen(detail.binRange)).to.equal(true);
+    expect(detail.upperInclusive).to.equal(true);
+  });
+}
 
 it('uses the same category counts and bin bounds with the Chart.js renderer', async () => {
   const el = await fixture<LyraHistogram>(html`<lr-histogram bins="2" with-data-table></lr-histogram>`);
@@ -141,4 +144,24 @@ it('controls the builtin legend through the histogram host and commits one visib
   button.click();
   expect((await accepted).detail.hiddenDatasets).to.deep.equal([]);
   expect(el.hiddenDatasets).to.deep.equal([]);
+});
+
+it('rounds builtin bars on request and preserves the configured canvas radius when switching renderers', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" bins="2"></lr-histogram>`);
+  el.values = [0, 1, 2];
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  const marks = () => Array.from(lite.shadowRoot!.querySelectorAll('[part~="bar"]'), mark => mark.localName);
+  await waitUntil(() => marks().length === 2);
+  expect(marks()).to.deep.equal(['rect', 'rect']);
+  el.setAttribute('rounded-bars', '');
+  await waitUntil(() => marks()[0] === 'path');
+  expect(marks()).to.deep.equal(['path', 'path']);
+  expect(lite.shadowRoot!.querySelector('path[part~="bar"]')!.getAttribute('d')).to.contain('Q');
+  el.style.setProperty('--border-radius', '7px');
+  el.renderer = 'chartjs';
+  await waitUntil(() => el.chart?.data.datasets[0]?.borderRadius === 7);
+  el.renderer = 'builtin';
+  el.removeAttribute('rounded-bars');
+  await waitUntil(() => !!el.shadowRoot!.querySelector('lr-lite-chart')?.shadowRoot?.querySelector('rect[part~="bar"]'));
 });

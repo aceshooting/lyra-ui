@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Relación de aspecto del recorte',
   imageEditorCropScale: 'Tamaño del recorte',
   imageEditorStraighten: 'Ángulo de enderezado (°)',
+  imageEditorFree: 'Libre',
+  imageEditorCropKeyboard: 'Use las teclas de flecha para mover el recorte. Mantenga pulsada la tecla Mayús mientras usa las flechas para cambiar su tamaño.',
   imageEditorCropX: 'Posición horizontal del recorte',
   imageEditorCropY: 'Posición vertical del recorte',
   imageEditorFlipX: 'Voltear horizontalmente',

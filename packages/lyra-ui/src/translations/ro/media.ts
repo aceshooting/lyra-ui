@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Raportul de aspect al decupajului',
   imageEditorCropScale: 'Dimensiunea decupajului',
   imageEditorStraighten: 'Unghi de îndreptare (°)',
+  imageEditorFree: 'Liber',
+  imageEditorCropKeyboard: 'Folosește tastele săgeată pentru a muta decupajul. Ține apăsată tasta Shift și folosește tastele săgeată pentru a-l redimensiona.',
   imageEditorCropX: 'Poziția orizontală a decupajului',
   imageEditorCropY: 'Poziția verticală a decupajului',
   imageEditorFlipX: 'Oglindire orizontală',

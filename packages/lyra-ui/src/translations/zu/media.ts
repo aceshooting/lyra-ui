@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Isilinganiso sobubanzi nobude bokusika',
   imageEditorCropScale: 'Usayizi wokusika',
   imageEditorStraighten: 'I-engeli yokuqondisa (°)',
+  imageEditorFree: 'Isilinganiso esinganqunyiwe',
+  imageEditorCropKeyboard: 'Sebenzisa okhiye bemicibisholo ukuhambisa uhlaka lokusika. Bamba u-Shift bese usebenzisa okhiye bemicibisholo ukushintsha usayizi wohlaka.',
   imageEditorCropX: 'Indawo yokusika evundlile',
   imageEditorCropY: 'Indawo yokusika eqondile',
   imageEditorFlipX: 'Phendula ngokuvundlile',

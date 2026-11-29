@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Kırpma en boy oranı',
   imageEditorCropScale: 'Kırpma boyutu',
   imageEditorStraighten: 'Düzeltme açısı (°)',
+  imageEditorFree: 'Serbest oran',
+  imageEditorCropKeyboard: 'Kırpma alanını taşımak için ok tuşlarını kullanın. Boyutunu değiştirmek için Shift tuşunu basılı tutarak ok tuşlarına basın.',
   imageEditorCropX: 'Yatay kırpma konumu',
   imageEditorCropY: 'Dikey kırpma konumu',
   imageEditorFlipX: 'Yatay çevir',

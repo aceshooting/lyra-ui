@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'የመቁረጫ ስፋትና ቁመት ጥምርታ',
   imageEditorCropScale: 'የመቁረጫ መጠን',
   imageEditorStraighten: 'ማስተካከያ ማዕዘን (°)',
+  imageEditorFree: 'ያለ ገደብ',
+  imageEditorCropKeyboard: 'የቀስት ቁልፎቹ የመቁረጫውን ክፈፍ ያንቀሳቅሳሉ። መጠኑን ለመቀየር Shiftን ከቀስት ቁልፎቹ ጋር ይጫኑ።',
   imageEditorCropX: 'አግድም የመቁረጫ ቦታ',
   imageEditorCropY: 'ቁመታዊ የመቁረጫ ቦታ',
   imageEditorFlipX: 'በአግድም ገልብጥ',

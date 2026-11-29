@@ -301,6 +301,7 @@ export interface CanonicalLineOptions {
   readonly stops: readonly (readonly [number, string])[];
   readonly width: number | readonly (readonly [number, number])[] | undefined;
   readonly opacity: number;
+  readonly opacityField: string | undefined;
   readonly categoryOpacities: readonly (readonly [string, number])[];
 }
 
@@ -428,6 +429,8 @@ function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
     const widthStops = normalizedSteps(optionalDescriptorValue(getOwnDataDescriptor(value, 'widthStops')),
       isFiniteOutput, zoom => finiteRange(zoom, 0, 0, 24));
     const opacity = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacity'));
+    const rawOpacityField = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacityField'));
+    const opacityField = (typeof rawOpacityField === 'string' ? rawOpacityField.trim() : '') || field;
     return Object.freeze({
       field,
       colors: projectCategoryEntries(optionalDescriptorValue(getOwnDataDescriptor(value, 'colors')), categoryColor),
@@ -438,7 +441,8 @@ function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
         .map((stop) => Object.freeze(stop))),
       width: widthStops.length ? widthStops : isFiniteOutput(width) ? width : undefined,
       opacity: typeof opacity === 'number' ? finiteRange(opacity, 1, 0, 1) : 1,
-      categoryOpacities: projectCategoryEntries(field ? optionalDescriptorValue(getOwnDataDescriptor(value, 'opacities')) : undefined,
+      opacityField,
+      categoryOpacities: projectCategoryEntries(opacityField ? optionalDescriptorValue(getOwnDataDescriptor(value, 'opacities')) : undefined,
         raw => isFiniteOutput(raw) ? finiteRange(raw, 1, 0, 1) : undefined),
     });
   } catch {

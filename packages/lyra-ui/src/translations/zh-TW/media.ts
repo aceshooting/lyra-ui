@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: '裁切長寬比',
   imageEditorCropScale: '裁切大小',
   imageEditorStraighten: '拉直角度 (°)',
+  imageEditorFree: '自由比例',
+  imageEditorCropKeyboard: '按方向鍵移動裁切範圍。按住 Shift 鍵再按方向鍵可調整裁切範圍的大小。',
   imageEditorCropX: '水平裁切位置',
   imageEditorCropY: '垂直裁切位置',
   imageEditorFlipX: '水平翻轉',

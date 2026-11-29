@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'کراپ کے اطراف کا تناسب',
   imageEditorCropScale: 'کراپ کا سائز',
   imageEditorStraighten: 'سیدھا کرنے کا زاویہ (°)',
+  imageEditorFree: 'مقررہ تناسب کے بغیر',
+  imageEditorCropKeyboard: 'کراپ کو حرکت دینے کے لیے تیر والے بٹن استعمال کریں۔ اس کا سائز بدلنے کے لیے Shift کے ساتھ تیر والے بٹن دبائیں۔',
   imageEditorCropX: 'کراپ کی افقی جگہ',
   imageEditorCropY: 'کراپ کی عمودی جگہ',
   imageEditorFlipX: 'افقی طور پر پلٹیں',

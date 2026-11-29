@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Sideforhold for utsnitt',
   imageEditorCropScale: 'Storleik på utsnitt',
   imageEditorStraighten: 'Opprettingsvinkel (°)',
+  imageEditorFree: 'Fritt',
+  imageEditorCropKeyboard: 'Bruk piltastane til å flytte utsnittet. Hald Shift inne medan du brukar piltastane for å endre storleiken.',
   imageEditorCropX: 'Vassrett plassering av utsnitt',
   imageEditorCropY: 'Loddrett plassering av utsnitt',
   imageEditorFlipX: 'Spegelvend vassrett',

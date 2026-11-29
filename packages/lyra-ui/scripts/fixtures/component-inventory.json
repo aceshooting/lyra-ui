@@ -78434,6 +78434,16 @@
             "default": "chartjs"
           },
           {
+            "name": "rounded-bars",
+            "property": "roundedBars",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "scale-type",
             "property": "scaleType",
             "type": "LyraChartScaleType",
@@ -78616,6 +78626,16 @@
             "default": "both"
           },
           {
+            "name": "binEdges",
+            "attribute": null,
+            "type": "readonly number[] | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "bins",
             "attribute": "bins",
             "type": "number",
@@ -78624,6 +78644,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 10
+          },
+          {
+            "name": "categoryColors",
+            "attribute": null,
+            "type": "readonly (readonly [category: string, color: string])[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
           },
           {
             "name": "chart",
@@ -78831,6 +78861,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "chartjs"
+          },
+          {
+            "name": "roundedBars",
+            "attribute": "rounded-bars",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "samples",
@@ -81581,6 +81621,36 @@
             "default": ""
           },
           {
+            "name": "comparison",
+            "property": "comparison",
+            "type": "LyraImageEditorComparison",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "buttons"
+          },
+          {
+            "name": "crop-box",
+            "property": "cropBox",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "density",
+            "property": "density",
+            "type": "LyraImageEditorDensity",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "default"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -81591,6 +81661,16 @@
             "default": ""
           },
           {
+            "name": "preview-max-edge",
+            "property": "previewMaxEdge",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1024
+          },
+          {
             "name": "src",
             "property": "src",
             "type": "string",
@@ -81599,6 +81679,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "without-builtin-presets",
+            "property": "withoutBuiltinPresets",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -81611,6 +81701,55 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "comparison",
+            "attribute": "comparison",
+            "type": "LyraImageEditorComparison",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "buttons"
+          },
+          {
+            "name": "cropBox",
+            "attribute": "crop-box",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "cropRatios",
+            "attribute": null,
+            "type": "readonly LyraImageEditorCropRatio[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "defaultRatios"
+          },
+          {
+            "name": "density",
+            "attribute": "density",
+            "type": "LyraImageEditorDensity",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "default"
+          },
+          {
+            "name": "editState",
+            "attribute": null,
+            "type": "LyraImageEditorEditState",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -81635,11 +81774,21 @@
           {
             "name": "previewCanvas",
             "attribute": null,
-            "type": "HTMLCanvasElement | undefined",
+            "type": "HTMLCanvasElement | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "previewMaxEdge",
+            "attribute": "preview-max-edge",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1024
           },
           {
             "name": "src",
@@ -81650,10 +81799,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "withoutBuiltinPresets",
+            "attribute": "without-builtin-presets",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
         "events": [
+          {
+            "name": "lr-change",
+            "type": "CustomEvent<{ readonly editState: LyraImageEditorEditState }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
           {
             "name": "lr-export",
             "type": "CustomEvent<{ blob: Blob }>",
@@ -81664,6 +81829,10 @@
         "parts": [
           {
             "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "comparison-slider",
             "deprecated": null
           },
           {
@@ -81695,9 +81864,24 @@
                     "type": "number",
                     "optional": true,
                     "hasDefault": false
+                  },
+                  {
+                    "name": "source",
+                    "type": "string",
+                    "optional": true,
+                    "hasDefault": false
                   }
                 ],
                 "returnType": "Promise<Blob>"
+              }
+            ]
+          },
+          {
+            "name": "reset",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
               }
             ]
           }
@@ -94242,6 +94426,25 @@
             "default": false
           },
           {
+            "name": "playback-follow-duration",
+            "property": "playbackFollowDuration",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "playback-follow-zoom",
+            "property": "playbackFollowZoom",
+            "type": "number | undefined | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "playback-speed",
             "property": "playbackSpeed",
             "type": "number",
@@ -94820,6 +95023,43 @@
             "default": false
           },
           {
+            "name": "playbackFollowDuration",
+            "attribute": "playback-follow-duration",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "playbackFollowZoom",
+            "attribute": "playback-follow-zoom",
+            "type": "number | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "playbackPaint",
+            "attribute": null,
+            "type": "LyraMapPlaybackPaint",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "playbackPlaying",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "playbackSpeed",
             "attribute": "playback-speed",
             "type": "number",
@@ -95097,6 +95337,12 @@
             "name": "lr-map-pick-cancel-request",
             "type": "CustomEvent<Readonly<{ source: 'control' }>>",
             "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-map-playback-ended",
+            "type": "CustomEvent<LyraMapPlaybackProgressDetail>",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {

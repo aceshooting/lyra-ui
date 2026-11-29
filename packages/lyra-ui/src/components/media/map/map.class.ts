@@ -82,8 +82,8 @@ import {
   type MaplibreModule,
 } from './map-loader.js';
 import { styles } from './map.styles.js';
-import { admitPlaybackTrack, createTrackPlayback, trackOverlay, trackPosition, type LyraMapTrackPoint, type LyraMapPlaybackProgressDetail } from './map-track-playback.js';
-export type { LyraMapTrackPoint, LyraMapPlaybackProgressDetail } from './map-track-playback.js';
+import { admitPlaybackTrack, createTrackPlayback, projectTrackPlaybackPaint, trackOverlay, trackPosition, type LyraMapTrackPoint, type LyraMapPlaybackPaint, type LyraMapPlaybackProgressDetail } from './map-track-playback.js';
+export type { LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail } from './map-track-playback.js';
 import { mapLayerHittable, queryMapHit, type MapHitRule, type LyraMapFeatureValue } from './map-hit-test.js';
 export type { LyraMapFeatureValue } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
@@ -957,10 +957,12 @@ export interface LyraMapLineOptions {
   readonly widthStops?: readonly (readonly [zoom: number, width: number])[] | undefined;
   /** Base opacity clamped to [0, 1]. Defaults to 1. */
   readonly opacity?: number | undefined;
-  /** String category/opacity pairs keyed by field. The first 32 pairs are inspected and valid
+  /** String feature property for opacity categories. Defaults to field when omitted or blank. */
+  readonly opacityField?: string | undefined;
+  /** String category/opacity pairs keyed by opacityField. The first 32 pairs are inspected and valid
    * duplicates are first-wins. Matching features use their category opacity clamped to [0, 1].
-   * Unmatched features use opacity. A hidden legend category multiplies its resulting opacity
-   * by --lr-map-hidden-category-opacity. */
+   * Unmatched features use opacity. Hidden legend categories still use field when present
+   * and multiply the resulting opacity by --lr-map-hidden-category-opacity. */
   readonly opacities?: readonly (readonly [category: string, opacity: number])[] | undefined;
 }
 
@@ -2061,6 +2063,7 @@ export interface LyraMapEventMap {
   'lr-map-contextmenu': CustomEvent<LyraMapInteractionDetail>;
   'lr-map-pick': CustomEvent<LyraMapPickDetail>;
   'lr-map-playback-progress': CustomEvent<LyraMapPlaybackProgressDetail>;
+  'lr-map-playback-ended': CustomEvent<LyraMapPlaybackProgressDetail>;
   'lr-map-load': CustomEvent<null>;
   'lr-map-geolocate': CustomEvent<LyraMapGeolocateDetail>;
   'lr-map-geolocate-error': CustomEvent<LyraMapGeolocateErrorDetail>;
@@ -2188,6 +2191,7 @@ export interface LyraMapEventMap {
  *   remains only while requested controls are pending, `aria-hidden`, inert and without pointer events.
  * @csspart initialization-corner - Decorative control corner, also exposing its controls-top-left, controls-top-right, controls-bottom-left or controls-bottom-right token.
  * @event lr-map-playback-progress - Playback advanced or was repositioned. Detail: `{ time: number; index: number }` (LyraMapPlaybackProgressDetail).
+ * @event lr-map-playback-ended - Playback naturally reached the final observation. Fired after final progress with the same detail and playbackPlaying false.
  * @event lr-map-style-load - `detail: { generation }` (`LyraMapReadinessDetail`). Fired once per
  *   connection/style after generated and registered overlays, images, style overrides and their
  *   asynchronous preparation are restored.
@@ -2652,6 +2656,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     'lr-map-export-error',
     'lr-map-geolocate',
     'lr-map-playback-progress',
+    'lr-map-playback-ended',
     'lr-map-style-load',
     'lr-map-idle',
     'lr-map-view-change',
@@ -4067,8 +4072,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private trackPlayer?: ReturnType<typeof createTrackPlayback>;
   private trackRate = 1;
   private trackHead?: [number, number];
+  private trackIndex = 0;
+  private trackPaint = projectTrackPlaybackPaint(undefined);
 
-  /** Up to 4,096 timestamped WGS84 observations, in strictly increasing millisecond order.
+  /** Up to 16,384 timestamped WGS84 observations, in strictly increasing millisecond order.
    * Assignment snapshots the points, pauses playback and resets to the start. Invalid or empty tracks clear playback. */
   @property({ attribute: false })
   get playbackTrack(): readonly LyraMapTrackPoint[] { return this.trackPoints; }
@@ -4088,8 +4095,25 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.trackPlayer?.setRate(this.trackRate);
     this.requestUpdate('playbackSpeed', previous);
   }
+  /** Trail and head paint. Assignment snapshots the styling without repositioning playback. */
+  @property({ attribute: false })
+  get playbackPaint(): LyraMapPlaybackPaint { return this.trackPaint; }
+  set playbackPaint(value: LyraMapPlaybackPaint | undefined) {
+    const previous = this.trackPaint;
+    const paint = projectTrackPlaybackPaint(value);
+    if (paint === previous) return;
+    this.trackPaint = paint;
+    this.paintTrack();
+    this.requestUpdate('playbackPaint', previous);
+  }
+  /** Whether the connected map's track clock is currently running. */
+  get playbackPlaying(): boolean { return this.isConnected && (this.trackPlayer?.playing ?? false); }
   /** Center on the playback head as it moves. Reduced motion follows observed positions with instant camera jumps. */
   @property({ attribute: 'playback-follow', type: Boolean }) playbackFollow = false;
+  /** Easing duration for the follow camera in milliseconds, clamped to [0, 1000]. Defaults to instant jumps. */
+  @property({ attribute: 'playback-follow-duration', converter: blankNumberConverter(0) }) playbackFollowDuration = 0;
+  /** Fixed zoom while following, clamped to the map's zoom limits. Omit to retain the current zoom. */
+  @property({ attribute: 'playback-follow-zoom', converter: blankNumberConverter(undefined) }) playbackFollowZoom?: number | undefined;
 
   /** Start or resume playback, restarting at the beginning after reaching the end. Returns false without a connected multi-point track. */
   playTrack(): boolean { return this.isConnected && (this.trackPlayer?.play() ?? false); }
@@ -4108,8 +4132,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.scheduleAfterUpdate(() => this.followTrackHead(), 'map-playback-camera');
       return;
     }
-    this.jumpTo({ center: this.trackHead });
+    const options = { center: this.trackHead, zoom: this.playbackFollowZoom };
+    const duration = finiteRange(this.playbackFollowDuration, 0, 0, 1_000);
+    // The shared camera path turns ease requests into jumps under reduced motion.
+    if (duration > 0) this.easeTo({ ...options, duration });
+    else this.jumpTo(options);
   }
+  private paintTrack(): void {
+    if (!this.isConnected || !this.trackHead) return;
+    const group = trackOverlay(this.trackPoints, this.trackIndex, this.trackHead, this.trackPaint);
+    this.overlayGroups.set(this.trackGroupKey, { group, order: 0, sequence: -1 });
+    this.overlayGroupsChanged();
+  }
+
   private resetTrackPlayback(): void {
     this.trackPlayer?.dispose();
     this.trackPlayer = undefined;
@@ -4119,18 +4154,18 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       return;
     }
     const points = this.trackPoints;
-    this.trackPlayer = createTrackPlayback(points, this.trackRate, (detail, moved, tick) => {
+    this.trackPlayer = createTrackPlayback(points, this.trackRate, (detail, moved, tick, ended) => {
       if (!this.isConnected || this.trackPoints !== points) return;
       const reduced = prefersReducedMotion(this);
       if (!tick || moved || !reduced) {
-        const position = trackPosition(points, detail, reduced);
-        this.trackHead = position;
-        const group = trackOverlay(points, detail.index, position);
-        this.overlayGroups.set(this.trackGroupKey, { group, order: 0, sequence: -1 });
-        this.overlayGroupsChanged();
+        this.trackHead = trackPosition(points, detail, reduced);
+        this.trackIndex = detail.index;
+        this.paintTrack();
         this.followTrackHead();
       }
+      if (!this.isConnected || this.trackPoints !== points) return;
       this.emit('lr-map-playback-progress', detail);
+      if (ended && this.isConnected && this.trackPoints === points) this.emit('lr-map-playback-ended', detail);
     });
     this.trackPlayer.start();
   }
@@ -6755,7 +6790,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.repairActionBarFocus();
-    if (changed.has('playbackFollow')) this.followTrackHead();
+    if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') || changed.has('playbackFollowZoom')) {
+      this.followTrackHead();
+    }
     this.announceDrawingProgress();
     if (changed.has('failure')) this.syncGeographicSceneStatus();
     if (this.sceneRepairFocus) {
@@ -8634,7 +8671,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private lineOpacity(line: CanonicalMapDataLayer['line']): number | unknown[] {
     if (!line) return 1;
     const categorical = line.colors.length || line.dash?.[0] === 'match' || line.categoryOpacities.length;
-    return lineOpacityExpression(line.field, line.opacity, line.categoryOpacities,
+    return lineOpacityExpression(line.field ?? line.opacityField, line.opacityField, line.opacity, line.categoryOpacities,
       categorical ? this.hiddenCategories : EMPTY_HIDDEN_CATEGORIES, this.hiddenOpacity);
   }
 

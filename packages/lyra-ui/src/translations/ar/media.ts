@@ -137,6 +137,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'نسبة أبعاد الاقتصاص',
   imageEditorCropScale: 'حجم الاقتصاص',
   imageEditorStraighten: 'زاوية الاستقامة (°)',
+  imageEditorFree: 'نسبة حرة',
+  imageEditorCropKeyboard: 'استخدم مفاتيح الأسهم لتحريك إطار الاقتصاص. اضغط على Shift مع مفاتيح الأسهم لتغيير حجمه.',
   imageEditorCropX: 'موضع الاقتصاص الأفقي',
   imageEditorCropY: 'موضع الاقتصاص الرأسي',
   imageEditorFlipX: 'قلب أفقي',

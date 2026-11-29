@@ -27,9 +27,60 @@ it('seeks by timestamp, reports original indices, and pauses or replaces a runni
   expect(map.playTrack()).to.equal(false);
 });
 
+it('reports natural completion once per replay after the final progress and exposes playing state', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  const progress: number[] = [];
+  const endings: { time: number; index: number; progress: number | undefined; playing: boolean }[] = [];
+  map.addEventListener('lr-map-playback-progress', event => progress.push(event.detail.time));
+  map.addEventListener('lr-map-playback-ended', event => endings.push({
+    ...event.detail, progress: progress.at(-1), playing: map.playbackPlaying,
+  }));
+  expect(map.playbackPlaying).to.equal(false);
+  map.playbackTrack = track;
+  expect(map.seekTrack(1300)).to.equal(true);
+  expect(endings).to.have.lengthOf(0);
+  map.playbackSpeed = 16;
+  expect(map.playTrack()).to.equal(true);
+  expect(map.playbackPlaying).to.equal(true);
+  await waitUntil(() => endings.length === 1);
+  expect(endings[0]).to.deep.equal({ time: 1300, index: 2, progress: 1300, playing: false });
+  map.playTrack();
+  expect(progress.at(-1)).to.equal(1000);
+  expect(map.playbackPlaying).to.equal(true);
+  await waitUntil(() => endings.length === 2);
+  expect(endings[1]).to.deep.equal(endings[0]);
+  map.playTrack();
+  map.pauseTrack();
+  expect(map.playbackPlaying).to.equal(false);
+  map.playTrack();
+  map.seekTrack(1300);
+  expect(map.playbackPlaying).to.equal(false);
+  expect(endings).to.have.lengthOf(2);
+});
+
+it('suppresses completion from a track replaced in its final progress handler', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  let replaced = false;
+  let endings = 0;
+  map.addEventListener('lr-map-playback-ended', () => { endings++; });
+  map.addEventListener('lr-map-playback-progress', event => {
+    if (event.detail.time === 1300) {
+      map.playbackTrack = [];
+      replaced = true;
+    }
+  });
+  map.playbackTrack = track;
+  map.playbackSpeed = 16;
+  map.playTrack();
+  await waitUntil(() => replaced);
+  expect(map.playbackPlaying).to.equal(false);
+  expect(endings).to.equal(0);
+});
+
 it('rejects duplicate, unordered, oversized and accessor-backed tracks and snapshots accepted points', async () => {
   const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
-  for (const bad of [[track[0]!, track[0]!], [track[2]!, track[1]!], Array(4097).fill(track[0]),
+  for (const bad of [[track[0]!, track[0]!], [track[2]!, track[1]!],
+    Array.from({ length: 16_385 }, (_value, time) => ({ ...track[0]!, time })),
     [{ ...track[0]!, get time(): number { throw new Error('accessor'); } }]]) {
     map.playbackTrack = bad;
     expect(map.playbackTrack.length).to.equal(0);

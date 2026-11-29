@@ -7326,7 +7326,9 @@ export interface LyraComponentTypeMap {
       | 'annotations'
       | 'area'
       | 'axes'
+      | 'binEdges'
       | 'bins'
+      | 'categoryColors'
       | 'chart'
       | 'chartArea'
       | 'config'
@@ -7351,6 +7353,7 @@ export interface LyraComponentTypeMap {
       | 'plugins'
       | 'preparedData'
       | 'renderer'
+      | 'roundedBars'
       | 'samples'
       | 'scaleType'
       | 'selectedPointId'
@@ -7453,6 +7456,7 @@ export interface LyraComponentTypeMap {
       'legend-mode'?: LyraHistogram['legendMode'];
       'legend-position'?: LyraHistogram['legendPosition'];
       'max-records'?: LyraHistogram['maxRecords'];
+      'rounded-bars'?: LyraHistogram['roundedBars'];
       'scale-type'?: LyraHistogram['scaleType'];
       'series-label'?: LyraHistogram['seriesLabel'];
       'stack-totals'?: LyraHistogram['stackTotals'];
@@ -7661,17 +7665,29 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraImageEditor,
       | 'alt'
+      | 'comparison'
+      | 'cropBox'
+      | 'cropRatios'
+      | 'density'
+      | 'editState'
       | 'locale'
       | 'presets'
       | 'previewCanvas'
+      | 'previewMaxEdge'
       | 'src'
-      | 'strings',
+      | 'strings'
+      | 'withoutBuiltinPresets',
       {}
     >;
     events: LyraImageEditorEventMap;
-    eventNames:       | 'lr-export';
+    eventNames:       | 'lr-change'
+      | 'lr-export';
     cssNames: never;
-    attributeAliases: {};
+    attributeAliases: {
+      'crop-box'?: LyraImageEditor['cropBox'];
+      'preview-max-edge'?: LyraImageEditor['previewMaxEdge'];
+      'without-builtin-presets'?: LyraImageEditor['withoutBuiltinPresets'];
+    };
   };
   'lr-image-viewer': {
     element: LyraImageViewer;
@@ -8825,6 +8841,9 @@ export interface LyraComponentTypeMap {
       | 'overlays'
       | 'pickMode'
       | 'playbackFollow'
+      | 'playbackFollowDuration'
+      | 'playbackFollowZoom'
+      | 'playbackPaint'
       | 'playbackSpeed'
       | 'playbackTrack'
       | 'projection'
@@ -8866,6 +8885,7 @@ export interface LyraComponentTypeMap {
       | 'lr-map-pick'
       | 'lr-map-pick-cancel'
       | 'lr-map-pick-cancel-request'
+      | 'lr-map-playback-ended'
       | 'lr-map-playback-progress'
       | 'lr-map-pointer-leave'
       | 'lr-map-pointer-move'
@@ -8999,6 +9019,8 @@ export interface LyraComponentTypeMap {
       'min-zoom'?: LyraMap['minZoom'];
       'pick-mode'?: LyraMap['pickMode'];
       'playback-follow'?: LyraMap['playbackFollow'];
+      'playback-follow-duration'?: LyraMap['playbackFollowDuration'];
+      'playback-follow-zoom'?: LyraMap['playbackFollowZoom'];
       'playback-speed'?: LyraMap['playbackSpeed'];
       'refresh-expired-tiles'?: LyraMap['refreshExpiredTiles'];
     };

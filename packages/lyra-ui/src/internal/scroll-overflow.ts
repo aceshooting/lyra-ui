@@ -89,7 +89,7 @@ export class ScrollOverflowController implements ReactiveController {
   #observed?: Element;
   #ownerWindow?: Window;
   #scrollTarget?: Element;
-  #extras = new Set<Element>();
+  #extras = new Map<Element, ResizeObserverBoxOptions>();
   #onScroll = (): void => this.measure();
 
   /**
@@ -154,7 +154,7 @@ export class ScrollOverflowController implements ReactiveController {
         this.#observer = observer;
         observer.observe(element);
         this.pruneExtras();
-        for (const extra of this.#extras) observer.observe(extra);
+        for (const [extra, box] of this.#extras) observer.observe(extra, { box });
       }
     }
     this.measure();
@@ -197,19 +197,20 @@ export class ScrollOverflowController implements ReactiveController {
    * tracked element's own border box (e.g. a tab's label growing without the tablist's fixed-width
    * container resizing). Additive: elements are remembered, observed once however often they are
    * passed again, handed to the replacement observer after a reconnect or realm change, and
-   * dropped once they leave the document. Safe to call on every host update with the current set.
+   * dropped once they leave the document. Use border-box when padding or borders contribute to
+   * the measured overflow. Safe to call on every host update with the current set.
    */
-  observeExtra(elements: Iterable<Element>): void {
+  observeExtra(elements: Iterable<Element>, box: ResizeObserverBoxOptions = 'content-box'): void {
     this.pruneExtras();
     for (const element of elements) {
-      if (this.#extras.has(element)) continue;
-      this.#extras.add(element);
-      this.#observer?.observe(element);
+      if (this.#extras.get(element) === box) continue;
+      this.#extras.set(element, box);
+      this.#observer?.observe(element, { box });
     }
   }
 
   private pruneExtras(): void {
-    for (const extra of this.#extras) {
+    for (const extra of this.#extras.keys()) {
       if (extra.isConnected) continue;
       this.#extras.delete(extra);
       this.#observer?.unobserve(extra);

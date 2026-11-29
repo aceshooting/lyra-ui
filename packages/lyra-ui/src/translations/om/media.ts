@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Reeshiyoo balʼinaa fi olkaʼinsa murtii',
   imageEditorCropScale: 'Hamma kutaa muramuu',
   imageEditorStraighten: 'Kofa suuraa itti sirreessan (°)',
+  imageEditorFree: 'Reeshiyoo murtaaʼe malee',
+  imageEditorCropKeyboard: 'Qabduuwwan xiyyaa daangaa murtii sochoosu. Hamma isaa jijjiiruuf Shift qabachuun qabduuwwan xiyyaa tuqi.',
   imageEditorCropX: 'Bakka murtii dalgee',
   imageEditorCropY: 'Bakka murtii sarjaa',
   imageEditorFlipX: 'Dalgaan garagalchi',

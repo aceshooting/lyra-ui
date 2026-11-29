@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Qirqish tomonlari nisbati',
   imageEditorCropScale: 'Qirqish oʻlchami',
   imageEditorStraighten: 'Tekislash burchagi (°)',
+  imageEditorFree: 'Erkin nisbat',
+  imageEditorCropKeyboard: 'Qirqish sohasini siljitish uchun yoʻnalish tugmalaridan foydalaning. Oʻlchamini oʻzgartirish uchun Shift tugmasini bosib turib, yoʻnalish tugmalarini bosing.',
   imageEditorCropX: 'Qirqishning gorizontal oʻrni',
   imageEditorCropY: 'Qirqishning vertikal oʻrni',
   imageEditorFlipX: 'Gorizontal akslantirish',

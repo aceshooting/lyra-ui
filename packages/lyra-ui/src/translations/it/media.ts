@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Proporzioni del ritaglio',
   imageEditorCropScale: 'Dimensioni del ritaglio',
   imageEditorStraighten: 'Angolo di raddrizzamento (°)',
+  imageEditorFree: 'Libero',
+  imageEditorCropKeyboard: 'Usa i tasti freccia per spostare il ritaglio. Tieni premuto Maiusc mentre usi i tasti freccia per ridimensionarlo.',
   imageEditorCropX: 'Posizione orizzontale del ritaglio',
   imageEditorCropY: 'Posizione verticale del ritaglio',
   imageEditorFlipX: 'Rifletti orizzontalmente',

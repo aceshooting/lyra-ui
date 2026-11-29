@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Rasio aspek pemotongan',
   imageEditorCropScale: 'Ukuran pemotongan',
   imageEditorStraighten: 'Sudut pelurusan (°)',
+  imageEditorFree: 'Rasio bebas',
+  imageEditorCropKeyboard: 'Gunakan tombol panah untuk menggeser area potong. Tahan Shift sambil menekan tombol panah untuk mengubah ukurannya.',
   imageEditorCropX: 'Posisi potong horizontal',
   imageEditorCropY: 'Posisi potong vertikal',
   imageEditorFlipX: 'Balik horizontal',

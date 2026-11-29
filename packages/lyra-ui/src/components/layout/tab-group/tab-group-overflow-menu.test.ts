@@ -42,6 +42,60 @@ async function open(el: LyraTabGroup) {
 }
 
 describe('lr-tab-group menu overflow', () => {
+  it('repartitions intrinsically resized visible and overflowed tabs at a fixed strip width', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<section>
+      <lr-tab-group active="last" label="Sections" overflow="menu"
+        style="display: block; inline-size: 300px; font: 16px monospace">
+        <lr-tab panel="first">Overview</lr-tab>
+        <lr-tab panel="middle">Activity</lr-tab>
+        <lr-tab panel="last">Settings<span aria-hidden="true"
+          style="display: inline-block; inline-size: var(--example-icon-width, 0px)"></span></lr-tab>
+        <lr-tab-panel name="first">Overview content</lr-tab-panel>
+        <lr-tab-panel name="middle">Activity content</lr-tab-panel>
+        <lr-tab-panel name="last">Settings content</lr-tab-panel>
+      </lr-tab-group>
+    </section>`);
+    const el = wrapper.querySelector('lr-tab-group')!;
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+    const last = list.querySelector<HTMLElement>('[data-slot="last"]')!;
+    wrapper.style.setProperty('--lr-tab-group-tab-padding', '6px');
+    await waitUntil(() => strip(el).length === 3);
+    await twoFrames();
+    const width = list.clientWidth;
+    const expectPartition = async (collapsed: boolean, change: string) => {
+      await waitUntil(() => Boolean(trigger(el)) === collapsed && strip(el).includes(last) !== collapsed, change);
+      expect(list.clientWidth).to.equal(width);
+      expect(el.active).to.equal('last');
+      expect(last.getAttribute('aria-hidden')).to.equal(collapsed ? 'true' : null);
+      if (collapsed) expect(trigger(el)?.getAttribute('aria-selected')).to.equal('true');
+    };
+
+    await focusByKeyboard(last);
+    wrapper.style.setProperty('--lr-tab-group-tab-padding', '6px 30px');
+    await expectPartition(true, 'padding growth moves the selected tab to More');
+    await waitUntil(() => focused(el) === trigger(el));
+    wrapper.style.setProperty('--lr-tab-group-tab-padding', '6px');
+    await expectPartition(false, 'padding reduction restores the selected tab');
+    await waitUntil(() => focused(el) === last);
+
+    wrapper.style.setProperty('--lr-tab-group-tab-font-size', '28px');
+    await expectPartition(true, 'font growth moves the selected tab to More');
+    wrapper.style.removeProperty('--lr-tab-group-tab-font-size');
+    await expectPartition(false, 'font reduction restores the selected tab');
+
+    wrapper.style.setProperty('--example-icon-width', '100px');
+    await expectPartition(true, 'projected adornment growth moves the selected tab to More');
+    wrapper.style.removeProperty('--example-icon-width');
+    await expectPartition(false, 'projected adornment reduction restores the selected tab');
+
+    el.remove();
+    wrapper.append(el);
+    await el.updateComplete;
+    await twoFrames();
+    wrapper.style.setProperty('--lr-tab-group-tab-padding', '6px 30px');
+    await expectPartition(true, 'padding changes are still observed after reconnect');
+  });
+
   it('reserves both navigation slots during menu measurement and leaves their controls outside tab roving', async () => {
     const el = await mount({ rtl: true });
     const initial = strip(el).length;

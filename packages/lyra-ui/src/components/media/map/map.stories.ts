@@ -968,16 +968,16 @@ export const RouteSpeed: Story = {
 };
 
 export const RouteCategories: Story = {
-  parameters: { docs: { description: { story: 'Zoom to change the stroke width. Air routes have a lower base opacity, and toggling a legend row multiplies that category’s own opacity.' } } },
+  parameters: { docs: { description: { story: 'Zoom to change the stroke width. Travel mode sets the color and dash, while weekday journeys are dimmed independently. Toggling a travel mode in the legend multiplies each matching route’s opacity.' } } },
   render: () => {
     const colors = [['Rail', storyColor('brand')], ['Air', storyColor('danger')]] as const;
     const layer: LyraMapGeoJsonDataLayer = {
       sourceId: 'journey',
       geojson: { type: 'FeatureCollection', features: colors.map(([mode], index) => ({
-        type: 'Feature', properties: { mode },
+        type: 'Feature', properties: { mode, day: index === 0 ? 'Weekday' : 'Weekend' },
         geometry: { type: 'LineString', coordinates: [[-0.025, 0], [0, 0.01 * index], [0.025, 0.015 * index]] },
       })) },
-      line: { field: 'mode', colors, dash: [['Air', [3, 2]]], widthStops: [[9, 2], [14, 8]], opacities: [['Air', 0.65]] },
+      line: { field: 'mode', colors, dash: [['Air', [3, 2]]], widthStops: [[9, 2], [14, 8]], opacityField: 'day', opacities: [['Weekday', 0.65]] },
     };
     return html`<lr-map label="Rail and air routes" .mapStyle=${OFFLINE_RASTER_STYLE} zoom="12"
       .dataLayers=${[layer]} legend-interactive .legend=${colors.map(([label, color]) => ({ label, value: label, color }))}></lr-map>`;
@@ -2646,11 +2646,12 @@ export const RoutePlayback: Story = {
       { time: 8000, longitude: 2.37, latitude: 48.87 },
     ];
     let map: LyraMap | undefined;
+    let toggle: HTMLButtonElement | undefined;
     let position: HTMLInputElement | undefined;
     let note: HTMLElement | undefined;
     return html`<div>
-      <button type="button" @click=${() => map?.playTrack()}>Play</button>
-      <button type="button" @click=${() => map?.pauseTrack()}>Pause</button>
+      <button type="button" ${ref(node => { toggle = node as HTMLButtonElement | undefined; })}
+        @click=${() => map?.playbackPlaying ? map.pauseTrack() : map?.playTrack()}>Play</button>
       <label>Track time <input type="range" min="0" max="8000" step="1" value="0"
         ${ref(node => { position = node as HTMLInputElement | undefined; })}
         @input=${(event: Event) => map?.seekTrack((event.currentTarget as HTMLInputElement).valueAsNumber)}></label>
@@ -2661,10 +2662,14 @@ export const RoutePlayback: Story = {
       <p ${ref(node => { note = node as HTMLElement | undefined; })}>${notes[0]}</p>
       <lr-map ${ref(node => { map = node as LyraMap | undefined; })} .mapStyle=${LYRA_MAP_EMPTY_STYLE}
         .center=${[2.345, 48.86]} .zoom=${12} .playbackTrack=${track}
+        .playbackFollowDuration=${80} .playbackFollowZoom=${13}
+        .playbackPaint=${{ trailWidth: 5, trailOpacity: 0.8, headRadius: 8, headStrokeWidth: 3 }}
         @lr-map-playback-progress=${(event: LyraMapEventMap['lr-map-playback-progress']) => {
+          if (toggle) toggle.textContent = map?.playbackPlaying ? 'Pause' : 'Play';
           if (position) position.valueAsNumber = event.detail.time;
           if (note) note.textContent = notes[event.detail.index] ?? '';
-        }}></lr-map>
+        }}
+        @lr-map-playback-ended=${() => { if (note) note.textContent = 'Playback complete'; }}></lr-map>
     </div>`;
   },
 };

@@ -1096,12 +1096,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (changed.has('tabs')) this.queueProjectionReconciliation();
     if (!this.projectionPending && (changed.has('active') || changed.has('tabs')))
       this.syncElementActiveState();
-    // Each tab's own intrinsic geometry (a label, image, font, or slot change) can alter scroll
-    // reachability without the fixed-width tablist's own border box changing at all -- the shared
-    // `[part~="tablist"]` observer above only watches that one container, so every current tab
-    // rides along on its single ResizeObserver instance instead of a second one of its own.
+    // Observe visible and measurement-only buttons with the tablist's existing observer.
+    // Their border boxes also catch padding changes when the label and tablist stay the same size.
     this.scrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="tab"], [part="overflow-trigger"]')
+      this.renderRoot.querySelectorAll('[part="tab"], [part="overflow-trigger"]'),
+      'border-box',
     );
     this.measureTabScrollEdges();
     if (this.menuOpen && (!this.menuMode || !this.collapsedTabs.size)) this.closeOverflow(false);

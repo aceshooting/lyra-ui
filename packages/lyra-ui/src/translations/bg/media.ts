@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Пропорции на изрязването',
   imageEditorCropScale: 'Размер на изрязването',
   imageEditorStraighten: 'Ъгъл на изправяне (°)',
+  imageEditorFree: 'Свободни пропорции',
+  imageEditorCropKeyboard: 'Използвайте клавишите със стрелки, за да преместите областта за изрязване. Задръжте Shift и натискайте стрелките, за да промените размера ѝ.',
   imageEditorCropX: 'Хоризонтална позиция на изрязването',
   imageEditorCropY: 'Вертикална позиция на изрязването',
   imageEditorFlipX: 'Обръщане хоризонтално',

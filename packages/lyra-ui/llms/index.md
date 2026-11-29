@@ -232,7 +232,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-av-player` · lr-av-player.js · `stable` since `4.0.0` · ~83 KiB gzip — audio/video player built on a native `<audio>`/`<video>` element, plus a cue transcript synced to `currentTime`, `time-range`...
 - `lr-video` · lr-video.js · `experimental` since `8.0.0` · ~66 KiB gzip — a native, inline video player with three custom-control presets, selectable captions, fullscreen and picture-in-picture capability gates...
 - `lr-video-playlist` · lr-video-playlist.js · `experimental` since `8.0.0` · ~72 KiB gzip — a direct-child `<lr-video>` playlist with a navigable current-item list.
-- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~33 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
+- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~38 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
 
 ## Charts — `components/charts/` (13)
 
@@ -246,7 +246,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
 - `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
 - `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
-- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~124 KiB gzip — bins `values` into `bins` equal-width buckets and renders them as a bar chart.
+- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~124 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
 - `lr-box-plot` · lr-box-plot.js · `stable` since `4.0.0` · ~55 KiB gzip — a box-and-whisker chart from precomputed five-number summaries (no raw sample data is shipped to the browser).
 - `lr-chart-3d` · lr-chart-3d.js · `experimental` since `30.0.0` · ~45 KiB gzip — a bounded three-dimensional scatter, bubble or source-order line chart over immutable typed columns, with an always-available accessible...
 
@@ -378,7 +378,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-citation-badge` · lr-citation-badge.js · `stable` since `4.0.0` · ~50 KiB gzip — an inline `[n]` citation marker with a hover/ focus preview popover and confidence/verification-status coloring.
 - `lr-source-list` · lr-source-list.js · `stable` since `4.0.0` · ~27 KiB gzip — a collapsible "Sources" panel for one chat message, grouping a set of `<lr-source-card>` children (its default-slot light-DOM children...
 - `lr-source-card` · lr-source-card.js · `stable` since `4.0.0` · ~26 KiB gzip — one citation/source entry, meant to be a direct light-DOM child of `<lr-source-list>` (though it renders and functions fine standalone).
-- `lr-entity-dossier` · lr-entity-dossier.js · `stable` since `4.1.0` · ~148 KiB gzip — a full entity detail surface: a persistent header (`lr-entity-card` plus an optional confidence `lr-stat`) above a `lr-tab-group` strip...
+- `lr-entity-dossier` · lr-entity-dossier.js · `stable` since `4.1.0` · ~149 KiB gzip — a full entity detail surface: a persistent header (`lr-entity-card` plus an optional confidence `lr-stat`) above a `lr-tab-group` strip...
 - `lr-grounding-summary` · lr-grounding-summary.js · `stable` since `4.1.0` · ~77 KiB gzip — - the claim-level scorecard for one generated answer: supported/ unsupported claim counts, citation coverage, an optional confidence...
 - `lr-ingestion-queue` · lr-ingestion-queue.js · `stable` since `4.1.0` · ~83 KiB gzip — a controlled list of documents moving through an ingestion pipeline (upload → text extraction → chunking → embedding → indexing), each...
 - `lr-knowledge-base` · lr-knowledge-base.js · `stable` since `4.1.0` · ~156 KiB gzip — a source list for a retrieval knowledge base: sync status, indexing health, permissions, and per-row create/sync/pause/delete affordances.

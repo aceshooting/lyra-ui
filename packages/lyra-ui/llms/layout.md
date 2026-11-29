@@ -1222,7 +1222,9 @@ Home/End move through the choices, Enter or Space selects, and Escape returns to
 A disabled or inert tab cannot be selected. Author-hidden descriptors stay out of both the
 strip and the menu. `show(name)` can still select a tab by name, and `focusTab(name)` can
 focus the More trigger for a tab inside the menu. Override the `tabGroupMore` message to name the
-trigger, and set `--lr-tab-group-tab-padding` to tighten spacing in a compact header.
+trigger, and set `--lr-tab-group-tab-padding` to tighten spacing in a compact header. The group
+updates which tabs fit when their measured widths change, including after font, icon, or padding
+changes.
 
 ```html
 <script type="module">

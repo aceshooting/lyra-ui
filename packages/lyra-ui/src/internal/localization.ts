@@ -1130,6 +1130,8 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   imageEditorAspect: 'Crop aspect ratio',
   imageEditorCropScale: 'Crop size',
   imageEditorStraighten: 'Straighten (degrees)',
+  imageEditorFree: 'Free',
+  imageEditorCropKeyboard: 'Arrow keys move the crop. Shift and arrow keys resize it.',
   imageEditorCropX: 'Horizontal crop position',
   imageEditorCropY: 'Vertical crop position',
   imageEditorFlipX: 'Flip horizontally',

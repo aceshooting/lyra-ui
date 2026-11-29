@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'வெட்டுப் பகுதியின் விகிதம்',
   imageEditorCropScale: 'வெட்டுப் பகுதியின் அளவு',
   imageEditorStraighten: 'நேராக்கும் கோணம் (°)',
+  imageEditorFree: 'நிலையான விகிதமின்றி',
+  imageEditorCropKeyboard: 'வெட்டுப் பகுதியை நகர்த்த அம்புக்குறி விசைகளைப் பயன்படுத்தவும். அதன் அளவை மாற்ற Shift விசையை அழுத்திப் பிடித்து அம்புக்குறி விசைகளை அழுத்தவும்.',
   imageEditorCropX: 'வெட்டுப் பகுதியின் கிடைமட்ட நிலை',
   imageEditorCropY: 'வெட்டுப் பகுதியின் செங்குத்து நிலை',
   imageEditorFlipX: 'கிடைமட்டமாகப் புரட்டவும்',

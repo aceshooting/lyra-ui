@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Rajauksen kuvasuhde',
   imageEditorCropScale: 'Rajauksen koko',
   imageEditorStraighten: 'Suoristuskulma (°)',
+  imageEditorFree: 'Vapaa',
+  imageEditorCropKeyboard: 'Siirrä rajausta nuolinäppäimillä. Muuta rajauksen kokoa pitämällä vaihtonäppäintä (Shift) painettuna ja käyttämällä nuolinäppäimiä.',
   imageEditorCropX: 'Rajauksen vaakasijainti',
   imageEditorCropY: 'Rajauksen pystysijainti',
   imageEditorFlipX: 'Peilaa vaakasuunnassa',

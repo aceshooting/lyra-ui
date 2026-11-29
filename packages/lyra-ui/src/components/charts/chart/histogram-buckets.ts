@@ -1,3 +1,4 @@
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteInterpolate } from '../../../internal/numbers.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
@@ -14,6 +15,7 @@ interface HistogramBucketSource {
   readonly samples?: readonly LyraHistogramSample[] | null;
   readonly distribution?: LyraHistogramDistribution | null;
   readonly bins: number;
+  readonly binEdges?: readonly number[] | null;
   readonly values: readonly number[];
 }
 
@@ -81,10 +83,16 @@ export function snapshotHistogramDistribution(value: unknown): LyraHistogramDist
 
 /** @internal Preserve locale range labels for explicit, potentially unequal-width bins. */
 export function distributionBuckets(distribution: LyraHistogramDistribution, locale?: string): HistogramBucket[] {
-  return Object.freeze(distribution.binCounts.map((count, index) => {
-    const lo = distribution.edges[index]!, hi = distribution.edges[index + 1]!;
+  return edgeBuckets(distribution.edges, distribution.binCounts, locale);
+}
+
+function edgeBuckets(
+  edges: readonly number[], counts: readonly number[], locale?: string, fixedFormatter?: Intl.NumberFormat,
+): HistogramBucket[] {
+  return Object.freeze(counts.map((count, index) => {
+    const lo = edges[index]!, hi = edges[index + 1]!;
     const width = hi - lo;
-    const formatter = histogramNumberFormat(resolveActiveOrExplicitLocale(locale), width);
+    const formatter = fixedFormatter ?? histogramNumberFormat(resolveActiveOrExplicitLocale(locale), width);
     const range = (formatter as Intl.NumberFormat & { formatRange?: (start: number, end: number) => string }).formatRange;
     const label = range ? range.call(formatter, lo, hi) : `${formatter.format(lo)}–${formatter.format(hi)}`;
     return Object.freeze({ label: `\u2066${label}\u2069`, count });
@@ -99,7 +107,37 @@ export function invalidateHistogramBuckets(el: HistogramBucketSource): void {
   distributionCache.delete(el);
 }
 
+/** Finite observations on an interior boundary belong to the bin on its right.
+ * The last boundary belongs to the last bin. Outliers have no bucket. */
+export function explicitHistogramBucketIndex(value: number, edges: readonly number[]): number {
+  if (!Number.isFinite(value) || value < edges[0]! || value > edges[edges.length - 1]!) return -1;
+  let low = 0;
+  let high = edges.length - 1;
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (value < edges[middle]!) high = middle;
+    else low = middle;
+  }
+  return low;
+}
+
+function fixedBuckets(values: readonly number[], edges: readonly number[], locale: string): HistogramBucket[] {
+  if (!Array.isArray(edges) || edges.length < 2 || edges.length > 1001) return [];
+  for (let i = 0; i < edges.length; i++) {
+    if (!Number.isFinite(edges[i]) || (i > 0 && edges[i]! <= edges[i - 1]!)) return [];
+  }
+  const counts = Array<number>(edges.length - 1).fill(0);
+  for (const value of values) {
+    const index = explicitHistogramBucketIndex(value, edges);
+    if (index >= 0) counts[index]!++;
+  }
+  // Explicit thresholds can have fractional digits even when the interval spans whole decades.
+  const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), { maximumSignificantDigits: 17 });
+  return edgeBuckets(edges, counts, locale, formatter);
+}
+
 interface RawHistogramCache {
+  edges: readonly number[] | null;
   values: readonly number[];
   bins: number;
   locale: string;
@@ -113,7 +151,7 @@ export function extendHistogramBuckets(
   el: HistogramBucketSource, previous: readonly number[], removed: number, added: readonly number[],
 ): void {
   const cache = bucketCache.get(el);
-  if (!cache || cache.values !== previous || !cache.buckets.length) return;
+  if (!cache || cache.edges != null || cache.values !== previous || !cache.buckets.length) return;
   const [lo, hi] = cache.domain;
   for (let index = 0; index < removed; index++) {
     const value = previous[index];
@@ -150,7 +188,9 @@ export function histogramBinRange(el: HistogramBucketSource, index: number): rea
     const edges = distributionCache.get(el)?.edges;
     return edges ? [edges[index]!, edges[index + 1]!] : undefined;
   }
-  const [lo, hi] = bucketCache.get(el)!.domain;
+  const cache = bucketCache.get(el)!;
+  if (cache.edges) return [cache.edges[index]!, cache.edges[index + 1]!];
+  const [lo, hi] = cache.domain;
   return [finiteInterpolate(lo, hi, index / buckets.length), finiteInterpolate(lo, hi, (index + 1) / buckets.length)];
 }
 
@@ -177,18 +217,25 @@ export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
   }
   const values = rawValues(el);
   const bins = normalizeHistogramBinCount(el.bins);
+  const edges = el.binEdges ?? null;
   const cached = bucketCache.get(el);
   if (
     cached &&
     cached.values === values &&
+    cached.edges === edges &&
     cached.bins === bins &&
     cached.locale === locale
   ) {
     return cached.buckets;
   }
+  if (edges !== null) {
+    const buckets = fixedBuckets(values, edges, locale);
+    bucketCache.set(el, { values, bins, edges, locale, domain: [edges[0]!, edges[edges.length - 1]!], buckets });
+    return buckets;
+  }
   const finite = values.filter(Number.isFinite);
   const domain = histogramDomain(finite);
   const buckets = histogramBucketsInDomain(finite, bins, domain, locale);
-  bucketCache.set(el, { values, bins, locale, domain, buckets });
+  bucketCache.set(el, { values, bins, edges, locale, domain, buckets });
   return buckets;
 }

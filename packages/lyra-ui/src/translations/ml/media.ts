@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'ക്രോപ്പിന്റെ വീക്ഷണാനുപാതം',
   imageEditorCropScale: 'ക്രോപ്പിന്റെ വലുപ്പം',
   imageEditorStraighten: 'നേരെയാക്കാനുള്ള കോണം (°)',
+  imageEditorFree: 'നിശ്ചിത അനുപാതമില്ലാതെ',
+  imageEditorCropKeyboard: 'ക്രോപ്പ് നീക്കാൻ അമ്പടയാള കീകൾ ഉപയോഗിക്കുക. വലുപ്പം മാറ്റാൻ Shift അമർത്തിപ്പിടിച്ച് അമ്പടയാള കീകൾ അമർത്തുക.',
   imageEditorCropX: 'ക്രോപ്പിന്റെ തിരശ്ചീന സ്ഥാനം',
   imageEditorCropY: 'ക്രോപ്പിന്റെ ലംബ സ്ഥാനം',
   imageEditorFlipX: 'തിരശ്ചീനമായി മറിക്കുക',

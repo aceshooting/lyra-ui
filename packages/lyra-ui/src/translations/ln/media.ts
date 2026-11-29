@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Ekɛseni ya bonene ná bolai ya eteni',
   imageEditorCropScale: 'Bonene ya eteni ya kokata',
   imageEditorStraighten: 'Angle ya kosembola (°)',
+  imageEditorFree: 'Na ndelo ya motángo te',
+  imageEditorCropKeyboard: 'Salelá bafungola ya flɛ́shɛ mpo na kotindika kadre ya kokata. Finá Shift ná bafungola yango mpo na kobongola bonene ya kadre.',
   imageEditorCropX: 'Esika ya kokata na ngámbo',
   imageEditorCropY: 'Esika ya kokata na bosanda',
   imageEditorFlipX: 'Balolá na ngámbo',

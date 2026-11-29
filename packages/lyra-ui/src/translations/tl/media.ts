@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Proporsiyon ng lapad at taas ng crop',
   imageEditorCropScale: 'Laki ng crop',
   imageEditorStraighten: 'Anggulo ng pagtuwid (°)',
+  imageEditorFree: 'Malayang proporsiyon',
+  imageEditorCropKeyboard: 'Gamitin ang mga arrow key para ilipat ang crop. Pindutin nang sabay ang Shift at isang arrow key para baguhin ang laki nito.',
   imageEditorCropX: 'Pahalang na posisyon ng crop',
   imageEditorCropY: 'Patayong posisyon ng crop',
   imageEditorFlipX: 'Baligtarin nang pahalang',

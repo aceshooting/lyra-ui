@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Crop width and height ratio',
   imageEditorCropScale: 'How big di crop be',
   imageEditorStraighten: 'Angle to straighten di picture (°)',
+  imageEditorFree: 'Any width and height ratio',
+  imageEditorCropKeyboard: 'Use arrow buttons move di crop box. Hold Shift and use arrow buttons change di box size.',
   imageEditorCropX: 'Move crop left or right',
   imageEditorCropY: 'Move crop up or down',
   imageEditorFlipX: 'Flip left to right',

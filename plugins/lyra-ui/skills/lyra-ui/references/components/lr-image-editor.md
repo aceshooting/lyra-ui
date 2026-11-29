@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 3 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 4 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -26,10 +26,23 @@ Assign application presets through the JavaScript `presets` property. The export
 
 For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give that canvas `role="img"` and a localized `aria-label`, and size it responsively with CSS. The editor sets the canvas bitmap dimensions and draws there whenever the preview changes. Loading or clearing a source clears the active external canvas. Assign `undefined` to resume the built-in preview. The application owns placement, labeling, and disposal of its canvas.
 
-The preview samples the image to at most 1024 pixels on its longest edge before applying adjustments. Fine textures can look different in the preview because the export applies those adjustments to the full-resolution pixels. `exportBlob(type?, quality?)` encodes the edited crop at full resolution even while Before is selected. The default format is PNG. The method rejects if the source is unavailable or the browser cannot encode the canvas.
+Set `preview-max-edge` (property `previewMaxEdge`, default 1024, maximum 4096 pixels) for a larger preview. Export always uses the source pixel density. `comparison="split"` puts neutral and adjusted colors on opposite sides of the same transformed crop. Drag the divider on either canvas, or use the labeled comparison slider with the keyboard. The Before side starts at inline-start. The default `comparison="buttons"` keeps separate Before and After views. `density="compact"` places each label, range, and precise numeric field together in one row; the default is `default`. Set `without-builtin-presets` (property `withoutBuiltinPresets`) to hide Monochrome and Vivid while retaining Original and your application presets.
+
+Assign `.cropRatios = ['original', 'free', [4, 5], [3, 2]]` to choose and order up to 32 choices. The defaults include Original, 1:1, 4:3, 3:4, 16:9, 9:16 and Free. Set `crop-box` (property `cropBox`) to edit the crop on the full oriented image. Selecting Free also shows the box. Drag inside to move, or drag a corner or edge to resize against the rule-of-thirds grid. On the focused canvas, arrow keys move the crop and Shift+arrow keys resize it. Free mode lets width and height change independently. While manipulating the crop, both built-in and external stages display the complete oriented image; the exported file contains only the selected rectangle, without handles or grid. Returning the external canvas or disconnecting the editor releases its keyboard and pointer controls.
+
+Read `editState` to save a deeply frozen snapshot of the nine color adjustments, crop, orientation and straighten angle. Assign a complete snapshot to restore it without emitting an event. Crop size and positions are percentages of the oriented image, independent of preview resolution. Replacing an existing source resets the edit unless an edit is assigned in the same update. The first source can be supplied after the snapshot. `reset()` restores the original crop, adjustments and orientation.
+
+- `LyraImageEditorComparison = 'buttons' | 'split'`
+- `LyraImageEditorDensity = 'default' | 'compact'`
+- `LyraImageEditorCropRatio = 'original' | 'free' | readonly [number, number]`
+- `LyraImageEditorAdjustments { readonly exposure: number; readonly contrast: number; readonly highlights: number; readonly shadows: number; readonly saturation: number; readonly vibrance: number; readonly warmth: number; readonly tint: number; readonly vignette: number }`
+- `LyraImageEditorEditState { readonly adjustments: LyraImageEditorAdjustments; readonly aspect: number; readonly freeCrop: boolean; readonly cropScale: number; readonly cropX: number; readonly cropY: number; readonly straighten: number; readonly turns: number; readonly flipX: boolean; readonly flipY: boolean }`
+
+`exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Supply the URL of a higher-resolution copy of the same oriented photo as the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails.
 
 **Events:**
 
+- `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.
 
 ```html
@@ -40,4 +53,4 @@ The preview samples the image to at most 1024 pixels on its longest edge before 
 <lr-image-editor src="/photos/river.jpg" alt="Sunlit riverbank"></lr-image-editor>
 ```
 
-**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, and `controls` groups the editing controls.
+**CSS parts:** `base` wraps the editor, `preview` exposes the canvas, `controls` groups the editing controls, and `comparison-slider` exposes the split slider.

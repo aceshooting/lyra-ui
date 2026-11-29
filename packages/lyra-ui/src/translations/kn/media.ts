@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'ಕ್ರಾಪ್‌ನ ಆಕಾರ ಅನುಪಾತ',
   imageEditorCropScale: 'ಕ್ರಾಪ್‌ನ ಗಾತ್ರ',
   imageEditorStraighten: 'ನೇರಗೊಳಿಸುವ ಕೋನ (°)',
+  imageEditorFree: 'ನಿಗದಿತ ಅನುಪಾತವಿಲ್ಲದೆ',
+  imageEditorCropKeyboard: 'ಕ್ರಾಪ್ ಅನ್ನು ಸರಿಸಲು ಬಾಣದ ಕೀಲಿಗಳನ್ನು ಬಳಸಿ. ಗಾತ್ರ ಬದಲಾಯಿಸಲು Shift ಜೊತೆಗೆ ಬಾಣದ ಕೀಲಿಗಳನ್ನು ಒತ್ತಿ.',
   imageEditorCropX: 'ಕ್ರಾಪ್‌ನ ಅಡ್ಡ ಸ್ಥಾನ',
   imageEditorCropY: 'ಕ್ರಾಪ್‌ನ ಲಂಬ ಸ್ಥಾನ',
   imageEditorFlipX: 'ಅಡ್ಡವಾಗಿ ತಿರುಗಿಸಿ',

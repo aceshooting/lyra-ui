@@ -255,3 +255,136 @@ it('paints the pressed before/after toggle with the system selection pair under 
     await setForcedColors('none');
   }
 });
+
+it('restores a detached edit and reports immutable changes from controls and reset', async () => {
+  const { el, setControl } = await gradientEditor();
+  const neutral = el.editState;
+  const changes: typeof neutral[] = [];
+  el.addEventListener('lr-change', event => changes.push(event.detail.editState));
+  const adjustments = { ...neutral.adjustments, exposure: 12 };
+  el.editState = { ...neutral, adjustments, straighten: 4, flipY: true };
+  adjustments.exposure = 90;
+  expect(el.editState.adjustments.exposure).to.equal(12);
+  expect(changes.length).to.equal(0);
+  await setControl('straighten-number', '7', 'change');
+  expect(changes.length).to.equal(1);
+  expect(changes[0]).to.deep.equal(el.editState);
+  expect(Object.isFrozen(changes[0])).to.equal(true);
+  expect(Object.isFrozen(changes[0]!.adjustments)).to.equal(true);
+  el.reset();
+  expect(el.editState).to.deep.equal(neutral);
+  expect(changes.length).to.equal(2);
+  el.reset();
+  expect(changes.length).to.equal(2);
+});
+
+it('exports the captured edit from a different resolution without replacing the preview', async () => {
+  const { el, root } = await gradientEditor();
+  el.editState = { ...el.editState, cropScale: 50, turns: 1 };
+  await el.updateComplete;
+  const preview = el.src;
+  const exporting = el.exportBlob('image/png', undefined, photo());
+  el.reset();
+  const bitmap = await createImageBitmap(await exporting);
+  expect([bitmap.width, bitmap.height]).to.deep.equal([400, 600]);
+  bitmap.close();
+  expect(el.src).to.equal(preview);
+  expect(root.querySelector('img')!.naturalWidth).to.equal(8);
+  let rejected = false;
+  try { await el.exportBlob('image/png', undefined, 'javascript:alert(1)'); } catch { rejected = true; }
+  expect(rejected).to.equal(true);
+});
+
+it('keeps supplied edits when loading the first image and when restoring image and edit together', async () => {
+  const el = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+  const neutral = el.editState;
+  el.editState = { ...neutral, turns: 1 };
+  el.src = photo();
+  await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'));
+  expect(el.editState.turns).to.equal(1);
+  el.src = '';
+  el.editState = { ...neutral, cropScale: 75 };
+  await el.updateComplete;
+  expect(el.editState.cropScale).to.equal(75);
+  el.src = photo();
+  await waitUntil(() => !!el.shadowRoot!.querySelector('canvas'));
+  el.src = '';
+  await el.updateComplete;
+  expect(el.editState).to.deep.equal(neutral);
+});
+
+it('edits configured free and locked crops on an external stage and removes stage interactions on release', async () => {
+  const { el, root, setControl } = await gradientEditor();
+  el.cropRatios = ['free', [4, 5], [3, 2]];
+  await el.updateComplete;
+  const options = () => Array.from(root.querySelector<HTMLSelectElement>('[name="aspect"]')!.options)
+    .filter(option => !option.disabled).map(option => option.value);
+  expect(options()).to.deep.equal(['free', '0.8', '1.5']);
+  const external = document.createElement('canvas');
+  external.setAttribute('aria-label', 'Photo');
+  external.style.width = '320px';
+  external.style.height = '240px';
+  el.after(external);
+  try {
+    el.previewCanvas = external;
+    await setControl('aspect', 'free', 'change');
+    expect(el.editState.freeCrop).to.equal(true);
+    expect(external.tabIndex).to.equal(0);
+    await focusByKeyboard(external);
+    await sendKeys({ press: 'Shift+ArrowLeft' });
+    await el.updateComplete;
+    expect(el.editState.aspect).to.be.lessThan(8 / 6);
+    expect(external.width).to.equal(8);
+    await setControl('aspect', '0.8', 'change');
+    expect(el.editState.freeCrop).to.equal(false);
+    expect(external.hasAttribute('tabindex')).to.equal(false);
+    el.cropBox = true;
+    await el.updateComplete;
+    expect([external.width, external.height]).to.deep.equal([8, 6]);
+    const bitmap = await createImageBitmap(await el.exportBlob());
+    expect(bitmap.width).to.be.lessThan(external.width);
+    bitmap.close();
+    el.previewCanvas = undefined;
+    await el.updateComplete;
+    expect(root.querySelector('canvas')!.tabIndex).to.equal(0);
+    expect(external.hasAttribute('aria-description')).to.equal(false);
+    expect(external.getAttribute('aria-label')).to.equal('Photo');
+    el.cropBox = false;
+    await el.updateComplete;
+    expect(root.querySelector('canvas')!.hasAttribute('tabindex')).to.equal(false);
+  } finally {
+    external.remove();
+  }
+});
+
+it('does not attach crop controls to a caller canvas from an update completed after disconnect', async () => {
+  const { el } = await gradientEditor();
+  const external = document.createElement('canvas');
+  el.previewCanvas = external;
+  el.cropBox = true;
+  el.remove();
+  await el.updateComplete;
+  expect(external.hasAttribute('tabindex')).to.equal(false);
+  expect(external.hasAttribute('aria-description')).to.equal(false);
+  expect(external.style.touchAction).to.equal('');
+});
+
+it('reinstates external crop controls after a same-task move cancels a pending preview frame', async () => {
+  const { el } = await gradientEditor();
+  const external = document.createElement('canvas');
+  el.previewCanvas = external;
+  el.cropBox = true;
+  await el.updateComplete;
+  expect(external.tabIndex).to.equal(0);
+  el.editState = { ...el.editState, cropScale: 75 };
+  await el.updateComplete;
+  const parent = el.parentNode!;
+  el.remove();
+  expect(external.hasAttribute('tabindex')).to.equal(false);
+  parent.appendChild(el);
+  await nextFrame();
+  expect(external.tabIndex).to.equal(0);
+  const before = el.editState.cropX;
+  external.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+  expect(el.editState.cropX).to.be.greaterThan(before);
+});

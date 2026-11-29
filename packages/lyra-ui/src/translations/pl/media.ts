@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Proporcje kadru',
   imageEditorCropScale: 'Rozmiar kadru',
   imageEditorStraighten: 'Kąt prostowania (°)',
+  imageEditorFree: 'Dowolne',
+  imageEditorCropKeyboard: 'Użyj klawiszy strzałek, aby przesunąć kadr. Aby zmienić jego rozmiar, przytrzymaj Shift i użyj klawiszy strzałek.',
   imageEditorCropX: 'Położenie kadru w poziomie',
   imageEditorCropY: 'Położenie kadru w pionie',
   imageEditorFlipX: 'Odbij w poziomie',

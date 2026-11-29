@@ -1091,6 +1091,8 @@ export type LyraMessageKey =
   | 'imageEditorAspect'
   | 'imageEditorCropScale'
   | 'imageEditorStraighten'
+  | 'imageEditorFree'
+  | 'imageEditorCropKeyboard'
   | 'imageEditorCropX'
   | 'imageEditorCropY'
   | 'imageEditorFlipX'

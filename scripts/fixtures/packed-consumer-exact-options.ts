@@ -1,6 +1,10 @@
-import { toast, type ConfirmOptions, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
+import { toast, type ConfirmOptions, type LyraImageEditorEditState, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
 import { LyraInput } from '@aceshooting/lyra-ui/components/lr-input.js';
-import type { LyraMapControls, LyraMapRasterDataLayer, LyraMapVectorDataLayer } from '@aceshooting/lyra-ui/components/lr-map.js';
+import type { LyraHistogram } from '@aceshooting/lyra-ui/components/lr-histogram.js';
+import type { LyraImageEditor } from '@aceshooting/lyra-ui/components/lr-image-editor.js';
+import type {
+  LyraMap, LyraMapControls, LyraMapLineOptions, LyraMapPlaybackProgressDetail, LyraMapRasterDataLayer, LyraMapVectorDataLayer,
+} from '@aceshooting/lyra-ui/components/lr-map.js';
 import { getLyraEventTarget } from '@aceshooting/lyra-ui/utilities/event-target.js';
 import { createScopedRegistry } from '@aceshooting/lyra-ui/utilities/scoped-registry.js';
 import type { LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
@@ -93,3 +97,46 @@ layeredLayout({ nodes: [], edges: [], options: undefined });
 lyraStyleAttributes({ density: undefined });
 declare const markerConstructor: new (options?: { color?: string }) => InstanceType<MaplibreModule['Marker']>;
 export const compatibleMarkerConstructor: MaplibreModule['Marker'] = markerConstructor;
+
+declare const imageEditor: LyraImageEditor;
+const previewOptions: Pick<LyraImageEditor, 'previewCanvas'> = {};
+previewOptions.previewCanvas = document.createElement('canvas');
+delete previewOptions.previewCanvas;
+imageEditor.previewCanvas = document.createElement('canvas');
+imageEditor.previewCanvas = undefined;
+// @ts-expect-error A preview surface must be a canvas.
+imageEditor.previewCanvas = document.createElement('div');
+const edit: LyraImageEditorEditState = imageEditor.editState;
+imageEditor.editState = { ...edit, adjustments: { ...edit.adjustments, exposure: 12 } };
+imageEditor.addEventListener('lr-change', event => {
+  imageEditor.editState = event.detail.editState;
+  // @ts-expect-error Event snapshots expose read-only adjustments.
+  event.detail.editState.adjustments.exposure = 0;
+});
+
+declare const playbackMap: LyraMap;
+export const linePaint: LyraMapLineOptions = { field: 'mode', opacityField: 'day', opacities: [['weekday', 0.5]] };
+export const defaultOpacityField: LyraMapLineOptions = { ...linePaint, opacityField: undefined };
+playbackMap.playbackFollow = true;
+playbackMap.playbackFollowDuration = 250;
+playbackMap.playbackFollowZoom = 12;
+playbackMap.playbackFollowZoom = undefined;
+playbackMap.playbackPaint = { headRadius: 4, trailWidth: undefined };
+playbackMap.playbackPaint = undefined;
+playbackMap.addEventListener('lr-map-playback-ended', event => {
+  const detail: LyraMapPlaybackProgressDetail = event.detail;
+  const time: number = detail.time;
+  const index: number = detail.index;
+  void [time, index];
+  // @ts-expect-error The ended event reports a read-only observation index.
+  event.detail.index = 0;
+});
+
+declare const histogram: LyraHistogram;
+histogram.binEdges = [0, 20, 60, 100] as const;
+histogram.binEdges = null;
+histogram.categoryColors = [['Morning', 'steelblue'], ['Afternoon', 'darkorange']] as const;
+// @ts-expect-error Bin edges must be numbers.
+histogram.binEdges = ['0', '20'];
+// @ts-expect-error Each category must be paired with a color string.
+histogram.categoryColors = [['Morning', 1]];

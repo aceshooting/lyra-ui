@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'יחס ממדים לחיתוך',
   imageEditorCropScale: 'גודל החיתוך',
   imageEditorStraighten: 'זווית יישור (°)',
+  imageEditorFree: 'יחס חופשי',
+  imageEditorCropKeyboard: 'מקשֵי החצים מזיזים את מסגרת החיתוך. יש ללחוץ על Shift ועל מקש חץ כדי לשנות את גודל המסגרת.',
   imageEditorCropX: 'מיקום החיתוך האופקי',
   imageEditorCropY: 'מיקום החיתוך האנכי',
   imageEditorFlipX: 'היפוך אופקי',

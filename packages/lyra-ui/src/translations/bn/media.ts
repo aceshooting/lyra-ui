@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'ক্রপের আকৃতির অনুপাত',
   imageEditorCropScale: 'ক্রপের আকার',
   imageEditorStraighten: 'সোজা করার কোণ (°)',
+  imageEditorFree: 'নির্দিষ্ট অনুপাত ছাড়া',
+  imageEditorCropKeyboard: 'ক্রপ সরাতে তীরচিহ্নের কী ব্যবহার করুন। আকার বদলাতে Shift চেপে ধরে তীরচিহ্নের কী চাপুন।',
   imageEditorCropX: 'ক্রপের অনুভূমিক অবস্থান',
   imageEditorCropY: 'ক্রপের উল্লম্ব অবস্থান',
   imageEditorFlipX: 'অনুভূমিকভাবে উল্টান',

@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Beskärningens bildförhållande',
   imageEditorCropScale: 'Beskärningsstorlek',
   imageEditorStraighten: 'Upprätningsvinkel (°)',
+  imageEditorFree: 'Fritt',
+  imageEditorCropKeyboard: 'Flytta beskärningsområdet med piltangenterna. Håll ned Skift medan du använder piltangenterna för att ändra storleken.',
   imageEditorCropX: 'Vågrät beskärningsposition',
   imageEditorCropY: 'Lodrät beskärningsposition',
   imageEditorFlipX: 'Vänd vågrätt',

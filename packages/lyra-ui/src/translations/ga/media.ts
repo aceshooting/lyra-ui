@@ -135,6 +135,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Cóimheas treoíochta na bearrtha',
   imageEditorCropScale: 'Méid na bearrtha',
   imageEditorStraighten: 'Uillinn dhírithe (°)',
+  imageEditorFree: 'Saor',
+  imageEditorCropKeyboard: 'Úsáid na saigheadeochracha chun an limistéar bearrtha a bhogadh. Coinnigh Shift síos agus brúigh na saigheadeochracha chun a mhéid a athrú.',
   imageEditorCropX: 'Suíomh cothrománach na bearrtha',
   imageEditorCropY: 'Suíomh ingearach na bearrtha',
   imageEditorFlipX: 'Smeach go cothrománach',

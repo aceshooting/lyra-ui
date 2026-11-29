@@ -53,5 +53,10 @@ it('copies finite zoom and opacity stops, bounds outputs, and keeps the first va
   expect(lineOptions({ width: 7, widthStops: [[NaN, 4]] }).width).to.equal(7);
   expect(projected.categoryOpacities).to.deep.equal([['rail', 1], ['air', 0]]);
   expect(lineOptions({ opacities }).categoryOpacities).to.deep.equal([]);
+  expect(lineOptions({ opacityField: ' day ', opacities }).opacityField).to.equal('day');
+  expect(lineOptions({ field: 'mode', opacityField: ' ', opacities }).opacityField).to.equal('mode');
+  expect(lineOptions(Object.defineProperty({ field: 'mode', opacities }, 'opacityField', {
+    get() { reads++; return 'day'; },
+  })).opacityField).to.equal('mode');
   expect(reads).to.equal(0);
 });

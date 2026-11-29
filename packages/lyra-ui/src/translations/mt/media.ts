@@ -135,6 +135,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Proporzjon tal-qtugħ',
   imageEditorCropScale: 'Daqs tal-qtugħ',
   imageEditorStraighten: 'Angolu tal-iddrittar (°)',
+  imageEditorFree: 'Proporzjon liberu',
+  imageEditorCropKeyboard: 'Uża t-tasti tal-vleġeġ biex iċċaqlaq iż-żona tal-qtugħ. Żomm it-tast Shift magħfus waqt li tuża t-tasti tal-vleġeġ biex tibdel id-daqs tagħha.',
   imageEditorCropX: 'Pożizzjoni orizzontali tal-qtugħ',
   imageEditorCropY: 'Pożizzjoni vertikali tal-qtugħ',
   imageEditorFlipX: 'Aqleb orizzontalment',

@@ -133,6 +133,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Razmerje stranic izreza',
   imageEditorCropScale: 'Velikost izreza',
   imageEditorStraighten: 'Kot poravnave (°)',
+  imageEditorFree: 'Prosto',
+  imageEditorCropKeyboard: 'S puščičnimi tipkami premaknite izrez. Če želite spremeniti njegovo velikost, med uporabo puščičnih tipk držite tipko Shift.',
   imageEditorCropX: 'Vodoravni položaj izreza',
   imageEditorCropY: 'Navpični položaj izreza',
   imageEditorFlipX: 'Zrcali vodoravno',

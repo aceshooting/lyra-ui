@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'อัตราส่วนภาพที่ครอบตัด',
   imageEditorCropScale: 'ขนาดพื้นที่ครอบตัด',
   imageEditorStraighten: 'มุมปรับภาพให้ตรง (°)',
+  imageEditorFree: 'ไม่ล็อกอัตราส่วน',
+  imageEditorCropKeyboard: 'ใช้ปุ่มลูกศรเพื่อเลื่อนพื้นที่ครอบตัด กด Shift ค้างไว้แล้วกดปุ่มลูกศรเพื่อปรับขนาดพื้นที่ครอบตัด',
   imageEditorCropX: 'ตำแหน่งครอบตัดแนวนอน',
   imageEditorCropY: 'ตำแหน่งครอบตัดแนวตั้ง',
   imageEditorFlipX: 'พลิกแนวนอน',

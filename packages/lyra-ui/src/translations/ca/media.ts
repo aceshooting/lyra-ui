@@ -131,6 +131,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Relació d’aspecte del retall',
   imageEditorCropScale: 'Mida del retall',
   imageEditorStraighten: 'Angle de redreçament (°)',
+  imageEditorFree: 'Lliure',
+  imageEditorCropKeyboard: 'Moveu el retall amb les tecles de fletxa. Per canviar-ne la mida, manteniu premuda la tecla Majúscules mentre premeu les fletxes.',
   imageEditorCropX: 'Posició horitzontal del retall',
   imageEditorCropY: 'Posició vertical del retall',
   imageEditorFlipX: 'Capgira horitzontalment',

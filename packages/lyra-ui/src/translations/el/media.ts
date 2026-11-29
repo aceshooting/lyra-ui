@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Αναλογία διαστάσεων περικοπής',
   imageEditorCropScale: 'Μέγεθος περικοπής',
   imageEditorStraighten: 'Γωνία ευθυγράμμισης (°)',
+  imageEditorFree: 'Ελεύθερη',
+  imageEditorCropKeyboard: 'Μετακινήστε την περιοχή περικοπής με τα πλήκτρα βέλους. Για να αλλάξετε το μέγεθός της, κρατήστε πατημένο το Shift και χρησιμοποιήστε τα πλήκτρα βέλους.',
   imageEditorCropX: 'Οριζόντια θέση περικοπής',
   imageEditorCropY: 'Κατακόρυφη θέση περικοπής',
   imageEditorFlipX: 'Οριζόντια αναστροφή',

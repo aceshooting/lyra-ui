@@ -70,11 +70,18 @@ export function mutedCategoryOpacityExpression(
 /** Composes categorical line opacity with the interactive legend's hidden-category multiplier. */
 export function lineOpacityExpression(
   field: string | undefined,
+  opacityField: string | undefined,
   opacity: number,
   categories: readonly (readonly [string, number])[],
   hidden: readonly string[],
   multiplier: number,
 ): number | unknown[] {
+  if (opacityField && opacityField !== field && categories.length) {
+    const base = ['match', ['get', opacityField], ...categories.flat(), opacity];
+    return field && hidden.length
+      ? ['*', base, mutedCategoryOpacityExpression(field, hidden, multiplier)]
+      : base;
+  }
   if (!field || (!categories.length && !hidden.length)) return opacity;
   if (!categories.length) return mutedCategoryOpacityExpression(field, hidden, opacity * multiplier, opacity);
   const outputs = new Map(categories);

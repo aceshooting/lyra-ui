@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Nisbah aspek pemangkasan',
   imageEditorCropScale: 'Saiz pemangkasan',
   imageEditorStraighten: 'Sudut meluruskan (°)',
+  imageEditorFree: 'Nisbah bebas',
+  imageEditorCropKeyboard: 'Gunakan kekunci anak panah untuk mengalihkan kawasan pemangkasan. Tahan Shift sambil menekan kekunci anak panah untuk mengubah saiznya.',
   imageEditorCropX: 'Kedudukan pemangkasan mendatar',
   imageEditorCropY: 'Kedudukan pemangkasan menegak',
   imageEditorFlipX: 'Balikkan secara mendatar',

@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Қию жақтарының арақатынасы',
   imageEditorCropScale: 'Қию өлшемі',
   imageEditorStraighten: 'Түзету бұрышы (°)',
+  imageEditorFree: 'Еркін арақатынас',
+  imageEditorCropKeyboard: 'Қию аймағын жылжыту үшін бағыттауыш пернелерді пайдаланыңыз. Өлшемін өзгерту үшін Shift пернесін басып тұрып, бағыттауыш пернелерді басыңыз.',
   imageEditorCropX: 'Қиюдың көлденең орны',
   imageEditorCropY: 'Қиюдың тік орны',
   imageEditorFlipX: 'Көлденең шағылыстыру',

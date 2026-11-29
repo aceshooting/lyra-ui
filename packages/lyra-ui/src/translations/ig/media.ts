@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Oke obosara na ịdị elu nke mbepụ',
   imageEditorCropScale: 'Nha mbepụ',
   imageEditorStraighten: 'Akụkụ ịgbatị onyonyo (°)',
+  imageEditorFree: 'Enweghị oke a kapịrị ọnụ',
+  imageEditorCropKeyboard: 'Jiri igodo akụ bugharịa etiti mbepụ. Jide Shift ma pịa igodo akụ iji gbanwee nha etiti ahụ.',
   imageEditorCropX: 'Ọnọdụ mbepụ n’akụkụ',
   imageEditorCropY: 'Ọnọdụ mbepụ n’elu ma ọ bụ n’ala',
   imageEditorFlipX: 'Tụgharịa n’aka ekpe na aka nri',

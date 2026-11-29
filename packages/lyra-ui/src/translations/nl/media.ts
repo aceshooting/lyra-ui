@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Beeldverhouding van de uitsnede',
   imageEditorCropScale: 'Grootte van de uitsnede',
   imageEditorStraighten: 'Rechttrekhoek (°)',
+  imageEditorFree: 'Vrij',
+  imageEditorCropKeyboard: 'Verplaats de uitsnede met de pijltoetsen. Houd Shift ingedrukt terwijl u de pijltoetsen gebruikt om de grootte aan te passen.',
   imageEditorCropX: 'Horizontale positie van de uitsnede',
   imageEditorCropY: 'Verticale positie van de uitsnede',
   imageEditorFlipX: 'Horizontaal spiegelen',

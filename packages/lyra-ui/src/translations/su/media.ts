@@ -127,6 +127,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Babandingan lébar jeung jangkung potongan',
   imageEditorCropScale: 'Ukuran potongan',
   imageEditorStraighten: 'Sudut pikeun ngalempengkeun (°)',
+  imageEditorFree: 'Babandingan bébas',
+  imageEditorCropKeyboard: 'Paké tombol panah pikeun ngagésér daérah potongan. Tahan Shift bari mencét tombol panah pikeun ngarobah ukuranana.',
   imageEditorCropX: 'Posisi potongan ka kénca atawa ka katuhu',
   imageEditorCropY: 'Posisi potongan ka luhur atawa ka handap',
   imageEditorFlipX: 'Balikkeun kénca-katuhu',

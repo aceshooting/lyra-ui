@@ -685,6 +685,7 @@ describe('child map event ownership', () => {
       'lr-map-pick',
       'lr-map-pick-cancel',
       'lr-map-pick-cancel-request',
+      'lr-map-playback-ended',
       'lr-map-playback-progress',
       'lr-map-pointer-leave',
       'lr-map-pointer-move',

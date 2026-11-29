@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'Uwiano wa upana na urefu wa sehemu ya kukata',
   imageEditorCropScale: 'Ukubwa wa sehemu ya kukata',
   imageEditorStraighten: 'Pembe ya kunyoosha picha (°)',
+  imageEditorFree: 'Uwiano wowote',
+  imageEditorCropKeyboard: 'Tumia vitufe vya mishale kusogeza fremu ya ukataji. Shikilia Shift na utumie vitufe vya mishale kubadili ukubwa wa fremu.',
   imageEditorCropX: 'Nafasi ya kukata kwa mlalo',
   imageEditorCropY: 'Nafasi ya kukata kwa wima',
   imageEditorFlipX: 'Geuza kwa mlalo',

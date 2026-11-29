@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'نسبت ابعاد برش',
   imageEditorCropScale: 'اندازهٔ برش',
   imageEditorStraighten: 'زاویهٔ صاف کردن (°)',
+  imageEditorFree: 'نسبت آزاد',
+  imageEditorCropKeyboard: 'با کلیدهای جهت‌نما کادر برش را جابه‌جا کنید. برای تغییر اندازهٔ کادر، Shift را نگه دارید و کلیدهای جهت‌نما را بزنید.',
   imageEditorCropX: 'موقعیت افقی برش',
   imageEditorCropY: 'موقعیت عمودی برش',
   imageEditorFlipX: 'وارونگی افقی',

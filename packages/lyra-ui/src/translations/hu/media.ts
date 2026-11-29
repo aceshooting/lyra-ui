@@ -129,6 +129,8 @@ const strings: LyraLocaleStrings = {
   imageEditorAspect: 'A kivágás képaránya',
   imageEditorCropScale: 'A kivágás mérete',
   imageEditorStraighten: 'Kiegyenesítés szöge (°)',
+  imageEditorFree: 'Szabad',
+  imageEditorCropKeyboard: 'A kivágást a nyílbillentyűkkel mozgathatja. Az átméretezéshez tartsa lenyomva a Shift billentyűt a nyílbillentyűk használata közben.',
   imageEditorCropX: 'A kivágás vízszintes helyzete',
   imageEditorCropY: 'A kivágás függőleges helyzete',
   imageEditorFlipX: 'Vízszintes tükrözés',
