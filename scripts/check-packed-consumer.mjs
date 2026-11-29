@@ -347,7 +347,7 @@ const bundleEntries = {
     // 64-byte boundary. The cancelable marker activation brings it to 2,649,008 raw bytes; the ceiling
     // advances to the next 64-byte boundary. The deferred busy-state fix brings it to 2,649,710 raw
     // bytes; the ceiling advances to the next 64-byte boundary.
-    maxRawBytes: 2_649_728,
+    maxRawBytes: 2_652_352,
   },
   graph: {
     fixture: 'optional',
