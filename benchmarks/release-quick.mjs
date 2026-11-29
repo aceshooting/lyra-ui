@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as catalog from './fixtures/catalog.mjs';
+import { parseReleaseTag, validatePublishedManifest, validateTarballIdentity } from '../scripts/release-integrity.mjs';
+import { extractTarEntries, parseJsonBuffer } from '../packages/lyra-ui/scripts/npm-tarball.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageName = '@aceshooting/lyra-ui';
@@ -14,6 +16,32 @@ const comparisonCount = quickScenarioIds.length * Object.keys(catalog.METRICS).l
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const tarEnvironment = { ...process.env, LC_ALL: 'C', TAR_OPTIONS: '' };
+
+export function validateBaselineArchive(archive, { version, digest, candidateCommit, repository = root }) {
+  const expected = parseReleaseTag(`lyra-ui@${version}`);
+  assert.match(digest ?? '', /^[a-f0-9]{64}$/u);
+  assert.match(candidateCommit ?? '', /^[a-f0-9]{40}$/u);
+  assert.ok(lstatSync(archive).isFile(), 'Baseline must be a regular file');
+  const bytes = readFileSync(archive);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), digest,
+    'Baseline does not match the verified published tarball');
+
+  const tag = `refs/tags/${expected.tag}`;
+  const gitInRepository = (...args) => execFileSync('git', args, { cwd: repository, encoding: 'utf8' }).trim();
+  assert.equal(gitInRepository('cat-file', '-t', tag), 'tag', 'Baseline must have an annotated release tag');
+  const baselineCommit = gitInRepository('rev-parse', '--verify', `${tag}^{commit}`);
+  assert.notEqual(baselineCommit, candidateCommit, 'Baseline tag must precede the candidate');
+  gitInRepository('merge-base', '--is-ancestor', baselineCommit, candidateCommit);
+  const source = JSON.parse(gitInRepository('show', `${baselineCommit}:${expected.directory}/package.json`));
+  validateTarballIdentity(source, expected);
+
+  const manifestPath = 'package/package.json';
+  const packed = parseJsonBuffer(extractTarEntries(bytes, [manifestPath]).get(manifestPath), manifestPath);
+  validateTarballIdentity(packed, expected);
+  validatePublishedManifest(packed, source);
+  return baselineCommit;
+}
 
 export function validateComparison(comparison, exitCode) {
   assert.ok(exitCode === 0 || exitCode === 1, `Quick comparison exited with status ${exitCode}`);
@@ -91,9 +119,12 @@ function main() {
     run('npm', 'pack', `${packageName}@${baselineVersion}`, '--ignore-scripts', '--pack-destination', inputs,
       '--registry=https://registry.npmjs.org');
     const archive = join(inputs, `aceshooting-lyra-ui-${baselineVersion}.tgz`);
-    assert.equal(sha256(archive), baselineSha256, 'Baseline does not match the verified published tarball');
-    run(process.execPath, 'scripts/release-integrity.mjs', 'validate-tarball', '--tag', `lyra-ui@${baselineVersion}`, '--file', archive);
-    run('tar', '-xzf', archive, '-C', inputs, '--no-same-owner', '--no-same-permissions');
+    const baselineCommit = validateBaselineArchive(archive, {
+      version: baselineVersion, digest: baselineSha256, candidateCommit: commit,
+    });
+    execFileSync('tar', ['-xzf', archive, '-C', inputs, '--no-same-owner', '--no-same-permissions'], {
+      cwd: root, env: tarEnvironment, stdio: 'inherit',
+    });
     const baselineDir = join(inputs, 'package');
     symlinkSync(join(candidateDir, 'node_modules'), join(baselineDir, 'node_modules'), 'dir');
 
@@ -102,7 +133,7 @@ function main() {
     assert.deepEqual(baselinePaths, candidatePaths, 'Both packages must resolve the same installed Lit runtime');
     const runtimeVersions = Object.fromEntries(Object.entries(candidatePaths).map(([name, file]) => [name, ownerVersion(file, name)]));
     const metadata = {
-      commit, runId, runAttempt, baselineVersion, baselineSha256, runtimeVersions,
+      commit, runId, runAttempt, baselineVersion, baselineCommit, baselineSha256, runtimeVersions,
       lockfileSha256: sha256(join(root, 'pnpm-lock.yaml')),
     };
     writeFileSync(join(evidence, 'inputs.json'), `${JSON.stringify(metadata, null, 2)}\n`, { flag: 'wx' });
