@@ -214,3 +214,60 @@ it('mobile-breakpoint="auto" re-measures a collapsed menu whose items shrink wit
   await waitUntil(() => !menu.collapsed, 'narrower items fit the unchanged header');
   expect(header.style.inlineSize).to.equal(`${CHROME + 700}px`);
 });
+
+describe('lr-navigation-menu mobile-breakpoint="auto" with collapsed-only item styles', () => {
+  let sheet: HTMLStyleElement | undefined;
+
+  beforeEach(() => {
+    // Application styles that show a start icon only in the folded list.
+    sheet = document.createElement('style');
+    sheet.textContent = `
+      lr-navigation-menu:state(collapsed) lr-navigation-menu-item .folded-icon { display: inline-block; inline-size: 48px; block-size: 1em; }
+      lr-navigation-menu:not(:state(collapsed)) lr-navigation-menu-item .folded-icon { display: none; }
+    `;
+    document.head.append(sheet);
+  });
+
+  afterEach(() => {
+    sheet?.remove();
+    sheet = undefined;
+  });
+
+  async function foldedIconHeader(width: number): Promise<HeaderFixture> {
+    const root = await fixture<HTMLDivElement>(html`<div style="display:flex;align-items:center;inline-size:${width}px">
+      <div style="flex:none;inline-size:160px">Brand</div>
+      <lr-navigation-menu mobile-breakpoint="auto" style="--lr-navigation-menu-auto-collapse-margin: 0">
+        ${['Home', 'Projects', 'Reports', 'Team', 'Settings'].map(
+          label => html`<lr-navigation-menu-item href="#${label}"><span slot="start" class="folded-icon"></span>${label}</lr-navigation-menu-item>`,
+        )}
+      </lr-navigation-menu>
+      <div style="flex:none;inline-size:200px">Actions</div>
+    </div>`);
+    const menu = root.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    await menu.updateComplete;
+    await settle();
+    return { header: root, menu };
+  }
+
+  it('measures the expanded row without the collapsed-only icons and unfolds once it fits', async () => {
+    const wide = await foldedIconHeader(2000);
+    expect(wide.menu.collapsed).to.equal(false);
+    const needed = layoutRow(wide.menu);
+    const { header, menu } = await foldedIconHeader(CHROME + 120);
+    await waitUntil(() => menu.collapsed, 'a narrow header collapses');
+    header.style.inlineSize = `${Math.ceil(needed) + 3 + CHROME}px`;
+    await waitUntil(() => !menu.collapsed, `the ${needed}px words-only row fits ${Math.ceil(needed) + 3}px`);
+    expect(oneRow(menu), 'the expanded items share one row').to.equal(true);
+    let flips = 0;
+    const observer = new MutationObserver(() => { flips += 1; });
+    observer.observe(menu.shadowRoot!, { childList: true, subtree: true });
+    await settle();
+    await aTimeout(50);
+    await settle();
+    observer.disconnect();
+    expect(menu.collapsed, 'stays expanded').to.equal(false);
+    expect(flips, 'no layout flips once settled').to.equal(0);
+    header.style.inlineSize = `${Math.floor(needed) - 1 + CHROME}px`;
+    await waitUntil(() => menu.collapsed, 'a row 1px too wide still collapses');
+  });
+});

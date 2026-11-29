@@ -31852,6 +31852,8 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
   measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  always as the bar layout draws it (without the `collapsed` custom state, so styles keyed on
+  `:state(collapsed)`, such as icons shown only in the folded list, never hold the menu collapsed),
   in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
   the threshold), and re-evaluates on resize, web-font loads, item, label or slot changes, and any
   change to an item's natural size, including while the collapsed list is hidden. It collapses as soon
@@ -42441,8 +42443,9 @@ The shared file-intake event detail and rejection types are available as type-on
 file's `/`-separated path relative to its selection root, or `''` for a loose file: a file from a
 dropped folder reports the path from the drop root, starting with the folder's own name
 (`photos/2024/beach.jpg`), the same shape a `directory` picker selection carries in
-`File.webkitRelativePath` (returned for any other file). The `File` objects and the form value are
-never modified:
+`File.webkitRelativePath` (returned for any other file). It also accepts a test environment's
+substitute `File` (happy-dom, jsdom) or another well-formed file-like object, reading only its
+metadata. The `File` objects and the form value are never modified:
 
 ```js
 input.addEventListener('lr-files', (event) => {

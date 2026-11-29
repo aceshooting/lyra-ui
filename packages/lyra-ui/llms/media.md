@@ -3672,8 +3672,9 @@ The shared file-intake event detail and rejection types are available as type-on
 file's `/`-separated path relative to its selection root, or `''` for a loose file: a file from a
 dropped folder reports the path from the drop root, starting with the folder's own name
 (`photos/2024/beach.jpg`), the same shape a `directory` picker selection carries in
-`File.webkitRelativePath` (returned for any other file). The `File` objects and the form value are
-never modified:
+`File.webkitRelativePath` (returned for any other file). It also accepts a test environment's
+substitute `File` (happy-dom, jsdom) or another well-formed file-like object, reading only its
+metadata. The `File` objects and the form value are never modified:
 
 ```js
 input.addEventListener('lr-files', (event) => {

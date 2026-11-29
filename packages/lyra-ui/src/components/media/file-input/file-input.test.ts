@@ -4733,4 +4733,32 @@ describe("relative paths of dropped folder files", () => {
     expect(el.relativePathOf(file)).to.equal("");
     expect(el.relativePathOf({ name: "fake", webkitRelativePath: "x/fake" } as unknown as File)).to.equal("");
   });
+
+  it("reads the path of a test environment's substitute File and of a File from another realm", async () => {
+    const el = (await fixture(html`<lr-file-input></lr-file-input>`)) as LyraFileInput;
+    // The shape happy-dom and jsdom File objects present: own fields, Object prototype, no brand.
+    const substitute = {
+      name: "beach.jpg", size: 3, type: "image/jpeg", lastModified: 0, webkitRelativePath: "photos/beach.jpg",
+      slice: () => new Blob(), arrayBuffer: async () => new ArrayBuffer(3), stream: () => new Blob().stream(), text: async () => "",
+    };
+    expect(Object.prototype.toString.call(substitute)).to.equal("[object Object]");
+    expect(el.relativePathOf(substitute as unknown as File)).to.equal("photos/beach.jpg");
+    expect(el.relativePathOf({ ...substitute, arrayBuffer: undefined, stream: undefined } as unknown as File)).to.equal("");
+    expect(el.relativePathOf({ ...substitute, size: "3" } as unknown as File)).to.equal("");
+    expect(el.relativePathOf(null as unknown as File)).to.equal("");
+    expect(el.relativePathOf("photos/beach.jpg" as unknown as File)).to.equal("");
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    try {
+      const ForeignFile = (frame.contentWindow as unknown as { File: typeof File }).File;
+      const foreign = new ForeignFile(["x"], "foreign.txt");
+      Object.defineProperty(foreign, "webkitRelativePath", { value: "dir/foreign.txt" });
+      expect(el.relativePathOf(foreign)).to.equal("dir/foreign.txt");
+    } finally {
+      frame.remove();
+    }
+    // A substitute never enters the form value: only real files of a recognized realm do.
+    el.files = [substitute as unknown as File];
+    expect(el.files.length).to.equal(0);
+  });
 });

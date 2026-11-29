@@ -10,7 +10,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { setCustomState } from '../../../internal/custom-states.js';
+import { hasCustomState, setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
@@ -130,7 +130,9 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  *
  * `mobile-breakpoint="auto"` collapses instead when the items no longer fit on one row in the
  * menu's content box: the menu measures the row's natural inline size (items at their own widths
- * plus the gap) in the layout pixels of its content box, so an ancestor CSS `zoom` or transform
+ * plus the gap) as the bar layout draws it, without the `collapsed` custom state (styles keyed on
+ * `:state(collapsed)`, such as icons shown only in the folded list, never hold the menu collapsed),
+ * in the layout pixels of its content box, so an ancestor CSS `zoom` or transform
  * never shifts the threshold, and re-evaluates on resize, web-font loads, item, label or slot
  * changes, and any change to an item's natural size, even while the collapsed list is hidden. To
  * avoid flapping at the threshold it collapses as soon as the row overflows but expands only once
@@ -330,6 +332,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private lastDirection?: 'ltr' | 'rtl';
   /** Last measured one-row natural inline size and expand margin for `mobile-breakpoint="auto"`. */
   private autoRow?: { needed: number; margin: number };
+  private measuringAutoRow = false;
   private readonly autoItemObserver = new OwnedResizeObserver(this, () => this.queueAutoAllocation());
   private readonly autoContentObserver = new OwnedMutationObserver(this, () => this.queueAutoAllocation());
   private autoFonts?: FontFaceSet;
@@ -1102,20 +1105,40 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * for one synchronous read as an invisible, out-of-flow, unwrapped max-content row and restored
    * before anything paints. An open collapsed panel sits in flow and would widen that row, so the
    * last measurement is kept meanwhile.
+   *
+   * The row is measured as the bar layout would draw it: the `collapsed` custom state and the
+   * items' stacked layout markers are lifted for the read, so styles shown only while collapsed
+   * (icons in the folded list, say) never count against the expanded row. Both are restored in the
+   * same task, before any observer or paint can see them.
    */
   private measureAutoRow(): { needed: number; margin: number } | undefined {
     const list = this.listElement;
     const view = this.ownerDocument.defaultView;
     if (!list || !view || !this.isConnected) return this.autoRow;
     if (this.collapsedLayout && this.openItem) return this.autoRow;
-    list.setAttribute('data-measure', '');
+    if (this.measuringAutoRow) return this.autoRow;
+    this.measuringAutoRow = true;
+    const collapsedState = hasCustomState(this.menuInternals, 'collapsed');
+    const stackedBases: HTMLElement[] = [];
     let width: number | undefined;
     let margin: number;
     try {
+      if (collapsedState) setCustomState(this.menuInternals, 'collapsed', false);
+      for (const item of this.items) {
+        const base = this.controllerFor(item)?.base();
+        if (base?.getAttribute('data-layout') === 'stacked') {
+          base.removeAttribute('data-layout');
+          stackedBases.push(base);
+        }
+      }
+      list.setAttribute('data-measure', '');
       width = layoutInlineBox(list, view)?.border;
       margin = Number.parseFloat(view.getComputedStyle(list).marginInlineEnd);
     } finally {
       list.removeAttribute('data-measure');
+      for (const base of stackedBases) base.setAttribute('data-layout', 'stacked');
+      if (collapsedState) setCustomState(this.menuInternals, 'collapsed', true);
+      this.measuringAutoRow = false;
     }
     if (width === undefined) return this.autoRow;
     this.autoRow = { needed: Math.max(0, width), margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };

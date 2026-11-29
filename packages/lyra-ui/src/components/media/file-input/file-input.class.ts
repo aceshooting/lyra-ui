@@ -26,7 +26,7 @@ import {
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { DropSessionController, fileRelativePath, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
+import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
 import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -574,7 +574,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     if (next === this.inputs.files) return;
     this.inputs.files = next;
     const old = this._files;
-    const valid = Array.isArray(next) ? next.filter(isFileValue) : [];
+    const valid = Array.isArray(next) ? next.filter((file): file is File => isFileValue(file, this.ownerDocument.defaultView)) : [];
     // Truncation to a single file when `!effectiveMultiple` is NOT applied here: `multiple`/
     // `directory` may still be about to change within the same synchronous property-assignment
     // batch (e.g. a Lit template binding `.files` before `.multiple`), and `effectiveMultiple`
@@ -886,7 +886,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   ): void {
     void reason;
     this.dropSession.reset();
-    if (isFileValue(state)) {
+    if (isFileValue(state, this.ownerDocument.defaultView)) {
       this.files = [state];
       return;
     }
@@ -915,7 +915,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
         if (next.done) return files;
         if (entries === MAX_DROPPED_FOLDER_ENTRIES) return undefined;
         entries += 1;
-        if (isFileValue(next.value)) files.push(next.value);
+        if (isFileValue(next.value, this.ownerDocument.defaultView)) files.push(next.value);
       }
       return undefined;
     } catch {
@@ -1022,11 +1022,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    * path from the drop root, starting with the dropped folder's own name
    * (`photos/2024/beach.jpg`) -- the same shape a `directory` picker selection already carries in
    * `File.webkitRelativePath`, which is returned for any other file. Accepts any `File` from
-   * `files`, the `lr-files` detail or the `lr-input`/`lr-change` value; the `File` objects
-   * themselves, and so the submitted form value, are never modified.
+   * `files`, the `lr-files` detail or the `lr-input`/`lr-change` value, and a test environment's
+   * substitute `File` or other well-formed file-like object, whose metadata alone is read; the
+   * `File` objects themselves, and so the submitted form value, are never modified.
    */
   relativePathOf(file: File): string {
-    return isFileValue(file) ? fileRelativePath(file) : '';
+    return isFileLike(file, this.ownerDocument.defaultView) ? fileRelativePath(file) : '';
   }
 
   /** Programmatically open the native file picker. */
@@ -1066,7 +1067,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   private onPaste = (e: ClipboardEvent): void => {
     if (this.withoutPaste || isLiveDisabled(this)) return;
-    const files = readFileList(e.clipboardData?.files);
+    const files = readFileList(e.clipboardData?.files, this.ownerDocument.defaultView);
     if (files.length) { e.preventDefault(); this.emitFiles(files); }
   };
 

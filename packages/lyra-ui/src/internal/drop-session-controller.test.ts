@@ -1,6 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
-import { DropSessionController, isFileValue, readFileList, type DropSessionHost } from './drop-session-controller.js';
+import { DropSessionController, isFileLike, isFileValue, readFileList, type DropSessionHost } from './drop-session-controller.js';
 
 function controllerHost(isConnected = true): DropSessionHost {
   const base: ReactiveControllerHost = {
@@ -328,6 +328,42 @@ it('rejects a spoofed File tag while accepting genuine files from another realm'
   } finally {
     frame.remove();
   }
+});
+
+it('accepts files of a realm whose File has no brand-checking accessors, and nothing shaped alike', () => {
+  // A test environment's File: fields live on the instance and toString reads '[object Object]'.
+  class EnvBlob {
+    constructor(readonly size = 1, readonly type = '') {}
+    slice(): EnvBlob { return new EnvBlob(); }
+    arrayBuffer(): Promise<ArrayBuffer> { return Promise.resolve(new ArrayBuffer(this.size)); }
+  }
+  class EnvFile extends EnvBlob {
+    readonly lastModified = 0;
+    constructor(readonly name: string) { super(); }
+  }
+  const envFile = new EnvFile('env.txt');
+  expect(Object.prototype.toString.call(envFile)).to.equal('[object Object]');
+  expect(isFileValue(envFile), 'unknown to the global realm').to.equal(false);
+  expect(isFileValue(envFile, { File: EnvFile })).to.equal(true);
+  expect(isFileValue({ ...envFile, slice: envFile.slice }, { File: EnvFile }), 'a copy is not an instance').to.equal(false);
+  expect(isFileValue(new EnvBlob(), { File: EnvFile })).to.equal(false);
+  expect(isFileValue(new File(['x'], 'local.txt'), { File: EnvFile }), 'the global realm still vouches').to.equal(true);
+  expect(isFileValue(Object.create(File.prototype)), 'a platform prototype without a brand').to.equal(false);
+  expect(isFileValue(null, { File: EnvFile })).to.equal(false);
+  expect(isFileValue('env.txt', { File: EnvFile })).to.equal(false);
+});
+
+it('isFileLike admits well-formed file-like objects for metadata reads only', () => {
+  const like = { name: 'a.txt', size: 1, type: 'text/plain', slice: () => new Blob(), arrayBuffer: async () => new ArrayBuffer(1) };
+  expect(isFileLike(like)).to.equal(true);
+  expect(isFileValue(like)).to.equal(false);
+  expect(isFileLike({ ...like, arrayBuffer: undefined, stream: () => new Blob().stream() })).to.equal(true);
+  expect(isFileLike({ ...like, arrayBuffer: undefined })).to.equal(false);
+  expect(isFileLike({ ...like, name: 1 })).to.equal(false);
+  expect(isFileLike({ name: 'not-a-file' })).to.equal(false);
+  expect(isFileLike(new File(['x'], 'b.txt'))).to.equal(true);
+  const hostile = Object.defineProperty({}, 'name', { get() { throw new Error('nope'); } });
+  expect(isFileLike(hostile)).to.equal(false);
 });
 
 

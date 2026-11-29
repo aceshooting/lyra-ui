@@ -65,6 +65,8 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
   measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  always as the bar layout draws it (without the `collapsed` custom state, so styles keyed on
+  `:state(collapsed)`, such as icons shown only in the folded list, never hold the menu collapsed),
   in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
   the threshold), and re-evaluates on resize, web-font loads, item, label or slot changes, and any
   change to an item's natural size, including while the collapsed list is hidden. It collapses as soon

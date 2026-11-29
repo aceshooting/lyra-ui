@@ -89,20 +89,67 @@ type DroppedDirectoryBatchResult =
   | { status: 'cancelled' }
   | { status: 'error' };
 
-export function isFileValue(value: unknown): value is File {
+/** A realm whose `File` constructor can vouch for a value: a window, or `globalThis`. */
+export type FileRealm = object | null | undefined;
+
+function hasFileShape(value: object): boolean {
+  const candidate = value as Partial<File>;
+  return typeof candidate.name === 'string'
+    && typeof candidate.size === 'number'
+    && typeof candidate.type === 'string'
+    && typeof candidate.slice === 'function';
+}
+
+/** Whether one realm's `File` constructor recognizes `value` as its own file. */
+function isFileOfRealm(value: object, realm: FileRealm): boolean {
+  const FileCtor: unknown = realm ? (realm as { readonly File?: unknown }).File : undefined;
+  if (typeof FileCtor !== 'function') return false;
+  const prototype: unknown = (FileCtor as { prototype?: unknown }).prototype;
+  if (prototype === null || typeof prototype !== 'object') return false;
+  const nameGetter = Object.getOwnPropertyDescriptor(prototype, 'name')?.get;
+  if (nameGetter) {
+    // A platform File: its brand-checking getter accepts genuine files from every realm and
+    // throws for anything merely shaped or prototyped like one.
+    nameGetter.call(value);
+    return Object.prototype.toString.call(value) === '[object File]'
+      && typeof (value as Partial<File>).lastModified === 'number'
+      && hasFileShape(value);
+  }
+  // A DOM implementation without brand-checking accessors (a test environment's File keeps its
+  // fields on the instance): that realm's own constructor is the authority.
+  return value instanceof (FileCtor as abstract new (...args: never[]) => unknown) && hasFileShape(value);
+}
+
+/**
+ * Whether `value` is a `File` its environment's file APIs accept: a genuine platform file from any
+ * realm, or an instance of `realm`'s or the global realm's `File` where that implementation has no
+ * brand check. Shaped plain objects and spoofed `toStringTag`s are rejected.
+ */
+export function isFileValue(value: unknown, realm?: FileRealm): value is File {
+  if (value === null || typeof value !== 'object') return false;
+  for (const candidate of realm && realm !== globalThis ? [realm, globalThis] : [globalThis]) {
+    try {
+      if (isFileOfRealm(value, candidate)) return true;
+    } catch {
+      /* Not a file of this realm. */
+    }
+  }
+  return false;
+}
+
+/**
+ * A looser, read-only test for code that only reads file metadata: a {@link isFileValue} file, or a
+ * well-formed file-like object (string `name` and `type`, number `size`, a `slice` method and an
+ * `arrayBuffer` or `stream` method) such as a substitute `File` from a test environment. Never use
+ * it to admit a value into a form value, an object URL or any other platform file API.
+ */
+export function isFileLike(value: unknown, realm?: FileRealm): value is File {
+  if (isFileValue(value, realm)) return true;
   if (value === null || typeof value !== 'object') return false;
   try {
-    if (typeof File !== 'function') return false;
-    const nameGetter = Object.getOwnPropertyDescriptor(File.prototype, 'name')?.get;
-    if (!nameGetter) return false;
-    nameGetter.call(value);
     const candidate = value as Partial<File>;
-    return Object.prototype.toString.call(value) === '[object File]'
-      && typeof candidate.name === 'string'
-      && typeof candidate.lastModified === 'number'
-      && typeof candidate.size === 'number'
-      && typeof candidate.type === 'string'
-      && typeof candidate.slice === 'function';
+    return hasFileShape(value)
+      && (typeof candidate.arrayBuffer === 'function' || typeof candidate.stream === 'function');
   } catch {
     return false;
   }
@@ -208,7 +255,7 @@ export class DropSessionController implements ReactiveController {
     if (this.callbacks.isDisabled()) return undefined;
     this.reset();
     const token = this.token;
-    const files = readFileList(e.dataTransfer?.files);
+    const files = readFileList(e.dataTransfer?.files, e.view ?? (e.currentTarget as Node | null)?.ownerDocument?.defaultView);
     const folders: FileSystemEntry[] = [];
     const items = e.dataTransfer?.items;
     // Inspect at most one item beyond the traversal budget. Besides avoiding an unbounded spread,
@@ -331,12 +378,12 @@ export class DropSessionController implements ReactiveController {
 /** Reads a `DataTransfer.files`/`.items`-shaped clipboard or drop payload into a plain `File[]`,
  *  ignoring anything that isn't a real `File`. Shared by every drop/paste-consuming component so
  *  a hostile or partial `FileList`-alike can't smuggle a non-`File` value past `isAllowed()`. */
-export function readFileList(list: FileList | null | undefined): File[] {
+export function readFileList(list: FileList | null | undefined, realm?: FileRealm): File[] {
   const files: File[] = [];
   if (!list) return files;
   for (let index = 0; index < list.length; index++) {
     const file = list[index];
-    if (isFileValue(file)) files.push(file);
+    if (isFileValue(file, realm)) files.push(file);
   }
   return files;
 }
