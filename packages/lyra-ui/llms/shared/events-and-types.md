@@ -2426,6 +2426,7 @@ These named interfaces and helper signatures are available to typed integrations
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
   `setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle>`
+  `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
 - **`vue-contracts`** — Framework integration type contracts, including the multi-split

@@ -2571,6 +2571,30 @@ static `public/` directory as part of the build (re-copy on every package upgrad
 it by hand after the charset declaration:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
 
+#### Load optional look stylesheets on demand
+
+Use `lyraThemeBootstrapPlugin({ optionalLooks: true })` with `theme.css` to honor a saved Material,
+Data, Terminal, or High Contrast look without fetching all four stylesheets. Vite serves and emits
+those four files below its configured `base`. The classic bootstrap requests only the saved
+optional stylesheet, and holds the document hidden until the sheet loads. Keep the script
+synchronous in the head before the body. If a request fails or takes more than five seconds, the
+bundled Shadcn look appears and the saved choice stays available for retry.
+
+`lr-style-panel` uses this loader when enabled. An application picker can call
+`await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
+place until the new stylesheet loads and ignores older pending choices when a newer choice arrives.
+`setLyraStyle()` stays synchronous for applications that already manage their stylesheet assets.
+Runtime look definitions created with `defineLyraLook()` continue to use their own tokens.
+
+Without Vite, append a semicolon and the package's `dist/theme/optional-look-bootstrap.mjs` to
+your copied classic bootstrap in the build. Add `data-lr-look-styles-base="/assets/looks/"` to
+that script tag and publish the four named CSS files at that URL. Keep the trailing slash.
+The script resolves that build-time URL against the document base. Serve the script and CSS from
+origins allowed by the app's CSP. The loading gate uses a temporary CSSOM write and restores the
+original document display on completion. For an SSR response that must render the saved CSS even
+with JavaScript off, make the preference visible to the server and emit that look's stylesheet
+link in the head.
+
 ### Content Security Policy: `style-src`
 
 Components work under `style-src 'self'` with no `'unsafe-inline'` and no nonce. Component styles
@@ -7515,6 +7539,7 @@ These named interfaces and helper signatures are available to typed integrations
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
   `setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle>`
+  `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
 - **`vue-contracts`** — Framework integration type contracts, including the multi-split

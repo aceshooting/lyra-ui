@@ -10,7 +10,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -296,6 +296,10 @@ var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-tab-group-scroll-button-active-color` (default `var(--lr-color-text)`). Each is an
 inline fallback, so a wrapper can retheme the interaction state without affecting ordinary tabs,
 selection, or the other control state.
+
+Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
+block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts
+`0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
 
 The active panel's mouse-hover preview — a subtler cue than `:focus-visible` for a panel that is
 also keyboard-focusable, matching `lr-scroller`'s viewport and `lr-carousel`'s scroll container —

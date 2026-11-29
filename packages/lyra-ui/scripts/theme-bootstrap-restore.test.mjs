@@ -17,6 +17,7 @@ const api = vm.runInNewContext(`${compiled.outputFiles[0].text}\ntheme;`);
 const fixed = { 'data-lr-look': 'lyra', 'data-lr-surface': 'solid', 'data-lr-density': 'compact', 'data-lr-accent': 'none' };
 function execute({ saved = null, dark = false, script = {}, factory = {}, blocked = false, bootstrap, before } = {}) {
   const attrs = new Map(Object.entries(fixed));
+  const scriptAttrs = new Map(Object.entries(script ?? {}));
   const properties = new Map([['--lr-theme-color-brand-fill-loud', 'purple']]);
   const root = {
     getAttribute: (name) => attrs.get(name) ?? null,
@@ -30,7 +31,11 @@ function execute({ saved = null, dark = false, script = {}, factory = {}, blocke
   const reads = [];
   let computedReads = 0;
   const sandbox = {
-    document: { documentElement: root, currentScript: script === null ? null : { getAttribute: (name) => script[name] ?? null },
+    document: { documentElement: root, currentScript: script === null ? null : {
+      getAttribute: (name) => scriptAttrs.get(name) ?? null,
+      hasAttribute: (name) => scriptAttrs.has(name),
+      setAttribute: (name, value) => scriptAttrs.set(name, String(value)),
+    },
       createElement: () => { throw new Error('Mode-only restoration must not create a canvas'); } },
     localStorage: { getItem: (key) => { reads.push(key); if (blocked) throw new Error('blocked'); return typeof saved === 'string' ? saved : JSON.stringify(saved); },
       setItem: () => { throw new Error('Bootstrap must not change persistence'); } },
@@ -39,7 +44,7 @@ function execute({ saved = null, dark = false, script = {}, factory = {}, blocke
   };
   before?.(root, attrs, properties);
   vm.runInNewContext(bootstrap ?? api.createLyraThemeBootstrap(factory), sandbox);
-  return { attrs, properties, reads, root, computedReads };
+  return { attrs, scriptAttrs, properties, reads, root, computedReads };
 }
 
 for (const saved of [null, '{broken', {}, { version: 3, mode: 'dark' }, { mode: 'invalid' }]) {
@@ -93,6 +98,15 @@ test('mode-only leaves previously owned axes and properties untouched', () => {
 });
 const profile = { version: 2, mode: 'dark', look: 'material', treatment: 'glass', density: 'touch', accentName: 'ruby',
   tokens: { '--lr-theme-radius': '12px' }, overrides: { '--lr-theme-radius': '9px' }, surfaceOpacity: 0.3 };
+test('marks a runtime look only for an opted-in loader', () => {
+  const script = { 'data-lr-look-styles-base': '/looks/' };
+  const runtime = execute({ saved: profile, script });
+  assert.equal(runtime.attrs.get('data-lr-look'), 'material');
+  assert.equal(runtime.scriptAttrs.get('data-lr-look-runtime'), '');
+  assert.equal(execute({ saved: profile }).scriptAttrs.has('data-lr-look-runtime'), false);
+  const { tokens: _tokens, ...stylesheetProfile } = profile;
+  assert.equal(execute({ saved: stylesheetProfile, script }).scriptAttrs.has('data-lr-look-runtime'), false);
+});
 for (const [label, options] of [
   ['factory list', { factory: { restore: ['mode', 'accent'] } }],
   ['script list', { script: { 'data-lr-theme-restore': ' mode   accent ' } }],

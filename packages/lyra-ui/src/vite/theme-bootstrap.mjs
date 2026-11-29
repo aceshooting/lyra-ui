@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const AXES = ['look', 'surface', 'density', 'mode', 'accent'];
 const CHARSET = /<meta\b[^>]*\bcharset\s*=[^>]*>/i;
 const HEAD = /<head\b[^>]*>/i;
+const OPTIONAL_LOOKS = ['material', 'data', 'terminal', 'high-contrast'];
+const LOOK_DIRECTORY = 'lyra-optional-looks/';
 
 function escapeAttribute(value) {
   return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -29,7 +31,7 @@ function defaultSource() {
  * Serves, emits and references the package's classic `theme-bootstrap.js` asset, so a strict
  * Content-Security-Policy page loads it with `<script src>` placed right after `<meta charset>`.
  */
-export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, src, fileName = 'lyra-theme-bootstrap.js' } = {}) {
+export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, optionalLooks = false, src, fileName = 'lyra-theme-bootstrap.js' } = {}) {
   let base = '/';
   let ssr = false;
   const name = String(fileName).replace(/^\/+/, '');
@@ -40,9 +42,15 @@ export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, 
   if (modeAttributes?.length) attributes['data-lr-theme-attributes'] = [...modeAttributes].join(' ');
   const read = () => {
     const source = src ?? defaultSource();
-    return readFileSync(source instanceof URL ? fileURLToPath(source) : source, 'utf8');
+    const bootstrap = readFileSync(source instanceof URL ? fileURLToPath(source) : source, 'utf8');
+    return optionalLooks ? bootstrap + ';\n' + readFileSync(new URL('../theme/optional-look-bootstrap.mjs', import.meta.url), 'utf8') : bootstrap;
   };
-  const scriptAttributes = () => ({ ...attributes, src: `${base}${name}` });
+  const lookAsset = look => readFileSync(createRequire(import.meta.url).resolve(`@aceshooting/lyra-ui/looks/${look}.css`), 'utf8');
+  const scriptAttributes = () => ({
+    ...attributes,
+    src: `${base}${name}`,
+    ...(optionalLooks ? { 'data-lr-look-styles-base': `${base}${LOOK_DIRECTORY}` } : {}),
+  });
   return {
     name: 'lyra-theme-bootstrap',
     configResolved(config) {
@@ -54,7 +62,16 @@ export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, 
       // The dev server serves an absolute base; a relative build base still serves from its root.
       const path = `${base.startsWith('/') ? base : '/'}${name}`;
       server.middlewares.use((request, response, next) => {
-        if (request.url?.split('?')[0] !== path) return next();
+        const requestPath = request.url?.split('?')[0];
+        if (optionalLooks) {
+          const look = OPTIONAL_LOOKS.find(value => requestPath === `${base.startsWith('/') ? base : '/'}${LOOK_DIRECTORY}${value}.css`);
+          if (look) {
+            response.setHeader('Content-Type', 'text/css; charset=utf-8');
+            response.end(lookAsset(look));
+            return;
+          }
+        }
+        if (requestPath !== path) return next();
         response.setHeader('Content-Type', 'text/javascript; charset=utf-8');
         response.setHeader('Cache-Control', 'no-cache');
         response.end(read());
@@ -70,6 +87,9 @@ export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, 
     generateBundle() {
       if (ssr) return;
       this.emitFile({ type: 'asset', fileName: name, source: read() });
+      if (optionalLooks) for (const look of OPTIONAL_LOOKS) {
+        this.emitFile({ type: 'asset', fileName: `${LOOK_DIRECTORY}${look}.css`, source: lookAsset(look) });
+      }
     },
   };
 }

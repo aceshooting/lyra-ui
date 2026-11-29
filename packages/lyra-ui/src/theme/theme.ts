@@ -981,6 +981,7 @@ function applyStoredStyleBeforePaint(
     const modeValue = (value: unknown, branch: 'light' | 'dark'): unknown =>
       typeof value === 'string' ? value : (value as Record<string, unknown> | null | undefined)?.[branch];
     const lookTokens = record['tokens'] as LyraThemeTokens | undefined;
+    if (lookTokens && script?.hasAttribute('data-lr-look-styles-base')) script.setAttribute('data-lr-look-runtime', '');
     const overrides = record['overrides'] as LyraThemeTokens | undefined;
     const tokens: LyraThemeTokens = { ...lookTokens, ...overrides };
     const look = record['look'] as string;
@@ -1871,7 +1872,8 @@ function diagnoseStyleSheets(element: Element, state: StyleState, fields?: Reado
   if (!litDevWarnings()) return;
   const selected = (field: string): boolean => !fields || fields.has(field);
   const required: [string, string, string][] = [];
-  if (selected('look') && !state.tokens && state.look !== 'lyra' && state.look !== DEFAULT_STYLE.look) {
+  if (selected('look') && !state.tokens && state.look !== 'lyra' && state.look !== DEFAULT_STYLE.look &&
+      optionalLookLoader(element.ownerDocument)?.pending !== state.look) {
     required.push(['--_lr-look-installed', `${state.look}-1`, `the stylesheet for look '${state.look}'`]);
   }
   if (selected('surface') && state.surface === 'glass' && state.surface !== DEFAULT_STYLE.surface) required.push(['--_lr-surface-installed', '1', 'surfaces/glass.css']);
@@ -1905,8 +1907,37 @@ function emitStyleChange(state: StyleState, changed: readonly (LyraStyleField | 
 }
 /** Selects independent axes on the document root. Omitted fields keep their choices; null resets, except accent null clears. */
 export function setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle> {
+  if (readOwnDataValue(choices, 'look') !== undefined) lookSelection += 1;
   const before = readStyleState();
   return commitStyle(before, normalizeStyleChoices(choices, before));
+}
+
+interface OptionalLookLoader {
+  failed: string;
+  pending: string;
+  ensure(look: string): Promise<boolean> | undefined;
+}
+
+function optionalLookLoader(root: Document): OptionalLookLoader | undefined {
+  return (root as unknown as Record<symbol, OptionalLookLoader>)[Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1')];
+}
+
+let lookSelection = 0;
+
+/** Selects a look. When configured, loads its optional stylesheet before committing the change. */
+export function selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
+  const selection = ++lookSelection;
+  const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
+  const retry = loader?.failed === look;
+  const pending = loader?.ensure(look);
+  const commit = () => {
+    if (selection !== lookSelection) return null;
+    const before = readStyleState();
+    const style = setLyraStyle({ look });
+    return before.look === style.look && !before.tokens && !retry ? null :
+      Object.freeze({ style, changed: Object.freeze(['look'] as const) });
+  };
+  return pending ? pending.then(loaded => loaded ? commit() : null) : commit();
 }
 function commitStyle(before: StyleState, next: StyleState): Readonly<LyraStyle> {
   if (typeof document !== 'undefined') {
@@ -1956,6 +1987,9 @@ function hostStyleMode(root: Element): LyraMode {
 }
 /** Applies a state to the document root, writing only the axes the root restore policy owns. */
 function applyRootState(root: Element, state: StyleState): void {
+  if (!state.tokens && optionalLookLoader(root.ownerDocument)?.failed === state.look) {
+    state = { ...state, look: DEFAULT_STYLE.look };
+  }
   const axes = rootStyleAxes;
   if (!axes) { applyStyleState(root, state); return; }
   // Host-owned axes contribute no attributes or inline paint; host-owned mode still selects the branch.

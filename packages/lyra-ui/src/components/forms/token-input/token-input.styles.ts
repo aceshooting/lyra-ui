@@ -2,10 +2,11 @@ import { formControlAppearance } from '../../../internal/form-control/appearance
 import { activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
+import { formControlTextDirection, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
+  ${formControlTextDirection}
   ${formControlAppearance}
   :host {
     ${blockHost}

@@ -87,16 +87,16 @@ same methods. Call `preventDefault()` to leave `navOpen` unchanged.), then `lr-n
 (non-cancelable; `detail: { open }`) once an accepted request has changed `navOpen`; setting
 `navOpen` directly fires neither.
 
-The default mobile toggle is a native button with localized open/close names and explicit
-`aria-haspopup="dialog"`, `aria-expanded="true|false"`, plus `aria-controls` pointing to this
-Page's unique drawer. Opening
+The default mobile toggle is a native button. Its localized `toggleNavigation` accessible name
+(`Toggle navigation` by default) stays the same when activation opens the drawer and Escape closes it.
+`aria-expanded` changes between `true` and `false`. The button also has `aria-haspopup="dialog"`
+and `aria-controls` pointing to this Page's unique drawer. Opening
 uses Lyra's shared modal overlay stack for inerting, scroll lock, Escape/backdrop dismissal, focus
 trapping, stacking, reconnect suspension, and focus return. Modal inerting is scoped to the live
 drawer root, so header/main/footer siblings inside the Page become inert without inerting the
 drawer itself. Every custom `navigation-toggle` and the composed descendant that actually receives
 focus are wired to the same state with `aria-haspopup="dialog"`, synchronized `aria-expanded`, and
-the constant localized `toggleNavigation` label (`Toggle navigation`) when unnamed, the same name
-the built-in toggle keeps in both states; any available assigned control opens the same Page-owned drawer,
+the localized `toggleNavigation` label when unnamed. Any available assigned control opens the same Page-owned drawer,
 while disabled, `aria-disabled`, hidden, and inert controls remain non-actions. The component
 supplies the real drawer to the shared controls owner; current browsers normalize that inward
 private relationship to the public Page host. Generated whole-value state remains authoritative

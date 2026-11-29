@@ -652,11 +652,11 @@ export const FilledPanel: Story = {
   `,
 };
 
-/** Tab metrics and the track are group tokens, because the group renders the real tab buttons. */
+/** Style the tab buttons, track and panel wrapper through group tokens. */
 export const TabMetricsTokens: Story = {
   render: () => html`
     <lr-tab-group
-      style="--lr-tab-group-tab-padding: var(--lr-space-m) var(--lr-space-l); --lr-tab-group-tab-font-size: var(--lr-font-size-lg); --lr-tab-group-tab-min-block-size: 3rem; --lr-tab-group-track-width: var(--lr-border-width-medium)"
+      style="--lr-tab-group-tab-padding: var(--lr-space-m) var(--lr-space-l); --lr-tab-group-tab-font-size: var(--lr-font-size-lg); --lr-tab-group-tab-min-block-size: 3rem; --lr-tab-group-track-width: var(--lr-border-width-medium); --lr-tab-group-panel-padding-block-start: var(--lr-space-l)"
     >
       ${standardTabs()}
     </lr-tab-group>

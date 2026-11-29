@@ -1,6 +1,7 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { css } from 'lit';
 import {
+  formControlTextDirection,
   formControlFocusHalo,
   formControlFieldTransition,
   formControlInvalidBorder,
@@ -13,6 +14,7 @@ import { formControlAppearance } from '../../../internal/form-control/appearance
 import { disabledControl } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
+  ${formControlTextDirection}
   :host {
     display: block;
     /* Unsized, the host follows its content even inside a stretched grid/flex item; an explicit

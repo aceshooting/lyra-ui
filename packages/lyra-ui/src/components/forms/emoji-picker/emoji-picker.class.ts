@@ -1309,6 +1309,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
           <div part="search-wrapper">
             <input
               part="search"
+              dir=${this.queryText ? 'auto' : nothing}
               type="search"
               role="combobox"
               aria-expanded="true"

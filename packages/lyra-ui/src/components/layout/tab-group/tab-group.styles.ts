@@ -309,7 +309,7 @@ export const styles = css`
   }
   [part="panel"] {
     min-inline-size: 0;
-    padding-block-start: var(--lr-space-xs);
+    padding-block-start: var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs));
     overflow-wrap: break-word;
   }
   [part="body"] {

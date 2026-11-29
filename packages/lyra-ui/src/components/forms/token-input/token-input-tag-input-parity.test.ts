@@ -254,10 +254,23 @@ describe('string values and inputValue', () => {
     expect(el.value, 'a multi-character delimiter splits a string on each of its characters').to.deep.equal(['a', 'b', 'c']);
   });
 
-  it('splits a string on a comma when no delimiter is set', async () => {
-    const el = await fixture<LyraTokenInput>(html`<lr-token-input delimiter="none"></lr-token-input>`);
-    el.value = 'a,b';
+  it('uses a comma fallback for serialized values while keeping drafts and array entries whole', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input delimiter="none" value="old, value"></lr-token-input>`);
+    expect(el.defaultValue).to.deep.equal(['old', 'value']);
+    el.value = ' a,b, ';
     expect(el.value).to.deep.equal(['a', 'b']);
+    el.defaultValue = ' c,,d ';
+    expect(el.defaultValue).to.deep.equal(['c', 'd']);
+    expect(el.getAttribute('value')).to.equal('["c","d"]');
+    el.setAttribute('value', '["x,y"]');
+    expect(el.defaultValue).to.deep.equal(['x,y']);
+    el.value = ['p,q'];
+    el.inputValue = 'r,s';
+    await el.updateComplete;
+    expect(field(el).value).to.equal('r,s');
+    expect(el.value).to.deep.equal(['p,q']);
+    press(el, 'Enter');
+    expect(el.value).to.deep.equal(['p,q', 'r,s']);
   });
 
   it('reads and writes the draft through inputValue', async () => {

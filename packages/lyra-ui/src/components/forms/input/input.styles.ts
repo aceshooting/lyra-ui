@@ -1,6 +1,7 @@
 import { activeFill, disabledControl, focusRing, focusRingOffset, focusRingOutline, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import {
+  formControlTextDirection,
   formControlFocusHalo,
   formControlFieldTransition,
   formControlInvalidBorder,
@@ -12,6 +13,7 @@ import { formControlChrome, formControlLabelPlacement } from '../../../internal/
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 
 export const styles = css`
+  ${formControlTextDirection}
   :host {
     display: block;
     /* Geometry from the shared form-control ladder (internal/sizes.styles.ts, pulled in ahead of
@@ -115,12 +117,6 @@ export const styles = css`
      application choose the inline direction (and with it the start edge) of that content. */
   [part='input'][dir='ltr'] {
     direction: var(--lr-input-number-direction, ltr);
-  }
-  :host([dir='ltr' i]) [part='input'][dir='auto'] {
-    direction: ltr;
-  }
-  :host([dir='rtl' i]) [part='input'][dir='auto'] {
-    direction: rtl;
   }
   [part='input']::placeholder {
     color: var(--lr-input-placeholder-color, var(--lr-input-action-color, var(--lr-color-text-quiet)));

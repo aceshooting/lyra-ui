@@ -16,6 +16,8 @@
 
 ## `lr-locale-picker`
 
+The locale search field uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 `--lr-locale-picker-trigger-radius` rounds the trigger only; unset it follows `--lr-locale-picker-radius`, which keeps rounding the listbox and options.
 
 `--lr-locale-picker-listbox-min-inline-size` (default `var(--lr-size-12rem)`) is the options

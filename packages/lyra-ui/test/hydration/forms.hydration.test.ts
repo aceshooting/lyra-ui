@@ -26,6 +26,18 @@ describe('hydrated forms', () => {
     expect(new FormData(form).get('city')).to.equal('Beirut Nord');
   });
 
+  it('lr-textarea serves value-based direction and retains it through hydration', async () => {
+    const template = html`<lr-textarea dir="auto" value="مرحبا"></lr-textarea>`;
+    const served = await ssrStaticDocument(template);
+    expect(served.querySelector('lr-textarea')!.shadowRoot!.querySelector('textarea')!.dir).to.equal('auto');
+    const host = await ssrFixture<ValueHost>(template);
+    const native = host.shadowRoot!.querySelector('textarea')!;
+    expect(getComputedStyle(native).direction).to.equal('rtl');
+    host.value = '';
+    await host.updateComplete;
+    expect(native.hasAttribute('dir')).to.equal(false);
+  });
+
   it('lr-checkbox keeps its server checked state and toggles after hydration', async () => {
     const form = await ssrFixture<HTMLFormElement>(html`<form>
       <lr-checkbox name="terms" value="yes" checked>Accept terms</lr-checkbox>

@@ -8,6 +8,8 @@ export interface LyraThemeBootstrapPluginOptions {
   restore?: LyraThemeBootstrapRestoreAxis | readonly LyraThemeBootstrapRestoreAxis[] | undefined;
   /** Written as `data-lr-theme-attributes`, the attributes that receive the resolved mode. */
   modeAttributes?: readonly string[] | undefined;
+  /** Load the saved optional look before showing the page, and load optional looks on selection. */
+  optionalLooks?: boolean | undefined;
   /** Advanced override for the bootstrap source file; default: this package's `theme-bootstrap.js`. */
   src?: string | URL | undefined;
   /** Public file name below the Vite `base`; default `lyra-theme-bootstrap.js`. */

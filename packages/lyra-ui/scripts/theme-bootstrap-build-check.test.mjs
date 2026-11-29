@@ -33,6 +33,25 @@ test('dist/theme/theme-bootstrap.js is byte-identical to dist/theme/theme.js\'s 
   assert.deepEqual(findings, []);
 });
 
+test('the published Vite plugin serves the optional loader and emits the bundled looks', async () => {
+  const { lyraThemeBootstrapPlugin } = await import('@aceshooting/lyra-ui/vite/theme-bootstrap.js');
+  const plugin = lyraThemeBootstrapPlugin({ optionalLooks: true });
+  plugin.configResolved({ base: '/dashboard/', build: {} });
+  const html = plugin.transformIndexHtml('<html><head><meta charset="utf-8"></head><body></body></html>');
+  assert.match(html, /data-lr-look-styles-base="\/dashboard\/lyra-optional-looks\/"/);
+  const outputs = new Map();
+  plugin.generateBundle.call({ emitFile: file => outputs.set(file.fileName, file.source) });
+  const bootstrap = outputs.get('lyra-theme-bootstrap.js');
+  assert.ok(bootstrap.startsWith(readFileSync(asset, 'utf8')));
+  assert.match(bootstrap, /optional-look-loader\.v1/);
+  assert.deepEqual([...outputs.keys()].slice(1).sort(), [
+    'lyra-optional-looks/data.css',
+    'lyra-optional-looks/high-contrast.css',
+    'lyra-optional-looks/material.css',
+    'lyra-optional-looks/terminal.css',
+  ]);
+});
+
 test('the real built lyraThemeBootstrap is within scripts/theme-bootstrap-budget.json and inline-script safe', async () => {
   const bootstrap = await readBuiltThemeBootstrap(packageDir);
   const budget = JSON.parse(readFileSync(join(packageDir, 'scripts', 'theme-bootstrap-budget.json'), 'utf8'));

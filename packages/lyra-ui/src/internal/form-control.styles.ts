@@ -218,3 +218,9 @@ export const formControlTextWrap = css`
 
 // Kept in its own module so data surfaces (pager, grid, table, palette) adopt it without this sheet.
 export { formControlTouchFontFloor } from './form-control/touch-font-floor.styles.js';
+
+/** Explicit host direction takes precedence over a native field's value-based direction. */
+export const formControlTextDirection = css`
+  :host([dir='ltr' i]) :is(input, textarea)[dir='auto'] { direction: ltr; }
+  :host([dir='rtl' i]) :is(input, textarea)[dir='auto'] { direction: rtl; }
+`;

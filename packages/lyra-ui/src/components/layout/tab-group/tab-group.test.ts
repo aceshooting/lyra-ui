@@ -2998,6 +2998,27 @@ describe("upstream tab surface", () => {
     expect(el.active).to.equal("general");
   });
 
+  it('inherits panel block-start padding and supports a local override', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<section>
+      <lr-tab-group aria-label="Workspace tabs">
+        <lr-tab panel="general">General</lr-tab>
+        <lr-tab-panel name="general">General body</lr-tab-panel>
+      </lr-tab-group>
+    </section>`);
+    const group = wrapper.querySelector('lr-tab-group')!;
+    await group.updateComplete;
+    const panel = group.shadowRoot!.querySelector('[part="panel"]')!;
+    const padding = () => getComputedStyle(panel).paddingBlockStart;
+    const token = '--lr-tab-group-panel-padding-block-start';
+    expect(padding()).to.equal(resolvedInShadow(group, 'padding-block-start: var(--lr-space-xs)', 'padding-block-start'));
+    wrapper.style.setProperty(token, '12px');
+    expect(padding()).to.equal('12px');
+    group.style.setProperty(token, '0px');
+    expect(padding()).to.equal('0px');
+    group.style.removeProperty(token);
+    expect(padding()).to.equal('12px');
+  });
+
   it("exposes reflected active hints on tab and panel, and auto-slots a standalone tab into nav", async () => {
     const tab = await fixture<LyraTab>(
       html`<lr-tab panel="general">General</lr-tab>`

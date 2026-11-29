@@ -58,11 +58,11 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-otp-input` · lr-otp-input.js · `stable` since `8.0.0` · ~46 KiB gzip — a form-associated one-time-code field: several character segments that together hold one value.
 - `lr-radio-group` · lr-radio-group.js · `stable` since `4.0.0` · ~47 KiB gzip — a labeled, keyboard-navigable group of radios.
 - `lr-checkbox-group` · lr-checkbox-group.js · `stable` since `4.0.0` · ~45 KiB gzip — a form-associated group of `<lr-checkbox>` elements.
-- `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~49 KiB gzip — an editable, form-associated list of removable tokens.
+- `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~50 KiB gzip — an editable, form-associated list of removable tokens.
 - `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~46 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
 - `lr-color-picker` · lr-color-picker.js · `stable` since `4.0.0` · ~74 KiB gzip — a form-associated colour picker: a compact swatch trigger that opens a popover with a saturation/brightness grid, a hue slider, an...
 - `lr-emoji-picker` · lr-emoji-picker.js · `stable` since `4.0.0` · ~53 KiB gzip — a searchable, keyboard-navigable, form-associated emoji picker.
-- `lr-rubric-form` · lr-rubric-form.js · `stable` since `4.0.0` · ~128 KiB gzip — a configurable annotation rubric (LangSmith annotation-queue style): score, category, and freeform-comment keys with a submit-and-next...
+- `lr-rubric-form` · lr-rubric-form.js · `stable` since `4.0.0` · ~129 KiB gzip — a configurable annotation rubric (LangSmith annotation-queue style): score, category, and freeform-comment keys with a submit-and-next...
 - `lr-locale-picker` · lr-locale-picker.js · `stable` since `6.0.0` · ~81 KiB gzip — a closed-list locale switcher over the library's own locale registry.
 - `lr-toggle` · lr-toggle.js · `experimental` since `21.0.0` · ~34 KiB gzip — a two-state button that owns its `pressed` state.
 - `lr-toggle-group` · lr-toggle-group.js · `experimental` since `21.0.0` · ~41 KiB gzip — a set of `<lr-toggle>` children behind one tab stop.
@@ -99,7 +99,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-env-list` · lr-env-list.js · `stable` since `4.0.0` · ~39 KiB gzip — masked key/value list for environment variables and secrets, with per-row reveal and copy.
 - `lr-document-library` · lr-document-library.js · `stable` since `4.1.0` · ~178 KiB gzip — a searchable, filterable inventory of documents with versions, tags, owners, freshness, and bulk selection.
 - `lr-graph-query-builder` · lr-graph-query-builder.js · `stable` since `4.1.0` · ~113 KiB gzip — an editor for a single typed relationship/path filter (`GraphQuery`) over a knowledge graph: start/end entity anchors, relationship-type...
-- `lr-condition-builder` · lr-condition-builder.js · `stable` since `9.0.0` · ~167 KiB gzip — a composable structured-condition builder for tabular/dashboard data: a flat list of field/operator/value condition rows combined with...
+- `lr-condition-builder` · lr-condition-builder.js · `stable` since `9.0.0` · ~168 KiB gzip — a composable structured-condition builder for tabular/dashboard data: a flat list of field/operator/value condition rows combined with...
 - `lr-treemap` · lr-treemap.js · `experimental` since `32.0.0` · ~46 KiB gzip — A peer-free SVG treemap.
 - `lr-sankey` · lr-sankey.js · `experimental` since `32.0.0` · ~49 KiB gzip — A peer-free SVG Sankey chart for weighted flows across stages.
 - `lr-chord` · lr-chord.js · `experimental` since `32.0.0` · ~48 KiB gzip — A peer-free SVG chord chart for symmetric co-occurrence data.

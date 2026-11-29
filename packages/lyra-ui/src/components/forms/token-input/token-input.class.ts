@@ -83,7 +83,7 @@ export interface LyraTokenInputEventMap {
 }
 
 /**
- * `delimiter` accepts `null` to mean "never split, and never treat a keystroke as a commit key",
+ * `delimiter` accepts `null` to keep drafts whole and disable delimiter commit keys,
  * which the default string converter can't express: a missing attribute leaves the property at its
  * declared default, and `delimiter=""` would otherwise reach `''.split('')` and explode a draft into
  * individual characters. Both `delimiter="none"` and `delimiter=""` therefore map to `null`;
@@ -140,7 +140,7 @@ function normalizeStringArray(value: unknown): readonly string[] {
 }
 
 /** The `value` attribute holds either a JSON array (the reflected form, used verbatim) or
- *  delimiter-separated text, which the `defaultValue` setter splits on the current `delimiter`. */
+ *  delimiter-separated text, which the `defaultValue` setter splits on `delimiter` or comma when unset. */
 const stringArrayConverter = {
   fromAttribute: (value: string | null): readonly string[] | string | null => {
     if (value === null) return null;
@@ -463,8 +463,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   /** The set of single characters that split a draft into several tokens: each character of the
    *  string is a delimiter on its own (`";,"` splits at a semicolon and at a comma), and typing any
    *  of them commits the draft. `null` — from the property, or from `delimiter="none"` /
-   *  `delimiter=""` — disables both, so a token may contain those characters verbatim. Defaults
-   *  to `,`. */
+   *  `delimiter=""` — disables draft splitting and delimiter commit keys. String assignments to
+   *  `value` and `defaultValue` and plain-text `value` attributes still split on comma. Defaults to `,`. */
   @property({ attribute: 'delimiter', converter: delimiterConverter })
   delimiter: string | null = ',';
   /** Maximum number of tokens. Once reached, typed or pasted text cannot be committed (the draft
@@ -651,9 +651,10 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.requestUpdate('value', old);
     if (this.internals) this.syncValidity();
   }
-  /** Reset default, reflected to the `value` attribute as a JSON array. The attribute also
-   *  accepts delimiter-separated text (`value="a, b"`), split like a string assignment; a JSON
-   *  array is used verbatim and never split. Changing it never overwrites a dirty live token list. */
+  /** Reset default, reflected to the `value` attribute as a JSON array. A string assignment or plain-text
+   *  `value` attribute splits on `delimiter`, with comma as the fallback when `delimiter` is `null`
+   *  or empty. Array assignments and JSON array attributes preserve each string as one token.
+   *  Changing the default leaves a dirty live token list intact. */
   get defaultValue(): readonly string[] {
     return this._defaultValue;
   }
@@ -1446,6 +1447,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       return html`<span part="token tag" ${ref(element => { if (element) this.tokenIndices.set(element, index); })}
         ><input
           part="token-editor"
+          dir=${this.editDraft ? 'auto' : nothing}
           .value=${this.editDraft}
           aria-label=${this.localize('tokenInputEditWithContext', undefined, {
             label: token,
@@ -1543,6 +1545,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
         <input
           id="input"
           part="input"
+          dir=${this.draft ? 'auto' : nothing}
           .value=${this.draft}
           placeholder=${this.placeholder}
           ?disabled=${this.effectiveDisabled}

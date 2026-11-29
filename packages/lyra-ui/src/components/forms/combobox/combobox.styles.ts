@@ -5,6 +5,7 @@ import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
+  formControlTextDirection,
   formControlFocusHalo,
   formControlFieldTransition,
   formControlInvalidBorder,
@@ -21,6 +22,7 @@ import {
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 
 export const styles = css`
+  ${formControlTextDirection}
   :host {
     display: block;
     /* Two-value shorthand, block axis first. Only the INLINE half is this component's own per-tier

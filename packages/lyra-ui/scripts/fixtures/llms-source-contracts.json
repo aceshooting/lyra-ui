@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "0a44adf59c23609b26d4",
+      "fingerprint": "a82bae4e739affa47b8b",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "2b0ab920d6e0842f0779",
+      "fingerprint": "0683fb71909ba3095895",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "feaf004eecdfbdf31c1d",
+      "fingerprint": "66fbd012fe3537ec35f6",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "5477697687a46bdfc018",
+      "fingerprint": "0e3f51a4cf1a6f50616d",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "68341e842d1f19cdbf12",
+      "fingerprint": "3671b71edb7fab41a765",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23765,6 +23765,22 @@
         "kind": "utility",
         "name": "event-target",
         "declaration": "getLyraEventTarget"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "selectLyraLook",
+      "kind": "function",
+      "fingerprint": "34eb5db73733b58d1d70",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "selectLyraLook"
       }
     }
   ],

@@ -16,6 +16,8 @@
 
 ## `lr-textarea`
 
+The textarea uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below

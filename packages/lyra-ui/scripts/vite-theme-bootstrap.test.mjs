@@ -34,6 +34,26 @@ test('inserts the classic script immediately after the charset declaration', () 
   assert.doesNotMatch(html, /type=|async|defer/, 'the bootstrap stays a synchronous classic script');
 });
 
+test('serves and emits optional look assets below the configured base', () => {
+  const plugin = configured({ optionalLooks: true }, { base: '/app/' });
+  const html = plugin.transformIndexHtml(page);
+  assert.match(html, /src="\/app\/lyra-theme-bootstrap\.js" data-lr-look-styles-base="\/app\/lyra-optional-looks\/"/);
+  const stylesheet = serve(plugin, '/app/lyra-optional-looks/terminal.css?v=1');
+  assert.equal(stylesheet.headers['content-type'], 'text/css; charset=utf-8');
+  assert.match(stylesheet.body, /data-lr-look=["']?terminal/);
+  assert.equal(serve(plugin, '/app/lyra-optional-looks/unknown.css').passed, true);
+  assert.match(serve(plugin, '/app/lyra-theme-bootstrap.js').body, /optional-look-loader/);
+  const outputs = [];
+  plugin.generateBundle.call({ emitFile: file => outputs.push(file.fileName) });
+  assert.deepEqual(outputs, [
+    'lyra-theme-bootstrap.js',
+    'lyra-optional-looks/material.css',
+    'lyra-optional-looks/data.css',
+    'lyra-optional-looks/terminal.css',
+    'lyra-optional-looks/high-contrast.css',
+  ]);
+});
+
 test('serializes configuration as escaped data-lr-* attributes', () => {
   const html = configured({ storageKey: 'app"<&>', restore: ['mode', 'accent', 'bogus'], modeAttributes: ['data-app-mode'] })
     .transformIndexHtml(page);

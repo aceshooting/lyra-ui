@@ -4,6 +4,10 @@
 
 ### Minor Changes
 
+- With `optionalLooks: true`, the Vite theme bootstrap loads the saved Material, Data, Terminal, or High Contrast stylesheet before showing page content. The style panel and `selectLyraLook()` load another optional stylesheet when it is selected.
+
+  The additional theme selection code and editable text direction styles increased the full UI bundle by 356 gzip bytes and the packed core registration bundle by 905 raw bytes across the same 11 files. The UI archive includes the optional stylesheet loader, and the IDE archive includes the updated component descriptions. The default classic bootstrap remains 18,184 raw bytes.
+- Tab groups accept `--lr-tab-group-panel-padding-block-start` to set the space before panel content. The default uses `--lr-space-xs`.
 - 85ebc44: `lr-navigation-menu` can show an icons-only or labels-only row before collapsing at its automatic breakpoint. Set `auto-compact="icons"` or `auto-compact="labels"` to choose the intermediate layout.
 
   `lr-transfer-manager` displays an optional `detail` line for each transfer. Its Clear finished action emits `lr-transfer-clear` with the IDs of completed, failed, and cancelled transfers so the application can update its queue.
@@ -24,9 +28,9 @@
 
   The UI package and IDE archive budgets also account for the new chart code, event declarations, and editor documentation.
 
-  Seven Chromium samples per version compared these workloads with 33.6.0. For a 1,000-point chart, the median two-frame paint wait rose from 18.2 to 30.2 ms and median total time from 47.3 to 63.8 ms. Four samples reached the later frame, up from two. Total p95 moved from 64.1 to 64.2 ms, with the same point and formatter counts.
+  A paired Chromium benchmark against 33.6.0 took seven samples per workload. Assigning 1,000 chart points increased median update time from 18.5 to 21.3 ms and total p95 from 62.9 to 80.2 ms. Reassigning unchanged chart data increased the median two-frame wait from 22.0 to 27.5 ms. For 1,000 select options, a metadata update increased total p95 from 30.1 to 44.3 ms, with median total moving from 28.5 to 28.0 ms.
 
-  Filtering 10,000 documents increased median paint wait from 4.8 to 10.5 ms and p95 from 11.9 to 14.3 ms. Median total time moved from 80.1 to 80.6 ms. Sorting 10,000 table rows increased update p95 from 5.2 to 6.8 ms. Median total time moved from 30.9 to 31.0 ms. Both lists still rendered 100 rows.
+  Assigning 10,000 table rows increased update p95 from 5.9 to 8.1 ms. Updating metadata for 100 select options increased update p95 from 2.4 to 3.5 ms. Both workloads had lower total p95 times. Work counts and correctness assertions matched across all 105 paired samples.
 - ad752f2: `lr-lite-chart` aligns categorical line points with bar centers by default when charts share a sync group. Set `category-alignment="edge"` or `"band"` to choose the positions explicitly.
 
   Use `null-style="gap-mark"` to distinguish missing observations from zero. Use `categoryBands` to label a range of categories with a shaded region in the plot or a strip above it.
@@ -63,6 +67,8 @@
 
 ### Patch Changes
 
+- Editable text in textareas, token drafts and inline edits, comboboxes, and emoji and locale search fields can follow the direction of their contents. An explicit left-to-right or right-to-left host direction takes precedence.
+- The token input guide distinguishes committing a draft when `delimiter` is null from assigning a string to `value` or `defaultValue`. The page guide documents the mobile navigation toggle’s stable localized name and its `aria-expanded` state.
 - The installed forms guide explains content-sized labels in compact toolbars and the touch font-size floor. Form control references link to both sections.
 - 06c5f41: Compact `lr-toggle` controls and button-styled radio controls preserve the width of a single slotted icon, SVG, or image. Long text adornments still truncate to leave room for the label.
 

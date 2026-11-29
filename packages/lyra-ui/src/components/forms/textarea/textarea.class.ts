@@ -825,6 +825,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
           <textarea
             id="textarea"
             part="textarea"
+            dir=${this.value ? 'auto' : nothing}
             name=${this.name || nothing}
             rows=${this.rows}
             placeholder=${this.placeholder}

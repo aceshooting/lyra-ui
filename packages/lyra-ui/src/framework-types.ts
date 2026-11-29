@@ -14369,6 +14369,7 @@ export interface LyraComponentTypeMap {
       | '--lr-tab-group-panel-hover-outline-offset'
       | '--lr-tab-group-panel-hover-outline-style'
       | '--lr-tab-group-panel-hover-outline-width'
+      | '--lr-tab-group-panel-padding-block-start'
       | '--lr-tab-group-scroll-button-active-bg'
       | '--lr-tab-group-scroll-button-active-color'
       | '--lr-tab-group-scroll-button-hover-color'

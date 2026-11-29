@@ -162,3 +162,4 @@ console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${gua
 // The Node-only Vite plugin for the theme bootstrap asset is authored JavaScript; copied after
 // every JavaScript rewrite so its source ships as written, outside the browser module graph.
 await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.mjs'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.js'));
+await cp(join(packageDir, 'src', 'theme', 'optional-look-bootstrap.mjs'), join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.mjs'));

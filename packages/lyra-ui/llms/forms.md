@@ -203,6 +203,8 @@ contract is maintained once at its owning destination.
 
 ## `lr-combobox` / `lr-option`
 
+The editable combobox uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 Style the `lr-combobox` label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
@@ -2293,6 +2295,8 @@ Further custom properties:
 ---
 
 ## `lr-textarea`
+
+The textarea uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
@@ -6666,6 +6670,8 @@ Further custom properties:
 
 ## `lr-token-input`
 
+The draft field and inline token editor use native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
 (default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
@@ -6701,8 +6707,8 @@ preserves the inline editor, its draft, and its focus. A changed sequence ends t
 property and the attribute are equivalent: `el.appearance = 'filled'` repaints the token row.
 
 **Properties:** live, non-reflecting `value`, reflected `defaultValue` (attribute `value`, encoded
-as a JSON string array; the attribute also accepts delimiter-separated text such as `value="a, b"`,
-split on `delimiter` like a string assignment, while a JSON array is used verbatim and never split),
+as a JSON string array. A plain-text attribute such as `value="a, b"` uses the same delimiter
+and comma fallback as a string assignment. A JSON array preserves each string as one token),
 `customError` (`custom-error`), `label`, `hint`, `errorText`
 (`error-text`), `withLabel`/`withHint` (`with-label`/`with-hint`, default `false` — server-rendering
 hints that reserve the label and hint rows before slotted content is observed; an empty reserved
@@ -6837,14 +6843,11 @@ inline editor is open discards that uncommitted state without moving focus.
 
 **`delimiter` is a set of single characters, and it is nullable.** Each character of the string is
 a delimiter on its own: `delimiter=";,"` splits at every semicolon and at every comma, and typing
-either one commits the draft. It does two jobs: it splits
-a committed draft (and a string assigned to `value`) into several tokens, and it supplies the
-keystrokes that commit the draft. Characters are code points, so an emoji delimiter stays whole.
-Pasting never commits by itself; the pasted text joins the draft.
-Setting it to `null` disables both, so a token may contain the delimiter verbatim. **`delimiter="null"`
-does not work** — that makes `n`, `u` and `l` delimiters. Use `delimiter="none"`, `delimiter=""`
-(both of which the attribute converter maps to `null`), or a property binding
-(`.delimiter=${null}`). Removing the attribute restores the `,` default.
+either one commits the draft. Characters are code points, so an emoji delimiter stays whole.
+Pasted text joins the draft and is split when the draft is committed. Set `delimiter` to `null`
+to keep the draft whole on commit and disable delimiter keystrokes. Use `delimiter="none"`,
+`delimiter=""`, or a property binding (`.delimiter=${null}`). The literal `delimiter="null"`
+makes `n`, `u`, and `l` delimiters. Removing the attribute restores the comma default.
 
 **`max-tags` / `min-tags`** (`maxTags`/`minTags`, both `null` by default, so unset changes nothing).
 At the maximum, typed or pasted text cannot commit and stays in the field (a split draft commits what fits
@@ -6858,10 +6861,11 @@ and the control is neither disabled nor readonly. It proposes each removal throu
 `lr-token-remove-request` (a vetoed token stays), then emits `input`/`change`/`lr-input`/`lr-change` and
 `lr-clear`, and returns focus to the draft input.
 
-**`value` and `inputValue`.** The array stays canonical, but assigning a string to `value` (or
-`defaultValue`) splits it at each character of `delimiter` (comma when none) into trimmed, non-empty tokens;
-the reflected `value` attribute remains a JSON array. `inputValue` reads and writes the uncommitted draft
-without committing it.
+**`value` and `inputValue`.** Strings assigned to `value` or `defaultValue`, and plain text supplied
+through the `value` attribute, split into trimmed, non-empty tokens at each character of `delimiter`.
+When `delimiter` is `null` or empty, these strings still split on comma. Assign `['a,b']` or use
+`value='["a,b"]'` to supply a single token containing a comma. The reflected `value` attribute is
+a JSON array. `inputValue` reads and writes the uncommitted draft without committing it.
 
 **`lr-create`** is a cancelable per-token proposal (`detail: { inputValue }`) emitted for every typed or pasted
 candidate before the batch-level `lr-token-add-request`; `preventDefault()` drops that one token, and the
@@ -7503,6 +7507,8 @@ Further custom properties:
 
 ## `lr-emoji-picker`
 
+The emoji search field uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
 (default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
@@ -7870,6 +7876,8 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ## `lr-locale-picker`
+
+The locale search field uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
 `--lr-locale-picker-trigger-radius` rounds the trigger only; unset it follows `--lr-locale-picker-radius`, which keeps rounding the listbox and options.
 

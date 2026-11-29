@@ -14,6 +14,7 @@ import { scaleReporter } from './scripts/wtr-scale-reporter.mjs';
 import { timingReporter } from './scripts/wtr-timing-reporter.mjs';
 import { failureReporter } from './scripts/wtr-failure-reporter.mjs';
 import { mcpAppSdkFixturePlugin } from './scripts/mcp-app-sdk-fixture.mjs';
+import { optionalLookBrowserFixturePlugin } from './scripts/optional-look-browser-fixture.mjs';
 import { completeJunitReporter } from './scripts/wtr-junit-reporter.mjs';
 import { waitUntilPollIntervalPlugin } from './scripts/wait-until-poll-interval.mjs';
 import { fixtureSettlePlugin } from './scripts/wtr-fixture-settle.mjs';
@@ -534,6 +535,7 @@ export default {
   browserStartTimeout: 90000,
   plugins: [
     mcpAppSdkFixturePlugin(),
+    optionalLookBrowserFixturePlugin(),
     esbuildPlugin({ ts: true, json: true, target: 'es2022', tsconfig: 'tsconfig.json' }),
     sourceDiagnosticsPlugin,
     waitUntilPollIntervalPlugin,

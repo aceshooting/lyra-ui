@@ -2626,6 +2626,30 @@ static `public/` directory as part of the build (re-copy on every package upgrad
 it by hand after the charset declaration:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
 
+#### Load optional look stylesheets on demand
+
+Use `lyraThemeBootstrapPlugin({ optionalLooks: true })` with `theme.css` to honor a saved Material,
+Data, Terminal, or High Contrast look without fetching all four stylesheets. Vite serves and emits
+those four files below its configured `base`. The classic bootstrap requests only the saved
+optional stylesheet, and holds the document hidden until the sheet loads. Keep the script
+synchronous in the head before the body. If a request fails or takes more than five seconds, the
+bundled Shadcn look appears and the saved choice stays available for retry.
+
+`lr-style-panel` uses this loader when enabled. An application picker can call
+`await selectLyraLook(look)` from `@aceshooting/lyra-ui/theme.js`. It leaves the previous look in
+place until the new stylesheet loads and ignores older pending choices when a newer choice arrives.
+`setLyraStyle()` stays synchronous for applications that already manage their stylesheet assets.
+Runtime look definitions created with `defineLyraLook()` continue to use their own tokens.
+
+Without Vite, append a semicolon and the package's `dist/theme/optional-look-bootstrap.mjs` to
+your copied classic bootstrap in the build. Add `data-lr-look-styles-base="/assets/looks/"` to
+that script tag and publish the four named CSS files at that URL. Keep the trailing slash.
+The script resolves that build-time URL against the document base. Serve the script and CSS from
+origins allowed by the app's CSP. The loading gate uses a temporary CSSOM write and restores the
+original document display on completion. For an SSR response that must render the saved CSS even
+with JavaScript off, make the preference visible to the server and emit that look's stylesheet
+link in the head.
+
 ### Content Security Policy: `style-src`
 
 Components work under `style-src 'self'` with no `'unsafe-inline'` and no nonce. Component styles
@@ -7570,6 +7594,7 @@ These named interfaces and helper signatures are available to typed integrations
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
   `setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle>`
+  `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
 - **`vue-contracts`** — Framework integration type contracts, including the multi-split
@@ -8656,6 +8681,8 @@ contract is maintained once at its owning destination.
 <a id="popup-selection-keyboard"></a>
 
 ## `lr-combobox` / `lr-option`
+
+The editable combobox uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
 Style the `lr-combobox` label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
@@ -10747,6 +10774,8 @@ Further custom properties:
 ---
 
 ## `lr-textarea`
+
+The textarea uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
@@ -15120,6 +15149,8 @@ Further custom properties:
 
 ## `lr-token-input`
 
+The draft field and inline token editor use native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
 (default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](./llms/shared/forms-and-accessibility.md#touch-font-floor).
 
@@ -15155,8 +15186,8 @@ preserves the inline editor, its draft, and its focus. A changed sequence ends t
 property and the attribute are equivalent: `el.appearance = 'filled'` repaints the token row.
 
 **Properties:** live, non-reflecting `value`, reflected `defaultValue` (attribute `value`, encoded
-as a JSON string array; the attribute also accepts delimiter-separated text such as `value="a, b"`,
-split on `delimiter` like a string assignment, while a JSON array is used verbatim and never split),
+as a JSON string array. A plain-text attribute such as `value="a, b"` uses the same delimiter
+and comma fallback as a string assignment. A JSON array preserves each string as one token),
 `customError` (`custom-error`), `label`, `hint`, `errorText`
 (`error-text`), `withLabel`/`withHint` (`with-label`/`with-hint`, default `false` — server-rendering
 hints that reserve the label and hint rows before slotted content is observed; an empty reserved
@@ -15291,14 +15322,11 @@ inline editor is open discards that uncommitted state without moving focus.
 
 **`delimiter` is a set of single characters, and it is nullable.** Each character of the string is
 a delimiter on its own: `delimiter=";,"` splits at every semicolon and at every comma, and typing
-either one commits the draft. It does two jobs: it splits
-a committed draft (and a string assigned to `value`) into several tokens, and it supplies the
-keystrokes that commit the draft. Characters are code points, so an emoji delimiter stays whole.
-Pasting never commits by itself; the pasted text joins the draft.
-Setting it to `null` disables both, so a token may contain the delimiter verbatim. **`delimiter="null"`
-does not work** — that makes `n`, `u` and `l` delimiters. Use `delimiter="none"`, `delimiter=""`
-(both of which the attribute converter maps to `null`), or a property binding
-(`.delimiter=${null}`). Removing the attribute restores the `,` default.
+either one commits the draft. Characters are code points, so an emoji delimiter stays whole.
+Pasted text joins the draft and is split when the draft is committed. Set `delimiter` to `null`
+to keep the draft whole on commit and disable delimiter keystrokes. Use `delimiter="none"`,
+`delimiter=""`, or a property binding (`.delimiter=${null}`). The literal `delimiter="null"`
+makes `n`, `u`, and `l` delimiters. Removing the attribute restores the comma default.
 
 **`max-tags` / `min-tags`** (`maxTags`/`minTags`, both `null` by default, so unset changes nothing).
 At the maximum, typed or pasted text cannot commit and stays in the field (a split draft commits what fits
@@ -15312,10 +15340,11 @@ and the control is neither disabled nor readonly. It proposes each removal throu
 `lr-token-remove-request` (a vetoed token stays), then emits `input`/`change`/`lr-input`/`lr-change` and
 `lr-clear`, and returns focus to the draft input.
 
-**`value` and `inputValue`.** The array stays canonical, but assigning a string to `value` (or
-`defaultValue`) splits it at each character of `delimiter` (comma when none) into trimmed, non-empty tokens;
-the reflected `value` attribute remains a JSON array. `inputValue` reads and writes the uncommitted draft
-without committing it.
+**`value` and `inputValue`.** Strings assigned to `value` or `defaultValue`, and plain text supplied
+through the `value` attribute, split into trimmed, non-empty tokens at each character of `delimiter`.
+When `delimiter` is `null` or empty, these strings still split on comma. Assign `['a,b']` or use
+`value='["a,b"]'` to supply a single token containing a comma. The reflected `value` attribute is
+a JSON array. `inputValue` reads and writes the uncommitted draft without committing it.
 
 **`lr-create`** is a cancelable per-token proposal (`detail: { inputValue }`) emitted for every typed or pasted
 candidate before the batch-level `lr-token-add-request`; `preventDefault()` drops that one token, and the
@@ -15957,6 +15986,8 @@ Further custom properties:
 
 ## `lr-emoji-picker`
 
+The emoji search field uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
+
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
 (default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](./llms/shared/forms-and-accessibility.md#touch-font-floor).
 
@@ -16324,6 +16355,8 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ## `lr-locale-picker`
+
+The locale search field uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
 `--lr-locale-picker-trigger-radius` rounds the trigger only; unset it follows `--lr-locale-picker-radius`, which keeps rounding the listbox and options.
 
@@ -26445,6 +26478,10 @@ var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 inline fallback, so a wrapper can retheme the interaction state without affecting ordinary tabs,
 selection, or the other control state.
 
+Set `--lr-tab-group-panel-padding-block-start` on the group or an ancestor to adjust the
+block-start padding of the `panel` wrapper. It defaults to `var(--lr-space-xs)` and accepts
+`0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
+
 The active panel's mouse-hover preview — a subtler cue than `:focus-visible` for a panel that is
 also keyboard-focusable, matching `lr-scroller`'s viewport and `lr-carousel`'s scroll container —
 has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-width` (default
@@ -31244,16 +31281,16 @@ same methods. Call `preventDefault()` to leave `navOpen` unchanged.), then `lr-n
 (non-cancelable; `detail: { open }`) once an accepted request has changed `navOpen`; setting
 `navOpen` directly fires neither.
 
-The default mobile toggle is a native button with localized open/close names and explicit
-`aria-haspopup="dialog"`, `aria-expanded="true|false"`, plus `aria-controls` pointing to this
-Page's unique drawer. Opening
+The default mobile toggle is a native button. Its localized `toggleNavigation` accessible name
+(`Toggle navigation` by default) stays the same when activation opens the drawer and Escape closes it.
+`aria-expanded` changes between `true` and `false`. The button also has `aria-haspopup="dialog"`
+and `aria-controls` pointing to this Page's unique drawer. Opening
 uses Lyra's shared modal overlay stack for inerting, scroll lock, Escape/backdrop dismissal, focus
 trapping, stacking, reconnect suspension, and focus return. Modal inerting is scoped to the live
 drawer root, so header/main/footer siblings inside the Page become inert without inerting the
 drawer itself. Every custom `navigation-toggle` and the composed descendant that actually receives
 focus are wired to the same state with `aria-haspopup="dialog"`, synchronized `aria-expanded`, and
-the constant localized `toggleNavigation` label (`Toggle navigation`) when unnamed, the same name
-the built-in toggle keeps in both states; any available assigned control opens the same Page-owned drawer,
+the localized `toggleNavigation` label when unnamed. Any available assigned control opens the same Page-owned drawer,
 while disabled, `aria-disabled`, hidden, and inert controls remain non-actions. The component
 supplies the real drawer to the shared controls owner; current browsers normalize that inward
 private relationship to the public Page host. Generated whole-value state remains authoritative

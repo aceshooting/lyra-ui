@@ -196,11 +196,17 @@ it('localizes the skip link, navigation landmark, and the constant toggle name',
     'Navigation principale'
   );
   expect(toggle.getAttribute('aria-label')).to.equal('Basculer la navigation');
+  expect(toggle.getAttribute('aria-expanded')).to.equal('false');
 
-  page.showNavigation();
+  toggle.click();
   await page.updateComplete;
   expect(toggle.getAttribute('aria-label')).to.equal('Basculer la navigation');
   expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await page.updateComplete;
+  expect(toggle.getAttribute('aria-label')).to.equal('Basculer la navigation');
+  expect(toggle.getAttribute('aria-expanded')).to.equal('false');
 });
 
 it('relates the internal role="dialog" mobile drawer to the host aria-describedby target', async () => {

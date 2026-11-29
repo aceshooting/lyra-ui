@@ -30858,8 +30858,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-text-tokens.test.ts",
-              "test": "--lr-input-number-direction sets the direction of numeric content only",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -30989,6 +30989,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
@@ -39335,8 +39336,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-text-tokens.test.ts",
-              "test": "--lr-input-number-direction sets the direction of numeric content only",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -39463,6 +39464,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
@@ -40600,8 +40602,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-text-tokens.test.ts",
-              "test": "--lr-input-number-direction sets the direction of numeric content only",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -40717,6 +40719,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
@@ -57422,7 +57425,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 583,
+              "line": 584,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57711,7 +57714,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 583,
+              "line": 584,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57995,7 +57998,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 583,
+              "line": 584,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60001,8 +60004,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input-text-tokens.test.ts",
-              "test": "--lr-input-number-direction sets the direction of numeric content only",
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -60118,6 +60121,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",

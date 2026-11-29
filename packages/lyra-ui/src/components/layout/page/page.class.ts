@@ -88,6 +88,8 @@ export interface LyraPageEventMap {
  * `menu`, and `aside`. A token only disables that region; unrelated sticky regions keep working.
  * Slotted controls carrying `data-toggle-nav` toggle the mobile drawer, matching the documented
  * light-DOM Page pattern without adding a stale `nav-state` property.
+ * The built-in mobile toggle keeps its localized `toggleNavigation` accessible name when it opens
+ * the drawer and when Escape closes it. Its `aria-expanded` reflects the drawer state.
  * Every custom `navigation-toggle` and each composed descendant that actually receives focus
  * receive component-owned `aria-haspopup="dialog"`, synchronized `aria-expanded`, a localized
  * label when unnamed, and a relationship sourced from the real drawer. Current browsers expose

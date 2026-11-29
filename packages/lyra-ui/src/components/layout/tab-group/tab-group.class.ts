@@ -276,6 +276,7 @@ export interface LyraTabGroupEventMap {
  * @cssprop [--lr-tab-group-vertical-nav-max-inline-size=var(--lr-size-12rem)] - Maximum logical
  *   inline size of a vertical `start`/`end` nav. Long labels ellipsize inside that bound so the
  *   panel remains usable at narrow allocations.
+ * @cssprop [--lr-tab-group-panel-padding-block-start=var(--lr-space-xs)] - Block-start padding of the panel wrapper.
  * @cssprop [--lr-tab-group-panel-hover-outline-width=var(--lr-border-width-thin)] - Outline width
  *   of the mouse-hover preview on `[part="panel"]`.
  * @cssprop [--lr-tab-group-panel-hover-outline-style=solid] - Outline style of the mouse-hover

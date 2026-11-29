@@ -10,6 +10,7 @@ import {
   LYRA_LOOKS,
   getLyraStyle,
   resetLyraStyle,
+  selectLyraLook,
   setLyraStyle,
   type LyraLookEntry,
   type LyraStyle,
@@ -226,7 +227,14 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private readonly onLookChange = (event: Event): void => {
     const value = (event.target as HTMLElement & { value: string }).value;
-    if (value) this.set({ look: value });
+    if (!value) return;
+    const notify = (detail: LyraStyleChangeDetail | null) => {
+      if (detail && this.isConnected) this.emit('lr-change', detail);
+      else this.requestUpdate();
+    };
+    const result = selectLyraLook(value);
+    if (result instanceof Promise) void result.then(notify);
+    else notify(result);
   };
 
   private readonly onSurfaceChange = (event: CustomEvent<{ value: string }>): void => {

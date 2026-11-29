@@ -1632,6 +1632,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
           ${this.searchable ? html`
             <input
               part="search-input"
+              dir=${this.searchQuery ? 'auto' : nothing}
               type="search"
               role="combobox"
               aria-label=${this.localize('localePickerSearchLabel')}

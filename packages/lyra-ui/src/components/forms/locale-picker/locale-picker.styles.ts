@@ -4,6 +4,7 @@ import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
+  formControlTextDirection,
   formControlFocusHalo,
   formControlInvalidBorder,
   formControlRequiredMarker,
@@ -19,6 +20,7 @@ import {
 } from '../../../internal/overlay-surface.styles.js';
 
 export const styles = css`
+  ${formControlTextDirection}
   [part='limit'] {
     margin: 0;
     padding: var(--lr-space-s);

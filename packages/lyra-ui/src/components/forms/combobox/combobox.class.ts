@@ -4016,6 +4016,7 @@ export class LyraCombobox<
             <input
               id=${this.inputId}
               part="combobox-input"
+              dir=${this.displayValue ? 'auto' : nothing}
               role="combobox"
               aria-label=${hostAriaLabel(this) ??
               (hasLabel
