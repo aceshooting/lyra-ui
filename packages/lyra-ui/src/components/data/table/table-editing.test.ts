@@ -1292,7 +1292,7 @@ it('names a persistent editor with the localized default when editLabel is blank
 });
 
 it('uses separate resting and keyboard-focus border colors on persistent editors', async () => {
-  const el = await fixture<LyraTable<Row>>(html`<lr-table
+  const el = await fixture<LyraTable<Row>>(html`<lr-table data-lr-theme-scope
     style="--lr-color-border: rgb(20, 40, 60); --lr-color-brand: rgb(90, 60, 30)"
     .columns=${[{ ...editableColumns[0], editTrigger: 'always' }]} .rows=${rows}>
   </lr-table>`);

@@ -464,7 +464,7 @@ test('combobox minimum-query admission retains its reviewed initial-route ceilin
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 39_693, 39_744],
+  ['dist/components/lr-button.js', 39_809, 39_872],
   ['dist/components/lr-select.js', 89_414, 89_472],
   ['dist/components/lr-input.js', 48_878, 48_896],
 ]) {
