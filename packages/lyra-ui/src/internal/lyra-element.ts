@@ -1070,7 +1070,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     return direction;
   }
 
-  /** @ignore The component callback overload documents the listener in the element manifest. */
+  /** Registers a callback or listener object for a known native event on a broad event map.
+   * @ignore The component callback overload documents the listener in the element manifest.
+   */
   override addEventListener<K extends keyof HTMLElementEventMap>(
     type: string extends keyof Events ? K : never,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
@@ -1090,19 +1092,21 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
     options?: boolean | AddEventListenerOptions
   ): void;
-  /** Registers a listener, typed against this component's own event map as well as the native
-   *  `HTMLElement` events. Runtime behavior is the native `addEventListener()`. */
+  /** Registers a callback or listener object using the component's event type. */
   override addEventListener<K extends keyof Events & string>(
     type: K,
     listener: InstanceListener<this, Events[K]>,
     options?: boolean | AddEventListenerOptions
   ): void;
+  /** Registers a callback or listener object using the native HTML event type. */
   override addEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
     options?: boolean | AddEventListenerOptions
   ): void;
+  /** Registers a listener for any event name. Native registration accepts a null listener. */
   override addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
+  /** Registers a native listener for any event name. */
   override addEventListener(
     type: string,
     listener: EventListenerOrEventListenerObject,
@@ -1122,7 +1126,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     );
   }
 
-  /** @ignore The component callback overload documents the listener in the element manifest. */
+  /** Removes a callback or listener object for a known native event on a broad event map.
+   * @ignore The component callback overload documents the listener in the element manifest.
+   */
   override removeEventListener<K extends keyof HTMLElementEventMap>(
     type: string extends keyof Events ? K : never,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
@@ -1142,19 +1148,21 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     listener: (this: this, event: HTMLElementEventMap[K]) => unknown,
     options?: boolean | EventListenerOptions
   ): void;
-  /** Removes a listener registered with `addEventListener()`; runtime behavior is the native
-   *  `removeEventListener()`. */
+  /** Removes a callback or listener object using the component's event type. */
   override removeEventListener<K extends keyof Events & string>(
     type: K,
     listener: InstanceListener<this, Events[K]>,
     options?: boolean | EventListenerOptions
   ): void;
+  /** Removes a callback or listener object using the native HTML event type. */
   override removeEventListener<K extends keyof HTMLElementEventMap>(
     type: K,
     listener: InstanceListener<this, HTMLElementEventMap[K]>,
     options?: boolean | EventListenerOptions
   ): void;
+  /** Removes a listener for any event name. Native removal accepts a null listener. */
   override removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
+  /** Removes a native listener for any event name. */
   override removeEventListener(
     type: string,
     listener: EventListenerOrEventListenerObject,

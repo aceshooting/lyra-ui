@@ -1,12 +1,17 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { registerLyraLocale } from '@aceshooting/lyra-ui/localization.js';
+import '@aceshooting/lyra-translations/ar.js';
+import '@aceshooting/lyra-translations/fr.js';
+import { expectLocaleFallback } from '../../../lyra-ui/test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { setReducedMotion } from '../../../lyra-ui/test/wtr-media.js';
 import { initialCatalog, createCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import { resolveReferences } from '../../src/references.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
+
+expectLocaleFallback('qaa-QM', ['genViewEmpty']);
 
 interface UpdatableElement extends HTMLElement { readonly updateComplete: Promise<boolean> }
 
@@ -150,19 +155,11 @@ describe('generated composition qualification', () => {
   });
 
   for (const locale of [
-    { lang: 'en', dir: 'ltr', heading: 'Monthly orders', label: 'Orders', empty: 'No generated view to display.', filter: 'Filter rows', chartData: 'Chart data', bar: '{series}, {label}: {value}', mark: '{series}, {label}: {value} ({index} of {total})' },
-    { lang: 'fr', dir: 'ltr', heading: 'Commandes mensuelles', label: 'Commandes', empty: 'Aucun contenu généré à afficher.', filter: 'Filtrer les lignes', chartData: 'Données du graphique', bar: '{series}, {label} : {value}', mark: '{series}, {label} : {value} ({index} sur {total})' },
-    { lang: 'ar', dir: 'rtl', heading: 'الطلبات الشهرية', label: 'الطلبات', empty: 'لا يوجد عرض مولّد لعرضه.', filter: 'تصفية الصفوف', chartData: 'بيانات المخطط', bar: '{series}، {label}: {value}', mark: '{series}، {label}: {value} ({index} من {total})' },
+    { lang: 'en', dir: 'ltr', heading: 'Monthly orders', label: 'Orders', empty: 'No generated view to display.', chartData: 'Chart data', chartLegend: 'Chart legend' },
+    { lang: 'fr', dir: 'ltr', heading: 'Commandes mensuelles', label: 'Commandes', empty: 'Aucune vue générée à afficher.', chartData: 'Données du graphique', chartLegend: 'Légende du graphique' },
+    { lang: 'ar', dir: 'rtl', heading: 'الطلبات الشهرية', label: 'الطلبات', empty: 'لا توجد واجهة مُنشأة لعرضها.', chartData: 'بيانات المخطط', chartLegend: 'مفتاح المخطط' },
   ] as const) {
     it(`preserves caller text and inherited ${locale.lang} semantics with real keyboard table navigation`, async () => {
-      registerLyraLocale(locale.lang, {
-        genViewEmpty: locale.empty,
-        tableFilterLabel: locale.filter,
-        tableFilterPlaceholder: locale.filter,
-        chartData: locale.chartData,
-        liteChartBarLabel: locale.bar,
-        liteChartMarkSummary: locale.mark,
-      });
       const host = await mount({ id: 'locale', type: 'stack', children: [
         { id: 'title', type: 'heading', text: locale.heading },
         { ...table, props: { ...table.props, caption: locale.label } }, chart,
@@ -173,7 +170,9 @@ describe('generated composition qualification', () => {
       expect(query(host.shadowRoot!, 'h2').textContent).to.equal(locale.heading);
       const grid = query<UpdatableElement>(host.shadowRoot!, 'lr-table');
       expect(getComputedStyle(grid).direction).to.equal(locale.dir);
-      await waitUntil(() => query(host.shadowRoot!, 'lr-lite-chart').shadowRoot?.querySelector('[part="data-list"]')?.getAttribute('aria-label') === locale.chartData);
+      const chartRoot = query(host.shadowRoot!, 'lr-lite-chart').shadowRoot!;
+      await waitUntil(() => chartRoot.querySelector('[part="data-list"]')?.getAttribute('aria-label') === locale.chartData);
+      expect(query(chartRoot, '[part="legend"]').getAttribute('aria-label')).to.equal(locale.chartLegend);
       const headers = grid.shadowRoot!.querySelectorAll<HTMLElement>('[part="header-cell"]');
       expect(headers.length).to.equal(2);
       await focusByKeyboard(headers[0]!);

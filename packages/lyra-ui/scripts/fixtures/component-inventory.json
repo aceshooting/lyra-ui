@@ -158116,6 +158116,18 @@
             "default": "inherit"
           },
           {
+            "name": "--lr-table-cell-editor-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-table-cell-editor-focus-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
             "name": "--lr-table-cell-line-height",
             "deprecated": null,
             "hasDefault": true,

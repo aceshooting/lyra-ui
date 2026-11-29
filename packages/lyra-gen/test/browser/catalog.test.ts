@@ -318,7 +318,9 @@ describe('generated view style composition', () => {
       scope.dir = 'rtl';
       const chartHost = query<UpdatingElement>(host.shadowRoot!, 'lr-lite-chart');
       const input = query<UpdatingElement>(host.shadowRoot!, 'lr-input');
+      const legend = query<HTMLElement>(chartHost.shadowRoot!, '[part~="legend-item"]');
       chartHost.style.setProperty('--lr-chart-tick-color', 'rgb(127, 45, 180)');
+      chartHost.style.setProperty('--lr-theme-transition-fast', '10s linear');
       const heights: number[] = [];
       for (const density of ['compact', 'comfortable', 'touch'] as const) {
         applyLyraStyleScope(scope, { look, density, mode: 'light', surface: 'solid', accent: null });
@@ -330,9 +332,11 @@ describe('generated view style composition', () => {
       expect(heights[2]!).to.be.at.least(44);
       expect(heights[0]!).to.be.lessThan(heights[2]!);
       const light = getComputedStyle(input).getPropertyValue('--lr-color-surface').trim();
+      expect(getComputedStyle(legend).color).to.equal(getComputedStyle(scope).color);
       applyLyraStyleScope(scope, { look, density: 'touch', mode: 'dark', surface: 'solid', accent: null });
       await settled(host);
       expect(getComputedStyle(input).getPropertyValue('--lr-color-surface').trim()).to.not.equal(light);
+      expect(getComputedStyle(legend).color).to.equal(getComputedStyle(scope).color);
       expect(getComputedStyle(chartHost).direction).to.equal('rtl');
       expect(host.getBoundingClientRect().width).to.be.at.most(321);
       const tick = query<SVGElement>(chartHost.shadowRoot!, '[part="axis-label"]');

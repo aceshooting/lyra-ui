@@ -66,6 +66,7 @@ export const chartLegendButtonStyles = css`
     border-radius: var(--lr-radius);
     padding: var(--lr-chart-legend-item-padding, var(--lr-space-2xs));
     gap: var(--lr-space-2xs);
+    /* no-transition-needed: theme changes must switch legend text and surface colors together to preserve contrast. */
     background: transparent;
     color: var(--lr-chart-legend-color, var(--_lr-chart-legend-color));
     font: inherit;
@@ -73,7 +74,6 @@ export const chartLegendButtonStyles = css`
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
   }
   [part~='legend-item']:where(:hover) {
     background: var(--lr-chart-legend-item-hover-bg, var(--lr-color-brand-quiet));

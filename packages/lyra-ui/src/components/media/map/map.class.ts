@@ -1133,8 +1133,8 @@ export type LyraMapMarkerActivationSource = 'pointer' | 'keyboard';
 interface MarkerToggleDecision {
   /** False when a listener canceled the activation. */
   readonly open: boolean;
-  /** False when a listener moved focus during dispatch. */
-  readonly focus: boolean;
+  /** Deeply focused element before dispatch, checked again when the peer toggles the popup. */
+  readonly focusBefore: Element | null;
 }
 
 /** Immutable payload emitted when a declarative marker is activated. */
@@ -2214,7 +2214,8 @@ export interface LyraMapEventMap {
  *   `id`, validated `lngLat`, accepted marker snapshot, and activation `source`. The marker's popup
  *   toggles only after the event has been dispatched, synchronously, and opening moves focus into
  *   it. `preventDefault()` vetoes the toggle: the popup stays as it was and focus stays where it
- *   is. A listener that moves focus itself keeps it: the popup still opens, without taking focus.
+ *   is. A listener that focuses another control keeps focus there, including when it waits for
+ *   a render before focusing the control. The unprevented popup still opens.
  * @event lr-map-feature-enter - Pointer entered a different admitted feature (anonymous hits start a fresh transition on every pointer query); frozen `detail: { lngLat, hit, feature }`, where `feature` is the hit as a detached GeoJSON feature with its geometry.
  * @event lr-map-feature-leave - Disconnect clears hover silently. Pointer left its previous admitted feature; frozen `detail: { lngLat, hit, feature }`, the detail its enter carried.
  * @event lr-map-pointer-move - Fired at most once per animation frame while a mouse pointer moves over the map, whatever lies under it, carrying the frozen `detail: { lngLat, point }` (`LyraMapPointerDetail`): the coordinate and the container position, for tooltips and coordinate read-outs. Not fired while the map is inert or disabled.
@@ -9278,7 +9279,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.markerToggleDecisions.delete(element);
       if (decision && !decision.open) return marker;
       const popup = marker.getPopup();
-      const options = decision && !decision.focus && popup && !popup.isOpen?.() ? popup.options : undefined;
+      // A trusted click can run the listener's queued render and focus work before the
+      // map container receives the bubbling click and opens the popup.
+      const focusMoved = decision && deepActiveElementIn(this.ownerDocument) !== decision.focusBefore;
+      const options = focusMoved && popup && !popup.isOpen?.() ? popup.options : undefined;
       if (!options) return toggle.call(marker);
       const focusAfterOpen = options.focusAfterOpen;
       options.focusAfterOpen = false;
@@ -9299,7 +9303,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (!activation) return undefined;
     const before = deepActiveElementIn(this.ownerDocument);
     const event = this.emit('lr-map-marker-activate', { ...activation, source }, { cancelable: true });
-    return { open: !event.defaultPrevented, focus: deepActiveElementIn(this.ownerDocument) === before };
+    return { open: !event.defaultPrevented, focusBefore: before };
   }
 
   private get effectiveMapLabel(): string {

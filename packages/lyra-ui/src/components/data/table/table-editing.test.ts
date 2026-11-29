@@ -1290,3 +1290,23 @@ it('names a persistent editor with the localized default when editLabel is blank
     expect(labels.filter((label) => label.trim() === '')).to.deep.equal([]);
   }
 });
+
+it('uses separate resting and keyboard-focus border colors on persistent editors', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table
+    style="--lr-color-border: rgb(20, 40, 60); --lr-color-brand: rgb(90, 60, 30)"
+    .columns=${[{ ...editableColumns[0], editTrigger: 'always' }]} .rows=${rows}>
+  </lr-table>`);
+  const [first, second] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="cell-editor"]');
+  const border = (input: HTMLInputElement) => getComputedStyle(input).borderTopColor;
+  expect(border(first!)).equal('rgb(20, 40, 60)');
+  await focusByKeyboard(first!);
+  await waitUntil(() => border(first!) === 'rgb(90, 60, 30)');
+  expect(border(second!)).equal('rgb(20, 40, 60)');
+
+  el.style.setProperty('--lr-table-cell-editor-border-color', 'rgb(10, 30, 50)');
+  el.style.setProperty('--lr-table-cell-editor-focus-border-color', 'rgb(70, 50, 30)');
+  await waitUntil(() => border(first!) === 'rgb(70, 50, 30)' && border(second!) === 'rgb(10, 30, 50)');
+  await focusByKeyboard(second!);
+  await waitUntil(() => border(second!) === 'rgb(70, 50, 30)' && border(first!) === 'rgb(10, 30, 50)');
+  expect(getComputedStyle(second!).outlineStyle).not.equal('none');
+});

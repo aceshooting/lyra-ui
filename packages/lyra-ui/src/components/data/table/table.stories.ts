@@ -690,7 +690,7 @@ export const AlwaysOnEditors: Story = {
     docs: {
       description: {
         story:
-          "`editTrigger: 'always'` renders a persistent editor in every body cell of that column, from first paint. Each editor is a plain tab stop outside the header/row roving-tabindex model, so Tab walks the column while arrow keys still navigate the grid from a row's own tab stop (and move the caret once you are inside a field). Enter commits and keeps focus; blurring after a change commits too; Escape has nothing to cancel back to, so it is left for an ancestor dialog/popover. The value binds as a content attribute, so an out-of-band `rows` update never overwrites a draft the user is still typing.",
+          "`editTrigger: 'always'` renders a persistent editor in every body cell of that column, from first paint. Tab between editors to see the neutral border change to the focus accent. Set `--lr-table-cell-editor-border-color` and `--lr-table-cell-editor-focus-border-color` to theme those states. Each editor is a plain tab stop outside the header/row roving-tabindex model, so Tab walks the column while arrow keys still navigate the grid from a row's own tab stop (and move the caret once you are inside a field). Enter commits and keeps focus; blurring after a change commits too; Escape has nothing to cancel back to, so it is left for an ancestor dialog/popover. The value binds as a content attribute, so an out-of-band `rows` update never overwrites a draft the user is still typing.",
       },
     },
   },

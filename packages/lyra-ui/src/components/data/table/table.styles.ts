@@ -486,13 +486,14 @@ export const styles = css`
     inline-size: 100%;
     min-inline-size: 0;
     padding: var(--lr-space-xs) var(--lr-space-s);
-    border: var(--lr-border-width-thin) solid var(--lr-color-brand);
+    border: var(--lr-border-width-thin) solid var(--lr-table-cell-editor-border-color, var(--lr-color-border));
     border-radius: var(--lr-radius-xs);
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
   }
   [part='cell-editor']:focus-visible {
+    border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
     ${focusRing}
   }
   :where([part='cell-editor']):hover {

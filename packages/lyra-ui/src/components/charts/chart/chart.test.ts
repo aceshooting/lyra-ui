@@ -1555,26 +1555,29 @@ it('renders a newly-added series as pressed in the DOM legend on its first updat
   ]);
 });
 
-it('uses effective dataset hidden state in the DOM legend before Chart.js exists', async () => {
-  const el = document.createElement('lr-chart') as LyraChart;
-  // Keep the peer load pending so this exercises the rendered pre-draw state, not a Chart.js
-  // instance that happened to initialize before the assertion.
-  (el as any).loadLibrary = () => new Promise(() => {});
-  (el as any).loading = false;
+it('uses effective dataset visibility in the DOM legend before the first canvas draw', async () => {
+  const el = document.createElement('lr-chart');
+  const peer = await loadChartJs();
+  let finishLoad!: () => void;
+  const load = new Promise<typeof peer>(resolve => { finishLoad = () => resolve(peer); });
+  Object.assign(el, { loadLibrary: () => load });
   el.config = {
     data: {
       labels: ['A'],
       datasets: [{ label: 'Configured hidden', data: [1], hidden: true }],
     },
   } as never;
-  const wrapper = await fixture(html`<div></div>`);
+  // The peer can resolve while the host is offscreen. Its accessible legend becomes available
+  // before the intersection observer permits a Chart.js instance to draw.
+  const wrapper = await fixture(html`<div hidden></div>`);
   wrapper.append(el);
   await el.updateComplete;
-
-  expect((el as any).chart).to.equal(undefined);
-  expect(
-    el.shadowRoot!.querySelector('[part~="legend-item"]')!.getAttribute('aria-pressed'),
-  ).to.equal('false');
+  expect(el.shadowRoot!.querySelectorAll('lr-skeleton').length).to.equal(1);
+  finishLoad();
+  const legend = () => el.shadowRoot!.querySelector('[part~="legend-item"]');
+  await waitUntil(() => legend() !== null);
+  expect(el.chart).to.equal(undefined);
+  expect(legend()!.getAttribute('aria-pressed')).to.equal('false');
 });
 
 it('uses a newly-added effective dataset hidden flag before the in-place draw', async () => {

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 62 parts, 66 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 62 parts, 68 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -628,6 +628,10 @@ first proposes `lr-column-resize-request` with the same detail. Preventing the r
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
 its own width keeps that value. Existing code that prevented `lr-column-resize` must move its veto
 handler to `lr-column-resize-request`.
+Inline text, number, and select editors use `--lr-table-cell-editor-border-color` at rest (default
+`var(--lr-color-border)`). On `:focus-visible` they use `--lr-table-cell-editor-focus-border-color`
+(default `var(--lr-color-brand)`) alongside the table’s focus ring.
+
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
 contained while an accepted edit publishes `lr-cell-edit`. Internal filter/cell-editor native

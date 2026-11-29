@@ -258,6 +258,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @slot error - Replaces the built-in failed-load state, including its retry button, while `error`
  *   is set. Left unfilled, the built-in `[part='error']` `<lr-empty>` renders as this slot's
  *   fallback content.
+ * @cssprop [--lr-table-cell-editor-border-color=var(--lr-color-border)] - Resting border color of inline cell editors.
+ * @cssprop [--lr-table-cell-editor-focus-border-color=var(--lr-color-brand)] - Border color of an inline editor with visible focus.
  * @cssprop --lr-table-row-hover-bg - Hover background of the row.
  * @cssprop --lr-table-row-active-bg - Active background of the row.
  * @cssprop --lr-table-sortable-header-hover-bg - Hover background of the sortable header.

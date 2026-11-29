@@ -14495,6 +14495,8 @@ export interface LyraComponentTypeMap {
       | '--lr-table-caption-text-align'
       | '--lr-table-cell-border-color'
       | '--lr-table-cell-color'
+      | '--lr-table-cell-editor-border-color'
+      | '--lr-table-cell-editor-focus-border-color'
       | '--lr-table-cell-line-height'
       | '--lr-table-cell-link-color'
       | '--lr-table-cell-link-font-weight'

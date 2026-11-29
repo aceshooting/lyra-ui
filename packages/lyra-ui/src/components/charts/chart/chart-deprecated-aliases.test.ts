@@ -150,8 +150,14 @@ async function assertActivation(el: LyraChart | LyraBoxPlot | LyraLiteChart): Pr
   const point = details[1] as { datasetIndex: number; index: number; value: unknown };
   expect(point.datasetIndex).to.equal(0);
   expect(point.index).to.equal(0);
+  if (el.localName === 'lr-histogram') {
+    const expectedPoint = { datasetIndex: 0, index: 0, label: el.labels[0], value: 1 };
+    expect(point).to.deep.equal(expectedPoint);
+    expect(details[0]).to.deep.equal({ ...expectedPoint, kind: 'bar', binRange: [90, 95], upperInclusive: false });
+    return;
+  }
   if (el.localName === 'lr-box-plot') expect(point.value).to.deep.equal(BOXES[0]!.data[0]);
-  else if (el.localName !== 'lr-histogram') expect(point.value).to.equal(90);
+  else expect(point.value).to.equal(90);
   const { kind, ...datum } = details[0] as { kind: string; [key: string]: unknown };
   expect(['bar', 'point', 'segment', 'slice', 'box']).to.include(kind);
   expect(datum).to.deep.equal(details[1]);

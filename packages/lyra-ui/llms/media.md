@@ -2199,8 +2199,8 @@ after the event has been dispatched, synchronously in the same click or keydown,
 focus to the popup's first focusable control. `preventDefault()` vetoes that toggle: the popup stays
 open or closed as it was and focus stays where it is. A listener that moves focus itself (for
 example to a rename field beside the map) keeps it: the popup still opens but does not take focus,
-so no frame wait is needed. Focus moved after the listener returns also wins, since the popup has
-already opened by then. Also `lr-map-click`
+including when the listener waits for a component’s `updateComplete` before focusing its field.
+The map checks focus again when the popup toggles, so no frame wait is needed. Also `lr-map-click`
 (frozen `detail: { readonly lngLat: readonly [lng, lat], readonly feature?, readonly origin?,
 readonly sourceId?, readonly noData?, readonly trigger? }`, `trigger` being `'keyboard'` only for a
 `keyboardActivation`; the tuple and any hit GeoJSON feature are detached and

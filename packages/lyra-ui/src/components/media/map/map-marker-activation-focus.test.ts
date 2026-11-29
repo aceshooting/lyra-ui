@@ -1,5 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import '../../lr-input.js';
+import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
+import { sendKeys, sendMouse } from '@web/test-runner-commands';
 import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
@@ -173,6 +175,30 @@ describe('lr-map marker activation and popup focus', () => {
     expect(h.marker.getAttribute('aria-expanded')).to.equal('true');
   });
 
+  for (const source of ['pointer', 'keyboard'] as const) {
+    it(`preserves focus inside a newly rendered field after ${source} activation`, async () => {
+      const h = await mount();
+      const field = document.createElement('lr-input');
+      field.label = 'Rename station';
+      h.element.addEventListener('lr-map-marker-activate', () => {
+        h.element.after(field);
+        void field.updateComplete.then(() => field.focus());
+      });
+      if (source === 'keyboard') {
+        await focusByKeyboard(h.marker);
+        await sendKeys({ press: 'Enter' });
+      } else {
+        h.marker.style.cssText = 'position: absolute; inset: 20px auto auto 20px; width: 30px; height: 30px;';
+        const box = h.marker.getBoundingClientRect();
+        await sendMouse({ type: 'click', position: [Math.floor(box.x + box.width / 2), Math.floor(box.y + box.height / 2)] });
+      }
+      await settle();
+      expect(h.events.length).to.equal(1);
+      expect(h.popup() !== null).to.equal(true);
+      expect(active() === field.shadowRoot!.querySelector('input')).to.equal(true);
+    });
+  }
+
   it('keeps a host focus move and a cancel for pointer activation', async () => {
     const moved = await mount((_event, input) => input.focus());
     moved.marker.click();
@@ -193,13 +219,18 @@ describe('lr-map marker activation and popup focus', () => {
 });
 
 describe('lr-map marker activation on the real engine', () => {
-  afterEach(() => fixtureCleanup());
+  let previousWorkerUrl: string;
+  beforeEach(() => {
+    previousWorkerUrl = getWorkerUrl();
+    setWorkerUrl(new URL('/__lyra-map-worker__/worker.mjs', location.origin).href);
+  });
+  afterEach(() => { fixtureCleanup(); setWorkerUrl(previousWorkerUrl); });
 
-  it('honors cancel and host focus moves against the peer keypress toggle', async function () {
+  for (const engine of ['maplibre', 'modular'] as const) it(`honors cancel and host focus moves on ${engine}`, async function () {
     requireWebgl2.call(this);
     let mode: 'default' | 'cancel' | 'focus' = 'cancel';
     const wrapper = await fixture<HTMLDivElement>(html`<div><input aria-label="Rename">
-      <lr-map engine="maplibre" style="inline-size:400px;block-size:300px"></lr-map></div>`);
+      <lr-map engine=${engine} style="inline-size:400px;block-size:300px"></lr-map></div>`);
     const input = wrapper.querySelector('input')!;
     const el = wrapper.querySelector('lr-map') as LyraMap;
     el.addEventListener('lr-map-marker-activate', event => {
@@ -232,5 +263,19 @@ describe('lr-map marker activation on the real engine', () => {
     await sendKeys({ press: 'Enter' }); await settle();
     expect(popup() !== null).to.equal(true);
     expect(popup()!.contains(active())).to.equal(true);
+
+    await focusByKeyboard(marker);
+    await sendKeys({ press: 'Enter' });
+    const field = document.createElement('lr-input');
+    field.label = 'Rename station';
+    el.addEventListener('lr-map-marker-activate', () => {
+      el.after(field);
+      void field.updateComplete.then(() => field.focus());
+    }, { once: true });
+    const box = marker.getBoundingClientRect();
+    await sendMouse({ type: 'click', position: [Math.floor(box.x + box.width / 2), Math.floor(box.y + box.height / 2)] });
+    await settle();
+    expect(popup() !== null).to.equal(true);
+    expect(active() === field.shadowRoot!.querySelector('input')).to.equal(true);
   });
 });
