@@ -331,6 +331,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles];
 
   protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-datum-activate',
     'lr-legend-visibility-change-request',
     'lr-legend-visibility-change',
   ]);

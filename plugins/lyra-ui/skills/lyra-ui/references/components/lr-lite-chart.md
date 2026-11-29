@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 21 parts, 35 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 26 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -17,9 +17,43 @@
 
 ## `lr-lite-chart`
 
+Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
+`start`, `end` and a visible `label`. Endpoints accept zero-based indices or exact category keys
+(the first matching label for raw data, the category ID for prepared categories). Invalid or
+reversed ranges are skipped. Prepared numeric series have no category bands.
+Set `placement: 'strip'` to reserve a row above the marks or use the default `'behind'`.
+Set `pattern: 'diagonal'` for hatching or use the default `'solid'`. A CSS color or color token
+in `fill` overrides `--lr-chart-category-band-fill`. Use `accessibleLabel` to give a longer
+spoken description while keeping the visible label short.
+
+`LyraLiteChartCategoryBand {
+  readonly start: number | string;
+  readonly end: number | string;
+  readonly label: string;
+  readonly accessibleLabel?: string;
+  readonly placement?: 'behind' | 'strip';
+  readonly fill?: string;
+  readonly pattern?: 'solid' | 'diagonal';
+}`
+
+```js
+chart.categoryBands = [
+  { start: 'April', end: 'June', label: 'Spring', placement: 'strip' },
+  { start: 3, end: 5, label: 'Survey period', pattern: 'diagonal', fill: 'var(--lr-color-brand)' },
+];
+```
+
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
 `--lr-lite-chart-data-table-toggle-border-color` at rest. Set `--lr-lite-chart-data-table-toggle-inline-size` for its logical width
 and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token.
+
+`categoryAlignment?: LyraLiteChartCategoryAlignment` (attribute `category-alignment`) controls
+categorical line placement. Set `band` to center each point in the same category lane as a bar,
+or `edge` to place the first and last points on the plot edges. A single point is centered in both
+modes. Unset, a line uses `band` when its `sync-group` is nonblank and `edge` otherwise. Bars
+keep their band centers, and prepared ordered series use their numeric x coordinates. Points,
+lines, ticks, hit targets, and crosshairs share the same coordinates. Give stacked chart panels
+the same plot width and value-axis gutter for vertical alignment.
 
 `syncGroup: string = ''` (attribute `sync-group`) opts into
 [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
@@ -59,13 +93,26 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   density, ID-reveal or scatter/bubble route.
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
-  `LyraLiteChartSeries { readonly label: string; readonly data: readonly (number|null)[];
+  `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
   readonly color?: string }`.
   `color` accepts a valid CSS `color`, while invalid values,
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
   runtime entry whose required `data` member is not an array is dropped while valid siblings
   continue to render.
-- `withLegend: boolean = false` (attribute `with-legend`) — renders the static legend row.
+- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons.
+  Click a button or use Enter or Space to toggle its series. A visible series has
+  `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
+- `hiddenDatasets?: readonly number[]` controls visibility by original dataset index, including when
+  the legend is omitted. Unset or an empty array shows all series. The chart ignores invalid,
+  duplicate and out-of-range indexes. Hidden series leave the plot, value scale, stack totals,
+  keyboard navigation, synchronized tooltips, and generated data table. Colors, formatters and
+  activation events keep their original dataset indexes. CSV exports retain the full input.
+- A user toggle dispatches cancelable `lr-legend-visibility-change-request` with
+  `LyraChartLegendVisibilityChangeDetail`. The detail contains `datasetIndex`, the proposed
+  `visible` boolean and the complete sorted `hiddenDatasets` snapshot. Prevent the request to
+  retain the existing visibility. An accepted toggle updates the property and dispatches
+  `lr-legend-visibility-change` with the committed snapshot. Programmatic assignments are silent.
+  The legend remains operable when every series is hidden.
 - `legendPosition: 'top'|'bottom'|'start'|'end' = 'bottom'` (attribute `legend-position`) — logical
   placement for the DOM legend; side positions are bounded and stack responsively in narrow hosts
 - `label: string | null = null`, `description: string | null = null` — canonical accessible name
@@ -199,8 +246,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `roundedBars: boolean = false` (attribute `rounded-bars`, bar type only) — draws each bar as a
   rounded-top-corner shape instead of a square-cornered `<rect>`.
 - `skipZero: boolean = false` (attribute `skip-zero`, bar type only) — omits a bar entirely (no
-  mark/tabindex/tooltip) for a value that is exactly `0`; `null`/non-finite values are always
-  skipped regardless.
+  mark/tabindex/tooltip) for a value that is exactly `0`.
+- `nullStyle: LyraLiteChartNullStyle = 'skip'` (attribute `null-style`) — use `'gap-mark'` to draw
+  a full-height placeholder for each sampled `null` in bar or line series. Each dataset can override
+  the chart’s setting with its own `nullStyle`. The `gap-mark` part takes its fill from
+  `--lr-lite-chart-gap-color`. Its hover tooltip and accessible name identify the series, category,
+  and localized `noData` message. The category table also displays that message and preserves numeric
+  zeros, including when `skipZero` hides their bars. Missing observations leave line paths broken
+  and cannot activate a datum. Non-finite numeric values are skipped.
 - `valueAxisGutter?: number | 'auto'` (attribute `value-axis-gutter`) — value-axis gutter width in
   CSS px. A finite number is authoritative (clamped to 0…1,000,000px as before). `'auto'` sizes the
   gutter from the exact value-tick strings rendered in that pass — `formatter` output first, then
@@ -363,7 +416,9 @@ data alternative.
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar` and `point` (each carries
 `data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `line`, `legend`, `legend-item`, `legend-swatch`, `legend-text` (extra per-item text after
+mark), `line`, `gap-mark` (noninteractive missing-value marker), `category-band`,
+`category-band-fill`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
+(the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
 the series label, rendered only when `legendText` is set), `live-region` (the current mark
 announcement for keyboard users), `data-list` (a visually hidden sampled list of plotted data
 points — single-series legacy/category input or any prepared ordered series), `data-table` (the generated/slotted alternative container),
@@ -405,7 +460,10 @@ without moving the library-wide ramp; `--lr-chart-legend-side-max` (default
 `--lr-chart-legend-swatch-size` (default `var(--lr-size-0-7em)`) and
 `--lr-chart-legend-swatch-radius` (default `var(--lr-radius-xs)`), `--lr-chart-legend-justify`
 (default `center`) and `--lr-chart-legend-item-line-height` (default `inherit`) restyle the legend without
-`::part()` rules; `--lr-lite-chart-selected-outline-color` (default
+`::part()` rules. For interactive legend buttons, `--lr-chart-legend-item-min-height` and
+`--lr-chart-legend-item-padding` set the target size. The `--lr-chart-legend-item-hover-bg`
+and `--lr-chart-legend-item-active-bg` tokens set the hovered and pressed fills.
+`--lr-lite-chart-selected-outline-color` (default
 `var(--lr-color-brand)`) — the stroke drawn on
 selected `[part='bar']` and `[part='point']` marks whose category index is in `selectedIndices`;
 `--lr-lite-chart-selected-outline-width` (default `var(--lr-size-2px)`) — that stroke's width.

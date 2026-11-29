@@ -479,7 +479,7 @@ export const BoundaryAlignedAxisLabels: Story = {
 
 export const NamedLegendAndTable: Story = {
   parameters: {
-    docs: { description: { story: 'The native host aria-label names the SVG. with-legend opts into its static legend, with-data-table reveals the numbers, and without-zero-baseline lets the value axis follow their range.' } },
+    docs: { description: { story: 'The native host aria-label names the SVG. with-legend opts into its series visibility buttons, with-data-table reveals the numbers, and without-zero-baseline lets the value axis follow their range.' } },
   },
   render: () => html`
     <lr-lite-chart with-legend with-data-table without-zero-baseline
@@ -497,6 +497,22 @@ export const CompactTableToggle: Story = {
       .labels=${['Q1', 'Q2', 'Q3']} .datasets=${[{ label: 'Revenue', data: [90, 95, 100] }]}
     ></lr-lite-chart>
   `,
+};
+
+export const ToggleStackedSeries: Story = {
+  render: () => html`<lr-lite-chart with-legend stacked with-data-table table-totals label="Travel distance by day"
+    y-label="Kilometers" .labels=${['Monday', 'Tuesday', 'Wednesday']}
+    .datasets=${[{ label: 'Flights', data: [870, 0, 1240] }, { label: 'Walking', data: [5, 8, 6] },
+      { label: 'Cycling', data: [12, 18, 9] }]}></lr-lite-chart>`,
+};
+
+export const AlignedLineAndBar: Story = {
+  render: () => html`<div>
+    <lr-lite-chart type="line" sync-group="monthly" label="Monthly targets" height="10rem"
+      .labels=${['January', 'February', 'March']} .datasets=${[{ label: 'Target', data: [8, 10, 9] }]}></lr-lite-chart>
+    <lr-lite-chart sync-group="monthly" label="Monthly totals" height="10rem"
+      .labels=${['January', 'February', 'March']} .datasets=${[{ label: 'Total', data: [6, 11, 7] }]}></lr-lite-chart>
+  </div>`,
 };
 
 export const SynchronizedMixedRenderers: Story = {
@@ -541,4 +557,25 @@ export const PreparedOverview: Story = {
     };
     return html`<lr-lite-chart type="line" with-data-table with-legend .preparedData=${prepared}></lr-lite-chart>`;
   },
+};
+
+/** Shade one season behind the bars and place the reporting-period label above the plot. */
+export const CategoryBands: Story = {
+  render: () => html`
+    <lr-lite-chart label="Trail visits" .labels=${['April', 'May', 'June', 'July']}
+      .datasets=${[{ label: 'Visits', data: [8, 12, 19, 21] }]}
+      .categoryBands=${[
+        { start: 'April', end: 'May', label: 'Spring', placement: 'strip' },
+        { start: 2, end: 3, label: 'Peak season', pattern: 'diagonal', fill: 'var(--lr-color-brand)' },
+      ]}>
+    </lr-lite-chart>
+  `,
+};
+
+export const MissingMonthlyObservations: Story = {
+  render: () => html`
+    <lr-lite-chart null-style="gap-mark" with-data-table skip-zero
+      .labels=${['January', 'February', 'March']}
+      .datasets=${[{ label: 'Observations', data: [5, null, 0] }]}>
+    </lr-lite-chart>`,
 };

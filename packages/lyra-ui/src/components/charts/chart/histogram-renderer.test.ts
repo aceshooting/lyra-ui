@@ -1,0 +1,111 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import '../../lr-histogram.js';
+import type { LyraHistogram } from './histogram.class.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
+
+it('renders colored bins without loading Chart.js and activates exact intervals by pointer and keyboard', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-histogram');
+  let loads = 0;
+  Object.assign(el, { loadLibrary: () => { loads++; return Promise.resolve(null); } });
+  el.renderer = 'builtin';
+  el.bins = 2;
+  el.values = [0, 5, 10];
+  el.zones = [{ from: 0, color: 'red' }, { from: 5, color: 'blue' }];
+  host.append(el);
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  await lite.updateComplete;
+  await waitUntil(() => lite.shadowRoot!.querySelectorAll('[part~="bar"]').length === 2);
+  const bars = lite.shadowRoot!.querySelectorAll<SVGRectElement>('[part="bar"]');
+  expect(bars.length).to.equal(2);
+  expect(getComputedStyle(bars[1]!).fill).to.equal('rgb(0, 0, 255)');
+  expect(loads).to.equal(0);
+  const activation = oneEvent(el, 'lr-datum-activate');
+  const bounds = bars[0]!.getBoundingClientRect();
+  await sendMouse({ type: 'click', position: [Math.floor(bounds.x + bounds.width / 2), Math.floor(bounds.y + bounds.height / 2)] });
+  expect((await activation).detail).to.include({ index: 0, value: 1, upperInclusive: false });
+  await focusByKeyboard(bars[1]! as unknown as HTMLElement);
+  const second = oneEvent(el, 'lr-datum-activate');
+  await sendKeys({ press: 'Enter' });
+  const detail = (await second).detail;
+  expect(detail.binRange).to.deep.equal([5, 10]);
+  expect(Object.isFrozen(detail)).to.equal(true);
+  expect(Object.isFrozen(detail.binRange)).to.equal(true);
+  expect(detail.upperInclusive).to.equal(true);
+});
+
+it('uses the same category counts and bin bounds with the Chart.js renderer', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram bins="2" with-data-table></lr-histogram>`);
+  el.samples = [{ value: 0, category: 'A' }, { value: 5, category: 'B' }, { value: 10, category: 'A' }];
+  await waitUntil(() => el.chart?.data.datasets.length === 2);
+  expect(el.chart!.data.datasets.map(series => series.data)).to.deep.equal([[1, 1], [0, 1]]);
+  const scales = el.chart!.options['scales'] as { y: { stacked: boolean } };
+  expect(scales.y.stacked).to.equal(true);
+  const activation = oneEvent(el, 'lr-datum-activate');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('tbody button')!.click();
+  const detail = (await activation).detail;
+  expect(detail.binRange).to.deep.equal([0, 5]);
+  expect(Object.isFrozen(detail)).to.equal(true);
+  expect(Object.isFrozen(detail.binRange)).to.equal(true);
+});
+
+it('preserves prepared unequal-width bins and refreshes when switching rendering backends', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" with-data-table></lr-histogram>`);
+  el.distribution = { revision: 'fixed', counts: { sourceCount: 4, validCount: 4, invalidCount: 0 },
+    domain: { min: 0, max: 15 }, edges: [0, 2, 15], binCounts: [1, 3], belowCount: 0, aboveCount: 0 };
+  el.zones = [{ from: 2, color: 'blue' }];
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  await waitUntil(() => lite.shadowRoot!.querySelectorAll('[part="bar"]').length === 2);
+  let activation = oneEvent(el, 'lr-datum-activate');
+  await focusByKeyboard(lite.shadowRoot!.querySelectorAll('[part="bar"]')[1] as HTMLElement);
+  await sendKeys({ press: 'Enter' });
+  expect((await activation).detail.binRange).to.deep.equal([2, 15]);
+  el.renderer = 'chartjs';
+  await waitUntil(() => !!el.chart);
+  expect(el.chart!.data.datasets[0]!.data).to.deep.equal([1, 3]);
+  expect(el.chart!.data.datasets[0]!.backgroundColor).to.be.an('array');
+  activation = oneEvent(el, 'lr-datum-activate');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('tbody button')!.click();
+  expect((await activation).detail.binRange).to.deep.equal([0, 2]);
+  el.renderer = 'builtin';
+  await waitUntil(() => !el.chart && !!el.shadowRoot!.querySelector('lr-lite-chart'));
+});
+
+it('rejects an excessive category matrix and recovers after reducing the categories', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" bins="1000"></lr-histogram>`);
+  el.samples = Array.from({ length: 100 }, (_, i) => ({ value: i, category: String(i) }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(1);
+  el.samples = [{ value: 7, category: 'A' }, { value: 7, category: 'A' }];
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  await waitUntil(() => lite.shadowRoot!.querySelectorAll('[part="bar"]').length === 1);
+  const activation = oneEvent(el, 'lr-datum-activate');
+  await focusByKeyboard(lite.shadowRoot!.querySelector('[part="bar"]') as HTMLElement);
+  await sendKeys({ press: 'Enter' });
+  const detail = (await activation).detail;
+  expect(detail.binRange).to.deep.equal([7, 7]);
+  expect(detail.upperInclusive).to.equal(true);
+});
+
+it('controls the builtin legend through the histogram host and commits one visibility event', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" bins="2"></lr-histogram>`);
+  el.samples = [{ category: 'A', value: 1 }, { category: 'B', value: 3 }];
+  el.hiddenDatasets = [0];
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  await lite.updateComplete;
+  const button = lite.shadowRoot!.querySelector<HTMLButtonElement>('button[part~="legend-item"]')!;
+  expect(button.getAttribute('aria-pressed')).to.equal('false');
+  el.addEventListener('lr-legend-visibility-change-request', event => event.preventDefault(), { once: true });
+  button.click();
+  expect(el.hiddenDatasets).to.deep.equal([0]);
+  const accepted = oneEvent(el, 'lr-legend-visibility-change');
+  button.click();
+  expect((await accepted).detail.hiddenDatasets).to.deep.equal([]);
+  expect(el.hiddenDatasets).to.deep.equal([]);
+});

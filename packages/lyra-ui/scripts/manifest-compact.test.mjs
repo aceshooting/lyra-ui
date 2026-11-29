@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { create, ts } from '@custom-elements-manifest/analyzer';
 import { publicStorybookManifest } from '../../../.storybook/storybook-manifest.js';
 import { createManifestInheritanceFixture } from './fixtures/manifest-inheritance.mjs';
 import { compactManifest, expandManifestInheritance } from './manifest-compact.mjs';
@@ -228,6 +230,31 @@ for (const invalid of [
   const manifest = { modules: [{ path: 'invalid.ts', declarations: [{ name: 'InvalidParts', ...invalid }] }] };
   for (const read of [compactManifest, expandManifestInheritance]) {
     assert.throws(() => read(manifest), /InvalidParts: lyraCssPartsComplete requires true and an own cssParts array/);
+  }
+}
+
+// The analyzer's inheritance pass selects one representative overload per listener method.
+// Native inference on the base class needs an earlier TypeScript overload, while the element
+// manifest still documents the component-specific event callback.
+{
+  const basePath = 'src/internal/lyra-element.ts';
+  const elementSource = readFileSync(new URL('../' + basePath, import.meta.url), 'utf8');
+  const listenerManifest = expandManifestInheritance(compactManifest(create({
+    modules: [
+      ts.createSourceFile(basePath, elementSource, ts.ScriptTarget.Latest, true),
+      ts.createSourceFile('src/listener-fixture.ts', `
+        import { LyraElement } from './internal/lyra-element.js';
+        class ListenerFixture extends LyraElement {}
+        customElements.define('lr-listener-fixture', ListenerFixture);
+      `, ts.ScriptTarget.Latest, true),
+    ],
+  })));
+  const fixture = listenerManifest.modules.flatMap(({ declarations }) => declarations ?? [])
+    .find(({ name }) => name === 'ListenerFixture');
+  for (const method of ['addEventListener', 'removeEventListener']) {
+    const listener = fixture.members.find(({ name }) => name === method);
+    assert.deepEqual(listener.parameters.slice(0, 2).map(({ type }) => type.text),
+      ['K', '(this: this, event: Events[K]) => unknown']);
   }
 }
 

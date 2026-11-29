@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
+import { finiteInterpolate } from '../../../internal/numbers.js';
 import { binValues, histogramBucketIndex, histogramDomain, normalizeHistogramBinCount } from './histogram-bin.js';
 
 const sample = fc.double({ min: -1e9, max: 1e9, noNaN: true, noDefaultInfinity: true });
@@ -33,6 +34,20 @@ describe('histogram binning properties', () => {
       const indexY = histogramBucketIndex(y, lo, hi, bins);
       expect(indexX >= 0 && indexX < bins, 'index in range').to.equal(true);
       if (x <= y) expect(indexX <= indexY, 'monotonic').to.equal(true);
+    }), propertyRuns());
+  });
+
+  it('puts exact represented boundaries in the bin selected by half-open filtering', () => {
+    fc.assert(fc.property(sample, sample, fc.integer({ min: 1, max: 40 }), (a, b, bins) => {
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      for (let edge = 0; edge <= bins; edge++) {
+        const value = finiteInterpolate(lo, hi, edge / bins);
+        const index = histogramBucketIndex(value, lo, hi, bins);
+        expect(value).to.be.at.least(finiteInterpolate(lo, hi, index / bins));
+        if (lo !== hi && index !== bins - 1) {
+          expect(value).to.be.lessThan(finiteInterpolate(lo, hi, (index + 1) / bins));
+        }
+      }
     }), propertyRuns());
   });
 

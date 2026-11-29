@@ -1,3 +1,7 @@
+import { createRef, ref } from "lit/directives/ref.js";
+import { LyraRating } from "../src/components/lr-rating.js";
+import { LyraTabGroup } from "../src/components/layout/tab-group/tab-group.class.js";
+import { LyraElement } from "../src/lyra.js";
 import { LyraPage as RootLyraPage } from '../src/components/layout/page/page.class.js';
 import { LyraDropdownItem } from "../src/components/layout/menu/dropdown-item.class.js";
 import { LyraPage } from "../src/components/layout/page/page.class.js";
@@ -38,3 +42,29 @@ page.addEventListener("consumer-specific-event", (event) => {
   const fallback: Event = event;
   void fallback;
 });
+
+const rating = document.querySelector('lr-rating');
+rating?.addEventListener('lr-change', function (event) {
+  const component: LyraRating = this;
+  const score: number = event.detail.value;
+  // @ts-expect-error A rating change carries a numeric value.
+  const invalid: string = event.detail.value;
+  void [component, score, invalid];
+});
+const tabGroup = new LyraTabGroup();
+tabGroup.removeEventListener('lr-tab-show', {
+  handleEvent(event) {
+    const name: string = event.detail.name;
+    void name;
+  },
+}, { capture: true });
+
+const ratingRef = createRef<LyraRating>();
+ref(ratingRef);
+ratingRef.value?.addEventListener('lr-change', { handleEvent(event) {
+  event.detail.value.toFixed();
+} }, { once: true });
+document.createElement('lr-rating').removeEventListener('lr-change', null);
+tabGroup.addEventListener('unknown-consumer-event', null);
+new LyraElement().addEventListener('pointerdown', event => event.pointerId);
+new LyraElement().removeEventListener('keydown', { handleEvent(event) { void event.key; } });

@@ -65,7 +65,19 @@ export function histogramDomain(finite: readonly number[]): readonly [number, nu
 }
 
 export function histogramBucketIndex(value: number, lo: number, hi: number, bins: number): number {
-  return lo === hi ? 0 : Math.min(bins - 1, Math.max(0, Math.floor(finiteRatio(value, lo, hi) * bins)));
+  if (lo === hi) return 0;
+  const estimate = Math.min(bins - 1, Math.max(0, Math.floor(finiteRatio(value, lo, hi) * bins)));
+  // Rounded interpolation can put an exact edge on the other side of the ratio estimate.
+  if (finiteInterpolate(lo, hi, estimate / bins) <= value &&
+      (estimate === bins - 1 || value < finiteInterpolate(lo, hi, (estimate + 1) / bins))) return estimate;
+  let left = 0;
+  let right = bins - 1;
+  while (left < right) {
+    const middle = Math.ceil((left + right) / 2);
+    if (finiteInterpolate(lo, hi, middle / bins) <= value) left = middle;
+    else right = middle - 1;
+  }
+  return left;
 }
 
 export function histogramBucketsInDomain(

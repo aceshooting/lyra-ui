@@ -21,6 +21,27 @@ Bins `values` into `bins` equal-width buckets and renders as a bar chart (extend
 `type` fixed to `'bar'`).
 
 **Properties:**
+- `renderer: LyraHistogramRenderer = 'chartjs'` selects the existing Chart.js canvas or the
+  peer-free `builtin` SVG renderer. Set `renderer="builtin"` before connecting to skip the
+  Chart.js download. Both backends use the same bin membership, including the final upper edge.
+  The SVG renderer supplies axes, axis labels, a legend, an accessible table, and pointer and
+  keyboard activation through `lr-lite-chart`. Chart.js plugins and canvas configuration apply
+  to the canvas backend.
+- `samples: readonly LyraHistogramSample[] | null = null` takes categorized observations.
+  `LyraHistogramSample { readonly value: number; readonly category: string }`.
+  A supplied array takes priority over `values`; `distribution` takes priority over both.
+  Finite values with a string category contribute to one colored stack per category, in order of
+  first appearance. The newest 10,000 samples are retained. Inputs exceeding 64 categories or
+  40,000 category-by-bin cells show an unavailable state. Reassign a new array to update.
+- `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
+  `LyraHistogramZone { readonly from: number; readonly color: string }`.
+  The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
+  the default series color. Category stacks use their category colors.
+- `lr-datum-activate` includes `binRange: readonly [number, number]` and
+  `upperInclusive: boolean` alongside `kind`, `datasetIndex`, `index`, `label`, and `value`.
+  For a sample `x` and endpoints `[lo, hi]`, filter with
+  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. Constant input produces one inclusive
+  bin with equal endpoints.
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)

@@ -3322,7 +3322,7 @@
       "module": "src/components/charts/chart/chart.class.ts",
       "exportName": "LyraChartDatumActivateDetail",
       "kind": "interface",
-      "fingerprint": "6e464906cfbcbe97c738",
+      "fingerprint": "db11b2ad14f73635434e",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3486,7 +3486,7 @@
       "module": "src/components/charts/chart/histogram-buckets.ts",
       "exportName": "binnedBuckets",
       "kind": "function",
-      "fingerprint": "44caa33e4f2fcd04dd7d",
+      "fingerprint": "21040b6f6edfda1ad5a3",
       "routes": [
         "src/components/charts/chart/histogram.class.ts",
         "src/components/charts/index.ts",
@@ -3504,7 +3504,7 @@
       "module": "src/components/charts/chart/lite-chart.class.ts",
       "exportName": "LyraLiteChartSeries",
       "kind": "interface",
-      "fingerprint": "1f508b01b9650c8732c1",
+      "fingerprint": "0e163d751ead7a0dc22f",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/lite-chart.class.ts",
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "20670b0c12073cf53271",
+      "fingerprint": "3d4b774e984dfbb5637f",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "01dba4d5049518fbb923",
+      "fingerprint": "35b9779f1193da33540b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "ebb5da3cfec923c0e20a",
+      "fingerprint": "d42aafd5a3e5aaa298f4",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "8a7d6cef320a5a77f9b1",
+      "fingerprint": "30d4e63f2aa3f01c72bc",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "ecc9fffc4e2375c947cb",
+      "fingerprint": "afff3150192b5764e6d9",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "4468a63093bd1af0ccbd",
+      "fingerprint": "35306c7e2312ce7fafd5",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23622,6 +23622,69 @@
         "kind": "component",
         "tag": "lr-image-editor",
         "declaration": "LyraImageEditorPreset"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/histogram-buckets.ts",
+      "exportName": "LyraHistogramSample",
+      "kind": "interface",
+      "fingerprint": "a5425e8e7a07d4e1ebed",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/histogram.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-histogram.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-histogram",
+        "declaration": "LyraHistogramSample"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/histogram.class.ts",
+      "exportName": "LyraHistogramZone",
+      "kind": "interface",
+      "fingerprint": "1bce75f31ab17edf15d4",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/histogram.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-histogram.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-histogram",
+        "declaration": "LyraHistogramZone"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-category-bands.ts",
+      "exportName": "LyraLiteChartCategoryBand",
+      "kind": "interface",
+      "fingerprint": "ee3438c0791245ba657d",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-lite-chart",
+        "declaration": "LyraLiteChartCategoryBand"
       }
     }
   ],

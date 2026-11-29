@@ -78206,9 +78206,12 @@
       "dependencies": {
         "direct": [
           "lr-chart",
+          "lr-lite-chart",
           "lr-skeleton"
         ],
-        "transitive": [],
+        "transitive": [
+          "lr-live-region"
+        ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [],
@@ -78393,6 +78396,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "renderer",
+            "property": "renderer",
+            "type": "LyraHistogramRenderer",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "chartjs"
           },
           {
             "name": "scale-type",
@@ -78784,6 +78797,26 @@
             "default": "[]"
           },
           {
+            "name": "renderer",
+            "attribute": "renderer",
+            "type": "LyraHistogramRenderer",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "chartjs"
+          },
+          {
+            "name": "samples",
+            "attribute": null,
+            "type": "readonly LyraHistogramSample[] | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "scaleType",
             "attribute": "scale-type",
             "type": "LyraChartScaleType",
@@ -78942,6 +78975,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "zones",
+            "attribute": null,
+            "type": "readonly LyraHistogramZone[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
           },
           {
             "name": "zoomable",
@@ -91290,6 +91333,15 @@
             "default": 32
           },
           {
+            "name": "category-alignment",
+            "property": "categoryAlignment",
+            "type": "LyraLiteChartCategoryAlignment | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "data-table-toggle",
             "property": "dataTableToggle",
             "type": "boolean",
@@ -91386,6 +91438,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "null-style",
+            "property": "nullStyle",
+            "type": "LyraLiteChartNullStyle",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "skip"
           },
           {
             "name": "rounded-bars",
@@ -91585,6 +91647,25 @@
             "hasDefault": false
           },
           {
+            "name": "categoryAlignment",
+            "attribute": "category-alignment",
+            "type": "LyraLiteChartCategoryAlignment | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "categoryBands",
+            "attribute": null,
+            "type": "readonly LyraLiteChartCategoryBand[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "datasets",
             "attribute": null,
             "type": "readonly LyraLiteChartSeries[]",
@@ -91631,6 +91712,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "280px"
+          },
+          {
+            "name": "hiddenDatasets",
+            "attribute": null,
+            "type": "readonly number[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "label",
@@ -91718,6 +91808,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "nullStyle",
+            "attribute": "null-style",
+            "type": "LyraLiteChartNullStyle",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "skip"
           },
           {
             "name": "pointText",
@@ -91930,6 +92030,18 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-legend-visibility-change",
+            "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-legend-visibility-change-request",
+            "type": "CustomEvent<LyraChartLegendVisibilityChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-point-activate",
             "type": "CustomEvent<{ datasetIndex: number; index: number; label: string | undefined; value: number | null; }>",
             "cancelable": "never",
@@ -91966,6 +92078,18 @@
             "deprecated": null
           },
           {
+            "name": "category-band",
+            "deprecated": null
+          },
+          {
+            "name": "category-band-fill",
+            "deprecated": null
+          },
+          {
+            "name": "category-band-label",
+            "deprecated": null
+          },
+          {
             "name": "data-list",
             "deprecated": null
           },
@@ -91986,6 +92110,10 @@
             "deprecated": null
           },
           {
+            "name": "gap-mark",
+            "deprecated": null
+          },
+          {
             "name": "grid-line",
             "deprecated": null
           },
@@ -91995,6 +92123,10 @@
           },
           {
             "name": "legend-item",
+            "deprecated": null
+          },
+          {
+            "name": "legend-item-hidden",
             "deprecated": null
           },
           {
@@ -92035,6 +92167,12 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-chart-category-band-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
           {
             "name": "--lr-chart-color-1",
             "deprecated": null,
@@ -92114,10 +92252,33 @@
             "default": "var(--lr-space-s)"
           },
           {
+            "name": "--lr-chart-legend-item-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-chart-legend-item-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
             "name": "--lr-chart-legend-item-line-height",
             "deprecated": null,
             "hasDefault": true,
             "default": "inherit"
+          },
+          {
+            "name": "--lr-chart-legend-item-min-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-size)"
+          },
+          {
+            "name": "--lr-chart-legend-item-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-2xs)"
           },
           {
             "name": "--lr-chart-legend-justify",
@@ -92231,6 +92392,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-chart-data-table-toggle-justify, auto)"
+          },
+          {
+            "name": "--lr-lite-chart-gap-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-neutral-fill-quiet)"
           },
           {
             "name": "--lr-lite-chart-selected-outline-color",

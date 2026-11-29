@@ -1804,25 +1804,28 @@ export type LyraLazyLoadEvent =
   | LyraTreeItemEventMap['lr-lazy-load'];
 
 /**
- * `lr-legend-visibility-change` — dispatched by 11 components: `<lr-bar-chart>`, `<lr-box-plot>`,
+ * `lr-legend-visibility-change` — dispatched by 12 components: `<lr-bar-chart>`, `<lr-box-plot>`,
  * `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram>`, `<lr-line-chart>`,
- * `<lr-pie-chart>`, `<lr-polar-area-chart>`, `<lr-radar-chart>`, `<lr-scatter-chart>`; detail
- * union of 2, e.g. `LyraBoxPlotEventMap['lr-legend-visibility-change']`.
+ * `<lr-lite-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`, `<lr-radar-chart>`,
+ * `<lr-scatter-chart>`; detail union of 3, e.g.
+ * `LyraBoxPlotEventMap['lr-legend-visibility-change']`.
  */
 export type LyraLegendVisibilityChangeEvent =
   | LyraBoxPlotEventMap['lr-legend-visibility-change']
-  | LyraChartEventMap['lr-legend-visibility-change'];
+  | LyraChartEventMap['lr-legend-visibility-change']
+  | LyraLiteChartEventMap['lr-legend-visibility-change'];
 
 /**
- * `lr-legend-visibility-change-request` — dispatched by 11 components: `<lr-bar-chart>`,
+ * `lr-legend-visibility-change-request` — dispatched by 12 components: `<lr-bar-chart>`,
  * `<lr-box-plot>`, `<lr-bubble-chart>`, `<lr-chart>`, `<lr-doughnut-chart>`, `<lr-histogram>`,
- * `<lr-line-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`, `<lr-radar-chart>`,
- * `<lr-scatter-chart>`; detail union of 2, e.g.
+ * `<lr-line-chart>`, `<lr-lite-chart>`, `<lr-pie-chart>`, `<lr-polar-area-chart>`,
+ * `<lr-radar-chart>`, `<lr-scatter-chart>`; detail union of 3, e.g.
  * `LyraBoxPlotEventMap['lr-legend-visibility-change-request']`.
  */
 export type LyraLegendVisibilityChangeRequestEvent =
   | LyraBoxPlotEventMap['lr-legend-visibility-change-request']
-  | LyraChartEventMap['lr-legend-visibility-change-request'];
+  | LyraChartEventMap['lr-legend-visibility-change-request']
+  | LyraLiteChartEventMap['lr-legend-visibility-change-request'];
 
 /**
  * `lr-level` — dispatched by 2 components: `<lr-push-to-talk>`, `<lr-realtime-session>`; detail

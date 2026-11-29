@@ -36,17 +36,18 @@ Those nested detail fields are separate from deprecated event names and are not 
 
 ## TypeScript
 
-- **Per-component event maps.** Every component with events exports a `Lyra<Name>EventMap` type, and
-  `LyraElement<Events>` declares a typed `addEventListener` overload — so `event.detail` is inferred
-  with no cast:
+- **Per-component event maps.** Both `addEventListener` and `removeEventListener` infer the
+  event from the element’s `Lyra<Name>EventMap`. This works for function listeners and
+  objects with a `handleEvent` method. Import the tag’s registration entry to bring its
+  `HTMLElementTagNameMap` declaration into scope:
   ```ts
-  import { LyraTable } from "@aceshooting/lyra-ui/components/data/table/table.class.js";
-  const table = document.querySelector("lr-table") as LyraTable;
-  table.addEventListener("lr-sort", (event) => event.detail.sortKey); // typed
+  import "@aceshooting/lyra-ui/components/lr-rating.js";
+  const rating = document.querySelector("lr-rating");
+  rating?.addEventListener("lr-change", event => console.log(event.detail.value.toFixed(1)));
   ```
-- **`HTMLElementTagNameMap`** is augmented in the `.class.d.ts` files. `document.querySelector('lr-table')`
-  is only typed as `LyraTable` when that class module is in the type graph — importing just the
-  registration entry (`components/lr-table.js`) also pulls it in, since the entry re-exports the class module.
+  A literal tag name also gives `document.createElement("lr-rating")` its component type.
+  For a class selector or a framework ref, supply `LyraRating` as the element type.
+  An annotation such as `HTMLElement` discards the component-specific overloads.
 - **Generics.** Row/item-carrying components are generic over their data type
   (`LyraTable<T>`, `LyraTableEventMap<T>`, …); annotate the element to keep `detail` payloads typed.
 - **Setting object properties from templates** requires a property binding, never an attribute —

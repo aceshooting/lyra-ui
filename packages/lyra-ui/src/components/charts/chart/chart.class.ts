@@ -490,6 +490,10 @@ export interface LyraChartDatumActivateDetail<
   TKind extends LyraChartDatumKind = LyraChartDatumKind,
   TValue = unknown
 > {
+  /** Histogram bin endpoints in source units. The upper endpoint is exclusive unless upperInclusive is true. */
+  readonly binRange?: readonly [number, number];
+  /** Present for histogram bins. The last bin includes its upper endpoint. */
+  readonly upperInclusive?: boolean;
   readonly kind: TKind;
   readonly datasetIndex: number;
   readonly index: number;
@@ -973,11 +977,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-datum-activate',
     'lr-legend-visibility-change-request',
     'lr-legend-visibility-change',
     'lr-datum-visibility-change-request',
     'lr-datum-visibility-change',
   ]);
+
+  // A raw Chart.js datum is opaque consumer data. Preserve its identity while owning bin bounds.
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-datum-activate': Object.freeze(['value']),
+  });
 
   // Series keep caller-owned data/points identities and private canonical projections. Labels
   // are projected lazily so a proxy revoked during admission fails closed before chart reads.
@@ -2325,6 +2335,47 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       this.resizeObserver.observe(this);
     }
     this.updateAutoLegendPosition();
+    this.syncRenderer();
+    const IntersectionObserverCtor = ownerWindow?.IntersectionObserver;
+    if (IntersectionObserverCtor) {
+      const observerGeneration = ++this.intersectionGeneration;
+      const observer = new IntersectionObserverCtor((entries) => {
+        if (
+          observerGeneration !== this.intersectionGeneration ||
+          this.intersectionObserver !== observer ||
+          !this.isConnected ||
+          this.ownerWindow !== ownerWindow
+        ) {
+          return;
+        }
+        const wasVisible = this.visible;
+        this.visible = entries[0]?.isIntersecting ?? true;
+        if (this.visible && !wasVisible) this.drawIfVisible();
+      });
+      this.intersectionObserver = observer;
+      observer.observe(this);
+    }
+  }
+
+  /** A specialized chart may supply its own renderer without requesting canvas peers. */
+  protected get usesChartJs(): boolean { return true; }
+
+  private activeCanvasRenderer?: boolean;
+
+  private syncRenderer(): void {
+    if (this.activeCanvasRenderer === this.usesChartJs) return;
+    this.activeCanvasRenderer = this.usesChartJs;
+    this.loadFailed = false;
+    if (!this.usesChartJs) {
+      this.loadGeneration++;
+      this.zoomLoadGeneration++;
+      this.dataLabelsLoadGeneration++;
+      this.annotationLoadGeneration++;
+      this.discardChart(false);
+      this.loading = false;
+      return;
+    }
+    this.loading = true;
     const generation = ++this.loadGeneration;
     if (this.zoomable) this.requestZoomFeature();
     const load = this.loadLibrary(this.zoomable);
@@ -2363,25 +2414,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (this.needsAnnotations) {
       this.requestAnnotationFeature();
     }
-    const IntersectionObserverCtor = ownerWindow?.IntersectionObserver;
-    if (IntersectionObserverCtor) {
-      const observerGeneration = ++this.intersectionGeneration;
-      const observer = new IntersectionObserverCtor((entries) => {
-        if (
-          observerGeneration !== this.intersectionGeneration ||
-          this.intersectionObserver !== observer ||
-          !this.isConnected ||
-          this.ownerWindow !== ownerWindow
-        ) {
-          return;
-        }
-        const wasVisible = this.visible;
-        this.visible = entries[0]?.isIntersecting ?? true;
-        if (this.visible && !wasVisible) this.drawIfVisible();
-      });
-      this.intersectionObserver = observer;
-      observer.observe(this);
-    }
   }
 
   private readonly detached = new DeferredTeardown(() => this.teardownConnection());
@@ -2412,6 +2444,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.resizeObserver = undefined;
     this.resizeDraw.cancel();
     this.lastObservedInlineSize = undefined;
+    this.activeCanvasRenderer = undefined;
     this.loadGeneration += 1;
     this.zoomLoadGeneration += 1;
     this.dataLabelsLoadGeneration += 1;
@@ -2625,6 +2658,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.activeCanvasRenderer !== undefined && this.isConnected) this.syncRenderer();
     this.refreshPreparedModel();
     if (this.spatialActive) { this.zoomed = this.viewport !== null; return; }
     if (!this.zoomed) return;
@@ -2745,7 +2779,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // so that phantom "no-op" update doesn't get cached as the baseline and
     // silently swallow the real first draw once loading finishes with no
     // other property having changed in the meantime.
-    if (this.loading) return;
+    if (this.loading || !this.usesChartJs) return;
 
     // `zoomable` can also turn on after connect (it was false at
     // `connectedCallback()` time, so only the core `loadChartJs()` load was
@@ -2833,7 +2867,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const fillFallback =
       chartStyle.fillColors[index % chartStyle.fillColors.length] ??
       palette[index % palette.length];
-    const sourceColors = projectChartStrings(series.color);
+    const sourceColors = this.binColors() ?? projectChartStrings(series.color);
     const authoredColors = sourceColors?.length && rowIndexes
       ? rowIndexes.map((rowIndex) => sourceColors[rowIndex % sourceColors.length] ?? '')
       : typeof series.color === 'string'
@@ -3450,7 +3484,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * scales to agree (an unstacked value scale ignores an index scale marked `stacked`, and vice
    * versa). Every axis falls back to `stacked` when `stackedAxes` (or its own entry) is unset.
    */
-  private axisStacked(axisId: 'x' | 'y' | 'y2'): boolean {
+  protected axisStacked(axisId: 'x' | 'y' | 'y2'): boolean {
     if (axisId === 'y2') return this.stackedAxes?.y2 ?? this.stacked;
     return this.stackedAxes?.y ?? this.stacked;
   }
@@ -3772,6 +3806,14 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** @internal Specialized distributions may describe observations outside their plotted bins. */
   protected preparedSummary(): string | undefined { return undefined; }
 
+  /** Optional per-bin paint supplied by a distribution chart. */
+  protected binColors(): readonly string[] | undefined { return undefined; }
+
+  /** Histogram specializations add their numeric bin interval. */
+  protected binActivation(_index: number): Pick<LyraChartDatumActivateDetail, 'binRange' | 'upperInclusive'> | undefined {
+    return undefined;
+  }
+
   private activateDatum(datum: ChartDatum): void {
     const datums = this.chartDatums();
     const position = datums.findIndex(
@@ -3797,7 +3839,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const current = (): boolean => (this.isConnected || !wasConnected) && generation === this.legendDataGeneration;
     this.emitPreparedSourceSelection(datum.datasetIndex, datum.index);
     if (!current()) return;
-    this.emit('lr-datum-activate', { ...datum, kind });
+    this.emit('lr-datum-activate', { ...datum, kind, ...this.binActivation(datum.index) });
     if (!current()) return;
     this.emit('lr-point-activate', { ...datum });
   }
@@ -4953,7 +4995,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private drawIfVisible(): void {
-    if (!this.isConnected || !this.visible) return;
+    if (!this.isConnected || !this.visible || !this.usesChartJs) return;
     this.draw();
   }
 
@@ -5777,9 +5819,13 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     `;
   }
 
+  /** Specialized peer-free presentation, selected by usesChartJs. */
+  protected renderBuiltinChart(): TemplateResult { return html``; }
+
   override render(): TemplateResult {
     this.refreshPreparedModel();
     if (this.preparedInvalid) return html`<div part="base"><div part="error">${this.localize('chartPreparedUnavailable')}</div></div>`;
+    if (!this.usesChartJs) return this.renderBuiltinChart();
     if (this.loading || this.spatialImport && !this.spatialActive) {
       return html`
         <div part="base">

@@ -1,6 +1,6 @@
 import { activeFill, focusRing, focusRingShorthand, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { chartDataTableStyles, chartLegendPositionStyles } from './chart-surface.styles.js';
+import { chartDataTableStyles, chartLegendButtonStyles, chartLegendPositionStyles } from './chart-surface.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
@@ -60,6 +60,15 @@ export const styles = css`
     block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
     min-block-size: var(--lr-icon-button-size);
     overflow: hidden;
+  }
+  [part='category-band'] {
+    pointer-events: none;
+  }
+  [part='category-band-label'] {
+    fill: var(--lr-color-text);
+    font-size: var(--lr-chart-tick-font-size, var(--_lr-chart-tick-font-size));
+    font-family: var(--lr-font);
+    unicode-bidi: plaintext;
   }
   [part='grid-line'] {
     stroke: var(--lr-chart-grid-color, var(--_lr-chart-grid-color));
@@ -144,6 +153,15 @@ export const styles = css`
     stroke: var(--lr-focus-ring-color);
     stroke-width: var(--lr-focus-ring-width);
   }
+  [part='gap-mark'] {
+    fill: var(--lr-lite-chart-gap-color, var(--lr-color-neutral-fill-quiet));
+  }
+  :where(svg[data-forced-colors]) [part='gap-mark'] {
+    fill: none;
+    stroke: GrayText;
+    stroke-dasharray: 2 2;
+    pointer-events: all;
+  }
   [part='line'] {
     fill: none;
     stroke-width: var(--lr-border-width-medium);
@@ -173,16 +191,9 @@ export const styles = css`
     flex: 0 0 auto;
     padding-block: var(--lr-chart-legend-padding, var(--lr-space-xs));
   }
-  [part='legend-item'] {
-    display: inline-flex;
-    align-items: center;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
-    gap: var(--lr-space-2xs);
+  ${chartLegendButtonStyles}
+  [part~='legend-item'] {
     font-size: var(--lr-chart-legend-font-size, var(--lr-font-size-xs));
-    line-height: var(--lr-chart-legend-item-line-height, inherit);
-    color: var(--lr-chart-legend-color, var(--_lr-chart-legend-color));
   }
   [part='legend-swatch'] {
     inline-size: var(--lr-chart-legend-swatch-size, var(--lr-size-0-7em));

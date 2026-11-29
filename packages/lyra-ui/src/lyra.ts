@@ -630,15 +630,19 @@ export type {
   LyraTestResultsEventMap,
 } from './components/agent-tools/test-results/test-results.class.js';
 export type {
+  LyraLiteChartCategoryBand,
   LyraLiteChartSeries,
   LyraLiteChartType,
   LyraLiteChartScale,
+  LyraLiteChartNullStyle,
+  LyraLiteChartCategoryAlignment,
   LyraLiteChartLayout,
   LyraLiteChartExportFormat,
   LyraLiteChartTableCellKind,
   LyraLiteChartTableCellContext,
   LyraLiteChartTableCellFormatter,
 } from './components/charts/chart/lite-chart.class.js';
+export type { LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone } from './components/charts/chart/histogram.class.js';
 export { binValues } from './components/charts/chart/histogram-bin.js';
 export type { ChartHit, RuntimeChart } from './components/charts/chart/chart-types.js';
 export type { HistogramBucket } from './components/charts/chart/histogram-bin.js';

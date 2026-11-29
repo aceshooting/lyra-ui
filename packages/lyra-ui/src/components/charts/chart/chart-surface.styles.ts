@@ -50,18 +50,7 @@ export const chartDataTableStyles = css`
   }
 `;
 
-export const chartSurfaceStyles = css`
-  [part='legend'] {
-    grid-area: legend;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--lr-chart-legend-gap, var(--lr-space-xs));
-    justify-content: var(--lr-chart-legend-justify, normal);
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    padding-block: var(--lr-chart-legend-padding, var(--lr-space-xs));
-    font-size: var(--lr-chart-legend-font-size, inherit);
-  }
+export const chartLegendButtonStyles = css`
   [part~='legend-item'] {
     display: inline-flex;
     align-items: center;
@@ -104,6 +93,21 @@ export const chartSurfaceStyles = css`
     text-decoration-line: line-through;
     text-decoration-thickness: var(--lr-border-width-medium);
   }
+`;
+
+export const chartSurfaceStyles = css`
+  [part='legend'] {
+    grid-area: legend;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-chart-legend-gap, var(--lr-space-xs));
+    justify-content: var(--lr-chart-legend-justify, normal);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-block: var(--lr-chart-legend-padding, var(--lr-space-xs));
+    font-size: var(--lr-chart-legend-font-size, inherit);
+  }
+  ${chartLegendButtonStyles}
   [part='legend-swatch'] {
     inline-size: var(--lr-chart-legend-swatch-size, var(--lr-space-s));
     block-size: var(--lr-chart-legend-swatch-size, var(--lr-space-s));

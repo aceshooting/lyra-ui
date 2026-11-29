@@ -5237,7 +5237,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5352,12 +5352,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -5731,7 +5737,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5846,12 +5852,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -6792,7 +6804,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6907,12 +6919,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -9416,7 +9434,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -9539,12 +9557,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -20279,7 +20303,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20394,12 +20418,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -29067,7 +29097,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29182,12 +29212,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -33059,7 +33095,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33174,12 +33210,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -33425,7 +33467,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33540,12 +33582,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -43205,7 +43253,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43327,12 +43375,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -43512,7 +43566,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43627,12 +43681,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -46341,7 +46401,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46456,12 +46516,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
@@ -51002,7 +51068,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 521,
+              "line": 522,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51117,12 +51183,18 @@
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
+          "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-category-alignment.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
+          "src/components/charts/chart/lite-chart-category-bands.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
+          "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",

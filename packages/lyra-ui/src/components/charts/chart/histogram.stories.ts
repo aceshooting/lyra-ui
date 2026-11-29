@@ -46,3 +46,15 @@ export const PreparedDistribution: Story = {
     ></lr-histogram>
   `,
 };
+
+export const BuiltinZones: Story = {
+  render: () => html`<lr-histogram renderer="builtin" bins="5" x-label="Response time (ms)" y-label="Requests"
+    .values=${[0, 10, 10, 20, 25, 30, 35, 40, 50]}
+    .zones=${[{ from: 0, color: 'steelblue' }, { from: 30, color: 'darkorange' }]}></lr-histogram>`,
+};
+
+export const StackedCategories: Story = {
+  render: () => html`<lr-histogram renderer="builtin" bins="3" x-label="Score" y-label="Responses" with-data-table
+    .samples=${[{ value: 0, category: 'Morning' }, { value: 6, category: 'Morning' },
+      { value: 4, category: 'Afternoon' }, { value: 6, category: 'Afternoon' }]}></lr-histogram>`,
+};

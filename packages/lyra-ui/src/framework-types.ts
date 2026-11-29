@@ -7347,6 +7347,8 @@ export interface LyraComponentTypeMap {
       | 'min'
       | 'plugins'
       | 'preparedData'
+      | 'renderer'
+      | 'samples'
       | 'scaleType'
       | 'selectedPointId'
       | 'seriesLabel'
@@ -7370,6 +7372,7 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
+      | 'zones'
       | 'zoomable',
       {}
     >;
@@ -8521,11 +8524,14 @@ export interface LyraComponentTypeMap {
       | 'barSlotWidth'
       | 'barWidth'
       | 'barX'
+      | 'categoryAlignment'
+      | 'categoryBands'
       | 'datasets'
       | 'dataTableToggle'
       | 'description'
       | 'formatter'
       | 'height'
+      | 'hiddenDatasets'
       | 'label'
       | 'labels'
       | 'layout'
@@ -8535,6 +8541,7 @@ export interface LyraComponentTypeMap {
       | 'maxLabels'
       | 'maxRecords'
       | 'minBarHeight'
+      | 'nullStyle'
       | 'pointText'
       | 'preparedData'
       | 'roundedBars'
@@ -8560,10 +8567,13 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraLiteChartEventMap;
     eventNames:       | 'lr-datum-activate'
+      | 'lr-legend-visibility-change'
+      | 'lr-legend-visibility-change-request'
       | 'lr-point-activate'
       | 'lr-source-category-select'
       | 'lr-source-point-select';
-    cssNames:       | '--lr-chart-color-1'
+    cssNames:       | '--lr-chart-category-band-fill'
+      | '--lr-chart-color-1'
       | '--lr-chart-color-2'
       | '--lr-chart-color-3'
       | '--lr-chart-color-4'
@@ -8576,7 +8586,11 @@ export interface LyraComponentTypeMap {
       | '--lr-chart-legend-color'
       | '--lr-chart-legend-font-size'
       | '--lr-chart-legend-gap'
+      | '--lr-chart-legend-item-active-bg'
+      | '--lr-chart-legend-item-hover-bg'
       | '--lr-chart-legend-item-line-height'
+      | '--lr-chart-legend-item-min-height'
+      | '--lr-chart-legend-item-padding'
       | '--lr-chart-legend-justify'
       | '--lr-chart-legend-padding'
       | '--lr-chart-legend-side-max'
@@ -8596,6 +8610,7 @@ export interface LyraComponentTypeMap {
       | '--lr-lite-chart-data-table-toggle-hover-bg'
       | '--lr-lite-chart-data-table-toggle-inline-size'
       | '--lr-lite-chart-data-table-toggle-justify'
+      | '--lr-lite-chart-gap-color'
       | '--lr-lite-chart-selected-outline-color'
       | '--lr-lite-chart-selected-outline-width';
     attributeAliases: {
@@ -8603,11 +8618,13 @@ export interface LyraComponentTypeMap {
       'bar-gap-ratio'?: LyraLiteChart['barGapRatio'];
       'bar-slot-width'?: LyraLiteChart['barSlotWidth'];
       'bar-width'?: LyraLiteChart['barWidth'];
+      'category-alignment'?: LyraLiteChart['categoryAlignment'];
       'data-table-toggle'?: LyraLiteChart['dataTableToggle'];
       'legend-position'?: LyraLiteChart['legendPosition'];
       'max-labels'?: LyraLiteChart['maxLabels'];
       'max-records'?: LyraLiteChart['maxRecords'];
       'min-bar-height'?: LyraLiteChart['minBarHeight'];
+      'null-style'?: LyraLiteChart['nullStyle'];
       'rounded-bars'?: LyraLiteChart['roundedBars'];
       'scale-type'?: LyraLiteChart['scaleType'];
       'skip-zero'?: LyraLiteChart['skipZero'];

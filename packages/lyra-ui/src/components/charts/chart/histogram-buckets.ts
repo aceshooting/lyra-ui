@@ -1,9 +1,17 @@
+import { finiteInterpolate } from '../../../internal/numbers.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { resolveActiveOrExplicitLocale } from '../../../internal/localization-runtime.js';
 import { histogramBucketIndex, histogramBucketsInDomain, histogramDomain, histogramNumberFormat, normalizeHistogramBinCount, type HistogramBucket } from './histogram-bin.js';
 
+/** One numeric observation and its category for a stacked histogram. */
+export interface LyraHistogramSample {
+  readonly value: number;
+  readonly category: string;
+}
+
 interface HistogramBucketSource {
+  readonly samples?: readonly LyraHistogramSample[] | null;
   readonly distribution?: LyraHistogramDistribution | null;
   readonly bins: number;
   readonly values: readonly number[];
@@ -83,7 +91,7 @@ export function distributionBuckets(distribution: LyraHistogramDistribution, loc
   })) as HistogramBucket[];
 }
 
-const distributionCache = new WeakMap<HistogramBucketSource, { source: LyraHistogramDistribution; locale: string; buckets: HistogramBucket[] }>();
+const distributionCache = new WeakMap<HistogramBucketSource, { source: LyraHistogramDistribution; locale: string; buckets: HistogramBucket[]; edges: readonly number[] }>();
 const distributionGenerations = new WeakMap<HistogramBucketSource, object>();
 /** @internal Rebind an explicitly refreshed mutable distribution. */
 export function invalidateHistogramBuckets(el: HistogramBucketSource): void {
@@ -122,6 +130,30 @@ export function extendHistogramBuckets(
   bucketCache.set(el, { ...cache, values: el.values, buckets });
 }
 
+const sampledValues = new WeakMap<readonly LyraHistogramSample[], readonly number[]>();
+
+function rawValues(el: HistogramBucketSource): readonly number[] {
+  if (!Array.isArray(el.samples)) return el.values;
+  let values = sampledValues.get(el.samples);
+  if (!values) {
+    values = el.samples.filter(sample => typeof sample?.category === 'string').map(sample => sample.value);
+    sampledValues.set(el.samples, values);
+  }
+  return values;
+}
+
+/** Numeric interval of the same retained observation bucket used for labels and totals. */
+export function histogramBinRange(el: HistogramBucketSource, index: number): readonly [number, number] | undefined {
+  const buckets = binnedBuckets(el);
+  if (!Number.isInteger(index) || index < 0 || index >= buckets.length) return undefined;
+  if (el.distribution != null) {
+    const edges = distributionCache.get(el)?.edges;
+    return edges ? [edges[index]!, edges[index + 1]!] : undefined;
+  }
+  const [lo, hi] = bucketCache.get(el)!.domain;
+  return [finiteInterpolate(lo, hi, index / buckets.length), finiteInterpolate(lo, hi, (index + 1) / buckets.length)];
+}
+
 export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
   const locale = (el as unknown as { effectiveLocale: string }).effectiveLocale;
   const distribution = el.distribution;
@@ -130,27 +162,33 @@ export function binnedBuckets(el: HistogramBucketSource): HistogramBucket[] {
     const cached = distributionCache.get(el);
     if (cached?.source === distribution && cached.locale === locale) return cached.buckets;
     let buckets: HistogramBucket[];
-    try { buckets = distributionBuckets(snapshotHistogramDistribution(distribution), locale); }
+    let edges: readonly number[] = [];
+    try {
+      const snapshot = snapshotHistogramDistribution(distribution);
+      buckets = distributionBuckets(snapshot, locale);
+      edges = snapshot.edges;
+    }
     catch { buckets = []; }
     // Descriptor traps can replace or explicitly refresh the source during capture.
     if (el.distribution === distribution && distributionGenerations.get(el) === generation) {
-      distributionCache.set(el, { source: distribution, locale, buckets });
+      distributionCache.set(el, { source: distribution, locale, buckets, edges });
     }
     return buckets;
   }
+  const values = rawValues(el);
   const bins = normalizeHistogramBinCount(el.bins);
   const cached = bucketCache.get(el);
   if (
     cached &&
-    cached.values === el.values &&
+    cached.values === values &&
     cached.bins === bins &&
     cached.locale === locale
   ) {
     return cached.buckets;
   }
-  const finite = el.values.filter(Number.isFinite);
+  const finite = values.filter(Number.isFinite);
   const domain = histogramDomain(finite);
   const buckets = histogramBucketsInDomain(finite, bins, domain, locale);
-  bucketCache.set(el, { values: el.values, bins, locale, domain, buckets });
+  bucketCache.set(el, { values, bins, locale, domain, buckets });
   return buckets;
 }
