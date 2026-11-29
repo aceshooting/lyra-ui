@@ -1,5 +1,88 @@
 # Changelog
 
+## 33.7.0
+
+### Minor Changes
+
+- 85ebc44: `lr-navigation-menu` can show an icons-only or labels-only row before collapsing at its automatic breakpoint. Set `auto-compact="icons"` or `auto-compact="labels"` to choose the intermediate layout.
+
+  `lr-transfer-manager` displays an optional `detail` line for each transfer. Its Clear finished action emits `lr-transfer-clear` with the IDs of completed, failed, and cancelled transfers so the application can update its queue.
+- 85ebc44: `lr-image-editor` adds fine rotation with automatic zoom to keep the image corners filled, numeric inputs for every slider, named application presets, and a `previewCanvas` property for displaying the preview outside the controls.
+
+  `lr-lightbox` supports details alongside slotted images, videos, and custom slides. The new `stage-overlay` slot keeps annotations or an interactive canvas over the active slide. Use `frame="plain"` and `without-controls` on `lr-pan-zoom` for a frameless viewer with keyboard navigation. An absolutely positioned `lr-video fit="contain"` now fits between its block insets.
+
+  `lr-virtual-list` galleries support `cell-gap` in CSS pixels. Responsive column counts, aspect ratios, and scroll offsets account for the gutters. In light-DOM projection, cell content can use a percentage height to fill its allotted row.
+
+  The gallery layout and localized media controls also reach consumers that embed these components, including the PDF viewer and Lyra Gen chat. The affected JavaScript entry budgets and the lazy chat bundle budgets use the new measurements rounded up to the next 64 bytes.
+
+  The packed core registration bundle grew by 5,552 raw bytes across its existing 11 JavaScript files. The package budgets account for the additional runtime, declarations, editor data, documentation, and two translated labels.
+- ad752f2: `lr-histogram` can render without loading Chart.js when `renderer="builtin"` is set. Use `zones` to color bins by threshold or `samples` to stack counts by category. Activating a bin reports its numeric interval so an application can filter the underlying records.
+
+  Lyra elements infer event types for listener objects as well as callback functions. Native event names on components with an open event map use their DOM types, and both listener methods accept `null`.
+
+  The built-in histogram and expanded lite chart grow the affected UI bundles and Lyra Gen’s lazy chart chunks. Their exceeded JavaScript budgets use measured sizes rounded up to the next 64 bytes.
+
+  The UI package and IDE archive budgets also account for the new chart code, event declarations, and editor documentation.
+
+  Seven Chromium samples per version compared these workloads with 33.6.0. For a 1,000-point chart, the median two-frame paint wait rose from 18.2 to 30.2 ms and median total time from 47.3 to 63.8 ms. Four samples reached the later frame, up from two. Total p95 moved from 64.1 to 64.2 ms, with the same point and formatter counts.
+
+  Filtering 10,000 documents increased median paint wait from 4.8 to 10.5 ms and p95 from 11.9 to 14.3 ms. Median total time moved from 80.1 to 80.6 ms. Sorting 10,000 table rows increased update p95 from 5.2 to 6.8 ms. Median total time moved from 30.9 to 31.0 ms. Both lists still rendered 100 rows.
+- ad752f2: `lr-lite-chart` aligns categorical line points with bar centers by default when charts share a sync group. Set `category-alignment="edge"` or `"band"` to choose the positions explicitly.
+
+  Use `null-style="gap-mark"` to distinguish missing observations from zero. Use `categoryBands` to label a range of categories with a shaded region in the plot or a strip above it.
+
+  The legend can toggle series visibility without a charting dependency. Use `hiddenDatasets` and the legend visibility events to control the selection. The value axis rescales to visible data, and each series keeps its original color.
+
+  The new Lite Chart behavior adds 7,197 raw bytes to the packed core registration bundle across the same 11 JavaScript files.
+- 85ebc44: `lr-map` line data layers accept zoom stops for width and categorical opacity values keyed by the line's feature field. Call `getClusterLeaves(sourceId, clusterId, { limit, offset })` to page through the original point features of a clicked cluster with either map engine.
+
+  The MapLibre v6 consumer bundle adds 1,641 raw bytes for these capabilities across the same 31 JavaScript files.
+- 5b1dafe: `lr-grid-12` adds `lr-span-wide-*` at 110rem and `lr-span-2xl-*` at 150rem. Existing span classes keep their breakpoints.
+
+  `lr-calendar` supports `without-navigation` for applications that control the displayed month with `viewDate`. Compact `lr-button` adornments now preserve fixed-size icons.
+
+  `lr-table` cell templates support `.lr-visually-hidden` for screen-reader text. Use `--lr-table-group-footer-bg` and `--lr-table-group-footer-padding` to style subtotal rows independently.
+
+  `lr-drop-zone` uses the standard text color for its overlay instruction and icon. Set `--lr-drop-zone-overlay-color` when supplying a custom background.
+
+  The additional grid tiers add 115 gzip bytes to the standalone utilities stylesheet. The button, calendar, table, and drop-zone updates add 1,091 raw bytes to the packed core registration bundle across the same 11 JavaScript files. The affected JavaScript bundle ceilings, including Lyra Gen’s lazy component chunks, use the measured sizes rounded up to the next 64 bytes.
+- 6f70355: `lr-map` can play, pause, and seek through a timestamped route. Set `playbackTrack` to observations with a time in milliseconds, longitude, and latitude. The map draws the trail and its current position. `lr-map-playback-progress` reports the current time and point index for synchronizing other content.
+
+  `lr-pan-zoom` adds `centerView()`, point-anchored `zoomTo()`, and opt-in `click-to-zoom`. `lr-tab-group` adds `nav-start` and `nav-end` slots for content that shares space with the tab strip.
+
+  Set `row-activation` on `lr-table` to show which rows can be opened by pointer or keyboard. Popup rows in `lr-select` follow the control’s size. `LyraVirtualList<T>` carries the item type through its data source, renderer, and key function.
+
+  The select, table, tab-group, and pan-zoom changes add 5,397 raw bytes to the packed core bundle. Map playback and its clock add 10,448 raw bytes to the packed MapLibre v6 bundle. The respective ceilings are now 6,012,224 and 2,664,448 bytes.
+
+  Route playback and anchored zoom grow the media and viewer bundles. Row activation and select sizing also reach Lyra Gen’s lazy component bundles, and the tab slots add to the layout bundle. The exceeded JavaScript ceilings use measured sizes rounded up to the next 64 bytes.
+- 06c5f41: Use `getLyraEventTarget(event, LyraInput)` from `@aceshooting/lyra-ui/utilities/event-target.js` to read a form control’s value in a Lit event handler. The helper returns the event target when it matches the supplied constructor and returns `null` otherwise. It also works with other control constructors such as `LyraSwitch`.
+
+  Applications using TypeScript’s `exactOptionalPropertyTypes` can pass `undefined` to optional configuration inputs, including `LyraToastOptions.icon` and the map attribution control’s `customAttribution`.
+
+  `virtualAnchorFromRect()` omits `contextElement` when no element is supplied, so a presence check on the returned anchor correctly narrows it to an `Element`.
+
+### Patch Changes
+
+- 06c5f41: Compact `lr-toggle` controls and button-styled radio controls preserve the width of a single slotted icon, SVG, or image. Long text adornments still truncate to leave room for the label.
+
+  The `lr-combobox` popup now follows the control’s size, including grouped options and changes made while the popup is open. Medium rows retain their existing spacing.
+
+  `lr-file-input` uses the standard text color for its accept and reject instructions so they remain legible on the tinted drag target.
+
+  `lr-source-card` initializes its slotted content without scheduling a second Lit render during hydration. `lr-source-list` counts forwarded items without an extra render. When `lr-map` follows a playback track, it applies camera movement after rendering so synchronous map events can update the view safely.
+
+  Shared option sizing adds 130 gzip bytes to the standalone combobox bundle and 16 to select. The forms bundle adds 152 gzip bytes, and the full registration bundle grows by 42. The exceeded JavaScript ceilings use measured sizes rounded up to the next 64 bytes.
+
+  The combined changes add 357 raw bytes to the packed core bundle and 122 to the packed MapLibre v6 bundle. Their JavaScript file counts are unchanged.
+- 4efb299: The packaged `lyra-ui-migrate` command uses its bundled compatibility data without loading contributor tools or native parser bindings. It works in an application that installs only the published package.
+- bb3375e: `lr-table` cell editors use a neutral border at rest and the brand color on visible focus. Customize these states with `--lr-table-cell-editor-border-color` and `--lr-table-cell-editor-focus-border-color`.
+
+  `lr-map` preserves focus when a marker activation handler renders and focuses another control during an asynchronous update. The marker popup still opens.
+
+  Chart legend text and its background now change together when switching themes, preserving contrast. Together with the cell-editor styles, this adds 80 raw bytes to the packed core registration bundle, which measures 6,005,688 bytes.
+
+  With the chart legend contrast fix included, this build adds 21 gzip bytes to agent-tools, 19 to retrieval, and 27 to the server registration bundle. Lyra Gen’s lazy JavaScript also grew. The exceeded limits use measured sizes rounded up to the next 64 bytes.
+
 ## 33.6.0
 
 ### Minor Changes
