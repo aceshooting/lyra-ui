@@ -1,5 +1,17 @@
 # Changelog
 
+## 33.5.0
+
+### Minor Changes
+
+- 8ec9bed: `lr-file-input` gains `relativePathOf(file)`, which returns the `/`-separated path of a file read out of a dropped folder relative to the drop root (starting with the folder's own name, like `photos/2024/beach.jpg`), so a folder drop no longer loses the files' structure. Any other file reports its `File.webkitRelativePath` — the native `directory` picker's equivalent path — or `''` for a loose file. The `File` objects and the form value are unchanged.
+- 8ec9bed: `lr-table` gains `pageSizeOptions`, which opts its built-in pager into a page-size selector (re-exported as the `pagination-page-size` part). A choice is proposed through the existing cancelable `lr-before-page-change` and committed through `lr-page-change`, carrying the new `pageSize` and the page that keeps the current first row in view; client mode applies both, server mode leaves them controlled. While options are set, the pager stays visible whenever a smaller listed size would page the rows, so choosing a size that fits everything on one page can be undone. Unset (the default), nothing changes.
+
+### Patch Changes
+
+- 8ec9bed: `lr-icon-button`'s `flip` (including the direction-aware `flip="rtl"`) and `rotate` now also transform slotted custom icon content — an `<svg>`, an `lr-icon` or bare geometry — through the wrapper that holds the default slot, so an icon-only button with its own directional glyph mirrors under right-to-left without app code. A glyph rendered from `icon`/`src` is still transformed once, by the nested `lr-icon`.
+- 8ec9bed: `lr-navigation-menu` with `mobile-breakpoint="auto"` no longer collapses while its items still fit on one row. The natural row size is now measured in the same layout pixels as the menu's content box, so an ancestor CSS `zoom` (common in desktop app shells) no longer collapses the menu early, or late below 1, nor makes it flap at the threshold. A collapsed menu also re-measures when its items' natural size shrinks without a resize (a stylesheet, token or icon settling after the first measurement) instead of staying collapsed until the next resize.
+
 ## 33.4.0
 
 ### Minor Changes
