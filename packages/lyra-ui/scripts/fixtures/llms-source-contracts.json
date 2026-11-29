@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "0433bd4ac4cc92f3bf0d",
+      "fingerprint": "ac5c0110bbfb35934979",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "44d8f5688d5ceb2f3375",
+      "fingerprint": "661da1e2508cd833ee14",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "fc395209a9c9398a49c3",
+      "fingerprint": "e133c577d7e336ba9da2",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "758d9aa894b192caed33",
+      "fingerprint": "bf5bb52e0833b0f6b69d",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "0fa538c3f392b70937fc",
+      "fingerprint": "7d2a333e0850b2f2cdc1",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -20750,7 +20750,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapControls",
       "kind": "interface",
-      "fingerprint": "6db8660ee652e326920c",
+      "fingerprint": "489440bcead50af39001",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20834,7 +20834,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapAttributionControlOptions",
       "kind": "interface",
-      "fingerprint": "5ef62a9c6d7ea43e0094",
+      "fingerprint": "b04c2e88a0d009b01d0d",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
