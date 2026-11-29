@@ -1,4 +1,5 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
+import type { Feature } from 'geojson';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
@@ -327,6 +328,82 @@ describe('map overlays and data', () => {
       await el.updateComplete;
       expect(rows(el)).to.have.length(3);
     });
+  });
+
+  describe('getClusterLeaves()', () => {
+    const leaves: Feature[] = [1, 2, 3].map(id => ({
+      type: 'Feature', id, geometry: { type: 'Point', coordinates: [3, 4] }, properties: { id },
+    }));
+
+    for (const callbackStyle of [false, true]) {
+      it(`returns detached pages for the clicked logical source (${callbackStyle ? 'callback' : 'promise'} peer)`, async () => {
+        const harness = await liveScriptedMap(el => {
+          el.dataLayers = [
+            { sourceId: 'other', geojson: COLLECTION, cluster: {} },
+            { sourceId: 'pins', geojson: COLLECTION, cluster: {} },
+          ];
+        });
+        await loadStyle(harness);
+        const [other, source] = [...harness.engine.sources.values()];
+        source!.leaves = leaves;
+        source!.callbackStyle = callbackStyle;
+        harness.engine.hits = [{
+          layer: { id: [...harness.engine.layers.values()].filter(layer => layer.id.endsWith('-cluster'))[1]!.id },
+          properties: { cluster_id: 0, point_count: 3 },
+          geometry: { type: 'Point', coordinates: [3, 4] },
+        }];
+        const [detail] = await collect(harness.el, 'lr-map-click', () => click(harness.engine));
+        const hit = detail?.['feature'] as Feature;
+        expect(detail?.['origin']).to.equal('cluster');
+        expect(detail?.['sourceId']).to.equal('pins');
+        const page = await harness.el.getClusterLeaves(detail?.['sourceId'] as string, hit.properties?.['cluster_id'], { limit: 1, offset: 1 });
+        expect(page).to.deep.equal([leaves[1]]);
+        page[0]!.properties!['id'] = 99;
+        expect(leaves[1]!.properties!['id']).to.equal(2);
+        expect((await harness.el.getClusterLeaves('pins', 0)).map(leaf => leaf.id)).to.deep.equal([1, 2, 3]);
+        expect(await harness.el.getClusterLeaves('pins', 0, { limit: 1, offset: 3 })).to.deep.equal([]);
+        expect(source!.leafRequests).to.deep.equal([[0, 1, 1], [0, 100, 0], [0, 1, 3]]);
+        expect(other!.leafRequests).to.deep.equal([]);
+      });
+    }
+
+    it('returns an empty page for invalid input, unavailable sources and failed lookups', async () => {
+      const harness = await liveScriptedMap(el => {
+        el.dataLayers = [{ sourceId: 'pins', geojson: COLLECTION, cluster: {} }, { sourceId: 'plain', geojson: COLLECTION }];
+      });
+      expect(await harness.el.getClusterLeaves('pins', 7)).to.deep.equal([]);
+      await loadStyle(harness);
+      const [source] = [...harness.engine.sources.values()];
+      expect(await harness.el.getClusterLeaves('unknown', 7)).to.deep.equal([]);
+      expect(await harness.el.getClusterLeaves('plain', 7)).to.deep.equal([]);
+      expect(await harness.el.getClusterLeaves('pins', NaN)).to.deep.equal([]);
+      expect(await harness.el.getClusterLeaves('pins', 7, { limit: 0 })).to.deep.equal([]);
+      expect(await harness.el.getClusterLeaves('pins', 7, { offset: 1.5 })).to.deep.equal([]);
+      expect(source!.leafRequests).to.deep.equal([]);
+      source!.getClusterLeaves = () => Promise.reject(new Error('Cluster no longer exists.'));
+      expect(await harness.el.getClusterLeaves('pins', 7)).to.deep.equal([]);
+    });
+
+    for (const change of ['data', 'style', 'disconnect', 'imperative update'] as const) {
+      it(`discards a pending page after a ${change} change`, async () => {
+        const harness = await liveScriptedMap(el => {
+          el.dataLayers = [{ sourceId: 'pins', geojson: COLLECTION, cluster: {} }];
+        });
+        await loadStyle(harness);
+        const [source] = [...harness.engine.sources.values()];
+        Object.assign(source!, { updateData: () => undefined });
+        if (change === 'imperative update') expect(harness.el.updateSourceData('pins', { remove: [1] })).to.equal(true);
+        let resolve!: (features: Feature[]) => void;
+        source!.getClusterLeaves = () => new Promise(done => { resolve = done; });
+        const pending = harness.el.getClusterLeaves('pins', 7);
+        if (change === 'data') harness.el.dataLayers = [{ sourceId: 'pins', geojson: { type: 'FeatureCollection', features: leaves.slice(1) }, cluster: {} }];
+        if (change === 'style') harness.el.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, name: 'Replacement' };
+        if (change === 'disconnect') harness.el.remove();
+        if (change === 'imperative update') expect(harness.el.updateSourceData('pins', { remove: [2] })).to.equal(true);
+        resolve(leaves);
+        expect(await pending).to.deep.equal([]);
+      });
+    }
   });
 
   describe('cluster.zoomOnClick', () => {

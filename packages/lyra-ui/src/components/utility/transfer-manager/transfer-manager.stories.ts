@@ -26,7 +26,8 @@ const archive: LyraTransfer = {
 };
 const files: readonly LyraTransfer[] = [
   { id: 'cover', name: 'Cover photo.jpg', status: 'paused', bytesDone: 1_200_000, bytesTotal: 3_600_000 },
-  { id: 'notes', name: 'Trip notes.pdf', status: 'error', bytesDone: 0, bytesTotal: 740_000 },
+  { id: 'notes', name: 'Trip notes.pdf', detail: 'The connection closed before the download started.',
+    status: 'error', bytesDone: 0, bytesTotal: 740_000 },
   { id: 'credits', name: 'Photo credits.txt', status: 'done', bytesDone: 8_400, bytesTotal: 8_400 },
 ];
 
@@ -39,12 +40,17 @@ const nextStatus = new Map<string, LyraTransferStatus>([
 
 function updateQueue(event: CustomEvent<LyraTransferActionDetail>): void {
   const manager = event.currentTarget as LyraTransferManager;
+  const ids = new Set(event.detail.ids);
+  if (event.type === 'lr-transfer-clear') {
+    manager.transfers = manager.transfers.filter(transfer => !ids.has(transfer.id));
+    return;
+  }
   const status = nextStatus.get(event.type);
   if (!status) return;
-  const ids = new Set(event.detail.ids);
   manager.transfers = manager.transfers.map(transfer =>
     ids.has(transfer.id)
-      ? { ...transfer, status, bytesDone: status === 'queued' ? 0 : transfer.bytesDone }
+      ? { ...transfer, status, bytesDone: status === 'queued' ? 0 : transfer.bytesDone,
+        detail: status === 'queued' ? undefined : transfer.detail }
       : transfer,
   );
 }
@@ -76,6 +82,7 @@ export const Default: Story = {
         @lr-transfer-resume=${updateQueue}
         @lr-transfer-cancel=${updateQueue}
         @lr-transfer-retry=${updateQueue}
+        @lr-transfer-clear=${updateQueue}
       ></lr-transfer-manager>
     </header>
   `,
@@ -90,6 +97,7 @@ export const LiveArchiveQueue: Story = {
       @lr-transfer-resume=${updateQueue}
       @lr-transfer-cancel=${updateQueue}
       @lr-transfer-retry=${updateQueue}
+      @lr-transfer-clear=${updateQueue}
     ></lr-transfer-manager>
   `,
 };
@@ -105,6 +113,7 @@ export const Floating: Story = {
         @lr-transfer-resume=${updateQueue}
         @lr-transfer-cancel=${updateQueue}
         @lr-transfer-retry=${updateQueue}
+        @lr-transfer-clear=${updateQueue}
       ></lr-transfer-manager>
     </div>
   `,

@@ -1,3 +1,4 @@
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -745,12 +746,16 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     const expanded = this._open && this.browserResolved;
     const panelVisible = isTrigger && this.browserResolved && (this._open || this.closing);
     const ariaLabel = hostAriaLabel(this);
+    const compact = this.ownerContext?.compact();
+    const iconOnly = compact === 'icons' && (this.slotPresence.has('start') || this.slotPresence.has('end'));
+    const labelSlot = iconOnly ? this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])') : null;
+    const title = iconOnly ? ariaLabel ?? composedAccessibilityText(labelSlot?.assignedNodes() ?? []).trim() : undefined;
     const parts = ['base'];
     if (this.current) parts.push('base-current');
     if (isTrigger && expanded) parts.push('base-open');
     const label = html`<span part="start" ?hidden=${!this.slotPresence.has('start')}
         ><slot name="start"></slot></span
-      ><span part="label"><slot></slot></span
+      ><span part="label" ?data-populated=${this.slotPresence.has()}><slot></slot></span
       ><span part="end" ?hidden=${!this.slotPresence.has('end')}><slot name="end"></slot></span
       ><span part="expand-icon" aria-hidden="true" inert ?hidden=${!isTrigger}
         ><slot name="expand-icon">${chevronIcon()}</slot></span
@@ -758,19 +763,23 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     const base = isLink
       ? html`<a
           part=${parts.join(' ')}
+          data-compact=${compact ?? nothing}
+          title=${title || nothing}
           data-layout=${stacked ? 'stacked' : nothing}
           href=${safeLinkHref(this.href) ?? nothing}
           target=${this.target || nothing}
           rel=${resolveGuardedRel(this.rel, this.target) ?? nothing}
-          aria-label=${ariaLabel ?? nothing}
+          aria-label=${ariaLabel ?? (title || nothing)}
           aria-current=${this.current ? 'page' : 'false'}
           >${label}</a
         >`
       : html`<button
           type="button"
           part=${parts.join(' ')}
+          data-compact=${compact ?? nothing}
+          title=${title || nothing}
           data-layout=${stacked ? 'stacked' : nothing}
-          aria-label=${ariaLabel ?? nothing}
+          aria-label=${ariaLabel ?? (title || nothing)}
           aria-expanded=${isTrigger ? (expanded ? 'true' : 'false') : nothing}
           aria-controls=${isTrigger ? this.panelId : nothing}
           @click=${this.onBaseClick}

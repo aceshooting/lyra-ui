@@ -135,11 +135,16 @@ zoom }`) is not emitted by the lightbox itself — it bubbles up composed from t
 
 **Slots:** `actions` — extra toolbar buttons (download/share/delete), rendered in `[part="toolbar"]`
 between the counter and the close button. `details` — one reusable panel of rich content for the
-current image in `images` or `imageSource` mode. Update the panel on `lr-index-change` and initialize
+current image, video or custom slide in an item, array or source gallery. Update the panel on `lr-index-change` and initialize
 it for the starting index. If you write `index` directly, update the panel in the same operation.
-The panel stays hidden for empty galleries, slotted-item galleries, and while a source image is
+The panel stays hidden for empty galleries and while a source image is
 loading or has failed. It scrolls when its content exceeds the available space and uses the
 localized `details` label when it becomes a keyboard-scrollable region.
+
+Place a badge or editing canvas in `slot="stage-overlay"` directly on the lightbox to layer it
+over the active slide. The overlay stays fixed to the stage as the image pans or zooms.
+Pointer input passes through by default. Set `pointer-events: auto` on an interactive overlay
+element to receive drawing gestures or clicks. The gallery navigation buttons remain above it.
 
 ```html
 <lr-lightbox id="gallery" fit="contain">

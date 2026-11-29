@@ -40,6 +40,11 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
   when an image loads after the frame first renders.
+- `withoutControls: boolean = false` (reflected as `without-controls`) — omits the built-in zoom
+  controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
+  methods remain available. If a control was focused when removed, focus returns to the viewport.
+- `frame: LyraFrame = 'card'` (reflected) — `frame="plain"` removes the viewport background,
+  border, and rounding. The keyboard focus outline is drawn inside the viewport.
 - `accessibleLabel: string | null` (attribute `aria-label`) — names the focusable viewport; a host
   `aria-label` attribute does the same; an empty or blank value is ignored. Without either (or with
   an empty property) the viewport gets the localized inspection-surface name.

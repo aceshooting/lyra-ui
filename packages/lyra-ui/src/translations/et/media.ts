@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Pärast',
   imageEditorAspect: 'Kärpe küljesuhe',
   imageEditorCropScale: 'Kärpe suurus',
+  imageEditorStraighten: 'Sirgendusnurk (°)',
   imageEditorCropX: 'Kärpe asend horisontaalselt',
   imageEditorCropY: 'Kärpe asend vertikaalselt',
   imageEditorFlipX: 'Peegelda horisontaalselt',

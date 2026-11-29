@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Sau khi chỉnh sửa',
   imageEditorAspect: 'Tỷ lệ khung cắt',
   imageEditorCropScale: 'Kích thước vùng cắt',
+  imageEditorStraighten: 'Góc căn thẳng (°)',
   imageEditorCropX: 'Vị trí vùng cắt theo chiều ngang',
   imageEditorCropY: 'Vị trí vùng cắt theo chiều dọc',
   imageEditorFlipX: 'Lật ngang',

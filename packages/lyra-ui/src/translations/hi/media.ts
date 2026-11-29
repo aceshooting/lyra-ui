@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'बाद में',
   imageEditorAspect: 'क्रॉप का अनुपात',
   imageEditorCropScale: 'क्रॉप का आकार',
+  imageEditorStraighten: 'सीधा करने का कोण (°)',
   imageEditorCropX: 'क्रॉप की क्षैतिज स्थिति',
   imageEditorCropY: 'क्रॉप की ऊर्ध्वाधर स्थिति',
   imageEditorFlipX: 'क्षैतिज रूप से पलटें',

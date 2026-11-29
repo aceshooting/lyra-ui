@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Sawisé disunting',
   imageEditorAspect: 'Rasio ambané lan dhuwuré potongan',
   imageEditorCropScale: 'Ukuran potongan',
+  imageEditorStraighten: 'Sudut nglurusaké (°)',
   imageEditorCropX: 'Posisi potongan ngiwa-nengen',
   imageEditorCropY: 'Posisi potongan munggah-mudhun',
   imageEditorFlipX: 'Walik ngiwa-nengen',

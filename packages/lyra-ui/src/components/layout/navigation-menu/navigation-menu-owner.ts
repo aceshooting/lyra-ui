@@ -35,6 +35,7 @@ export interface NavigationMenuCloseOptions {
 export interface NavigationMenuOwnerContext {
   readonly owner: HTMLElement;
   layout(): NavigationMenuLayout;
+  compact(): string | undefined;
   /** The element the item's panel is positioned against. */
   anchor(item: HTMLElement): HTMLElement | null;
   distance(): number;

@@ -57,6 +57,18 @@ export const BoundedPortrait: Story = {
   ></lr-pan-zoom>`,
 };
 
+export const EmbeddedPortrait: Story = {
+  render: () => html`<lr-pan-zoom
+    frame="plain"
+    without-controls
+    fit="contain"
+    src=${portrait}
+    alt="Illustration of a mountain landscape"
+    aria-label="Portrait image preview"
+    style="inline-size: 32rem; max-inline-size: 100%; block-size: min(65dvh, 28rem)"
+  ></lr-pan-zoom>`,
+};
+
 /** The 2× surface expands native scroll geometry rather than painting beyond its reachable layout
  * box. Switch this story to RTL to inspect the opposite logical edge. */
 export const ScaledFootprint: Story = {

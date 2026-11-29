@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Selepas',
   imageEditorAspect: 'Nisbah aspek pemangkasan',
   imageEditorCropScale: 'Saiz pemangkasan',
+  imageEditorStraighten: 'Sudut meluruskan (°)',
   imageEditorCropX: 'Kedudukan pemangkasan mendatar',
   imageEditorCropY: 'Kedudukan pemangkasan menegak',
   imageEditorFlipX: 'Balikkan secara mendatar',

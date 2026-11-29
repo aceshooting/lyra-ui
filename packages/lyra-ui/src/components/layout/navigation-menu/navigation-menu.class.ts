@@ -45,6 +45,15 @@ import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared
 /** What a floating panel is positioned against: the whole item row, or its own trigger. */
 export type LyraNavigationMenuPanelAnchor = 'menu' | 'item';
 
+/** Item presentation in the optional intermediate row of an automatically collapsing menu. */
+export type LyraNavigationMenuAutoCompact = 'icons' | 'labels';
+
+interface AutoRowSizes {
+  needed: number;
+  compact?: number;
+  margin: number;
+}
+
 /** How an `expanded` change began. */
 export type LyraNavigationMenuExpandedChangeSource = 'user' | 'programmatic';
 
@@ -162,6 +171,7 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  *   remain their own composed child events, distinguishable by `event.target`.
  * @csspart base - The `nav` landmark.
  * @csspart list - The `role="list"` row, or column while collapsed.
+ * @csspart list-compact - The list while the compact row is active.
  * @csspart toggle - The collapsed-layout toggle button, rendered only while collapsed.
  * @csspart toggle-icon - The toggle glyph wrapper.
  * @csspart toggle-label - The toggle's visible text.
@@ -183,6 +193,7 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  *   Colour of the indicator notch, matching the panel edge by default.
  * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override read by the items
  *   when their panels are positioned.
+ * @cssstate compact - Present while the intermediate compact row is active.
  * @cssstate collapsed - Present while the collapsed layout is active.
  * @status experimental
  * @since 21.0.0
@@ -217,6 +228,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * whenever the items no longer fit on one row (with hysteresis; see the class description).
    * Unset or unresolvable means the menu never collapses. */
   @property({ attribute: 'mobile-breakpoint' }) mobileBreakpoint?: string;
+
+  /** Under an automatic breakpoint, try this compact presentation before collapsing. Unset skips this stage. */
+  @property({ attribute: 'auto-compact' }) autoCompact?: LyraNavigationMenuAutoCompact;
+
 
   private _expanded = false;
   private readonly expansionWriteGuard = new VetoWriteGuard();
@@ -290,6 +305,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
+  @state() private compactMode?: LyraNavigationMenuAutoCompact;
   @state() private collapsedLayout = false;
   @state() private indicatorBox?: IndicatorBox;
 
@@ -304,6 +320,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private readonly context: NavigationMenuOwnerContext = {
     owner: this,
     layout: () => this.layout,
+    compact: () => this.compactMode,
     anchor: (item) =>
       this._panelAnchor === 'item' ? (this.controllerFor(item)?.base() ?? null) : this.listElement,
     distance: () => finiteRange(this.distance, DEFAULT_DISTANCE, 0),
@@ -330,11 +347,15 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private pendingFocus?: 'toggle' | 'first-base';
   private indicatorQueued = false;
   private lastDirection?: 'ltr' | 'rtl';
+  private lastMeasurementLocale?: string;
   /** Last measured one-row natural inline size and expand margin for `mobile-breakpoint="auto"`. */
-  private autoRow?: { needed: number; margin: number };
+  private autoRow?: AutoRowSizes;
   private measuringAutoRow = false;
   private readonly autoItemObserver = new OwnedResizeObserver(this, () => this.queueAutoAllocation());
-  private readonly autoContentObserver = new OwnedMutationObserver(this, () => this.queueAutoAllocation());
+  private readonly autoContentObserver = new OwnedMutationObserver(this, () => {
+    if (this.compactMode === 'icons') this.refreshItemPresentation();
+    this.queueAutoAllocation();
+  });
   private autoFonts?: FontFaceSet;
 
   constructor() {
@@ -395,7 +416,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.autoItemObserver.clear();
     for (const item of this.items) this.autoItemObserver.observe(item);
     if (!this.autoContentObserver.active) {
-      this.autoContentObserver.observe(this, { childList: true, characterData: true, subtree: true });
+      this.autoContentObserver.observe(this, { childList: true, characterData: true, subtree: true,
+        attributeFilter: ['slot', 'lang', 'dir', 'aria-label', 'aria-hidden', 'alt', 'name', 'class', 'style', 'hidden'] });
     }
     const fonts = this.ownerDocument.fonts as FontFaceSet | undefined;
     if (fonts !== this.autoFonts) {
@@ -474,7 +496,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('mobileBreakpoint') && this.hasUpdated) {
+    if ((changed.has('mobileBreakpoint') || changed.has('autoCompact')) && this.hasUpdated) {
       this.applyAllocation(this.measureContentInlineSize());
     }
   }
@@ -495,6 +517,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       this.queueAutoAllocation();
     }
 
+    if (this.autoMode && this.lastMeasurementLocale !== this.effectiveLocale) {
+      this.lastMeasurementLocale = this.effectiveLocale;
+      this.queueAutoAllocation();
+    }
     const direction = this.effectiveDirection;
     const directionChanged = this.lastDirection !== undefined && direction !== this.lastDirection;
     this.lastDirection = direction;
@@ -502,6 +528,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       changed.has('distance') ||
       changed.has('topLayer') ||
       changed.has('panelAnchor') ||
+      changed.has('compactMode') ||
       directionChanged
     ) {
       this.controllerFor(this.openItem)?.reposition();
@@ -510,6 +537,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       changed.has('indicator') ||
       changed.has('panelAnchor') ||
       changed.has('collapsedLayout') ||
+      changed.has('compactMode') ||
       directionChanged
     ) {
       this.observeIndicatorTargets();
@@ -1091,13 +1119,23 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       if (!row) return;
       // Collapse as soon as the row overflows; expand only past the margin, so a size inside the
       // band keeps whichever layout is showing.
-      const next = this.collapsedLayout ? width < row.needed + row.margin : row.needed > width + 0.5;
-      this.updateBrowserDerivedState(() => this.setCollapsed(next));
+      const fullFits = this.collapsedLayout || this.compactMode
+        ? width >= row.needed + row.margin : row.needed <= width + 0.5;
+      const mode = this.requestedCompact;
+      const compactFits = mode && row.compact !== undefined && (this.collapsedLayout
+        ? width >= row.compact + row.margin : row.compact <= width + 0.5);
+      this.updateBrowserDerivedState(() => {
+        this.setCompact(!fullFits && compactFits ? mode : undefined);
+        this.setCollapsed(!fullFits && !compactFits);
+      });
       return;
     }
     const breakpoint = resolveCssLength(this.mobileBreakpoint, { host: this });
     const next = breakpoint !== undefined && Number.isFinite(breakpoint) && width <= breakpoint;
-    this.updateBrowserDerivedState(() => this.setCollapsed(next));
+    this.updateBrowserDerivedState(() => {
+      this.setCompact(undefined);
+      this.setCollapsed(next);
+    });
   }
 
   /**
@@ -1111,7 +1149,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * (icons in the folded list, say) never count against the expanded row. Both are restored in the
    * same task, before any observer or paint can see them.
    */
-  private measureAutoRow(): { needed: number; margin: number } | undefined {
+  private measureAutoRow(): AutoRowSizes | undefined {
     const list = this.listElement;
     const view = this.ownerDocument.defaultView;
     if (!list || !view || !this.isConnected) return this.autoRow;
@@ -1121,6 +1159,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const collapsedState = hasCustomState(this.menuInternals, 'collapsed');
     const stackedBases: HTMLElement[] = [];
     let width: number | undefined;
+    let compactWidth: number | undefined;
     let margin: number;
     try {
       if (collapsedState) setCustomState(this.menuInternals, 'collapsed', false);
@@ -1132,17 +1171,51 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
         }
       }
       list.setAttribute('data-measure', '');
+      const requested = this.requestedCompact;
+      if (requested || this.compactMode) this.measurePresentation(list, undefined);
       width = layoutInlineBox(list, view)?.border;
+      if (requested) {
+        this.measurePresentation(list, requested);
+        compactWidth = layoutInlineBox(list, view)?.border;
+      }
       margin = Number.parseFloat(view.getComputedStyle(list).marginInlineEnd);
     } finally {
+      if (this.requestedCompact || this.compactMode) this.measurePresentation(list, this.compactMode);
       list.removeAttribute('data-measure');
       for (const base of stackedBases) base.setAttribute('data-layout', 'stacked');
       if (collapsedState) setCustomState(this.menuInternals, 'collapsed', true);
       this.measuringAutoRow = false;
     }
     if (width === undefined) return this.autoRow;
-    this.autoRow = { needed: Math.max(0, width), margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
+    this.autoRow = { needed: Math.max(0, width), compact: compactWidth, margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
     return this.autoRow;
+  }
+
+  private get requestedCompact(): LyraNavigationMenuAutoCompact | undefined {
+    return this.autoCompact === 'icons' || this.autoCompact === 'labels' ? this.autoCompact : undefined;
+  }
+
+  private measurePresentation(list: HTMLElement, mode?: LyraNavigationMenuAutoCompact): void {
+    setCustomState(this.menuInternals, 'compact', !!mode);
+    list.part.toggle('list-compact', !!mode);
+    for (const item of this.items) {
+      const base = this.controllerFor(item)?.base();
+      if (mode) base?.setAttribute('data-compact', mode);
+      else base?.removeAttribute('data-compact');
+    }
+  }
+
+  private setCompact(mode?: LyraNavigationMenuAutoCompact): void {
+    if (this.compactMode === mode) return;
+    this.compactMode = mode;
+    setCustomState(this.menuInternals, 'compact', !!mode);
+    this.refreshItemPresentation();
+  }
+
+  private refreshItemPresentation(): void {
+    for (const item of this.items) {
+      (item as HTMLElement & { requestUpdate?: () => void }).requestUpdate?.();
+    }
   }
 
   private setCollapsed(next: boolean): void {
@@ -1166,9 +1239,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
     this.collapsedLayout = next;
     setCustomState(this.menuInternals, 'collapsed', next);
-    for (const item of this.items) {
-      (item as HTMLElement & { requestUpdate?: () => void }).requestUpdate?.();
-    }
+    this.refreshItemPresentation();
     if (!next && this._expanded) this.setExpanded(false, 'programmatic');
   }
 
@@ -1265,7 +1336,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
           </button>`
         : nothing}
       <div
-        part="list"
+        part=${this.compactMode ? 'list list-compact' : 'list'}
         role="list"
         id=${this.listId}
         data-layout=${collapsed ? 'stacked' : 'bar'}

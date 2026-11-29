@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: '編集後',
   imageEditorAspect: '切り抜きの縦横比',
   imageEditorCropScale: '切り抜きサイズ',
+  imageEditorStraighten: '傾き補正 (°)',
   imageEditorCropX: '切り抜きの水平位置',
   imageEditorCropY: '切り抜きの垂直位置',
   imageEditorFlipX: '左右に反転',

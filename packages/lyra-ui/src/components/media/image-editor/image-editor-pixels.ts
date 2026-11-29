@@ -16,6 +16,7 @@ export interface EditorSettings {
   cropScale: number;
   cropX: number;
   cropY: number;
+  straighten: number;
   turns: number;
   flipX: boolean;
   flipY: boolean;
@@ -38,6 +39,7 @@ export function defaultEditorSettings(): EditorSettings {
     cropScale: 100,
     cropX: 50,
     cropY: 50,
+    straighten: 0,
     turns: 0,
     flipX: false,
     flipY: false,
@@ -110,6 +112,14 @@ export function renderEditorImage(
   const scaleY = geometry.height / geometry.cropHeight;
   context.setTransform(scaleX, 0, 0, scaleY, -geometry.cropLeft * scaleX, -geometry.cropTop * scaleY);
   context.translate(geometry.orientedWidth / 2, geometry.orientedHeight / 2);
+  const angle = finiteRange(settings.straighten, 0, -10, 10) * Math.PI / 180;
+  if (angle) {
+    // Inverse-rotate the output rectangle. Both projected spans must fit the source.
+    const ratio = geometry.orientedWidth / geometry.orientedHeight;
+    const cover = Math.cos(angle) + Math.abs(Math.sin(angle)) * Math.max(ratio, 1 / ratio);
+    context.rotate(angle);
+    context.scale(cover, cover);
+  }
   context.scale(settings.flipX ? -1 : 1, settings.flipY ? -1 : 1);
   const [a, b, c, d] = quarterTurns[geometry.turns]!;
   context.transform(a, b, c, d, 0, 0);

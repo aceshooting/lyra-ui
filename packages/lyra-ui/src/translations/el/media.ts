@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Μετά',
   imageEditorAspect: 'Αναλογία διαστάσεων περικοπής',
   imageEditorCropScale: 'Μέγεθος περικοπής',
+  imageEditorStraighten: 'Γωνία ευθυγράμμισης (°)',
   imageEditorCropX: 'Οριζόντια θέση περικοπής',
   imageEditorCropY: 'Κατακόρυφη θέση περικοπής',
   imageEditorFlipX: 'Οριζόντια αναστροφή',

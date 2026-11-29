@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -24,7 +24,8 @@ is collapsed.
 **Properties:**
 
 - `transfers: readonly LyraTransfer[] = []` (property only) — ordered transfer records. Each has
-  a stable unique string `id`, a display `name`, `status`, `bytesDone`, and optional `bytesTotal`.
+  a stable unique string `id`, a display `name`, `status`, `bytesDone`, and optional `bytesTotal`
+  and plain-text `detail`.
   `LyraTransferStatus` is `'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled'`.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
@@ -43,18 +44,20 @@ Show more reveals the next batch. The summary and bulk actions include the whole
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
-  readonly bytesDone: number; readonly bytesTotal?: number }`
+  readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 
-**Events:** `lr-transfer-pause`, `lr-transfer-resume`, `lr-transfer-cancel`, and
-`lr-transfer-retry` bubble and cross shadow boundaries. Each carries
+**Events:** `lr-transfer-pause`, `lr-transfer-resume`, `lr-transfer-cancel`,
+`lr-transfer-retry`, and `lr-transfer-clear` bubble and cross shadow boundaries. Each carries
 `LyraTransferActionDetail = { ids: readonly string[] }`. A row action sends one ID. A bulk action
 sends eligible IDs in the supplied order. Pause applies to queued and active transfers, resume to
 paused transfers, cancel to queued, active and paused transfers, and retry to failed and cancelled
-transfers. Handle the request in your transport and publish its current state back to the component.
+transfers. The bulk Clear finished action appears when there are completed, failed, or cancelled
+transfers and requests removing their IDs from the queue. Handle the request and publish the next
+snapshot back to the component.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
-`bulk-actions`, `list`, `item`, `name`, `status`, `metrics`, `bytes`, `rate`, `eta`,
+`bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
 `progress`, `item-actions`, `action`, and `empty`.
 
 ```html
@@ -84,6 +87,10 @@ transfers. Handle the request in your transport and publish its current state ba
         : transfer);
     });
   }
+  manager.addEventListener('lr-transfer-clear', ({ detail }) => {
+    const ids = new Set(detail.ids);
+    manager.transfers = manager.transfers.filter(transfer => !ids.has(transfer.id));
+  });
   controller.addEventListener('progress', ({ detail }) => {
     manager.transfers = manager.transfers.map(transfer => transfer.id === detail.id
       ? { ...transfer, bytesDone: detail.bytesDone, bytesTotal: detail.bytesTotal }

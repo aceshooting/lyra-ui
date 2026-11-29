@@ -92,14 +92,66 @@ describe('<lr-image-editor>', () => {
     expect(aspect.value).to.equal(String(4 / 3));
   });
 
+  it('applies named presets and synchronizes precise values with sliders', async () => {
+    const { el, root, setControl } = await gradientEditor();
+    el.presets = [{ name: 'Evening', adjustments: { exposure: 17, warmth: 32 } }];
+    await el.updateComplete;
+    const select = root.querySelector<HTMLSelectElement>('[name="preset"]')!;
+    const option = Array.from(select.options).find(item => item.text === 'Evening')!;
+    await setControl('preset', option.value, 'change');
+    const number = root.querySelector<HTMLInputElement>('[name="exposure-number"]')!;
+    expect(number.valueAsNumber).to.equal(17);
+    await setControl('exposure-number', '-21', 'change');
+    expect(root.querySelector<HTMLInputElement>('[name="exposure"]')!.valueAsNumber).to.equal(-21);
+    expect(select.value).to.equal('custom');
+    await setControl('exposure', '9', 'input');
+    expect(number.valueAsNumber).to.equal(9);
+  });
+
+  it('draws a covered straightened image in an external stage and restores the internal preview', async () => {
+    const { el, root, setControl } = await gradientEditor();
+    const stage = document.createElement('canvas');
+    stage.setAttribute('role', 'img');
+    stage.setAttribute('aria-label', 'Edited photo');
+    el.previewCanvas = stage;
+    await el.updateComplete;
+    expect(root.querySelectorAll('canvas').length).to.equal(0);
+    const pixels = () => [...stage.getContext('2d')!.getImageData(0, 0, 8, 6).data];
+    const before = pixels();
+    await setControl('straighten-number', '9.5', 'change');
+    const after = pixels();
+    expect(after).not.to.deep.equal(before);
+    expect(after.filter((_, i) => i % 4 === 3).every(alpha => alpha === 255)).to.equal(true);
+    const exported = await createImageBitmap(await el.exportBlob());
+    const copy = document.createElement('canvas').getContext('2d')!;
+    copy.drawImage(exported, 0, 0);
+    exported.close();
+    expect([...copy.getImageData(0, 0, 8, 6).data]).to.deep.equal(after);
+    Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Rotate')!.click();
+    await el.updateComplete;
+    await nextFrame();
+    expect([stage.width, stage.height]).to.deep.equal([6, 8]);
+    const turned = stage.getContext('2d')!.getImageData(0, 0, 6, 8).data;
+    expect(turned.filter((_, i) => i % 4 === 3).every(alpha => alpha === 255)).to.equal(true);
+    el.previewCanvas = undefined;
+    await el.updateComplete;
+    expect(root.querySelector('canvas')!.width).to.equal(6);
+  });
+
   it('moves the crop with the slider thumb under RTL', async () => {
     const { root, setControl, color } = await gradientEditor('rtl');
-    await setControl('cropScale', '50', 'input');
-    await setControl('cropY', '0', 'input');
-    await setControl('cropX', '0', 'input');
+    for (const [key, value] of [['cropScale', '100'], ['cropX', '50'], ['cropY', '50']]) {
+      expect(root.querySelector<HTMLInputElement>(`[name="${key}-number"]`)?.value).to.equal(value);
+    }
+    await setControl('cropScale-number', '50', 'change');
+    await setControl('cropY-number', '0', 'change');
+    await setControl('cropX-number', '0', 'change');
     // An RTL range puts its minimum at the inline-start (right) edge, so the crop sits at the right.
     expect(color(0, 0)).to.deep.equal([120, 0, 50, 255]);
     expect(root.querySelector<HTMLInputElement>('[name="cropX"]')!.value).to.equal('0');
+    await setControl('cropX', '100', 'input');
+    expect(root.querySelector<HTMLInputElement>('[name="cropX-number"]')!.value).to.equal('100');
+    expect(color(0, 0)).to.deep.equal([0, 0, 50, 255]);
   });
 
   it('redraws the preview once per frame for consecutive slider inputs', async () => {
@@ -129,7 +181,7 @@ describe('<lr-image-editor>', () => {
     const root = el.shadowRoot!;
     await waitUntil(() => !!root.querySelector('canvas'));
     expect(root.querySelector('canvas')!.width).to.equal(1024);
-    expect(root.querySelectorAll('input[type="range"]').length).to.equal(12);
+    expect(root.querySelectorAll('input[type="range"]').length).to.equal(13);
     expect(root.querySelector<HTMLInputElement>('[name="exposure"]')!.labels![0]!.textContent).to.contain('Light level');
     await expect(el).to.be.accessible();
     const choose = (name: string, value: string) => {

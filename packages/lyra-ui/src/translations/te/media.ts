@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'తర్వాత',
   imageEditorAspect: 'క్రాప్ ఆకార నిష్పత్తి',
   imageEditorCropScale: 'క్రాప్ పరిమాణం',
+  imageEditorStraighten: 'నిటారుగా చేసే కోణం (°)',
   imageEditorCropX: 'క్రాప్ అడ్డ స్థానం',
   imageEditorCropY: 'క్రాప్ నిలువు స్థానం',
   imageEditorFlipX: 'అడ్డంగా తిరగేయండి',

@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics, transferMetrics,
-  type LyraTransfer, type LyraTransferStatus } from './transfer-manager-metrics.js';
+  type LyraTransfer, type LyraTransferStatus, type TransferBulkAction } from './transfer-manager-metrics.js';
 
 const statuses = ['queued', 'active', 'paused', 'done', 'error', 'cancelled'] as const;
 const status = fc.constantFrom(...statuses);
@@ -125,12 +125,13 @@ describe('transfer metrics', () => {
   });
 
   it('returns exactly the eligible IDs in host order for each bulk action', () => {
-    const expected: Record<string, readonly LyraTransferStatus[]> = {
+    const expected: Record<TransferBulkAction, readonly LyraTransferStatus[]> = {
       pause: ['active', 'queued'], resume: ['paused'], cancel: ['queued', 'active', 'paused'], retry: ['error', 'cancelled'],
+      clear: ['done', 'error', 'cancelled'],
     };
     fc.assert(fc.property(fc.array(status), states => {
       const rows = states.map((state, index) => ({ ...active(0), status: state, id: String(index) }));
-      for (const action of ['pause', 'resume', 'cancel', 'retry'] as const) {
+      for (const action of ['pause', 'resume', 'cancel', 'retry', 'clear'] as const) {
         const ids = eligibleTransferIds(rows, action);
         expect(ids).to.deep.equal(rows.filter(item => expected[action]!.includes(item.status)).map(item => item.id));
         expect(Object.isFrozen(ids)).to.equal(true);

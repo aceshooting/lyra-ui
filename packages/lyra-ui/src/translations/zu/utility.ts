@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Qhubeka nakho konke',
   transferManagerCancelAll: 'Khansela konke',
   transferManagerRetryAll: 'Zama konke futhi',
+  transferManagerClearFinished: 'Susa ukudlulisa osekuphelile',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} kokungu-{total}',
   transferManagerEta: 'Isikhathi esisele: {duration}',

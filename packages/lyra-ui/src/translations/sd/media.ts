@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'پوءِ',
   imageEditorAspect: 'ڪٽائيءَ جي پاسن جو تناسب',
   imageEditorCropScale: 'ڪٽائيءَ جي ماپ',
+  imageEditorStraighten: 'سڌو ڪرڻ جو زاويہ (°)',
   imageEditorCropX: 'ڪٽائيءَ جي افقي جاءِ',
   imageEditorCropY: 'ڪٽائيءَ جي عمودي جاءِ',
   imageEditorFlipX: 'افقي طرح اٿلايو',

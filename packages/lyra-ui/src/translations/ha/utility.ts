@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Ci gaba da duka',
   transferManagerCancelAll: 'Soke duka',
   transferManagerRetryAll: 'Sake gwada duka',
+  transferManagerClearFinished: 'Cire ayyukan canja wurin fayiloli da suka ƙare',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} cikin {total}',
   transferManagerEta: 'Lokacin da ya rage: {duration}',

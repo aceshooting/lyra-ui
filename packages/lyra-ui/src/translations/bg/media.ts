@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'След',
   imageEditorAspect: 'Пропорции на изрязването',
   imageEditorCropScale: 'Размер на изрязването',
+  imageEditorStraighten: 'Ъгъл на изправяне (°)',
   imageEditorCropX: 'Хоризонтална позиция на изрязването',
   imageEditorCropY: 'Вертикална позиция на изрязването',
   imageEditorFlipX: 'Обръщане хоризонтално',

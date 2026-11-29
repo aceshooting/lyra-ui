@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'ശേഷം',
   imageEditorAspect: 'ക്രോപ്പിന്റെ വീക്ഷണാനുപാതം',
   imageEditorCropScale: 'ക്രോപ്പിന്റെ വലുപ്പം',
+  imageEditorStraighten: 'നേരെയാക്കാനുള്ള കോണം (°)',
   imageEditorCropX: 'ക്രോപ്പിന്റെ തിരശ്ചീന സ്ഥാനം',
   imageEditorCropY: 'ക്രോപ്പിന്റെ ലംബ സ്ഥാനം',
   imageEditorFlipX: 'തിരശ്ചീനമായി മറിക്കുക',

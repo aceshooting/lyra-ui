@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Pagkatapos i-edit',
   imageEditorAspect: 'Proporsiyon ng lapad at taas ng crop',
   imageEditorCropScale: 'Laki ng crop',
+  imageEditorStraighten: 'Anggulo ng pagtuwid (°)',
   imageEditorCropX: 'Pahalang na posisyon ng crop',
   imageEditorCropY: 'Patayong posisyon ng crop',
   imageEditorFlipX: 'Baligtarin nang pahalang',

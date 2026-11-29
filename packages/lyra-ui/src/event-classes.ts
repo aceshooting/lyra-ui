@@ -4901,6 +4901,17 @@ export class LyraTransferCancelEvent extends LyraEvent<LyraEventDetailOf<LyraGlo
 }
 
 /**
+ * Class of every `lr-transfer-clear` event; `event instanceof LyraTransferClearEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraTransferClearEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-transfer-clear']>> {
+  static override readonly eventName = 'lr-transfer-clear';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-transfer-clear']>, options?: LyraEventOptions) {
+    super('lr-transfer-clear', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-transfer-pause` event; `event instanceof LyraTransferPauseEvent` is true for
  * the events components dispatch and narrows `detail`.
  */

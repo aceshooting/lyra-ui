@@ -132,6 +132,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'После',
   imageEditorAspect: 'Соотношение сторон кадра',
   imageEditorCropScale: 'Размер кадра',
+  imageEditorStraighten: 'Угол выравнивания (°)',
   imageEditorCropX: 'Положение кадра по горизонтали',
   imageEditorCropY: 'Положение кадра по вертикали',
   imageEditorFlipX: 'Отразить по горизонтали',

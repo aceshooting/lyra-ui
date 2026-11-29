@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'După',
   imageEditorAspect: 'Raportul de aspect al decupajului',
   imageEditorCropScale: 'Dimensiunea decupajului',
+  imageEditorStraighten: 'Unghi de îndreptare (°)',
   imageEditorCropX: 'Poziția orizontală a decupajului',
   imageEditorCropY: 'Poziția verticală a decupajului',
   imageEditorFlipX: 'Oglindire orizontală',

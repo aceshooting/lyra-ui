@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Jälkeen',
   imageEditorAspect: 'Rajauksen kuvasuhde',
   imageEditorCropScale: 'Rajauksen koko',
+  imageEditorStraighten: 'Suoristuskulma (°)',
   imageEditorCropX: 'Rajauksen vaakasijainti',
   imageEditorCropY: 'Rajauksen pystysijainti',
   imageEditorFlipX: 'Peilaa vaakasuunnassa',

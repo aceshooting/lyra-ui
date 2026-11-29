@@ -132,6 +132,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Po',
   imageEditorAspect: 'Proporcje kadru',
   imageEditorCropScale: 'Rozmiar kadru',
+  imageEditorStraighten: 'Kąt prostowania (°)',
   imageEditorCropX: 'Położenie kadru w poziomie',
   imageEditorCropY: 'Położenie kadru w pionie',
   imageEditorFlipX: 'Odbij w poziomie',

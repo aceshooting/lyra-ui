@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Etter',
   imageEditorAspect: 'Sideforhold for utsnitt',
   imageEditorCropScale: 'Storleik på utsnitt',
+  imageEditorStraighten: 'Opprettingsvinkel (°)',
   imageEditorCropX: 'Vassrett plassering av utsnitt',
   imageEditorCropY: 'Loddrett plassering av utsnitt',
   imageEditorFlipX: 'Spegelvend vassrett',

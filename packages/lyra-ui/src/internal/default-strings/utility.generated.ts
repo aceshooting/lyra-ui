@@ -85,6 +85,7 @@ export const LYRA_DEFAULT_tourStepOf: LyraMessage = 'Step {current} of {total}';
 export const LYRA_DEFAULT_transferManagerBytes: LyraMessage = '{done} of {total}';
 export const LYRA_DEFAULT_transferManagerCancelAll: LyraMessage = 'Cancel all';
 export const LYRA_DEFAULT_transferManagerCancelled: LyraMessage = 'Cancelled';
+export const LYRA_DEFAULT_transferManagerClearFinished: LyraMessage = 'Clear finished';
 export const LYRA_DEFAULT_transferManagerCount: LyraMessage = {
     one: '{count} transfer',
     other: '{count} transfers',

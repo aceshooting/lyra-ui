@@ -136,6 +136,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'بعد',
   imageEditorAspect: 'نسبة أبعاد الاقتصاص',
   imageEditorCropScale: 'حجم الاقتصاص',
+  imageEditorStraighten: 'زاوية الاستقامة (°)',
   imageEditorCropX: 'موضع الاقتصاص الأفقي',
   imageEditorCropY: 'موضع الاقتصاص الرأسي',
   imageEditorFlipX: 'قلب أفقي',

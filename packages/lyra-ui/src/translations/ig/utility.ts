@@ -107,6 +107,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Gaa n’ihu na ha niile',
   transferManagerCancelAll: 'Kagbuo ha niile',
   transferManagerRetryAll: 'Nwaa ha niile ọzọ',
+  transferManagerClearFinished: 'Wepụ nnyefe ndị kwụsịrị',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} n’ime {total}',
   transferManagerEta: 'Oge fọdụrụ: {duration}',

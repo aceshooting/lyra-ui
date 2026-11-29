@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Hunda itti fufi',
   transferManagerCancelAll: 'Hunda haqi',
   transferManagerRetryAll: 'Hunda irra deebi’ii yaali',
+  transferManagerClearFinished: 'Dabarsa xumurame haqi',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{total} keessaa {done}',
   transferManagerEta: 'Yeroo hafe: {duration}',

@@ -132,6 +132,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Po',
   imageEditorAspect: 'Iškirptos srities kraštinių santykis',
   imageEditorCropScale: 'Iškirptos srities dydis',
+  imageEditorStraighten: 'Ištiesinimo kampas (°)',
   imageEditorCropX: 'Horizontali iškirptos srities padėtis',
   imageEditorCropY: 'Vertikali iškirptos srities padėtis',
   imageEditorFlipX: 'Apversti horizontaliai',

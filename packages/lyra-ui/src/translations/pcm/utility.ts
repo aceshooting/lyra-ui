@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Continue all of dem',
   transferManagerCancelAll: 'Cancel all of dem',
   transferManagerRetryAll: 'Try all of dem again',
+  transferManagerClearFinished: 'Comot transfers wey don end',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} out of {total}',
   transferManagerEta: 'Time wey remain: {duration}',

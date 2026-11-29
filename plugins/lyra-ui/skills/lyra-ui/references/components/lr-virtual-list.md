@@ -31,9 +31,13 @@ viewport; an ordinary browser-only mount retains the established empty-until-mea
 contract.
 
 For a thumbnail gallery, set `columns="auto"` and `min-cell-width` (`minCellWidth`, default 160 CSS pixels),
-or set a fixed count from 2 to 64. Cells fill each visual row from inline start. With the default
+or set a fixed count from 2 to 64. Set `cell-gap` (`cellGap`, default 0 CSS pixels) to leave
+space between columns and rows. Automatic columns and aspect ratios use the width available after
+gutters. The final row has no trailing gutter. An offset inside a gutter resolves to the following
+row. Cells fill each visual row from inline start. With the default
 `row-height="auto"`, gallery cells are square. Set `cell-aspect-ratio` (`cellAspectRatio`) to width divided by height,
-or use a numeric `row-height` for fixed-height cells. Each cell keeps its original item index,
+or use a numeric `row-height` for fixed-height cells. With `row-projection="light"`, the projected
+wrapper fills the gallery cell, so rendered content can use `block-size: 100%`. Each cell keeps its original item index,
 key, focus ownership and accessible list position. `indexAtOffset()` returns the first item in
 the visual row. A count passed to `offsetForIndex()` includes the final partial row. Overscan is
 measured in visual rows. Grouped lists and `item-role="row"` use the single-column layout.

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Efter',
   imageEditorAspect: 'Beskæringsformat',
   imageEditorCropScale: 'Beskæringsstørrelse',
+  imageEditorStraighten: 'Opretningsvinkel (°)',
   imageEditorCropX: 'Vandret beskæringsposition',
   imageEditorCropY: 'Lodret beskæringsposition',
   imageEditorFlipX: 'Spejlvend vandret',

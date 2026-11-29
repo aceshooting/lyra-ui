@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'ပြင်ဆင်ပြီးနောက်',
   imageEditorAspect: 'ဖြတ်တောက်မည့် အကျယ်နှင့် အမြင့်အချိုး',
   imageEditorCropScale: 'ဖြတ်တောက်မည့် အရွယ်အစား',
+  imageEditorStraighten: 'ပုံတည့်မတ်မှုထောင့် (°)',
   imageEditorCropX: 'အလျားလိုက် ဖြတ်တောက်မည့်နေရာ',
   imageEditorCropY: 'ဒေါင်လိုက် ဖြတ်တောက်မည့်နေရာ',
   imageEditorFlipX: 'ဘယ်ညာ လှန်ရန်',

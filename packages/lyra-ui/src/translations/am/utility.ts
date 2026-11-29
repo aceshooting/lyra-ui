@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'ሁሉን ቀጥል',
   transferManagerCancelAll: 'ሁሉን ሰርዝ',
   transferManagerRetryAll: 'ሁሉን እንደገና ሞክር',
+  transferManagerClearFinished: 'የተጠናቀቁ ዝውውሮችን አስወግድ',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: 'ከ{total} ውስጥ {done}',
   transferManagerEta: '{duration} ቀርቷል',

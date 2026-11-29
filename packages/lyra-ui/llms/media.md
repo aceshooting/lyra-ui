@@ -1628,6 +1628,14 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   `source: 'command'` all apply, and the zoom is clamped to the camera range. A later cluster click
   supersedes an earlier lookup still pending; a peer without the lookup, or a cluster that has
   vanished, leaves the camera alone. It is not cancelable from the click event.
+  To list the original point features in a cluster, call
+  `await map.getClusterLeaves(sourceId, clusterId, { limit, offset })` with the logical
+  `detail.sourceId` and numeric `detail.feature.properties.cluster_id` from the
+  `lr-map-click` where `detail.origin === 'cluster'`. The positive integer `limit`
+  defaults to 100 and the zero-based integer `offset` defaults to 0. Both engines return
+  detached GeoJSON features in cluster order. An out-of-range offset, invalid arguments,
+  unavailable cluster/source or stale lookup resolves to an empty array. Use a fresh hit
+  after the clustered source data changes because the engine can reuse cluster IDs.
   Cluster options are baked into the source at creation time by MapLibre and have no setter, so
   changing them (or `kind`) rebuilds that one entry's source and layers; every other update still
   reconciles in place.
@@ -1666,18 +1674,22 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   `color`, then `tone`. Stops inspect the first 64 entries, discard non-finite values and invalid
   CSS colors, sort ascending, and retain the first duplicate threshold. Fewer than two stops or
   an absent field preserves flat color when no category colors apply. Values beyond the endpoints clamp to their endpoint color.
-  CSS variables resolve on the host during reconciliation and retheming. `width` defaults to 2 CSS
-  pixels and clamps to `[0, 200]`; `opacity` defaults to 1 and clamps to `[0, 1]`. Non-finite values
-  restore those defaults, as does dropping a previously-authored option. Point colors and polygon
-  fills are unaffected; cluster and heatmap entries ignore `line`.
+  CSS variables resolve on the host during reconciliation and retheming. `width` sets a constant stroke width. Usable `widthStops` override
+  it with a linear ramp of `[zoom, width]` stops. The first 32 stops are inspected, and finite stops
+  are clamped to zooms in `[0, 24]` and widths in `[0, 200]` CSS pixels, sorted by zoom, and
+  deduplicated first-wins. Widths clamp to the endpoints of the ramp. A single usable stop
+  supplies a constant width. An unusable or unset width defaults to 2 CSS pixels. Point colors and
+  polygon fills are unaffected. Cluster and heatmap entries ignore `line`.
 
   For a string-valued field, `line.colors` pairs each category with a CSS color.
-  For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]] }`
-  draws solid green rail routes and dashed blue flights. Unmatched categories use the flat stroke
+  For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]], opacities: [['air', 0.7]], widthStops: [[9, 2], [14, 8]] }`
+  draws solid green rail routes and dashed blue flights at 70% opacity. Unmatched categories use the flat stroke
   color and a solid line. Usable categorical colors take precedence over numeric stops. A constant
   `dash: [3, 2]` applies to every line. Pattern lengths are multiples of the stroke width, with
-  1–32 finite entries between 0 and 256 and a positive total. Both categorical options inspect
-  the first 32 pairs and keep the first valid entry for each category. For an interactive
+  1–32 finite entries between 0 and 256 and a positive total. `opacity` sets the base opacity (default 1).
+  `opacities` supplies `[category, opacity]` pairs that override it for matching features.
+  Finite opacities clamp to `[0, 1]`. All categorical options inspect the first 32 pairs and keep the
+  first valid entry for each category. For an interactive
   legend, use each category as the legend row’s `value`. A hidden line category multiplies its
   configured opacity by `--lr-map-hidden-category-opacity`.
 
@@ -2521,6 +2533,7 @@ geometry and foreground overrides remain available through the existing public p
 - `--lr-map-hidden-category-opacity` (default `0.15`) — opacity a category listed in
   `hiddenCategories` is muted to in the rendered MapLibre paint: `circle-opacity` and
   `circle-stroke-opacity` on the points layer and `icon-opacity` on the point-icon symbol layer.
+  On categorized lines and polygon outlines, the token multiplies the configured `line-opacity`.
   Like the fill-opacity token it is read from the resolved cascade on every paint, because MapLibre
   draws to a WebGL canvas the CSS cascade never reaches, and it inherits from an ancestor. A
   `kind: 'heatmap'` entry is out of scope: a density surface has no per-category field to mute.
@@ -4123,6 +4136,11 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
   when an image loads after the frame first renders.
+- `withoutControls: boolean = false` (reflected as `without-controls`) — omits the built-in zoom
+  controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
+  methods remain available. If a control was focused when removed, focus returns to the viewport.
+- `frame: LyraFrame = 'card'` (reflected) — `frame="plain"` removes the viewport background,
+  border, and rounding. The keyboard focus outline is drawn inside the viewport.
 - `accessibleLabel: string | null` (attribute `aria-label`) — names the focusable viewport; a host
   `aria-label` attribute does the same; an empty or blank value is ignored. Without either (or with
   an empty property) the viewport gets the localized inspection-surface name.
@@ -5275,11 +5293,16 @@ zoom }`) is not emitted by the lightbox itself — it bubbles up composed from t
 
 **Slots:** `actions` — extra toolbar buttons (download/share/delete), rendered in `[part="toolbar"]`
 between the counter and the close button. `details` — one reusable panel of rich content for the
-current image in `images` or `imageSource` mode. Update the panel on `lr-index-change` and initialize
+current image, video or custom slide in an item, array or source gallery. Update the panel on `lr-index-change` and initialize
 it for the starting index. If you write `index` directly, update the panel in the same operation.
-The panel stays hidden for empty galleries, slotted-item galleries, and while a source image is
+The panel stays hidden for empty galleries and while a source image is
 loading or has failed. It scrolls when its content exceeds the available space and uses the
 localized `details` label when it becomes a keyboard-scrollable region.
+
+Place a badge or editing canvas in `slot="stage-overlay"` directly on the lightbox to layer it
+over the active slide. The overlay stays fixed to the stage as the image pans or zooms.
+Pointer input passes through by default. Set `pointer-events: auto` on an interactive overlay
+element to receive drawing gestures or clicks. The gallery navigation buttons remain above it.
 
 ```html
 <lr-lightbox id="gallery" fit="contain">
@@ -6075,7 +6098,8 @@ control-bar play toggle is hidden until the poster is dismissed.
 when metadata arrives and updates on native video resize. It uses the CSS ratio while those
 dimensions are unavailable. `fit: 'default' | 'contain' = 'default'` (reflected) controls how the
 player fills its allocation. `contain` centers the player within the available width and height
-while preserving its ratio. Give the stage a definite block size to bound the height.
+while preserving its ratio. Give the stage a definite block size to bound the height. For an
+absolutely positioned player, set both block insets to reserve space above and below the video.
 
 ```html
 <script type="module">
@@ -6602,6 +6626,7 @@ These named interfaces and helper signatures are available to typed integrations
     setData(data: unknown): void;
     updateData?(diff: MapLibreSourceDataDiff): void;
     getClusterExpansionZoom?(clusterId: number, callback?: (error: unknown, zoom?: number) => void): Promise<number> | void;
+    getClusterLeaves?(clusterId: number, limit: number, offset: number, callback?: (error: unknown, leaves?: Feature[]) => void): Promise<Feature[]> | void;
   }`
   Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
   `MapLibreMapCapability {
@@ -6786,7 +6811,9 @@ These named interfaces and helper signatures are available to typed integrations
     readonly colors?: readonly (readonly [string, string])[];
     readonly dash?: readonly number[] | readonly (readonly [string, readonly number[]])[];
     readonly width?: number;
+    readonly widthStops?: readonly (readonly [zoom: number, width: number])[];
     readonly opacity?: number;
+    readonly opacities?: readonly (readonly [category: string, opacity: number])[];
   }`
   Import: `@aceshooting/lyra-ui/components/media/map/map.class.js`.
   `LyraMapPointIcon {
@@ -7584,7 +7611,13 @@ map.dataLayers = [roads];
 
 Use `src` for the photo and `alt` for its accessible description. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
 
-The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. Before shows the source image. After shows the edited result.
+The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
+
+Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation.
+
+- `LyraImageEditorPreset { name: string; adjustments: Partial<Record<'exposure' | 'contrast' | 'highlights' | 'shadows' | 'saturation' | 'vibrance' | 'warmth' | 'tint' | 'vignette', number>> }`
+
+For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give that canvas `role="img"` and a localized `aria-label`, and size it responsively with CSS. The editor sets the canvas bitmap dimensions and draws there whenever the preview changes. Loading or clearing a source clears the active external canvas. Assign `undefined` to resume the built-in preview. The application owns placement, labeling, and disposal of its canvas.
 
 The preview samples the image to at most 1024 pixels on its longest edge before applying adjustments. Fine textures can look different in the preview because the export applies those adjustments to the full-resolution pixels. `exportBlob(type?, quality?)` encodes the edited crop at full resolution even while Before is selected. The default format is PNG. The method rejects if the source is unavailable or the browser cannot encode the canvas.
 

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Baada',
   imageEditorAspect: 'Uwiano wa upana na urefu wa sehemu ya kukata',
   imageEditorCropScale: 'Ukubwa wa sehemu ya kukata',
+  imageEditorStraighten: 'Pembe ya kunyoosha picha (°)',
   imageEditorCropX: 'Nafasi ya kukata kwa mlalo',
   imageEditorCropY: 'Nafasi ya kukata kwa wima',
   imageEditorFlipX: 'Geuza kwa mlalo',

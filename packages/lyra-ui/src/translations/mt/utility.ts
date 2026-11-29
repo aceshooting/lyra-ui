@@ -127,6 +127,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Kompli kollox',
   transferManagerCancelAll: 'Ikkanċella kollox',
   transferManagerRetryAll: 'Erġa’ pprova kollox',
+  transferManagerClearFinished: 'Neħħi t-trasferimenti li ntemmu',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} minn {total}',
   transferManagerEta: 'Ħin li fadal: {duration}',

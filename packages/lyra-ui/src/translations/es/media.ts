@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Después',
   imageEditorAspect: 'Relación de aspecto del recorte',
   imageEditorCropScale: 'Tamaño del recorte',
+  imageEditorStraighten: 'Ángulo de enderezado (°)',
   imageEditorCropX: 'Posición horizontal del recorte',
   imageEditorCropY: 'Posición vertical del recorte',
   imageEditorFlipX: 'Voltear horizontalmente',

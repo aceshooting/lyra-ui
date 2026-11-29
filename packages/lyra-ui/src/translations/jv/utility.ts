@@ -103,6 +103,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Terusake kabeh',
   transferManagerCancelAll: 'Batalake kabeh',
   transferManagerRetryAll: 'Coba maneh kabeh',
+  transferManagerClearFinished: 'Busak transfer sing wis rampung',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} saka {total}',
   transferManagerEta: 'Wektu sing isih ana: {duration}',

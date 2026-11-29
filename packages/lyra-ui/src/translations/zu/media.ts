@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Ngemva',
   imageEditorAspect: 'Isilinganiso sobubanzi nobude bokusika',
   imageEditorCropScale: 'Usayizi wokusika',
+  imageEditorStraighten: 'I-engeli yokuqondisa (°)',
   imageEditorCropX: 'Indawo yokusika evundlile',
   imageEditorCropY: 'Indawo yokusika eqondile',
   imageEditorFlipX: 'Phendula ngokuvundlile',

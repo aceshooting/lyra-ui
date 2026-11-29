@@ -242,6 +242,13 @@ export const styles = css`
     min-inline-size: 0;
     min-block-size: 0;
   }
+  slot[name="stage-overlay"]:not([hidden]) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    pointer-events: none;
+  }
   [part="slide"] {
     display: block;
     inline-size: 100%;

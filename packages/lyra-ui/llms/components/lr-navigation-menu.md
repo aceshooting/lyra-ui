@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Documented with** `lr-navigation-menu-item` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -73,6 +73,13 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   as the row overflows but expands only once the available size reaches the natural size plus
   `--lr-navigation-menu-auto-collapse-margin`, so a width at the threshold never flaps; while a
   collapsed panel is open the last measured size is kept.
+- `autoCompact?: LyraNavigationMenuAutoCompact` (attribute `auto-compact`) adds a compact row
+  under `mobile-breakpoint="auto"`. Use `icons` to show start/end adornments and keep each
+  label as the control’s accessible name and native tooltip. Items without adornments keep their
+  labels. Use `labels` to hide adornments when a label is available. The menu measures the
+  full and compact rows at their natural widths. Each stage yields when it overflows and returns
+  when its width plus the expansion margin fits. Omission preserves the direct transition from
+  the full row to the toggle.
 - `expanded: boolean = false` (reflected) — whether the list shows in the collapsed layout. Kept
   while the bar layout is active and applied at the next collapse; reset to `false` (with
   `lr-toggle`, source `programmatic`) when the menu leaves the collapsed layout.
@@ -119,10 +126,11 @@ glyph (inert, `aria-hidden`). Every default-slot child renders inside the `role=
 non-item child fails axe and draws a one-time development warning: keep header chrome such as a
 logo, search or actions *outside* the menu.
 
-**CSS parts:** `base` (the `nav`), `list`, `toggle` (collapsed layout only), `toggle-icon`,
-`toggle-label`, `indicator` (with `indicator`, bar layout only) and `indicator-arrow`.
+**CSS parts:** `base` (the `nav`), `list`, `list-compact` (compact row only), `toggle`
+(collapsed layout only), `toggle-icon`, `toggle-label`, `indicator` (with `indicator`, bar
+layout only) and `indicator-arrow`.
 
-**Custom state:** `collapsed`.
+**Custom states:** `collapsed` and `compact`.
 
 **Custom properties:** `--lr-navigation-menu-gap` (default `var(--lr-space-xs)`, both layouts),
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),

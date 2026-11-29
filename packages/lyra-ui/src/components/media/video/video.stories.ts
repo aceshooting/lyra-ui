@@ -44,14 +44,15 @@ export const BoundedPlayer: Story = {
     docs: {
       description: {
         story:
-          'The player stays centered in a stage with a fixed height and takes its ratio from the clip. The button assigns the source and calls play() in the same task.',
+          'The player fits between the stage insets and takes its ratio from the clip. The button assigns the source and calls play() in the same task.',
       },
     },
   },
   render: () => html`
     <div>
-      <div style="block-size: var(--lr-size-12rem);">
-        <lr-video aspect-ratio="auto" fit="contain" controls="full" title="Lyra video demo"></lr-video>
+      <div style="position: relative; block-size: var(--lr-size-12rem);">
+        <lr-video style="position: absolute; inset: var(--lr-space-s) 0 var(--lr-space-l);"
+          aspect-ratio="auto" fit="contain" controls="full" title="Lyra video demo"></lr-video>
       </div>
       <button type="button" @click=${(event: Event) => {
         const button = event.currentTarget as HTMLButtonElement;

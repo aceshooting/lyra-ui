@@ -10,6 +10,8 @@ description: >
 
 # lyra-ui
 
+**Lit, Vite Plus (Vite+), and TypeScript are the recommended stack for new Lyra UI applications.**
+
 `@aceshooting/lyra-ui` is a free, MIT-licensed, framework-agnostic Lit 3 web-component library, an
 independent alternative to Shoelace and Web Awesome with no runtime dependency on either. Elements
 use the `lr-` prefix and ship design tokens, localization, RTL support and native form association.

@@ -3826,6 +3826,12 @@ export type LyraTourTargetMissingEvent = LyraTourEventMap['lr-tour-target-missin
 export type LyraTransferCancelEvent = LyraTransferManagerEventMap['lr-transfer-cancel'];
 
 /**
+ * `lr-transfer-clear` — dispatched by `<lr-transfer-manager>`; detail
+ * `LyraTransferManagerEventMap['lr-transfer-clear']`.
+ */
+export type LyraTransferClearEvent = LyraTransferManagerEventMap['lr-transfer-clear'];
+
+/**
  * `lr-transfer-pause` — dispatched by `<lr-transfer-manager>`; detail
  * `LyraTransferManagerEventMap['lr-transfer-pause']`.
  */
@@ -4461,6 +4467,7 @@ export interface LyraGlobalEventMap {
   'lr-tour-step-change-request': LyraTourStepChangeRequestEvent;
   'lr-tour-target-missing': LyraTourTargetMissingEvent;
   'lr-transfer-cancel': LyraTransferCancelEvent;
+  'lr-transfer-clear': LyraTransferClearEvent;
   'lr-transfer-pause': LyraTransferPauseEvent;
   'lr-transfer-resume': LyraTransferResumeEvent;
   'lr-transfer-retry': LyraTransferRetryEvent;

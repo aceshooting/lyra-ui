@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Posle',
   imageEditorAspect: 'Odnos stranica isečka',
   imageEditorCropScale: 'Veličina isečka',
+  imageEditorStraighten: 'Ugao ispravljanja (°)',
   imageEditorCropX: 'Vodoravni položaj isečka',
   imageEditorCropY: 'Uspravni položaj isečka',
   imageEditorFlipX: 'Preslikaj vodoravno',

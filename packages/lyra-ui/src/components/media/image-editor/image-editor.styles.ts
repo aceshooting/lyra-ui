@@ -30,6 +30,12 @@ export const styles = css`
     background: var(--lr-color-surface-raised);
   }
   label { gap: var(--lr-space-2xs); }
+  .adjustment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(var(--lr-icon-button-size), var(--lr-size-4rem));
+    align-items: end;
+    gap: var(--lr-space-xs);
+  }
   .actions { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); }
   input, select, button {
     box-sizing: border-box;

@@ -155,6 +155,57 @@ it('uses group semantics for independently tabbable zoom controls', async () => 
   expect(el.zoom).to.equal(1);
 });
 
+it('lets a control-free viewport fill its allocation while keeping keyboard zoom and scrolling', async () => {
+  const el = await fixture<LyraPanZoom>(html`
+    <lr-pan-zoom without-controls frame="plain" style="inline-size: 320px; block-size: 200px; overflow: hidden">
+      <div style="block-size: 400px">Diagram</div>
+    </lr-pan-zoom>
+  `);
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+
+  expect(el.shadowRoot!.querySelectorAll('[part="controls"]').length).to.equal(0);
+  expect(viewport.getBoundingClientRect().height).to.equal(el.getBoundingClientRect().height);
+  expect(getComputedStyle(viewport).borderTopWidth).to.equal('0px');
+  expect(getComputedStyle(viewport).borderTopLeftRadius).to.equal('0px');
+  expect(getComputedStyle(viewport).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  await expect(el).to.be.accessible();
+
+  await focusByKeyboard(viewport);
+  expect(viewport.matches(':focus-visible')).to.equal(true);
+  const focusStyle = getComputedStyle(viewport);
+  expect(focusStyle.outlineStyle).to.equal('solid');
+  expect(parseFloat(focusStyle.outlineWidth)).to.be.greaterThan(0);
+  expect(parseFloat(focusStyle.outlineOffset)).to.be.at.most(-parseFloat(focusStyle.outlineWidth));
+
+  await sendKeys({ press: '=' });
+  await el.updateComplete;
+  expect(el.zoom).to.equal(1.25);
+  await sendKeys({ press: 'End' });
+  await waitUntil(() => viewport.scrollTop > 0);
+
+  el.removeAttribute('without-controls');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="controls"] button').length).to.equal(3);
+  expect(getComputedStyle(viewport).borderTopWidth).to.equal('0px');
+
+  el.removeAttribute('frame');
+  await el.updateComplete;
+  expect(el.frame).to.equal('card');
+  expect(parseFloat(getComputedStyle(viewport).borderTopWidth)).to.be.greaterThan(0);
+});
+
+it('returns focus to the viewport when a focused zoom control is removed', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+  const reset = el.shadowRoot!.querySelector<HTMLElement>('[part="reset"]')!;
+  await focusByKeyboard(reset);
+
+  el.withoutControls = true;
+  await el.updateComplete;
+
+  expect(el.hasAttribute('without-controls')).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('viewport');
+});
+
 it('keeps keyboard zoom while leaving slotted editors alone', async () => {
   const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom><input value="10" /></lr-pan-zoom>`);
   const viewport = el.shadowRoot!.querySelector('[part="viewport"]') as HTMLElement;

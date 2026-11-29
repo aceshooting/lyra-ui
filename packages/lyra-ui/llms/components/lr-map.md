@@ -1204,6 +1204,14 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   `source: 'command'` all apply, and the zoom is clamped to the camera range. A later cluster click
   supersedes an earlier lookup still pending; a peer without the lookup, or a cluster that has
   vanished, leaves the camera alone. It is not cancelable from the click event.
+  To list the original point features in a cluster, call
+  `await map.getClusterLeaves(sourceId, clusterId, { limit, offset })` with the logical
+  `detail.sourceId` and numeric `detail.feature.properties.cluster_id` from the
+  `lr-map-click` where `detail.origin === 'cluster'`. The positive integer `limit`
+  defaults to 100 and the zero-based integer `offset` defaults to 0. Both engines return
+  detached GeoJSON features in cluster order. An out-of-range offset, invalid arguments,
+  unavailable cluster/source or stale lookup resolves to an empty array. Use a fresh hit
+  after the clustered source data changes because the engine can reuse cluster IDs.
   Cluster options are baked into the source at creation time by MapLibre and have no setter, so
   changing them (or `kind`) rebuilds that one entry's source and layers; every other update still
   reconciles in place.
@@ -1242,18 +1250,22 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   `color`, then `tone`. Stops inspect the first 64 entries, discard non-finite values and invalid
   CSS colors, sort ascending, and retain the first duplicate threshold. Fewer than two stops or
   an absent field preserves flat color when no category colors apply. Values beyond the endpoints clamp to their endpoint color.
-  CSS variables resolve on the host during reconciliation and retheming. `width` defaults to 2 CSS
-  pixels and clamps to `[0, 200]`; `opacity` defaults to 1 and clamps to `[0, 1]`. Non-finite values
-  restore those defaults, as does dropping a previously-authored option. Point colors and polygon
-  fills are unaffected; cluster and heatmap entries ignore `line`.
+  CSS variables resolve on the host during reconciliation and retheming. `width` sets a constant stroke width. Usable `widthStops` override
+  it with a linear ramp of `[zoom, width]` stops. The first 32 stops are inspected, and finite stops
+  are clamped to zooms in `[0, 24]` and widths in `[0, 200]` CSS pixels, sorted by zoom, and
+  deduplicated first-wins. Widths clamp to the endpoints of the ramp. A single usable stop
+  supplies a constant width. An unusable or unset width defaults to 2 CSS pixels. Point colors and
+  polygon fills are unaffected. Cluster and heatmap entries ignore `line`.
 
   For a string-valued field, `line.colors` pairs each category with a CSS color.
-  For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]] }`
-  draws solid green rail routes and dashed blue flights. Unmatched categories use the flat stroke
+  For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]], opacities: [['air', 0.7]], widthStops: [[9, 2], [14, 8]] }`
+  draws solid green rail routes and dashed blue flights at 70% opacity. Unmatched categories use the flat stroke
   color and a solid line. Usable categorical colors take precedence over numeric stops. A constant
   `dash: [3, 2]` applies to every line. Pattern lengths are multiples of the stroke width, with
-  1–32 finite entries between 0 and 256 and a positive total. Both categorical options inspect
-  the first 32 pairs and keep the first valid entry for each category. For an interactive
+  1–32 finite entries between 0 and 256 and a positive total. `opacity` sets the base opacity (default 1).
+  `opacities` supplies `[category, opacity]` pairs that override it for matching features.
+  Finite opacities clamp to `[0, 1]`. All categorical options inspect the first 32 pairs and keep the
+  first valid entry for each category. For an interactive
   legend, use each category as the legend row’s `value`. A hidden line category multiplies its
   configured opacity by `--lr-map-hidden-category-opacity`.
 
@@ -2097,6 +2109,7 @@ geometry and foreground overrides remain available through the existing public p
 - `--lr-map-hidden-category-opacity` (default `0.15`) — opacity a category listed in
   `hiddenCategories` is muted to in the rendered MapLibre paint: `circle-opacity` and
   `circle-stroke-opacity` on the points layer and `icon-opacity` on the point-icon symbol layer.
+  On categorized lines and polygon outlines, the token multiplies the configured `line-opacity`.
   Like the fill-opacity token it is read from the resolved cascade on every paint, because MapLibre
   draws to a WebGL canvas the CSS cascade never reaches, and it inherits from an ancestor. A
   `kind: 'heatmap'` entry is out of scope: a density surface has no per-category field to mute.

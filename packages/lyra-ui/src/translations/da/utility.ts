@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Fortsæt alle',
   transferManagerCancelAll: 'Annuller alle',
   transferManagerRetryAll: 'Prøv alle igen',
+  transferManagerClearFinished: 'Fjern afsluttede overførsler',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} af {total}',
   transferManagerEta: '{duration} tilbage',

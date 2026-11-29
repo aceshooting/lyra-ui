@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Sonra',
   imageEditorAspect: 'Kırpma en boy oranı',
   imageEditorCropScale: 'Kırpma boyutu',
+  imageEditorStraighten: 'Düzeltme açısı (°)',
   imageEditorCropX: 'Yatay kırpma konumu',
   imageEditorCropY: 'Dikey kırpma konumu',
   imageEditorFlipX: 'Yatay çevir',

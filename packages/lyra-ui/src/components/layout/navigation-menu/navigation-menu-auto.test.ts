@@ -34,7 +34,7 @@ async function settle(): Promise<void> {
 /** The one-row natural inline size, read while the bar layout is showing. */
 function naturalRow(menu: LyraNavigationMenu): number {
   const items = [...menu.querySelectorAll('lr-navigation-menu-item')];
-  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part~="list"]')!;
   const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
   return items.reduce((sum, item) => sum + item.getBoundingClientRect().width, 0) + gap * (items.length - 1);
 }
@@ -149,7 +149,7 @@ async function headerFixture(width: number, zoom = 1, padding?: string): Promise
 /** The expanded row's real inline size in layout px (item boxes plus gaps), immune to CSS zoom. */
 function layoutRow(menu: LyraNavigationMenu): number {
   const items = [...menu.querySelectorAll('lr-navigation-menu-item')];
-  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part~="list"]')!;
   const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
   return items.reduce((sum, item) => sum + Number.parseFloat(getComputedStyle(item).inlineSize), 0) + gap * (items.length - 1);
 }
@@ -202,7 +202,7 @@ for (const zoom of [1, 1.25, 0.8]) {
 it('mobile-breakpoint="auto" re-measures a collapsed menu whose items shrink without a resize', async () => {
   const { header, menu } = await headerFixture(CHROME + 700, 1, '80px');
   await waitUntil(() => menu.collapsed, 'wide item padding overflows the row');
-  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part~="list"]')!;
   expect(list.hidden).to.equal(true);
   const listStyle = getComputedStyle(list);
   expect(listStyle.display === 'none' || listStyle.visibility === 'hidden', 'the collapsed list stays invisible').to.equal(true);
@@ -270,4 +270,72 @@ describe('lr-navigation-menu mobile-breakpoint="auto" with collapsed-only item s
     header.style.inlineSize = `${Math.floor(needed) - 1 + CHROME}px`;
     await waitUntil(() => menu.collapsed, 'a row 1px too wide still collapses');
   });
+});
+
+for (const mode of ['icons', 'labels'] as const) {
+  it(`measures the ${mode} compact row before collapsing and restores it with hysteresis`, async () => {
+    const { header, menu } = await headerFixture(1800);
+    menu.setAttribute('auto-compact', mode);
+    menu.style.setProperty('--lr-navigation-menu-auto-collapse-margin', '12px');
+    const item = menu.querySelector('lr-navigation-menu-item')!;
+    const root = item.shadowRoot!;
+    const label = root.querySelector<HTMLElement>('[part="label"]')!;
+    const icon = root.querySelector<HTMLElement>('[part="start"]')!;
+    await settle();
+    const full = layoutRow(menu);
+    header.style.inlineSize = `${CHROME + full - 4}px`;
+    await waitUntil(() => menu.matches(':state(compact)'), 'compact row should fit');
+    expect(menu.collapsed).to.equal(false);
+    expect(menu.shadowRoot!.querySelectorAll('[part~="list-compact"]').length).to.equal(1);
+    if (mode === 'icons') {
+      expect(label.offsetWidth).to.be.at.most(1);
+      const base = root.querySelector<HTMLElement>('[part~="base"]')!;
+      expect(base.title).to.equal('Home');
+      expect(base.getAttribute('aria-label')).to.equal('Home');
+      await expect(menu).to.be.accessible();
+      item.lastChild!.textContent = 'Welcome home';
+      await waitUntil(() => root.querySelector<HTMLElement>('[part~="base"]')!.title === 'Welcome home');
+      item.lastChild!.textContent = 'Home';
+      const decorative = document.createElement('span');
+      decorative.setAttribute('aria-hidden', 'true');
+      decorative.textContent = '★';
+      item.append(decorative);
+      await waitUntil(() => base.title !== 'Welcome home');
+      expect(base.title).to.equal('Home');
+      expect(base.getAttribute('aria-label')).to.equal('Home');
+      decorative.remove();
+    } else {
+      expect(getComputedStyle(icon).display).to.equal('none');
+      expect(label.offsetWidth).to.be.greaterThan(1);
+    }
+    const compact = layoutRow(menu);
+    header.style.inlineSize = `${CHROME + compact - 3}px`;
+    await waitUntil(() => menu.collapsed);
+    expect(menu.matches(':state(compact)')).to.equal(false);
+    header.style.inlineSize = `${CHROME + compact + 4}px`;
+    await settle();
+    expect(menu.collapsed).to.equal(true);
+    header.style.inlineSize = `${CHROME + compact + 16}px`;
+    await waitUntil(() => menu.matches(':state(compact)'));
+    header.style.inlineSize = `${CHROME + full + 4}px`;
+    await settle();
+    expect(menu.matches(':state(compact)')).to.equal(true);
+    header.style.inlineSize = `${CHROME + full + 16}px`;
+    await waitUntil(() => !menu.matches(':state(compact)') && !menu.collapsed);
+    expect(root.querySelector<HTMLElement>('[part~="base"]')!.title).to.equal('');
+  });
+}
+
+it('retains the label for an item without an icon and ignores compact mode outside auto', async () => {
+  const { header, menu } = await headerFixture(1800);
+  const item = menu.querySelector('lr-navigation-menu-item')!;
+  item.querySelector('[slot="start"]')!.remove();
+  menu.autoCompact = 'icons';
+  await settle();
+  header.style.inlineSize = `${CHROME + layoutRow(menu) - 5}px`;
+  await waitUntil(() => menu.matches(':state(compact)'));
+  expect(item.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!.offsetWidth).to.be.greaterThan(1);
+  menu.mobileBreakpoint = '100';
+  await waitUntil(() => !menu.matches(':state(compact)'));
+  expect(menu.collapsed).to.equal(false);
 });

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Bayan',
   imageEditorAspect: 'Rabon faɗi da tsayin yankewa',
   imageEditorCropScale: 'Girman yankewa',
+  imageEditorStraighten: 'Kusurwar daidaita hoto (°)',
   imageEditorCropX: 'Matsayin yankewa a kwance',
   imageEditorCropY: 'Matsayin yankewa a tsaye',
   imageEditorFlipX: 'Juya a kwance',

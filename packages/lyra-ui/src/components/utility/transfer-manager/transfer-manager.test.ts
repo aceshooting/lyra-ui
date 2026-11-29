@@ -138,6 +138,56 @@ describe('lr-transfer-manager', () => {
     expect(row(el, 'second').querySelectorAll('[data-action="pause"]').length).to.equal(0);
   });
 
+  it('requests clearing terminal transfers in input order and waits for a new snapshot', async () => {
+    const el = await mount();
+    const root = el.shadowRoot!;
+    const snapshot = el.transfers;
+    const clear = root.querySelector<HTMLButtonElement>('[data-action="clear"]');
+    expect(clear?.textContent).to.equal('Clear finished');
+    const received = oneEvent(el.parentElement!, 'lr-transfer-clear');
+    await focusByKeyboard(clear!);
+    await sendKeys({ press: 'Enter' });
+    const event = await received;
+    expect(event.detail.ids).to.deep.equal(['bad', 'stop', 'ok']);
+    expect(event.composed && event.bubbles).to.equal(true);
+    expect(Object.isFrozen(event.detail.ids)).to.equal(true);
+    expect(el.transfers === snapshot).to.equal(true);
+
+    el.locale = 'fr';
+    await el.updateComplete;
+    expect(clear!.textContent).to.equal('Retirer les transferts terminés');
+
+    el.strings = { transferManagerClearFinished: 'Remove finished transfers' };
+    await el.updateComplete;
+    expect(clear!.textContent).to.equal('Remove finished transfers');
+
+    let requests = 0;
+    el.addEventListener('lr-transfer-clear', () => { requests += 1; });
+    const cleared = new Set(event.detail.ids);
+    el.transfers = el.transfers.filter(transfer => !cleared.has(transfer.id));
+    clear!.click();
+    expect(requests).to.equal(0);
+    await el.updateComplete;
+    expect(root.querySelector('[data-action="clear"]') === null).to.equal(true);
+    expect(root.activeElement?.getAttribute('data-action')).to.equal('pause');
+  });
+
+  it('renders an optional row detail as caller-owned text and removes it with the next snapshot', async () => {
+    const el = await mount();
+    const detail = '<strong>Waiting for an available connection</strong>';
+    el.transfers = [{ ...queue[0], detail }, queue[1]];
+    await el.updateComplete;
+    const rendered = byPart(row(el, 'second'), 'detail');
+    expect(el.transfers[0]?.detail).to.equal(detail);
+    expect(rendered.textContent).to.equal(detail);
+    expect(rendered.querySelector('strong') === null).to.equal(true);
+    expect(row(el, 'first').querySelector('[part="detail"]') === null).to.equal(true);
+
+    el.transfers = queue;
+    await el.updateComplete;
+    expect(row(el, 'second').querySelector('[part="detail"]') === null).to.equal(true);
+  });
+
   it('bounds the expanded window while summary and bulk actions include the entire queue', async () => {
     const transfers = Array.from({ length: 101 }, (_, i) => ({
       ...queue[0], id: String(i), bytesDone: i === 100 ? 100 : 0,

@@ -1,6 +1,6 @@
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -17,7 +17,8 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './pan-zoom.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import type { LyraFrame } from '../../../internal/variants.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -26,6 +27,8 @@ import { LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-fit.js';
+
+const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 
 export interface LyraPanZoomEventMap {
   'lr-zoom-change': CustomEvent<{ zoom: number }>;
@@ -196,6 +199,10 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   @property({ converter: blankNumberConverter(4), attribute: 'max-zoom' }) maxZoom = 4;
   /** Zoom change applied by each zoom-in or zoom-out action (default 0.25). */
   @property({ converter: blankNumberConverter(0.25), attribute: 'zoom-step' }) zoomStep = 0.25;
+  /** Omits the built-in zoom controls while preserving viewport keyboard zoom and scrolling. */
+  @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
+  /** Viewport treatment. Plain removes the background, border, and rounding. */
+  @property({ converter: frameConverter, reflect: true }) frame: LyraFrame = 'card';
   private _fit: LyraImageFit = 'actual';
   /** Base image sizing policy. The default preserves the natural-size behavior of this frame. */
   @property({ reflect: true })
@@ -311,14 +318,12 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
 
   constructor() {
     super();
-    // A zoom button disables itself at its limit; focus moves to the remaining controls.
-    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part="viewport"]')]);
+    // Focus moves to the remaining buttons at a zoom limit, or to the viewport when they are removed.
+    repairControlFocusOnUpdate(this, () => [this.viewportEl]);
   }
 
   override render(): TemplateResult {
     const zoom = this.safeZoom;
-    const min = this.safeMinZoom;
-    const max = this.safeMaxZoom;
     const viewportLabel = resolveAccessibleName(this, this.localize('zoomableFrameLabel'))!;
     const safeSrc = safeMediaSrc(this.src);
     return html`<div part="base">
@@ -354,15 +359,15 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
             : html`<slot></slot>`}
         </div>
       </div>
-      <div part="controls" role="group" aria-label=${this.localize('zoomControls')}>
-        <button part="zoom-out" type="button" aria-label=${this.localize('zoomOut')} ?disabled=${zoom <= min} @click=${() => this.zoomOut()}>−</button>
+      ${this.withoutControls ? nothing : html`<div part="controls" role="group" aria-label=${this.localize('zoomControls')}>
+        <button part="zoom-out" type="button" aria-label=${this.localize('zoomOut')} ?disabled=${zoom <= this.safeMinZoom} @click=${() => this.zoomOut()}>−</button>
         <button part="reset" type="button" @click=${() => this.resetZoom()}>
           <span class="sr-only">${this.localize('resetZoom')} </span><span>${this.localize('pdfViewerCurrentZoom', undefined, {
             percent: getNumberFormat(this.effectiveLocale).format(Math.round(zoom * 100)),
           })}</span>
         </button>
-        <button part="zoom-in" type="button" aria-label=${this.localize('zoomIn')} ?disabled=${zoom >= max} @click=${() => this.zoomIn()}>+</button>
-      </div>
+        <button part="zoom-in" type="button" aria-label=${this.localize('zoomIn')} ?disabled=${zoom >= this.safeMaxZoom} @click=${() => this.zoomIn()}>+</button>
+      </div>`}
     </div>`;
   }
 }

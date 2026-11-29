@@ -128,7 +128,7 @@ function projectMapDataLayer(value: unknown, kindDescriptor: OwnDataDescriptorRe
   }
 }
 
-/** Bound on cluster/heatmap step stops, matching `MAX_MAP_LEGEND_GRADIENT_STOPS`'s rationale. */
+/** Limits the number of stops and category pairs inspected for data layer paint. */
 const MAX_MAP_STEP_STOPS = 32;
 
 /**
@@ -299,8 +299,9 @@ export interface CanonicalLineOptions {
   readonly dash: readonly unknown[] | undefined;
   readonly field: string | undefined;
   readonly stops: readonly (readonly [number, string])[];
-  readonly width: number;
+  readonly width: number | readonly (readonly [number, number])[] | undefined;
   readonly opacity: number;
+  readonly categoryOpacities: readonly (readonly [string, number])[];
 }
 
 export { MapPointImages } from './map-point-images.js';
@@ -424,6 +425,8 @@ function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
     const rawField = optionalDescriptorValue(getOwnDataDescriptor(value, 'field'));
     const field = typeof rawField === 'string' && rawField.trim() ? rawField.trim() : undefined;
     const width = optionalDescriptorValue(getOwnDataDescriptor(value, 'width'));
+    const widthStops = normalizedSteps(optionalDescriptorValue(getOwnDataDescriptor(value, 'widthStops')),
+      isFiniteOutput, zoom => finiteRange(zoom, 0, 0, 24));
     const opacity = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacity'));
     return Object.freeze({
       field,
@@ -433,8 +436,10 @@ function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
         optionalDescriptorValue(getOwnDataDescriptor(value, 'stops')),
       ).filter((stop, index, stops) => index === 0 || stop[0] > stops[index - 1]![0])
         .map((stop) => Object.freeze(stop))),
-      width: typeof width === 'number' ? finiteRange(width, 2, 0, 200) : 2,
+      width: widthStops.length ? widthStops : isFiniteOutput(width) ? width : undefined,
       opacity: typeof opacity === 'number' ? finiteRange(opacity, 1, 0, 1) : 1,
+      categoryOpacities: projectCategoryEntries(field ? optionalDescriptorValue(getOwnDataDescriptor(value, 'opacities')) : undefined,
+        raw => isFiniteOutput(raw) ? finiteRange(raw, 1, 0, 1) : undefined),
     });
   } catch {
     return undefined;
@@ -474,7 +479,7 @@ function projectedHeatmapRange(value: unknown): readonly [number, number] | unde
   }
 }
 
-function projectedHeatmapZoomValue(
+function projectZoomPaintValue(
   value: unknown,
 ): number | readonly (readonly [number, number])[] | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -508,8 +513,8 @@ function projectHeatmapOptions(value: unknown): CanonicalHeatmapOptions | undefi
         isColorOutput,
         (density) => finiteRange(density, 0, 0, 1),
       ),
-      radius: projectedHeatmapZoomValue(optionalDescriptorValue(radiusDescriptor)),
-      intensity: projectedHeatmapZoomValue(optionalDescriptorValue(intensityDescriptor)),
+      radius: projectZoomPaintValue(optionalDescriptorValue(radiusDescriptor)),
+      intensity: projectZoomPaintValue(optionalDescriptorValue(intensityDescriptor)),
       opacity:
         typeof opacityValue === 'number' && Number.isFinite(opacityValue)
           ? opacityValue

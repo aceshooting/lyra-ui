@@ -137,6 +137,43 @@ describe('lr-map actual modular companion integration', function () {
   });
   afterEach(async () => { try { await resetMouse(); } finally { try { fixtureCleanup(); } finally { setWorkerUrl(previousWorkerUrl); } } });
 
+  for (const engine of ['modular', 'maplibre'] as const) {
+    it(`reads paged members of a clicked cluster with the actual ${engine} engine`, async () => {
+      const { el } = await mount(map => {
+        map.engine = engine;
+        map.overlays = {};
+        map.dataLayers = [{
+          sourceId: 'pins',
+          cluster: {},
+          geojson: {
+            type: 'FeatureCollection',
+            features: [1, 2, 3].map(id => ({
+              type: 'Feature',
+              id,
+              properties: { name: `Point ${id}` },
+              geometry: { type: 'Point', coordinates: [id / 100, 0] },
+            })),
+          },
+        }];
+      });
+      const clicked = oneEvent(el, 'lr-map-click');
+      await clickCanvas(el);
+      const { detail } = await clicked;
+      expect(detail.origin).to.equal('cluster');
+      expect(detail.sourceId).to.equal('pins');
+      const clusterId = detail.feature?.properties?.['cluster_id'];
+      expect(clusterId).to.be.a('number');
+      const first = await el.getClusterLeaves(detail.sourceId, clusterId, { limit: 2 });
+      const second = await el.getClusterLeaves(detail.sourceId, clusterId, { limit: 2, offset: 2 });
+      expect(first).to.have.length(2);
+      expect(second).to.have.length(1);
+      const members = [...first, ...second].sort((a, b) => Number(a.id) - Number(b.id));
+      expect(members.map(feature => feature.properties?.['name'])).to.deep.equal(['Point 1', 'Point 2', 'Point 3']);
+      expect(members.map(feature => feature.geometry.type)).to.deep.equal(['Point', 'Point', 'Point']);
+      expect(await el.getClusterLeaves(detail.sourceId, clusterId, { offset: 3 })).to.deep.equal([]);
+    });
+  }
+
   it('settles an unchanged native object diff without waiting for a style event', async () => {
     const { el } = await mount(element => { element.engine = 'maplibre'; element.overlays = {}; });
     const map = peer(el), layer = map.getLayer('plain-background');

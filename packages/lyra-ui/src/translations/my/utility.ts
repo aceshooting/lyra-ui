@@ -103,6 +103,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'အားလုံး ပြန်ဆက်ရန်',
   transferManagerCancelAll: 'အားလုံး ပယ်ဖျက်ရန်',
   transferManagerRetryAll: 'အားလုံး ထပ်ကြိုးစားရန်',
+  transferManagerClearFinished: 'ပြီးဆုံးသွားသော လွှဲပြောင်းမှုများကို ဖယ်ရှားရန်',
   transferManagerItemAction: '{action} - {name}',
   transferManagerBytes: '{total} အနက် {done}',
   transferManagerEta: 'ကျန်ချိန် - {duration}',

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Booda',
   imageEditorAspect: 'Reeshiyoo balʼinaa fi olkaʼinsa murtii',
   imageEditorCropScale: 'Hamma kutaa muramuu',
+  imageEditorStraighten: 'Kofa suuraa itti sirreessan (°)',
   imageEditorCropX: 'Bakka murtii dalgee',
   imageEditorCropY: 'Bakka murtii sarjaa',
   imageEditorFlipX: 'Dalgaan garagalchi',

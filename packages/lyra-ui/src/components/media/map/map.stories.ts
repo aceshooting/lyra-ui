@@ -7,6 +7,7 @@ import type {
   LyraMapBounds,
   LyraMapCanvasDataLayer,
   LyraMapChoroplethLayer,
+  LyraMapEventMap,
   LyraMapGeoJsonDataLayer,
   LyraMapLegendEntry,
   LyraMapMarker,
@@ -771,13 +772,31 @@ export const FitBounds: Story = {
  * The count label needs a glyph source, which this deliberately network-silent raster style has
  * none of, so only the graduated circles paint here; a real basemap style renders the numbers. The
  * count is on `lr-map-click` either way, as `feature.properties.point_count` under
- * `origin: 'cluster'`.
+ * `origin: 'cluster'`. Click a cluster to read the first five listings in that group.
  * On a glyph-enabled style, countColor and countHaloColor keep the label legible across the
  * differently colored circle steps; countHaloWidth controls the outline.
  */
 export const ClusteredPoints: Story = {
   name: 'Clustered points (thousands of pins)',
   render: () => {
+    let status: HTMLOutputElement | undefined;
+    let selection = 0;
+    const showMembers = async (event: LyraMapEventMap['lr-map-click']): Promise<void> => {
+      const request = ++selection;
+      const { origin, sourceId, feature } = event.detail;
+      const clusterId = feature?.properties?.['cluster_id'];
+      const map = event.currentTarget as LyraMap;
+      if (origin !== 'cluster' || !sourceId || typeof clusterId !== 'number') {
+        if (status) status.textContent = 'Select a cluster to see its listings.';
+        return;
+      }
+      if (status) status.textContent = 'Loading cluster listings…';
+      const members = await map.getClusterLeaves(sourceId, clusterId, { limit: 5, offset: 0 });
+      if (request !== selection || !status) return;
+      status.textContent = members.length
+        ? `First ${members.length} listings: ${members.map(member => member.properties?.['listing']).join(', ')}`
+        : 'No listings available for this cluster.';
+    };
     // A tiny LCG keeps the scatter identical on every render, so the visual baseline is stable.
     let seed = 20260820;
     const random = () => {
@@ -823,7 +842,9 @@ export const ClusteredPoints: Story = {
         zoom="10"
         .dataLayers=${dataLayers}
         .mapStyle=${RASTER_STYLE}
+        @lr-map-click=${(event: LyraMapEventMap['lr-map-click']) => { void showMembers(event); }}
       ></lr-map>
+      <output ${ref(element => { status = element as HTMLOutputElement | undefined; })}>Select a cluster to see its listings.</output>
     `;
   },
 };
@@ -947,6 +968,7 @@ export const RouteSpeed: Story = {
 };
 
 export const RouteCategories: Story = {
+  parameters: { docs: { description: { story: 'Zoom to change the stroke width. Air routes have a lower base opacity, and toggling a legend row multiplies that category’s own opacity.' } } },
   render: () => {
     const colors = [['Rail', storyColor('brand')], ['Air', storyColor('danger')]] as const;
     const layer: LyraMapGeoJsonDataLayer = {
@@ -955,7 +977,7 @@ export const RouteCategories: Story = {
         type: 'Feature', properties: { mode },
         geometry: { type: 'LineString', coordinates: [[-0.025, 0], [0, 0.01 * index], [0.025, 0.015 * index]] },
       })) },
-      line: { field: 'mode', colors, dash: [['Air', [3, 2]]], width: 4 },
+      line: { field: 'mode', colors, dash: [['Air', [3, 2]]], widthStops: [[9, 2], [14, 8]], opacities: [['Air', 0.65]] },
     };
     return html`<lr-map label="Rail and air routes" .mapStyle=${OFFLINE_RASTER_STYLE} zoom="12"
       .dataLayers=${[layer]} legend-interactive .legend=${colors.map(([label, color]) => ({ label, value: label, color }))}></lr-map>`;

@@ -12,7 +12,7 @@ import { defaultEditorSettings, renderEditorImage, type EditorSettings } from '.
 import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -24,7 +24,11 @@ const adjustmentLabels = {
 } as const;
 type Adjustment = keyof typeof adjustmentLabels;
 type CropControl = 'cropScale' | 'cropX' | 'cropY';
-type Preset = 'original' | 'monochrome' | 'vivid' | 'custom';
+/** A named color adjustment preset. Omitted adjustments return to their neutral value. */
+export interface LyraImageEditorPreset {
+  name: string;
+  adjustments: Partial<Record<Adjustment, number>>;
+}
 
 export interface LyraImageEditorEventMap {
   'lr-export': CustomEvent<{ blob: Blob }>;
@@ -67,6 +71,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     imageEditorPreset: LYRA_DEFAULT_imageEditorPreset,
     imageEditorSaturation: LYRA_DEFAULT_imageEditorSaturation,
     imageEditorShadows: LYRA_DEFAULT_imageEditorShadows,
+    imageEditorStraighten: LYRA_DEFAULT_imageEditorStraighten,
     imageEditorTint: LYRA_DEFAULT_imageEditorTint,
     imageEditorVibrance: LYRA_DEFAULT_imageEditorVibrance,
     imageEditorVignette: LYRA_DEFAULT_imageEditorVignette,
@@ -85,8 +90,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   /** Accessible description of the image preview. */
   @property() alt = '';
 
+  /** Application presets appended to the built-ins. Give each preset a unique, localized name. */
+  @property({ attribute: false }) presets: readonly LyraImageEditorPreset[] = [];
+  /** Optional caller-owned canvas for the preview. Provide its accessible image role and name. */
+  @property({ attribute: false }) previewCanvas?: HTMLCanvasElement;
+
   @state() private settings = defaultEditorSettings();
-  @state() private preset: Preset = 'original';
+  @state() private preset = 'original';
   @state() private showOriginal = false;
   @state() private image?: HTMLImageElement;
   @state() private failed = false;
@@ -108,6 +118,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('presets') && this.preset.startsWith('app:')) this.preset = 'custom';
     if (changed.has('src')) {
       this.image = undefined;
       this.failed = false;
@@ -131,9 +142,14 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         });
       }
     }
-    if (!this.image) return;
+    if (!this.image) {
+      if (this.previewCanvas && (changed.has('src') || changed.has('image') || changed.has('previewCanvas'))) {
+        this.previewCanvas.width = 0;
+      }
+      return;
+    }
     // A new picture paints at once; edits coalesce into one redraw per frame.
-    if (changed.has('image')) this.drawPreview();
+    if (changed.has('image') || changed.has('previewCanvas')) this.drawPreview();
     else if (changed.has('settings') || changed.has('showOriginal')) this.queuePreview();
   }
 
@@ -148,7 +164,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   private drawPreview(): void {
     const image = this.image;
-    const canvas = this.renderRoot.querySelector('canvas');
+    const canvas = this.previewCanvas ?? this.renderRoot.querySelector('canvas');
     if (!image || !canvas) return;
     try {
       renderEditorImage(canvas, image, this.showOriginal ? defaultEditorSettings() : this.settings, 1024);
@@ -195,9 +211,15 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     }
   }
 
-  private setPreset(preset: Preset): void {
+  private setPreset(preset: string): void {
     this.preset = preset;
     const { adjustments } = defaultEditorSettings();
+    const applicationPreset = preset.startsWith('app:') ? this.presets.find(item => item.name === preset.slice(4)) : undefined;
+    if (applicationPreset) {
+      for (const key of Object.keys(adjustmentLabels) as Adjustment[]) {
+        adjustments[key] = Math.round(finiteRange(applicationPreset.adjustments[key] ?? 0, 0, key === 'vignette' ? 0 : -100, 100));
+      }
+    }
     if (preset === 'monochrome') adjustments.saturation = -100;
     if (preset === 'vivid') {
       adjustments.contrast = 15;
@@ -220,23 +242,32 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private flip(horizontal: boolean): void {
     const settings = this.settings;
     this.settings = horizontal
-      ? { ...settings, flipX: !settings.flipX, cropX: 100 - settings.cropX }
-      : { ...settings, flipY: !settings.flipY, cropY: 100 - settings.cropY };
+      ? { ...settings, straighten: -settings.straighten, flipX: !settings.flipX, cropX: 100 - settings.cropX }
+      : { ...settings, straighten: -settings.straighten, flipY: !settings.flipY, cropY: 100 - settings.cropY };
   }
 
-  private range(key: Adjustment | CropControl, label: string, value: number, min: number, mirrored = false): TemplateResult {
+  private range(key: Adjustment | CropControl | 'straighten', label: string, value: number, min: number, mirrored = false): TemplateResult {
+    const max = key === 'straighten' ? 10 : 100;
+    const step = key === 'straighten' ? 0.1 : 1;
+    const displayed = mirrored ? 100 - value : value;
     const onInput = (event: Event) => {
-      const input = (event.currentTarget as HTMLInputElement).valueAsNumber;
+      const control = event.currentTarget as HTMLInputElement;
+      const precision = key === 'straighten' ? 10 : 1;
+      const input = Math.round(finiteRange(control.valueAsNumber, displayed, min, max) * precision) / precision;
+      control.value = String(input);
       const next = mirrored ? 100 - input : input;
-      if (key === 'cropScale' || key === 'cropX' || key === 'cropY') {
+      if (key === 'straighten' || key === 'cropScale' || key === 'cropX' || key === 'cropY') {
         this.settings = { ...this.settings, [key]: next };
       } else {
         this.settings = { ...this.settings, adjustments: { ...this.settings.adjustments, [key]: next } };
         this.preset = 'custom';
       }
     };
-    return html`<label><span>${label}</span><input name=${key} type="range" min=${min}
-      max="100" .value=${String(mirrored ? 100 - value : value)} @input=${onInput}></label>`;
+    const slider = html`<input name=${key} type="range" min=${min} max=${max} step=${step}
+      .value=${String(displayed)} @input=${onInput}>`;
+    return html`<div class="adjustment"><label><span>${label}</span>${slider}</label>
+      <input name=${`${key}-number`} aria-label=${label} type="number" min=${min} max=${max} step=${step}
+        .value=${live(String(displayed))} @change=${onInput}></div>`;
   }
 
   override render(): TemplateResult {
@@ -248,7 +279,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const unavailable = this.failed || (!!this.src && !url);
     return html`<section part="base" aria-label=${hostAriaLabel(this) ?? this.localize('imageEditorLabel')}>
       ${source}
-      ${this.image ? html`<canvas part="preview" role="img" aria-label=${this.alt || this.localize('imageEditorLabel')}></canvas>`
+      ${this.image ? this.previewCanvas ? nothing : html`<canvas part="preview" role="img" aria-label=${this.alt || this.localize('imageEditorLabel')}></canvas>`
         : html`<p>${unavailable ? this.localize('imageViewerFailedToLoad') : url ? this.localize('loading')
           : this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`}
       ${this.image ? html`<div part="controls">
@@ -256,10 +287,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
           <button type="button" aria-pressed=${String(this.showOriginal)} @click=${() => { this.showOriginal = true; }}>${this.localize('imageEditorBefore')}</button>
           <button type="button" aria-pressed=${String(!this.showOriginal)} @click=${() => { this.showOriginal = false; }}>${this.localize('imageEditorAfter')}</button>
         </div>
-        <label>${this.localize('imageEditorPreset')}<select name="preset" @change=${(e: Event) => this.setPreset((e.currentTarget as HTMLSelectElement).value as Preset)}>
+        <label>${this.localize('imageEditorPreset')}<select name="preset" @change=${(e: Event) => this.setPreset((e.currentTarget as HTMLSelectElement).value)}>
           <option value="original" .selected=${live(this.preset === 'original')}>${this.localize('imageEditorOriginal')}</option>
           <option value="monochrome" .selected=${live(this.preset === 'monochrome')}>${this.localize('imageEditorMonochrome')}</option>
           <option value="vivid" .selected=${live(this.preset === 'vivid')}>${this.localize('imageEditorVivid')}</option>
+          ${this.presets.map(item => html`<option value=${`app:${item.name}`}
+            .selected=${live(this.preset === `app:${item.name}`)}>${item.name}</option>`)}
           <option value="custom" disabled .selected=${live(this.preset === 'custom')}>${this.localize('imageEditorCustom')}</option>
         </select></label>
         <div class="ranges">${(Object.keys(adjustmentLabels) as Adjustment[]).map(key =>
@@ -270,6 +303,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
           ${([[1,1],[4,3],[3,4],[16,9],[9,16]] as const).map(([w,h]) => html`<option value=${w / h} .selected=${live(settings.aspect === w / h)}>${w}:${h}</option>`)}
         </select></label>
         <div class="ranges">
+          ${this.range('straighten', this.localize('imageEditorStraighten'), settings.straighten, -10)}
           ${this.range('cropScale', this.localize('imageEditorCropScale'), settings.cropScale, 1)}
           ${this.range('cropX', this.localize('imageEditorCropX'), settings.cropX, 0, this.effectiveDirection === 'rtl')}
           ${this.range('cropY', this.localize('imageEditorCropY'), settings.cropY, 0)}

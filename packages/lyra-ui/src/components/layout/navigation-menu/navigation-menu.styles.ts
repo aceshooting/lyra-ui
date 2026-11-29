@@ -20,7 +20,7 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  [part='list'] {
+  [part~='list'] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -31,13 +31,13 @@ export const styles = css`
     padding: 0;
   }
 
-  [part='list']:where([data-layout='stacked']) {
+  [part~='list']:where([data-layout='stacked']) {
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
   }
 
-  [part='list'][hidden] {
+  [part~='list'][hidden] {
     display: none;
   }
 
@@ -45,7 +45,7 @@ export const styles = css`
      so a later change to the items' natural size (a stylesheet, token or icon that settles after
      the first measurement) still resizes the observed items. Anchored to the end edges, its
      overflow runs toward the start edges, which never become scrollable. */
-  [part='list'][hidden][data-auto] {
+  [part~='list'][hidden][data-auto] {
     position: absolute;
     inset-block-end: 0;
     inset-inline-end: 0;
@@ -60,7 +60,7 @@ export const styles = css`
 
   /* One synchronous measurement of the one-row natural size for an automatic breakpoint, removed
      before paint. The margin carries the expand hysteresis so the token resolves live. */
-  [part='list'][data-measure] {
+  [part~='list'][data-measure] {
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;

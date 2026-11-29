@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Après',
   imageEditorAspect: 'Proportions du recadrage',
   imageEditorCropScale: 'Taille du recadrage',
+  imageEditorStraighten: 'Angle de redressement (°)',
   imageEditorCropX: 'Position horizontale du recadrage',
   imageEditorCropY: 'Position verticale du recadrage',
   imageEditorFlipX: 'Retourner horizontalement',

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Keyin',
   imageEditorAspect: 'Qirqish tomonlari nisbati',
   imageEditorCropScale: 'Qirqish oʻlchami',
+  imageEditorStraighten: 'Tekislash burchagi (°)',
   imageEditorCropX: 'Qirqishning gorizontal oʻrni',
   imageEditorCropY: 'Qirqishning vertikal oʻrni',
   imageEditorFlipX: 'Gorizontal akslantirish',

@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Wara',
   imageEditorAspect: 'Proporzjon tal-qtugħ',
   imageEditorCropScale: 'Daqs tal-qtugħ',
+  imageEditorStraighten: 'Angolu tal-iddrittar (°)',
   imageEditorCropX: 'Pożizzjoni orizzontali tal-qtugħ',
   imageEditorCropY: 'Pożizzjoni vertikali tal-qtugħ',
   imageEditorFlipX: 'Aqleb orizzontalment',

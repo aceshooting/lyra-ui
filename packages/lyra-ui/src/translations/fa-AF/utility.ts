@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'ادامۀ همه',
   transferManagerCancelAll: 'لغو همه',
   transferManagerRetryAll: 'کوشش دوباره برای همه',
+  transferManagerClearFinished: 'حذف انتقال‌های پایان‌یافته',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} از {total}',
   transferManagerEta: 'زمان باقی‌مانده: {duration}',

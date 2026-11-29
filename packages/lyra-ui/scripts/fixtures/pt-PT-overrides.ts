@@ -460,6 +460,7 @@ const strings: LyraLocaleStrings = {
   styleAccentHematite: 'Hematite',
   transferManagerPauseAll: 'Colocar todas em pausa',
   transferManagerRetryAll: 'Tentar novamente todas',
+  transferManagerClearFinished: 'Remover transferências terminadas',
   transferManagerEmpty: 'Não há transferências',
   docxEditorCommands: 'Procurar comandos',
   docxEditorReview: 'Rever',

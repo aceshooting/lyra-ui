@@ -132,6 +132,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Po',
   imageEditorAspect: 'Pomer strán výrezu',
   imageEditorCropScale: 'Veľkosť výrezu',
+  imageEditorStraighten: 'Uhol vyrovnania (°)',
   imageEditorCropX: 'Vodorovná poloha výrezu',
   imageEditorCropY: 'Zvislá poloha výrezu',
   imageEditorFlipX: 'Prevrátiť vodorovne',

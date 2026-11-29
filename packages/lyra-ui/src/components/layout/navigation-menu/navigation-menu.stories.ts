@@ -185,3 +185,15 @@ export const TopLayer: Story = {
     </div>
   `,
 };
+
+export const CompactRow: Story = {
+  argTypes: { autoCompact: { control: 'radio', options: ['icons', 'labels'] } },
+  args: { autoCompact: 'icons' },
+  render: ({ autoCompact }) => html`<div style="inline-size: 22rem; max-inline-size: 100%; resize: horizontal; overflow: auto">
+    <lr-navigation-menu aria-label="Library" mobile-breakpoint="auto" auto-compact=${autoCompact}>
+      <lr-navigation-menu-item href="#search"><span slot="start" aria-hidden="true">⌕</span>Search library</lr-navigation-menu-item>
+      <lr-navigation-menu-item href="#favorites"><span slot="start" aria-hidden="true">☆</span>Saved favorites</lr-navigation-menu-item>
+      <lr-navigation-menu-item href="#history"><span slot="start" aria-hidden="true">◷</span>Recent activity</lr-navigation-menu-item>
+    </lr-navigation-menu>
+  </div>`,
+};

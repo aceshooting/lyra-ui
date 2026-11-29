@@ -69,6 +69,21 @@ export const DataModeDetails: Story = {
   },
 };
 
+export const SlottedMediaWithOverlay: Story = {
+  render: () => html`
+    <lr-lightbox fit="contain" @lr-item-change=${(event: CustomEvent<{ index: number }>) => {
+      const lightbox = event.currentTarget as LyraLightbox;
+      lightbox.querySelector('[slot="details"]')!.textContent =
+        event.detail.index === 0 ? 'North Ridge illustration' : 'Trail itinerary';
+    }}>
+      <lr-lightbox-item src=${images[0]!.src} alt="North Ridge illustration">Ridge</lr-lightbox-item>
+      <lr-lightbox-item>Itinerary<template><p>Walk from the ridge to the lake.</p></template></lr-lightbox-item>
+      <p slot="details">North Ridge illustration</p>
+      <span slot="stage-overlay">Field notes</span>
+    </lr-lightbox>
+  `,
+};
+
 /** The promise-based `show()`/`hide()`/`close()` lifecycle matches the shared Lyra overlay
  * phases. Cancel `lr-show`, `lr-hide`, or `lr-close-request` to veto the corresponding request. */
 export const LifecycleMethods: Story = {

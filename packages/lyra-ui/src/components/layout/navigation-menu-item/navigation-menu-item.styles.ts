@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { visuallyHidden } from '../../../internal/a11y.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
@@ -95,6 +96,13 @@ export const styles = css`
   [part='label'] {
     min-inline-size: 0;
     overflow-wrap: break-word;
+  }
+
+  [data-compact='icons']:has(:is([part='start'], [part='end']):not([hidden])) [part='label'] {
+    ${visuallyHidden}
+  }
+  [data-compact='labels']:has([part='label'][data-populated]) :is([part='start'], [part='end']) {
+    display: none;
   }
 
   [part='start'][hidden],

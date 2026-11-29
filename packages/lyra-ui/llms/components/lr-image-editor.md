@@ -18,7 +18,13 @@
 
 Use `src` for the photo and `alt` for its accessible description. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
 
-The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. Before shows the source image. After shows the edited result.
+The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
+
+Assign application presets through the JavaScript `presets` property. The exported `LyraImageEditorPreset` type describes each entry. Each entry has a unique, localized `name` and an `adjustments` object using the slider names. For example, `editor.presets = [{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]`. Choosing a preset resets omitted adjustments to zero and preserves crop and rotation.
+
+- `LyraImageEditorPreset { name: string; adjustments: Partial<Record<'exposure' | 'contrast' | 'highlights' | 'shadows' | 'saturation' | 'vibrance' | 'warmth' | 'tint' | 'vignette', number>> }`
+
+For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give that canvas `role="img"` and a localized `aria-label`, and size it responsively with CSS. The editor sets the canvas bitmap dimensions and draws there whenever the preview changes. Loading or clearing a source clears the active external canvas. Assign `undefined` to resume the built-in preview. The application owns placement, labeling, and disposal of its canvas.
 
 The preview samples the image to at most 1024 pixels on its longest edge before applying adjustments. Fine textures can look different in the preview because the export applies those adjustments to the full-resolution pixels. `exportBlob(type?, quality?)` encodes the edited crop at full resolution even while Before is selected. The default format is PNG. The method rejects if the source is unavailable or the browser cannot encode the canvas.
 

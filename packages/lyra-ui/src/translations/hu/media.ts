@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Utána',
   imageEditorAspect: 'A kivágás képaránya',
   imageEditorCropScale: 'A kivágás mérete',
+  imageEditorStraighten: 'Kiegyenesítés szöge (°)',
   imageEditorCropX: 'A kivágás vízszintes helyzete',
   imageEditorCropY: 'A kivágás függőleges helyzete',
   imageEditorFlipX: 'Vízszintes tükrözés',

@@ -127,6 +127,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Lean ar aghaidh leo uile',
   transferManagerCancelAll: 'Cealaigh iad uile',
   transferManagerRetryAll: 'Bain triail astu uile arís',
+  transferManagerClearFinished: 'Bain na haistrithe atá críochnaithe',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} as {total}',
   transferManagerEta: 'Am fágtha: {duration}',

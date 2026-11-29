@@ -7656,6 +7656,8 @@ export interface LyraComponentTypeMap {
       LyraImageEditor,
       | 'alt'
       | 'locale'
+      | 'presets'
+      | 'previewCanvas'
       | 'src'
       | 'strings',
       {}
@@ -10091,6 +10093,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraNavigationMenu,
       | 'accessibleLabel'
+      | 'autoCompact'
       | 'distance'
       | 'expanded'
       | 'hideDelay'
@@ -10119,6 +10122,7 @@ export interface LyraComponentTypeMap {
       | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraNavigationMenu['accessibleLabel'];
+      'auto-compact'?: LyraNavigationMenu['autoCompact'];
       'hide-delay'?: LyraNavigationMenu['hideDelay'];
       'mobile-breakpoint'?: LyraNavigationMenu['mobileBreakpoint'];
       'panel-anchor'?: LyraNavigationMenu['panelAnchor'];
@@ -10768,11 +10772,13 @@ export interface LyraComponentTypeMap {
       | 'accessibleLabel'
       | 'alt'
       | 'fit'
+      | 'frame'
       | 'locale'
       | 'maxZoom'
       | 'minZoom'
       | 'src'
       | 'strings'
+      | 'withoutControls'
       | 'zoom'
       | 'zoomStep',
       {}
@@ -10799,6 +10805,7 @@ export interface LyraComponentTypeMap {
       'aria-label'?: LyraPanZoom['accessibleLabel'];
       'max-zoom'?: LyraPanZoom['maxZoom'];
       'min-zoom'?: LyraPanZoom['minZoom'];
+      'without-controls'?: LyraPanZoom['withoutControls'];
       'zoom-step'?: LyraPanZoom['zoomStep'];
     };
   };
@@ -16164,6 +16171,7 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraTransferManagerEventMap;
     eventNames:       | 'lr-transfer-cancel'
+      | 'lr-transfer-clear'
       | 'lr-transfer-pause'
       | 'lr-transfer-resume'
       | 'lr-transfer-retry';
@@ -16522,6 +16530,7 @@ export interface LyraComponentTypeMap {
       LyraVirtualList,
       | 'activeItemId'
       | 'cellAspectRatio'
+      | 'cellGap'
       | 'columns'
       | 'groups'
       | 'hasMore'
@@ -16565,6 +16574,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'active-item-id'?: LyraVirtualList['activeItemId'];
       'cell-aspect-ratio'?: LyraVirtualList['cellAspectRatio'];
+      'cell-gap'?: LyraVirtualList['cellGap'];
       'has-more'?: LyraVirtualList['hasMore'];
       'item-role'?: LyraVirtualList['itemRole'];
       'min-cell-width'?: LyraVirtualList['minCellWidth'];

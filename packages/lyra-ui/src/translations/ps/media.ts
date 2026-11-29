@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'وروسته',
   imageEditorAspect: 'د پرېکولو د اړخونو نسبت',
   imageEditorCropScale: 'د پرېکولو اندازه',
+  imageEditorStraighten: 'د سمولو زاویه (°)',
   imageEditorCropX: 'د پرېکولو افقي ځای',
   imageEditorCropY: 'د پرېکولو عمودي ځای',
   imageEditorFlipX: 'افقي واړوئ',

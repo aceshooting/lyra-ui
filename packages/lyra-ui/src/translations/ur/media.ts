@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'بعد',
   imageEditorAspect: 'کراپ کے اطراف کا تناسب',
   imageEditorCropScale: 'کراپ کا سائز',
+  imageEditorStraighten: 'سیدھا کرنے کا زاویہ (°)',
   imageEditorCropX: 'کراپ کی افقی جگہ',
   imageEditorCropY: 'کراپ کی عمودی جگہ',
   imageEditorFlipX: 'افقی طور پر پلٹیں',

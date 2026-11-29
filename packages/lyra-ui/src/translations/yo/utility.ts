@@ -103,6 +103,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Tẹ̀ síwájú pẹ̀lú gbogbo wọn',
   transferManagerCancelAll: 'Fagilé gbogbo wọn',
   transferManagerRetryAll: 'Gbìyànjú gbogbo wọn lẹ́ẹ̀kan sí i',
+  transferManagerClearFinished: 'Yọ àwọn ìgbéjáde tí ó ti parí kúrò',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} nínú {total}',
   transferManagerEta: 'Àkókò tó kù: {duration}',

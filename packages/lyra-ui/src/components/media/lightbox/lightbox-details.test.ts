@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-lightbox.js';
+import '../../lr-lightbox-item.js';
 import type { LyraLightbox, LyraLightboxImage, LyraLightboxSource } from '../../lr-lightbox.js';
 
 const image: LyraLightboxImage = {
@@ -87,4 +88,42 @@ it('hides the details during source loading and rejects stale source completions
   await el.updateComplete;
   expect(part(el, 'caption').textContent).to.equal('Lake');
   expect(el.index).to.equal(1);
+});
+
+it('keeps details and the stage overlay beside the active image, video and custom slide', async () => {
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox>
+    <lr-lightbox-item src=${image.src}>Image</lr-lightbox-item>
+    <lr-lightbox-item type="video" src="data:video/mp4,">Video</lr-lightbox-item>
+    <lr-lightbox-item>Map<template><p>Trail map</p></template></lr-lightbox-item>
+    <p slot="details">Trail notes</p>
+    <canvas slot="stage-overlay" tabindex="0" aria-label="Annotations"></canvas>
+  </lr-lightbox>`);
+  await el.show();
+  try {
+    const canvas = el.querySelector('canvas')!;
+    const overlay = canvas.assignedSlot!;
+    expect(getComputedStyle(canvas).pointerEvents).to.equal('none');
+    expect(overlay.getBoundingClientRect().width).to.equal(part(el, 'stage').getBoundingClientRect().width);
+    canvas.style.pointerEvents = 'auto';
+    for (const [type, clientX] of [['pointerdown', 200], ['pointermove', 100], ['pointerup', 50]] as const) {
+      canvas.dispatchEvent(new PointerEvent(type, {
+        pointerId: 1, pointerType: 'touch', isPrimary: true, clientX, bubbles: true, composed: true,
+      }));
+    }
+    expect(el.index).to.equal(0);
+    for (const [index, selector] of ['lr-pan-zoom', 'video', 'slot[name="slide-content"]'].entries()) {
+      el.goTo(index);
+      await el.updateComplete;
+      expect(part(el, 'details').hidden).to.equal(false);
+      expect(part(el, 'slide').querySelector(selector)?.hasAttribute('hidden')).to.equal(false);
+      expect(canvas.assignedSlot?.parentElement === part(el, 'stage')).to.equal(true);
+      const key = new KeyboardEvent('keydown', { key: 'End', bubbles: true, composed: true, cancelable: true });
+      canvas.dispatchEvent(key);
+      expect(key.defaultPrevented).to.equal(false);
+      expect(el.index).to.equal(index);
+    }
+    expect(el.querySelector('[slot="slide-content"]')?.textContent).to.equal('Trail map');
+  } finally {
+    await el.hide();
+  }
 });

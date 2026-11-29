@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Pēc',
   imageEditorAspect: 'Apgriešanas malu attiecība',
   imageEditorCropScale: 'Apgrieztā apgabala lielums',
+  imageEditorStraighten: 'Iztaisnošanas leņķis (°)',
   imageEditorCropX: 'Apgrieztā apgabala horizontālā pozīcija',
   imageEditorCropY: 'Apgrieztā apgabala vertikālā pozīcija',
   imageEditorFlipX: 'Apvērst horizontāli',

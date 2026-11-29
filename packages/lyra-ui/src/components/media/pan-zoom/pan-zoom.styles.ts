@@ -1,5 +1,5 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
-import { disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { disabledControl, focusRingShorthand, focusRingShorthandInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -41,6 +41,14 @@ export const styles = css`
   /* no-pressed-state: the viewport is a focusable scroll surface, not an activation target. */
   [part='viewport']:hover {
     border-color: var(--lr-color-brand);
+  }
+  :host([frame='plain']) [part='viewport'] {
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  :host([frame='plain']) [part='viewport']:focus-visible {
+    ${focusRingShorthandInset}
   }
   [part='content'] {
     display: grid;

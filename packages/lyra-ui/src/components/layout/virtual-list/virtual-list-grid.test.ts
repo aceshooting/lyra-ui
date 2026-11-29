@@ -108,3 +108,53 @@ it('switches to the documented single-column layout for groups and table rows', 
   await list.updateComplete;
   expect(list.offsetForIndex(1)).to.equal(40);
 });
+
+it('fits and positions gallery cells around real gutters in either direction', async () => {
+  const list = await fixture<LyraVirtualList>(html`<lr-virtual-list columns="auto" min-cell-width="100"
+    cell-gap="10" cell-aspect-ratio="2" overscan="0" style="inline-size:310px;--lr-virtual-list-height:80px"
+    .items=${Array.from({ length: 31 }, (_, i) => i)}></lr-virtual-list>`);
+  const cell = (i: number) => list.shadowRoot!.querySelector<HTMLElement>(`[data-row-index="${i}"]`);
+  await waitUntil(() => !!cell(1));
+  expect(list.offsetForIndex(2)).equal(85);
+  expect(list.offsetForIndex(31)).equal(15 * 85 + 75);
+  expect(list.indexAtOffset(80)).equal(2);
+  expect(cell(2) === null).to.equal(true);
+  const box = (i: number) => cell(i)!.getBoundingClientRect();
+  expect(box(1).left - box(0).right).closeTo(10, 0.1);
+  expect(box(0).height).closeTo(75, 0.1);
+  list.dir = 'rtl';
+  expect(box(0).left - box(1).right).closeTo(10, 0.1);
+  list.scrollToIndex(24, { align: 'start', behavior: 'instant' });
+  await waitUntil(() => !!cell(24));
+  expect(list.scrollContainer!.scrollTop).equal(12 * 85);
+  list.setAttribute('cell-gap', '5');
+  await list.updateComplete;
+  expect(list.offsetForIndex(3)).equal(55);
+  list.setAttribute('cell-gap', '-10');
+  await list.updateComplete;
+  expect(list.offsetForIndex(3)).equal(310 / 6);
+});
+
+it('gives projected gallery content the cell height across resize and layout changes', async () => {
+  const list = await fixture<LyraVirtualList>(html`<lr-virtual-list columns="auto" min-cell-width="100"
+    cell-gap="10" cell-aspect-ratio="2" row-projection="light" style="inline-size:310px"
+    .items=${[0, 1, 2, 3]} .renderItem=${() => html`<div style="block-size:100%"></div>`}></lr-virtual-list>`);
+  const checkCell = (height: number) => {
+    const wrapper = list.projectedRows[0]!;
+    expect(wrapper.getBoundingClientRect().height).closeTo(height, 0.1);
+    expect(wrapper.firstElementChild!.getBoundingClientRect().height).closeTo(height, 0.1);
+  };
+  await waitUntil(() => list.offsetForIndex(2) === 85);
+  checkCell(75);
+  list.style.inlineSize = '340px';
+  await waitUntil(() => list.offsetForIndex(3) === 10 + 320 / 6);
+  checkCell(320 / 6);
+  list.columns = 2;
+  list.rowHeight = 60;
+  await list.updateComplete;
+  checkCell(60);
+  list.columns = 1;
+  list.rowHeight = 'auto';
+  await list.updateComplete;
+  checkCell(0);
+});

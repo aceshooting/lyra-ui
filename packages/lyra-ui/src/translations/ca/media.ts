@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Després',
   imageEditorAspect: 'Relació d’aspecte del retall',
   imageEditorCropScale: 'Mida del retall',
+  imageEditorStraighten: 'Angle de redreçament (°)',
   imageEditorCropX: 'Posició horitzontal del retall',
   imageEditorCropY: 'Posició vertical del retall',
   imageEditorFlipX: 'Capgira horitzontalment',

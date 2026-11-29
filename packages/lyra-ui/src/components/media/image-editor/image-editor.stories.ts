@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { ref } from 'lit/directives/ref.js';
+import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 
 const meta: Meta = {
@@ -27,4 +29,13 @@ const source = new URL('../../../../../../.storybook/story-image.svg', import.me
 export const Default: StoryObj = {
   render: () => html`<lr-image-editor src=${source} alt="Mountain river"
     @lr-export=${downloadEdit}></lr-image-editor>`,
+};
+
+export const SeparatePreview: StoryObj = {
+  render: () => html`<figure><canvas role="img" aria-label="Edited mountain river"></canvas></figure>
+    <lr-image-editor src=${source} .presets=${[{ name: 'Warm light', adjustments: { warmth: 25, shadows: 12 } }]}
+      ${ref(editor => {
+        if (editor) (editor as LyraImageEditor).previewCanvas = editor.previousElementSibling?.querySelector('canvas') ?? undefined;
+      })}
+      @lr-export=${downloadEdit}></lr-image-editor>`,
 };

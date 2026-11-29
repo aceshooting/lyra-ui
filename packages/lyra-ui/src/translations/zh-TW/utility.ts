@@ -103,6 +103,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: '全部繼續',
   transferManagerCancelAll: '全部取消',
   transferManagerRetryAll: '全部重試',
+  transferManagerClearFinished: '清除已結束的傳輸',
   transferManagerItemAction: '{action}：{name}',
   transferManagerBytes: '{done} / {total}',
   transferManagerEta: '剩餘時間：{duration}',

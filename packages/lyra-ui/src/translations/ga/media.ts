@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Ina dhiaidh',
   imageEditorAspect: 'Cóimheas treoíochta na bearrtha',
   imageEditorCropScale: 'Méid na bearrtha',
+  imageEditorStraighten: 'Uillinn dhírithe (°)',
   imageEditorCropX: 'Suíomh cothrománach na bearrtha',
   imageEditorCropY: 'Suíomh ingearach na bearrtha',
   imageEditorFlipX: 'Smeach go cothrománach',

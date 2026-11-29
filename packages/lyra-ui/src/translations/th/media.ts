@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'หลังแก้ไข',
   imageEditorAspect: 'อัตราส่วนภาพที่ครอบตัด',
   imageEditorCropScale: 'ขนาดพื้นที่ครอบตัด',
+  imageEditorStraighten: 'มุมปรับภาพให้ตรง (°)',
   imageEditorCropX: 'ตำแหน่งครอบตัดแนวนอน',
   imageEditorCropY: 'ตำแหน่งครอบตัดแนวตั้ง',
   imageEditorFlipX: 'พลิกแนวนอน',

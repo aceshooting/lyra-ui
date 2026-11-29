@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'پس از ویرایش',
   imageEditorAspect: 'نسبت ابعاد برش',
   imageEditorCropScale: 'اندازهٔ برش',
+  imageEditorStraighten: 'زاویۀ راست‌سازی (°)',
   imageEditorCropX: 'موقعیت افقی برش',
   imageEditorCropY: 'موقعیت عمودی برش',
   imageEditorFlipX: 'وارونه‌سازی افقی',

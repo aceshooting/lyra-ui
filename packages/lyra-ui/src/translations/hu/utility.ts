@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Összes folytatása',
   transferManagerCancelAll: 'Összes megszakítása',
   transferManagerRetryAll: 'Összes újrapróbálása',
+  transferManagerClearFinished: 'Befejeződött átvitelek eltávolítása',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} / {total}',
   transferManagerEta: 'Hátralévő idő: {duration}',

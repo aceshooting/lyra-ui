@@ -97,6 +97,10 @@ export const styles = css`
        private default tier behind --lr-positioning-strategy, so every authored value still wins. */
     --_lr-positioning-strategy-default: fixed;
   }
+  slot[data-gallery-cell]::slotted(*) {
+    box-sizing: border-box;
+    block-size: 100%;
+  }
   /* The row announced as current (aria-current) also paints a marker; set the token to transparent to opt out. */
   [part="row"][aria-current="true"] {
     background: var(--lr-virtual-list-active-row-bg, color-mix(in srgb, currentColor 8%, transparent));

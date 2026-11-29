@@ -121,6 +121,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Tęsti visus',
   transferManagerCancelAll: 'Atšaukti visus',
   transferManagerRetryAll: 'Bandyti visus dar kartą',
+  transferManagerClearFinished: 'Pašalinti pasibaigusius perdavimus',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} iš {total}',
   transferManagerEta: 'Liko {duration}',

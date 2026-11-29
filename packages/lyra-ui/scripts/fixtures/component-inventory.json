@@ -81554,6 +81554,25 @@
             "default": ""
           },
           {
+            "name": "presets",
+            "attribute": null,
+            "type": "readonly LyraImageEditorPreset[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "previewCanvas",
+            "attribute": null,
+            "type": "HTMLCanvasElement | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "src",
             "attribute": "src",
             "type": "string",
@@ -89200,6 +89219,10 @@
             "deprecated": null
           },
           {
+            "name": "stage-overlay",
+            "deprecated": null
+          },
+          {
             "name": "zoom-in-icon",
             "deprecated": null
           },
@@ -95969,6 +95992,35 @@
               {
                 "parameters": [],
                 "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "getClusterLeaves",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "sourceId",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "clusterId",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "{ readonly limit?: number; readonly offset?: number }",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "Promise<Feature[]>"
               }
             ]
           },
@@ -108161,6 +108213,15 @@
             "default": null
           },
           {
+            "name": "auto-compact",
+            "property": "autoCompact",
+            "type": "LyraNavigationMenuAutoCompact | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "distance",
             "property": "distance",
             "type": "number",
@@ -108279,6 +108340,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "autoCompact",
+            "attribute": "auto-compact",
+            "type": "LyraNavigationMenuAutoCompact | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "collapsed",
@@ -108441,6 +108511,10 @@
             "deprecated": null
           },
           {
+            "name": "list-compact",
+            "deprecated": null
+          },
+          {
             "name": "toggle",
             "deprecated": null
           },
@@ -108508,6 +108582,10 @@
         "cssStates": [
           {
             "name": "collapsed",
+            "deprecated": null
+          },
+          {
+            "name": "compact",
             "deprecated": null
           }
         ],
@@ -116183,6 +116261,16 @@
             "default": "actual"
           },
           {
+            "name": "frame",
+            "property": "frame",
+            "type": "LyraFrame",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -116221,6 +116309,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "without-controls",
+            "property": "withoutControls",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "zoom",
@@ -116275,6 +116373,16 @@
             "default": "actual"
           },
           {
+            "name": "frame",
+            "attribute": "frame",
+            "type": "LyraFrame",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -116313,6 +116421,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "withoutControls",
+            "attribute": "without-controls",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "zoom",
@@ -176251,6 +176369,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-transfer-clear",
+            "type": "CustomEvent<LyraTransferActionDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-transfer-pause",
             "type": "CustomEvent<LyraTransferActionDetail>",
             "cancelable": "never",
@@ -176284,6 +176408,10 @@
           },
           {
             "name": "bytes",
+            "deprecated": null
+          },
+          {
+            "name": "detail",
             "deprecated": null
           },
           {
@@ -180758,6 +180886,16 @@
             "default": 1
           },
           {
+            "name": "cell-gap",
+            "property": "cellGap",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "columns",
             "property": "columns",
             "type": "number | 'auto'",
@@ -180878,6 +181016,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 1
+          },
+          {
+            "name": "cellGap",
+            "attribute": "cell-gap",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "columns",

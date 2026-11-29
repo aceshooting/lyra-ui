@@ -1,10 +1,32 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect, waitUntil } from '@open-wc/testing';
+import type { LyraPanZoom } from '../../src/components/lr-pan-zoom.js';
 import type { LyraTabGroup } from '../../src/components/lr-tab-group.js';
 import type { LyraVideo } from '../../src/components/lr-video.js';
 
 const clip = new URL('../../src/components/media/media-card/fixtures/sample.mp4', import.meta.url).href;
 const videoRegistration = '/dist/components/lr-video.js';
+
+it('hydrates a plain pan-zoom viewport without built-in controls', async () => {
+  const template = html`<lr-pan-zoom frame="plain" without-controls aria-label="Diagram preview">
+    <p>Diagram</p>
+  </lr-pan-zoom>`;
+  const server = await ssrStaticDocument(template);
+  const serverShadow = server.querySelector('lr-pan-zoom')!.shadowRoot!;
+  const serverViewport = serverShadow.querySelector('[part="viewport"]')!;
+  expect(serverViewport.getAttribute('aria-label')).to.equal('Diagram preview');
+  expect(serverShadow.querySelectorAll('[part="controls"]').length).to.equal(0);
+
+  const panZoom = await ssrFixture<LyraPanZoom>(template);
+  const shadow = panZoom.shadowRoot!;
+  const viewport = shadow.querySelector<HTMLElement>('[part="viewport"]')!;
+  expect(viewport.tabIndex).to.equal(0);
+  expect(getComputedStyle(viewport).borderTopWidth).to.equal('0px');
+  expect(shadow.querySelectorAll('[part="controls"]').length).to.equal(0);
+  panZoom.withoutControls = false;
+  await panZoom.updateComplete;
+  expect(shadow.querySelectorAll('[part="controls"] button').length).to.equal(3);
+});
 
 it('hydrates the measured tab overflow menu from an unmeasured server strip', async () => {
   const template = html`<lr-tab-group overflow="menu" active="reports"

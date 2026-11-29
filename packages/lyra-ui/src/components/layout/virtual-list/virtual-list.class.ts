@@ -596,7 +596,12 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
   /** Cell width divided by height in gallery mode. A numeric row-height takes precedence. */
   @property({ attribute: 'cell-aspect-ratio', converter: blankNumberConverter(1) }) cellAspectRatio = 1;
 
+  /** Space in CSS pixels between adjacent gallery cells on both axes. */
+  @property({ attribute: 'cell-gap', converter: blankNumberConverter(0) }) cellGap = 0;
+
   private gridColumns = 0;
+  private gridGap = 0;
+  private gridInlineGap = 0;
   @state() private viewportWidth = 0;
   private pendingViewportWidth?: number;
 
@@ -1555,23 +1560,28 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       this.recomputeGroups();
     }
     const previousColumns = this.gridColumns;
+    this.gridGap = Math.max(0, finiteNumber(this.cellGap, 0));
     const requestedColumns = this.columns === 'auto'
-      ? this.viewportWidth / Math.max(1, finiteNumber(this.minCellWidth, 160))
+      ? finiteAdd(this.viewportWidth, this.gridGap) / finiteAdd(Math.max(1, finiteNumber(this.minCellWidth, 160)), this.gridGap)
       : this.columns;
     const columns = finiteInteger(requestedColumns, 1, 1, MAX_COLUMNS);
     this.gridColumns = (columns > 1 || this.columns === 'auto') &&
       this.itemRole !== 'row' && !this.normalizedGroups.length ? columns : 0;
+    this.gridInlineGap = this.gridColumns > 1
+      ? Math.min(this.gridGap, this.viewportWidth / (this.gridColumns - 1)) : 0;
     if (Boolean(previousColumns) !== Boolean(this.gridColumns)) {
       this.offsetsDirty = true;
       this.offsetDirtyStart = 0;
     }
     if (changed.has('rowHeight') || previousColumns !== this.gridColumns ||
-        (this.gridColumns && (changed.has('viewportWidth') || changed.has('cellAspectRatio')))) {
+        (this.gridColumns && (changed.has('viewportWidth') || changed.has('cellAspectRatio') || changed.has('cellGap')))) {
       this.pendingScrollCorrection = undefined;
       const ratio = finiteNumber(this.cellAspectRatio, 1);
       this.fixedRowHeight = this.parseRowHeight(this.rowHeight);
       if (this.fixedRowHeight === null && this.gridColumns > 0) {
-        const cellWidth = this.viewportWidth / this.gridColumns || DEFAULT_ROW_ESTIMATE_PX;
+        const cellWidth = this.viewportWidth > 0
+          ? Math.max(0, this.viewportWidth - (this.gridColumns - 1) * this.gridInlineGap) / this.gridColumns
+          : DEFAULT_ROW_ESTIMATE_PX;
         const height = ratio > 0 ? cellWidth / ratio : cellWidth;
         this.fixedRowHeight = Math.max(1, finiteNumber(height, DEFAULT_ROW_ESTIMATE_PX));
       }
@@ -1813,8 +1823,10 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
 
   private offsetAt(index: number): number {
     if (this.gridColumns) {
-      const row = index === this.itemCount ? Math.ceil(index / this.gridColumns) : Math.floor(index / this.gridColumns);
-      return Math.min(Number.MAX_VALUE, row * this.fixedRowHeight!);
+      if (index === this.itemCount) {
+        return index > 0 ? this.rowBottomAt(index - 1) : 0;
+      }
+      return Math.min(Number.MAX_VALUE, Math.floor(index / this.gridColumns) * this.gridRowStride);
     }
     return isIndexedSource(this.effectiveSource)
       ? this.indexedOffsetForIndex(index)
@@ -1928,8 +1940,12 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       : this.offsetIndex.offsetOf(index + 1);
   }
 
+  private get gridRowStride(): number {
+    return finiteAdd(this.fixedRowHeight!, this.gridGap);
+  }
+
   private gridRowAt(offset: number): number {
-    const height = this.fixedRowHeight!;
+    const height = this.gridRowStride;
     const row = Math.floor(offset / height);
     // Division can round across a boundary returned by offsetForIndex() when height is
     // fractional. Compare against the same products used to position the rows.
@@ -1946,7 +1962,9 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
   private findIndexAtOrAfter(offset: number): number {
     if (this.gridColumns) {
       const lastRow = Math.floor((this.itemCount - 1) / this.gridColumns);
-      return Math.max(0, Math.min(lastRow, this.gridRowAt(offset))) * this.gridColumns;
+      const row = this.gridRowAt(offset);
+      const inGap = this.gridGap > 0 && offset >= row * this.gridRowStride + this.fixedRowHeight!;
+      return Math.max(0, Math.min(lastRow, inGap ? row + 1 : row)) * this.gridColumns;
     }
     if (!isIndexedSource(this.effectiveSource)) {
       return offset < 0 ? 0 : this.offsetIndex.indexAt(offset);
@@ -1965,7 +1983,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
   private findIndexAtOrBefore(offset: number): number {
     if (this.gridColumns) {
       const row = this.gridRowAt(offset);
-      const rowLimit = offset > row * this.fixedRowHeight! ? row + 1 : row;
+      const rowLimit = offset > row * this.gridRowStride ? row + 1 : row;
       return Math.max(0, Math.min(this.itemCount, rowLimit * this.gridColumns) - 1);
     }
     if (!isIndexedSource(this.effectiveSource)) return this.offsetIndex.indexBefore(offset);
@@ -2005,7 +2023,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    * `offsetForIndex()` returns. In single-column mode `indexAtOffset(offsetForIndex(i))` returns `i`, and
    * `indexAtOffset(scrollContainer.scrollTop)` is the row at the top of the viewport. Clamped: a
    * negative offset resolves to `0` and an offset past the end of the content to the last row.
-   * Gallery offsets resolve to the first item in the visual row.
+   * Gallery offsets resolve to the first item in the visual row. A gutter resolves to the following row.
    * Returns `-1` when the effective source is empty. Same `row-height="auto"` estimate caveat as
    * `offsetForIndex()`.
    */
@@ -2815,6 +2833,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       const height = this.rowHeightAt(index);
       top = Math.max(-height, Math.min(MAX_SCROLL_EXTENT_PX - height, top));
     }
+    const column = this.gridColumns ? index % this.gridColumns : 0;
     const isActive = index === activeIndex;
     const isRowMode = this.itemRole === 'row';
     const transparent = this.composition.profile !== undefined;
@@ -2834,14 +2853,14 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
         aria-current=${transparent ? nothing : isActive ? 'true' : 'false'}
         style=${styleMap({
           transform: `translateY(${top}px)`,
-          inlineSize: this.gridColumns ? `${100 / this.gridColumns}%` : undefined,
-          insetInlineStart: this.gridColumns ? `${index % this.gridColumns * 100 / this.gridColumns}%` : undefined,
+          inlineSize: this.gridColumns ? `calc(${100 / this.gridColumns}% - ${this.gridInlineGap * ((this.gridColumns - 1) / this.gridColumns)}px)` : undefined,
+          insetInlineStart: this.gridColumns ? `calc(${column * 100 / this.gridColumns}% + ${this.gridInlineGap * (column / this.gridColumns)}px)` : undefined,
           blockSize: this.gridColumns ? `${this.fixedRowHeight}px` : undefined,
           '--_lr-virtual-list-row-offset': `${top}px`,
         })}
       >
         ${this.projectionActive
-          ? html`<slot name=${this.rowSlotName(identity)}></slot>`
+          ? html`<slot ?data-gallery-cell=${this.gridColumns > 0} name=${this.rowSlotName(identity)}></slot>`
           : this.renderItem(item, index)}
       </div>
     `;

@@ -32659,7 +32659,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 862,
+              "line": 864,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32848,7 +32848,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 862,
+              "line": 864,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39475,6 +39475,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/navigation-menu/navigation-menu-auto.test.ts",
+              "test": "measures the ${mode} compact row before collapsing and restores it with hysteresis",
+              "target": "menu",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/navigation-menu/navigation-menu.test.ts",
               "test": "passes axe with a panel open",
               "target": "menu",
@@ -41969,6 +41975,12 @@
               "test": "keeps the pan/zoom surface accessible in populated state",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/media/pan-zoom/pan-zoom.test.ts",
+              "test": "lets a control-free viewport fill its allocation while keeping keyboard zoom and scrolling",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -42007,7 +42019,7 @@
           "evidence": [
             {
               "file": "src/components/media/pan-zoom/pan-zoom.test.ts",
-              "test": "contains unbroken localized reset labels inside 320px LTR and RTL allocations",
+              "test": "lets a control-free viewport fill its allocation while keeping keyboard zoom and scrolling",
               "kind": "320px allocation test signal"
             }
           ]

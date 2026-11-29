@@ -227,12 +227,13 @@ import {
   clusterColorExpression,
   heatmapColorExpression,
   heatmapWeightExpression,
-  heatmapZoomValue,
   lineColorExpression,
+  lineOpacityExpression,
   mutedCategoryOpacityExpression,
   pointColorExpression,
   pointRadiusExpression,
   stepExpression,
+  zoomPaintValue,
 } from './map-data-layers.js';
 export { buildGeoJsonPropertyDiff } from './map-geojson-diff.js';
 import { activeElementIn } from '../../../internal/active-element.js';
@@ -932,7 +933,7 @@ export interface LyraMapHeatmapOptions {
   readonly opacity?: number;
 }
 
-/** Feature-driven color and dash patterns for an auto data layer's lines/outlines. */
+/** Paint for an auto data layer's lines and polygon outlines. */
 export interface LyraMapLineOptions {
   /** Feature property for numeric stops or string categories. */
   readonly field?: string;
@@ -946,10 +947,19 @@ export interface LyraMapLineOptions {
   /** Alternating dash and gap lengths in line widths, or up to 32 category/pattern pairs keyed by field.
    * Patterns contain 1–32 lengths in [0, 256] with a positive total. Unmatched features are solid. */
   readonly dash?: readonly number[] | readonly (readonly [string, readonly number[]])[];
-  /** Stroke width in CSS pixels, clamped to [0, 200]. Unset/non-finite restores 2. */
+  /** Constant stroke width in CSS pixels, clamped to [0, 200]. Defaults to 2. */
   readonly width?: number;
-  /** Whole-line opacity, clamped to [0, 1]. Unset/non-finite restores 1. */
+  /** Linear [zoom, width] stops overriding width when usable. The first 32 entries are inspected,
+   * zooms clamp to [0, 24], widths to [0, 200], and valid duplicate zooms are first-wins.
+   * A single usable stop supplies a constant. */
+  readonly widthStops?: readonly (readonly [zoom: number, width: number])[];
+  /** Base opacity clamped to [0, 1]. Defaults to 1. */
   readonly opacity?: number;
+  /** String category/opacity pairs keyed by field. The first 32 pairs are inspected and valid
+   * duplicates are first-wins. Matching features use their category opacity clamped to [0, 1].
+   * Unmatched features use opacity. A hidden legend category multiplies its resulting opacity
+   * by --lr-map-hidden-category-opacity. */
+  readonly opacities?: readonly (readonly [category: string, opacity: number])[];
 }
 
 /** Numeric radius interpolation: inclusive threshold bands or a continuous linear ramp. */
@@ -4283,6 +4293,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Last GeoJSON applied per resolved source id, so an update can be diffed against it rather
    *  than replacing the whole source. Holds a reference, not a copy -- it is only ever compared. */
   private _appliedGeoJson = new Map<string, CanonicalGeoJsonProjection>();
+  private readonly sourceDataRevisions = new WeakMap<MapLibreGeoJsonSource, number>();
   private _nextDataLayerId = 0;
   private nextPointIconId = 0;
   private appliedPointPaint = new Set<string>();
@@ -4546,6 +4557,58 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return this.readiness.whenIdle();
   }
 
+  /**
+   * Reads a page of original GeoJSON point features from an applied clustered `dataLayers` source.
+   * Pass the logical `sourceId` and numeric `feature.properties.cluster_id` from a cluster
+   * `lr-map-click`. The limit defaults to 100 and the zero-based offset defaults to 0.
+   * Features are detached from the engine and returned in its cluster order. Resolves to an
+   * empty array for an invalid page, missing cluster or source, unavailable lookup or stale
+   * result. Cluster IDs are valid only for the current source data.
+   */
+  async getClusterLeaves(
+    sourceId: string,
+    clusterId: number,
+    options: { readonly limit?: number; readonly offset?: number } = {},
+  ): Promise<Feature[]> {
+    const map = this._map;
+    if (!map || !this._styleLoaded || !this.isConnected || typeof sourceId !== 'string' ||
+      !Number.isSafeInteger(clusterId) || clusterId < 0) return [];
+    try {
+      const { limit = 100, offset = 0 } = options;
+      if (!Number.isSafeInteger(limit) || limit <= 0 || !Number.isSafeInteger(offset) || offset < 0) return [];
+      const publicId = sourceId.trim();
+      const layer = this.canonicalDataLayers.find(entry => entry.sourceId === publicId);
+      const resolved = this._appliedDataLayerIds.get(publicId);
+      if (!layer?.cluster || !resolved || this._appliedDataLayerShapes.get(publicId) !== dataLayerShape(layer)) return [];
+      const source = map.getSource(resolved);
+      const lookup = source?.getClusterLeaves;
+      if (!source || typeof lookup !== 'function') return [];
+      const projection = this._appliedGeoJson.get(resolved);
+      if (projection && projection !== layer.geojsonProjection) return [];
+      const revision = this.sourceDataRevisions.get(source);
+      const connection = this._connectGeneration;
+      const generation = this._styleGeneration;
+      const style = this.mapStyle;
+      const dataLayers = this.dataLayers;
+      const leaves = await new Promise<Feature[] | undefined>((resolve, reject) => {
+        const pending = lookup.call(source, clusterId, limit, offset, (error, result) => {
+          if (error == null) resolve(result);
+          else reject(error);
+        });
+        if (pending) void pending.then(resolve, reject);
+      });
+      if (!this.isConnected || !this._styleLoaded || this._map !== map ||
+        this._connectGeneration !== connection || this._styleGeneration !== generation ||
+        this.mapStyle !== style || this.dataLayers !== dataLayers ||
+        this._appliedDataLayerIds.get(publicId) !== resolved || map.getSource(resolved) !== source ||
+        this._appliedGeoJson.get(resolved) !== projection || this.sourceDataRevisions.get(source) !== revision) return [];
+      return Array.isArray(leaves) ? structuredClone(leaves.slice(0, limit)) : [];
+    } catch {
+      // A stale cluster can disappear before the engine's worker reads it.
+      return [];
+    }
+  }
+
   /** Pushes `geojson` into an existing source, preferring an incremental property update over a
    *  whole-source replace. `setData()` always re-tiles everything; `updateData()` (maplibre-gl 3+)
    *  does not, which is the difference between a smooth animated choropleth and a heavy one. */
@@ -4584,6 +4647,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const source = this._map.getSource(resolved) as MapLibreGeoJsonSource | undefined;
     if (typeof source?.updateData !== 'function') return false;
     this._appliedGeoJson.delete(resolved);
+    this.sourceDataRevisions.set(source, (this.sourceDataRevisions.get(source) ?? 0) + 1);
     this.readiness.invalidate();
     source.updateData(diff);
     this.readiness.check();
@@ -8429,6 +8493,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const fillId = `${sourceId}-fill`;
     const lineId = `${sourceId}-line`;
     const circleId = `${sourceId}-circle`;
+    const width = zoomPaintValue(layer.line?.width, 2, 0, 200);
     if (!this._map.getLayer(fillId)) {
       this._map.addLayer({
         id: fillId,
@@ -8445,8 +8510,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         source: sourceId,
         filter: ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]],
         paint: {
-          'line-color': this.lineColor(layer), 'line-width': layer.line?.width ?? 2,
-          ...(layer.line ? { 'line-opacity': layer.line.opacity } : {}),
+          'line-color': this.lineColor(layer), 'line-width': width,
+          ...(layer.line ? { 'line-opacity': this.lineOpacity(layer.line) } : {}),
           ...(layer.line?.dash ? { 'line-dasharray': layer.line.dash } : {}),
         },
       });
@@ -8463,7 +8528,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (layer.line?.dash || this._map.getPaintProperty?.(lineId, 'line-dasharray') != null) {
       this.setMapPaint(lineId, 'line-dasharray', layer.line?.dash ?? null);
     }
-    this.setMapPaint(lineId, 'line-width', layer.line?.width ?? 2);
+    this.setMapPaint(lineId, 'line-width', width);
     this.paintGeometryLayers(sourceId, layer, true);
   }
 
@@ -8476,15 +8541,17 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.setMapPaint(`${sourceId}-fill`, 'fill-opacity', this.fillOpacity);
     const lineId = `${sourceId}-line`;
     this.setMapPaint(lineId, 'line-color', this.lineColor(layer));
-    const line = layer.line;
-    const opacity = line?.opacity ?? 1;
-    const categorical = line?.colors.length || line?.dash?.[0] === 'match';
-    if (applyLineOpacity || categorical) {
-      this.setMapPaint(lineId, 'line-opacity', categorical && line?.field && this.hiddenCategories.length
-        ? mutedCategoryOpacityExpression(line.field, this.hiddenCategories, this.hiddenOpacity * opacity, opacity)
-        : opacity);
+    if (applyLineOpacity || layer.line) {
+      this.setMapPaint(lineId, 'line-opacity', this.lineOpacity(layer.line));
     }
     this.paintPoints(sourceId, layer);
+  }
+
+  private lineOpacity(line: CanonicalMapDataLayer['line']): number | unknown[] {
+    if (!line) return 1;
+    const categorical = line.colors.length || line.dash?.[0] === 'match' || line.categoryOpacities.length;
+    return lineOpacityExpression(line.field, line.opacity, line.categoryOpacities,
+      categorical ? this.hiddenCategories : EMPTY_HIDDEN_CATEGORIES, this.hiddenOpacity);
   }
 
   private lineColor(layer: CanonicalMapDataLayer): string | unknown[] {
@@ -8825,8 +8892,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const options = layer.heatmap;
     const weight = heatmapWeightExpression(options);
     const color = this.heatmapColorExpression(layer);
-    const radius = heatmapZoomValue(options?.radius, DEFAULT_HEATMAP_RADIUS, 1, 200);
-    const intensity = heatmapZoomValue(options?.intensity, DEFAULT_HEATMAP_INTENSITY, 0, 100);
+    const radius = zoomPaintValue(options?.radius, DEFAULT_HEATMAP_RADIUS, 1, 200);
+    const intensity = zoomPaintValue(options?.intensity, DEFAULT_HEATMAP_INTENSITY, 0, 100);
     const opacity = finiteRange(options?.opacity ?? Number.NaN, 1, 0, 1);
     if (!this._map.getLayer(heatmapId)) {
       this._map.addLayer({
@@ -8861,13 +8928,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.setMapPaint(
       heatmapId,
       'heatmap-intensity',
-      heatmapZoomValue(layer.heatmap?.intensity, DEFAULT_HEATMAP_INTENSITY, 0, 100),
+      zoomPaintValue(layer.heatmap?.intensity, DEFAULT_HEATMAP_INTENSITY, 0, 100),
     );
     this.setMapPaint(heatmapId, 'heatmap-color', this.heatmapColorExpression(layer));
     this.setMapPaint(
       heatmapId,
       'heatmap-radius',
-      heatmapZoomValue(layer.heatmap?.radius, DEFAULT_HEATMAP_RADIUS, 1, 200),
+      zoomPaintValue(layer.heatmap?.radius, DEFAULT_HEATMAP_RADIUS, 1, 200),
     );
     this.setMapPaint(
       heatmapId,

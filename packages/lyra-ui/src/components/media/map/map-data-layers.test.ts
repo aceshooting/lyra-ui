@@ -3,7 +3,7 @@ import {
   clusterColorExpression,
   heatmapColorExpression,
   heatmapWeightExpression,
-  heatmapZoomValue,
+  zoomPaintValue,
   lineColorExpression,
   mutedCategoryOpacityExpression,
   pointColorExpression,
@@ -71,11 +71,11 @@ it('normalizes heatmap ranges, zoom stops, and transparent color-ramp floors', (
   ]);
   expect(heatmapWeightExpression({ ...options, weightRange: [10, 2] as const })).to.deep.equal(['get', 'density']);
   expect(heatmapWeightExpression(undefined)).to.equal(undefined);
-  expect(heatmapZoomValue(500, 30, 1, 200)).to.equal(200);
-  expect(heatmapZoomValue([[1, 4], [5, 900]], 30, 1, 200)).to.deep.equal([
+  expect(zoomPaintValue(500, 30, 1, 200)).to.equal(200);
+  expect(zoomPaintValue([[1, 4], [5, 900]], 30, 1, 200)).to.deep.equal([
     'interpolate', ['linear'], ['zoom'], 1, 4, 5, 200,
   ]);
-  expect(heatmapZoomValue([], 30, 1, 200)).to.equal(30);
+  expect(zoomPaintValue([], 30, 1, 200)).to.equal(30);
   expect(heatmapColorExpression([[0.5, 'hot']], [[0.25, 'cool'], [1, 'warm']])).to.deep.equal([
     'interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0, 0, 0, 0)', 0.5, 'hot',
   ]);

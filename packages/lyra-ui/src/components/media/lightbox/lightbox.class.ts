@@ -79,7 +79,7 @@ function snapshotLightboxImages(value: unknown): readonly LyraLightboxImage[] {
   }
 }
 
-/** Where data-mode details sit relative to the image. */
+/** Where details sit relative to the active slide. */
 export type LyraLightboxDetailsPlacement = 'end' | 'bottom';
 
 /**
@@ -141,7 +141,7 @@ const SWIPE_EDGE_RESISTANCE = 0.3;
 const CUSTOM_SLIDE_SLOT = 'slide-content';
 const CUSTOM_SLIDE_ATTRIBUTE = 'data-lightbox-slide';
 /** Pointer targets that own their own drag or tap, so a swipe never starts on them. */
-const SWIPE_EXEMPT = 'video, button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"])';
+const SWIPE_EXEMPT = 'slot[name="stage-overlay"], video, button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"])';
 const MAX_THUMBNAILS = 200;
 /** The documented opening and closing duration properties the surface animations read. */
 const SHOW_DURATION_PROPERTY = '--show-duration';
@@ -250,8 +250,10 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @slot - One or more `<lr-lightbox-item>` elements, with any markup that lays them out.
  * @slot actions - Optional extra toolbar buttons (e.g. download/share/delete), rendered in
  *   `part="toolbar"` between the counter and the close button.
- * @slot details - Optional rich content for the current data-mode image. Update one shared
+ * @slot details - Optional rich content for the current image, video or custom slide. Update one shared
  *   panel on `lr-index-change`. The slot is hidden while a source image loads or fails.
+ * @slot stage-overlay - Content positioned over the active slide. Set pointer-events: auto on
+ *   interactive content such as a drawing canvas. Navigation buttons remain above the overlay.
  * @slot close-icon - Optional close icon used instead of the default.
  * @slot previous-icon - Optional previous icon used instead of the default.
  * @slot next-icon - Optional next icon used instead of the default.
@@ -302,7 +304,7 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @csspart stage - Also exposed as `scroll-container`. Houses the embedded `<lr-pan-zoom>` plus the floating
  *   `previous-button`/`next-button`.
  * @csspart scroll-container - The same element as `stage`.
- * @csspart details - Scrollable wrapper around the data-mode details slot.
+ * @csspart details - Scrollable wrapper around the details slot.
  * @csspart source-loading - Source-mode loading message.
  * @csspart source-error - Source descriptor or image loading error.
  * @csspart source-retry - Retry the current source image after an error.
@@ -550,7 +552,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   /** A nonblank host label names the dialog. Blank labels use the localized `lightboxLabel` default. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
-  /** Place data-mode details at inline-end when space allows, or always below the image. */
+  /** Place details at inline-end when space allows, or always below the slide. */
   @property({ attribute: 'details-placement' }) detailsPlacement: LyraLightboxDetailsPlacement = 'end';
 
   private readonly slotPresence = new SlotPresenceController(this);
@@ -1071,10 +1073,13 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   }
 
   private showsDetails(): boolean {
-    return this.slotPresence.has('details') && !this.itemMode &&
-      (this.imageSource === undefined
-        ? this.imageCount() > 0
-        : this.sourceBindingCurrent && this.sourceController.state === 'ready');
+    return this.slotPresence.has('details') && this.hasActiveSlide();
+  }
+
+  private hasActiveSlide(): boolean {
+    return this.imageSource === undefined
+      ? this.imageCount() > 0
+      : this.sourceBindingCurrent && this.sourceController.state === 'ready';
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1321,7 +1326,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     // Details and slotted controls keep their own scrolling and navigation keys.
     for (const target of event.composedPath() as Node[]) {
       if (target === this) break;
-      if (isElement(target) && target.getAttribute('part') === 'details' && target.getRootNode() === this.shadowRoot) return;
+      if (isElement(target) && target.getRootNode() === this.shadowRoot && target.matches('[part="details"], slot[name="stage-overlay"]')) return;
       if (
         isElement(target) && target.getRootNode() !== this.shadowRoot &&
         target.matches('a[href], button, [role="button"], [role="link"], [role="slider"], input, select, textarea, [contenteditable]:not([contenteditable="false"])')
@@ -1523,6 +1528,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                 @lr-zoom-change=${this.onZoomChange}
               ></lr-pan-zoom>
             </div>
+            <slot name="stage-overlay" ?hidden=${!this.hasActiveSlide()}></slot>
             ${count > 1 && !this.withoutNavigation
               ? html`
                   <button

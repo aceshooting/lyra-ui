@@ -115,6 +115,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Nastavi sve',
   transferManagerCancelAll: 'Otkaži sve',
   transferManagerRetryAll: 'Pokušaj sve ponovo',
+  transferManagerClearFinished: 'Ukloni završene prenose',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} od {total}',
   transferManagerEta: 'Preostalo vreme: {duration}',

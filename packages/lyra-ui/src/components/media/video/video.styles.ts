@@ -27,6 +27,9 @@ export const styles = css`
 
   :host(:where([fit='contain'])) {
     block-size: 100%;
+    /* Stretch takes the positioned host's insets out of the available block size. */
+    block-size: -webkit-fill-available;
+    block-size: stretch;
     min-block-size: 0;
   }
 

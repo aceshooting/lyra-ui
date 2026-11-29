@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Endeleza zote',
   transferManagerCancelAll: 'Ghairi zote',
   transferManagerRetryAll: 'Jaribu zote tena',
+  transferManagerClearFinished: 'Ondoa uhamisho uliokoma',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} kati ya {total}',
   transferManagerEta: 'Muda uliosalia: {duration}',

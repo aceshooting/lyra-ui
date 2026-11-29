@@ -3,11 +3,14 @@ import { finiteCount } from '../../../internal/numbers.js';
 
 export type LyraTransferStatus = 'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled';
 export type LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry';
+export type TransferBulkAction = LyraTransferAction | 'clear';
 
 /** Host-owned snapshot of one transfer. Byte counters are cumulative. */
 export interface LyraTransfer {
   readonly id: string;
   readonly name: string;
+  /** Optional plain-text context supplied by the application. */
+  readonly detail?: string;
   readonly status: LyraTransferStatus;
   readonly bytesDone: number;
   readonly bytesTotal?: number;
@@ -64,22 +67,28 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
     if (typeof id !== 'string' || !id.trim() || typeof name !== 'string' || !name.trim() || !isTransferStatus(status)) return undefined;
     const done = readOwnDataValue(row, 'bytesDone');
     const total = readOwnDataValue(row, 'bytesTotal');
+    const detail = readOwnDataValue(row, 'detail');
     const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
     const bytesDone = finiteCount(typeof done === 'number' ? done : 0, 0, bytesTotal);
-    return Object.freeze({ id, name, status, bytesDone, ...(bytesTotal === undefined ? {} : { bytesTotal }) });
+    return Object.freeze({
+      id, name, status, bytesDone,
+      ...(bytesTotal === undefined ? {} : { bytesTotal }),
+      ...(typeof detail === 'string' ? { detail } : {}),
+    });
   }, indices.length, emptyTransfers, row => row.id);
 }
 
-export function canTransferAction(status: LyraTransferStatus, action: LyraTransferAction): boolean {
+export function canTransferAction(status: LyraTransferStatus, action: TransferBulkAction): boolean {
   switch (action) {
     case 'pause': return status === 'queued' || status === 'active';
     case 'resume': return status === 'paused';
     case 'cancel': return status === 'queued' || status === 'active' || status === 'paused';
     case 'retry': return status === 'error' || status === 'cancelled';
+    case 'clear': return status === 'done' || status === 'error' || status === 'cancelled';
   }
 }
 
-export function eligibleTransferIds(transfers: readonly LyraTransfer[], action: LyraTransferAction): readonly string[] {
+export function eligibleTransferIds(transfers: readonly LyraTransfer[], action: TransferBulkAction): readonly string[] {
   return Object.freeze(transfers.filter(row => canTransferAction(row.status, action)).map(row => row.id));
 }
 

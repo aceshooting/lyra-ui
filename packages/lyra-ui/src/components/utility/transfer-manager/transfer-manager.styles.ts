@@ -72,7 +72,11 @@ export const styles = css`
   }
   [part='name'] { font-weight: var(--lr-font-weight-semibold); }
   [part='status'] { font-size: var(--lr-font-size-sm); }
-  [part='item'] [part='progress'], [part='metrics'], [part='item-actions'] {
+  [part='detail'] {
+    font-size: var(--lr-font-size-sm);
+    color: var(--lr-color-text-quiet);
+  }
+  [part='item'] [part='progress'], [part='detail'], [part='metrics'], [part='item-actions'] {
     grid-column: 1 / -1;
   }
   [part='bulk-actions'], [part='item-actions'] {

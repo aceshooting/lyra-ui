@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: '편집 후',
   imageEditorAspect: '자르기 가로세로 비율',
   imageEditorCropScale: '자르기 크기',
+  imageEditorStraighten: '기울기 보정 (°)',
   imageEditorCropX: '가로 자르기 위치',
   imageEditorCropY: '세로 자르기 위치',
   imageEditorFlipX: '좌우 뒤집기',

@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'As e be now',
   imageEditorAspect: 'Crop width and height ratio',
   imageEditorCropScale: 'How big di crop be',
+  imageEditorStraighten: 'Angle to straighten di picture (°)',
   imageEditorCropX: 'Move crop left or right',
   imageEditorCropY: 'Move crop up or down',
   imageEditorFlipX: 'Flip left to right',

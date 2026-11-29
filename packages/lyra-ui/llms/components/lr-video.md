@@ -78,7 +78,8 @@ control-bar play toggle is hidden until the poster is dismissed.
 when metadata arrives and updates on native video resize. It uses the CSS ratio while those
 dimensions are unavailable. `fit: 'default' | 'contain' = 'default'` (reflected) controls how the
 player fills its allocation. `contain` centers the player within the available width and height
-while preserving its ratio. Give the stage a definite block size to bound the height.
+while preserving its ratio. Give the stage a definite block size to bound the height. For an
+absolutely positioned player, set both block insets to reserve space above and below the video.
 
 ```html
 <script type="module">

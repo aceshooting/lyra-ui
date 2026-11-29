@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Barchasini davom ettirish',
   transferManagerCancelAll: 'Barchasini bekor qilish',
   transferManagerRetryAll: 'Barchasini qayta urinish',
+  transferManagerClearFinished: 'Yakunlangan uzatishlarni olib tashlash',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{total} dan {done}',
   transferManagerEta: 'Qolgan vaqt: {duration}',

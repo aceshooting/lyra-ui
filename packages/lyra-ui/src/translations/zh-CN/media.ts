@@ -126,6 +126,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: '编辑后',
   imageEditorAspect: '裁剪宽高比',
   imageEditorCropScale: '裁剪大小',
+  imageEditorStraighten: '拉直角度 (°)',
   imageEditorCropX: '水平裁剪位置',
   imageEditorCropY: '垂直裁剪位置',
   imageEditorFlipX: '水平翻转',

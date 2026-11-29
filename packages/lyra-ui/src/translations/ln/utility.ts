@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Koba na nyonso',
   transferManagerCancelAll: 'Longola nyonso',
   transferManagerRetryAll: 'Meka nyonso lisusu',
+  transferManagerClearFinished: 'Longola botindiki oyo esili',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} kati na {total}',
   transferManagerEta: 'Ntango oyo etikali: {duration}',

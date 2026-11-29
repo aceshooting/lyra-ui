@@ -87,6 +87,21 @@ describe('lr-video source geometry', () => {
     }
   });
 
+  it('fits a positioned player between its block insets', async () => {
+    const stage = await fixture<HTMLElement>(html`<div style="position: relative; width: 640px; height: 300px">
+      <lr-video fit="contain" controls="none"
+        style="position: absolute; inset: 20px 0 40px"></lr-video>
+    </div>`);
+    const el = stage.querySelector<LyraVideo>('lr-video')!;
+    const box = stage.getBoundingClientRect();
+    const player = el.getBoundingClientRect();
+    expect(player.top).to.be.closeTo(box.top + 20, 1);
+    expect(player.bottom).to.be.closeTo(box.bottom - 40, 1);
+    const frame = bounds(el, 'video-wrapper');
+    expectRatio(frame, 16 / 9);
+    expect(frame.height).to.be.closeTo(player.height, 1);
+  });
+
   it('allocates space for the full control bar below narrow contained media', async () => {
     const stage = await fixture<HTMLElement>(html`<div style="width: 320px; height: 220px">
       <lr-video fit="contain" controls="full" style="--aspect-ratio: 1"></lr-video>

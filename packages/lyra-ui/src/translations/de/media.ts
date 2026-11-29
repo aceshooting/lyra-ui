@@ -128,6 +128,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'Nachher',
   imageEditorAspect: 'Seitenverhältnis des Ausschnitts',
   imageEditorCropScale: 'Größe des Ausschnitts',
+  imageEditorStraighten: 'Ausrichtungswinkel (°)',
   imageEditorCropX: 'Horizontale Position des Ausschnitts',
   imageEditorCropY: 'Vertikale Position des Ausschnitts',
   imageEditorFlipX: 'Horizontal spiegeln',

@@ -10,13 +10,13 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   canTransferAction, eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics,
-  transferMetrics, type LyraTransfer, type LyraTransferAction, type TransferMetrics, type TransferSample,
+  transferMetrics, type LyraTransfer, type TransferBulkAction, type TransferMetrics, type TransferSample,
 } from './transfer-manager-metrics.js';
 import { styles } from './transfer-manager.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_connectorManagerStatusChanged, LYRA_DEFAULT_expand, LYRA_DEFAULT_pause, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCount, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_transferManagerBytes, LYRA_DEFAULT_transferManagerCancelAll, LYRA_DEFAULT_transferManagerCancelled, LYRA_DEFAULT_transferManagerCount, LYRA_DEFAULT_transferManagerEmpty, LYRA_DEFAULT_transferManagerEta, LYRA_DEFAULT_transferManagerItemAction, LYRA_DEFAULT_transferManagerLabel, LYRA_DEFAULT_transferManagerPauseAll, LYRA_DEFAULT_transferManagerPaused, LYRA_DEFAULT_transferManagerResume, LYRA_DEFAULT_transferManagerResumeAll, LYRA_DEFAULT_transferManagerRetryAll, LYRA_DEFAULT_transferManagerUnknownEta } from '../../../internal/default-strings/utility.generated.js';
+import { LYRA_DEFAULT_transferManagerBytes, LYRA_DEFAULT_transferManagerCancelAll, LYRA_DEFAULT_transferManagerCancelled, LYRA_DEFAULT_transferManagerClearFinished, LYRA_DEFAULT_transferManagerCount, LYRA_DEFAULT_transferManagerEmpty, LYRA_DEFAULT_transferManagerEta, LYRA_DEFAULT_transferManagerItemAction, LYRA_DEFAULT_transferManagerLabel, LYRA_DEFAULT_transferManagerPauseAll, LYRA_DEFAULT_transferManagerPaused, LYRA_DEFAULT_transferManagerResume, LYRA_DEFAULT_transferManagerResumeAll, LYRA_DEFAULT_transferManagerRetryAll, LYRA_DEFAULT_transferManagerUnknownEta } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -28,13 +28,16 @@ export interface LyraTransferManagerEventMap {
   'lr-transfer-resume': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-cancel': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-retry': CustomEvent<LyraTransferActionDetail>;
+  'lr-transfer-clear': CustomEvent<LyraTransferActionDetail>;
 }
 
 const ACTIONS = ['pause', 'resume', 'cancel', 'retry'] as const;
+const BULK_ACTIONS = [...ACTIONS, 'clear'] as const;
 const ACTION_LABEL = { pause: 'pause', resume: 'transferManagerResume', cancel: 'cancel', retry: 'retry' } as const;
 const BULK_LABEL = {
   pause: 'transferManagerPauseAll', resume: 'transferManagerResumeAll',
   cancel: 'transferManagerCancelAll', retry: 'transferManagerRetryAll',
+  clear: 'transferManagerClearFinished',
 } as const;
 const STATUS_LABEL = {
   queued: 'statusPending', active: 'statusRunning', paused: 'transferManagerPaused', done: 'statusSuccess',
@@ -56,6 +59,7 @@ const PAGE_SIZE = 100;
  * @event lr-transfer-resume - Requests resuming paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-cancel - Requests cancelling queued, active or paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-retry - Requests retrying failed or cancelled transfers. Detail contains eligible ids in input order.
+ * @event lr-transfer-clear - Requests removing completed, failed or cancelled transfers from the queue. Detail contains eligible ids in input order.
  * @csspart base - The named transfer region.
  * @csspart header - The disclosure header.
  * @csspart disclosure - The expand or collapse button.
@@ -67,6 +71,7 @@ const PAGE_SIZE = 100;
  * @csspart item - One transfer row.
  * @csspart name - The transfer name.
  * @csspart status - The localized transfer state.
+ * @csspart detail - Optional plain-text transfer context.
  * @csspart metrics - The byte, rate and remaining-time values.
  * @csspart bytes - Transferred and known total bytes.
  * @csspart rate - The measured transfer rate.
@@ -97,6 +102,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     transferManagerBytes: LYRA_DEFAULT_transferManagerBytes,
     transferManagerCancelAll: LYRA_DEFAULT_transferManagerCancelAll,
     transferManagerCancelled: LYRA_DEFAULT_transferManagerCancelled,
+    transferManagerClearFinished: LYRA_DEFAULT_transferManagerClearFinished,
     transferManagerCount: LYRA_DEFAULT_transferManagerCount,
     transferManagerEmpty: LYRA_DEFAULT_transferManagerEmpty,
     transferManagerEta: LYRA_DEFAULT_transferManagerEta,
@@ -116,11 +122,18 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   static staleRateMs = 10_000;
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
-    'lr-transfer-pause', 'lr-transfer-resume', 'lr-transfer-cancel', 'lr-transfer-retry',
+    'lr-transfer-pause', 'lr-transfer-resume', 'lr-transfer-cancel', 'lr-transfer-retry', 'lr-transfer-clear',
   ]);
   // Every ID array is freshly allocated and frozen before dispatch; retain the complete selection.
-  protected static override readonly identityEventDetailProperties = Object.freeze({
+  // Keep the protected override shape compatible with subclasses that configure the original events.
+  protected static override readonly identityEventDetailProperties: Readonly<{
+    'lr-transfer-pause': string[];
+    'lr-transfer-resume': string[];
+    'lr-transfer-cancel': string[];
+    'lr-transfer-retry': string[];
+  }> = Object.freeze({
     'lr-transfer-pause': ['ids'], 'lr-transfer-resume': ['ids'], 'lr-transfer-cancel': ['ids'], 'lr-transfer-retry': ['ids'],
+    'lr-transfer-clear': ['ids'],
   });
 
   private rows: readonly LyraTransfer[] = Object.freeze([]);
@@ -143,7 +156,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   @state() private visibleCount = PAGE_SIZE;
   private samples: ReadonlyMap<string, TransferSample> = new Map();
   private summary = totalTransferMetrics(this.rows, this.samples);
-  private bulkActions: readonly LyraTransferAction[] = [];
+  private bulkActions: readonly TransferBulkAction[] = [];
   @state() private rateStale = false;
   private staleTimer?: ReturnType<typeof setTimeout>;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
@@ -213,10 +226,10 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       this.staleTimer = setTimeout(() => { this.staleTimer = undefined; this.rateStale = true; }, (this.constructor as typeof LyraTransferManager).staleRateMs);
     }
     this.summary = totalTransferMetrics(this.rows, this.samples);
-    this.bulkActions = ACTIONS.filter(action => this.rows.some(row => canTransferAction(row.status, action)));
+    this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferAction(row.status, action)));
   }
 
-  private requestAction(action: LyraTransferAction, id?: string): void {
+  private requestAction(action: TransferBulkAction, id?: string): void {
     let ids: readonly string[];
     if (id === undefined) {
       ids = eligibleTransferIds(this.rows, action);
@@ -231,11 +244,12 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       case 'resume': this.emit('lr-transfer-resume', { ids }); break;
       case 'cancel': this.emit('lr-transfer-cancel', { ids }); break;
       case 'retry': this.emit('lr-transfer-retry', { ids }); break;
+      case 'clear': this.emit('lr-transfer-clear', { ids }); break;
     }
   }
 
-  private actionButton(action: LyraTransferAction, row?: LyraTransfer): TemplateResult {
-    const label = row ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
+  private actionButton(action: TransferBulkAction, row?: LyraTransfer): TemplateResult {
+    const label = row && action !== 'clear' ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
     return html`<button type="button" part="action" data-action=${action} data-transfer-id=${row?.id ?? nothing}
       aria-label=${row ? this.localize('transferManagerItemAction', undefined, { action: label, name: row.name }) : nothing}
       @click=${() => this.requestAction(action, row?.id)}>${label}</button>`;
@@ -275,6 +289,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     return html`<li part="item" data-id=${row.id} data-status=${row.status}
       aria-posinset=${index + 1} aria-setsize=${this.rows.length}>
       <bdi part="name">${row.name}</bdi><span part="status">${this.localize(STATUS_LABEL[row.status])}</span>
+      ${row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing}
       <progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>
       ${this.metrics(value)}
       <div part="item-actions">${repeat(ACTIONS.filter(action => canTransferAction(row.status, action)), action => action,

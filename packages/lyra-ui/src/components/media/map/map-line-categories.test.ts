@@ -31,10 +31,14 @@ for (const engine of ['modular', 'maplibre'] as const) {
       })) },
       line: { field: 'mode', width: 5, colors: [['air', 'red'], ['rail', 'blue']], dash: [['air', [3, 3]]] },
     };
+    const scalarWidth: number | undefined = layer.line?.width;
+    const scalarOpacity: number | undefined = layer.line?.opacity;
+    expect(scalarWidth).to.equal(5);
+    expect(scalarOpacity).to.equal(undefined);
     el.dataLayers = [layer];
     await el.updateComplete;
     await waitUntil(() => map.loaded() && map.queryRenderedFeatures().length >= 2, 'routes visible', { timeout: 5000 });
-    const countPixels = (channels = [0, 2]) => new Promise<number[]>(resolve => {
+    const capture = <T>(read: (context: CanvasRenderingContext2D, source: HTMLCanvasElement) => T) => new Promise<T>(resolve => {
       map.once('render', () => {
         const canvas = document.createElement('canvas');
         const source = map.getCanvas();
@@ -42,17 +46,29 @@ for (const engine of ['modular', 'maplibre'] as const) {
         canvas.height = source.height;
         const context = canvas.getContext('2d')!;
         context.drawImage(source, 0, 0);
-        resolve([0, 0.01].map((latitude, index) => {
-          const y = Math.round(map.project([0, latitude]).y * source.height / source.clientHeight);
-          const pixels = context.getImageData(0, y, canvas.width, 1).data;
-          let count = 0;
-          for (let offset = 0; offset < pixels.length; offset += 4) {
-            if (pixels[offset + channels[index]!]! > 200 && pixels[offset + 3]! > 200) count++;
-          }
-          return count / canvas.width;
-        }));
+        resolve(read(context, source));
       });
       map.triggerRepaint();
+    });
+    const rowAt = (latitude: number, source: HTMLCanvasElement) =>
+      Math.round(map.project([0, latitude]).y * source.height / source.clientHeight);
+    const countPixels = (channels = [0, 2]) => capture((context, source) => [0, 0.01].map((latitude, index) => {
+      const pixels = context.getImageData(0, rowAt(latitude, source), source.width, 1).data;
+      let count = 0;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (pixels[offset + channels[index]!]! > 200 && pixels[offset + 3]! > 200) count++;
+      }
+      return count / source.width;
+    }));
+    const opacityAt = (latitude: number) => capture((context, source) =>
+      context.getImageData(source.width / 2, rowAt(latitude, source), 1, 1).data[3]!);
+    const railWidth = () => capture((context, source) => {
+      const ratio = source.height / source.clientHeight;
+      const radius = Math.ceil(8 * ratio);
+      const pixels = context.getImageData(source.width / 2, rowAt(0.01, source) - radius, 1, 2 * radius).data;
+      let width = 0;
+      for (let offset = 3; offset < pixels.length; offset += 4) width += pixels[offset]! / 255;
+      return width / ratio;
     });
     const [air, rail] = await countPixels();
     expect(air).to.be.within(0.3, 0.7);
@@ -81,6 +97,39 @@ for (const engine of ['modular', 'maplibre'] as const) {
     await el.updateComplete; await el.whenIdle();
     const [, restored] = await countPixels([0, 0]);
     expect(restored).to.be.greaterThan(0.95);
+
+    el.dataLayers = [{ ...layer, strokeColor: 'red', line: {
+      field: 'mode', width: 3, widthStops: [[13, 12], [11, 4]], opacity: 0.8, opacities: [['air', 0.5]],
+    } }];
+    await el.updateComplete; await el.whenIdle();
+    const lineId = map.getStyle().layers.find(row => row.type === 'line')!.id;
+    expect(map.getPaintProperty(lineId, 'line-width')).to.deep.equal([
+      'interpolate', ['linear'], ['zoom'], 11, 4, 13, 12,
+    ]);
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.deep.equal([
+      'match', ['get', 'mode'], 'air', 0.5, 0.8,
+    ]);
+    expect(await opacityAt(0)).to.be.closeTo(128, 8);
+    expect(await railWidth()).to.be.closeTo(8 * 0.8, 1);
+    el.zoom = 11;
+    await el.updateComplete; await el.whenIdle();
+    expect(await railWidth()).to.be.closeTo(4 * 0.8, 1);
+    el.hiddenCategories = ['air', 'rail'];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.deep.equal([
+      'match', ['get', 'mode'], 'air', 0.075, 'rail', 0.12, 0.8,
+    ]);
+    expect(await opacityAt(0)).to.be.closeTo(19, 5);
+    expect(await opacityAt(0.01)).to.be.closeTo(31, 5);
+    el.hiddenCategories = [];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.deep.equal([
+      'match', ['get', 'mode'], 'air', 0.5, 0.8,
+    ]);
+    el.dataLayers = [{ ...layer, line: undefined }];
+    await el.updateComplete; await el.whenIdle();
+    expect(map.getPaintProperty(lineId, 'line-opacity')).to.equal(1);
+    expect(map.getPaintProperty(lineId, 'line-width')).to.equal(2);
     expect(errors).to.deep.equal([]);
   });
 }

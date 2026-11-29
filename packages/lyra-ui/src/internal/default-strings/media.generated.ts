@@ -76,6 +76,7 @@ export const LYRA_DEFAULT_imageEditorOriginal: LyraMessage = 'Original';
 export const LYRA_DEFAULT_imageEditorPreset: LyraMessage = 'Preset';
 export const LYRA_DEFAULT_imageEditorSaturation: LyraMessage = 'Saturation';
 export const LYRA_DEFAULT_imageEditorShadows: LyraMessage = 'Shadows';
+export const LYRA_DEFAULT_imageEditorStraighten: LyraMessage = 'Straighten (degrees)';
 export const LYRA_DEFAULT_imageEditorTint: LyraMessage = 'Tint';
 export const LYRA_DEFAULT_imageEditorVibrance: LyraMessage = 'Vibrance';
 export const LYRA_DEFAULT_imageEditorVignette: LyraMessage = 'Vignette';

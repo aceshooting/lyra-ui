@@ -67,6 +67,23 @@ export function mutedCategoryOpacityExpression(
   return ['match', ['get', field], ...categories.flatMap((value) => [value, opacity]), visibleOpacity];
 }
 
+/** Composes categorical line opacity with the interactive legend's hidden-category multiplier. */
+export function lineOpacityExpression(
+  field: string | undefined,
+  opacity: number,
+  categories: readonly (readonly [string, number])[],
+  hidden: readonly string[],
+  multiplier: number,
+): number | unknown[] {
+  if (!field || (!categories.length && !hidden.length)) return opacity;
+  if (!categories.length) return mutedCategoryOpacityExpression(field, hidden, opacity * multiplier, opacity);
+  const outputs = new Map(categories);
+  for (const category of hidden) {
+    outputs.set(category, (outputs.get(category) ?? opacity) * multiplier);
+  }
+  return ['match', ['get', field], ...Array.from(outputs).flat(), opacity];
+}
+
 /** Converts a normalized scalar or ramp radius to MapLibre's data expression. */
 export function pointRadiusExpression(radius: number | MapDataLayerPointRadius): number | unknown[] {
   if (typeof radius === 'number') return radius;
@@ -97,7 +114,7 @@ export function heatmapWeightExpression(options: MapDataLayerHeatmapOptions | un
 }
 
 /** Normalizes a scalar-or-zoom-stop paint value to a bounded MapLibre expression. */
-export function heatmapZoomValue(
+export function zoomPaintValue(
   value: number | readonly (readonly [number, number])[] | undefined,
   fallback: number,
   min: number,

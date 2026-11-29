@@ -19,6 +19,13 @@ export interface MapLibreGeoJsonSource {
     clusterId: number,
     callback?: (error: unknown, zoom?: number) => void,
   ): Promise<number> | void;
+  /** Retrieves an ordered page of original points from a clustered GeoJSON source. */
+  getClusterLeaves?(
+    clusterId: number,
+    limit: number,
+    offset: number,
+    callback?: (error: unknown, leaves?: Feature[]) => void,
+  ): Promise<Feature[]> | void;
 }
 
 /** Consumer-authored incremental GeoJSON changes, forwarded to the active map engine. */

@@ -1,4 +1,5 @@
 import { fixture, html, waitUntil } from '@open-wc/testing';
+import type { Feature } from 'geojson';
 import type { LyraMap, LyraMapStyleSpecification } from '../src/components/lr-map.js';
 
 // A scripted MapLibre-compatible engine installed at lr-map's library seam, so overlay and data
@@ -18,6 +19,8 @@ class ScriptedSource {
   /** `callback` serves a peer that predates promise-returning cluster lookups. */
   callbackStyle = false;
   readonly expansionRequests: number[] = [];
+  readonly leafRequests: [number, number, number][] = [];
+  leaves: Feature[] = [];
   constructor(readonly spec: Record<string, unknown>) {}
   setData(): void {}
   getClusterExpansionZoom(clusterId: number, callback?: (error: unknown, zoom?: number) => void): Promise<number> | void {
@@ -27,6 +30,16 @@ class ScriptedSource {
       return undefined;
     }
     return Promise.resolve(this.expansionZoom);
+  }
+  getClusterLeaves(clusterId: number, limit: number, offset: number,
+    callback?: (error: unknown, leaves?: Feature[]) => void): Promise<Feature[]> | void {
+    this.leafRequests.push([clusterId, limit, offset]);
+    const page = this.leaves.slice(offset, offset + limit);
+    if (this.callbackStyle) {
+      callback?.(null, page);
+      return undefined;
+    }
+    return Promise.resolve(page);
   }
 }
 

@@ -130,6 +130,7 @@ const strings: LyraLocaleStrings = {
   imageEditorAfter: 'אחרי',
   imageEditorAspect: 'יחס ממדים לחיתוך',
   imageEditorCropScale: 'גודל החיתוך',
+  imageEditorStraighten: 'זווית יישור (°)',
   imageEditorCropX: 'מיקום החיתוך האופקי',
   imageEditorCropY: 'מיקום החיתוך האנכי',
   imageEditorFlipX: 'היפוך אופקי',

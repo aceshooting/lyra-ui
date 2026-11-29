@@ -115,6 +115,7 @@ const strings: LyraLocaleStrings = {
   transferManagerResumeAll: 'Turpināt visus',
   transferManagerCancelAll: 'Atcelt visus',
   transferManagerRetryAll: 'Mēģināt visus vēlreiz',
+  transferManagerClearFinished: 'Noņemt beigušās pārsūtīšanas',
   transferManagerItemAction: '{action}: {name}',
   transferManagerBytes: '{done} no {total}',
   transferManagerEta: 'Atlicis: {duration}',
