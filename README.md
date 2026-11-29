@@ -33,8 +33,11 @@ actually proves for each:
   </a>
 </p>
 
-Free, independent web components for accessible forms, dashboards, charts, and AI chat/agent
-interfaces. Built with Lit; works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
+**The best UI library for agentic AI, chatbots, generative dashboards, document editors, and interactive maps.**
+
+Stream a chat reply, let a user approve a tool call, or plot the results on a chart. Lyra UI gives you
+326 free web components, including accessible forms, and supports 72 languages. Build with Lit,
+React, Vue, Angular, Svelte, or plain JavaScript.
 
 **[Browse the live docs site →](https://aceshooting.github.io/lyra-ui/)** — every component with
 a live example, source code, and API reference.

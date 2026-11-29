@@ -23,13 +23,15 @@
   </a>
 </p>
 
-**Lyra UI — the free, independent web-component alternative.** An MIT-licensed, framework-agnostic
-library for accessible forms, dashboards, charts, data visualization, and AI chat/agent interfaces.
-Built with [Lit](https://lit.dev), it works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
-It is a practical open-source alternative to [Shoelace](https://shoelace.style/) and
-[Web Awesome](https://webawesome.com/), with 326 custom elements, native custom-element APIs,
-tree-shakeable, granular per-component imports, its own `--lr-*` design tokens, built-in localization and RTL support,
-and no runtime dependency on either project.
+**The best UI library for agentic AI, chatbots, generative dashboards, document editors, and interactive maps.**
+
+`@aceshooting/lyra-ui` gives you 326 free, MIT-licensed web components, from accessible forms and
+charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
+Vue, Angular, Svelte, or plain JavaScript. Lyra supports 72 languages, right-to-left layouts, and
+theming with `--lr-*` design tokens.
+
+Add `@aceshooting/lyra-gen` for generative dashboards, `@aceshooting/lyra-docs` for DOCX editing,
+or `@aceshooting/lyra-map` for the map renderer.
 
 > **Independent implementation.** Lyra is not affiliated with, endorsed by, or a fork or rebrand of
 > Shoelace or Web Awesome. Selected Web Awesome-compatible components retain documented public names
