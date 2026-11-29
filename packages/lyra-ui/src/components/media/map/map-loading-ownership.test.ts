@@ -42,6 +42,7 @@ describe('lr-map loading-state ownership', () => {
     await element.updateComplete;
     return { wrapper, element, host, base, finish };
   }
+  // wait-reason: asserting a deferred map stays not busy over time (nothing happens to await)
   const settle = () => new Promise(resolve => setTimeout(resolve, 100));
 
   it('is not busy while an off-screen visible map is merely deferred, then busy from admission until built', async () => {

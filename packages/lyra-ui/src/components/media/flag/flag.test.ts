@@ -374,6 +374,7 @@ describe('src (pre-resolved URL, bypasses the peer-package lookup)', () => {
     const el = wrapper.querySelector('lr-flag') as LyraFlag;
     try {
       await waitUntil(() => el.getAttribute('aria-busy') === 'false', 'a deferred off-screen flag stayed busy');
+      // wait-reason: asserting the deferred off-screen flag stays not busy (no load event to await)
       await aTimeout(100);
       expect(el.getAttribute('aria-busy')).to.equal('false');
       wrapper.scrollIntoView();
