@@ -553,7 +553,9 @@ it('settles a vetoed nested approval through finalizePendingApproval/revertPendi
   expect(dialog.open).to.be.false;
 });
 
-it('keeps every example of a large batch whose tool traces would exhaust a per-field budget', async () => {
+it('keeps every example of a large batch whose tool traces would exhaust a per-field budget', async function () {
+  // Allow the same WebKit render time as the 500-row ceiling fixture below.
+  this.timeout(30_000);
   const traced = (index: number): EvalExampleResult => ({
     id: `ex-${index}`,
     status: { kind: 'done' },
