@@ -7315,6 +7315,7 @@ particular country. Representative language mappings also include `lb` (Luxembou
     readonly compact?: boolean;
     readonly customAttribution?: string | LyraMapAttributionLink | readonly (string | LyraMapAttributionLink)[];
     readonly initialExpanded?: boolean;
+    readonly attributionOrder?: LyraMapAttributionOrder;
   }`
   `LyraMapAttributionToggleDetail {
     readonly expanded: boolean;
