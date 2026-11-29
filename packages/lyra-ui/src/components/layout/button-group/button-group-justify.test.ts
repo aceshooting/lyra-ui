@@ -12,10 +12,12 @@ describe('lr-button-group --lr-button-group-justify', () => {
     const edges = (group: Element) => {
       const host = group.getBoundingClientRect();
       const buttons = Array.from(group.querySelectorAll('lr-button')).map((b) => b.getBoundingClientRect());
-      return { start: Math.round(buttons[0]!.left - host.left), end: Math.round(host.right - buttons[1]!.right) };
+      return { start: buttons[0]!.left - host.left, end: host.right - buttons[1]!.right };
     };
-    expect(edges(spread!)).to.deep.equal({ start: 0, end: 0 });
-    expect(edges(plain!).start).to.equal(0);
+    const spreadEdges = edges(spread!);
+    expect(spreadEdges.start).to.be.closeTo(0, 0.5);
+    expect(spreadEdges.end).to.be.closeTo(0, 0.5);
+    expect(edges(plain!).start).to.be.closeTo(0, 0.5);
     expect(edges(plain!).end).to.be.greaterThan(100);
   });
 });
