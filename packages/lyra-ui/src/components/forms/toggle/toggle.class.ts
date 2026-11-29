@@ -483,9 +483,11 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
       @click=${this.onClick}
       @focus=${this.onFocus}
       @blur=${this.onBlur}
-    ><span part="start" ?hidden=${!this.slots.has('start')}><slot name="start"></slot></span
+    ><span part="start" ?hidden=${!this.slots.has('start')}
+      ?data-textless=${this.slots.hasResolved('start') && this.slots.textless('start')}><slot name="start"></slot></span
     ><span part="label" ?data-icon-only=${this.isIconOnly}><slot @slotchange=${this.onDefaultSlotChange}></slot></span
-    ><span part="end" ?hidden=${!this.slots.has('end')}><slot name="end"></slot></span></button>`;
+    ><span part="end" ?hidden=${!this.slots.has('end')}
+      ?data-textless=${this.slots.hasResolved('end') && this.slots.textless('end')}><slot name="end"></slot></span></button>`;
   }
 }
 

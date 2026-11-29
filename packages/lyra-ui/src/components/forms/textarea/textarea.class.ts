@@ -485,7 +485,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * it writes only the axes present and returns `undefined`. Returns `undefined` either way before
    * the internal textarea has rendered.
    */
-  scrollPosition(position?: { top?: number; left?: number }): { top: number; left: number } | undefined {
+  scrollPosition(position?: { top?: number | undefined; left?: number | undefined }): { top: number; left: number } | undefined {
     const ta = this.textareaEl;
     if (!ta) return undefined;
     if (position) {

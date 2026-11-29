@@ -9,6 +9,24 @@ import type { LyraRadioButton } from './radio-button.class.js';
 import type { LyraRadioGroup } from './radio-group.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
+it('keeps a single fixed graphic visible through both compact button authoring paths', async () => {
+  for (const markup of [
+    html`<lr-radio-button size="2xs" aria-label="Details"
+      style="inline-size: 32px; --lr-form-control-padding-inline: 0; --lr-radio-button-gap: 0">
+      <svg slot="prefix" width="18" height="18" aria-hidden="true"></svg>
+    </lr-radio-button>`,
+    html`<lr-radio appearance="button" size="2xs" aria-label="Details" dir="rtl"
+      style="inline-size: 32px; --lr-form-control-padding-inline: 0; --lr-radio-button-gap: 0">
+      <svg slot="suffix" width="18" height="18" aria-hidden="true"></svg>
+    </lr-radio>`,
+  ]) {
+    const el = await fixture(markup);
+    const graphic = el.querySelector('svg')!;
+    const wrapper = graphic.assignedSlot!.parentElement!;
+    expect(wrapper.getBoundingClientRect().width).to.be.closeTo(18, 0.5);
+  }
+});
+
 it('themes the button-content gap for both button authoring paths', async () => {
   for (const markup of [
     html`<lr-radio-button style="--lr-radio-button-gap: 13px">Label</lr-radio-button>`,

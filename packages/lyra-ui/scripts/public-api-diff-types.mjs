@@ -89,6 +89,13 @@ export function findTopLevel(text, wanted) {
   return -1;
 }
 
+/** A top-level arrow owns the entire remaining return type, including unions. */
+export function functionArrowIndex(text) {
+  if (!text.includes('=>')) return -1;
+  const index = findTopLevel(text, '=');
+  return index >= 0 && text.startsWith('=>', index) ? index : -1;
+}
+
 export function stripOuterParens(text) {
   let value = text.trim();
   while (value.startsWith('(') && matchingIndex(value, 0) === value.length - 1) {
@@ -130,10 +137,15 @@ function normalizeBalancedChildren(text) {
         // first and normalize each argument independently, then rejoin -- `(` and `[` don't need
         // this: a parenthesized type and an index/tuple type are each a single type, not an
         // argument list, in every place this text originates from.
-        const normalizedInner = character === '<'
-          ? splitTopLevel(inner, ',').map(normalizeType).join(',')
-          : normalizeType(inner);
-        output += `${character}${normalizedInner}${PAIRS[character]}`;
+        if (character === '{') {
+          // Object members nested inside a parameter list still own their respective unions.
+          output += normalizeType(text.slice(index, end + 1));
+        } else {
+          const normalizedInner = character === '<'
+            ? splitTopLevel(inner, ',').map(normalizeType).join(',')
+            : normalizeType(inner);
+          output += `${character}${normalizedInner}${PAIRS[character]}`;
+        }
         index = end;
         continue;
       }
@@ -162,11 +174,25 @@ export function normalizeType(typeText) {
   // moment a second member is added the atom-count comparison desyncs and a purely additive
   // change (e.g. a component's event union gaining its second event) reads as breaking.
   value = value.replace(/^\s*\|\s*/, '');
+  const arrow = functionArrowIndex(value);
+  if (arrow >= 0) {
+    const signature = normalizeWhitespace(normalizeBalancedChildren(value.slice(0, arrow)));
+    return `${signature}=>${normalizeType(value.slice(arrow + 2))}`;
+  }
   const union = splitTopLevel(value, '|').map((part) => part.trim()).filter(Boolean);
-  if (union.length > 1) return [...new Set(union.map(normalizeType))].sort().join('|');
+  const operand = (part, operator) => {
+    const normalized = normalizeType(part);
+    // Parentheses delimit a callback in an outer union, and a union operand in
+    // an intersection. Dropping them moves undefined into the callback result
+    // or changes which alternatives are subject to the intersection.
+    const grouped = stripOuterParens(part) !== part;
+    return grouped && (normalized.includes('=>') || (operator === '&' && splitTopLevel(normalized, '|').length > 1))
+      ? `(${normalized})` : normalized;
+  };
+  if (union.length > 1) return [...new Set(union.map((part) => operand(part, '|')))].sort().join('|');
   const intersection = splitTopLevel(value, '&').map((part) => part.trim()).filter(Boolean);
   if (intersection.length > 1) {
-    return [...new Set(intersection.map(normalizeType))].sort().join('&');
+    return [...new Set(intersection.map((part) => operand(part, '&')))].sort().join('&');
   }
   if (value.startsWith('{') && matchingIndex(value, 0) === value.length - 1) {
     const members = splitTopLevel(value.slice(1, -1), [';', ','])

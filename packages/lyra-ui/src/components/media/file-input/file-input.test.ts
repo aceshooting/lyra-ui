@@ -1,4 +1,5 @@
 import { sinkTexts } from '../../../../test/announcements.js';
+import { contrastRatio, toRgba } from '../../../../test/color-contrast.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
@@ -964,6 +965,35 @@ it("renders the dropzone hover treatment before a mouse user clicks", async () =
     await resetMouse();
   }
 });
+
+for (const mode of ['light', 'dark'] as const) {
+  it(`keeps the drop instruction legible against default and drag-verdict fills in ${mode} mode`, async () => {
+    const el = await fixture<LyraFileInput>(html`<lr-file-input data-lr-mode=${mode}
+      style="background-color: var(--lr-color-surface); --lr-transition-fast: 0ms"></lr-file-input>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="file-input"]')!;
+    const instruction = el.shadowRoot!.querySelector('[part="dropzone-text"]')!;
+    const backdrop = toRgba(getComputedStyle(el).backgroundColor);
+    const assertContrast = (state: string) => {
+      expect(base.getAttribute('data-drag-state')).to.equal(state);
+      const [red, green, blue, opacity] = toRgba(getComputedStyle(base).backgroundColor);
+      const alpha = opacity / 255;
+      const channels = [red, green, blue].map((channel, index) =>
+        channel * alpha + backdrop[index]! * (1 - alpha));
+      expect(contrastRatio(getComputedStyle(instruction).color, `rgb(${channels.join(' ')})`), state)
+        .to.be.at.least(4.5);
+    };
+    assertContrast('default');
+    const data = [makeFile('sample.csv', 'text/csv')];
+    dragEnterWith(base, data);
+    await el.updateComplete;
+    assertContrast('accept');
+    el.allowedMimeTypes = ['application/pdf'];
+    await el.updateComplete;
+    dragEnterWith(base, data);
+    await el.updateComplete;
+    assertContrast('reject');
+  });
+}
 
 it("lets a consumer retint the drag accept/reject highlight independently via --lr-file-input-accept-*/--lr-file-input-reject-*", async () => {
   const el = (await fixture(html`

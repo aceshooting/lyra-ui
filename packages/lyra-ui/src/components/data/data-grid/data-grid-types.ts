@@ -172,27 +172,27 @@ export interface DataGridState extends DataGridColumnState {
 }
 
 export interface DataGridCsvOptions {
-  readonly delimiter?: string;
-  readonly includeHeaders?: boolean;
-  readonly columnIds?: readonly string[];
-  readonly escapeFormulas?: boolean;
+  readonly delimiter?: string | undefined;
+  readonly includeHeaders?: boolean | undefined;
+  readonly columnIds?: readonly string[] | undefined;
+  readonly escapeFormulas?: boolean | undefined;
 }
 
 export interface DataGridCopyOptions {
-  readonly columnIds?: readonly string[];
-  readonly includeHeaders?: boolean;
-  readonly format?: 'tsv' | 'csv';
-  readonly escapeFormulas?: boolean;
+  readonly columnIds?: readonly string[] | undefined;
+  readonly includeHeaders?: boolean | undefined;
+  readonly format?: 'tsv' | 'csv' | undefined;
+  readonly escapeFormulas?: boolean | undefined;
   /** Overrides the delimiter that `format` would otherwise select. */
-  readonly delimiter?: string;
+  readonly delimiter?: string | undefined;
 }
 
 export interface DataGridExportOptions extends DataGridCsvOptions {
-  readonly fileName?: string;
+  readonly fileName?: string | undefined;
 }
 
 export interface DataGridScrollOptions {
-  readonly align?: 'start' | 'center' | 'end';
+  readonly align?: 'start' | 'center' | 'end' | undefined;
 }
 
 export interface DataGridCellDetail<Row = Record<string, unknown>> {

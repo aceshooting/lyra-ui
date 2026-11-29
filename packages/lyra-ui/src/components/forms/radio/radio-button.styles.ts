@@ -44,6 +44,10 @@ const buttonChromeStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  [part~="start"]:where([data-textless]),
+  [part~="end"]:where([data-textless]) {
+    max-inline-size: 100%;
+  }
   /* A slot is itself an element child, so :empty can never identify an unassigned wrapper. The
      shared renderer tracks assigned content and reflects real emptiness through hidden. */
   [part~="start"][hidden],

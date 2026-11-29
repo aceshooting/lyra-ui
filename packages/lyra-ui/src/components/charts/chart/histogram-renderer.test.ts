@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-histogram.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
@@ -25,8 +26,12 @@ it('renders colored bins without loading Chart.js and activates exact intervals 
   expect(loads).to.equal(0);
   const activation = oneEvent(el, 'lr-datum-activate');
   const bounds = bars[0]!.getBoundingClientRect();
-  await sendMouse({ type: 'click', position: [Math.floor(bounds.x + bounds.width / 2), Math.floor(bounds.y + bounds.height / 2)] });
-  expect((await activation).detail).to.include({ index: 0, value: 1, upperInclusive: false });
+  try {
+    await sendMouse({ type: 'click', position: [Math.floor(bounds.x + bounds.width / 2), Math.floor(bounds.y + bounds.height / 2)] });
+    expect((await activation).detail).to.include({ index: 0, value: 1, upperInclusive: false });
+  } finally {
+    await resetMouse();
+  }
   await focusByKeyboard(bars[1]! as unknown as HTMLElement);
   const second = oneEvent(el, 'lr-datum-activate');
   await sendKeys({ press: 'Enter' });
@@ -50,6 +55,34 @@ it('uses the same category counts and bin bounds with the Chart.js renderer', as
   expect(detail.binRange).to.deep.equal([0, 5]);
   expect(Object.isFrozen(detail)).to.equal(true);
   expect(Object.isFrozen(detail.binRange)).to.equal(true);
+});
+
+it('stacks categorized observations in the same builtin bin without losing original intervals', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" bins="2"></lr-histogram>`);
+  el.samples = [
+    { value: 0, category: 'A' }, { value: 1, category: 'B' },
+    { value: 5, category: 'B' }, { value: 10, category: 'A' },
+  ];
+  await el.updateComplete;
+  const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  const root = lite.shadowRoot!;
+  await waitUntil(() => root.querySelectorAll('[part="bar"]').length === 4);
+  expect(lite.datasets.map(({ label, data }) => [label, data])).to.deep.equal([
+    ['A', [1, 1]], ['B', [1, 1]],
+  ]);
+  const first = root.querySelector<SVGRectElement>('[part="bar"][data-index="0"][data-dataset-index="0"]')!;
+  const second = root.querySelector<SVGRectElement>('[part="bar"][data-index="0"][data-dataset-index="1"]')!;
+  const lower = first.getBBox();
+  const upper = second.getBBox();
+  expect(lower.x).to.be.closeTo(upper.x, 0.01);
+  expect(lower.width).to.be.closeTo(upper.width, 0.01);
+  expect(upper.y + upper.height).to.be.closeTo(lower.y, 0.01);
+  const received = oneEvent(el, 'lr-datum-activate');
+  await focusByKeyboard(second as unknown as HTMLElement);
+  await sendKeys({ press: 'Enter' });
+  expect((await received).detail).to.deep.include({
+    datasetIndex: 1, index: 0, value: 1, binRange: [0, 5], upperInclusive: false,
+  });
 });
 
 it('preserves prepared unequal-width bins and refreshes when switching rendering backends', async () => {

@@ -9,12 +9,12 @@ import { expandMapStyleLayerTargets, projectMapStyleLayerSelector, type LyraMapS
  *  layer a selector (`source`, `sourceLayer`, `layerType`) matches. */
 export interface LyraMapStyleOverride extends LyraMapStyleLayerSelector {
   /** One basemap layer; give either this or at least one selector field, never both. */
-  readonly layerId?: string;
+  readonly layerId?: string | undefined;
   /** Place the matched basemap layers below this layer/group; null appends above all layers.
    * Omit to release placement ownership and restore the prior relative position. */
-  readonly before?: string | null;
-  readonly paint?: Readonly<Record<string, LyraMapStyleValue>>;
-  readonly layout?: Readonly<Record<string, LyraMapStyleValue>>;
+  readonly before?: string | null | undefined;
+  readonly paint?: Readonly<Record<string, LyraMapStyleValue>> | undefined;
+  readonly layout?: Readonly<Record<string, LyraMapStyleValue>> | undefined;
 }
 /** Selector matches across all entries, after which an assignment fails as a whole. */
 const MAX_EXPANDED_OVERRIDES = 1024;

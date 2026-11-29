@@ -111,7 +111,7 @@ export interface LyraMapCustomLayer {
   /** Plain-text name. */
   readonly label: string;
   /** An existing style layer id to render beneath. */
-  readonly before?: string;
+  readonly before?: string | undefined;
   create(context: LyraMapCustomLayerContext): LyraMapCustomLayerInstance;
 }
 
@@ -126,7 +126,7 @@ export interface LyraMapCustomLayerStatus {
 
 export interface LyraMapCustomLayerOptions {
   /** Called after every state change. */
-  readonly onStateChange?: (status: LyraMapCustomLayerStatus) => void;
+  readonly onStateChange?: ((status: LyraMapCustomLayerStatus) => void) | undefined;
 }
 
 export interface LyraMapCustomLayerHandle {

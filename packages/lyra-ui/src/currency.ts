@@ -46,7 +46,7 @@ export interface LyraCurrencyRateSnapshot {
 
 /** Cancellation for a single independent load; providers own transport, authentication and cache. */
 export interface LyraCurrencyRateLoadOptions {
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** A caller-supplied provider mapping its response to the canonical snapshot shape. */

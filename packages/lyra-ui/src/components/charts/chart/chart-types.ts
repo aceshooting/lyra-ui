@@ -93,12 +93,12 @@ export type LyraChartIndexAxis = 'x' | 'y';
  * throw. `axis` defaults to `'y'`, the value axis for the common threshold case.
  */
 export interface LyraChartAnnotation {
-  readonly axis?: LyraChartIndexAxis;
-  readonly value?: number;
-  readonly from?: number;
-  readonly to?: number;
-  readonly label?: string;
-  readonly tone?: LyraVariant;
+  readonly axis?: LyraChartIndexAxis | undefined;
+  readonly value?: number | undefined;
+  readonly from?: number | undefined;
+  readonly to?: number | undefined;
+  readonly label?: string | undefined;
+  readonly tone?: LyraVariant | undefined;
 }
 
 /** A Chart.js-compatible plugin shape without making `chart.js` a type dependency for consumers. */
@@ -108,14 +108,14 @@ export interface LyraChartPlugin {
 
 /** Dataset configuration accepted by the raw `config` passthrough. */
 export interface LyraChartDatasetConfiguration {
-  type?: string;
+  type?: string | undefined;
   label?: unknown;
-  data?: unknown[];
-  hidden?: boolean;
-  axis?: string;
-  yAxisID?: string;
-  stack?: string;
-  noTooltip?: boolean;
+  data?: unknown[] | undefined;
+  hidden?: boolean | undefined;
+  axis?: string | undefined;
+  yAxisID?: string | undefined;
+  stack?: string | undefined;
+  noTooltip?: boolean | undefined;
   fill?: unknown;
   backgroundColor?: unknown;
   borderColor?: unknown;
@@ -131,8 +131,8 @@ export interface LyraChartDatasetConfiguration {
 
 /** Data block accepted by the raw `config` passthrough. */
 export interface LyraChartDataConfiguration {
-  labels?: unknown[];
-  datasets?: LyraChartDatasetConfiguration[];
+  labels?: unknown[] | undefined;
+  datasets?: LyraChartDatasetConfiguration[] | undefined;
 }
 
 /**
@@ -142,10 +142,10 @@ export interface LyraChartDataConfiguration {
  * assignable to this passthrough surface.
  */
 export interface LyraChartConfiguration {
-  type?: string;
-  data?: LyraChartDataConfiguration;
-  options?: object;
-  plugins?: LyraChartPlugin[];
+  type?: string | undefined;
+  data?: LyraChartDataConfiguration | undefined;
+  options?: object | undefined;
+  plugins?: LyraChartPlugin[] | undefined;
 }
 
 export interface LyraChartArea {

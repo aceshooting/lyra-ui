@@ -471,8 +471,9 @@ height?, contextElement? })` builds one. `PlaceOptions` exposes `placement`, `st
   clipping boundary even when the anchor lies outside that boundary. This can overlap the anchor;
   it has no effect when `shift` is `false`.
   Exact authoring contracts are `VirtualAnchor { getBoundingClientRect(): DOMRect;
-contextElement?: Element }`, `virtualAnchorFromRect(rect: { x: number; y: number; width?: number;
-height?: number; contextElement?: Element }): VirtualAnchor`, and `PlaceOptions { placement?:
+contextElement?: Element }`, `virtualAnchorFromRect(rect: { x: number; y: number;
+width?: number | undefined; height?: number | undefined; contextElement?: Element | undefined }):
+VirtualAnchor`, and `PlaceOptions { placement?:
 Placement; strategy?: PlaceStrategy; offset?: number; skidding?: number; boundary?:
 PlaceBoundary; flip?: boolean; flipFallbackPlacements?: Placement[]; flipFallbackStrategy?:
 PlaceFlipFallbackStrategy; flipBoundary?: PlaceBoundary; flipPadding?: number; shift?: boolean;
@@ -621,6 +622,10 @@ number }`.
 ResolveCssLengthOptions): number | undefined` and `ResolveCssLengthOptions { readonly host?:
 Element; readonly percentBase?: number; readonly viewportBasis?: Window | Readonly<{
 inlineSize: number; blockSize: number }> }`.
+- **`event-target`** exposes
+  `getLyraEventTarget<Class extends abstract new () => HTMLElement>(event: Event, elementClass: Class): InstanceType<Class> | null`.
+  Pass the component class to read its typed properties from a native or prefixed event.
+  The helper returns the listener-visible target when it matches that class.
 - **`plain-click` → `isPlainPrimaryClick(event)`** — true only for an unhandled primary-button
   click with no Ctrl, Meta, Shift or Alt key: the clicks a single-page application routes on the
   client, leaving new-tab, download and already-handled clicks to the browser. Side-effect free; see
@@ -695,7 +700,7 @@ ReadonlyMap<string, Readonly<{ x: number; y: number }>>; gapX?: number; gapY?: n
 maxVirtualWaypoints?: number }`, and `LayeredLayoutResult { readonly positions:
 ReadonlyMap<string, Readonly<{ x: number; y: number }>>; readonly truncated: boolean; readonly
 virtualWaypointCount: number }`. The callable contract is `layeredLayout(input: { nodes: readonly
-LayeredLayoutNode[]; edges: readonly LayeredLayoutEdge[]; options?: LayeredLayoutOptions }):
+LayeredLayoutNode[]; edges: readonly LayeredLayoutEdge[]; options?: LayeredLayoutOptions | undefined }):
 LayeredLayoutResult`. Call `layeredLayout(input)` with `input.nodes`, `input.edges`, and
   optional `input.options`; the result's `positions` map contains readonly `{ x, y }` coordinates.
 - **`animation-registry` → `setDefaultAnimation(animationName, animation)`,
@@ -1074,7 +1079,7 @@ signal performs no attachment. Releasing never pauses other consumers.
   `LyraMapCustomLayer {
     readonly id: string;
     readonly label: string;
-    readonly before?: string;
+    readonly before?: string | undefined;
     create(context: LyraMapCustomLayerContext): LyraMapCustomLayerInstance;
   }`
   `LyraMapCustomLayerContext {

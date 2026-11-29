@@ -20,14 +20,14 @@ export interface LayeredLayoutOptions {
    * layer's block extent advances later layers. Conflicts between two caller-fixed boxes are kept
    * verbatim and remain the caller's responsibility.
    */
-  fixedPositions?: ReadonlyMap<string, Readonly<{ x: number; y: number }>>;
+  fixedPositions?: ReadonlyMap<string, Readonly<{ x: number; y: number }>> | undefined;
   /** Finite, non-negative in-layer gap between adjacent box edges (not centers). Default 24. */
-  gapX?: number;
+  gapX?: number | undefined;
   /** Finite, non-negative gap between layers (block axis). Default 100. */
-  gapY?: number;
+  gapY?: number | undefined;
   /** Maximum synthetic ordering waypoints. Invalid values use the 10,000 default; negative
    *  values clamp to zero and fractional values truncate. */
-  maxVirtualWaypoints?: number;
+  maxVirtualWaypoints?: number | undefined;
 }
 
 /** The bounded output of `layeredLayout()`. */
@@ -143,7 +143,7 @@ function checkedBoxFromStart(
 export function layeredLayout(input: {
   nodes: readonly LayeredLayoutNode[];
   edges: readonly LayeredLayoutEdge[];
-  options?: LayeredLayoutOptions;
+  options?: LayeredLayoutOptions | undefined;
 }): LayeredLayoutResult {
   const { edges } = input;
   const gapX = checkedLayoutValue(input.options?.gapX ?? 24, 'options.gapX');

@@ -36,6 +36,69 @@ Those nested detail fields are separate from deprecated event names and are not 
 
 ## TypeScript
 
+### Optional fields with `exactOptionalPropertyTypes`
+
+Public option objects such as `LyraToastOptions` and `LyraMapControls` accept explicit
+`undefined` for optional inputs that use the same behavior as omission. Pass the result of an
+optional lookup directly, including for nested options such as
+`LyraMapControls.attribution.customAttribution`:
+
+```ts
+import { toast, type LyraToastOptions } from "@aceshooting/lyra-ui/components/overlays/toast/toaster.js";
+import type { LyraMapControls } from "@aceshooting/lyra-ui/components/lr-map.js";
+
+function notifySaved(icon: LyraToastOptions["icon"]) {
+  toast({ message: "Saved", icon });
+}
+
+function mapControls(customAttribution: string | undefined): LyraMapControls {
+  return { attribution: { customAttribution } };
+}
+```
+
+Required inputs such as `LyraToastOptions.message` still need a value of their declared type.
+
+### Reading a control in a Lit event handler
+
+Accept an `Event` in the template listener and pass the component class to
+`getLyraEventTarget()`. The return type follows that class, so the same helper gives you
+`LyraInput.value` as a string and `LyraSwitch.checked` as a boolean. Importing each class from
+its registration entry also defines the tag.
+
+```ts
+import { html } from "lit";
+import { LyraInput } from "@aceshooting/lyra-ui/components/lr-input.js";
+import { LyraSwitch } from "@aceshooting/lyra-ui/components/lr-switch.js";
+import { getLyraEventTarget } from "@aceshooting/lyra-ui/utilities/event-target.js";
+
+export function fields(saveName: (name: string) => void, saveEnabled: (enabled: boolean) => void) {
+  return html`
+    <lr-input label="Name" @lr-input=${(event: Event) => {
+      const input = getLyraEventTarget(event, LyraInput);
+      if (input) saveName(input.value);
+    }}></lr-input>
+    <lr-switch @change=${(event: Event) => {
+      const control = getLyraEventTarget(event, LyraSwitch);
+      if (control) saveEnabled(control.checked);
+    }}>Enabled</lr-switch>
+  `;
+}
+```
+
+The helper checks the browser-visible `event.target` with `instanceof` and returns `null`
+on a mismatch. A delegated listener can match a bubbling child. To handle only a listener's
+own visible target, also check `event.target === event.currentTarget`. Across a shadow boundary
+the browser can present the outer host as the target. The check also works for scoped subclasses.
+When a component comes from another window or package copy, use its defining class.
+For a generic component such as `LyraDataGrid`, check the shape of application-defined row data
+before reading its fields. The constructor establishes the element class alone.
+
+An inline `if (event.target instanceof LyraInput)` provides the same narrowing. To read
+the element bearing the Lit binding, use `if (event.currentTarget instanceof LyraInput)`
+inside the synchronous handler.
+
+### Event types and listeners
+
 - **Per-component event maps.** Both `addEventListener` and `removeEventListener` infer the
   event from the element’s `Lyra<Name>EventMap`. This works for function listeners and
   objects with a `handleEvent` method. Import the tag’s registration entry to bring its
@@ -698,7 +761,7 @@ These named interfaces and helper signatures are available to typed integrations
   readonly root: LyraWidgetNode;
   readonly bindingState?: unknown;
 }`
-  `adaptA2UiSurface(surface: unknown, typeMap: unknown, limits: Partial<A2UiAdapterLimits> = {}): A2UiAdapterResult | null`
+  `adaptA2UiSurface(surface: unknown, typeMap: unknown, limits: LimitOverrides<A2UiAdapterLimits> = {}): A2UiAdapterResult | null`
 
 - **`ai-adapters-ag-ui-contracts`** — AI adapter and runtime contracts.
   `AgUiAdapterLimits {
@@ -745,7 +808,7 @@ These named interfaces and helper signatures are available to typed integrations
 }`
 
 - **`ai-adapters-ai-sdk-contracts`** — AI adapter and runtime contracts.
-  `adaptAiSdkMessage(message: unknown, limits?: Partial<AiSdkAdapterLimits>): ChatMessage | null`
+  `adaptAiSdkMessage(message: unknown, limits?: LimitOverrides<AiSdkAdapterLimits>): ChatMessage | null`
   `AiSdkAdapterLimits {
   maxParts: number;
   maxDepth: number;
@@ -788,13 +851,15 @@ These named interfaces and helper signatures are available to typed integrations
   error?: { message: string; code?: string };
 }`
   `applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[]): unknown`
-  `createAgentStreamState(limits?: Partial<AgentStreamLimits>): AgentStreamState`
-  `parseJsonPatch(value: unknown, limits: Partial<AgentStreamLimits> = {}): JsonPatchOperation[] | null`
+  `createAgentStreamState(limits?: LimitOverrides<AgentStreamLimits>): AgentStreamState`
+  `parseJsonPatch(value: unknown, limits: LimitOverrides<AgentStreamLimits> = {}): JsonPatchOperation[] | null`
   `reduceAgentStreamEvents(state: AgentStreamState, events: readonly AgentStreamEvent[]): AgentStreamState`
   `reduceAgentStream(state: AgentStreamState, event: AgentStreamEvent): AgentStreamState`
 
 - **`ai-snapshot-contracts`** — AI adapter and runtime contracts.
-  `createProviderSnapshotBudget(limits: Partial<ProviderSnapshotLimits> | Readonly<ProviderSnapshotLimits> = {}): ProviderSnapshotBudget`
+  `LimitOverrides<Limits> = { [Key in keyof Limits]?: Limits[Key] | undefined }`. Omitted and
+  undefined overrides use the default limit. Import from `@aceshooting/lyra-ui/ai`.
+  `createProviderSnapshotBudget(limits: LimitOverrides<ProviderSnapshotLimits> = {}): ProviderSnapshotBudget`
   `ProviderSnapshotBudget {
   readonly limits: Readonly<ProviderSnapshotLimits>;
   bytes: number;
@@ -806,7 +871,7 @@ These named interfaces and helper signatures are available to typed integrations
   maxBytes: number;
   maxStringCharacters: number;
 }`
-  `resolveProviderSnapshotLimits(limits: Partial<ProviderSnapshotLimits> = {}): Readonly<ProviderSnapshotLimits>`
+  `resolveProviderSnapshotLimits(limits: LimitOverrides<ProviderSnapshotLimits> = {}): Readonly<ProviderSnapshotLimits>`
   `snapshotProviderValue<T = unknown>(value: unknown, budget: ProviderSnapshotBudget = createProviderSnapshotBudget()): ProviderSnapshotResult<T>`
 
 - **`ai-types-contracts`** — AI adapter and runtime contracts.
@@ -1469,12 +1534,12 @@ These named interfaces and helper signatures are available to typed integrations
 - **`internal-registered-animation-contracts`** — Shared utility contracts.
   `RegisteredAnimationSpec {
   keyframes: Keyframe[];
-  rtlKeyframes?: Keyframe[];
+  rtlKeyframes?: Keyframe[] | undefined;
   durationProperties: readonly string[];
-  easingProperties?: readonly string[];
-  fallbackDuration?: number;
-  fallbackEasing?: string;
-  options?: KeyframeAnimationOptions;
+  easingProperties?: readonly string[] | undefined;
+  fallbackDuration?: number | undefined;
+  fallbackEasing?: string | undefined;
+  options?: KeyframeAnimationOptions | undefined;
 }`
 
 - **`internal-text-viewer-target-contracts`** — Shared utility contracts.
@@ -2298,6 +2363,9 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraAccentName = 'emerald' | 'peridot' | 'topaz' | 'ruby' | 'tourmaline' | 'amethyst' | 'aquamarine' | 'sapphire' | 'hematite'`
   `LyraAccent = LyraAccentName | LyraThemeAccent`
   `LyraAccentBackground = string | { light?: string | null; dark?: string | null } | null`
+  `StyleModeColorInput = LyraAccentBackground | { readonly light?: string | null | undefined; readonly dark?: string | null | undefined }`
+  `StyleAccentInput = LyraAccent | { readonly [role in LyraThemeSemanticRole]?: StyleModeColorInput }`
+  `StyleTokenInputs = LyraThemeTokens | { readonly [name: LyraThemeTokenName]: Exclude<StyleModeColorInput, null> }`
   `applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void`
   `defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look>`
   `getLyraStyle(): Readonly<LyraStyle>`
@@ -2314,21 +2382,24 @@ These named interfaces and helper signatures are available to typed integrations
   readonly id: LyraLookId;
   readonly tokens: LyraThemeTokens;
 }`
-  `lyraStyleAttributes(style: Partial<LyraStyle>): Readonly<Record<string, string>>`
+  `lyraStyleAttributes(style: { readonly [Field in keyof LyraStyle]?: LyraStyle[Field] | undefined }): Readonly<Record<string, string>>`
   `LyraStyleChangeDetail {
   readonly style: Readonly<LyraStyle>;
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }`
   `LyraStyleChoices {
-  look?: LyraLookId | LyraLook | null;
-  surface?: LyraSurface | null;
-  density?: LyraDensity | null;
-  mode?: LyraMode | null;
-  accent?: LyraAccent;
-  accentBackground?: LyraAccentBackground;
-  overrides?: LyraThemeTokens | null;
-  surfaceOpacity?: number | null;
+  look?: LyraLookId | LyraLook | null | undefined;
+  surface?: LyraSurface | null | undefined;
+  density?: LyraDensity | null | undefined;
+  mode?: LyraMode | null | undefined;
+  accent?: StyleAccentInput | undefined;
+  accentBackground?: StyleModeColorInput | undefined;
+  overrides?: StyleTokenInputs | null | undefined;
+  surfaceOpacity?: number | null | undefined;
 }`
+  A mode-specific color input may omit or pass `undefined` for `light` or `dark`.
+  The same applies to colors in semantic accent maps and in theme token overrides. The style APIs
+  normalize these inputs before publishing a `LyraStyle`.
   `LyraStyle {
   readonly look: LyraLookId;
   readonly lookForm: 'stylesheet' | 'runtime';
@@ -2343,14 +2414,14 @@ These named interfaces and helper signatures are available to typed integrations
   readonly resolvedMode: 'light' | 'dark' | null;
 }`
   `LyraStyleScopeChoices {
-  look?: LyraLookId | LyraLook;
-  surface?: LyraSurface;
-  density?: LyraDensity;
-  mode?: 'light' | 'dark' | 'system';
-  accent?: LyraAccent;
-  accentBackground?: LyraAccentBackground;
-  overrides?: LyraThemeTokens;
-  surfaceOpacity?: number;
+  look?: LyraLookId | LyraLook | undefined;
+  surface?: LyraSurface | undefined;
+  density?: LyraDensity | undefined;
+  mode?: 'light' | 'dark' | 'system' | undefined;
+  accent?: StyleAccentInput | undefined;
+  accentBackground?: StyleModeColorInput | undefined;
+  overrides?: StyleTokenInputs | undefined;
+  surfaceOpacity?: number | undefined;
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`

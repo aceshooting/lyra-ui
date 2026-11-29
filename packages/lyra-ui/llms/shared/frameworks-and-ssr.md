@@ -15,6 +15,9 @@ installing or shipping a wrapper; import the normal granular registration entry 
   `onlr-change={…}`, Vue `@lr-change="…"`, Angular `(lr-change)="…"`, and Svelte 5
   `onlr-change={…}` (or the legacy `on:lr-change={…}`). Earlier React versions use
   `ref.addEventListener('lr-change', …)`.
+- **Lit form handlers** can accept an `Event` and narrow the target with
+  `getLyraEventTarget(event, LyraInput)`. The [typed text input and switch examples](events-and-types.md#reading-a-control-in-a-lit-event-handler)
+  show `@lr-input` and native `@change`, including how to handle delegated events.
 - **Angular** additionally needs `CUSTOM_ELEMENTS_SCHEMA` in the module/component that uses the tags.
 - In-DOM templates lower-case attribute names; camelCase property names only survive in framework
   templates and JS, never in hand-written HTML attributes.

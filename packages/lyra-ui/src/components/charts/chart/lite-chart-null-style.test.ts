@@ -13,11 +13,13 @@ for (const type of ['bar', 'line']) {
     await waitUntil(() => !!root.querySelector('[part="bar"],[part="point"]'));
     expect(gaps().length).equal(0);
     chart.nullStyle = 'gap-mark';
+    chart.style.setProperty('--lr-lite-chart-gap-color', 'rgb(24, 48, 72)');
     await chart.updateComplete;
     expect(gaps().length).equal(1);
     const gap = gaps()[0]!;
     expect(gap.dataset['index']).equal('1');
     expect(gap.getBBox().height).greaterThan(0);
+    expect(getComputedStyle(gap).fill).equal('rgb(24, 48, 72)');
     expect(gap.getAttribute('aria-label')).contains('No data');
     try {
       await hoverUntilMatched(gap, 'hover the missing observation');

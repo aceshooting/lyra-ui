@@ -135,7 +135,7 @@ function collectionSupportFor(host: object): LyraCollectionSupport | undefined {
 
 export interface LyraEmitOptions {
   /** Set only for events whose listener may veto an operation before it runs. */
-  cancelable?: boolean;
+  cancelable?: boolean | undefined;
 }
 
 export type LyraEventMap = Record<string, Event>;

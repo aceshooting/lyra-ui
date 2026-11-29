@@ -26605,7 +26605,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ behavior?: 'auto' | 'smooth' }",
+                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -26621,7 +26621,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ behavior?: 'auto' | 'smooth' }",
+                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -33902,7 +33902,7 @@
                 "parameters": [
                   {
                     "name": "position",
-                    "type": "{ top?: number; left?: number; }",
+                    "type": "{ top?: number | undefined; left?: number | undefined; }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -41218,7 +41218,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ focusTrigger?: boolean }",
+                    "type": "{ focusTrigger?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -41240,7 +41240,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement }",
+                    "type": "{ returnFocusTo?: HTMLElement | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -53403,7 +53403,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement | null | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -59087,7 +59087,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement | null | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -60704,7 +60704,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ focusTrigger?: boolean }",
+                    "type": "{ focusTrigger?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -60729,7 +60729,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement | null | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -70386,7 +70386,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ padding?: number }",
+                    "type": "{ padding?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -70408,7 +70408,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ zoom?: number }",
+                    "type": "{ zoom?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -74839,7 +74839,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ padding?: number }",
+                    "type": "{ padding?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -74861,7 +74861,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ zoom?: number }",
+                    "type": "{ zoom?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -83655,7 +83655,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -84137,7 +84137,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -87757,7 +87757,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ padding?: number }",
+                    "type": "{ padding?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -87779,7 +87779,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ zoom?: number }",
+                    "type": "{ zoom?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -96262,7 +96262,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ readonly limit?: number; readonly offset?: number }",
+                    "type": "{ readonly limit?: number | undefined; readonly offset?: number | undefined }",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
@@ -107133,7 +107133,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -107605,7 +107605,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -111005,7 +111005,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -111508,7 +111508,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined",
+            "type": "number | 'any' | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -117714,7 +117714,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ width?: number }",
+                    "type": "{ width?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -123431,7 +123431,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ focusTrigger?: boolean }",
+                    "type": "{ focusTrigger?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -123447,7 +123447,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement | null | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -123469,7 +123469,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement; interactionBoundary?: Element }",
+                    "type": "{ returnFocusTo?: HTMLElement | undefined; interactionBoundary?: Element | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -124580,7 +124580,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ width?: number }",
+                    "type": "{ width?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -135381,7 +135381,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ silent?: boolean }",
+                    "type": "{ silent?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -162306,7 +162306,7 @@
                 "parameters": [
                   {
                     "name": "position",
-                    "type": "{ top?: number; left?: number }",
+                    "type": "{ top?: number | undefined; left?: number | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -175271,7 +175271,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ restoreFocus?: boolean }",
+                    "type": "{ restoreFocus?: boolean | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -175287,7 +175287,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement | null }",
+                    "type": "{ returnFocusTo?: HTMLElement | null | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -175309,7 +175309,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ returnFocusTo?: HTMLElement }",
+                    "type": "{ returnFocusTo?: HTMLElement | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -178084,7 +178084,7 @@
                 "parameters": [
                   {
                     "name": "{ includeDisabled = true }",
-                    "type": "{ includeDisabled?: boolean }",
+                    "type": "{ includeDisabled?: boolean | undefined }",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
@@ -181810,7 +181810,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }",
+                    "type": "{ align?: 'start' | 'end' | 'auto' | undefined; behavior?: ScrollBehavior | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { parseSync } from 'oxc-parser';
 
 export const INVENTORY_SCHEMA_VERSION = 1;
 
@@ -2174,6 +2175,47 @@ function eventTypeCompatible(expected, actual, normalizations = {}) {
   return canonicalEventType(expected) === canonicalEventType(actual);
 }
 
+function methodParameterTypesMatch(expected, actual) {
+  if (expected === actual) return true;
+  if (
+    typeof expected !== 'string' || typeof actual !== 'string' ||
+    !expected.startsWith('{') || !actual.startsWith('{') || !actual.includes('undefined')
+  ) return false;
+
+  const alias = 'type Options = ';
+  const expectedSource = `${alias}${expected}`;
+  const actualSource = `${alias}${actual}`;
+  const expectedOptions = parseSync('options.ts', expectedSource);
+  const actualOptions = parseSync('options.ts', actualSource);
+  if (expectedOptions.errors.length || actualOptions.errors.length) return false;
+  const expectedType = expectedOptions.program.body[0]?.typeAnnotation;
+  const actualType = actualOptions.program.body[0]?.typeAnnotation;
+  if (expectedType?.type !== 'TSTypeLiteral' || actualType?.type !== 'TSTypeLiteral') return false;
+  if (expectedType.members.length !== actualType.members.length) return false;
+
+  // An optional input already permits omission. Its target can additionally accept explicit
+  // undefined without changing the meaning of any upstream input. Limit this to direct properties
+  // of the options object, since nested function parameters can reverse the compatibility direction.
+  let normalized = actualSource;
+  for (const [index, member] of actualType.members.entries()) {
+    const upstreamMember = expectedType.members[index];
+    if (
+      member.type !== 'TSPropertySignature' || !member.optional ||
+      upstreamMember.type !== 'TSPropertySignature' || !upstreamMember.optional
+    ) continue;
+    const type = member.typeAnnotation?.typeAnnotation;
+    const upstreamType = upstreamMember.typeAnnotation?.typeAnnotation;
+    if (type?.type !== 'TSUnionType' || !upstreamType) continue;
+    const defined = type.types.filter((branch) => branch.type !== 'TSUndefinedKeyword');
+    if (defined.length === type.types.length) continue;
+    const replacement = defined.map((branch) => actualSource.slice(branch.start, branch.end)).join(' | ');
+    if (replacement !== expectedSource.slice(upstreamType.start, upstreamType.end)) continue;
+    const offset = normalized.length - actualSource.length;
+    normalized = normalized.slice(0, type.start + offset) + replacement + normalized.slice(type.end + offset);
+  }
+  return normalized === expectedSource;
+}
+
 function parametersMatch(expected, actual, upstreamPrefix, method, normalizations) {
   const expectedParameters = expected ?? [];
   const actualParameters = actual ?? [];
@@ -2185,7 +2227,7 @@ function parametersMatch(expected, actual, upstreamPrefix, method, normalization
       parameter.name !== candidate.name ||
       (
         parameter.type !== UNSPECIFIED_PUBLIC_DOCUMENTATION &&
-        mappedPublicType(parameter.type, upstreamPrefix) !== candidate.type &&
+        !methodParameterTypesMatch(mappedPublicType(parameter.type, upstreamPrefix), candidate.type) &&
         !reviewedMethodParameterTypeEquivalent(
           normalizations,
           method,
@@ -3322,7 +3364,10 @@ export function validateMappingNormalizations(mapping, { upstream, target } = {}
       findings.push(`${mapping.upstreamTag}: dangling target method parameter normalization ${key}`);
     } else if (targetParameter.type !== rule.target) {
       findings.push(`${mapping.upstreamTag}: stale target method-parameter type normalization ${key}`);
-    } else if (mappedPublicType(rule.upstream, mapping.upstreamTag?.startsWith('wa-') ? 'wa-' : 'sl-') === targetParameter.type) {
+    } else if (methodParameterTypesMatch(
+      mappedPublicType(rule.upstream, mapping.upstreamTag?.startsWith('wa-') ? 'wa-' : 'sl-'),
+      targetParameter.type,
+    )) {
       findings.push(`${mapping.upstreamTag}: stale compatible method-parameter type normalization ${key}`);
     }
   }

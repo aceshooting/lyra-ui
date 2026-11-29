@@ -1,3 +1,4 @@
+import type { LimitOverrides } from './snapshot.js';
 import type {
   AgentStatus,
   ChatMessage,
@@ -174,7 +175,7 @@ const PART_STATES = new Set(['streaming', 'complete', 'interrupted']);
 // `ToolInvocation` carries); kept local so this runtime layer imports nothing from the component tree.
 const TOOL_STATUSES = new Set(['pending', 'running', 'success', 'error', 'denied', 'incomplete']);
 
-function resolveLimits(limits: Partial<AgentStreamLimits>): Readonly<AgentStreamLimits> {
+function resolveLimits(limits: LimitOverrides<AgentStreamLimits>): Readonly<AgentStreamLimits> {
   const resolved = Object.fromEntries(
     Object.entries(DEFAULT_AGENT_STREAM_LIMITS).map(([key, fallback]) => [
       key,
@@ -200,7 +201,7 @@ function copyUsage(usage: ResourceUsage): ResourceUsage {
   };
 }
 
-export function createAgentStreamState(limits: Partial<AgentStreamLimits> = {}): AgentStreamState {
+export function createAgentStreamState(limits: LimitOverrides<AgentStreamLimits> = {}): AgentStreamState {
   const state: AgentStreamState = {
     generation: 0,
     cursor: 0,
@@ -442,7 +443,7 @@ function validPatchKeys(record: Record<string, unknown>, operation: string): boo
 /** Strictly validates and owns an RFC 6902 add/replace/remove patch. */
 export function parseJsonPatch(
   value: unknown,
-  limits: Partial<AgentStreamLimits> = {},
+  limits: LimitOverrides<AgentStreamLimits> = {},
 ): JsonPatchOperation[] | null {
   const resolved = resolveLimits(limits);
   const owned = ownValue<unknown>(value, resolved);

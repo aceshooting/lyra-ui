@@ -24,14 +24,14 @@ const STORAGE_KEY = 'lyra-theme';
 
 export interface LyraThemeBootstrapOptions {
   /** The localStorage key holding a `{ mode, accent, surface, tokens? }` theme record. */
-  storageKey?: string;
+  storageKey?: string | undefined;
   /**
    * Which saved style axes to restore; default `'all'`. `'mode'` restores only the mode. A list
    * such as `['mode', 'accent']` restores those axes and leaves every unlisted axis host-owned:
    * the bootstrap never writes its attribute or inline styles. Unknown entries are ignored; a
    * value without a known axis falls back to `'all'`.
    */
-  restore?: LyraStyleRestore;
+  restore?: LyraStyleRestore | undefined;
 }
 
 /**
@@ -48,7 +48,7 @@ export interface LyraStyleStartOptions {
    * this start, `setLyraStyle()`, `resetLyraStyle()`, `lr-style-panel` and operating-system
    * mode flips -- leaves unlisted axes to the host. Unset restores the whole profile.
    */
-  restore?: LyraStyleRestore;
+  restore?: LyraStyleRestore | undefined;
 }
 
 const STYLE_AXES: readonly LyraStyleAxis[] = ['look', 'surface', 'density', 'mode', 'accent'];
@@ -1229,27 +1229,32 @@ export interface LyraStyle {
   readonly surfaceOpacity: number;
   readonly resolvedMode: 'light' | 'dark' | null;
 }
+// Style choices are normalized before publication. Persisted styles keep their concrete mode values.
+type StyleModeColorInput = LyraAccentBackground | { readonly light?: string | null | undefined; readonly dark?: string | null | undefined };
+type StyleAccentInput = LyraAccent | { readonly [role in LyraThemeSemanticRole]?: StyleModeColorInput };
+type StyleTokenInputs = LyraThemeTokens | { readonly [name: LyraThemeTokenName]: Exclude<StyleModeColorInput, null> };
+
 export interface LyraStyleChoices {
-  look?: LyraLookId | LyraLook | null;
-  surface?: LyraSurface | null;
-  density?: LyraDensity | null;
-  mode?: LyraMode | null;
-  accent?: LyraAccent;
-  accentBackground?: LyraAccentBackground;
-  overrides?: LyraThemeTokens | null;
+  look?: LyraLookId | LyraLook | null | undefined;
+  surface?: LyraSurface | null | undefined;
+  density?: LyraDensity | null | undefined;
+  mode?: LyraMode | null | undefined;
+  accent?: StyleAccentInput | undefined;
+  accentBackground?: StyleModeColorInput | undefined;
+  overrides?: StyleTokenInputs | null | undefined;
   /** An opacity from 0 to 1, clamped; null or a non-finite value restores the default 0.6. */
-  surfaceOpacity?: number | null;
+  surfaceOpacity?: number | null | undefined;
 }
 /** Complete scoped choices: an omitted axis inherits; null passed to the helper removes the scope. */
 export interface LyraStyleScopeChoices {
-  look?: LyraLookId | LyraLook;
-  surface?: LyraSurface;
-  density?: LyraDensity;
-  mode?: 'light' | 'dark' | 'system';
-  accent?: LyraAccent;
-  accentBackground?: LyraAccentBackground;
-  overrides?: LyraThemeTokens;
-  surfaceOpacity?: number;
+  look?: LyraLookId | LyraLook | undefined;
+  surface?: LyraSurface | undefined;
+  density?: LyraDensity | undefined;
+  mode?: 'light' | 'dark' | 'system' | undefined;
+  accent?: StyleAccentInput | undefined;
+  accentBackground?: StyleModeColorInput | undefined;
+  overrides?: StyleTokenInputs | undefined;
+  surfaceOpacity?: number | undefined;
 }
 export interface LyraStyleChangeDetail {
   readonly style: Readonly<LyraStyle>;
@@ -1555,7 +1560,7 @@ export function parseLyraStyleRecord(value: unknown): Readonly<LyraStyle> {
   return state.mode === 'system' ? Object.freeze({ ...result, resolvedMode: null }) : result;
 }
 /** Requested-axis attributes for server rendering. Resolved-mode attributes belong to the browser. */
-export function lyraStyleAttributes(style: Partial<LyraStyle>): Readonly<Record<string, string>> {
+export function lyraStyleAttributes(style: { readonly [Field in keyof LyraStyle]?: LyraStyle[Field] | undefined }): Readonly<Record<string, string>> {
   const attributes: Record<string, string> = {};
   if (styleId(style.look)) attributes['data-lr-look'] = style.look;
   if (style.surface === 'solid' || style.surface === 'glass') attributes['data-lr-surface'] = style.surface;

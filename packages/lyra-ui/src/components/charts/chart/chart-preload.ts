@@ -6,10 +6,10 @@ import {
 } from './chart-feature-loader.js';
 
 export interface LyraChartPreloadOptions {
-  readonly zoom?: boolean;
-  readonly dataLabels?: boolean;
-  readonly annotations?: boolean;
-  readonly boxPlot?: boolean;
+  readonly zoom?: boolean | undefined;
+  readonly dataLabels?: boolean | undefined;
+  readonly annotations?: boolean | undefined;
+  readonly boxPlot?: boolean | undefined;
 }
 
 export interface LyraChartPreloadResult {

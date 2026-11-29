@@ -4,7 +4,7 @@ import { lookModeResolver, LOOK_SLOTTED_INPUTS, LOOK_STYLE_VERSION } from '../in
 /** Optional class aliases within the selected look's subtree. */
 export interface LyraLookCssOptions {
   /** Enable .light and .dark; explicit Lyra mode attributes always take precedence. */
-  readonly modeAliases?: boolean;
+  readonly modeAliases?: boolean | undefined;
 }
 
 /**

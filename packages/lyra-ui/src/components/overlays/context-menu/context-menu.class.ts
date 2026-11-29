@@ -280,7 +280,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    * lifecycle events and keeps the original return target unless a new one is supplied.
    * Non-finite coordinates, a disabled instance and a disconnected host are ignored.
    */
-  showAt(point: LyraContextMenuPoint, options?: { returnFocusTo?: HTMLElement }): void {
+  showAt(point: LyraContextMenuPoint, options?: { returnFocusTo?: HTMLElement | undefined }): void {
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     if (this.disabled || !this.isConnected) return;
     const contextElement = point.contextElement;
@@ -308,7 +308,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   /** Closes the menu and resolves after `lr-after-hide`, or once a new open supersedes the close.
    *  Focus returns to the captured target unless `focusTrigger` is `false`. No-op when closed. */
-  hide(options?: { focusTrigger?: boolean }): Promise<void> {
+  hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
     return this.shell?.hide(options) ?? Promise.resolve();
   }
 

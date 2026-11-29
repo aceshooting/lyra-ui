@@ -40,11 +40,11 @@ export interface WaitForLyraElementOptions<T extends Element> {
    * own `shadowRoot`/`renderRoot` to scope the search to inside an open shadow tree instead of
    * light DOM.
    */
-  root?: Node & ParentNode;
+  root?: Node & ParentNode | undefined;
   /** Extra filter run against every element `selector` matches, e.g. by rendered text or a data attribute. */
-  match?: (element: T) => boolean;
+  match?: ((element: T) => boolean) | undefined;
   /** Bounded wait, in milliseconds, before rejecting. Default 2000. */
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
 }
 
 function isUpgraded(element: Element): boolean {

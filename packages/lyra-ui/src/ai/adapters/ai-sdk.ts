@@ -1,3 +1,4 @@
+import type { LimitOverrides } from '../snapshot.js';
 import type {
   ChatMessage,
   ChatMessageRole,
@@ -40,7 +41,7 @@ const TOOL_INPUT_STATES = new Set([
   'output-available', 'output-error', 'output-denied',
 ]);
 
-function resolveLimits(limits: Partial<AiSdkAdapterLimits>): Readonly<AiSdkAdapterLimits> {
+function resolveLimits(limits: LimitOverrides<AiSdkAdapterLimits>): Readonly<AiSdkAdapterLimits> {
   const snapshot = resolveProviderSnapshotLimits(limits);
   return Object.freeze({
     ...snapshot,
@@ -252,7 +253,7 @@ function adaptPart(value: unknown, index: number, messageId: string): MessagePar
  */
 export function adaptAiSdkMessage(
   message: unknown,
-  limits: Partial<AiSdkAdapterLimits> = {},
+  limits: LimitOverrides<AiSdkAdapterLimits> = {},
 ): ChatMessage | null {
   const resolved = resolveLimits(limits);
   const owned = snapshotProviderValue<unknown>(normalizeSnapshot(message, resolved), createProviderSnapshotBudget(resolved));

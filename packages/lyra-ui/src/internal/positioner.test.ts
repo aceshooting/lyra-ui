@@ -1102,12 +1102,14 @@ describe('virtualAnchorFromRect', () => {
   it('forwards an optional contextElement onto the built VirtualAnchor', () => {
     const el = document.createElement('div');
     const anchor = virtualAnchorFromRect({ x: 0, y: 0, contextElement: el });
-    expect(anchor.contextElement).to.equal(el);
+    expect(Object.hasOwn(anchor, 'contextElement')).to.equal(true);
+    expect(anchor.contextElement === el).to.equal(true);
   });
 
-  it('leaves contextElement undefined when not supplied', () => {
-    const anchor = virtualAnchorFromRect({ x: 0, y: 0 });
-    expect(anchor.contextElement).to.equal(undefined);
+  it('omits contextElement when missing or explicitly undefined', () => {
+    for (const rect of [{ x: 0, y: 0 }, { x: 0, y: 0, contextElement: undefined }]) {
+      expect('contextElement' in virtualAnchorFromRect(rect)).to.equal(false);
+    }
   });
 
   it('rejects non-finite coordinates and negative or non-finite dimensions', () => {

@@ -32,11 +32,11 @@ export type AutoloaderOptionalPeers = 'all' | readonly string[] | ReadonlySet<st
 
 export interface AutoloaderOptions extends RenderedTreeTraversalOptions {
   /** Explicit package allowlist for optional-peer components, or `'all'` after installing them. */
-  readonly optionalPeers?: AutoloaderOptionalPeers;
+  readonly optionalPeers?: AutoloaderOptionalPeers | undefined;
   /** Emit load and traversal lifecycle events on the caller root. */
-  readonly events?: boolean;
+  readonly events?: boolean | undefined;
   /** Maximum concurrent definition and first-update tasks. Default 16. */
-  readonly maxConcurrency?: number;
+  readonly maxConcurrency?: number | undefined;
 }
 
 export interface AutoloaderEventDetail {

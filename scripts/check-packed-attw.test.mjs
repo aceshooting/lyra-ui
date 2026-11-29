@@ -22,7 +22,7 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 805, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 806, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   assert.ok(entrypoints.includes('./vite/theme-bootstrap.js'), 'the Node-only Vite plugin types are checked');
   assert.ok(entrypoints.includes('./package.json'));
@@ -54,7 +54,7 @@ test('checks every live typed export while preserving blocked retired routes', (
   for (const name of ['currency', 'countries', 'time-zones', 'units']) {
     assert.ok(entrypoints.includes(`./${name}.js`), `${name} public helper is checked`);
   }
-  for (const route of ['./data-sources.js', './utilities/data-preparation.js', './utilities/data-spatial.js']) {
+  for (const route of ['./data-sources.js', './utilities/data-preparation.js', './utilities/data-spatial.js', './utilities/event-target.js']) {
     assert.ok(entrypoints.includes(route), `${route} public helper is checked`);
   }
   for (const route of ['./utilities/*', './theme/presets.js', './theme/presets/shadcn.js']) {

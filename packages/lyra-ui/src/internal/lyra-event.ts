@@ -10,7 +10,7 @@ const BRAND = Symbol.for('lyra-ui.event');
 /** Options a Lyra event constructor accepts; events always bubble and are composed. */
 export interface LyraEventOptions {
   /** Set only for events whose listener may veto an operation before it runs. */
-  cancelable?: boolean;
+  cancelable?: boolean | undefined;
 }
 
 // Node 22+ and every supported browser define `CustomEvent`; the fallback only keeps an exotic

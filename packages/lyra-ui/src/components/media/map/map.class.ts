@@ -196,17 +196,17 @@ import type { MapBasemapOrder, MapBasemapOrderDraft } from './map-basemap-order.
 export type { LyraMapOverlaySource, LyraMapOverlayLayer } from './map-overlay-admission.js';
 /** Declarative native resources restored after every style replacement. */
 export interface LyraMapOverlays {
-  readonly sources?: readonly LyraMapOverlaySource[];
-  readonly layers?: readonly LyraMapOverlayLayer[];
+  readonly sources?: readonly LyraMapOverlaySource[] | undefined;
+  readonly layers?: readonly LyraMapOverlayLayer[] | undefined;
 }
 /** One owner's keyed contribution to the map, merged with `overlays`, `images` and `styleOverrides`. */
 export interface LyraMapOverlayGroup extends LyraMapOverlays {
-  readonly images?: readonly LyraMapImage[];
-  readonly styleOverrides?: readonly LyraMapStyleOverride[];
+  readonly images?: readonly LyraMapImage[] | undefined;
+  readonly styleOverrides?: readonly LyraMapStyleOverride[] | undefined;
 }
 /** Placement of an overlay group among the others: lower `order` paints first (below). */
 export interface LyraMapOverlayGroupOptions {
-  readonly order?: number;
+  readonly order?: number | undefined;
 }
 /** Marks a group change as an `overlays` change, so it takes the same update path. */
 const OVERLAY_GROUP_CHANGE = Object.freeze({});
@@ -314,7 +314,7 @@ export interface LyraMapLegendEntry {
   readonly color: string;
   readonly label: string;
   /** Swatch pattern. Defaults to 'solid'. */
-  readonly pattern?: LyraMapLegendPattern;
+  readonly pattern?: LyraMapLegendPattern | undefined;
   /**
    * Category key this row stands for -- the same string a `point.colors` / `point.icons` entry
    * matches against `point.field` / `point.iconField`. Trimmed, bounded to 256 characters and
@@ -323,7 +323,7 @@ export interface LyraMapLegendEntry {
    * `legendInteractive`; a row without one stays inert. An absent, non-string, empty or
    * whitespace-only key leaves no `value` key at all.
    */
-  readonly value?: string;
+  readonly value?: string | undefined;
   /**
    * Optional glyph painted inside `[part="legend-swatch"]`, in the entry's own color, instead of
    * the solid color block that would otherwise cover it. Deliberately the record `point.icons`
@@ -348,7 +348,7 @@ export interface LyraMapLegendEntry {
    * most 8192 characters. A glyph omission is not counted in `legendProjection` either, because
    * the row it belongs to still renders — only dropped rows are omissions.
    */
-  readonly icon?: LyraMapPointIcon | Omit<LyraMapPointIcon, 'value'>;
+  readonly icon?: LyraMapPointIcon | Omit<LyraMapPointIcon, 'value'> | undefined;
   /**
    * Optional section this row belongs to.
    *
@@ -369,7 +369,7 @@ export interface LyraMapLegendEntry {
    * per rendered row, so at most 100 of them, each at most 256 characters. A section is also not a
    * row: the 100-row cap and the `legend-limit` summary count rows, never sections.
    */
-  readonly group?: string;
+  readonly group?: string | undefined;
 }
 
 /**
@@ -697,7 +697,7 @@ export interface LyraMapChoroplethLayer extends LyraMapInteractionOptions {
    * compression. Crucially, `stops` stay in the data's own units either way, so the legend keeps
    * reading in real values instead of log units.
    */
-  readonly interpolation?: LyraMapChoroplethInterpolation;
+  readonly interpolation?: LyraMapChoroplethInterpolation | undefined;
 
   /**
    * Color for values BELOW the first `stops` threshold, used only when `interpolation` is
@@ -709,7 +709,7 @@ export interface LyraMapChoroplethLayer extends LyraMapInteractionOptions {
    * live theme changes. Set it when the map should distinguish
    * "below the lowest advertised band" from the lowest band itself.
    */
-  readonly stepBaseColor?: string;
+  readonly stepBaseColor?: string | undefined;
   /**
    * How features without a usable value paint and are reported. A feature has no value when its
    * `field` property is missing, `null` or not a number. Without `noData`, such a feature is not
@@ -719,18 +719,18 @@ export interface LyraMapChoroplethLayer extends LyraMapInteractionOptions {
    * A click on a no-data feature reports `noData: true` in the `lr-map-click` detail. With
    * `choroplethLegend`, the legend shows a swatch for it, captioned `label`.
    */
-  readonly noData?: LyraMapChoroplethNoData;
+  readonly noData?: LyraMapChoroplethNoData | undefined;
 }
 
 /** Paint and caption for choropleth features that have no value. */
 export interface LyraMapChoroplethNoData {
   /** Fill color. A `var(--lr-…)` reference resolves against the host like `stops`. Defaults to the
    *  neutral data tone. */
-  readonly color?: string;
+  readonly color?: string | undefined;
   /** Outline color, drawn on no-data features only. Without it they have no distinct outline. */
-  readonly strokeColor?: string;
+  readonly strokeColor?: string | undefined;
   /** Legend caption. Caller data, rendered verbatim; defaults to the localized "No data". */
-  readonly label?: string;
+  readonly label?: string | undefined;
 }
 
 /**
@@ -858,45 +858,45 @@ export type LyraMapDataLayerKind = 'auto' | 'heatmap';
  */
 export interface LyraMapClusterOptions {
   /** Cluster radius in pixels at each zoom level. Defaults to 50, MapLibre's own default. */
-  readonly radius?: number;
+  readonly radius?: number | undefined;
   /** Zoom past which points stop being clustered. Defaults to 14. */
-  readonly maxZoom?: number;
+  readonly maxZoom?: number | undefined;
   /**
    * `[pointCount, radiusPx]` breaks for the cluster circle, in the same ascending `[value, output]`
    * shape as `choropleth.stops` and with the same `['step', …]` semantics: the first entry's output
    * is also the base, so counts below the first threshold use it.
    */
-  readonly radiusSteps?: readonly (readonly [number, number])[];
+  readonly radiusSteps?: readonly (readonly [number, number])[] | undefined;
   /**
    * `[pointCount, color]` breaks for the cluster circle. Same vocabulary as `choropleth.stops`,
    * including color resolution: a `var(--lr-…)` reference is resolved against the host before it
    * reaches MapLibre, which paints to a WebGL canvas and never sees the CSS cascade.
    */
-  readonly colorSteps?: readonly (readonly [number, string])[];
+  readonly colorSteps?: readonly (readonly [number, string])[] | undefined;
   /** Outline color for aggregate cluster circles only. Defaults to the layer stroke, color, then tone; individual pins keep their layer paint. */
-  readonly strokeColor?: string;
+  readonly strokeColor?: string | undefined;
   /**
    * Font stack for the cluster count label, which must exist in the style's glyph or font-file source.
    * Defaults to MapLibre's spec default; supply the names your style actually ships when that
    * default is absent. The count label is skipped when the style declares neither `glyphs` nor
    * readable native `font-faces`, since a text layer without a font source cannot paint text.
    */
-  readonly countFont?: readonly string[];
+  readonly countFont?: readonly string[] | undefined;
   /** Count label foreground. Unset, each count takes the layer tone's on-color when it reaches
    *  4.5:1 contrast with its own circle fill, otherwise white or black. CSS token references
    *  resolve against this map. */
-  readonly countColor?: string;
+  readonly countColor?: string | undefined;
   /** Optional count label halo color. Without it, the label has no halo. */
-  readonly countHaloColor?: string;
+  readonly countHaloColor?: string | undefined;
   /** Halo width in CSS pixels, clamped to 0–3 (one quarter of the 12px count text size). Defaults to 1 when a halo color is set. */
-  readonly countHaloWidth?: number;
+  readonly countHaloWidth?: number | undefined;
   /**
    * Zooms into a cluster when it is clicked: the camera eases to the cluster's position at the
    * zoom where it breaks apart (clamped to the camera range), honoring reduced motion and writing
    * the result back to `center` and `zoom`. `lr-map-click` still fires first, with
    * `origin: 'cluster'`. Defaults to `false`.
    */
-  readonly zoomOnClick?: boolean;
+  readonly zoomOnClick?: boolean | undefined;
 }
 
 /** A heatmap paint value expressed either as one constant or bounded `[zoom, value]` stops. */
@@ -907,12 +907,12 @@ export type LyraMapHeatmapZoomValue =
 /** Paint configuration for a `kind: 'heatmap'` data layer. */
 export interface LyraMapHeatmapOptions {
   /** Feature property weighting each point. Omitted, every point weighs 1 (MapLibre's default). */
-  readonly weightField?: string;
+  readonly weightField?: string | undefined;
   /**
    * `[min, max]` of `weightField` in the data's own units, mapped onto MapLibre's 0–1 weight. Without
    * it the raw property value is used, which saturates the surface for any quantity above ~1.
    */
-  readonly weightRange?: readonly [number, number];
+  readonly weightRange?: readonly [number, number] | undefined;
   /**
    * `[density, color]` ramp stops, density in `[0, 1]` — the same `[value, color]` vocabulary
    * `choropleth.stops` and `legendGradient` already share, `var(--lr-…)` references included. A ramp
@@ -924,44 +924,44 @@ export interface LyraMapHeatmapOptions {
    * stop AT density 0, which is a flat color rather than a gradient; that one falls back to the
    * default ramp.
    */
-  readonly stops?: readonly (readonly [number, string])[];
+  readonly stops?: readonly (readonly [number, string])[] | undefined;
   /** Kernel radius in pixels, or linear `[zoom, radius]` stops. Zooms clamp to `[0, 24]`, radii
    * to `[1, 200]`, and a scalar/default remains 30. */
-  readonly radius?: LyraMapHeatmapZoomValue;
+  readonly radius?: LyraMapHeatmapZoomValue | undefined;
   /** Global intensity multiplier, or linear `[zoom, intensity]` stops. Zooms clamp to `[0, 24]`,
    * intensity to `[0, 100]`, and a scalar/default remains 1. */
-  readonly intensity?: LyraMapHeatmapZoomValue;
+  readonly intensity?: LyraMapHeatmapZoomValue | undefined;
   /** Whole-layer opacity in `[0, 1]`. Omitted, MapLibre's own default remains in force. */
-  readonly opacity?: number;
+  readonly opacity?: number | undefined;
 }
 
 /** Paint for an auto data layer's lines and polygon outlines. */
 export interface LyraMapLineOptions {
   /** Feature property for numeric stops or string categories. */
-  readonly field?: string;
+  readonly field?: string | undefined;
   /** Linear [value, color] stops. First 64 entries are inspected, sorted and deduplicated
    * first-wins. Two usable stops are required; otherwise the flat stroke color remains.
    * CSS variables resolve on the host. Share these stops with legendGradient for a matching key. */
-  readonly stops?: readonly (readonly [number, string])[];
+  readonly stops?: readonly (readonly [number, string])[] | undefined;
   /** String category/color pairs. The first 32 entries are inspected and valid duplicates are first-wins.
    * Usable categories take precedence over numeric stops. Unmatched features use strokeColor/color/tone. */
-  readonly colors?: readonly (readonly [string, string])[];
+  readonly colors?: readonly (readonly [string, string])[] | undefined;
   /** Alternating dash and gap lengths in line widths, or up to 32 category/pattern pairs keyed by field.
    * Patterns contain 1–32 lengths in [0, 256] with a positive total. Unmatched features are solid. */
-  readonly dash?: readonly number[] | readonly (readonly [string, readonly number[]])[];
+  readonly dash?: readonly number[] | readonly (readonly [string, readonly number[]])[] | undefined;
   /** Constant stroke width in CSS pixels, clamped to [0, 200]. Defaults to 2. */
-  readonly width?: number;
+  readonly width?: number | undefined;
   /** Linear [zoom, width] stops overriding width when usable. The first 32 entries are inspected,
    * zooms clamp to [0, 24], widths to [0, 200], and valid duplicate zooms are first-wins.
    * A single usable stop supplies a constant. */
-  readonly widthStops?: readonly (readonly [zoom: number, width: number])[];
+  readonly widthStops?: readonly (readonly [zoom: number, width: number])[] | undefined;
   /** Base opacity clamped to [0, 1]. Defaults to 1. */
-  readonly opacity?: number;
+  readonly opacity?: number | undefined;
   /** String category/opacity pairs keyed by field. The first 32 pairs are inspected and valid
    * duplicates are first-wins. Matching features use their category opacity clamped to [0, 1].
    * Unmatched features use opacity. A hidden legend category multiplies its resulting opacity
    * by --lr-map-hidden-category-opacity. */
-  readonly opacities?: readonly (readonly [category: string, opacity: number])[];
+  readonly opacities?: readonly (readonly [category: string, opacity: number])[] | undefined;
 }
 
 /** Numeric radius interpolation: inclusive threshold bands or a continuous linear ramp. */
@@ -976,9 +976,9 @@ export interface LyraMapPointRadiusOptions {
   readonly stops: readonly (readonly [number, number])[];
   /** Defaults to step. Step uses the first radius below the first threshold; linear clamps
    * outside the domain. An unrepresentable linear domain uses fallback. */
-  readonly interpolation?: LyraMapPointRadiusInterpolation;
+  readonly interpolation?: LyraMapPointRadiusInterpolation | undefined;
   /** Radius for invalid feature values or unusable scales. Defaults to 5; clamped to [0, 200]. */
-  readonly fallback?: number;
+  readonly fallback?: number | undefined;
 }
 
 /** How a point icon's path is painted. The existing filled-path behavior remains the default. */
@@ -995,40 +995,40 @@ export interface LyraMapPointIcon {
   /** SVG path data only, at most 8192 characters. Markup, URLs and non-path commands are rejected. */
   readonly path: string;
   /** SVG [minX, minY, width, height]. Defaults to [0, 0, 24, 24]; dimensions must be positive. */
-  readonly viewBox?: readonly [number, number, number, number];
+  readonly viewBox?: readonly [number, number, number, number] | undefined;
   /** Fill, stroke, or both using point.iconColor. Defaults to fill. */
-  readonly mode?: LyraMapPointIconMode;
+  readonly mode?: LyraMapPointIconMode | undefined;
   /** Stroke width in viewBox units, clamped to [0, 200]. Defaults to 2. Zero paints no stroke. */
-  readonly strokeWidth?: number;
+  readonly strokeWidth?: number | undefined;
   /** Open-path endpoint shape. Defaults to round. */
-  readonly lineCap?: LyraMapPointIconLineCap;
+  readonly lineCap?: LyraMapPointIconLineCap | undefined;
   /** Segment join shape. Defaults to round; miter joins retain the canvas miter limit of 10. */
-  readonly lineJoin?: LyraMapPointIconLineJoin;
+  readonly lineJoin?: LyraMapPointIconLineJoin | undefined;
 }
 
 /** Category colors and optional symbols for points, including unclustered points in a cluster source. */
 export interface LyraMapPointOptions {
   /** Visible unclustered points can display center-cropped thumbnails from an HTTP(S) URL property.
    * Size defaults to 32 CSS pixels (1–96). Shape defaults to circle. A CSS border color draws a one-pixel rim. */
-  readonly image?: { readonly field: string; readonly size?: number; readonly shape?: 'circle' | 'square'; readonly border?: string };
+  readonly image?: { readonly field: string; readonly size?: number | undefined; readonly shape?: 'circle' | 'square' | undefined; readonly border?: string | undefined } | undefined;
   /** String feature property to match. Unknown, missing and non-string values use the flat layer color. */
-  readonly field?: string;
+  readonly field?: string | undefined;
   /** [category, CSS color] pairs; first 32 inspected, duplicate categories first-wins. */
-  readonly colors?: readonly (readonly [string, string])[];
+  readonly colors?: readonly (readonly [string, string])[] | undefined;
   /** Point radius in CSS pixels, clamped to [0, 200], or a numeric feature-field scale. Defaults to 5. */
-  readonly radius?: number | LyraMapPointRadiusOptions;
+  readonly radius?: number | LyraMapPointRadiusOptions | undefined;
   /** Point outline width in CSS pixels, clamped to [0, 200]. Defaults to 0. */
-  readonly strokeWidth?: number;
+  readonly strokeWidth?: number | undefined;
   /** Outline color; defaults to the layer's strokeColor/color/tone. CSS variables resolve on the host. */
-  readonly strokeColor?: string;
+  readonly strokeColor?: string | undefined;
   /** String feature property used for icon matching; defaults to field. */
-  readonly iconField?: string;
+  readonly iconField?: string | undefined;
   /** First 32 icons inspected, duplicate values first-wins. Unknown categories keep their circle. */
-  readonly icons?: readonly LyraMapPointIcon[];
+  readonly icons?: readonly LyraMapPointIcon[] | undefined;
   /** Icon fill/stroke ink; defaults to the layer tone's contrasting foreground. CSS variables supported. */
-  readonly iconColor?: string;
+  readonly iconColor?: string | undefined;
   /** Icon bounding square in CSS pixels, clamped to [1, 200]. Defaults to 16. */
-  readonly iconSize?: number;
+  readonly iconSize?: number | undefined;
 }
 
 /** One GeoJSON source rendered as three layers (`${sourceId}-fill` for polygons, `${sourceId}-line`
@@ -1041,12 +1041,12 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
   readonly sourceId: string;
   readonly geojson: Feature | FeatureCollection;
   /** Logical data-layer sourceId or native layer anchor. Missing targets append; cycles reject the proposal. */
-  readonly before?: string;
+  readonly before?: string | undefined;
   /** Finite native minimum, clamped to [0,24], inclusive. Defaults to zero. */
-  readonly minZoom?: number;
+  readonly minZoom?: number | undefined;
   /** Finite native maximum, clamped to [0,24], exclusive. Defaults to 24. Equal bounds are empty. */
-  readonly maxZoom?: number;
-  readonly tone?: 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
+  readonly maxZoom?: number | undefined;
+  readonly tone?: 'accent' | 'success' | 'warning' | 'danger' | 'neutral' | undefined;
 
   /**
    * Explicit fill color, overriding `tone` for the polygon fill only. Any CSS color, including a
@@ -1060,30 +1060,30 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
    * 1.4.11's 3:1 floor for graphical objects — leaving the region indistinguishable from bare
    * basemap.
    */
-  readonly color?: string;
+  readonly color?: string | undefined;
 
   /**
    * Explicit line/outline color, overriding `tone` for the `-line` and `-circle` layers. Falls back
    * to `color`, then to `tone`. See `color` for why these are separable.
    */
-  readonly strokeColor?: string;
+  readonly strokeColor?: string | undefined;
 
   /** Line/outline paint in the default geometry split. Ignored by cluster and heatmap entries.
    * Does not change point colors or polygon fills. Updates repaint existing layers in place. */
-  readonly line?: LyraMapLineOptions;
+  readonly line?: LyraMapLineOptions | undefined;
 
   /** Category point paint and safe path icons. Works with auto and clustered entries; ignored by heatmaps.
    * Categories share this source and therefore cluster together. No DOM marker is allocated per point. */
-  readonly point?: LyraMapPointOptions;
+  readonly point?: LyraMapPointOptions | undefined;
 
   /** What this entry renders. Defaults to `'auto'`. */
-  readonly kind?: LyraMapDataLayerKind;
+  readonly kind?: LyraMapDataLayerKind | undefined;
 
   /**
    * Paint configuration for `kind: 'heatmap'`. Ignored under any other kind, so it can be carried
    * beside an `'auto'` entry without effect.
    */
-  readonly heatmap?: LyraMapHeatmapOptions;
+  readonly heatmap?: LyraMapHeatmapOptions | undefined;
 
   /**
    * Enables native MapLibre clustering for this entry. `cluster: {}` accepts every default.
@@ -1091,11 +1091,11 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
    * Ignored when `kind` is `'heatmap'`: a heatmap already aggregates density, and clustering its
    * input would feed it one weighted point per cluster instead of the real distribution.
    */
-  readonly cluster?: LyraMapClusterOptions;
+  readonly cluster?: LyraMapClusterOptions | undefined;
 
   /** Text labels require a glyph-capable style. Clustered sources label only unclustered points.
    * Heatmaps and line placement on clustered points do not accept labels. */
-  readonly label?: LyraMapLabelOptions;
+  readonly label?: LyraMapLabelOptions | undefined;
 }
 
 /** Each entry becomes one real, individually-focusable DOM marker button with activation
@@ -1108,15 +1108,15 @@ const MAX_MAP_MARKERS = 2_000;
 export interface LyraMapMarker {
   /** Optional explicit business identity. Explicit IDs are trimmed and must be nonempty; the
    * first occurrence is retained. Markers with no `id` remain distinct by coordinate occurrence. */
-  readonly id?: string;
+  readonly id?: string | undefined;
   readonly lngLat: readonly [number, number];
   /** A CSS color. When omitted, the themed `--lr-color-brand` token is resolved instead of
    * maplibre-gl's own hardcoded default, so an unstyled pin still tracks the active theme.
    * Invalid values and `url()` paint servers use maplibre-gl's default marker color. */
-  readonly color?: string;
+  readonly color?: string | undefined;
   /** Visible popup text and the marker button's accessible name. A runtime record with a
    * non-string label is malformed and omitted without suppressing valid sibling markers. */
-  readonly label?: string;
+  readonly label?: string | undefined;
   /**
    * Rendered as the marker's popup content via maplibre-gl's
    * `Popup.setHTML()` -- parsed as raw markup, inline event handlers
@@ -1125,7 +1125,7 @@ export interface LyraMapMarker {
    * input before assigning it here. Prefer `label` (rendered via the safe
    * `Popup.setText()`) whenever the content is plain text.
    */
-  readonly unsafeHtml?: string;
+  readonly unsafeHtml?: string | undefined;
 }
 
 /** Input path that activated a declarative map marker. */
@@ -1405,14 +1405,14 @@ export interface LyraMapTerrainChangeDetail {
 }
 export interface LyraMapControls {
   /** Component-owned projection toggle; showing it does not acquire a projection override. */
-  readonly globe?: boolean | LyraMapGlobeControlOptions;
+  readonly globe?: boolean | LyraMapGlobeControlOptions | undefined;
   /** Component-owned terrain toggle; enabling uses this explicit existing raster elevation source. */
-  readonly terrain?: false | LyraMapTerrainControlOptions;
-  readonly navigation?: boolean | LyraMapNavigationControlOptions;
-  readonly scale?: boolean | LyraMapScaleControlOptions;
-  readonly geolocate?: boolean | LyraMapGeolocateControlOptions;
+  readonly terrain?: false | LyraMapTerrainControlOptions | undefined;
+  readonly navigation?: boolean | LyraMapNavigationControlOptions | undefined;
+  readonly scale?: boolean | LyraMapScaleControlOptions | undefined;
+  readonly geolocate?: boolean | LyraMapGeolocateControlOptions | undefined;
   /** Text or guarded linked credits. Controls in a corner read navigation, scale, geolocate, globe, terrain, attribution from top to bottom. */
-  readonly attribution?: boolean | LyraMapAttributionControlOptions;
+  readonly attribution?: boolean | LyraMapAttributionControlOptions | undefined;
 }
 
 /**
@@ -1453,7 +1453,7 @@ export type LyraMapBounds = readonly [
 /** Options of `getVisibleBounds()`. */
 export interface LyraMapVisibleBoundsOptions {
   /** `false` reads the whole viewport instead of the box inside `cameraPadding`. Defaults to `true`. */
-  readonly padded?: boolean;
+  readonly padded?: boolean | undefined;
 }
 
 /**
@@ -1462,10 +1462,10 @@ export interface LyraMapVisibleBoundsOptions {
  * `0`.
  */
 export interface LyraMapPadding {
-  readonly top?: number;
-  readonly right?: number;
-  readonly bottom?: number;
-  readonly left?: number;
+  readonly top?: number | undefined;
+  readonly right?: number | undefined;
+  readonly bottom?: number | undefined;
+  readonly left?: number | undefined;
 }
 
 /** Identifies the connection/style whose owned overlays reached readiness. */
@@ -1478,14 +1478,14 @@ export interface LyraMapReadinessDetail {
 export interface LyraMapFitBoundsOptions {
   /** Screen pixels kept clear around the box: one number for every side, or per side. A negative
    *  or non-finite side counts as `0`. Defaults to `0`. */
-  readonly padding?: number | LyraMapPadding;
+  readonly padding?: number | LyraMapPadding | undefined;
   /** Highest zoom the fit may reach, so a single point or a tight cluster does not zoom to the
    *  street. Clamped into the map's zoom limits (`minZoom`/`maxZoom`, `[0, 22]` by default); a
    *  non-finite value sets no ceiling beyond `maxZoom`. */
-  readonly maxZoom?: number;
+  readonly maxZoom?: number | undefined;
   /** Whether the camera animates to the box. Defaults to `true`. It never animates under
    *  `prefers-reduced-motion: reduce`, or when the fit was queued before the map existed. */
-  readonly animate?: boolean;
+  readonly animate?: boolean | undefined;
 }
 
 /** What settled the camera that a `lr-map-view-change` reports: a user gesture (`'user'`: drag,
@@ -4101,6 +4101,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.trackPlayer.seek(time);
     return true;
   }
+  private followTrackHead(): void {
+    if (!this.playbackFollow || !this.trackHead || !this.isConnected) return;
+    // Native camera events synchronously reflect center and zoom onto the host.
+    if (this.mapUpdateActive) {
+      this.scheduleAfterUpdate(() => this.followTrackHead(), 'map-playback-camera');
+      return;
+    }
+    this.jumpTo({ center: this.trackHead });
+  }
   private resetTrackPlayback(): void {
     this.trackPlayer?.dispose();
     this.trackPlayer = undefined;
@@ -4119,7 +4128,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         const group = trackOverlay(points, detail.index, position);
         this.overlayGroups.set(this.trackGroupKey, { group, order: 0, sequence: -1 });
         this.overlayGroupsChanged();
-        if (this.playbackFollow) this.jumpTo({ center: position });
+        this.followTrackHead();
       }
       this.emit('lr-map-playback-progress', detail);
     });
@@ -4637,7 +4646,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   async getClusterLeaves(
     sourceId: string,
     clusterId: number,
-    options: { readonly limit?: number; readonly offset?: number } = {},
+    options: { readonly limit?: number | undefined; readonly offset?: number | undefined } = {},
   ): Promise<Feature[]> {
     const map = this._map;
     if (!map || !this._styleLoaded || !this.isConnected || typeof sourceId !== 'string' ||
@@ -6529,7 +6538,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (started || !current()) return;
       started = true;
       this._styleLoaded = true;
-      if (this.playbackFollow && this.trackHead) this.jumpTo({ center: this.trackHead });
+      this.followTrackHead();
       if (!current()) return;
       this.captureStyleCatalog(map);
       this.geographicSceneRender?.styleReady();
@@ -6746,7 +6755,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.repairActionBarFocus();
-    if (changed.has('playbackFollow') && this.playbackFollow && this.trackHead) this.jumpTo({ center: this.trackHead });
+    if (changed.has('playbackFollow')) this.followTrackHead();
     this.announceDrawingProgress();
     if (changed.has('failure')) this.syncGeographicSceneStatus();
     if (this.sceneRepairFocus) {

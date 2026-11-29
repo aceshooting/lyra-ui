@@ -79,11 +79,11 @@ export function resolveLyraScopedString(
 export interface LyraLocaleBridgeOptions {
   /** Element whose `lang`/`dir` mirror the active locale. Defaults to `document.documentElement`.
    *  Pass an application root when the bridge should scope to a subtree instead of the page. */
-  target?: Element;
+  target?: Element | undefined;
   /** Also mirror the locale's writing direction onto `dir`, resolved through
    *  `getLyraLocaleDirection()`. Default `true`; set `false` when the application owns `dir`
    *  itself (a bidi editor, a preview pane rendering the opposite direction on purpose). */
-  direction?: boolean;
+  direction?: boolean | undefined;
 }
 
 /**

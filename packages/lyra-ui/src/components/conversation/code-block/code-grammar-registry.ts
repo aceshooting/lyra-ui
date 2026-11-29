@@ -27,7 +27,7 @@ const GRAMMAR_NAME_PATTERN = /^[a-z0-9][a-z0-9._+#-]*$/;
 /** Options for {@link registerCodeGrammar}. */
 export interface LyraCodeGrammarOptions {
   /** Further language ids that resolve to the same grammar (for example `['gcl']`). */
-  aliases?: readonly string[];
+  aliases?: readonly string[] | undefined;
 }
 
 interface RegisteredGrammar {

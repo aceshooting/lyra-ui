@@ -276,6 +276,25 @@ describe('lr-button slotted adornment truncation', () => {
     expect(partRect(el, 'start').width).to.be.at.most(contentBox(el).width * 0.4 + 0.5);
   });
 
+  it('preserves intrinsic SVG and image widths through the prefix and suffix aliases', async () => {
+    const el = await fixture<LyraButton>(html`
+      <lr-button aria-label="Details"
+        style="inline-size: 2.5rem; --lr-button-padding-inline: 0; --lr-button-gap: 0">
+        <svg slot="prefix" width="18" height="18" aria-hidden="true"></svg>
+        <span hidden>Details</span>
+        <img slot="suffix" width="18" height="18" alt=""
+          src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='18'/%3E">
+      </lr-button>
+    `);
+    for (const [selector, part] of [['svg', 'start'], ['img', 'end']] as const) {
+      const graphic = el.querySelector(selector)!.getBoundingClientRect();
+      const wrapper = partRect(el, part);
+      expect(graphic.width).to.be.closeTo(18, 0.5);
+      expect(wrapper.left).to.be.at.most(graphic.left + 0.5);
+      expect(wrapper.right).to.be.at.least(graphic.right - 0.5);
+    }
+  });
+
   for (const slot of ['start', 'end'] as const) {
     it(`truncates a long slotted ${slot} text adornment with an ellipsis`, async () => {
       const el = (await fixture(html`

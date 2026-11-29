@@ -257,7 +257,7 @@ export async function chooseCurrency(picker: LyraCurrencyPicker, code: string): 
 /** Options for {@link openPopover} and {@link closePopover}. */
 export interface PopoverDriverOptions {
   /** Bounded wait, in milliseconds, for `lr-after-show`/`lr-after-hide` before rejecting. Default 2000. */
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
 }
 
 /** Options for {@link closePopover}. */
@@ -267,7 +267,7 @@ export interface ClosePopoverOptions extends PopoverDriverOptions {
    * the topmost open overlay; `'trigger'` clicks the interaction trigger again, the click-mode
    * toggle (and the release of a pinned `hover`/`focus` surface).
    */
-  via?: 'escape' | 'trigger';
+  via?: 'escape' | 'trigger' | undefined;
 }
 
 const POPOVER_SETTLE_TIMEOUT_MS = 2000;

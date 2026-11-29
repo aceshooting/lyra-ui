@@ -17,9 +17,9 @@ import { styles } from './radio-button.styles.js';
  * are reconciled after layout in both directions.
  * A host `aria-label` is forwarded to the internal `role="radio"` by attribute presence, so an
  * explicitly empty value remains authoritative; a whitespace-only one is ignored.
- * Standalone button chrome is bounded by its allocation: unbroken labels wrap, while long
- * start/prefix and end/suffix adornments truncate inside their capped portions instead of widening
- * the page. The leading, label, and trailing wrappers are hidden independently while empty, so a
+ * Standalone button chrome is bounded by its allocation. Unbroken labels wrap and text-bearing
+ * adornments truncate. Graphic-only adornments retain their width up to the available row width.
+ * The leading, label, and trailing wrappers are hidden independently while empty, so a
  * missing region never contributes a dead `--lr-radio-button-gap`.
  *
  * Host `aria-describedby` references resolve onto the internal radio and track target changes,

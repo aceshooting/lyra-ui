@@ -1,3 +1,4 @@
+import type { LimitOverrides } from '../snapshot.js';
 import { applySharedStatePatch, parseJsonPatch, type AgentStreamEvent } from '../runtime.js';
 import type { ChatMessage, ChatMessageRole, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
@@ -44,7 +45,7 @@ export interface AgUiCustomEventTarget {
 
 export interface AgUiAdapterOptions {
   /** Opts a custom event into named data rendering. Omitted or null ignores the event. */
-  customEventTarget?: (event: AgUiCustomEvent) => AgUiCustomEventTarget | null;
+  customEventTarget?: ((event: AgUiCustomEvent) => AgUiCustomEventTarget | null) | undefined;
 }
 
 export interface AgUiAdapterLimits extends ProviderSnapshotLimits {
@@ -86,7 +87,7 @@ type EventWithoutCursor = AgentStreamEvent extends infer Event
 
 const encoder = new TextEncoder();
 
-function resolveLimits(limits: Partial<AgUiAdapterLimits>): Readonly<AgUiAdapterLimits> {
+function resolveLimits(limits: LimitOverrides<AgUiAdapterLimits>): Readonly<AgUiAdapterLimits> {
   return Object.freeze({
     ...resolveProviderSnapshotLimits(limits),
     maxBufferedTools: positiveInteger(limits.maxBufferedTools, DEFAULT_AG_UI_ADAPTER_LIMITS.maxBufferedTools),
@@ -171,7 +172,7 @@ export class AgUiStreamAdapter {
   private generation = 0;
   private sequence = 0;
 
-  constructor(limits: Partial<AgUiAdapterLimits> = {}, options: AgUiAdapterOptions = {}) {
+  constructor(limits: LimitOverrides<AgUiAdapterLimits> = {}, options: AgUiAdapterOptions = {}) {
     this.limits = resolveLimits(limits);
     this.customEventTarget = options.customEventTarget;
   }

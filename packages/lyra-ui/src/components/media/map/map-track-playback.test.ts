@@ -78,3 +78,19 @@ it('clamps speed and seeks, stops delivering after disconnect, and reconnects pa
   await new Promise(resolve => setTimeout(resolve, 100));
   expect(count).to.equal(reconnected);
 });
+
+it('replaces a running route with a paused route in a disjoint time range', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  const updates: number[] = [];
+  map.addEventListener('lr-map-playback-progress', event => updates.push(event.detail.time));
+  map.playbackTrack = [{ time: 0, longitude: 2, latitude: 40 }, { time: 60_000, longitude: 5, latitude: 42 }];
+  map.playTrack();
+  await waitUntil(() => updates.some(time => time > 0));
+  const before = updates.length;
+  map.playbackTrack = [{ time: 90_000, longitude: 0, latitude: 0 }, { time: 95_000, longitude: 1, latitude: 1 }];
+  // wait-reason: allow the old clock more than one 80 ms paint interval to expose a stale callback.
+  await new Promise(resolve => setTimeout(resolve, 125));
+  expect(updates.slice(before)).to.deep.equal([90_000]);
+  map.seekTrack(92_500);
+  expect(updates.at(-1)).to.equal(92_500);
+});

@@ -1,6 +1,23 @@
 import { css, type CSSResult } from 'lit';
 import { visuallyHidden } from './a11y.js';
 
+/** Resizes explicit non-medium select and combobox options while preserving the original medium geometry. */
+export const formControlListboxOptionSizes = css`
+  /* The shared size ladder computes both padding axes for the current tier.
+     @internalcssprop --lr-form-control-padding-block
+     @internalcssprop --lr-form-control-padding-inline */
+  :host(:where([size="2xs"], [size="xs"], [size="s"], [size="small"], [size="l"], [size="large"], [size="xl"])) [part="option"] {
+    min-block-size: var(--_lr-sized-option-min-height, var(--lr-size-24px));
+    padding: var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline);
+    font-size: var(--lr-form-control-font-size);
+  }
+  @media (hover: none), (pointer: coarse) {
+    [part="listbox"] {
+      --_lr-sized-option-min-height: max(var(--lr-size-24px), var(--_lr-touch-target-min));
+    }
+  }
+`;
+
 /**
  * The one required-field marker every labelled form control in this library renders.
  *

@@ -13,9 +13,9 @@ export type LyraMapScaleUnit = 'metric' | 'imperial';
 /** Options of the declarative navigation control (zoom buttons and compass). */
 export interface LyraMapNavigationControlOptions {
   /** Corner to add the control to. Defaults to `'top-right'`. */
-  readonly position?: LyraMapControlPosition;
+  readonly position?: LyraMapControlPosition | undefined;
   /** Ascending visual and keyboard order within the corner. Defaults to 0; ties use navigation, scale, geolocate, globe, terrain, attribution. */
-  readonly order?: number;
+  readonly order?: number | undefined;
 }
 /** Placement of the component-owned globe toggle; scene state follows the map projection. */
 export interface LyraMapGlobeControlOptions extends LyraMapNavigationControlOptions {}
@@ -24,20 +24,20 @@ export interface LyraMapTerrainControlOptions extends LyraMapNavigationControlOp
 /** Options of the declarative scale control. */
 export interface LyraMapScaleControlOptions {
   /** Corner to add the control to. Defaults to `'bottom-left'`. */
-  readonly position?: LyraMapControlPosition;
+  readonly position?: LyraMapControlPosition | undefined;
   /** Ascending visual and keyboard order within the corner. Defaults to 0; ties use navigation, scale, geolocate, globe, terrain, attribution. */
-  readonly order?: number;
+  readonly order?: number | undefined;
   /** Unit system. Defaults to `'metric'`. */
-  readonly unit?: LyraMapScaleUnit;
+  readonly unit?: LyraMapScaleUnit | undefined;
 }
 /** Options of the declarative geolocation control. */
 export interface LyraMapGeolocateControlOptions extends LyraMapNavigationControlOptions {
-  readonly trackUserLocation?: boolean;
-  readonly showUserLocation?: boolean;
-  readonly showAccuracyCircle?: boolean;
-  readonly zoomToUserAccuracy?: boolean;
-  readonly positionOptions?: { readonly enableHighAccuracy?: boolean; readonly timeout?: number; readonly maximumAge?: number };
-  readonly fitBoundsOptions?: { readonly maxZoom?: number };
+  readonly trackUserLocation?: boolean | undefined;
+  readonly showUserLocation?: boolean | undefined;
+  readonly showAccuracyCircle?: boolean | undefined;
+  readonly zoomToUserAccuracy?: boolean | undefined;
+  readonly positionOptions?: { readonly enableHighAccuracy?: boolean | undefined; readonly timeout?: number | undefined; readonly maximumAge?: number | undefined } | undefined;
+  readonly fitBoundsOptions?: { readonly maxZoom?: number | undefined } | undefined;
 }
 /** A text credit linked to an absolute HTTP(S) URL; admission takes an immutable own-data snapshot. */
 export interface LyraMapAttributionLink {
@@ -49,9 +49,9 @@ export interface LyraMapAttributionLink {
 /** Options of the declarative attribution control. */
 export interface LyraMapAttributionControlOptions extends LyraMapNavigationControlOptions {
   /** Omission retains the peer's automatic compact layout. */
-  readonly compact?: boolean;
+  readonly compact?: boolean | undefined;
   /** Text or guarded links; at most 32 items and 16 KiB of labels and URLs. Caller HTML is never interpreted. */
-  readonly customAttribution?: string | LyraMapAttributionLink | readonly (string | LyraMapAttributionLink)[];
+  readonly customAttribution?: string | LyraMapAttributionLink | readonly (string | LyraMapAttributionLink)[] | undefined;
   /**
    * Initial state of the compact credits disclosure, applied once when the control is installed
    * and only while the native control is compact; omission keeps the peer's initial state. It never
@@ -59,14 +59,14 @@ export interface LyraMapAttributionControlOptions extends LyraMapNavigationContr
    * it replaces the control; reconnecting reapplies it. Observe `lr-map-attribution-toggle` to
    * persist the user's choice for a later installation.
    */
-  readonly initialExpanded?: boolean;
+  readonly initialExpanded?: boolean | undefined;
   /**
    * Credit order of the control and of image exports. `'length'` (default) keeps the renderer's
    * shortest-markup-first order. `'declared'` lists `customAttribution` first in array order, then
    * the credit of every style source in source declaration order, dropping exact-markup and
    * normalized-text duplicates. Changing it replaces the control.
    */
-  readonly attributionOrder?: LyraMapAttributionOrder;
+  readonly attributionOrder?: LyraMapAttributionOrder | undefined;
 }
 export interface NormalizedMapControlOptions {
   readonly kind: MapOwnedControlKind;

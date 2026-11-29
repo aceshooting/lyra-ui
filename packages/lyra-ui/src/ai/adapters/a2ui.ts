@@ -1,3 +1,4 @@
+import type { LimitOverrides } from '../snapshot.js';
 import type {
   LyraWidgetDocument,
   LyraWidgetNode,
@@ -53,7 +54,7 @@ export const DEFAULT_A2UI_ADAPTER_LIMITS: Readonly<A2UiAdapterLimits> = Object.f
   maxChildrenPerComponent: 1_000,
 });
 
-function resolveLimits(limits: Partial<A2UiAdapterLimits>): Readonly<A2UiAdapterLimits> {
+function resolveLimits(limits: LimitOverrides<A2UiAdapterLimits>): Readonly<A2UiAdapterLimits> {
   const snapshot = resolveProviderSnapshotLimits({
     maxDepth: limits.maxDepth ?? DEFAULT_A2UI_ADAPTER_LIMITS.maxDepth,
     maxNodes: limits.maxNodes ?? DEFAULT_A2UI_ADAPTER_LIMITS.maxNodes,
@@ -106,7 +107,7 @@ function componentRecord(value: unknown, limits: Readonly<A2UiAdapterLimits>): A
 export function adaptA2UiSurface(
   surface: unknown,
   typeMap: unknown,
-  limits: Partial<A2UiAdapterLimits> = {},
+  limits: LimitOverrides<A2UiAdapterLimits> = {},
 ): A2UiAdapterResult | null {
   const resolved = resolveLimits(limits);
   const budget = createProviderSnapshotBudget(resolved);

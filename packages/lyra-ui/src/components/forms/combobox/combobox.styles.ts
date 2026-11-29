@@ -8,6 +8,7 @@ import {
   formControlFocusHalo,
   formControlFieldTransition,
   formControlInvalidBorder,
+  formControlListboxOptionSizes,
   formControlRequiredMarker,
   formControlTextWrap,
   formControlTouchFontFloor,
@@ -531,6 +532,7 @@ export const styles = css`
     text-align: start;
     cursor: pointer;
   }
+  ${formControlListboxOptionSizes}
   [part="option"][aria-selected="true"] {
     /* Per-component indirection (var() fallbacks to the shared brand tokens leave unset rendering
        unchanged), so a consumer can retheme just the selected row without hijacking

@@ -26,45 +26,45 @@ export interface OverlayActivationOptions {
    * Resolves the subtree that remains interactive while this entry is modal. Defaults to `host`.
    * Use this when the stack-owning host also contains application siblings outside the panel.
    */
-  modalRoot?: () => HTMLElement | null;
+  modalRoot?: (() => HTMLElement | null) | undefined;
   /** Additional component-owned helper roots that share the panel's inert and focus scope. */
-  auxiliaryRoots?: () => readonly HTMLElement[];
+  auxiliaryRoots?: (() => readonly HTMLElement[]) | undefined;
   /** Dismisses the overlay with its component-specific Escape reason/event. */
   onEscape: () => void;
   /** Dismisses the overlay with its component-specific backdrop reason/event. */
-  onBackdrop?: () => void;
+  onBackdrop?: (() => void) | undefined;
   /** Optional component-specific initial target, such as an intentionally safe default action. */
-  preferredInitialFocus?: () => HTMLElement | null;
+  preferredInitialFocus?: (() => HTMLElement | null) | undefined;
   /** One-shot veto immediately before the manager's first automatic focus movement. */
-  beforeInitialFocus?: () => boolean;
+  beforeInitialFocus?: (() => boolean) | undefined;
   /** Override the captured focus-return target with a fixed element or post-cleanup resolver. */
-  restoreFocusTo?: OverlayRestoreFocusTarget;
+  restoreFocusTo?: OverlayRestoreFocusTarget | undefined;
   /** Defaults to true. Nonmodal popups share ordering without inerting the page. */
-  modal?: boolean;
+  modal?: boolean | undefined;
   /** Defaults to true. Set false for popups that allow native Tab to leave. */
-  trapFocus?: boolean;
+  trapFocus?: boolean | undefined;
   /** Optional non-trapping Tab lifecycle, called without preventing the event. */
-  onTab?: () => void;
+  onTab?: (() => void) | undefined;
   /** Temporarily releases stack ownership while the resolved panel generates no layout box. */
-  suspendWhenUnrendered?: boolean;
+  suspendWhenUnrendered?: boolean | undefined;
   /** Ref-counts a document scroll lock for exactly as long as this entry is registered. */
-  lockScroll?: boolean;
+  lockScroll?: boolean | undefined;
   /** Resolved after the synchronous focus return of a restoring close: the deferred pass for a
    *  target the host only re-shows afterward, or `undefined` to skip it. A pass still pending for
    *  the host is abandoned by every activation and deactivation. */
-  deferredReturn?: () => DeferredFocusReturnPass | undefined;
+  deferredReturn?: (() => DeferredFocusReturnPass | undefined) | undefined;
 }
 
 export interface OverlayDeactivateOptions {
   /** Defaults to true. Explicit outside-pointer paths can suppress restoration. With `false`, a
    *  topmost entry that closes hands focus to the surviving top overlay only when its own panel held
    *  focus, or when that overlay traps focus; focus that sat elsewhere is left where it is. */
-  restoreFocus?: boolean;
+  restoreFocus?: boolean | undefined;
   /** Defaults to false. Skips releasing this entry's scroll lock as part of deactivation and
    *  returns the release function instead, so a component with a visible exit animation can hold
    *  the lock until that animation actually finishes rather than the instant it starts closing.
    *  Ignored (returns `undefined`) when this entry never requested `lockScroll`. */
-  deferScrollLockRelease?: boolean;
+  deferScrollLockRelease?: boolean | undefined;
 }
 
 export interface OverlayHandle {

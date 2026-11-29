@@ -20,28 +20,28 @@ export interface PromptOptions {
   /** Visible label of the text field, which also names it. */
   label: string;
   /** Optional supporting text rendered in the dialog body, above the field. */
-  description?: string;
+  description?: string | undefined;
   /** Initial value of the text field. Defaults to `''`. */
-  value?: string;
+  value?: string | undefined;
   /** Placeholder of the text field. */
-  placeholder?: string;
+  placeholder?: string | undefined;
   /** Called with the current value when the user submits (the confirm button or Enter in the
    *  field). Return a message to reject the value: the message renders as the field's error text,
    *  the field is marked invalid and keeps focus, and the dialog stays open. Return `null`,
    *  `undefined` or `''` to accept it. The message is shown as given, so localize it yourself. */
-  validate?: (value: string) => string | null | undefined;
+  validate?: ((value: string) => string | null | undefined) | undefined;
   /** Confirm button label. Defaults to the localized `'confirm'` message (`'Confirm'` in English). */
-  confirmLabel?: string;
+  confirmLabel?: string | undefined;
   /** Cancel button label. Defaults to the localized `'cancel'` message (`'Cancel'` in English). */
-  cancelLabel?: string;
+  cancelLabel?: string | undefined;
   /** Width tier of the dialog, forwarded to `<lr-dialog size>`. Defaults to `'m'`. */
-  size?: LyraSize;
+  size?: LyraSize | undefined;
   /** Semantic level of the header title, forwarded to `<lr-dialog heading-level>`. Defaults to
    *  `'2'`; `'none'` renders visual-only title text. */
-  headingLevel?: LyraHeadingLevel;
+  headingLevel?: LyraHeadingLevel | undefined;
   /** Space-separated classes added to the transient `<lr-dialog>`, so application styles can
    *  scope `--lr-dialog-*`, `--lr-input-*` and `--lr-button-*` tokens to prompts. */
-  className?: string;
+  className?: string | undefined;
 }
 
 // Zero-specificity defaults, so any application rule (for example through `className`) wins.

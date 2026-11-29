@@ -4657,6 +4657,44 @@ test('C-567 exported structural aliases compare by their public shape and invali
   );
 });
 
+test('method options permit explicit undefined only on already optional input properties', () => {
+  const surface = (type, { defaultValue = '{}', returnType = 'WaTreeItem[]' } = {}) => ({
+    attributes: [],
+    properties: [],
+    slots: [],
+    events: [],
+    parts: [],
+    cssProperties: [],
+    cssStates: [],
+    methods: [{
+      name: 'getChildrenItems',
+      overloads: [{
+        parameters: [{ name: 'options', type, optional: false, hasDefault: true, default: defaultValue }],
+        returnType,
+      }],
+    }],
+    native: { forwardedEvents: [], delegatedMethods: [] },
+    form: { associated: false, properties: [], methods: [] },
+  });
+  const upstreamType = '{ includeDisabled?: boolean; depth?: number; label?: string | undefined }';
+  const targetType = '{ includeDisabled?: boolean | undefined; depth?: number | undefined; label?: string | undefined }';
+  const compare = (upstream, target) => compareMappedSurfaces(upstream, target, { upstreamPrefix: 'wa-' });
+  const target = (type, options) => surface(type, { returnType: 'LyraTreeItem[]', ...options });
+
+  assert.deepEqual(compare(surface(upstreamType), target(targetType)), []);
+  for (const [upstream, candidate] of [
+    [surface(upstreamType), target(targetType.replace('depth?', 'depth'))],
+    [surface(upstreamType), target(targetType.replace('number | undefined', 'string | undefined'))],
+    [surface(upstreamType), target(targetType.replace('label?: string | undefined', 'label?: string'))],
+    [surface('{ depth: number }'), target('{ depth: number | undefined }')],
+    [surface('{ read?: () => number }'), target('{ read?: () => number | undefined }')],
+    [surface(upstreamType), target(targetType, { defaultValue: '{ depth: 1 }' })],
+    [surface(upstreamType), target(targetType, { returnType: 'LyraTreeItem[] | undefined' })],
+  ]) {
+    assert.deepEqual(compare(upstream, candidate).map(({ code }) => code), ['method-signature-mismatch']);
+  }
+});
+
 test('reviewed unknown upstream method returns are comparison wildcards only for named methods', () => {
   const surface = {
     attributes: [],

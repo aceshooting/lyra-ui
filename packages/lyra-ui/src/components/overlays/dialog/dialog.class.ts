@@ -888,7 +888,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    * the dialog closes, so a later bare `show()` falls back to the property or the opener. Passed
    * while already open, it re-targets the pending close. Omitted or `null`, nothing changes.
    */
-  show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void> {
+  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (this.openRequest.coalesce(true)) return Promise.resolve();
     if (this._open) {

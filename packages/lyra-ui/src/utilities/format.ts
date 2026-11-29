@@ -86,12 +86,12 @@ export function formatDate(
 export interface LyraFormatRelativeTimeOptions {
   /** An explicit unit, or `'auto'` (default) to pick the largest unit the magnitude clears --
    * the same heuristic `<lr-relative-time unit="auto">` uses. */
-  readonly unit?: LyraRelativeTimeUnit | 'auto';
-  readonly format?: LyraFormatDisplay;
-  readonly numeric?: LyraRelativeTimeNumeric;
+  readonly unit?: LyraRelativeTimeUnit | 'auto' | undefined;
+  readonly format?: LyraFormatDisplay | undefined;
+  readonly numeric?: LyraRelativeTimeNumeric | undefined;
   /** The reference instant (epoch milliseconds) `value` is relative to. Defaults to `Date.now()`;
    * pass a fixed instant for a deterministic test or an "as of" report. */
-  readonly now?: number;
+  readonly now?: number | undefined;
 }
 
 /**
@@ -123,12 +123,12 @@ export function formatRelativeTime(
 }
 
 export interface LyraFormatBytesOptions {
-  readonly unit?: LyraFormatBytesUnit;
-  readonly display?: LyraFormatDisplay;
+  readonly unit?: LyraFormatBytesUnit | undefined;
+  readonly display?: LyraFormatDisplay | undefined;
   /** The magnitude ladder step between units (`kilobyte` = 1000 bytes; pass `1024` for the binary
    * ladder). Default `1000`, matching `<lr-format-bytes>`. */
-  readonly unitStep?: number;
-  readonly decimals?: number;
+  readonly unitStep?: number | undefined;
+  readonly decimals?: number | undefined;
 }
 
 const DEFAULT_BYTES_UNIT_STEP = 1000;

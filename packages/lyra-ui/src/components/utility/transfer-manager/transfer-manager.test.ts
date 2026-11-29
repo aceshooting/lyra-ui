@@ -172,6 +172,18 @@ describe('lr-transfer-manager', () => {
     expect(root.activeElement?.getAttribute('data-action')).to.equal('pause');
   });
 
+  it('includes a terminal transfer beyond the mounted window in the clear request', async () => {
+    const active = Array.from({ length: 100 }, (_, index) => ({ ...queue[0], id: String(index) }));
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager .transfers=${[...active, queue[5]]}></lr-transfer-manager>`);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('[part~="item"]').length).to.equal(100);
+    expect(root.querySelectorAll('[data-id="ok"]').length).to.equal(0);
+    const requested = oneEvent(el, 'lr-transfer-clear');
+    root.querySelector<HTMLButtonElement>('[data-action="clear"]')!.click();
+    expect((await requested).detail.ids).to.deep.equal(['ok']);
+    expect(el.transfers.length).to.equal(101);
+  });
+
   it('renders an optional row detail as caller-owned text and removes it with the next snapshot', async () => {
     const el = await mount();
     const detail = '<strong>Waiting for an available connection</strong>';

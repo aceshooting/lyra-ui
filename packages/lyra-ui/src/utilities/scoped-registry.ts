@@ -61,7 +61,7 @@ export function supportsScopedRegistries(): boolean {
  */
 export function createScopedRegistry<Definitions extends LyraScopedDefinitions>(
   definitions: Definitions,
-  options: { document?: Document } = {},
+  options: { document?: Document | undefined } = {},
 ): LyraScopedRegistry<Definitions> {
   if (!supportsScopedRegistries()) throw new Error('Scoped custom element registries are not supported by this environment.');
   const owner = options.document ?? document;

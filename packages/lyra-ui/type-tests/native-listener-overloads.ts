@@ -68,3 +68,25 @@ document.createElement('lr-rating').removeEventListener('lr-change', null);
 tabGroup.addEventListener('unknown-consumer-event', null);
 new LyraElement().addEventListener('pointerdown', event => event.pointerId);
 new LyraElement().removeEventListener('keydown', { handleEvent(event) { void event.key; } });
+
+const controller = new AbortController();
+const tabListener = {
+  handleEvent(event: CustomEvent<{ name: string }>) { void event.detail.name; },
+};
+tabGroup.addEventListener('lr-tab-show', tabListener, { signal: controller.signal, once: true });
+tabGroup.removeEventListener('lr-tab-show', tabListener, true);
+// @ts-expect-error Listener removal only accepts capture options.
+tabGroup.removeEventListener('lr-tab-show', tabListener, { once: true });
+
+document.createElement('lr-rating').removeEventListener('lr-change', {
+  handleEvent(event) {
+    // @ts-expect-error Rating detail has a numeric value, not a tab name.
+    void event.detail.name;
+  },
+});
+tabGroup.addEventListener('consumer-tab-event', {
+  handleEvent(event) {
+    // @ts-expect-error Unknown event names retain the native Event fallback.
+    void event.detail;
+  },
+});

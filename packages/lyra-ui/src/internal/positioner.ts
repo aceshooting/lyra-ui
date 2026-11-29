@@ -77,38 +77,38 @@ export type PlaceFlipFallbackStrategy = 'best-fit' | 'initial-placement';
 export type PlaceBoundary = Element | Element[];
 
 export interface PlaceOptions {
-  placement?: Placement;
+  placement?: Placement | undefined;
   /** CSS positioning scheme for the popup. Default `'fixed'`. */
-  strategy?: PlaceStrategy;
+  strategy?: PlaceStrategy | undefined;
   /** Distance from the anchor along the placement axis. */
-  offset?: number;
+  offset?: number | undefined;
   /** Distance along the perpendicular axis — Floating UI's cross-axis offset. */
-  skidding?: number;
+  skidding?: number | undefined;
   /** Shared clipping context for every overflow-aware middleware. A middleware-specific boundary
    *  below takes precedence when supplied. An empty array intentionally means viewport-only
    *  clipping because Floating UI still applies its viewport root boundary. */
-  boundary?: PlaceBoundary;
+  boundary?: PlaceBoundary | undefined;
   /** Flip to the opposite side when the requested one does not fit. Default `true`. */
-  flip?: boolean;
+  flip?: boolean | undefined;
   /** Placements `flip()` tries, in order, instead of just the opposite side. */
-  flipFallbackPlacements?: Placement[];
+  flipFallbackPlacements?: Placement[] | undefined;
   /** What `flip()` falls back to when none of the candidates fit. Default `'best-fit'`. */
-  flipFallbackStrategy?: PlaceFlipFallbackStrategy;
+  flipFallbackStrategy?: PlaceFlipFallbackStrategy | undefined;
   /** Clipping context `flip()` measures overflow against. Default: the clipping ancestors. */
-  flipBoundary?: PlaceBoundary;
+  flipBoundary?: PlaceBoundary | undefined;
   /** Padding kept clear inside the flip boundary. Default `0`, matching Floating UI. */
-  flipPadding?: number;
+  flipPadding?: number | undefined;
   /** Shift along the anchor's edge to stay in view. Default `true`. */
-  shift?: boolean;
+  shift?: boolean | undefined;
   /** Also shift along the placement direction to stay inside the clipping boundary, even when
    * the anchor lies outside it. Default `false`; may overlap the anchor. Ignored when `shift` is false. */
-  shiftCrossAxis?: boolean;
+  shiftCrossAxis?: boolean | undefined;
   /** Clipping context `shift()` measures overflow against. Default: the clipping ancestors. */
-  shiftBoundary?: PlaceBoundary;
+  shiftBoundary?: PlaceBoundary | undefined;
   /** Padding kept clear inside the shift boundary. Defaults to `padding` when omitted. */
-  shiftPadding?: number;
+  shiftPadding?: number | undefined;
   /** Viewport padding used by `shift()` and the available-size measurement. */
-  padding?: number;
+  padding?: number | undefined;
   /**
    * Re-measures the available space on the named axes against `autoSizeBoundary`/`autoSizePadding`
    * instead of the shared `padding`, overwriting the matching
@@ -116,26 +116,26 @@ export interface PlaceOptions {
    * unnamed axis keeps the default measurement — `place()` has always published both, so this
    * narrows or widens an existing constraint rather than introducing one.
    */
-  autoSize?: PlaceAutoSize;
+  autoSize?: PlaceAutoSize | undefined;
   /** Clipping context the `autoSize` measurement uses. Default: the clipping ancestors. */
-  autoSizeBoundary?: PlaceBoundary;
+  autoSizeBoundary?: PlaceBoundary | undefined;
   /** Padding kept clear inside the auto-size boundary. Default `0`, matching Floating UI. */
-  autoSizePadding?: number;
+  autoSizePadding?: number | undefined;
   /** Copies the anchor's inline size, block size, or both onto the popup. */
-  sync?: PlaceSync;
+  sync?: PlaceSync | undefined;
   /** An arrow element inside the popup to position against the anchor's centre. */
-  arrow?: HTMLElement;
+  arrow?: HTMLElement | undefined;
   /** Keeps the arrow this far from the popup's corners. */
-  arrowPadding?: number;
+  arrowPadding?: number | undefined;
   /**
    * An element to clip into the quad spanning the anchor and the popup, so a pointer crossing the
    * `offset` gap between them never leaves both. `place()` writes the four corner coordinates as
    * `--lr-positioner-hover-bridge-*` custom properties on it; the caller's own stylesheet turns
    * those into a `clip-path`.
    */
-  hoverBridge?: HTMLElement;
+  hoverBridge?: HTMLElement | undefined;
   /** Called after every recomputation with the resolved placement. */
-  onPlaced?: (result: PlacementResult) => void;
+  onPlaced?: ((result: PlacementResult) => void) | undefined;
 }
 
 /** Corner order matches a `polygon()` traversal: top-left, top-right, bottom-right, bottom-left. */

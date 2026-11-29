@@ -1,5 +1,5 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
@@ -111,11 +111,8 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
    *  preserves the header/list divider and whichever regular or dense padding applies. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  // Tracks the default slot's assigned-element count purely for the
-  // `sourceCount` convenience getter below -- unlike `<lr-multi-split>`'s
-  // `panelCount` this never drives layout math, so it's plain @state rather
-  // than something read back out of `updated()`.
-  @state() private slottedCount = 0;
+  // The public count tracks slot assignment independently of rendering.
+  private slottedCount = 0;
 
   private readonly listId = nextId('source-list-region');
   private readonly previousRoles = new Map<Element, string | null>();

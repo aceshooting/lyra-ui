@@ -453,7 +453,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   }
 
   /** Gets this node's direct child items, optionally excluding disabled children. */
-  getChildrenItems({ includeDisabled = true }: { includeDisabled?: boolean } = {}): LyraTreeItem[] {
+  getChildrenItems({ includeDisabled = true }: { includeDisabled?: boolean | undefined } = {}): LyraTreeItem[] {
     const children = this.childItems();
     return includeDisabled ? children : children.filter((child) => !child.isDisabled);
   }

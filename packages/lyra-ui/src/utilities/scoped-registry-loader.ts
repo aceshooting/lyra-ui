@@ -11,7 +11,7 @@ import { scopedDefinitionClosures } from '../internal/scoped-definitions.generat
  */
 export async function loadScopedRegistry(
   tags: readonly string[],
-  options: { document?: Document } = {},
+  options: { document?: Document | undefined } = {},
 ): Promise<LyraScopedRegistry> {
   if (!supportsScopedRegistries()) throw new Error('Scoped custom element registries are not supported by this environment.');
   const closure = new Set<string>();

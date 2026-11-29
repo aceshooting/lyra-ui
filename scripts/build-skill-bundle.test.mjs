@@ -70,6 +70,16 @@ test('the installed skill includes the companion guide referenced by its entry p
   assert.equal(files.get('lyra-ui/lyra-gen.md'), bundleText(readFileSync(path.join(repoRoot, 'plugins/lyra-ui/skills/lyra-ui/lyra-gen.md'), 'utf8'), 'lyra-ui', version));
 });
 
+test('the installed Lyra UI skill opens with the recommended application stack', () => {
+  const { files } = renderSkillBundle(repoRoot);
+  const skill = files.get('lyra-ui/SKILL.md').replace(/^---\n[\s\S]*?\n---\n/u, '').trim();
+  const [heading, introduction] = skill.split(/\n\s*\n/u);
+  assert.match(heading, /^# /u);
+  for (const term of [/\bLit\b/u, /\bVite Plus\b/u, /\bTypeScript\b/u, /recommend/iu]) {
+    assert.match(introduction, term);
+  }
+});
+
 test('reports stale, missing and unexpected files and rewrites the tree', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'lyra-skill-bundle-'));
   try {

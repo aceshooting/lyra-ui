@@ -425,7 +425,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   /** Scrolls to the end and re-engages `follow`. Default `smooth`, forced to `instant` under
    *  `prefers-reduced-motion`. */
-  scrollToBottom(options?: { behavior?: 'auto' | 'smooth' }): void {
+  scrollToBottom(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
     this.clearKeyboardScrollIntent();
     this.clearUserIntent();
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
@@ -440,7 +440,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   /** Scrolls the unread divider to the top of the view; `false` when `unreadStartIndex` is
    *  `null`/out of range. Does not re-engage `follow`. See the class doc for why virtual mode uses
    *  `align: 'start'` and what that trades off. */
-  scrollToUnread(options?: { behavior?: 'auto' | 'smooth' }): boolean {
+  scrollToUnread(options?: { behavior?: 'auto' | 'smooth' | undefined }): boolean {
     const unreadStartIndex = this.effectiveUnreadStartIndex;
     if (unreadStartIndex == null) return false;
     this.messageElementsCache = null;

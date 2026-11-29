@@ -23888,7 +23888,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 917,
+              "line": 923,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46812,7 +46812,7 @@
           "evidence": [
             {
               "file": "src/components/forms/radio/radio-button.test.ts",
-              "test": "contains a standalone unbroken button label at 320px in LTR and RTL",
+              "test": "keeps a single fixed graphic visible through both compact button authoring paths",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -46997,7 +46997,7 @@
           "evidence": [
             {
               "file": "src/components/forms/radio/radio-button.test.ts",
-              "test": "contains a standalone unbroken button label at 320px in LTR and RTL",
+              "test": "keeps a single fixed graphic visible through both compact button authoring paths",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -47193,7 +47193,7 @@
           "evidence": [
             {
               "file": "src/components/forms/radio/radio-button.test.ts",
-              "test": "contains a standalone unbroken button label at 320px in LTR and RTL",
+              "test": "keeps a single fixed graphic visible through both compact button authoring paths",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -61416,8 +61416,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/toggle/toggle.test.ts",
-              "test": "places the start adornment at the inline start under RTL without setting its own dir",
+              "file": "src/components/forms/toggle/toggle-min-inline-size.test.ts",
+              "test": "keeps a fixed adornment visible and still caps mixed content in a compact toolbar",
               "kind": "rendered RTL test signal"
             }
           ]

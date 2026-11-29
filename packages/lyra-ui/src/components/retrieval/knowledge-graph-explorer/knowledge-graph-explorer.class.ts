@@ -1258,7 +1258,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
 
   /** Frames every visible node in the composed graph's viewport, forwarding to `lr-graph.fit()`.
    *  No-op before the graph has rendered or with no visible nodes. Selection is unaffected. */
-  fit(options?: { padding?: number }): void {
+  fit(options?: { padding?: number | undefined }): void {
     this.graphEl?.fit(options);
   }
 
@@ -1271,7 +1271,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   /** Centers the camera on node `id` through the composed graph's `focusNode()`, without selecting
    *  it or opening its details popover. Resolves `false` for an unknown or filtered-out node, or
    *  before the graph has rendered. */
-  async focusNode(id: string, options?: { zoom?: number }): Promise<boolean> {
+  async focusNode(id: string, options?: { zoom?: number | undefined }): Promise<boolean> {
     if (this.graphSource === undefined && !this.isVisibleNode(id)) return false;
     return (await this.graphEl?.focusNode(id, options)) ?? false;
   }

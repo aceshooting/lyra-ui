@@ -206,17 +206,6 @@ export class LyraSourceCard extends LyraSourceCardBase {
     // rewrites it, so a toggle rendered after hydration must reference that id, not this one.
     const full = this.renderRoot.querySelector<HTMLElement>('[part="full"]');
     if (full?.id) this.fullId = full.id;
-    // Reads the light-DOM `slot` attribute directly rather than the rendered slots' live
-    // `assignedElements()` snapshot: WebKit has been observed reporting the latter transiently
-    // empty for an unrelated forwarding-slot chain nested inside the assigned element (see
-    // `<lr-switch>`'s equivalent fix), even though the assigned child's own `slot` attribute
-    // never changed. Mirrors the light-DOM check `willUpdate()` above already uses for the same
-    // flags.
-    const fullCount = Array.from(this.children).filter((el) => el.getAttribute('slot') === 'full').length;
-    this.hasFullSlot = fullCount > 0;
-    if (fullCount === 0) this.fullExpanded = false;
-
-    this.hasExcerptSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'excerpt');
   }
 
   private onFullSlotChange = (): void => {

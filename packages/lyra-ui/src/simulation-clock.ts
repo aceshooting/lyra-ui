@@ -4,14 +4,14 @@ export type SimulationClockErrorCode = 'invalid-options' | 'invalid-instant' | '
 export class SimulationClockError extends Error {
   constructor(readonly code: SimulationClockErrorCode, message: string = code) { super(message); this.name = 'SimulationClockError'; }
 }
-export interface SimulationClockOptions { readonly range: readonly [number, number]; readonly instant: number; readonly rate?: number; }
+export interface SimulationClockOptions { readonly range: readonly [number, number]; readonly instant: number; readonly rate?: number | undefined; }
 export interface ClockScheduler {
   monotonicNow(): number;
   epochNow(): number;
   requestFrame(callback: () => void): unknown;
   cancelFrame(handle: unknown): void;
 }
-export interface SimulationClockCapabilities { readonly scheduler?: ClockScheduler; readonly onSubscriberError?: (error: unknown) => void; }
+export interface SimulationClockCapabilities { readonly scheduler?: ClockScheduler | undefined; readonly onSubscriberError?: ((error: unknown) => void) | undefined; }
 export interface ClockSnapshot {
   readonly instant: number; readonly range: readonly [number, number]; readonly mode: SimulationClockMode;
   readonly playing: boolean; readonly rate: number; readonly revision: number; readonly reason: SimulationClockReason;
@@ -26,7 +26,7 @@ export interface SimulationClock {
   setRate(rate: number): void;
   setRange(range: readonly [number, number]): void;
   setMode(mode: SimulationClockMode): void;
-  subscribe(listener: (snapshot: ClockSnapshot) => void, options?: { readonly signal?: AbortSignal }): () => void;
+  subscribe(listener: (snapshot: ClockSnapshot) => void, options?: { readonly signal?: AbortSignal | undefined }): () => void;
   dispose(): void;
 }
 interface ClockLifetime { disposed(): boolean; isDispatching(): boolean; onDelivery(listener: () => void): () => void; onDispose(listener: () => void): () => void; }

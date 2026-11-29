@@ -94,6 +94,13 @@ describe('<lr-image-editor>', () => {
 
   it('applies named presets and synchronizes precise values with sliders', async () => {
     const { el, root, setControl } = await gradientEditor();
+    const sliders = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="range"]'));
+    expect(sliders.length).to.be.greaterThan(0);
+    for (const slider of sliders) {
+      const numeric = root.querySelector<HTMLInputElement>(`input[type="number"][name="${slider.name}-number"]`);
+      expect(numeric?.valueAsNumber, slider.name).to.equal(slider.valueAsNumber);
+      expect([numeric?.min, numeric?.max, numeric?.step], slider.name).to.deep.equal([slider.min, slider.max, slider.step]);
+    }
     el.presets = [{ name: 'Evening', adjustments: { exposure: 17, warmth: 32 } }];
     await el.updateComplete;
     const select = root.querySelector<HTMLSelectElement>('[name="preset"]')!;

@@ -3,15 +3,15 @@ export type LyraThemeBootstrapRestoreAxis = 'all' | 'look' | 'surface' | 'densit
 
 export interface LyraThemeBootstrapPluginOptions {
   /** Written as `data-lr-theme-storage-key`; default: the bootstrap's `lyra-theme` key. */
-  storageKey?: string;
+  storageKey?: string | undefined;
   /** Written as `data-lr-theme-restore`; unknown axes are dropped. Default: the whole profile. */
-  restore?: LyraThemeBootstrapRestoreAxis | readonly LyraThemeBootstrapRestoreAxis[];
+  restore?: LyraThemeBootstrapRestoreAxis | readonly LyraThemeBootstrapRestoreAxis[] | undefined;
   /** Written as `data-lr-theme-attributes`, the attributes that receive the resolved mode. */
-  modeAttributes?: readonly string[];
+  modeAttributes?: readonly string[] | undefined;
   /** Advanced override for the bootstrap source file; default: this package's `theme-bootstrap.js`. */
-  src?: string | URL;
+  src?: string | URL | undefined;
   /** Public file name below the Vite `base`; default `lyra-theme-bootstrap.js`. */
-  fileName?: string;
+  fileName?: string | undefined;
 }
 
 /** The Vite hooks this plugin implements, typed structurally so Vite stays an application dependency. */

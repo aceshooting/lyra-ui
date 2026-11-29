@@ -7,14 +7,14 @@ import { prefersReducedMotion } from './motion.js';
 
 export interface RegisteredAnimationSpec {
   keyframes: Keyframe[];
-  rtlKeyframes?: Keyframe[];
+  rtlKeyframes?: Keyframe[] | undefined;
   /** Custom properties checked in order. Values may be a plain time or a compound `time easing`. */
   durationProperties: readonly string[];
   /** Custom properties checked in order for a standalone easing value. */
-  easingProperties?: readonly string[];
-  fallbackDuration?: number;
-  fallbackEasing?: string;
-  options?: KeyframeAnimationOptions;
+  easingProperties?: readonly string[] | undefined;
+  fallbackDuration?: number | undefined;
+  fallbackEasing?: string | undefined;
+  options?: KeyframeAnimationOptions | undefined;
 }
 
 interface ParsedDuration {

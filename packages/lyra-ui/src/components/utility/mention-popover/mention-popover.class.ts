@@ -71,7 +71,7 @@ export interface LyraMentionSelectDetail {
 /** Guards an asynchronous same-tree focus transfer against stale caller ownership. */
 export interface LyraMentionFocusOptions {
   /** Re-evaluated immediately before focus moves and during later popover-owned navigation. */
-  readonly ownsFocus?: () => boolean;
+  readonly ownsFocus?: (() => boolean) | undefined;
 }
 
 type TextControl = HTMLTextAreaElement | HTMLInputElement;

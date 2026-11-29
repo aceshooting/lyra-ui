@@ -465,7 +465,7 @@ test('combobox minimum-query admission retains its reviewed initial-route ceilin
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 39_809, 39_872],
-  ['dist/components/lr-select.js', 89_522, 89_536],
+  ['dist/components/lr-select.js', 89_538, 89_600],
   ['dist/components/lr-input.js', 48_878, 48_896],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {

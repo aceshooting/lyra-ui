@@ -44,8 +44,9 @@ their touching borders and retain rounded outer corners. Separated or mixed cont
 layouts, wrapped rows and standalone buttons keep the corners appropriate to their actual layout;
 label and hint slots do not determine the segment endpoints.
 
-Standalone button chrome is allocation-safe too: unbroken labels wrap, and start/end (or retained
-prefix/suffix) adornments are each capped and truncate rather than widening the containing panel.
+In a constrained button, unbroken labels wrap and text-bearing start/end adornments truncate.
+Graphic-only adornments keep their width up to the available row width. The same rules apply to
+the prefix/suffix aliases and to `lr-radio` with `appearance="button"`.
 The exact-320px story shows that behavior in LTR and RTL.
 
 **Properties and methods:** exactly the same functional surface as `lr-radio`. Its writable fields

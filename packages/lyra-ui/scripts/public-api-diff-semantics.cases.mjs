@@ -348,3 +348,87 @@ test('a defaulted generic member review follows only the named declaration throu
   }
   assert.throws(() => compare(snapshot('List<T = unknown> { item: T[]; }')), /does not match/);
 });
+
+test('optional fields in inline call arguments can explicitly accept undefined', () => {
+  const input = (type) => packageFixture({
+    'dist/sample.d.ts': `export declare function open(options: ${type}): void;`,
+  });
+  const before = "{ document?: Document; project?: (value: string) => number }";
+  const wider = "{ document?: Document | undefined; project?: ((value: string) => number) | undefined }";
+  assert.equal(bump(input(before), input(wider)), 'minor');
+  assert.equal(bump(input(`Base & (${before} | { mode: 'other' })`),
+    input(`Base & (${wider} | { mode: 'other' })`)), 'minor');
+  assert.equal(bump(input(wider), input(before)), 'major');
+  for (const incompatible of [
+    '{ document: Document | undefined; project?: (value: string) => number }',
+    '{ document?: string | undefined; project?: (value: string) => number }',
+    '{ document?: Document | undefined; project?: (value: string) => number | undefined }',
+  ]) assert.equal(bump(input(before), input(incompatible)), 'major');
+});
+
+test('a callback option can accept undefined while keeping its existing union return', () => {
+  const option = (type) => packageFixture({ 'dist/sample.d.ts': `export interface Options { root?: ${type} }` });
+  assert.equal(bump(option('() => Node | null'), option('(() => Node | null) | undefined')), 'minor');
+  assert.equal(bump(option('() => Node'), option('() => Node | undefined')), 'major');
+  assert.equal(bump(option('() => Node | null'), option('(() => number | null) | undefined')), 'major');
+});
+
+test('an optional inline record retains its member contracts when undefined is accepted explicitly', () => {
+  const option = (type) => packageFixture({ 'dist/sample.d.ts': `export interface Options { item?: ${type} }` });
+  const original = '{ readonly size?: number; open: (name: string) => void }';
+  const widened = '{ readonly size?: number | undefined; open: (name: string) => void } | undefined';
+  assert.equal(bump(option(original), option(widened)), 'minor');
+  assert.equal(bump(option(widened), option(original)), 'major');
+  assert.equal(bump(option(original), option(widened.replace('number', 'string'))), 'major');
+  assert.equal(bump(option(original), option(widened.replace('open:', 'close:'))), 'major');
+});
+
+test('a record property with a named base preserves its nested optional member and the base', () => {
+  const fixture = (type) => packageFixture({ 'dist/sample.d.ts': `
+    export interface Source { url: string }
+    export interface Raster { readonly source: ${type} }` });
+  const original = 'Source & { readonly tileSize?: number }';
+  const widened = 'Source & { readonly tileSize?: number | undefined }';
+  assert.equal(bump(fixture(original), fixture(widened)), 'minor');
+  assert.equal(bump(fixture(widened), fixture(original)), 'major');
+  assert.equal(bump(fixture(original), fixture(widened.replace('Source & ', ''))), 'major');
+  const output = (type) => packageFixture({ 'dist/sample.d.ts': `export declare function saved(): ${type}` });
+  assert.equal(bump(output(original), output(widened)), 'major');
+});
+
+test('Partial inputs accept the same mapped members with explicit undefined', () => {
+  const fixture = (type, support = '') => packageFixture({ 'dist/sample.d.ts': `
+    export interface Limits { size: number } ${support}
+    export declare function open(options: ${type}): void;` });
+  const mapped = '{ [Key in keyof T]?: T[Key] | undefined }';
+  const next = fixture('Overrides<Limits>', `type Overrides<T> = ${mapped};`);
+  assert.equal(bump(fixture('Partial<Limits>'), next), 'minor');
+  assert.equal(bump(fixture('Partial<Limits> | Readonly<Limits>'), next), 'minor');
+  assert.equal(bump(fixture('Partial<Limits>'), fixture('{ readonly [K in keyof Limits]?: Limits[K] | undefined }')), 'minor');
+  for (const changed of [mapped.replace(']?:', ']:'), mapped.replace('T[Key]', 'string')]) {
+    assert.equal(bump(fixture('Partial<Limits>'), fixture('Overrides<Limits>', `type Overrides<T> = ${changed};`)), 'major');
+  }
+  assert.equal(bump(fixture('Partial<Limits>', 'type Partial<T> = T | boolean;'), next), 'major');
+  assert.equal(bump(next, fixture('Partial<Limits>')), 'major');
+});
+
+test('a setter accepting readonly input arrays can retain an unchanged named element alias', () => {
+  const fixture = (writeType, alias = 'string | { id: string }') => packageFixture({ 'dist/sample.d.ts': `
+    export type Format = ${alias};
+    export type Input = Format | { id: string; description?: string | undefined };
+    export declare class Picker { get formats(): readonly Format[]; set formats(next: ${writeType}); }` });
+  assert.equal(bump(fixture('readonly Format[]'), fixture('readonly Input[]')), 'minor');
+  assert.equal(bump(fixture('readonly Input[]'), fixture('readonly Format[]')), 'major');
+  assert.equal(bump(fixture('readonly Format[]'), fixture('readonly Input[]', 'string')), 'major');
+  assert.equal(bump(fixture('Format[]'), fixture('Input[]')), 'major');
+});
+
+test('a choices property retains a public result alias alongside its wider input shape', () => {
+  const fixture = (type, alias = 'string | { light?: string }') => packageFixture({ 'dist/sample.d.ts': `
+    export type Color = ${alias};
+    type Input = Color | { light?: string | undefined };
+    export interface Choices { background?: ${type} }` });
+  assert.equal(bump(fixture('Color | null'), fixture('Input | null | undefined')), 'minor');
+  assert.equal(bump(fixture('Color | null'), fixture('Input | undefined')), 'major');
+  assert.equal(bump(fixture('Color | null'), fixture('Input | null | undefined', 'string')), 'major');
+});

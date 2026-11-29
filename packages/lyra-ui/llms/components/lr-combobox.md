@@ -138,9 +138,10 @@ zoom on focus; see "Touch font floor".
 
 - `multiple: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, so both `2xs`/`xs`/`s`/`m`/`l`/`xl`
-  and the `small`/`medium`/`large` spellings are accepted; also scales the "+N" overflow tag and
-  decorative expand icon; `size="s"` shares its outer control height with `lr-input`, `lr-select`,
-  and `lr-segmented` without part overrides)
+  and the `small`/`medium`/`large` spellings are accepted). The tier also scales the "+N" overflow
+  tag and decorative expand icon. Non-medium tiers size ordinary and grouped popup options, with
+  the touch target floor on coarse pointers. `size="s"` shares its outer control height with
+  `lr-input`, `lr-select`, and `lr-segmented` without part overrides.
 - `pill: boolean = false` (reflected) — rounds the trigger row's corners to a full pill, mirroring
   `lr-input`'s own `pill`. It changes the private radius default to `--lr-radius-pill`, so an
   inherited or direct `--lr-combobox-radius` remains authoritative

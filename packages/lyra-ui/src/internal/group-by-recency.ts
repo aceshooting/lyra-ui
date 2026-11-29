@@ -4,10 +4,10 @@ import { localDate } from './calendar-date.js';
  *  overridable via an options object" way `<lr-date-picker>`/
  *  `<lr-source-list>`'s `label-plural` already establish. */
 export interface RecencyLabels {
-  today?: string;
-  yesterday?: string;
-  previousWeek?: string;
-  older?: string;
+  today?: string | undefined;
+  yesterday?: string | undefined;
+  previousWeek?: string | undefined;
+  older?: string | undefined;
 }
 
 export interface GroupByRecencyOptions<T> {
@@ -18,15 +18,15 @@ export interface GroupByRecencyOptions<T> {
    *  own unit) — not a microsecond-epoch `time` type some backends use; a
    *  caller bridging from such data converts in its own `getTimestamp`
    *  callback. */
-  getTimestamp?: (item: T) => Date | number | string;
+  getTimestamp?: ((item: T) => Date | number | string) | undefined;
   /** The "current" instant bucket boundaries are computed relative to.
    *  Defaults to `new Date()`. Overridable for deterministic tests (and for
    *  a caller that wants to bucket relative to something other than the
    *  actual current instant, e.g. a fixed "as of" report time). */
-  now?: Date;
+  now?: Date | undefined;
   /** Overrides for one or more of the four bucket labels. Any label left
    *  unset keeps its English default. */
-  labels?: RecencyLabels;
+  labels?: RecencyLabels | undefined;
 }
 
 export interface RecencyBucket<T> {

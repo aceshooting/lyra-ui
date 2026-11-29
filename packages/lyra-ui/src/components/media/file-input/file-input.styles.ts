@@ -159,6 +159,9 @@ export const styles = css`
       color-mix(in srgb, var(--lr-color-danger) 8%, transparent)
     );
   }
+  [part~="file-input"]:where([data-drag-state="accept"], [data-drag-state="reject"]) + .dropzone-content {
+    color: var(--lr-color-text);
+  }
   ${dropzoneVerdictForcedColors('[part~="file-input"]')}
   :host(:not(:disabled)) [part~="file-input"]:hover,
   :host(:not(:disabled)) .dropzone:hover [part~="file-input"] {

@@ -20,8 +20,8 @@ export interface LyraIndexedInput<T> {
  * and before publication. Reader/selector exceptions reject; results are deeply immutable.
  */
 export interface LyraPreparationOptions {
-  readonly signal?: AbortSignal;
-  readonly batchSize?: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly batchSize?: number | undefined;
 }
 export interface LyraObservationCounts {
   readonly sourceCount: number;
@@ -210,7 +210,7 @@ interface Candidate { readonly x: number; readonly y: number; readonly sourceInd
  */
 export async function prepareLyraSeriesData(
   series: readonly { readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }[],
-  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number } = {},
+  options: LyraPreparationOptions & { readonly maxPointsPerSeries?: number | undefined } = {},
 ): Promise<LyraPreparedSeriesData> {
   const state = preparation(options);
   const capacity = budget(options.maxPointsPerSeries, 500, 4, 1000);
@@ -301,9 +301,9 @@ export async function prepareLyraCategoryData<T>(
     readonly seriesId: string;
     readonly seriesLabel: string;
     readonly categoryOf: (value: T, sourceIndex: number) => string | null;
-    readonly otherCategoryId?: string;
+    readonly otherCategoryId?: string | undefined;
   } & (
-    | { readonly aggregation: 'count'; readonly valueOf?: (value: T, sourceIndex: number) => unknown }
+    | { readonly aggregation: 'count'; readonly valueOf?: ((value: T, sourceIndex: number) => unknown) | undefined }
     | { readonly aggregation: 'sum' | 'mean'; readonly valueOf: (value: T, sourceIndex: number) => number | null }
   ),
 ): Promise<LyraPreparedCategoryData> {
@@ -419,7 +419,7 @@ function worse(a: WordCandidate, b: WordCandidate): boolean { return a.word.weig
  */
 export async function prepareLyraWordCloud(
   input: LyraIndexedInput<LyraWeightedWord>,
-  options: LyraPreparationOptions & { readonly maxWords?: number } = {},
+  options: LyraPreparationOptions & { readonly maxWords?: number | undefined } = {},
 ): Promise<LyraPreparedWordCloud> {
   const state = preparation(options), source = snapshot(input);
   const capacity = budget(options.maxWords, 150, 1, 150);
@@ -473,7 +473,7 @@ export async function prepareLyraWordCloud(
  */
 export async function prepareLyraWaveform(
   input: LyraIndexedInput<number>,
-  options: LyraPreparationOptions & { readonly duration: number; readonly maxBuckets?: number },
+  options: LyraPreparationOptions & { readonly duration: number; readonly maxBuckets?: number | undefined },
 ): Promise<LyraPreparedWaveform> {
   const state = preparation(options), source = snapshot(input);
   const duration = options.duration;

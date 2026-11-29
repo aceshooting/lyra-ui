@@ -7,7 +7,7 @@ export interface LyraChartPaletteOptions {
   /** Explicit resolved mode, including when rendering without a document. */
   readonly mode: LyraChartPaletteMode;
   /** Palette used only for tokens absent or invalid in the supplied scope. */
-  readonly palette?: LyraChartPaletteName;
+  readonly palette?: LyraChartPaletteName | undefined;
 }
 
 /**

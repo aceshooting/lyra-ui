@@ -693,3 +693,14 @@ it('keeps list semantics for an author-declared listitem and keeps its role afte
   el.remove();
   expect(item.getAttribute('role'), 'the author role is not owned, so it survives release').to.equal('listitem');
 });
+
+it('counts forwarded sources and assigns their roles on the initial render', async () => {
+  const host = await fixture<HTMLElement>(html`<div><span>Handbook</span><span>Reference</span></div>`);
+  const root = host.attachShadow({ mode: 'open' });
+  const list = document.createElement('lr-source-list');
+  list.append(document.createElement('slot'));
+  root.append(list);
+  expect(await list.updateComplete, 'initial assignment settles in one render').to.equal(true);
+  expect(list.sourceCount).to.equal(2);
+  expect(host.querySelectorAll('[role="listitem"]').length).to.equal(2);
+});

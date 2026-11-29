@@ -2355,7 +2355,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `true` on arrival; `false` for an id with no matching entry in `simNodes` -- there's nothing
    *  to center on. Announces `graphNodeFocused` through the shared light-DOM sink. Does not move DOM
    *  focus -- this is a camera operation, not a roving-focus one. */
-  async focusNode(id: string, options?: { zoom?: number }): Promise<boolean> {
+  async focusNode(id: string, options?: { zoom?: number | undefined }): Promise<boolean> {
     if (this.sourceMode) {
       if (typeof id !== 'string' || !id.length || id.length + 5 > 65_536) return false;
       if (this.sourceList) return this.revealSourceRecord(`node:${id}`, false);
@@ -2414,7 +2414,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  each node's own radius) at the largest scale that fits within `width` x `height` minus
    *  `padding` viewport-px on each side (clamped to `[minZoom, maxZoom]`). Silent -- no data
    *  changed, so no announcement. A no-op with no visible nodes. */
-  fit(options?: { padding?: number }): void {
+  fit(options?: { padding?: number | undefined }): void {
     if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return;
     if (this.view !== '2d') {
       if (this.spatial) this.spatial.fit(options?.padding);

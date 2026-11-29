@@ -32,7 +32,7 @@ import {
 - **Structural adapters** — `adaptAiSdkMessage()` maps structural provider messages and
   `AgUiStreamAdapter` maps events onto the neutral runtime without pulling vendor SDKs into the
   package. Feed AG-UI events through `new AgUiStreamAdapter().push(event)`; the constructor accepts
-  `(limits?: Partial<AgUiAdapterLimits>, options?: AgUiAdapterOptions)`.
+  `(limits?: LimitOverrides<AgUiAdapterLimits>, options?: AgUiAdapterOptions)`.
   `adaptA2UiSurface()` is a limited A2UI-like graph helper, described below; it does not implement
   the native A2UI protocol or its surface lifecycle.
   Adapter inputs are treated as untrusted data, recursively snapshotted, and rejected without

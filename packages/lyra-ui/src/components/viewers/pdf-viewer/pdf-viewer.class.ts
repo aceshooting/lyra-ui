@@ -1385,7 +1385,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Renders `page` into `canvas` at `width` CSS px (default 96), devicePixelRatio-aware. Cancels a
    *  prior in-flight render for the same canvas. Resolves `false` when not ready or out of range.
    *  Caller owns the canvas -- no bitmap transfer, no hidden cache. */
-  async renderPageThumbnail(page: number, canvas: HTMLCanvasElement, options?: { width?: number }): Promise<boolean> {
+  async renderPageThumbnail(page: number, canvas: HTMLCanvasElement, options?: { width?: number | undefined }): Promise<boolean> {
     const ready = this.currentDocument();
     if (!ready) return false;
     const { pageCount } = ready;

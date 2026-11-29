@@ -623,7 +623,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  say) and will communicate the outcome itself. Pass `{ silent: true }` to suppress the built-in
    *  `reorderMoveCancelled` announcement for that second case; the default announces exactly as
    *  before. No-op if nothing is pending. */
-  revertPendingMove(options?: { silent?: boolean }): void {
+  revertPendingMove(options?: { silent?: boolean | undefined }): void {
     if (!this.pendingMove) return;
     if (this.pendingMove.phase === 'dispatching') {
       this.pendingMove.resolution = 'revert';

@@ -366,9 +366,10 @@ zoom on focus; see "Touch font floor".
 
 - `multiple: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, so both `2xs`/`xs`/`s`/`m`/`l`/`xl`
-  and the `small`/`medium`/`large` spellings are accepted; also scales the "+N" overflow tag and
-  decorative expand icon; `size="s"` shares its outer control height with `lr-input`, `lr-select`,
-  and `lr-segmented` without part overrides)
+  and the `small`/`medium`/`large` spellings are accepted). The tier also scales the "+N" overflow
+  tag and decorative expand icon. Non-medium tiers size ordinary and grouped popup options, with
+  the touch target floor on coarse pointers. `size="s"` shares its outer control height with
+  `lr-input`, `lr-select`, and `lr-segmented` without part overrides.
 - `pill: boolean = false` (reflected) — rounds the trigger row's corners to a full pill, mirroring
   `lr-input`'s own `pill`. It changes the private radius default to `--lr-radius-pill`, so an
   inherited or direct `--lr-combobox-radius` remains authoritative
@@ -6114,8 +6115,9 @@ their touching borders and retain rounded outer corners. Separated or mixed cont
 layouts, wrapped rows and standalone buttons keep the corners appropriate to their actual layout;
 label and hint slots do not determine the segment endpoints.
 
-Standalone button chrome is allocation-safe too: unbroken labels wrap, and start/end (or retained
-prefix/suffix) adornments are each capped and truncate rather than widening the containing panel.
+In a constrained button, unbroken labels wrap and text-bearing start/end adornments truncate.
+Graphic-only adornments keep their width up to the available row width. The same rules apply to
+the prefix/suffix aliases and to `lr-radio` with `appearance="button"`.
 The exact-320px story shows that behavior in LTR and RTL.
 
 **Properties and methods:** exactly the same functional surface as `lr-radio`. Its writable fields
@@ -8589,6 +8591,9 @@ icon (`<lr-icon label="Bold">`) or visually hidden text also works — and there
 generic fallback name. **Keep the label constant while `pressed` changes** (WAI-ARIA APG toggle
 button): state is conveyed by `aria-pressed` alone, so a "Mute"/"Unmute" swap is wrong. A host
 `aria-pressed` is not supported — the host has no role; use `pressed`.
+
+In a compact toggle, graphic-only start and end adornments keep their width up to the available
+row width. Text-bearing adornments remain capped so they leave space for the label.
 
 **Properties:**
 

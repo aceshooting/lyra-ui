@@ -9,7 +9,7 @@ export interface LyraMapImage {
   readonly height: number;
   readonly pixelRatio: number;
   /** Signed-distance-field image: the engine recolors it with `icon-color`/`icon-halo-color`. */
-  readonly sdf?: boolean;
+  readonly sdf?: boolean | undefined;
 }
 export type MapImageErrorCode = 'invalid-descriptor' | 'duplicate-id' | 'limit' | 'unsafe-url' |
   'fetch' | 'unsupported-format' | 'missing-sanitizer' | 'invalid-svg' | 'decode' | 'tainted' | 'aborted';

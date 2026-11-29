@@ -491,6 +491,7 @@ export type {
   LyraExportDelimiter,
   LyraExportFormat,
   LyraExportFormatDescriptor,
+  LyraExportFormatInput,
   LyraExportFormatOption,
   LyraExportLineEnding,
 } from './components/utility/export-button/export-button.class.js';

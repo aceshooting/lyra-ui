@@ -884,7 +884,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement },
+    options?: { returnFocusTo?: HTMLElement | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
@@ -912,7 +912,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    *  property) sends focus for this opening only. It writes no ARIA on that element, wins over
    *  the `returnFocusTo` property and is forgotten once the tooltip closes. Passed while already
    *  open, it re-targets the pending close. Omitted or `null`, nothing changes. */
-  show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void> {
+  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
     if (this.disabled) return Promise.resolve();
@@ -934,7 +934,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   /** Close immediately, bypassing `hide-delay`. Emits `lr-hide` first — vetoing it leaves the
    *  tooltip open — then `lr-after-hide`. `restoreFocus` is used by the Escape path, which has to
    *  put focus back on the trigger it took it from. */
-  hide(options?: { restoreFocus?: boolean }): Promise<void> {
+  hide(options?: { restoreFocus?: boolean | undefined }): Promise<void> {
     this.cancelPendingTransition();
     return this.disclosure.hide(() => {
       if (options?.restoreFocus) this.restoreFocusOnClose = true;

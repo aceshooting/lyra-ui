@@ -59,12 +59,10 @@ function exportTargets(value) {
   return [];
 }
 
-/** Keep every declaration reachable from a published types route or a string export's JS twin. */
-export function pruneUnreachableBuildDeclarations(packageDir) {
+/** Published declaration entries, including wildcard exports and the JS twins of string routes. */
+export function publishedDeclarationRoots(packageDir, pkg, files) {
   const dist = resolve(packageDir, 'dist');
-  const files = declarationFiles(dist);
   const fileSet = new Set(files);
-  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
   const roots = new Set();
   for (const target of [pkg.types, ...exportTargets(pkg.exports)]) {
     if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
@@ -84,6 +82,16 @@ export function pruneUnreachableBuildDeclarations(packageDir) {
     }
   }
 
+  return roots;
+}
+
+/** Keep every declaration reachable from a published types route or a string export's JS twin. */
+export function pruneUnreachableBuildDeclarations(packageDir) {
+  const dist = resolve(packageDir, 'dist');
+  const files = declarationFiles(dist);
+  const fileSet = new Set(files);
+  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+  const roots = publishedDeclarationRoots(packageDir, pkg, files);
   const reachable = new Set();
   const queue = [...roots];
   while (queue.length) {

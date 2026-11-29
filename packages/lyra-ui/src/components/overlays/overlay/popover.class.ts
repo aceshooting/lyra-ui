@@ -1133,7 +1133,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement; interactionBoundary?: Element },
+    options?: { returnFocusTo?: HTMLElement | undefined; interactionBoundary?: Element | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
@@ -1612,7 +1612,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    *  over the `returnFocusTo` property and is forgotten once the popover closes, so a later bare
    *  `show()` falls back to the property or the default. Passed while already open, it re-targets
    *  the pending close. Omitted or `null`, nothing changes. */
-  show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void> {
+  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (!this.canOpen) return Promise.resolve();
     if (this.open) {
@@ -1636,7 +1636,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    *  option, then the property) replaces the trigger as the target; virtual anchors without one
    *  return focus nowhere.
    *  Emits `lr-hide` first — vetoing it leaves the popover open — then `lr-after-hide`. */
-  hide(options?: { focusTrigger?: boolean }): Promise<void> {
+  hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
     return this.disclosure.hide(() => this.prepareClose(options));
   }
 

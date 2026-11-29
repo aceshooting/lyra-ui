@@ -139,22 +139,29 @@ it('gives projected gallery content the cell height across resize and layout cha
   const list = await fixture<LyraVirtualList>(html`<lr-virtual-list columns="auto" min-cell-width="100"
     cell-gap="10" cell-aspect-ratio="2" row-projection="light" style="inline-size:310px"
     .items=${[0, 1, 2, 3]} .renderItem=${() => html`<div style="block-size:100%"></div>`}></lr-virtual-list>`);
-  const checkCell = (height: number) => {
-    const wrapper = list.projectedRows[0]!;
-    expect(wrapper.getBoundingClientRect().height).closeTo(height, 0.1);
-    expect(wrapper.firstElementChild!.getBoundingClientRect().height).closeTo(height, 0.1);
+  const checkCell = (width: number, height: number, nextRow?: number) => {
+    const projected = list.projectedRows;
+    const bounds = projected[0]!.getBoundingClientRect();
+    const content = projected[0]!.firstElementChild!.getBoundingClientRect();
+    expect(bounds.width).closeTo(width, 0.1);
+    expect(bounds.height).closeTo(height, 0.1);
+    expect(content.width).closeTo(width, 0.1);
+    expect(content.height).closeTo(height, 0.1);
+    if (nextRow !== undefined) {
+      expect(projected[nextRow]!.getBoundingClientRect().top - content.bottom).closeTo(10, 0.1);
+    }
   };
   await waitUntil(() => list.offsetForIndex(2) === 85);
-  checkCell(75);
+  checkCell(150, 75, 2);
   list.style.inlineSize = '340px';
   await waitUntil(() => list.offsetForIndex(3) === 10 + 320 / 6);
-  checkCell(320 / 6);
+  checkCell(320 / 3, 320 / 6, 3);
   list.columns = 2;
   list.rowHeight = 60;
   await list.updateComplete;
-  checkCell(60);
+  checkCell(165, 60, 2);
   list.columns = 1;
   list.rowHeight = 'auto';
   await list.updateComplete;
-  checkCell(0);
+  checkCell(340, 0);
 });

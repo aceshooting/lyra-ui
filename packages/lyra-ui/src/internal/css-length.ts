@@ -9,11 +9,11 @@ const CSS_LENGTH_RE = new RegExp(`^(${CSS_NUMBER_SOURCE})(px|rem|em|vw|vh|%)?$`,
 
 /** Explicit layout context used to resolve relative CSS lengths. */
 export interface ResolveCssLengthOptions {
-  readonly host?: Element;
-  readonly percentBase?: number;
+  readonly host?: Element | undefined;
+  readonly percentBase?: number | undefined;
   readonly viewportBasis?:
     | Window
-    | Readonly<{ inlineSize: number; blockSize: number }>;
+    | Readonly<{ inlineSize: number; blockSize: number }> | undefined;
 }
 
 /** The element's computed `font-size` in px, or the CSS initial size if it has no computed style. */

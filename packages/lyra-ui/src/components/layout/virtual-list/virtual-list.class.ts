@@ -2518,7 +2518,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    */
   scrollToIndex(
     index: number,
-    options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }
+    options?: { align?: 'start' | 'end' | 'auto' | undefined; behavior?: ScrollBehavior | undefined }
   ): void {
     const n = this.itemCount;
     if (n === 0) return;

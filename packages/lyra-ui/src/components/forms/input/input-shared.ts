@@ -421,7 +421,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   // numeric-guard-exempt: same rationale as `min` above, for the native <input max> attribute.
   @property({ converter: boundConverter }) max?: number | string;
   /** Accepts `'any'` (the native way to disable step validation) in addition to a numeric step. */
-  @property() step?: number | 'any';
+  @property() step?: number | 'any' | undefined;
   /** Minimum text length, forwarded to the internal native `<input>`'s own `minlength` and
    *  consulted by that same native input's constraint validation (`tooShort`, see
    *  `updateValidity()`). Defaults to `undefined` (no lower bound). Like native `minlength`, an

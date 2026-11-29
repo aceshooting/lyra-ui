@@ -22,7 +22,6 @@ describe('route playback on native map engines', function () {
       const map = wrapper.querySelector('lr-map') as LyraMap;
       await map.whenIdle();
       const native = map.map as unknown as NativeTrackMap;
-      map.playbackFollow = true;
       map.playbackTrack = [{ time: 0, longitude: 2, latitude: 40 }, { time: 1000, longitude: 4, latitude: 42 }];
       map.seekTrack(500);
       await map.updateComplete; await map.whenIdle();
@@ -31,6 +30,9 @@ describe('route playback on native map engines', function () {
         return data.features.map(feature => feature.geometry.coordinates);
       }
       expect(await geometry()).to.deep.equal([[[2, 40], [3, 41]], [3, 41]]);
+      map.playbackFollow = true;
+      expect(await map.updateComplete, 'enabling follow completes the current render').to.equal(true);
+      await map.whenIdle();
       expect(native.getCenter().lng).to.be.closeTo(3, 0.001);
       map.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, name: 'Replacement' };
       await map.updateComplete; await map.whenIdle();

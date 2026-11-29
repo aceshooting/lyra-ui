@@ -1,10 +1,36 @@
 import path from 'node:path';
-import { API } from 'typescript/unstable/sync';
+import { API, SymbolFlags, TypeFlags } from 'typescript/unstable/sync';
 import { createVirtualFileSystem } from 'typescript/unstable/fs';
 import * as ts from 'typescript/unstable/ast';
 
-/** Check relative declaration imports against emitted exports, including re-export chains. */
-export function findDeclarationLinkFindings(files, read) {
+// Inspect the option record and inline nested records. Parameters/returns of a caller-supplied
+// callback have separate contracts. A forbidden key (?: never) must stay absent on that branch.
+function inspectOptionProperties(declaration, name, checker, findings) {
+  function admitsUndefined(type) {
+    if (ts.isUnionTypeNode(type)) return type.types.some(admitsUndefined);
+    if (ts.isParenthesizedTypeNode(type)) return admitsUndefined(type.type);
+    return [ts.SyntaxKind.UndefinedKeyword, ts.SyntaxKind.AnyKeyword, ts.SyntaxKind.UnknownKeyword].includes(type.kind);
+  }
+  function visit(node) {
+    const optionalProperty = ts.isPropertySignatureDeclaration(node) && node.postfixToken?.kind === ts.SyntaxKind.QuestionToken;
+    if (optionalProperty && node.type && !admitsUndefined(node.type)) {
+      // Locally defined aliases can already include undefined or forbid the key altogether.
+      // An unresolved external type cannot supply that evidence in the package-only graph.
+      const type = checker.getTypeFromTypeNode(node.type);
+      if (!type || type.isErrorType() || (!(type.flags & TypeFlags.Never) &&
+        !checker.isTypeAssignableTo(checker.getUndefinedType(), type))) {
+        findings.push(`${declaration.getSourceFile().fileName}: ${name}.${node.name.getText()} must admit explicit undefined`);
+      }
+    }
+    if (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) || ts.isMethodSignatureDeclaration(node)) return;
+    node.forEachChild(visit);
+  }
+  if (ts.isInterfaceDeclaration(declaration)) declaration.members.forEach(visit);
+  else visit(declaration.type);
+}
+
+/** Check emitted declaration links and option records exported by package entry points. */
+export function findDeclarationFindings(files, read, publicEntries = []) {
   const texts = new Map(files.filter((file) => file.endsWith('.d.ts')).map((file) => [
     path.resolve(file), read(file),
   ]));
@@ -17,7 +43,7 @@ export function findDeclarationLinkFindings(files, read) {
   const config = path.resolve('.lyra-declaration-links.tsconfig.json');
   const virtualFiles = Object.fromEntries(texts);
   virtualFiles[config] = JSON.stringify({
-    compilerOptions: { noLib: true, types: [], module: 'ESNext', moduleResolution: 'Bundler' },
+    compilerOptions: { strict: true, exactOptionalPropertyTypes: true, noLib: true, types: [], module: 'ESNext', moduleResolution: 'Bundler' },
     files: [...texts.keys()],
   });
   const fs = createVirtualFileSystem(virtualFiles);
@@ -38,6 +64,26 @@ export function findDeclarationLinkFindings(files, read) {
     }));
     const exportsByFile = new Map();
     const findings = [];
+    // Inspect each declaration once, even when many registration and family barrels re-export it.
+    const inspected = new Set();
+    for (const file of publicEntries) {
+      const source = sources.get(file);
+      const module = source && checker.getSymbolAtLocation(source);
+      if (!module) continue;
+      for (const entry of checker.getExportsOfModule(module)) {
+        if (!/(?:Options|Config|Configuration)$/u.test(entry.name)) continue;
+        const symbol = entry.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(entry) : entry;
+        if (inspected.has(symbol.id)) continue;
+        inspected.add(symbol.id);
+        for (const handle of symbol.declarations ?? []) {
+          const declaration = handle.resolve(project);
+          if (!declaration || !texts.has(declaration.getSourceFile().fileName)) continue;
+          if (ts.isInterfaceDeclaration(declaration) || ts.isTypeAliasDeclaration(declaration)) {
+            inspectOptionProperties(declaration, entry.name, checker, findings);
+          }
+        }
+      }
+    }
     function check(source, specifier, names) {
       if (!ts.isStringLiteral(specifier) || !specifier.text.startsWith('.')) return;
       const target = targetOf(source.fileName, specifier.text);

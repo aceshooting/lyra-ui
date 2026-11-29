@@ -31,7 +31,7 @@ export interface VCardContact {
 
 export interface ParseVCardsOptions {
   /** Maximum retained contacts, normalized to a whole number in `0…250`. */
-  maxContacts?: number;
+  maxContacts?: number | undefined;
 }
 
 const DEFAULT_MAX_CONTACTS = 250;

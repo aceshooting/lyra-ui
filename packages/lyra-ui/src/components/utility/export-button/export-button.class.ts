@@ -89,6 +89,12 @@ export interface LyraExportFormatDescriptor {
 
 export type LyraExportFormatOption = LyraExportFormat | LyraExportFormatDescriptor;
 
+/** A format accepted by the setter. Its normalized snapshot omits unspecified metadata. */
+export type LyraExportFormatInput = LyraExportFormatOption | (Pick<LyraExportFormatDescriptor, 'formatId' | 'label'> & {
+  readonly description?: string | undefined;
+  readonly extension?: string | undefined;
+});
+
 const MAX_EXPORT_FORMATS = 10_000;
 
 function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction): void {
@@ -347,7 +353,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     return this._formats;
   }
 
-  set formats(next: readonly LyraExportFormatOption[]) {
+  set formats(next: readonly LyraExportFormatInput[]) {
     if (next === this.formatsSource) return;
     this.formatsSource = next;
     const previous = this._formats;

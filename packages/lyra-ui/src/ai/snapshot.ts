@@ -1,5 +1,8 @@
 import { positiveInteger } from '../internal/numbers.js';
 
+/** Overrides for resource ceilings. An omitted or undefined value selects its default. */
+export type LimitOverrides<Limits> = { [Key in keyof Limits]?: Limits[Key] | undefined };
+
 /** Resource ceilings for recursively owned provider data. */
 export interface ProviderSnapshotLimits {
   /** Maximum collection nesting, with the root at depth zero. */
@@ -32,7 +35,7 @@ export interface ProviderSnapshotBudget {
 }
 
 export function resolveProviderSnapshotLimits(
-  limits: Partial<ProviderSnapshotLimits> = {},
+  limits: LimitOverrides<ProviderSnapshotLimits> = {},
 ): Readonly<ProviderSnapshotLimits> {
   return Object.freeze({
     maxDepth: positiveInteger(limits.maxDepth, DEFAULT_PROVIDER_SNAPSHOT_LIMITS.maxDepth),
@@ -46,7 +49,7 @@ export function resolveProviderSnapshotLimits(
 }
 
 export function createProviderSnapshotBudget(
-  limits: Partial<ProviderSnapshotLimits> | Readonly<ProviderSnapshotLimits> = {},
+  limits: LimitOverrides<ProviderSnapshotLimits> = {},
 ): ProviderSnapshotBudget {
   return { limits: resolveProviderSnapshotLimits(limits), bytes: 0, nodes: 0 };
 }

@@ -23,7 +23,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
-import { findDeclarationLinkFindings } from './check-declaration-links.mjs';
+import { findDeclarationFindings } from './check-declaration-links.mjs';
+import { publishedDeclarationRoots } from './prune-build-declarations.mjs';
 import { findNativePayloadFindings } from './check-native-payloads.mjs';
 import { findUnguardedPeerImports, optionalPeerNames } from './guard-optional-peer-imports.mjs';
 
@@ -49,10 +50,10 @@ function walk(dir, files = []) {
 /**
  * @param {string[]} files absolute paths of every emitted file
  * @param {(file: string) => string} read
- * @param {{ packageDirectory?: string, exports?: Record<string, unknown>, imports?: Record<string, unknown> }} [options]
+ * @param {{ packageDirectory?: string, exports?: Record<string, unknown>, imports?: Record<string, unknown>, publicOptionEntries?: Iterable<string> }} [options]
  * @returns {string[]} findings, one per offending file
  */
-export function findBuildArtifactFindings(files, read, { packageDirectory, exports = {}, imports = {}, optionalPeers = [] } = {}) {
+export function findBuildArtifactFindings(files, read, { packageDirectory, exports = {}, imports = {}, optionalPeers = [], publicOptionEntries = [] } = {}) {
   const findings = [];
   if (packageDirectory) {
     const emitted = new Set(files.map((file) => path.resolve(file)));
@@ -64,7 +65,7 @@ export function findBuildArtifactFindings(files, read, { packageDirectory, expor
       }
     }
   }
-  findings.push(...findDeclarationLinkFindings(files, read));
+  findings.push(...findDeclarationFindings(files, read, publicOptionEntries));
   findings.push(...findNativePayloadFindings(files, read, { packageDirectory, imports }));
 
   for (const file of files.slice().sort()) {
@@ -109,6 +110,7 @@ function run() {
   const files = walk(distDir);
   const manifest = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
   const findings = findBuildArtifactFindings(files, (file) => readFileSync(file, 'utf8'), {
+    publicOptionEntries: publishedDeclarationRoots(packageDir, manifest, files.filter((file) => file.endsWith('.d.ts'))),
     packageDirectory: packageDir, exports: manifest.exports, imports: manifest.imports, optionalPeers: optionalPeerNames(manifest),
   }).map((finding) =>
     finding.replace(`${packageDir}${path.sep}`, ''),

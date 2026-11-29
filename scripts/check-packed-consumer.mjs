@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
@@ -168,10 +168,10 @@ const rootHelperRegisteredTags = [];
 // Prior reviewed baseline and allowance:
 // https://github.com/aceshooting/lyra-ui/blob/cd597ad2425cba24e215a21a226df08b77f44aa3/scripts/check-packed-consumer.mjs
 const coreRawBudget = {
-  $comment: 'The complete core graph measures 5,949,255 raw bytes across 156 emitted files after the 33.0 corrections, presets, declarative overlay actions, the lazy token-layer, locale-chain and label-association chunks and the unpatched-hydration self-heal. The raw ceiling was 5,949,312 bytes, the next 64-byte boundary. The bar list, radial bar and category bar components and the pre-upgrade property restore bring the graph to 5,965,714 raw bytes; the ceiling advances to 5,965,760, the next 64-byte boundary. The 33.4 batch (navigation-menu auto collapse, page and toast landmarks, caller-formatter guards, hydration deferral, returnFocusTo, CSV options, viewer fill) brings the graph to 5,984,595 raw bytes; the ceiling advances to 5,984,640, the next 64-byte boundary. The lr-page mobile layout, empty-wrapper fixes and CSP-safe inline styles bring it to 5,986,325 raw bytes; the ceiling advances to 5,986,368, the next 64-byte boundary. The grid tiers, label-in-name and sticky header offsets bring it to 5,988,481 raw bytes; the ceiling advances to 5,988,544. The 33.5 fixes bring it to 5,990,949 raw bytes; the ceiling advances to 5,990,976. The deferred busy-state fixes bring it to 5,991,474 raw bytes; the ceiling advances to 5,991,488. The 33.6 features bring it to 5,992,859 raw bytes; the ceiling advances to 5,992,896. The navigation compaction, transfer actions, gallery editing and layout updates bring it to 5,998,411 raw bytes across the same 11 JavaScript files; the ceiling advances to 5,998,464. Lite Chart category bands, interactive legends, gap marks, and per-bar colors bring it to 6,005,608 raw bytes across the same 11 JavaScript files; the ceiling advances to 6,005,632. The table range selection inset and the chart legend interaction styles bring it to 6,005,688 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,005,696. Calendar week starts, button label layout, table group footers and row painting, and the drop-zone icon bring it to 6,006,779 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,006,784. The select, table, tab-group, and pan-zoom updates bring it to 6,012,176 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,012,224. Optional peers remain lazy and no WASM is bundled.',
-  reviewedCoreMeasurementBytes: 6_012_176,
+  $comment: 'The complete core graph measures 5,949,255 raw bytes across 156 emitted files after the 33.0 corrections, presets, declarative overlay actions, the lazy token-layer, locale-chain and label-association chunks and the unpatched-hydration self-heal. The raw ceiling was 5,949,312 bytes, the next 64-byte boundary. The bar list, radial bar and category bar components and the pre-upgrade property restore bring the graph to 5,965,714 raw bytes; the ceiling advances to 5,965,760, the next 64-byte boundary. The 33.4 batch (navigation-menu auto collapse, page and toast landmarks, caller-formatter guards, hydration deferral, returnFocusTo, CSV options, viewer fill) brings the graph to 5,984,595 raw bytes; the ceiling advances to 5,984,640, the next 64-byte boundary. The lr-page mobile layout, empty-wrapper fixes and CSP-safe inline styles bring it to 5,986,325 raw bytes; the ceiling advances to 5,986,368, the next 64-byte boundary. The grid tiers, label-in-name and sticky header offsets bring it to 5,988,481 raw bytes; the ceiling advances to 5,988,544. The 33.5 fixes bring it to 5,990,949 raw bytes; the ceiling advances to 5,990,976. The deferred busy-state fixes bring it to 5,991,474 raw bytes; the ceiling advances to 5,991,488. The 33.6 features bring it to 5,992,859 raw bytes; the ceiling advances to 5,992,896. The navigation compaction, transfer actions, gallery editing and layout updates bring it to 5,998,411 raw bytes across the same 11 JavaScript files; the ceiling advances to 5,998,464. Lite Chart category bands, interactive legends, gap marks, and per-bar colors bring it to 6,005,608 raw bytes across the same 11 JavaScript files; the ceiling advances to 6,005,632. The table range selection inset and the chart legend interaction styles bring it to 6,005,688 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,005,696. Calendar week starts, button label layout, table group footers and row painting, and the drop-zone icon bring it to 6,006,779 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,006,784. The select, table, tab-group, and pan-zoom updates bring it to 6,012,176 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,012,224. Source-list overlay action routing brings it to 6,012,533 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,012,544. Optional peers remain lazy and no WASM is bundled.',
+  reviewedCoreMeasurementBytes: 6_012_533,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 48,
+  selectedRegressionHeadroomBytes: 11,
 };
 
 /**
@@ -353,8 +353,10 @@ const bundleEntries = {
     // byte-identical and the v5 graph remains smaller. The ceiling rounds up to the next 64-byte boundary.
     // Focus fixes bring the graph to 2,653,974 raw bytes. Track playback and its shared simulation
     // clock bring it to 2,664,422 across the same 31 JavaScript files, with an unchanged v6 worker.
-    // The v5 graph remains smaller at 2,089,796 bytes.
-    maxRawBytes: 2_664_448,
+    // The v5 graph remains smaller at 2,089,796 bytes. Deferring follow-camera updates while
+    // the host is updating brings the v6 graph to 2,664,544 raw bytes with an unchanged module
+    // inventory and worker. The ceiling rounds up to the next 64-byte boundary.
+    maxRawBytes: 2_664_576,
   },
   graph: {
     fixture: 'optional',
@@ -1112,6 +1114,10 @@ void [
 ];
 `,
   );
+  await copyFile(
+    join(root, 'scripts', 'fixtures', 'packed-consumer-exact-options.ts'),
+    join(fixtureDir, 'src', 'exact-options.ts'),
+  );
   await writeFile(
     join(fixtureDir, 'tsconfig.json'),
     `${JSON.stringify(
@@ -1122,10 +1128,11 @@ void [
           moduleResolution: 'Bundler',
           lib: ['ES2022', 'DOM'],
           strict: true,
+          exactOptionalPropertyTypes: true,
           skipLibCheck: false,
           noEmit: true,
         },
-        include: ['src/typecheck.ts'],
+        include: ['src/typecheck.ts', 'src/exact-options.ts'],
       },
       null,
       2,

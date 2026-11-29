@@ -2,7 +2,7 @@ import { simulationClockLifetime, SimulationClockError, type SimulationClock, ty
 import { isTimeIndex, type TimeIndex } from './time-index.js';
 import { sequencePlaybackAttachment, type SequencePlaybackOwner } from './internal/sequence-playback-binding.js';
 
-export interface SequenceTimeBindingOptions { readonly signal?: AbortSignal; }
+export interface SequenceTimeBindingOptions { readonly signal?: AbortSignal | undefined; }
 export type SequenceTimeBindingErrorCode = 'unsupported-control' | 'inactive-control' | 'already-bound' | 'invalid-clock' | 'invalid-index' | 'invalid-options';
 export class SequenceTimeBindingError extends Error {
   constructor(readonly code: SequenceTimeBindingErrorCode, message: string = code) { super(message); this.name = 'SequenceTimeBindingError'; }

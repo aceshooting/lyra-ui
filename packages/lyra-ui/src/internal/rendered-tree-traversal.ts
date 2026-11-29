@@ -3,13 +3,13 @@ import type { LyraDefinitionRoot } from './definition-registry.js';
 /** Shared ceilings for iterative traversal of a rendered tree, including caller-owned open roots. */
 export interface RenderedTreeTraversalOptions {
   /** Maximum retained elements. Default 10,000. */
-  readonly maxElements?: number;
+  readonly maxElements?: number | undefined;
   /** Maximum supplied/open-shadow roots. Default 2,000. */
-  readonly maxRoots?: number;
+  readonly maxRoots?: number | undefined;
   /** Maximum light/shadow nesting depth. Default 256. */
-  readonly maxDepth?: number;
+  readonly maxDepth?: number | undefined;
   /** Maximum root/element visits. Default 100,000. */
-  readonly maxWork?: number;
+  readonly maxWork?: number | undefined;
 }
 
 export type RenderedTreeTraversalLimit = keyof RenderedTreeTraversalOptions;

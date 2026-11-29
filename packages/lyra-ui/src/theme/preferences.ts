@@ -6,8 +6,8 @@ export type LyraMotionPreference = 'system' | 'reduce';
 
 /** Independent accessibility preferences. Omitted fields inherit; `system` follows the OS. */
 export interface LyraPreferences {
-  contrast?: LyraContrastPreference;
-  motion?: LyraMotionPreference;
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
 }
 
 export interface ResolvedLyraPreferences {

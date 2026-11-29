@@ -110,6 +110,33 @@ test('accepts the emitted code-block base required by public subclass declaratio
   );
 });
 
+test('checks optional fields of public option records through re-exports', () => {
+  const entry = '/workspace/dist/index.d.ts';
+  const models = '/workspace/dist/models.d.ts';
+  const files = new Map([
+    [entry, "export type { FeatureOptions } from './models.js';"],
+    [models, `
+      type OptionalLabel = string | undefined;
+      export interface FeatureOptions {
+        mode?: string;
+        label?: OptionalLabel;
+        nested?: { scale?: number } | undefined;
+        onUpdate?: ((result: { value?: string }) => void) | undefined;
+        unavailable?: never;
+      }
+      export interface InternalOptions { local?: number }
+    `],
+  ]);
+  const manifest = { packageDirectory: '/workspace', exports: { '.': { types: './dist/index.d.ts' } } };
+  const check = (options) => findBuildArtifactFindings([...files.keys()], (file) => files.get(file), options);
+  // Packages sharing the declaration-link checks opt in to the option authoring contract separately.
+  assert.deepEqual(check(manifest), []);
+  assert.deepEqual(check({ ...manifest, publicOptionEntries: [entry] }), [
+    `${models}: FeatureOptions.mode must admit explicit undefined`,
+    `${models}: FeatureOptions.scale must admit explicit undefined`,
+  ]);
+});
+
 test('rejects stripped named imports, re-exports and inline import types', () => {
   const entry = '/workspace/dist/entry.d.ts';
   const declarations = new Map([

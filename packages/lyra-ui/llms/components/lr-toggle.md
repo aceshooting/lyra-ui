@@ -38,6 +38,9 @@ generic fallback name. **Keep the label constant while `pressed` changes** (WAI-
 button): state is conveyed by `aria-pressed` alone, so a "Mute"/"Unmute" swap is wrong. A host
 `aria-pressed` is not supported — the host has no role; use `pressed`.
 
+In a compact toggle, graphic-only start and end adornments keep their width up to the available
+row width. Text-bearing adornments remain capped so they leave space for the label.
+
 **Properties:**
 
 - `pressed: boolean` (reflected, default `false`) — the toggle state. Programmatic writes are silent.

@@ -23,7 +23,7 @@ interface UpdateCompleteElement extends Element {
  * `maxPasses`, which must be at least one. Exceeding a ceiling rejects the returned promise. */
 export interface AllDefinedOptions extends RenderedTreeTraversalOptions {
   /** Maximum render/upgrade discovery passes. Default 100. */
-  readonly maxPasses?: number;
+  readonly maxPasses?: number | undefined;
 }
 
 function defaultRoot(): LyraDefinitionRoot | undefined {

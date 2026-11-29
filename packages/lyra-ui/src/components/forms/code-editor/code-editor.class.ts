@@ -533,8 +533,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
    * deliberately sized to its matching text measurement layer, so it never owns a competing scroll
    * range that could desynchronize the line-number gutter or a programmatic scroll. */
   scrollPosition(position?: {
-    top?: number;
-    left?: number;
+    top?: number | undefined;
+    left?: number | undefined;
   }): { top: number; left: number } | undefined {
     const editor = this.editor;
     if (!editor) return undefined;

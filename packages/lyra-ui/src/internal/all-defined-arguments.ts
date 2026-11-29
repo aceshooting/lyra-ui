@@ -4,14 +4,14 @@ import type { LyraDefinitionRoot } from './definition-registry.js';
 export interface AllDefinedWaitOptions {
   /** Returns `true` for a lowercase tag name that must be defined before resolving. When omitted,
    *  the known `lr-*` tags are awaited. */
-  readonly match?: (tagName: string) => boolean;
+  readonly match?: ((tagName: string) => boolean) | undefined;
   /** Extra tag names to await even when they are not on the page yet. */
-  readonly additionalElements?: string | readonly string[];
+  readonly additionalElements?: string | readonly string[] | undefined;
   /** Where to look for undefined elements. Defaults to `document`. */
-  readonly root?: LyraDefinitionRoot;
+  readonly root?: LyraDefinitionRoot | undefined;
   /** Milliseconds to wait before warning and resolving anyway. Defaults to 2000;
    *  `Infinity` waits indefinitely. */
-  readonly timeout?: number;
+  readonly timeout?: number | undefined;
 }
 
 export type NormalizedAllDefinedArguments =

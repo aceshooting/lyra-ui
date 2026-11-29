@@ -17,22 +17,22 @@ export interface ConfirmOptions {
    *  names the dialog. */
   title: string;
   /** Optional supporting text rendered in the dialog body. */
-  description?: string;
+  description?: string | undefined;
   /** Confirm button label. Defaults to the localized `'confirm'` message (`'Confirm'` in English). */
-  confirmLabel?: string;
+  confirmLabel?: string | undefined;
   /** Cancel button label. Defaults to the localized `'cancel'` message (`'Cancel'` in English). */
-  cancelLabel?: string;
+  cancelLabel?: string | undefined;
   /** `'danger'` renders the confirm action as `<lr-button variant="danger">` instead of
    *  `variant="brand"` -- for destructive actions. */
-  variant?: 'neutral' | 'danger';
+  variant?: 'neutral' | 'danger' | undefined;
   /** Width tier of the dialog, forwarded to `<lr-dialog size>`. Defaults to `'m'`. */
-  size?: LyraSize;
+  size?: LyraSize | undefined;
   /** Semantic level of the header title, forwarded to `<lr-dialog heading-level>`. Defaults to
    *  `'2'`; `'none'` renders visual-only title text. */
-  headingLevel?: LyraHeadingLevel;
+  headingLevel?: LyraHeadingLevel | undefined;
   /** Space-separated classes added to the transient `<lr-dialog>`, so application styles can
    *  scope `--lr-dialog-*` and `--lr-button-*` tokens to confirmations. */
-  className?: string;
+  className?: string | undefined;
 }
 
 // Zero-specificity defaults, so any application rule (for example through `className`) wins.

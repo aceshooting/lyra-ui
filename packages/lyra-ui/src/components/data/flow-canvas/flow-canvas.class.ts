@@ -1861,7 +1861,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   /** Pans and zooms to frame every node, with optional `padding` around the content. Ignored while `readonly`. */
-  fit(options?: { padding?: number }): void {
+  fit(options?: { padding?: number | undefined }): void {
     if (!this.readonly) this.applyFit(options?.padding);
   }
 
@@ -1904,7 +1904,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   /** Centers the node with the given `id` in the viewport, optionally at `zoom`, and moves focus to it. Ignored while `readonly` or when no such node exists. */
-  focusNode(id: string, options?: { zoom?: number }): void {
+  focusNode(id: string, options?: { zoom?: number | undefined }): void {
     if (this.readonly) return;
     const node = nodeById(this.modelNodes, id);
     if (!node) return;

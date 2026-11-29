@@ -17,8 +17,8 @@
       "reason": "With the default item type of unknown, the key callback accepts the same item and index and returns the same key type.",
       "reviewer": "Codex",
       "reviewedOn": "2026-11-29",
-      "before": "(item:unknown,index:number)=>string|number|undefined",
-      "after": "(item:T,index:number)=>string|number|undefined"
+      "before": "(item:unknown,index:number)=>number|string|undefined",
+      "after": "(item:T,index:number)=>number|string|undefined"
     },
     {
       "changeId": "cem:lr-virtual-list:member:field:renderItem:type",
@@ -56,8 +56,8 @@
         },
         {
           "key": ":property:keyFunction:type",
-          "before": "(item:unknown,index:number)=>string|number",
-          "after": "(item:T0_0,index:number)=>string|number"
+          "before": "(item:unknown,index:number)=>number|string",
+          "after": "(item:T0_0,index:number)=>number|string"
         },
         {
           "key": ":property:renderItem:type",

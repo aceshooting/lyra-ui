@@ -16,7 +16,8 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { CheckedFormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { hasRealContent, hostAriaLabel } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -233,8 +234,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   pill = false;
 
   @state() private hasLabel = false;
-  @state() private hasStart = false;
-  @state() private hasEnd = false;
+  @state() private startAdornment: SlotContentKind = 0;
+  @state() private endAdornment: SlotContentKind = 0;
   private readonly labelController = new CheckedControlLabelController(this, {
     observedSlots: [],
     changed: present => {
@@ -763,8 +764,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
 
   private recomputeButtonAdornments(): void {
-    this.hasStart = hasRealContent(this.assignedAdornmentNodes(['start', 'prefix']));
-    this.hasEnd = hasRealContent(this.assignedAdornmentNodes(['end', 'suffix']));
+    this.startAdornment = slotContentKindOf(this.assignedAdornmentNodes(['start', 'prefix']));
+    this.endAdornment = slotContentKindOf(this.assignedAdornmentNodes(['end', 'suffix']));
   }
 
   private onAdornmentSlotChange = (): void => this.labelController.refresh();
@@ -772,14 +773,14 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** @internal Shared button-slot projection for `<lr-radio>` and `<lr-radio-button>`. */
   protected renderButtonContent(): TemplateResult {
     return html`
-      <span part="start prefix" ?hidden=${!this.hasStart}>
+      <span part="start prefix" ?hidden=${!this.startAdornment} ?data-textless=${this.startAdornment === 2}>
         <slot name="start" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="prefix" @slotchange=${this.onAdornmentSlotChange}></slot>
       </span>
       <span part="label" ?hidden=${!this.renderSlotPresence(this.hasLabel)}
         ><slot @slotchange=${this.labelController.onSlotChange}></slot
       ></span>
-      <span part="end suffix" ?hidden=${!this.hasEnd}>
+      <span part="end suffix" ?hidden=${!this.endAdornment} ?data-textless=${this.endAdornment === 2}>
         <slot name="end" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="suffix" @slotchange=${this.onAdornmentSlotChange}></slot>
       </span>

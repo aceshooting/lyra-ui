@@ -9,9 +9,9 @@ export interface LyraMapOverlaySource {
 }
 export interface LyraMapOverlayLayer extends LyraMapInteractionOptions {
   /** Set to true to include this layer in map feature hit testing. Defaults to false. */
-  readonly interactive?: boolean;
+  readonly interactive?: boolean | undefined;
   readonly layer: Readonly<Record<string, unknown>> & { readonly id: string; readonly type: string };
-  readonly before?: string;
+  readonly before?: string | undefined;
 }
 export interface MapOwnedOverlaySnapshot {
   readonly sources: readonly LyraMapOverlaySource[];

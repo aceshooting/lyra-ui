@@ -318,3 +318,8 @@ test('normalizeType keeps each generic argument independent, not merged across c
 test('normalizeType strips a leading bar from a single-member union', () => {
   assert.equal(normalizeType("| 'lr-cell-click'"), normalizeType("'lr-cell-click'"));
 });
+
+test('keeps nested option member unions inside their function parameter', () => {
+  const type = '(code: string, options?: { variant?: string | undefined; }) => Promise<string | undefined>';
+  assert.equal(normalizeType(type), '(code:string,options?:{variant?:string|undefined})=>Promise<string|undefined>');
+});

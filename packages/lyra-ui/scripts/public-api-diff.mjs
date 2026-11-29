@@ -12,6 +12,7 @@ import { expandManifestInheritance } from './manifest-compact.mjs';
 import { SLIM_MANIFEST_FILE } from './slim-manifest.mjs';
 import {
   findTopLevel,
+  functionArrowIndex,
   matchingIndex,
   normalizeType,
   normalizeWhitespace,
@@ -28,7 +29,10 @@ const BUMP_RANK = Object.freeze({ none: 0, patch: 1, minor: 2, major: 3 });
 const VALID_BUMPS = new Set(Object.keys(BUMP_RANK));
 
 function typeAtoms(typeText) {
-  return new Set(splitTopLevel(normalizeType(typeText), '|').map(normalizeType));
+  const normalized = normalizeType(typeText);
+  return functionArrowIndex(normalized) >= 0
+    ? new Set([normalized])
+    : new Set(splitTopLevel(normalized, '|').map(normalizeType));
 }
 
 /**
@@ -558,7 +562,8 @@ function parseTypeMember(member) {
   const readonly = /^readonly\s+/.test(value);
   const withoutReadonly = value.replace(/^readonly\s+/, '').trim();
   const openingParen = findTopLevelOpeningParen(withoutReadonly);
-  if (openingParen !== -1) {
+  const colon = findTopLevel(withoutReadonly, ':');
+  if (openingParen !== -1 && (colon === -1 || openingParen < colon)) {
     const closingParen = matchingIndex(withoutReadonly, openingParen);
     const before = withoutReadonly.slice(0, openingParen).trim();
     const after = withoutReadonly.slice(closingParen + 1).trim().replace(/^:/, '').trim();
@@ -575,7 +580,6 @@ function parseTypeMember(member) {
       type: after || 'unknown',
     };
   }
-  const colon = findTopLevel(withoutReadonly, ':');
   const rawName = colon === -1 ? withoutReadonly : withoutReadonly.slice(0, colon).trim();
   return {
     kind: rawName.startsWith('[') ? 'index' : 'property',
@@ -593,7 +597,16 @@ function typeLiteralBody(typeText) {
     : undefined;
 }
 
-function addTypeSurface(entries, baseId, surface, typeTextValue, label) {
+function addTypeSurface(entries, baseId, surface, typeTextValue, label, optionalProperty = false) {
+  // Record acceptance of an explicitly supplied undefined separately. The defined
+  // part keeps its nested member identities, including callback and alias types.
+  if (optionalProperty && typeTextValue.includes('undefined') && functionArrowIndex(typeTextValue) < 0) {
+    const atoms = splitTopLevel(typeTextValue, '|').map((part) => part.trim()).filter(Boolean);
+    if (atoms.length > 1 && atoms.includes('undefined') && !atoms.includes('never')) {
+      addPresence(entries, `${baseId}:explicit-undefined`, surface, label);
+      typeTextValue = atoms.filter((atom) => atom !== 'undefined').join('|');
+    }
+  }
   const body = typeLiteralBody(typeTextValue);
   if (body !== undefined) {
     addEntry(entries, `${baseId}:type-kind`, surface, 'shape', 'object', label);
@@ -620,7 +633,7 @@ function addTypeSurface(entries, baseId, surface, typeTextValue, label) {
           label,
         );
       }
-      addTypeSurface(entries, memberBase, surface, member.type, label);
+      addTypeSurface(entries, memberBase, surface, member.type, label, member.kind === 'property' && member.optional);
     }
     return;
   }
@@ -1539,6 +1552,7 @@ function normalizedTypeAliases(graph) {
 function normalizedStructuralNames(graph) {
   const constants = new Map();
   const interfaces = new Map();
+  const partialInputs = new Map();
   const remember = (map, name, value) => {
     const values = map.get(name) ?? [];
     values.push(value);
@@ -1552,6 +1566,15 @@ function normalizedStructuralNames(graph) {
         const node = record.node;
         if (!record.name || record.name.includes(MODULE_NAMESPACE_SEGMENT)) continue;
         if (!reachable.has(declarationIdentity({ module, records: [record], path: record.path }))) continue;
+        // Only this homomorphic mapping preserves every Partial key and indexed value.
+        // A constraint, renamed key, required field or competing declaration disables the proof.
+        const parameters = node.type === 'TSTypeAliasDeclaration' && node.typeAnnotation.type === 'TSMappedType'
+          ? normalizeTypeParameters(module, node) : [];
+        const [parameter] = parameters;
+        remember(partialInputs, record.name, parameters.length === 1 && !parameter.constraint
+          && !parameter.default && !parameter.in && !parameter.out && !parameter.const
+          && explicitPartialSource(typeNodeText(module, node.typeAnnotation)) === parameter.name
+          ? declarationIdentity({ module, records: [record], path: record.path }) : null);
         if (node.type === 'VariableDeclarator') {
           remember(constants, record.name, node.id?.typeAnnotation
             ? typeNodeText(module, node.id.typeAnnotation)
@@ -1587,7 +1610,16 @@ function normalizedStructuralNames(graph) {
     .filter(([, values]) => values.length === 1 && values[0] !== null)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([name, [value]]) => [name, value]));
-  return { constantTypes: unique(constants), interfaceMembers: unique(interfaces) };
+  const explicitPartialInputs = unique(partialInputs);
+  for (const module of graph?.modules.values() ?? []) {
+    for (const [name, binding] of module.imports) {
+      if (!Object.hasOwn(explicitPartialInputs, name)) continue;
+      const file = resolveDeclarationFile(graph.files, module.file, binding.source);
+      const origin = file && resolveExportDeclaration(graph, file, binding.imported);
+      if (!origin || declarationIdentity(origin) !== explicitPartialInputs[name]) delete explicitPartialInputs[name];
+    }
+  }
+  return { constantTypes: unique(constants), interfaceMembers: unique(interfaces), explicitPartialInputs };
 }
 
 /** Public routes with competing or unresolved wildcard exports cannot prove one alias authority. */
@@ -2085,7 +2117,8 @@ function addMemberSurfaces(entries, base, surface, label, module, members) {
     if (descriptor.access || descriptor.unsupportedAccessor) {
       addEntry(entries, `${memberBase}:type`, surface,
         descriptor.access ? 'property-access' : 'shape', descriptor.access ?? descriptor.type, memberBase);
-    } else addTypeSurface(entries, memberBase, surface, descriptor.type, memberBase);
+    } else addTypeSurface(entries, memberBase, surface, descriptor.type, memberBase,
+      descriptor.kind === 'property' && descriptor.optional);
   }
 }
 
@@ -3290,6 +3323,9 @@ export function normalizePublicApi({ packageJson, manifest, declarations = {} })
     typeAliases: normalizedTypeAliases(graph),
     ...normalizedStructuralNames(graph),
     literalAliasSets: publicLiteralAliasSets(graph),
+    shadowedPartial: [...(graph?.modules.values() ?? [])].some((module) =>
+      module.imports.has('Partial') || [...module.symbols.values()].some((records) =>
+        records.some((record) => record.name === 'Partial'))),
     shadowedReadonly: [...(graph?.modules.values() ?? [])].some((module) =>
       module.imports.has('Readonly') || [...module.symbols.values()].some((records) =>
         records.some((record) => record.name === 'Readonly'))),
@@ -3300,13 +3336,103 @@ function sameValue(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+// Restrict this proof to input records and their union/intersection branches. Callback
+// results, generic arguments, required fields and optional-never discriminants stay opaque.
+function isExplicitUndefinedInputWidening(before, after) {
+  if (!before.includes('{') || !before.includes('?') || !after.includes('undefined')) return false;
+  const parse = (text) => {
+    const source = `type Input = ${text};`;
+    const result = parseSync('input.d.ts', source, { lang: 'ts', sourceType: 'module' });
+    if (result.errors.length || result.program.body.length !== 1) return {};
+    return { source, node: result.program.body[0].typeAnnotation };
+  };
+  const old = parse(before);
+  const next = parse(after);
+  if (!old.node || !next.node) return false;
+  const unwrap = (node) => node.type === 'TSParenthesizedType' ? unwrap(node.typeAnnotation) : node;
+  const matches = (left, right, optional = false) => {
+    left = unwrap(left);
+    right = unwrap(right);
+    if (nodeText(old, left) === nodeText(next, right)) return true;
+    if (optional && right.type === 'TSUnionType' && right.types.some((t) => t.type === 'TSUndefinedKeyword')) {
+      const original = left.type === 'TSUnionType' ? left.types : [left];
+      if (!original.some((t) => t.type === 'TSNeverKeyword' || t.type === 'TSUndefinedKeyword')) {
+        const remaining = right.types.filter((t) => t.type !== 'TSUndefinedKeyword');
+        if (matchAlternatives(original, remaining)) return true;
+      }
+    }
+    if (left.type !== right.type) return false;
+    if (left.type === 'TSIntersectionType' || left.type === 'TSUnionType') {
+      return matchAlternatives(left.types, right.types);
+    }
+    if (left.type !== 'TSTypeLiteral' || left.members.length !== right.members.length) return false;
+    // The normalizer sorts object keys. Require the same key, modifiers and optionality.
+    return left.members.every((a, index) => {
+      const b = right.members[index];
+      if (nodeText(old, a) === nodeText(next, b)) return true;
+      if (a.type !== 'TSPropertySignature' || b.type !== a.type || a.computed || b.computed
+        || !a.typeAnnotation || !b.typeAnnotation
+        || old.source.slice(a.start, a.typeAnnotation.start) !== next.source.slice(b.start, b.typeAnnotation.start)) return false;
+      return matches(a.typeAnnotation.typeAnnotation, b.typeAnnotation.typeAnnotation, a.optional);
+    });
+  };
+  const matchAlternatives = (left, right) => {
+    if (left.length !== right.length) return false;
+    const remaining = [...right];
+    return left.every((member) => {
+      const index = remaining.findIndex((other) => matches(member, other));
+      if (index < 0) return false;
+      remaining.splice(index, 1);
+      return true;
+    });
+  };
+  return matches(old.node, next.node);
+}
+
+function explicitPartialSource(type) {
+  return /^\{(?:readonly)?\[([A-Za-z_$][\w$]*) in keyof ([A-Za-z_$][\w$]*)\]\?:\2\[\1\]\|undefined\}$/.exec(type)?.[2];
+}
+
+function isExplicitPartialInput(before, after, baseline, current) {
+  if (baseline?.shadowedPartial || !before.includes('Partial<')) return false;
+  const generic = genericTypeParts(after);
+  const target = generic?.args.length === 1 && typeof current?.explicitPartialInputs?.[generic.name] === 'string'
+    ? generic.args[0] : explicitPartialSource(after);
+  if (!target) return false;
+  const sources = typeAtoms(before);
+  const partial = `Partial<${target}>`;
+  return sources.has(partial) && [...sources].every((type) => type === partial
+    || (!baseline?.shadowedReadonly && type === `Readonly<${target}>`));
+}
+
+function retainsNamedAlias(before, after, baseline, current) {
+  const original = uniqueAliasDefinition(before, baseline);
+  return original !== undefined && original === uniqueAliasDefinition(before, current)
+    && typeAtoms(resolveUniqueAliases(after, current)).has(before);
+}
+
+function retainsInputAlternatives(before, after, baseline, current) {
+  const next = [...typeAtoms(after)];
+  return [...typeAtoms(before)].every((atom) => next.includes(atom)
+    || next.some((candidate) => retainsNamedAlias(atom, candidate, baseline, current)));
+}
+
+function retainsReadonlyInputElement(before, after, baseline, current) {
+  const namedElement = /^readonly ([A-Za-z_$][\w$]*)\[\]$/;
+  const old = namedElement.exec(before);
+  const next = namedElement.exec(after);
+  return Boolean(old && next && retainsNamedAlias(old[1], next[1], baseline, current));
+}
+
 /** Input unions and optional object members preserve existing arguments without assuming
  * covariance of an arbitrary generic or callback type.
  */
 function isInputTypeWidening(before, after, baseline, current) {
   const old = resolveUniqueAliases(before, baseline);
   const next = resolveUniqueAliases(after, current);
-  if (old === next || isObjectTypeWidening(old, next)
+  if (old === next || isObjectTypeWidening(old, next) || isExplicitUndefinedInputWidening(old, next)
+    || retainsReadonlyInputElement(before, after, baseline, current)
+    || isExplicitPartialInput(old, next, baseline, current)
     || isEquivalentType(before, after, baseline, current)) return true;
   const oldAtoms = typeAtoms(old);
   const newAtoms = typeAtoms(next);
@@ -3350,10 +3476,17 @@ function alignCompatibleCallables(before, after, baseline, current) {
       const opening = findTopLevelOpeningParen(id.slice(start));
       if (opening < 0) continue;
       const family = id.slice(0, start + opening);
-      const members = Object.fromEntries(Object.entries(entries)
-        .filter(([key]) => key === id || key.startsWith(`${id}:`))
-        .map(([key, value]) => [key.slice(id.length), value]));
-      result.set(id, { family, members });
+      result.set(id, { family, members: { '': entry } });
+    }
+    if (!result.size) return result;
+    // A parameter widening can change signatures on many elements at once. Collect
+    // all changed overloads' subentries in one pass over the snapshot.
+    for (const [key, entry] of Object.entries(entries)) {
+      for (let i = key.indexOf('):'); i !== -1; i = key.indexOf('):', i + 2)) {
+        const end = i + 1;
+        const group = result.get(key.slice(0, end));
+        if (group) group.members[key.slice(end)] = entry;
+      }
     }
     return result;
   };
@@ -3491,7 +3624,7 @@ function declarationContractBump(before, after, baseline, current, identity) {
       bump = maxBump(
         bump,
         changedBump(afterEntry, beforeEntry.value, afterEntry.value, baseline, current,
-          (name) => Boolean(after[`:property:${name}`])),
+          (name) => Boolean(after[`:property:${name}`]), id),
       );
     }
   }
@@ -3786,7 +3919,7 @@ function dependencyContractBump(before, after, baseline, current) {
   return bump;
 }
 
-function changedBump(entry, before, after, baseline, current, ownProperty = () => false) {
+function changedBump(entry, before, after, baseline, current, ownProperty = () => false, id = '') {
   if (entry.semantic === 'property-access') return propertyAccessBump(before, after, baseline, current);
   if (entry.semantic === 'declaration-contract-ref') {
     const beforeContract = baseline?.contracts?.[before];
@@ -3799,6 +3932,11 @@ function changedBump(entry, before, after, baseline, current, ownProperty = () =
   }
   if (entry.semantic === 'parameters' && isParameterWidening(before, after, baseline, current)) return 'minor';
   if (entry.semantic === 'type' && typeof before === 'string' && typeof after === 'string') {
+    // Apply the same optional-field rule to a record nested in a declared property,
+    // including intersections with a named base. Accessors and callable results have
+    // distinct contracts and remain subject to their own checks.
+    if (/:property:[^:]+:type$/.test(id) && (isExplicitUndefinedInputWidening(before, after)
+      || retainsInputAlternatives(before, after, baseline, current))) return 'minor';
     if (isTypeWidening(before, after, baseline, current)) return 'minor';
     // A spelling change (an extracted alias, `typeof` constant, interface member lookup or a
     // relocated inline import) that resolves to the same structure is no change at all; one that
@@ -3885,7 +4023,7 @@ export function diffPublicApi(baseline, current) {
         id,
         surface: afterEntry.surface,
         bump: changedBump(afterEntry, beforeEntry.value, afterEntry.value, baseline, current,
-          (name) => Boolean(currentEntries[`${id.slice(0, id.lastIndexOf(':'))}:property:${name}`])),
+          (name) => Boolean(currentEntries[`${id.slice(0, id.lastIndexOf(':'))}:property:${name}`]), id),
         kind: 'changed',
         before: beforeEntry.value,
         after: afterEntry.value,

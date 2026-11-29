@@ -13,63 +13,63 @@ export type { CanonicalMapLabel, LyraMapLabelAnchor, LyraMapLabelValue } from '.
 export type LyraMapSourceCoordinates = readonly [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]];
 /** Text labels require a style with a glyph provider. Set exactly one of field or expression. */
 export interface LyraMapLabelOptions {
-  readonly field?: string;
-  readonly expression?: readonly LyraMapLabelValue[];
-  readonly placement?: 'point' | 'line';
+  readonly field?: string | undefined;
+  readonly expression?: readonly LyraMapLabelValue[] | undefined;
+  readonly placement?: 'point' | 'line' | undefined;
   /** Physical native anchor. Omission preserves the native center default. */
-  readonly anchor?: LyraMapLabelAnchor;
+  readonly anchor?: LyraMapLabelAnchor | undefined;
   /** Native text-size ems; positive x is right and y down in label coordinates. Not mirrored in RTL.
    * Each finite coordinate is within [-16,16]. Omission preserves native [0,0]. */
-  readonly offset?: readonly [number, number];
-  readonly size?: number;
-  readonly color?: string;
+  readonly offset?: readonly [number, number] | undefined;
+  readonly size?: number | undefined;
+  readonly color?: string | undefined;
   /** Halo colour; with a `haloWidth` above 0 and no colour it resolves to `var(--lr-color-surface)`. */
-  readonly haloColor?: string;
-  readonly haloWidth?: number;
-  readonly minZoom?: number;
-  readonly font?: readonly string[];
-  readonly allowOverlap?: boolean;
-  readonly ignorePlacement?: boolean;
+  readonly haloColor?: string | undefined;
+  readonly haloWidth?: number | undefined;
+  readonly minZoom?: number | undefined;
+  readonly font?: readonly string[] | undefined;
+  readonly allowOverlap?: boolean | undefined;
+  readonly ignorePlacement?: boolean | undefined;
 }
 export interface LyraMapTileSource {
-  readonly url?: string;
-  readonly tiles?: readonly string[];
-  readonly minZoom?: number;
-  readonly maxZoom?: number;
-  readonly attribution?: string;
-  readonly scheme?: 'xyz' | 'tms';
+  readonly url?: string | undefined;
+  readonly tiles?: readonly string[] | undefined;
+  readonly minZoom?: number | undefined;
+  readonly maxZoom?: number | undefined;
+  readonly attribution?: string | undefined;
+  readonly scheme?: 'xyz' | 'tms' | undefined;
 }
 export interface LyraMapExternalDataLayerOptions extends LyraMapInteractionOptions {
   readonly sourceId: string;
   /** Native layer insertion target; a missing target appends. */
-  readonly before?: string;
-  readonly minZoom?: number;
-  readonly maxZoom?: number;
-  readonly opacity?: number;
+  readonly before?: string | undefined;
+  readonly minZoom?: number | undefined;
+  readonly maxZoom?: number | undefined;
+  readonly opacity?: number | undefined;
   /** Whole-layer category toggled by hiddenCategories and an authored legend row. */
-  readonly category?: string;
+  readonly category?: string | undefined;
 }
 export interface LyraMapVectorDataLayer extends LyraMapExternalDataLayerOptions {
   readonly kind: 'vector';
   readonly source: LyraMapTileSource;
   readonly sourceLayer: string;
   readonly render: 'line' | 'circle' | 'fill' | 'symbol';
-  readonly color?: string;
-  readonly strokeColor?: string;
-  readonly width?: number;
-  readonly radius?: number;
-  readonly categoryField?: string;
+  readonly color?: string | undefined;
+  readonly strokeColor?: string | undefined;
+  readonly width?: number | undefined;
+  readonly radius?: number | undefined;
+  readonly categoryField?: string | undefined;
   /** Render-specific bounded paint; explicit values override the flat defaults. Row opacity remains separate. */
   readonly paint?: LyraMapVectorPaint;
   /** Render-specific bounded layout. Icon-only symbols do not require glyphs. */
   readonly layout?: LyraMapVectorLayout;
   /** Bounded boolean expression applied to the primary layer and its optional label. */
   readonly filter?: LyraMapVectorStyleExpression;
-  readonly label?: LyraMapLabelOptions;
+  readonly label?: LyraMapLabelOptions | undefined;
 }
 export interface LyraMapRasterDataLayer extends LyraMapExternalDataLayerOptions {
   readonly kind: 'raster';
-  readonly source: LyraMapTileSource & { readonly tileSize?: number };
+  readonly source: LyraMapTileSource & { readonly tileSize?: number | undefined };
 }
 /** Interactive hits use the four-corner footprint, independently of pixel alpha. Hits expose sourceId, without a feature ID or sourceLayer. */
 export interface LyraMapImageDataLayer extends LyraMapExternalDataLayerOptions {
@@ -83,9 +83,9 @@ export interface LyraMapCanvasDataLayer extends LyraMapExternalDataLayerOptions 
   readonly kind: 'canvas';
   readonly canvas: HTMLCanvasElement;
   readonly coordinates: LyraMapSourceCoordinates;
-  readonly animate?: boolean;
+  readonly animate?: boolean | undefined;
   /** Nonnegative safe integer; change after drawing into the same canvas. Defaults to zero. */
-  readonly redrawRevision?: number;
+  readonly redrawRevision?: number | undefined;
 }
 export type LyraMapExternalDataLayer = LyraMapVectorDataLayer | LyraMapRasterDataLayer | LyraMapImageDataLayer | LyraMapCanvasDataLayer;
 export interface CanonicalMapExternalLayer extends CanonicalMapInteraction {

@@ -27,12 +27,12 @@ export type LyraIconLibraryMutator = (svg: SVGElement) => void;
 
 export interface LyraIconLibraryOptions {
   resolver: LyraIconLibraryResolver;
-  mutator?: LyraIconLibraryMutator;
+  mutator?: LyraIconLibraryMutator | undefined;
   /** When `true`, the resolver returns a same-origin `sheet.svg#symbol-id` URL and the icon renders
    *  `<svg><use href="…"></use></svg>` instead of fetching and sanitizing a document. Cross-origin,
    *  `data:`, `blob:` and fragment-less results fail like any other unloadable icon. The mutator
    *  is not applied, because no fetched node exists. Default `false`. */
-  spriteSheet?: boolean;
+  spriteSheet?: boolean | undefined;
 }
 
 export interface LyraIconLibrary extends LyraIconLibraryOptions {

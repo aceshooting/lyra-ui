@@ -7,16 +7,16 @@ export type MapCameraBounds = readonly [readonly [number, number], readonly [num
  *  omitted or unusable field keeps the camera's current value. */
 export interface LyraMapCameraOptions {
   /** `[longitude, latitude]`; longitude is clamped into `[-180, 180]`, latitude into `[-90, 90]`. */
-  readonly center?: readonly [number, number];
+  readonly center?: readonly [number, number] | undefined;
   /** Zoom level, clamped into the map's zoom limits (`minZoom`/`maxZoom`, `[0, 22]` by default). */
-  readonly zoom?: number;
+  readonly zoom?: number | undefined;
   /** Bearing in degrees, clockwise from north. Very large values are reduced modulo 360. */
-  readonly bearing?: number;
+  readonly bearing?: number | undefined;
   /** Pitch in degrees, clamped into `[0, 85]`. */
-  readonly pitch?: number;
+  readonly pitch?: number | undefined;
   /** Animation length in milliseconds for `flyTo()` and `easeTo()`, capped at 60000; a negative or
    *  non-finite value uses the engine's own default. Ignored by `jumpTo()` and under `prefers-reduced-motion`. */
-  readonly duration?: number;
+  readonly duration?: number | undefined;
 }
 
 /** A validated camera target, ready for the engine. */

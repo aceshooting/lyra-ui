@@ -55,23 +55,23 @@ export type LyraFontAwesomeVariant = 'solid' | 'regular' | 'light' | 'thin' | 's
 export interface LyraFontAwesomeIconLibraryOptions {
   /** Library name used by `<lr-icon library>`. Default `'fa'`. Passing `'default'` makes Font
    *  Awesome own every icon that sets no `library`. */
-  name?: string;
+  name?: string | undefined;
   /** Font Awesome kit code. When set, icons load from Font Awesome's kit SVG host with the code as
    *  the `token` query parameter, and every family is allowed. Ignored when `basePath` is set. */
-  kitCode?: string;
+  kitCode?: string | undefined;
   /** Self-hosted root holding Font Awesome's `svgs/` folders, for example `/assets/fa/svgs`.
    *  Icons resolve to `<basePath>/<folder>/<name>.svg`, every family is allowed, and nothing is
    *  requested from a third-party host. */
-  basePath?: string;
+  basePath?: string | undefined;
   /** Exact Font Awesome release (`major.minor.patch`) used for CDN and kit URLs. Default
    *  `FONT_AWESOME_DEFAULT_VERSION`. Pinning keeps every icon URL immutable and cacheable. */
-  version?: string;
+  version?: string | undefined;
   /** Family used while neither the icon's `family` nor `setDefaultIconFamily()` names one.
    *  Default `'classic'`. */
-  defaultFamily?: LyraFontAwesomeFamily;
+  defaultFamily?: LyraFontAwesomeFamily | undefined;
   /** Variant used while neither the icon's `variant` nor `setDefaultIconFamily()` names one.
    *  Default: the family's first style (`solid` for the four-style families). */
-  defaultVariant?: LyraFontAwesomeVariant;
+  defaultVariant?: LyraFontAwesomeVariant | undefined;
 }
 
 /** Font Awesome release pinned by the preset when no `version` is given. */

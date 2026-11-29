@@ -11,20 +11,20 @@ import { isAccessibilityVisible } from './accessibility-visibility.js';
 /** Options for a single `Announcer.announce()` call. */
 export interface AnnounceOptions {
   /** Bypass any in-progress throttle window and flush this text immediately. */
-  force?: boolean;
+  force?: boolean | undefined;
 }
 
 export interface AnnouncerOptions {
   /** Throttle window in ms. Repeated `announce()` calls arriving within this
    *  window of the first call in a burst collapse to one trailing-edge flush
    *  of the latest text. Defaults to 500. */
-  throttleMs?: number;
+  throttleMs?: number | undefined;
   /** Invoked with the coalesced text whenever a burst flushes (on the
    *  trailing edge, or immediately for a `{ force: true }` call). */
   onFlush: (text: string) => void;
   /** Timer host used for scheduling and cancellation. Components that can be adopted into another
    *  document should pass (or later bind) that document's `defaultView`. */
-  timerHost?: AnnouncerTimerHost;
+  timerHost?: AnnouncerTimerHost | undefined;
 }
 
 /** Minimal timer surface used by `Announcer`; a `Window` satisfies this contract. */
@@ -159,16 +159,16 @@ export type AnnouncementPoliteness = 'polite' | 'assertive';
 export interface AnnouncementSinkOptions {
   /** Document the sink is mounted in. Defaults to the ambient `document`; pass the consumer's own
    *  `ownerDocument` when it may live in an iframe or another adopted document. */
-  document?: Document;
+  document?: Document | undefined;
   /** Component or other semantic source whose accessibility visibility gates writes. A document
    *  sink cannot inherit `hidden`/`inert`/CSS/closed-details visibility from the source it
    *  announces for. A box-generating source also honors `content-visibility:auto` skipping;
    *  browsers cannot expose that distinction for a source whose own display is `contents`. */
-  source?: Element;
+  source?: Element | undefined;
   /** How long an announced node stays in the sink before it is swept, in ms. Long enough for a
    *  screen reader to have read it; short enough that focus returning to the page later never
    *  finds a pile of stale text to re-read. Defaults to 5000. */
-  messageTtlMs?: number;
+  messageTtlMs?: number | undefined;
 }
 
 /** A ref-counted handle on the shared per-interaction-context, per-politeness live region. */

@@ -1286,3 +1286,17 @@ it('moves focus from a removed navigation button to the title and restores the d
   expect(root.querySelectorAll('[part~="nav"]').length).to.equal(2);
   expect(root.activeElement?.getAttribute('role')).to.equal('gridcell');
 });
+
+it('reports adjacent months to the external control while its navigation buttons are absent', async () => {
+  const el = await fixture<LyraCalendar>(html`
+    <lr-calendar without-navigation dir="rtl" view-date="2026-07-01"></lr-calendar>
+  `);
+  const root = el.shadowRoot!;
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-date="2026-08-07"]')!);
+  const changed = oneEvent(el, 'lr-month-change');
+  await sendKeys({ press: 'ArrowDown' });
+  expect((await changed).detail.viewDate).to.equal('2026-08-01');
+  await el.updateComplete;
+  expect(root.activeElement?.getAttribute('data-date')).to.equal('2026-08-14');
+  expect(root.querySelectorAll('[part~="nav"]').length).to.equal(0);
+});

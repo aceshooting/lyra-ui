@@ -44,18 +44,18 @@ export type LyraToastIcon =
 /** Canonical options shared by the imperative helper and a toast region's object-form `create()`. */
 export interface LyraToastOptions {
   message: string;
-  placement?: LyraToastPlacement;
-  ownerDocument?: Document;
-  variant?: LyraToastVariant;
-  duration?: number;
+  placement?: LyraToastPlacement | undefined;
+  ownerDocument?: Document | undefined;
+  variant?: LyraToastVariant | undefined;
+  duration?: number | undefined;
   /** Item size. Long upstream spellings remain observable on the created item. */
-  size?: LyraSize;
-  withIcon?: boolean;
+  size?: LyraSize | undefined;
+  withIcon?: boolean | undefined;
   /** Safe icon content. Strings are text, nodes are appended/imported, and factories may return a
    * Lit template for the target document; no branch interprets a string as HTML. */
-  icon?: LyraToastIcon;
+  icon?: LyraToastIcon | undefined;
   /** Optional action button rendered after the message. */
-  action?: { label: string; onClick: (item: LyraToastItem) => void };
+  action?: { label: string; onClick: (item: LyraToastItem) => void } | undefined;
 }
 
 /** Options accepted beside the legacy string-form `create(message, options)`. */

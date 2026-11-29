@@ -38,9 +38,9 @@ export type MapCameraSessionSnapshot = SnapshotBase & (
 /** How `restore()` moves the camera. Under reduced motion every transition is a jump. */
 export interface MapCameraTransition {
   /** `'jump'` (default) moves at once; `'ease'` and `'fly'` animate. */
-  readonly kind?: 'jump' | 'ease' | 'fly';
+  readonly kind?: 'jump' | 'ease' | 'fly' | undefined;
   /** Animation length in milliseconds; finite and at least 0. The engine default applies when omitted. */
-  readonly duration?: number;
+  readonly duration?: number | undefined;
 }
 /** One tour keyframe. The gap to the next keyframe's `instant` is that segment's duration. */
 export interface MapCameraKeyframe {
@@ -48,7 +48,7 @@ export interface MapCameraKeyframe {
   readonly instant: number;
   readonly view: MapViewpoint;
   /** `'linear'` (default) interpolates toward the next keyframe; `'hold'` keeps this view until it. */
-  readonly interpolation?: 'linear' | 'hold';
+  readonly interpolation?: 'linear' | 'hold' | undefined;
 }
 /** An ordered camera tour of 1 to 1,024 keyframes, sampled from a shared simulation clock. */
 export interface MapCameraTour { readonly keyframes: readonly MapCameraKeyframe[]; }
@@ -58,13 +58,13 @@ export interface MapCameraFollowOptions {
   /** Moves the map centre to the object's accepted geographic position. */
   readonly mode: 'ground';
   /** Fixed zoom while following; omitted axes keep the camera's value when following starts. */
-  readonly zoom?: number;
-  readonly bearing?: number;
+  readonly zoom?: number | undefined;
+  readonly bearing?: number | undefined;
   /** Degrees in `[0, 85]`. */
-  readonly pitch?: number;
+  readonly pitch?: number | undefined;
 }
 /** Options for `createMapCameraSession()`. Aborting the signal disposes the session. */
-export interface MapCameraSessionOptions { readonly signal?: AbortSignal; }
+export interface MapCameraSessionOptions { readonly signal?: AbortSignal | undefined; }
 /** One application's ownership of an `lr-map` camera. Methods throw `MapCameraSessionError`. */
 export interface MapCameraSession {
   readonly snapshot: MapCameraSessionSnapshot;

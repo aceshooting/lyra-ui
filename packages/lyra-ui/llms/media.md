@@ -3879,6 +3879,8 @@ and `--lr-file-input-reject-bg` (default `color-mix(in srgb, var(--lr-color-dang
 transparent)`) for drag-reject. All four are inline `var()` fallbacks at the point of use, settable
 on the element or any ancestor, so a consumer can retint just this dropzone's drag highlight without
 hijacking the shared `--lr-color-success`/`--lr-color-danger` tokens used elsewhere.
+During accept and reject states the drop instruction and icon use `--lr-color-text` for
+contrast over the tinted surface.
 
 The **resting** dropzone — the state it spends most of its life in — has the same three hooks as of
 16.0.0: `--lr-file-input-dropzone-fill` (default `var(--lr-color-surface)`),

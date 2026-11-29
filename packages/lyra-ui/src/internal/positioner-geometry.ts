@@ -30,14 +30,17 @@ export function validatedClientRect(rect: DOMRect, label: string): DOMRect {
 export function virtualAnchorFromRect(rect: {
   x: number;
   y: number;
-  width?: number;
-  height?: number;
-  contextElement?: Element;
+  width?: number | undefined;
+  height?: number | undefined;
+  contextElement?: Element | undefined;
 }): VirtualAnchor {
   const x = finiteGeometry(rect.x, 'virtualAnchorFromRect() x');
   const y = finiteGeometry(rect.y, 'virtualAnchorFromRect() y');
   const width = finiteGeometry(rect.width ?? 0, 'virtualAnchorFromRect() width', true);
   const height = finiteGeometry(rect.height ?? 0, 'virtualAnchorFromRect() height', true);
   const domRect = new DOMRect(x, y, width, height);
-  return { getBoundingClientRect: () => domRect, contextElement: rect.contextElement };
+  const anchor: VirtualAnchor = { getBoundingClientRect: () => domRect };
+  const contextElement = rect.contextElement;
+  if (contextElement !== undefined) anchor.contextElement = contextElement;
+  return anchor;
 }

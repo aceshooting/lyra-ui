@@ -7,7 +7,7 @@ export type LyraMapProjection = 'mercator' | 'globe';
 /** A current-style raster elevation source and its nonnegative vertical scale. */
 export interface LyraMapTerrain {
   readonly source: string;
-  readonly exaggeration?: number;
+  readonly exaggeration?: number | undefined;
 }
 /** Complete detached native projection specification, retained for replay. */
 export type LyraMapSceneProjection = { readonly [key: string]: LyraMapStyleValue };

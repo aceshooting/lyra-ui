@@ -135,6 +135,10 @@ export const styles = css`
     max-inline-size: 40%;
     overflow: hidden;
   }
+  [part='start']:where([data-textless]),
+  [part='end']:where([data-textless]) {
+    max-inline-size: 100%;
+  }
 
   /* A slot is itself an element child, so :empty never identifies an unassigned wrapper; the
      slot-presence controller reflects real emptiness through hidden instead. */

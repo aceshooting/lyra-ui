@@ -53,11 +53,11 @@ export interface LyraBuildCsvOptions {
    *  code page, so accented, Arabic, CJK, and typographic characters render as mojibake; the BOM
    *  makes Excel detect UTF-8 and decode correctly. Google Sheets, LibreOffice, and Numbers
    *  already sniff UTF-8 correctly with or without it. Defaults to `false` (no BOM is written). Never apply this to JSON -- RFC 8259 forbids a BOM there. */
-  readonly bom?: boolean;
+  readonly bom?: boolean | undefined;
   /** Field separator; an empty string falls back to `,`. Defaults to `,`. */
-  readonly delimiter?: string;
+  readonly delimiter?: string | undefined;
   /** Row terminator. Defaults to CRLF (`\r\n`). */
-  readonly lineEnding?: string;
+  readonly lineEnding?: string | undefined;
 }
 
 /** Builds a CRLF-joined CSV string with a header row, optionally prefixed with a UTF-8
@@ -102,9 +102,9 @@ export function downloadBlob(
 export interface LyraCsvTextOptions {
   /** Field separator; an empty string falls back to `,`. Defaults to `,`. A field containing it,
    *  a quote or a line break is quoted. */
-  readonly delimiter?: string;
+  readonly delimiter?: string | undefined;
   /** Row terminator; an empty string falls back to CRLF. Defaults to CRLF (`\r\n`). */
-  readonly lineEnding?: string;
+  readonly lineEnding?: string | undefined;
 }
 
 /** Joins already-raw values into one escaped CSV row (no trailing line break), separated by

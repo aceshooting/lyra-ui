@@ -67,7 +67,9 @@ The format menu follows the [shared surface treatment](../shared/styles-and-toke
   snapshot; assigning the same array again is ignored), where
   `LyraExportFormatOption` is the built-in `LyraExportFormat = 'csv' | 'json'` or a
   `LyraExportFormatDescriptor = { formatId: string; label: string; description?: string;
-extension?: string }`. Descriptor labels/descriptions are consumer-supplied, already-localized
+extension?: string }`. The setter accepts `readonly LyraExportFormatInput[]`. A descriptor input
+may include explicit `undefined` for `description` or `extension`. The snapshot omits those
+values. Descriptor labels/descriptions are consumer-supplied, already-localized
   copy. `formatId` must be nonempty and unique; malformed options and later duplicates are omitted
   first-wins before menu state, focus reconciliation, or export events. Custom format ids are
   event-only; no custom encoder is bundled

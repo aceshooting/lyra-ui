@@ -549,7 +549,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   async renderPageThumbnailToContainer(
     page: number,
     container: HTMLElement,
-    options?: { width?: number },
+    options?: { width?: number | undefined },
   ): Promise<PageThumbnailRenderHandle | false> {
     const viewer = this.currentViewer();
     const generation = this.generation;

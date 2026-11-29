@@ -7,6 +7,7 @@ it('aligns an inclusive category strip with its bars and names a patterned backg
     .labels=${['Winter', 'Spring', 'Summer']} .datasets=${[{ label: 'Days', data: [3, 4, 5] }]}
     .barGapRatio=${0}></lr-lite-chart>`);
   const root = chart.shadowRoot!;
+  chart.style.setProperty('--lr-chart-category-band-fill', 'rgb(21, 42, 63)');
   await waitUntil(() => !!root.querySelector('[part="bar"]'));
   expect(root.querySelectorAll('[part="category-band"]').length).to.equal(0);
   chart.categoryBands = [
@@ -25,6 +26,10 @@ it('aligns an inclusive category strip with its bars and names a patterned backg
   expect(fills[0]!.getBBox().width).to.be.closeTo(bars[1]!.getBBox().width * 2, 0.01);
   expect(fills[0]!.getBBox().y + fills[0]!.getBBox().height).to.be.at.most(fills[1]!.getBBox().y);
   expect(fills[1]!.getAttribute('fill')).to.match(/^url\(#/);
+  expect(getComputedStyle(fills[0]!).fill).to.equal('rgb(21, 42, 63)');
+  chart.categoryBands = [];
+  await chart.updateComplete;
+  expect(root.querySelectorAll('[part="category-band"]').length).to.equal(0);
 });
 
 it('aligns line bands with the plotted category lane after a direction or alignment change', async () => {

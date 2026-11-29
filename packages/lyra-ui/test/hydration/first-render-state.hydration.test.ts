@@ -38,7 +38,13 @@ describe('hydrated first-render state: slotted content', () => {
     </lr-source-card>`);
     await settle();
     await card.updateComplete;
-    expect(card.shadowRoot!.querySelector('[part="toggle"]')).to.not.equal(null);
+    const toggle = card.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    const full = card.shadowRoot!.querySelector<HTMLElement>('[part="full"]')!;
+    expect(toggle.getAttribute('aria-controls')).to.equal(full.id);
+    toggle.click();
+    await card.updateComplete;
+    expect(full.hidden).to.equal(false);
+    expect(toggle.getAttribute('aria-expanded')).to.equal('true');
   });
 });
 

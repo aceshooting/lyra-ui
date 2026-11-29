@@ -34,7 +34,7 @@ export const STACK_TRACE_LIMITS = Object.freeze({
 
 export interface StackTraceParseOptions {
   /** File-path substrings or patterns classified as framework/runtime frames. */
-  internalPatterns?: readonly (string | RegExp)[];
+  internalPatterns?: readonly (string | RegExp)[] | undefined;
 }
 
 export interface StackTraceParseResult {

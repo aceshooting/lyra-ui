@@ -5,8 +5,8 @@ import { prefersReducedMotion } from '../internal/motion.js';
 export interface LyraElementAnimation {
   readonly keyframes: readonly Readonly<Keyframe>[];
   /** Logical-direction alternative. Falls back to `keyframes` when omitted. */
-  readonly rtlKeyframes?: readonly Readonly<Keyframe>[];
-  readonly options?: Readonly<KeyframeAnimationOptions>;
+  readonly rtlKeyframes?: readonly Readonly<Keyframe>[] | undefined;
+  readonly options?: Readonly<KeyframeAnimationOptions> | undefined;
 }
 
 /** The normalized value returned by {@link getAnimation}. */
@@ -17,13 +17,13 @@ export interface LyraResolvedElementAnimation {
 
 export interface LyraGetAnimationOptions {
   /** Text direction used to select `rtlKeyframes`. Inferred from the element when omitted. */
-  readonly dir?: 'ltr' | 'rtl';
+  readonly dir?: 'ltr' | 'rtl' | undefined;
   /** Component-owned animation used when neither registry level has an entry. Registry timing
    * overrides are merged over this fallback's options so token-derived duration/easing survive a
    * keyframes-only customization. */
-  readonly fallback?: LyraElementAnimation | null;
+  readonly fallback?: LyraElementAnimation | null | undefined;
   /** Defaults to true. Set false only when the caller owns a stronger reduced-motion policy. */
-  readonly respectReducedMotion?: boolean;
+  readonly respectReducedMotion?: boolean | undefined;
 }
 
 /** Idempotently removes the exact registration made by one setter call. */

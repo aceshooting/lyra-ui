@@ -27,15 +27,15 @@ import {
 export interface LyraBootstrapIconLibraryOptions {
   /** Library name used by `<lr-icon library>`. Default `'bi'`. Passing `'default'` makes Bootstrap
    *  Icons own every icon that sets no `library`, as Shoelace's default library did. */
-  name?: string;
+  name?: string | undefined;
   /** Self-hosted folder holding the Bootstrap Icons SVG files (the package's `icons/` folder), for
    *  example `/assets/bootstrap-icons`. Icons resolve to `<basePath>/<name>.svg` and nothing is
    *  requested from a third-party host. */
-  basePath?: string;
+  basePath?: string | undefined;
   /** Exact Bootstrap Icons release (`major.minor.patch`) used for the CDN URL. Default
    *  `BOOTSTRAP_ICONS_DEFAULT_VERSION`. Pinning keeps every icon URL immutable and cacheable.
    *  Ignored when `basePath` is set. */
-  version?: string;
+  version?: string | undefined;
 }
 
 /** Bootstrap Icons release pinned by the preset when no `version` is given. */

@@ -1,6 +1,6 @@
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 
-export interface LyraMapInteractionOptions { readonly interactive?: boolean; readonly priority?: number; }
+export interface LyraMapInteractionOptions { readonly interactive?: boolean | undefined; readonly priority?: number | undefined; }
 /**
  * Selects basemap style layers by their properties instead of by id. Every field given must match;
  * an empty selector matches nothing. Matching runs against `styleLayers`, the layers of the current
@@ -8,11 +8,11 @@ export interface LyraMapInteractionOptions { readonly interactive?: boolean; rea
  */
 export interface LyraMapStyleLayerSelector {
   /** The native `source` the layer reads. */
-  readonly source?: string;
+  readonly source?: string | undefined;
   /** The vector `source-layer` the layer reads, for example an OpenMapTiles `poi`. */
-  readonly sourceLayer?: string;
+  readonly sourceLayer?: string | undefined;
   /** The native layer `type`, for example `symbol` or `fill`. */
-  readonly layerType?: string;
+  readonly layerType?: string | undefined;
 }
 /** One basemap layer of the current style, as reported by `styleLayers`. */
 export interface LyraMapStyleLayer {
@@ -29,7 +29,7 @@ export interface LyraMapStyleSource {
 /** A basemap layer named by `layerId`, or every layer the selector fields match; an entry gives
  *  either `layerId` or at least one selector field, never both. Explicit ids win. */
 export interface LyraMapBasemapInteraction extends LyraMapInteractionOptions, LyraMapStyleLayerSelector {
-  readonly layerId?: string;
+  readonly layerId?: string | undefined;
 }
 type CanonicalSelector = { readonly [K in keyof LyraMapStyleLayerSelector]-?: string | undefined };
 const SELECTOR_KEYS = ['source', 'sourceLayer', 'layerType'] as const;

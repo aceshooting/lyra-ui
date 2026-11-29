@@ -70,7 +70,7 @@
       "module": "src/ai/adapters/a2ui.ts",
       "exportName": "adaptA2UiSurface",
       "kind": "function",
-      "fingerprint": "be5aad3b69eee8e07e99",
+      "fingerprint": "aca2402ed5bc18d6a5df",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -118,7 +118,7 @@
       "module": "src/ai/adapters/ai-sdk.ts",
       "exportName": "adaptAiSdkMessage",
       "kind": "function",
-      "fingerprint": "d28018827277c08fdff9",
+      "fingerprint": "5f8be660a143a87e8cb4",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -214,7 +214,7 @@
       "module": "src/ai/runtime.ts",
       "exportName": "createAgentStreamState",
       "kind": "function",
-      "fingerprint": "478fd4a72d39d5528133",
+      "fingerprint": "3c4c259b2599729c788e",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -230,7 +230,7 @@
       "module": "src/ai/runtime.ts",
       "exportName": "parseJsonPatch",
       "kind": "function",
-      "fingerprint": "cb761616099cf02e34bf",
+      "fingerprint": "a6132b05496f6e5b8d6c",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -278,7 +278,7 @@
       "module": "src/ai/snapshot.ts",
       "exportName": "createProviderSnapshotBudget",
       "kind": "function",
-      "fingerprint": "a657d642b0bfac88fb31",
+      "fingerprint": "a5560d9aaf0861659c0b",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -326,7 +326,7 @@
       "module": "src/ai/snapshot.ts",
       "exportName": "resolveProviderSnapshotLimits",
       "kind": "function",
-      "fingerprint": "dbd4a3465da2b6e0096f",
+      "fingerprint": "65178c897abf57105ff0",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -979,7 +979,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderOptions",
       "kind": "interface",
-      "fingerprint": "e0baf63624733a22e676",
+      "fingerprint": "f6b03c9ea8c41e201e1b",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -995,7 +995,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderTraversalErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "499f339f1ce2d9b4c823",
+      "fingerprint": "68b172ec6cfb2ef60c07",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "d7a54510aef94eb541ea",
+      "fingerprint": "0c96d739877593f4a002",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "5f19142e57cb7783544e",
+      "fingerprint": "b559909a454abdd47056",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -2002,7 +2002,7 @@
       "module": "src/components/agent-tools/stack-trace/stack-trace-parse.ts",
       "exportName": "parseStackTrace",
       "kind": "function",
-      "fingerprint": "ca073a419c171390ffd0",
+      "fingerprint": "223d47aebfb02f3fbacd",
       "routes": [
         "src/all.ts",
         "src/components/agent-tools/index.ts",
@@ -2065,7 +2065,7 @@
       "module": "src/components/agent-tools/stack-trace/stack-trace-parse.ts",
       "exportName": "StackTraceParseOptions",
       "kind": "interface",
-      "fingerprint": "1b02b10026ad53778ab7",
+      "fingerprint": "92177ee2250c0781bbc0",
       "routes": [
         "src/all.ts",
         "src/components/agent-tools/index.ts",
@@ -3160,7 +3160,7 @@
       "module": "src/components/charts/chart/chart-preload.ts",
       "exportName": "LyraChartPreloadOptions",
       "kind": "interface",
-      "fingerprint": "81c41330ebc9fa964d90",
+      "fingerprint": "e6d91945bc171c707a6e",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart-preload.ts",
@@ -3198,7 +3198,7 @@
       "module": "src/components/charts/chart/chart-preload.ts",
       "exportName": "preloadCharts",
       "kind": "function",
-      "fingerprint": "c7b319e820577473a12e",
+      "fingerprint": "261328271c0023388057",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart-preload.ts",
@@ -3217,7 +3217,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartAnnotation",
       "kind": "interface",
-      "fingerprint": "ee5532b2c8c316c68bf4",
+      "fingerprint": "499c304d949b8cc3f4b1",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3259,7 +3259,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartConfiguration",
       "kind": "interface",
-      "fingerprint": "23b025e44053fd410d2c",
+      "fingerprint": "a943c76f75a8157c950f",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3280,7 +3280,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartDataConfiguration",
       "kind": "interface",
-      "fingerprint": "c5373418cd9e79fbbbf6",
+      "fingerprint": "66350b34186d1c215426",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3301,7 +3301,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartDatasetConfiguration",
       "kind": "interface",
-      "fingerprint": "8b30b9a29ad11862ef78",
+      "fingerprint": "55f1fa787aa9d83e6586",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3366,7 +3366,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartInstance",
       "kind": "interface",
-      "fingerprint": "afd1ac143c89bce89729",
+      "fingerprint": "dda71e3fd177160ffb5d",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -4316,7 +4316,7 @@
       "module": "src/components/conversation/message-feedback/message-feedback.class.ts",
       "exportName": "MessageFeedbackDetailConfiguration",
       "kind": "interface",
-      "fingerprint": "31c51281691e901cba9c",
+      "fingerprint": "4a95000b218454bf63dc",
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
@@ -5264,7 +5264,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCopyOptions",
       "kind": "interface",
-      "fingerprint": "09548ad15d7d20ae049d",
+      "fingerprint": "db382ad41e63c8ffa9b8",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5285,7 +5285,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCsvOptions",
       "kind": "interface",
-      "fingerprint": "2e4a8e5b4e6a2a6ce212",
+      "fingerprint": "bc759418e081bc04cd23",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5327,7 +5327,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridExportOptions",
       "kind": "interface",
-      "fingerprint": "e602b70fe431efc3d861",
+      "fingerprint": "53c4651ff77373ac25df",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5495,7 +5495,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridScrollOptions",
       "kind": "interface",
-      "fingerprint": "8648a32f30b588368c76",
+      "fingerprint": "998fa2ab5da56c1946b7",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -9731,7 +9731,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapCanvasDataLayer",
       "kind": "interface",
-      "fingerprint": "60d7b79750a283964583",
+      "fingerprint": "168f138917a9a3efb28e",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9752,7 +9752,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapExternalDataLayerOptions",
       "kind": "interface",
-      "fingerprint": "aec6fb840e24f67f8f14",
+      "fingerprint": "411b9c10fe643232be7b",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9773,7 +9773,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapImageDataLayer",
       "kind": "interface",
-      "fingerprint": "1d68e5ff6410315a46e4",
+      "fingerprint": "ceb416b328ffb9b75404",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9794,7 +9794,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapLabelOptions",
       "kind": "interface",
-      "fingerprint": "685cf5f9b8fbc3e17809",
+      "fingerprint": "8f5d38775089abe4cb64",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9815,7 +9815,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapRasterDataLayer",
       "kind": "interface",
-      "fingerprint": "3886839e2fe72b4dd83f",
+      "fingerprint": "072008869c05fcf81654",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9836,7 +9836,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapTileSource",
       "kind": "interface",
-      "fingerprint": "ed9a4870d6d0987b53fa",
+      "fingerprint": "75d3196bd742b54400d9",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9857,7 +9857,7 @@
       "module": "src/components/media/map/map-data-layer-model.ts",
       "exportName": "LyraMapVectorDataLayer",
       "kind": "interface",
-      "fingerprint": "9583764f1ff734d82953",
+      "fingerprint": "a2860b1e4b5390420fd4",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9962,7 +9962,7 @@
       "module": "src/components/media/map/map-image-export-error.ts",
       "exportName": "LyraMapImageExportOptions",
       "kind": "interface",
-      "fingerprint": "e721f12b8dc044cc40ca",
+      "fingerprint": "d286b323ec8cd21b5f77",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -9983,7 +9983,7 @@
       "module": "src/components/media/map/map-interaction-options.ts",
       "exportName": "LyraMapBasemapInteraction",
       "kind": "interface",
-      "fingerprint": "41853a99413d9c1da015",
+      "fingerprint": "46b6f88b70b5609ff851",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10004,7 +10004,7 @@
       "module": "src/components/media/map/map-interaction-options.ts",
       "exportName": "LyraMapInteractionOptions",
       "kind": "interface",
-      "fingerprint": "87ddd0b9ecf343f962e0",
+      "fingerprint": "bc5b84fc37e0e499255d",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10177,7 +10177,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapChoroplethLayer",
       "kind": "interface",
-      "fingerprint": "1ab5daebcfb8de0950d1",
+      "fingerprint": "7e6ffc359e616f52e3e9",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10198,7 +10198,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapClusterOptions",
       "kind": "interface",
-      "fingerprint": "023240abf86292c2face",
+      "fingerprint": "e87712eeb4bb865187fa",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10261,7 +10261,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapGeoJsonDataLayer",
       "kind": "interface",
-      "fingerprint": "6c8f3df08e7e6eb0cf26",
+      "fingerprint": "3e7914ec955af8f873b7",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10324,7 +10324,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapHeatmapOptions",
       "kind": "interface",
-      "fingerprint": "ec98f97e8efa9c1dd9d8",
+      "fingerprint": "e9674ce7847c48ce3adc",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10408,7 +10408,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapLegendEntry",
       "kind": "interface",
-      "fingerprint": "7bf12dca22ec2ba6059e",
+      "fingerprint": "83a20669a2ecdcf96763",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10492,7 +10492,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapOverlays",
       "kind": "interface",
-      "fingerprint": "8b0fc7c13e6f89ac29de",
+      "fingerprint": "49fd954ed4f3a62a6cd6",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10513,7 +10513,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPadding",
       "kind": "interface",
-      "fingerprint": "1699a752d00096592293",
+      "fingerprint": "d1807c2bf3d5d2537b0f",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10534,7 +10534,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapFitBoundsOptions",
       "kind": "interface",
-      "fingerprint": "d8d4f9aef03b79b46e37",
+      "fingerprint": "c18a90f692bda1e6c437",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10618,7 +10618,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapLineOptions",
       "kind": "interface",
-      "fingerprint": "8a3834ec4adbff613742",
+      "fingerprint": "f5b7f4fd83619efa792f",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10639,7 +10639,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapMarker",
       "kind": "interface",
-      "fingerprint": "033173d4306d0b8ad4df",
+      "fingerprint": "8e1bbfb525312f370c65",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10660,7 +10660,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapMarkerActivationDetail",
       "kind": "interface",
-      "fingerprint": "36be967d9d8064be6db8",
+      "fingerprint": "0fabfb3cef9789605381",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10681,7 +10681,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPointIcon",
       "kind": "interface",
-      "fingerprint": "2605db1f9fabdcda86a5",
+      "fingerprint": "2bbc633c301f9be8c59b",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10702,7 +10702,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPointOptions",
       "kind": "interface",
-      "fingerprint": "99c2eb052ff4b0055ab7",
+      "fingerprint": "c35e25c8fdaf8feb65ce",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10723,7 +10723,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPointRadiusOptions",
       "kind": "interface",
-      "fingerprint": "d8d099a2a20f3f8661d5",
+      "fingerprint": "96b12e8d97a41e134e21",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -11038,7 +11038,7 @@
       "module": "src/components/overlays/dialog/confirm.ts",
       "exportName": "confirm",
       "kind": "function",
-      "fingerprint": "620dce6de619e47fb59c",
+      "fingerprint": "fe95c324932e9ce69c57",
       "routes": [
         "src/all.ts",
         "src/components/overlays/dialog/confirm.ts",
@@ -11057,7 +11057,7 @@
       "module": "src/components/overlays/dialog/confirm.ts",
       "exportName": "ConfirmOptions",
       "kind": "interface",
-      "fingerprint": "96da9aef14064853e351",
+      "fingerprint": "94817d2a1f0a8015a9a2",
       "routes": [
         "src/all.ts",
         "src/components/overlays/dialog/confirm.ts",
@@ -11202,7 +11202,7 @@
       "module": "src/components/overlays/toast/toast.class.ts",
       "exportName": "LyraToastOptions",
       "kind": "interface",
-      "fingerprint": "ca7fec1c3338d6850ce9",
+      "fingerprint": "d721963d9d5b515e35fb",
       "routes": [
         "src/all.ts",
         "src/components/lr-toast.ts",
@@ -11245,7 +11245,7 @@
       "module": "src/components/overlays/toast/toaster.ts",
       "exportName": "toast",
       "kind": "function",
-      "fingerprint": "4b7dead9e4fe5f973b53",
+      "fingerprint": "f600d9c5f6deb7d9f28d",
       "routes": [
         "src/all.ts",
         "src/components/overlays/index.ts",
@@ -12346,7 +12346,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "buildCsv",
       "kind": "function",
-      "fingerprint": "b62b83a90e2efc42a007",
+      "fingerprint": "9d5705c5852524475592",
       "routes": [
         "src/all.ts",
         "src/components/utility/export-button/csv.ts",
@@ -12403,7 +12403,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "LyraBuildCsvOptions",
       "kind": "interface",
-      "fingerprint": "c9d29e1dd963d9e842b0",
+      "fingerprint": "ff0164390598dcc8c5cd",
       "routes": [
         "src/components/utility/export-button/csv.ts"
       ],
@@ -12477,7 +12477,7 @@
       "module": "src/components/utility/icon/icon-library-bootstrap.ts",
       "exportName": "createBootstrapIconResolver",
       "kind": "function",
-      "fingerprint": "3c6356e2f3c0c8376833",
+      "fingerprint": "2b768f4f47e8b93068aa",
       "routes": [
         "src/components/utility/icon/icon-library-bootstrap.ts"
       ],
@@ -12493,7 +12493,7 @@
       "module": "src/components/utility/icon/icon-library-bootstrap.ts",
       "exportName": "LyraBootstrapIconLibraryOptions",
       "kind": "interface",
-      "fingerprint": "50c31abe05e43140ecea",
+      "fingerprint": "09a68d073961e1e0e3cc",
       "routes": [
         "src/components/utility/icon/icon-library-bootstrap.ts"
       ],
@@ -12509,7 +12509,7 @@
       "module": "src/components/utility/icon/icon-library-bootstrap.ts",
       "exportName": "registerBootstrapIconLibrary",
       "kind": "function",
-      "fingerprint": "aeb7fd020870b52ddde2",
+      "fingerprint": "b178d0752a3214a1f51d",
       "routes": [
         "src/components/utility/icon/icon-library-bootstrap.ts"
       ],
@@ -12525,7 +12525,7 @@
       "module": "src/components/utility/icon/icon-library-font-awesome.ts",
       "exportName": "createFontAwesomeIconResolver",
       "kind": "function",
-      "fingerprint": "ba07c61e8b3107113f6f",
+      "fingerprint": "2e00acd3ad6e5f13dfb6",
       "routes": [
         "src/components/utility/icon/icon-library-font-awesome.ts"
       ],
@@ -12573,7 +12573,7 @@
       "module": "src/components/utility/icon/icon-library-font-awesome.ts",
       "exportName": "LyraFontAwesomeIconLibraryOptions",
       "kind": "interface",
-      "fingerprint": "577c5da32eb6e74dab58",
+      "fingerprint": "24d5b4a36c1c6294bb6c",
       "routes": [
         "src/components/utility/icon/icon-library-font-awesome.ts"
       ],
@@ -12589,7 +12589,7 @@
       "module": "src/components/utility/icon/icon-library-font-awesome.ts",
       "exportName": "registerFontAwesomeIconLibrary",
       "kind": "function",
-      "fingerprint": "31ffbec5cdc7c00b5f32",
+      "fingerprint": "5b78b48fc88b236a008a",
       "routes": [
         "src/components/utility/icon/icon-library-font-awesome.ts"
       ],
@@ -12605,7 +12605,7 @@
       "module": "src/components/utility/icon/icon-library.ts",
       "exportName": "getIconLibrary",
       "kind": "function",
-      "fingerprint": "400d7f8083a29b037fad",
+      "fingerprint": "e7357ef9861d0e475498",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12626,7 +12626,7 @@
       "module": "src/components/utility/icon/icon-library.ts",
       "exportName": "LyraIconLibrary",
       "kind": "interface",
-      "fingerprint": "0a744e2ed65faca96059",
+      "fingerprint": "c9f4a286a008c0e1602e",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12647,7 +12647,7 @@
       "module": "src/components/utility/icon/icon-library.ts",
       "exportName": "LyraIconLibraryOptions",
       "kind": "interface",
-      "fingerprint": "16a50a631f5e3ef5795b",
+      "fingerprint": "e05ba070366640a58ca3",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12668,7 +12668,7 @@
       "module": "src/components/utility/icon/icon-library.ts",
       "exportName": "registerIconLibrary",
       "kind": "function",
-      "fingerprint": "0ce40e5440ece3246709",
+      "fingerprint": "81dd71912a51b9dea2a5",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12752,7 +12752,7 @@
       "module": "src/components/utility/mention-popover/mention-popover.class.ts",
       "exportName": "LyraMentionFocusOptions",
       "kind": "interface",
-      "fingerprint": "cfc1c4eb4f49abdc6325",
+      "fingerprint": "84da2d463fa5a08a2b23",
       "routes": [
         "src/all.ts",
         "src/components/lr-mention-popover.ts",
@@ -13023,7 +13023,7 @@
       "module": "src/components/viewers/contact-viewer/vcard.ts",
       "exportName": "parseVCards",
       "kind": "function",
-      "fingerprint": "2d5984aa040ab28bba2f",
+      "fingerprint": "d5afb6916b0f543f7edc",
       "routes": [
         "src/components/lr-contact-viewer.ts",
         "src/components/viewers/index.ts"
@@ -13040,7 +13040,7 @@
       "module": "src/components/viewers/contact-viewer/vcard.ts",
       "exportName": "ParseVCardsOptions",
       "kind": "interface",
-      "fingerprint": "395ea09604cdb4a55e5f",
+      "fingerprint": "4aec04af2d914b4bc253",
       "routes": [
         "src/components/lr-contact-viewer.ts",
         "src/components/viewers/index.ts"
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "035ba54f99acfa146a66",
+      "fingerprint": "0a44adf59c23609b26d4",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -14626,7 +14626,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "acquireAnnouncementSink",
       "kind": "function",
-      "fingerprint": "03140cc9097fa537234f",
+      "fingerprint": "e0bd864337ef3e075985",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -14666,7 +14666,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "AnnouncementSinkOptions",
       "kind": "interface",
-      "fingerprint": "0ea63903275cae285413",
+      "fingerprint": "a07f193daa6910830d38",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -14686,7 +14686,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "AnnounceOptions",
       "kind": "interface",
-      "fingerprint": "2e5e7f9c002904b05538",
+      "fingerprint": "92c81d2245756bd0d57a",
       "routes": [
         "src/all.ts",
         "src/components/lr-live-region.ts",
@@ -14708,7 +14708,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "AnnouncerOptions",
       "kind": "interface",
-      "fingerprint": "8f6ffc65920c6b63d395",
+      "fingerprint": "f2c160349b227c531646",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -14906,7 +14906,7 @@
       "module": "src/internal/css-length.ts",
       "exportName": "resolveCssLength",
       "kind": "function",
-      "fingerprint": "1259ff2cfb442268f3fa",
+      "fingerprint": "34a7c5ad60b9f129bb15",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -14926,7 +14926,7 @@
       "module": "src/internal/css-length.ts",
       "exportName": "ResolveCssLengthOptions",
       "kind": "interface",
-      "fingerprint": "3e260949c147a5bbed61",
+      "fingerprint": "7d5c8a368c3632725fa1",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15091,7 +15091,7 @@
       "module": "src/internal/group-by-recency.ts",
       "exportName": "groupByRecency",
       "kind": "function",
-      "fingerprint": "5efecc664364bcb01c84",
+      "fingerprint": "2f150aca181d78f4b8d3",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15111,7 +15111,7 @@
       "module": "src/internal/group-by-recency.ts",
       "exportName": "GroupByRecencyOptions",
       "kind": "interface",
-      "fingerprint": "9496b6ad9c9dae5b40a1",
+      "fingerprint": "a407e2dcb64bbf925361",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15151,7 +15151,7 @@
       "module": "src/internal/group-by-recency.ts",
       "exportName": "RecencyLabels",
       "kind": "interface",
-      "fingerprint": "bfc32474401315ae4d64",
+      "fingerprint": "5d18dd25e70ebf46bb90",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15358,7 +15358,7 @@
       "module": "src/internal/layered-layout.ts",
       "exportName": "layeredLayout",
       "kind": "function",
-      "fingerprint": "36553ee636d9ddf86dd5",
+      "fingerprint": "6176cbd74c55bf9aec7f",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/layered-layout.ts"
@@ -15409,7 +15409,7 @@
       "module": "src/internal/layered-layout.ts",
       "exportName": "LayeredLayoutOptions",
       "kind": "interface",
-      "fingerprint": "541ec11d78c77c5f1de7",
+      "fingerprint": "829abf36ca9ece3cb843",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/layered-layout.ts"
@@ -15672,7 +15672,7 @@
       "module": "src/internal/lyra-element.ts",
       "exportName": "LyraEmitOptions",
       "kind": "interface",
-      "fingerprint": "67b25096d623473744cf",
+      "fingerprint": "4f32c1a2cb84cf534b77",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15732,7 +15732,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "activateOverlay",
       "kind": "function",
-      "fingerprint": "d6fd352fb56182770030",
+      "fingerprint": "cd9028a20ec9579506c0",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/overlay-manager.ts"
@@ -15749,7 +15749,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "OverlayActivationOptions",
       "kind": "interface",
-      "fingerprint": "e84faacb132d31446549",
+      "fingerprint": "cce4d8b38d9c0bae803a",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/overlay-manager.ts"
@@ -15766,7 +15766,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "OverlayDeactivateOptions",
       "kind": "interface",
-      "fingerprint": "bf18b32cadf50134c574",
+      "fingerprint": "30275a1b9bf337b237de",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -15786,7 +15786,7 @@
       "module": "src/internal/overlay-manager.ts",
       "exportName": "OverlayHandle",
       "kind": "interface",
-      "fingerprint": "c77daa82f4a46cb9ae16",
+      "fingerprint": "bc3f87ca875dafe1dd89",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/overlay-manager.ts"
@@ -15843,7 +15843,7 @@
       "module": "src/internal/positioner-geometry.ts",
       "exportName": "virtualAnchorFromRect",
       "kind": "function",
-      "fingerprint": "412f8b46a6a60843d5b8",
+      "fingerprint": "276b4e2e37bd538be466",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/positioner.ts"
@@ -15860,7 +15860,7 @@
       "module": "src/internal/positioner.ts",
       "exportName": "place",
       "kind": "function",
-      "fingerprint": "0aa47a3f6a54c17eafd5",
+      "fingerprint": "5cd164a7411a6c7ae5b1",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/positioner.ts"
@@ -15894,7 +15894,7 @@
       "module": "src/internal/positioner.ts",
       "exportName": "PlaceOptions",
       "kind": "interface",
-      "fingerprint": "1137cd7ec41435544d1e",
+      "fingerprint": "16d9410a1a4af02fc857",
       "routes": [
         "src/utilities/index.ts",
         "src/utilities/positioner.ts"
@@ -15968,7 +15968,7 @@
       "module": "src/internal/registered-animation.ts",
       "exportName": "RegisteredAnimationSpec",
       "kind": "interface",
-      "fingerprint": "04ff0d39534ac618b9c9",
+      "fingerprint": "0a6489ccdd85445cc559",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "f42ab0a17ae9709fc1ba",
+      "fingerprint": "2b0ab920d6e0842f0779",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d747eeb6ad337e2fc4ed",
+      "fingerprint": "feaf004eecdfbdf31c1d",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "161f388d24f6c6f44112",
+      "fingerprint": "7ad2bc0a8be9599abf62",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16399,7 +16399,7 @@
       "module": "src/testing/wait-for-mount.ts",
       "exportName": "waitForLyraElement",
       "kind": "function",
-      "fingerprint": "031b1f5e511271cfd285",
+      "fingerprint": "840df00d7c27155c34ce",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16415,7 +16415,7 @@
       "module": "src/testing/wait-for-mount.ts",
       "exportName": "WaitForLyraElementOptions",
       "kind": "interface",
-      "fingerprint": "d2f806bd9abc9f696302",
+      "fingerprint": "0e10037eaa9da5a7abeb",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16431,7 +16431,7 @@
       "module": "src/testing/wait-for-mount.ts",
       "exportName": "waitForToast",
       "kind": "function",
-      "fingerprint": "488bfbe3f79035a0324b",
+      "fingerprint": "fe61858fde5607b93e86",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16486,7 +16486,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "createLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "fb9d27e4dd5143d9bb1d",
+      "fingerprint": "47567c562ef3428fe0d0",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -16502,7 +16502,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "22901f4c0fb292bb1e65",
+      "fingerprint": "adf0ff52fcc37ecc8d50",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -16518,7 +16518,7 @@
       "module": "src/utilities/animation-registry.ts",
       "exportName": "getAnimation",
       "kind": "function",
-      "fingerprint": "306d76b77b2fd6d0960f",
+      "fingerprint": "8042c040a99fccfad5e6",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16538,7 +16538,7 @@
       "module": "src/utilities/animation-registry.ts",
       "exportName": "LyraElementAnimation",
       "kind": "interface",
-      "fingerprint": "2e9b47007976cd00f245",
+      "fingerprint": "1413b446bbf79e65e434",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16558,7 +16558,7 @@
       "module": "src/utilities/animation-registry.ts",
       "exportName": "LyraGetAnimationOptions",
       "kind": "interface",
-      "fingerprint": "fabf0b937e5c531c8aa8",
+      "fingerprint": "4cae7be1d3db1464beb1",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16598,7 +16598,7 @@
       "module": "src/utilities/animation-registry.ts",
       "exportName": "setAnimation",
       "kind": "function",
-      "fingerprint": "578f58afdb02014d0ed8",
+      "fingerprint": "980b282882737ab44679",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16618,7 +16618,7 @@
       "module": "src/utilities/animation-registry.ts",
       "exportName": "setDefaultAnimation",
       "kind": "function",
-      "fingerprint": "37cdbe699a58643c6d31",
+      "fingerprint": "10a4341d769f834bab78",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -16638,7 +16638,7 @@
       "module": "src/utilities/defined.ts",
       "exportName": "allDefined",
       "kind": "function",
-      "fingerprint": "a956042bac541f023d9e",
+      "fingerprint": "65882f12d77ccb4fcf3b",
       "routes": [
         "src/utilities/defined.ts",
         "src/utilities/index.ts"
@@ -16655,7 +16655,7 @@
       "module": "src/utilities/defined.ts",
       "exportName": "AllDefinedOptions",
       "kind": "interface",
-      "fingerprint": "3f6051afb1740b01c28b",
+      "fingerprint": "c20b8cb3c698dc0e6c3e",
       "routes": [
         "src/utilities/defined.ts",
         "src/utilities/index.ts"
@@ -16672,7 +16672,7 @@
       "module": "src/utilities/format.ts",
       "exportName": "formatBytes",
       "kind": "function",
-      "fingerprint": "cd58d552a28272d38208",
+      "fingerprint": "13939bfb04fc504bb627",
       "routes": [
         "src/utilities/format.ts",
         "src/utilities/index.ts"
@@ -16723,7 +16723,7 @@
       "module": "src/utilities/format.ts",
       "exportName": "formatRelativeTime",
       "kind": "function",
-      "fingerprint": "789fab7f91ce89ba4b55",
+      "fingerprint": "8c84bde12f795f41a606",
       "routes": [
         "src/utilities/format.ts",
         "src/utilities/index.ts"
@@ -16740,7 +16740,7 @@
       "module": "src/utilities/format.ts",
       "exportName": "LyraFormatBytesOptions",
       "kind": "interface",
-      "fingerprint": "c2a8927ef941518944ea",
+      "fingerprint": "61a339802d20201cd95f",
       "routes": [
         "src/utilities/format.ts",
         "src/utilities/index.ts"
@@ -16757,7 +16757,7 @@
       "module": "src/utilities/format.ts",
       "exportName": "LyraFormatRelativeTimeOptions",
       "kind": "interface",
-      "fingerprint": "0cf2e357075055515cb0",
+      "fingerprint": "bdac7d4ff927a65fa252",
       "routes": [
         "src/utilities/format.ts",
         "src/utilities/index.ts"
@@ -16774,7 +16774,7 @@
       "module": "src/localization.ts",
       "exportName": "bridgeLyraLocale",
       "kind": "function",
-      "fingerprint": "b8ffa25b8e6d69a5dbfc",
+      "fingerprint": "baa2aa2bb48974f544c6",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16794,7 +16794,7 @@
       "module": "src/localization.ts",
       "exportName": "LyraLocaleBridgeOptions",
       "kind": "interface",
-      "fingerprint": "e111ebcd1f6b5850207c",
+      "fingerprint": "e05d012a015b298bef1a",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "82755ffe6d317313bcd8",
+      "fingerprint": "5477697687a46bdfc018",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "2b9fbccbe6a9c996ac26",
+      "fingerprint": "68341e842d1f19cdbf12",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17264,7 +17264,7 @@
       "module": "src/theme/chart-palette.ts",
       "exportName": "LyraChartPaletteOptions",
       "kind": "interface",
-      "fingerprint": "5321663c04712663dea4",
+      "fingerprint": "bb6f00336be0a560d44d",
       "routes": [
         "src/theme/chart-palette.ts"
       ],
@@ -17280,7 +17280,7 @@
       "module": "src/theme/chart-palette.ts",
       "exportName": "resolveLyraChartPalette",
       "kind": "function",
-      "fingerprint": "39c39b13f9378521e8f1",
+      "fingerprint": "0fca39ce21a7beb923fa",
       "routes": [
         "src/theme/chart-palette.ts"
       ],
@@ -17312,7 +17312,7 @@
       "module": "src/theme/look-css.ts",
       "exportName": "LyraLookCssOptions",
       "kind": "interface",
-      "fingerprint": "fce151a23c4f55aa2f39",
+      "fingerprint": "11fff7da3c9239145d1b",
       "routes": [
         "src/theme/look-css.ts"
       ],
@@ -17328,7 +17328,7 @@
       "module": "src/theme/look-css.ts",
       "exportName": "lyraLookCss",
       "kind": "function",
-      "fingerprint": "aaaf45a6364846b19b30",
+      "fingerprint": "50380fdb29a9f221da43",
       "routes": [
         "src/theme/look-css.ts"
       ],
@@ -17408,7 +17408,7 @@
       "module": "src/theme/preferences.ts",
       "exportName": "LyraPreferences",
       "kind": "interface",
-      "fingerprint": "23442adbdc832e33d239",
+      "fingerprint": "3a85c51626cbf8ad761f",
       "routes": [
         "src/theme/preferences.ts"
       ],
@@ -17440,7 +17440,7 @@
       "module": "src/theme/preferences.ts",
       "exportName": "applyLyraPreferences",
       "kind": "function",
-      "fingerprint": "54e348b6cf5486c1c733",
+      "fingerprint": "14db2ab31daaa8b55aa0",
       "routes": [
         "src/theme/preferences.ts"
       ],
@@ -17472,7 +17472,7 @@
       "module": "src/theme/preferences.ts",
       "exportName": "lyraPreferenceAttributes",
       "kind": "function",
-      "fingerprint": "103236538c84705e075c",
+      "fingerprint": "7da888ff667a26386be0",
       "routes": [
         "src/theme/preferences.ts"
       ],
@@ -17590,7 +17590,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChoices",
       "kind": "interface",
-      "fingerprint": "1a5283190b58c53178e8",
+      "fingerprint": "800dd723f6fbe59f220c",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17606,7 +17606,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleScopeChoices",
       "kind": "interface",
-      "fingerprint": "90dd08d07aa839acef4b",
+      "fingerprint": "b73239ea86cc3e5190c4",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17622,7 +17622,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "applyLyraStyleScope",
       "kind": "function",
-      "fingerprint": "6a72d56b032d5846e6a7",
+      "fingerprint": "cbb24d2487ba6e2d6a36",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17670,7 +17670,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "lyraStyleAttributes",
       "kind": "function",
-      "fingerprint": "e9a4272382ae89ebe86c",
+      "fingerprint": "ff19bb8c25265478085e",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17718,7 +17718,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "setLyraStyle",
       "kind": "function",
-      "fingerprint": "bdba714a5719948c4641",
+      "fingerprint": "802f1ffdad70ff40be02",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17734,7 +17734,7 @@
       "module": "src/utilities/scoped-registry-loader.ts",
       "exportName": "loadScopedRegistry",
       "kind": "function",
-      "fingerprint": "14f37df10f685f0b3218",
+      "fingerprint": "fe0df41fc43b09225ba3",
       "routes": [
         "src/utilities/scoped-registry-loader.ts"
       ],
@@ -17782,7 +17782,7 @@
       "module": "src/utilities/scoped-registry.ts",
       "exportName": "createScopedRegistry",
       "kind": "function",
-      "fingerprint": "7492230b2c431f5436b8",
+      "fingerprint": "67bc2076b9732805dcc0",
       "routes": [
         "src/utilities/scoped-registry.ts"
       ],
@@ -17894,7 +17894,7 @@
       "module": "src/currency.ts",
       "exportName": "LyraCurrencyRateLoadOptions",
       "kind": "interface",
-      "fingerprint": "31f61bf611d347f17e22",
+      "fingerprint": "d83e257c4c3be1560edf",
       "routes": [
         "src/all.ts",
         "src/currency.ts",
@@ -17932,7 +17932,7 @@
       "module": "src/currency.ts",
       "exportName": "loadCurrencyRates",
       "kind": "function",
-      "fingerprint": "137704259a1f824d40a5",
+      "fingerprint": "136e72288d27d77f3912",
       "routes": [
         "src/all.ts",
         "src/currency.ts",
@@ -18459,7 +18459,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "openPopover",
       "kind": "function",
-      "fingerprint": "55589651f1784b53db60",
+      "fingerprint": "e34c69ca69bc80a70bf4",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -18475,7 +18475,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "closePopover",
       "kind": "function",
-      "fingerprint": "e3e91a782f140bf14289",
+      "fingerprint": "ae5425b5b5c5ce643fcc",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -18491,7 +18491,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "PopoverDriverOptions",
       "kind": "interface",
-      "fingerprint": "7ad5a058db967d8bdf2c",
+      "fingerprint": "ca457a63da54167d08e9",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -18507,7 +18507,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "ClosePopoverOptions",
       "kind": "interface",
-      "fingerprint": "c9250d2659d282352e1e",
+      "fingerprint": "a83b9b53534f550af494",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -18571,7 +18571,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "startLyraStyle",
       "kind": "function",
-      "fingerprint": "ed3a0ac057e066d4f96e",
+      "fingerprint": "831ed7e7508efed8d8d9",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -20007,7 +20007,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "LyraPreparationOptions",
       "kind": "interface",
-      "fingerprint": "43f9271ce06389a4e4f4",
+      "fingerprint": "6a210fb44663543cae2f",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20334,7 +20334,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraCategoryData",
       "kind": "function",
-      "fingerprint": "fa5dc3615e4784876cd2",
+      "fingerprint": "469bc1a9172d4547511d",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20354,7 +20354,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraHistogram",
       "kind": "function",
-      "fingerprint": "44849b3f893013d702fc",
+      "fingerprint": "8cdc6a7f4753da97cff9",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20374,7 +20374,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraSeriesData",
       "kind": "function",
-      "fingerprint": "90c594f9d33f56e57244",
+      "fingerprint": "5467336e2563e905815a",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20394,7 +20394,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraWaveform",
       "kind": "function",
-      "fingerprint": "58b32e17302fb98863b7",
+      "fingerprint": "e975fbf16474ab70156e",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20414,7 +20414,7 @@
       "module": "src/utilities/data-preparation.ts",
       "exportName": "prepareLyraWordCloud",
       "kind": "function",
-      "fingerprint": "167ee86d83446052f821",
+      "fingerprint": "c56835e64e49995bebf3",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -20687,7 +20687,7 @@
       "module": "src/components/media/map/map-camera.ts",
       "exportName": "LyraMapCameraOptions",
       "kind": "interface",
-      "fingerprint": "ead2d81b6a2286211fde",
+      "fingerprint": "9cb5d643639466840c30",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20729,7 +20729,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapChoroplethNoData",
       "kind": "interface",
-      "fingerprint": "ea6e66ef101776885236",
+      "fingerprint": "f101ed9a4cb4e3f671f6",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20750,7 +20750,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapControls",
       "kind": "interface",
-      "fingerprint": "489440bcead50af39001",
+      "fingerprint": "e638bb612dfd0a542d91",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20792,7 +20792,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapNavigationControlOptions",
       "kind": "interface",
-      "fingerprint": "e1b1659164a34bd570b1",
+      "fingerprint": "0fe294d8466bfdca8f63",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20813,7 +20813,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapScaleControlOptions",
       "kind": "interface",
-      "fingerprint": "53a868c1daf47fd9ada0",
+      "fingerprint": "637e3110ee0f35a9ad9d",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20834,7 +20834,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapAttributionControlOptions",
       "kind": "interface",
-      "fingerprint": "b04c2e88a0d009b01d0d",
+      "fingerprint": "55a11a174e763411176e",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20855,7 +20855,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapGeolocateControlOptions",
       "kind": "interface",
-      "fingerprint": "fd3aab661401da0cf926",
+      "fingerprint": "cf14daa9419a47447a2a",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20897,7 +20897,7 @@
       "module": "src/components/media/map/map-image-admission.ts",
       "exportName": "LyraMapImage",
       "kind": "interface",
-      "fingerprint": "fca9c87fa2cfb1011f61",
+      "fingerprint": "18bcb5264e592a4b7bf6",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20918,7 +20918,7 @@
       "module": "src/components/media/map/map-overlay-admission.ts",
       "exportName": "LyraMapOverlayLayer",
       "kind": "interface",
-      "fingerprint": "e1c676c586a07e14aae2",
+      "fingerprint": "3550f5d4f073ed4fbf45",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -20960,7 +20960,7 @@
       "module": "src/components/media/map/map-style-override-admission.ts",
       "exportName": "LyraMapStyleOverride",
       "kind": "interface",
-      "fingerprint": "0723744a9babb70927dc",
+      "fingerprint": "9858da7ff430ceb47480",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21346,7 +21346,7 @@
         "name": "components-media-map-owned-contracts",
         "declaration": "LyraMapStyleLayerSelector"
       },
-      "fingerprint": "a68327f34e517906347c"
+      "fingerprint": "187d6f75a491ff4e925b"
     },
     {
       "module": "src/components/media/map/map-interaction-options.ts",
@@ -21510,7 +21510,7 @@
       "module": "src/ai/adapters/ag-ui.ts",
       "exportName": "AgUiAdapterOptions",
       "kind": "interface",
-      "fingerprint": "f70d5a87600f1c980e95",
+      "fingerprint": "2a189beb78f9af9c7f3f",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -21621,7 +21621,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapVisibleBoundsOptions",
       "kind": "interface",
-      "fingerprint": "c7c9d67fd60d29403cac",
+      "fingerprint": "2923c6acd3248ab3a109",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21642,7 +21642,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapGlobeControlOptions",
       "kind": "interface",
-      "fingerprint": "14c3efbe464cd16294c7",
+      "fingerprint": "412b7a16bf7ca23caebb",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21663,7 +21663,7 @@
       "module": "src/components/media/map/map-control-options.ts",
       "exportName": "LyraMapTerrainControlOptions",
       "kind": "interface",
-      "fingerprint": "e74653aad1d562f4c9d2",
+      "fingerprint": "11c7e287c27a8ba38aec",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21684,7 +21684,7 @@
       "module": "src/components/media/map/map-scene-configuration.ts",
       "exportName": "LyraMapTerrain",
       "kind": "interface",
-      "fingerprint": "4f7d5dba6984540c4e82",
+      "fingerprint": "bbfef537198ba89b9ee8",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21726,7 +21726,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapTerrainChangeDetail",
       "kind": "interface",
-      "fingerprint": "80a16f2882bf227fb31a",
+      "fingerprint": "eabf23a59efae547fbf4",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21811,7 +21811,7 @@
       "module": "src/sequence-time-binding.ts",
       "exportName": "bindSequencePlayback",
       "kind": "function",
-      "fingerprint": "1233c7316a19410c7555",
+      "fingerprint": "4e487af745755b6504bf",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21830,7 +21830,7 @@
       "module": "src/sequence-time-binding.ts",
       "exportName": "SequenceTimeBindingOptions",
       "kind": "interface",
-      "fingerprint": "31f61bf611d347f17e22",
+      "fingerprint": "d83e257c4c3be1560edf",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21887,7 +21887,7 @@
       "module": "src/simulation-clock.ts",
       "exportName": "createSimulationClock",
       "kind": "function",
-      "fingerprint": "496668a97522dd3080ef",
+      "fingerprint": "f2e4d1533a88f8ae6722",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21906,7 +21906,7 @@
       "module": "src/simulation-clock.ts",
       "exportName": "SimulationClockCapabilities",
       "kind": "interface",
-      "fingerprint": "54316bb5063244f0ec17",
+      "fingerprint": "6a401c3bb01dd1e60b44",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21925,7 +21925,7 @@
       "module": "src/simulation-clock.ts",
       "exportName": "SimulationClock",
       "kind": "interface",
-      "fingerprint": "c98cba1cfc9a3c5b2c9a",
+      "fingerprint": "4522b6bc818920f40744",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21944,7 +21944,7 @@
       "module": "src/simulation-clock.ts",
       "exportName": "SimulationClockOptions",
       "kind": "interface",
-      "fingerprint": "8b326b0ca935822cff46",
+      "fingerprint": "1798efe02616bdb98eea",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22230,7 +22230,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraFollowOptions",
       "kind": "interface",
-      "fingerprint": "c8b41a4fcb33d3a4d2d4",
+      "fingerprint": "0413c482597b295a743f",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22249,7 +22249,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraKeyframe",
       "kind": "interface",
-      "fingerprint": "3aaa70f93037d57d9473",
+      "fingerprint": "fab1729a25c579e80715",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22268,7 +22268,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraSession",
       "kind": "interface",
-      "fingerprint": "496a6b6e25c906ce904f",
+      "fingerprint": "8e19da99fbc42dbfe549",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22287,7 +22287,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraSessionOptions",
       "kind": "interface",
-      "fingerprint": "31f61bf611d347f17e22",
+      "fingerprint": "d83e257c4c3be1560edf",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22306,7 +22306,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraTour",
       "kind": "interface",
-      "fingerprint": "c67978b599e8390c03ca",
+      "fingerprint": "fda57ee3ec94ad70b05b",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22325,7 +22325,7 @@
       "module": "src/internal/map-camera-session-controller.ts",
       "exportName": "MapCameraTransition",
       "kind": "interface",
-      "fingerprint": "b0c7f15eac39c3245217",
+      "fingerprint": "3be1ec12400537325e03",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22363,7 +22363,7 @@
       "module": "src/map-camera-session.ts",
       "exportName": "createMapCameraSession",
       "kind": "function",
-      "fingerprint": "6a59c9a09a958f913154",
+      "fingerprint": "41002bbeeaaeaf5c49a3",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -22446,7 +22446,7 @@
       "module": "src/internal/map-custom-layer-types.ts",
       "exportName": "LyraMapCustomLayer",
       "kind": "interface",
-      "fingerprint": "bde6fc8c119352e61d7f",
+      "fingerprint": "bd508d1261678370755a",
       "routes": [
         "src/map-custom-layers.ts"
       ],
@@ -22462,7 +22462,7 @@
       "module": "src/internal/map-custom-layer-types.ts",
       "exportName": "LyraMapCustomLayerOptions",
       "kind": "interface",
-      "fingerprint": "cf3b84c4f736d46f8aab",
+      "fingerprint": "ce6ac177c1c5220fb0eb",
       "routes": [
         "src/map-custom-layers.ts"
       ],
@@ -22590,7 +22590,7 @@
       "module": "src/map-custom-layers.ts",
       "exportName": "addMapCustomLayer",
       "kind": "function",
-      "fingerprint": "e89c6644cac2cdf9bb26",
+      "fingerprint": "ae25f691746485226515",
       "routes": [
         "src/map-custom-layers.ts"
       ],
@@ -22846,7 +22846,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "RuntimeChart",
       "kind": "interface",
-      "fingerprint": "120fc636d618c7cc75e2",
+      "fingerprint": "f9133ab70253441d3eb4",
       "routes": [
         "src/all.ts",
         "src/components/charts/index.ts",
@@ -23086,7 +23086,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapOverlayGroup",
       "kind": "interface",
-      "fingerprint": "f3854660a9d6591df935",
+      "fingerprint": "18be6c1cb36e6f0e008f",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -23107,7 +23107,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapOverlayGroupOptions",
       "kind": "interface",
-      "fingerprint": "d837f09e811e8fb713cd",
+      "fingerprint": "203c7961ed693fd8cc6f",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -23201,7 +23201,7 @@
       "module": "src/components/overlays/dialog/prompt.ts",
       "exportName": "prompt",
       "kind": "function",
-      "fingerprint": "6bbb50ee5905009333cd",
+      "fingerprint": "33915657ee1f1f17b46c",
       "routes": [
         "src/components/overlays/dialog/prompt.ts"
       ],
@@ -23217,7 +23217,7 @@
       "module": "src/components/overlays/dialog/prompt.ts",
       "exportName": "PromptOptions",
       "kind": "interface",
-      "fingerprint": "8756128ef77f2419f4d7",
+      "fingerprint": "91b039b69ef83aa483a8",
       "routes": [
         "src/components/overlays/dialog/prompt.ts"
       ],
@@ -23403,7 +23403,7 @@
       "module": "src/internal/all-defined-arguments.ts",
       "exportName": "AllDefinedWaitOptions",
       "kind": "interface",
-      "fingerprint": "3bb0d4a86d02966d5894",
+      "fingerprint": "f504b528f1a8304ef764",
       "routes": [
         "src/utilities/defined.ts",
         "src/utilities/index.ts"
@@ -23420,7 +23420,7 @@
       "module": "src/internal/lyra-event.ts",
       "exportName": "LyraEventOptions",
       "kind": "interface",
-      "fingerprint": "67b25096d623473744cf",
+      "fingerprint": "4f32c1a2cb84cf534b77",
       "routes": [
         "src/event-classes.ts"
       ],
@@ -23489,7 +23489,7 @@
       "module": "src/components/conversation/code-block/code-grammar-registry.ts",
       "exportName": "LyraCodeGrammarOptions",
       "kind": "interface",
-      "fingerprint": "0a203f70ffcc441a897f",
+      "fingerprint": "2033dbd2210a2a8dc676",
       "routes": [
         "src/all.ts",
         "src/components/conversation/code-block/code-grammar-registry.ts",
@@ -23508,7 +23508,7 @@
       "module": "src/components/conversation/code-block/code-grammar-registry.ts",
       "exportName": "registerCodeGrammar",
       "kind": "function",
-      "fingerprint": "b630f4c5aecb2bed557d",
+      "fingerprint": "f076a46059406016d3f1",
       "routes": [
         "src/all.ts",
         "src/components/conversation/code-block/code-grammar-registry.ts",
@@ -23567,7 +23567,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
-      "fingerprint": "cca6454b6c9a7d3e83b5",
+      "fingerprint": "4044d10703cbc5c0245d",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23586,7 +23586,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "LyraCsvTextOptions",
       "kind": "interface",
-      "fingerprint": "9ca568570eb03175a041",
+      "fingerprint": "50f8943f6888586e3ae8",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -23748,6 +23748,23 @@
         "kind": "component",
         "tag": "lr-pan-zoom",
         "declaration": "LyraPanZoomPoint"
+      }
+    },
+    {
+      "module": "src/utilities/event-target.ts",
+      "exportName": "getLyraEventTarget",
+      "kind": "function",
+      "fingerprint": "85883162c43186dd331b",
+      "routes": [
+        "src/utilities/event-target.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "event-target",
+        "declaration": "getLyraEventTarget"
       }
     }
   ],

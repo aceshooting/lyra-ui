@@ -1,6 +1,8 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
+import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
@@ -23,7 +25,14 @@ for (const dir of ['ltr', 'rtl']) {
       <lr-lite-chart type="line" sync-group="months" height="7rem" .labels=${labels} .datasets=${datasets}></lr-lite-chart>
     </div>`);
     const [bar, line] = [...host.querySelectorAll('lr-lite-chart')] as [LyraLiteChart, LyraLiteChart];
-    await waitUntil(() => !!mark(bar, 3) && !!mark(line, 3));
+    // The lazy sync controller replaces the standalone SVG tooltip after joining the group.
+    await waitUntil(() => {
+      const lastBar = mark(bar, 3);
+      const lastPoint = mark(line, 3);
+      return !!lastBar && !!lastPoint && !lastBar.querySelector('title') && !lastPoint.querySelector('title');
+    }, 'both charts have joined the synchronization group');
+    await Promise.all([bar.updateComplete, line.updateComplete]);
+    await twoFrames();
     for (const index of [0, 1, 2, 3]) {
       expect(center(mark(line, index))).to.be.closeTo(center(mark(bar, index)), 0.5);
       const tick = [...line.shadowRoot!.querySelectorAll('[part="axis-label"]')].find(node =>
@@ -31,14 +40,23 @@ for (const dir of ['ltr', 'rtl']) {
       expect(Number(tick!.getAttribute('x'))).to.be.closeTo(Number(mark(line, index).getAttribute('cx')), 0.1);
     }
     const point = mark(line, 2);
-    const bounds = point.getBoundingClientRect();
-    const position: [number, number] = [Math.round(center(point)), Math.round(bounds.y + bounds.height / 2)];
-    await sendMouse({ type: 'move', position });
-    await waitUntil(() => !!bar.shadowRoot!.querySelector('[part="sync-crosshair"]'));
-    expect(center(bar.shadowRoot!.querySelector('[part="sync-crosshair"]')!)).to.be.closeTo(center(point), 2);
-    const activation = oneEvent(line, 'lr-datum-activate');
-    await sendMouse({ type: 'click', position });
-    expect((await activation).detail.index).to.equal(2);
+    try {
+      // Start on a different category so the observed crosshair must follow a real move.
+      await hoverUntilMatched(mark(line, 1), 'pointer reaches the previous category');
+      await hoverUntilMatched(point, 'pointer reaches the line point');
+      await waitUntil(() => {
+        const hair = bar.shadowRoot!.querySelector('[part="sync-crosshair"]');
+        return !!hair && Math.abs(center(hair) - center(point)) <= 2;
+      }, 'peer crosshair reaches the same category');
+      expect(center(bar.shadowRoot!.querySelector('[part="sync-crosshair"]')!)).to.be.closeTo(center(point), 2);
+      const bounds = point.getBoundingClientRect();
+      const position: [number, number] = [Math.round(center(point)), Math.round(bounds.y + bounds.height / 2)];
+      const activation = oneEvent(line, 'lr-datum-activate');
+      await sendMouse({ type: 'click', position });
+      expect((await activation).detail.index).to.equal(2);
+    } finally {
+      await resetMouse();
+    }
     await focusByKeyboard(point as unknown as HTMLElement);
     await sendKeys({ press: dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight' });
     const keyboard = oneEvent(line, 'lr-datum-activate');

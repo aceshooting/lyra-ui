@@ -60,13 +60,13 @@ export type MessageFeedbackDetailFor = 'none' | 'up' | 'down' | 'both';
 export type MessageFeedbackReasonSelection = 'multiple' | 'single';
 
 export interface MessageFeedbackDetailConfiguration {
-  readonly reasons?: readonly MessageFeedbackReason[];
-  readonly commentable?: boolean;
+  readonly reasons?: readonly MessageFeedbackReason[] | undefined;
+  readonly commentable?: boolean | undefined;
   /** Defaults to multiple; single keeps the latest selected reason and permits clearing it. */
-  readonly reasonSelection?: MessageFeedbackReasonSelection;
+  readonly reasonSelection?: MessageFeedbackReasonSelection | undefined;
   /** Raw UTF-16 draft limit, normalized to a nonnegative integer. Invalid/omitted is unbounded.
    * Oversized drafts survive policy changes and must be corrected before submitting. */
-  readonly commentMaxLength?: number;
+  readonly commentMaxLength?: number | undefined;
 }
 
 /** Native `<textarea wrap>` values accepted by the optional comment field. */

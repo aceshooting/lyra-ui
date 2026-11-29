@@ -1849,6 +1849,7 @@
     "./utilities/data-spatial.js": "./dist/utilities/data-spatial.js",
     "./utilities/defined.js": "./dist/utilities/defined.js",
     "./utilities/deprecated-aliases.js": "./dist/utilities/deprecated-aliases.js",
+    "./utilities/event-target.js": "./dist/utilities/event-target.js",
     "./utilities/form-associated.js": "./dist/utilities/form-associated.js",
     "./utilities/form.js": "./dist/utilities/form.js",
     "./utilities/format.js": "./dist/utilities/format.js",

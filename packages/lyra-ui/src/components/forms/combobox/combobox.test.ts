@@ -25,6 +25,31 @@ import { settleComboboxSource } from '../../../../test/wtr-combobox.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 beforeEach(() => rearmDevWarnings('lr-combobox-source-rejected'));
 
+it('resizes ordinary and grouped popup options with the live combobox size', async () => {
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox open>
+      <lr-option value="apple">Apple</lr-option>
+      <lr-option value="lemon" group="Citrus">Lemon</lr-option>
+    </lr-combobox>
+  `);
+  const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')];
+  await waitUntil(() => rows().length === 2);
+  expect(rows()[1]!.parentElement?.getAttribute('role')).to.equal('group');
+  const heights = () => rows().map(row => row.getBoundingClientRect().height);
+  const medium = heights();
+  for (const size of ['small', 'large', 'medium'] as const) {
+    el.size = size;
+    await el.updateComplete;
+    const resized = heights();
+    expect(resized[0]).to.equal(resized[1]);
+    if (size === 'small') {
+      expect(resized[0]).to.be.at.least(24);
+      expect(resized[0]).to.be.lessThan(medium[0]!);
+    } else if (size === 'large') expect(resized[0]).to.be.greaterThan(medium[0]!);
+    else expect(resized).to.deep.equal(medium);
+  }
+});
+
 const requiredItem = <T>(items: ArrayLike<T>, index: number, description: string): T => {
   const item = items[index];
   if (item === undefined) throw new Error(`Missing ${description} at index ${index}.`);
