@@ -50,6 +50,23 @@ test('the published Vite plugin serves the optional loader and emits the bundled
     'lyra-optional-looks/material.css',
     'lyra-optional-looks/terminal.css',
   ]);
+
+  let serve;
+  plugin.configureServer({ middlewares: { use: middleware => { serve = middleware; } } });
+  const request = url => {
+    const headers = new Map();
+    let body;
+    serve({ url }, {
+      setHeader: (name, value) => headers.set(name, value),
+      end: value => { body = value; },
+    }, () => assert.fail(`Unserved asset: ${url}`));
+    return { headers, body };
+  };
+  const served = request('/dashboard/lyra-optional-looks/terminal.css?v=1');
+  assert.equal(served.headers.get('Content-Type'), 'text/css; charset=utf-8');
+  assert.match(served.body, /data-lr-look=["']?terminal/);
+  assert.equal(served.body, outputs.get('lyra-optional-looks/terminal.css'));
+  assert.equal(request('/dashboard/lyra-theme-bootstrap.js').body, bootstrap);
 });
 
 test('the real built lyraThemeBootstrap is within scripts/theme-bootstrap-budget.json and inline-script safe', async () => {
