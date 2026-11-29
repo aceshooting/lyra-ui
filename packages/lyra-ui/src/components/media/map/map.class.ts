@@ -2345,8 +2345,9 @@ export interface LyraMapEventMap {
  *   `detail: { center, zoom, bounds? }` (`LyraMapMoveDetail`). It reports the camera as it is, not
  *   a settled intent: use `lr-map-view-change` to learn where the camera came to rest, and this
  *   event to keep an overlay glued to the map while it travels (pair it with `project()`).
- * @csspart base - The non-semantic map wrapper. It exposes `aria-busy="true"` while the optional
- *   map library loads and contains ordinary, non-live localized loading text.
+ * @csspart base - The non-semantic map wrapper. It exposes `aria-busy="true"` while the map is
+ *   being constructed (not while construction is merely deferred off-screen or before input) and
+ *   contains ordinary, non-live localized loading text.
  * @csspart configuration-error - Localized control or URL configuration feedback.
  * @csspart geolocate - Native user-activated geolocation button.
  * @csspart geolocate-control - Native geolocation control wrapper, for group-level layout offsets.
@@ -3501,6 +3502,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private get initializationMode(): LyraMapInitialization {
     const mode = this.initialization;
     return mode === 'idle' || mode === 'eager' || mode === 'interaction' ? mode : 'visible';
+  }
+  /** Whether the base and mirrored host report `aria-busy="true"`: from connection until the map
+   * is built or fails, except while construction waits on an open-ended trigger (off-screen
+   * `visible`, `interaction` before input). Deferral is not loading, even while the peer prefetches. */
+  private get constructionBusy(): boolean {
+    if (this.constructionScheduler?.deferred === true && !this._map) return false;
+    return this.loading || (!this._map && !this.failure && !this.awaitingActivation);
   }
   /** An `interaction` map waiting for its first input, with its activation button rendered. */
   private get awaitingActivation(): boolean {
@@ -5907,6 +5915,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.scheduleAfterUpdate(() => {
         if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate();
       }, `map-construction-${generation}`);
+    }, () => {
+      // Deferral only changes the busy state; the next render reports it. A reconfiguration from
+      // updated() reports it after that update rather than scheduling one inside it.
+      const refresh = (): void => {
+        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate();
+      };
+      if (this.mapUpdateActive) this.scheduleAfterUpdate(refresh, `map-construction-deferral-${generation}`);
+      else refresh();
     });
     this.constructionScheduler = scheduler;
     this.constructionMode = this.initializationMode;
@@ -6597,7 +6613,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.shadowRoot?.querySelector<HTMLButtonElement>('[part="scene-toggle"]')?.focus({ preventScroll: true });
     }
     this.cameraUpdatePending = false;
-    const busy = String(this.loading || (!this._map && !this.failure && !this.awaitingActivation));
+    const busy = String(this.constructionBusy);
     if (!this.authoredBusy && this.getAttribute('aria-busy') !== busy) {
       this.writingBusy = true;
       try { this.setAttribute('aria-busy', busy); } finally { this.writingBusy = false; }
@@ -9895,7 +9911,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return html`
       <div
         part="base"
-        aria-busy=${String(this.loading || (!this._map && !this.failure && !this.awaitingActivation))}
+        aria-busy=${String(this.constructionBusy)}
       >
         ${this.failure
           ? html`<div part="error">${this.failureMessage()}</div>`

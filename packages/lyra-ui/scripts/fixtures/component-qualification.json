@@ -24852,7 +24852,7 @@
           "evidence": [
             {
               "file": "src/components/media/flag/flag.class.ts",
-              "line": 277,
+              "line": 278,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34288,7 +34288,7 @@
           "evidence": [
             {
               "file": "src/components/media/map/map-construction-scheduler.ts",
-              "line": 33,
+              "line": 40,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34658,7 +34658,7 @@
           "evidence": [
             {
               "file": "src/components/media/map/map-construction-scheduler.ts",
-              "line": 33,
+              "line": 40,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

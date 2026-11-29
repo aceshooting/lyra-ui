@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
 import { createMapConstructionScheduler, MapConstructionScheduler, type MapConstructionPort } from './map-construction-scheduler.js';
 
 function harness(synchronous = false) {
@@ -396,6 +396,83 @@ describe('map construction scheduling', () => {
     scheduler.setReady(true);
     expect(checks).to.equal(2);
     expect(constructions).to.equal(0);
+  });
+
+  describe('deferral', () => {
+    function deferralHarness() {
+      let admitVisible: (() => void) | undefined, deferVisible: (() => void) | undefined, admitInput: (() => void) | undefined;
+      let changes = 0, constructions = 0;
+      const scheduler = new MapConstructionScheduler({
+        connected: () => true,
+        visible: (admit, defer) => { admitVisible = admit; deferVisible = defer; return () => {}; },
+        idle: () => () => {},
+        interaction: admit => { admitInput = admit; return () => {}; },
+      }, () => { constructions += 1; }, () => { changes += 1; });
+      return {
+        scheduler, changes: () => changes, constructions: () => constructions,
+        offscreen: () => deferVisible!(), visible: () => admitVisible!(), input: () => admitInput!(),
+      };
+    }
+
+    it('defers visible construction only after an off-screen report, until admission', () => {
+      const h = deferralHarness();
+      h.scheduler.connect('visible');
+      expect(h.scheduler.deferred, 'before the first report').to.equal(false);
+      h.offscreen();
+      expect(h.scheduler.deferred).to.equal(true);
+      expect(h.changes()).to.equal(1);
+      h.offscreen();
+      expect(h.changes(), 'repeated reports do not notify').to.equal(1);
+      h.visible();
+      expect(h.scheduler.deferred, 'admitted before the peer is ready').to.equal(false);
+      expect(h.changes()).to.equal(2);
+      expect(h.constructions()).to.equal(0);
+      h.scheduler.setReady(true);
+      expect(h.constructions()).to.equal(1);
+      h.offscreen();
+      expect(h.scheduler.deferred, 'a late report after admission').to.equal(false);
+    });
+
+    it('defers interaction construction until input, never bounded modes', () => {
+      const h = deferralHarness();
+      h.scheduler.connect('interaction');
+      expect(h.scheduler.deferred).to.equal(true);
+      h.input();
+      expect(h.scheduler.deferred).to.equal(false);
+      for (const mode of ['idle', 'eager'] as const) {
+        h.scheduler.connect(mode);
+        expect(h.scheduler.deferred, mode).to.equal(false);
+      }
+    });
+
+    it('clears deferral on reconfiguration and disconnect and ignores the retired report', () => {
+      const h = deferralHarness();
+      h.scheduler.connect('visible');
+      h.offscreen();
+      const retired = h.offscreen;
+      h.scheduler.reconfigure('idle');
+      expect(h.scheduler.deferred).to.equal(false);
+      retired();
+      expect(h.scheduler.deferred, 'the previous visibility report').to.equal(false);
+      h.scheduler.connect('interaction');
+      expect(h.scheduler.deferred).to.equal(true);
+      h.scheduler.disconnect();
+      expect(h.scheduler.deferred).to.equal(false);
+    });
+
+    it('reports an off-screen host through the owner IntersectionObserver', async () => {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:absolute;top:400vh;width:10px;height:10px';
+      document.body.append(host);
+      let changes = 0;
+      try {
+        const scheduler = createMapConstructionScheduler(host, () => {}, () => { changes += 1; });
+        scheduler.connect('visible');
+        await waitUntil(() => scheduler.deferred, 'the off-screen host was never deferred');
+        expect(changes).to.equal(1);
+        scheduler.disconnect();
+      } finally { host.remove(); }
+    });
   });
 
 });

@@ -9,7 +9,8 @@ type Cancel = () => void;
 /** Cancellable owner-realm scheduling capabilities. Null means no browser realm. */
 export interface MapConstructionPort {
   connected(): boolean;
-  visible(admit: () => void): Cancel;
+  /** Admits once the host intersects the viewport; `defer` reports that it currently does not. */
+  visible(admit: () => void, defer?: () => void): Cancel;
   idle(admit: () => void): Cancel;
   /** Admits on the first input on the host, or after `delay` milliseconds when it is given. */
   interaction?(admit: () => void, delay: number | undefined): Cancel;
@@ -24,8 +25,14 @@ export class MapConstructionScheduler {
   private generation = 0;
   private cancel?: Cancel;
   private checkingConnection = false;
+  private waiting = false;
 
-  constructor(private readonly port: MapConstructionPort | null, private readonly construct: () => void) {}
+  /** `onDeferredChange` runs whenever {@link deferred} changes. */
+  constructor(
+    private readonly port: MapConstructionPort | null,
+    private readonly construct: () => void,
+    private readonly onDeferredChange?: () => void,
+  ) {}
 
   connect(mode: LyraMapInitialization = 'visible', delay?: number): void {
     const generation = this.generation + 1;
@@ -40,6 +47,7 @@ export class MapConstructionScheduler {
   disconnect(): void {
     this.active = false;
     this.generation += 1;
+    this.setWaiting(false);
     const cancel = this.cancel;
     this.cancel = undefined;
     cancel?.();
@@ -48,6 +56,17 @@ export class MapConstructionScheduler {
   /** Whether construction already happened for this connection. */
   get constructed(): boolean { return this.consumed; }
 
+  /** Whether construction is waiting on an open-ended trigger: the host was observed outside the
+   *  viewport (`visible`), or no input has arrived yet (`interaction`). Bounded waits (`idle`,
+   *  `eager`) and a visibility check that has not reported yet are not deferred. */
+  get deferred(): boolean { return this.waiting; }
+
+  private setWaiting(waiting: boolean): void {
+    if (this.waiting === waiting) return;
+    this.waiting = waiting;
+    this.onDeferredChange?.();
+  }
+
   reconfigure(mode: LyraMapInitialization, delay?: number): void {
     const generation = ++this.generation;
     const previous = this.cancel;
@@ -55,22 +74,32 @@ export class MapConstructionScheduler {
     previous?.();
     if (generation !== this.generation || !this.active) return;
     this.admitted = false;
-    if (!this.active || this.consumed || !this.port) return;
+    this.setWaiting(false);
+    if (generation !== this.generation || !this.active || this.consumed || !this.port) return;
     const admit = (): void => {
       if (!this.active || generation !== this.generation || this.consumed) return;
       this.admitted = true;
+      this.setWaiting(false);
+      if (!this.active || generation !== this.generation || this.consumed) return;
       const cancel = this.cancel;
       this.cancel = undefined;
       cancel?.();
       if (generation === this.generation) this.flush();
     };
+    const defer = (): void => {
+      if (this.active && generation === this.generation && !this.admitted && !this.consumed) this.setWaiting(true);
+    };
     if (mode === 'eager') admit();
     else {
-      const cancel = mode === 'idle' ? this.port.idle(admit) : mode === 'interaction' && this.port.interaction ? this.port.interaction(admit, delay)
-        : this.port.visible(admit);
+      const interaction = mode === 'interaction' ? this.port.interaction?.bind(this.port) : undefined;
+      const cancel = mode === 'idle' ? this.port.idle(admit) : interaction ? interaction(admit, delay)
+        : this.port.visible(admit, defer);
       // A scheduler may admit synchronously (for example absent IntersectionObserver).
       if (generation !== this.generation || this.admitted || !this.active) cancel();
-      else this.cancel = cancel;
+      else {
+        this.cancel = cancel;
+        if (interaction) defer();
+      }
     }
   }
 
@@ -101,11 +130,11 @@ export class MapConstructionScheduler {
 }
 
 /** Uses only the host's owner window; importing or creating this helper is SSR safe. */
-export function createMapConstructionScheduler(host: Element, construct: () => void): MapConstructionScheduler {
+export function createMapConstructionScheduler(host: Element, construct: () => void, onDeferredChange?: () => void): MapConstructionScheduler {
   const view = host.ownerDocument.defaultView;
   return new MapConstructionScheduler(view ? {
     connected: () => host.isConnected,
-    visible(admit) {
+    visible(admit, defer) {
       const Observer = (view as Window & typeof globalThis).IntersectionObserver;
       if (!Observer) {
         admit();
@@ -113,6 +142,7 @@ export function createMapConstructionScheduler(host: Element, construct: () => v
       }
       const observer = new Observer(entries => {
         if (entries.some(entry => entry.target === host && entry.isIntersecting)) admit();
+        else if (entries.some(entry => entry.target === host)) defer?.();
       });
       observer.observe(host);
       return () => observer.disconnect();
@@ -135,5 +165,5 @@ export function createMapConstructionScheduler(host: Element, construct: () => v
       const handle = view.setTimeout(admit, 0);
       return () => view.clearTimeout(handle);
     },
-  } : null, construct);
+  } : null, construct, onDeferredChange);
 }

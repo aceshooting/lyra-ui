@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { OwnedIntersectionObserver, readIntersecting } from '../../../internal/owned-observer.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
@@ -278,6 +279,45 @@ export class LyraFlag extends LyraElement {
     this.resolverGeneration = generation;
   };
 
+  /** Whether the pending image's host was last reported outside the viewport. */
+  private imageOffscreen = false;
+  private watchingImage = false;
+  /** Observes the host only while a resolved image URL is pending, because the native
+   *  `loading="lazy"` image does not start downloading until it nears the viewport. */
+  private readonly imageVisibility = new OwnedIntersectionObserver(this, (entries) => {
+    const intersecting = readIntersecting(entries, this);
+    if (intersecting === undefined || this.imageOffscreen === !intersecting) return;
+    this.imageOffscreen = !intersecting;
+    this.syncBusy();
+  });
+
+  /**
+   * `aria-busy` reports resolution and image download, not a lazy image the browser is still
+   * deferring off-screen. `loading` stays true in that case, so `loading` with
+   * `aria-busy="false"` is the deferred state.
+   */
+  private syncBusy(): void {
+    const state = this.sourceState;
+    const pendingImage = this.isConnected && state.status === 'loading' && state.url !== undefined;
+    if (pendingImage) {
+      if (!this.watchingImage) {
+        this.watchingImage = true;
+        this.imageOffscreen = false;
+      }
+      // Idempotent; also re-arms the observer in a new realm after adoption.
+      this.imageVisibility.observe(this);
+    } else if (this.watchingImage) {
+      this.stopWatchingImage();
+    }
+    this.setAttribute('aria-busy', String(state.status === 'loading' && !(pendingImage && this.imageOffscreen)));
+  }
+
+  private stopWatchingImage(): void {
+    this.watchingImage = false;
+    this.imageOffscreen = false;
+    this.imageVisibility.clear();
+  }
+
   /** True while the effective source is resolving or its native image is loading. */
   get loading(): boolean {
     return this.sourceState.status === 'loading';
@@ -327,6 +367,7 @@ export class LyraFlag extends LyraElement {
     this.sourceRestartPending = true;
     this.stopFlagResolverSubscription?.();
     this.stopFlagResolverSubscription = undefined;
+    this.stopWatchingImage();
   });
 
   override disconnectedCallback(): void {
@@ -353,7 +394,7 @@ export class LyraFlag extends LyraElement {
     // Reflected separately from data-error so a consumer can style "no flag exists for this code"
     // (a historical state in a dataset) differently from "the resolver failed" (a real fault).
     this.toggleAttribute('data-unresolved', this.unresolved);
-    this.setAttribute('aria-busy', String(state.status === 'loading'));
+    this.syncBusy();
     if (announceError && this.isConnected) this.announceLoadError();
   }
 
@@ -470,7 +511,7 @@ export class LyraFlag extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.setAttribute('aria-busy', String(this.sourceState.status === 'loading'));
+    this.syncBusy();
     // Also toggled here, not only in setSourceState(): an unresolvable code never starts a
     // resolution, so setSourceState() may never run for exactly the case this reflects.
     this.toggleAttribute('data-unresolved', this.unresolved);

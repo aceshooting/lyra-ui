@@ -177,7 +177,10 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   peer `@aceshooting/lyra-flags` to actually render an image; without it the component still shows a
   decorative `<lr-skeleton shape="rect" announce="false">` placeholder while resolving. The
   host exposes `aria-busy="true"`, and ordinary sr-only text preserves the localized `loading`
-  label without creating a shadow live region. Resolution failure then **fails closed** into ordinary localized
+  label without creating a shadow live region. The resolved image is a native `loading="lazy"`
+  image: while the browser defers it off-screen, the host reads `aria-busy="false"` but `loading`
+  stays `true`, which is how to tell deferred from loading. Scrolled into view, it reads busy until
+  the image loads. Resolution failure then **fails closed** into ordinary localized
   `<span part="error">` text (the `flagLoadError` message key, `"Flag unavailable"` by default).
   Each fresh failure appends that same localized message to the document's pre-mounted
   `[data-lr-live-region="assertive"]` sink, so the shadow chrome itself is not live and identical

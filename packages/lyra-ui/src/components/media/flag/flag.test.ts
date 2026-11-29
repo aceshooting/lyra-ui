@@ -366,6 +366,23 @@ describe('src (pre-resolved URL, bypasses the peer-package lookup)', () => {
     expect((await img(el)).getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);
     expect(el.getAttribute('aria-busy')).to.equal('false');
   });
+
+  it('is not busy while the browser defers its lazy image off-screen, and loads once scrolled into view', async () => {
+    // Firefox and WebKit withhold the lazy image this far below the fold; Chromium may fetch it
+    // anyway, which also settles as not busy.
+    const wrapper = await fixture<HTMLElement>(html`<div style="margin-top:1000vh"><lr-flag src=${TEST_FLAG_SRC} label="A"></lr-flag></div>`);
+    const el = wrapper.querySelector('lr-flag') as LyraFlag;
+    try {
+      await waitUntil(() => el.getAttribute('aria-busy') === 'false', 'a deferred off-screen flag stayed busy');
+      await aTimeout(100);
+      expect(el.getAttribute('aria-busy')).to.equal('false');
+      wrapper.scrollIntoView();
+      await waitUntil(() => !el.loading, 'the flag image never loaded in view');
+      expect(el.getAttribute('aria-busy')).to.equal('false');
+    } finally {
+      window.scrollTo(0, 0);
+    }
+  });
 });
 
 it('rejects a path-traversal-shaped country value instead of passing it to the flag resolver', async () => {

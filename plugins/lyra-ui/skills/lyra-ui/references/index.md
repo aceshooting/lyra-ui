@@ -47,7 +47,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-number-input` · lr-number-input.js · `stable` since `4.0.0` · ~50 KiB gzip — a numeric field with the complete `lr-input` form, validation, and native editing contract, plus its own increment/decrement stepper pair.
 - `lr-time-input` · lr-time-input.js · `stable` since `4.0.0` · ~75 KiB gzip — a locale-aware segmented time field with an attached column picker.
 - `lr-native-time-input` · lr-native-time-input.js · `stable` since `8.0.0` · ~48 KiB gzip — the browser-native time field preserved from Lyra 7.
-- `lr-phone-input` · lr-phone-input.js · `stable` since `4.0.0` · ~57 KiB gzip — a country-aware telephone field whose form value is canonical E.164.
+- `lr-phone-input` · lr-phone-input.js · `stable` since `4.0.0` · ~58 KiB gzip — a country-aware telephone field whose form value is canonical E.164.
 - `lr-time-range` · lr-time-range.js · `stable` since `4.0.0` · ~41 KiB gzip — a two-handle brush/scrubber over a numeric domain.
 - `lr-swatch-picker` · lr-swatch-picker.js · `stable` since `4.0.0` · ~30 KiB gzip — - a single-select picker over a small, fixed set of color swatches with the WAI-ARIA APG `radiogroup` contract built in...
 - `lr-checkbox` · lr-checkbox.js · `stable` since `4.0.0` · ~48 KiB gzip — a boolean form control.
@@ -207,7 +207,7 @@ and optional peers are excluded, so a second component usually costs much less t
 
 ## Media, files & maps — `components/media/` (25)
 
-- `lr-flag` · lr-flag.js · `stable` since `4.0.0` · ~34 KiB gzip — a country/language flag.
+- `lr-flag` · lr-flag.js · `stable` since `4.0.0` · ~35 KiB gzip — a country/language flag.
 - `lr-sequence-playback` · lr-sequence-playback.js · `stable` since `9.0.0` · ~29 KiB gzip — steps a current index through `[0, itemCount)` on a fixed interval (play/pause), the common building block behind ad-hoc play-timers in...
 - `lr-map` · lr-map.js · `stable` since `4.0.0` · ~220 KiB gzip — a modular MapLibre-compatible wrapper with a declarative legend, choropleth GeoJSON layer, markers, and additive `dataLayers` GeoJSON...
 - `lr-map-anchor` · lr-map-anchor.js · `experimental` since `30.1.0` · ~27 KiB gzip — rich, interactive content anchored to a coordinate of its `<lr-map>`.

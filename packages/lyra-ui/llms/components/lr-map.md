@@ -36,6 +36,8 @@ unavailable result, and legend requests answered after the removal are not commi
 
 The base reports the engine's loading state through `aria-busy`. An application can set
 `aria-busy` on the host independently. Removing that attribute resumes the loading-state mirror.
+A deferred map (an off-screen `initialization="visible"` map, or an `interaction` map before input)
+reports `aria-busy="false"`: nothing is loading until construction is admitted.
 Read the settled `center` and `zoom` after an initial URL restoration or a limit clamp. Those
 initialization and constraint writes are silent.
 
@@ -2387,6 +2389,15 @@ undefined`, or changing `choropleth.sourceId` to a different value, now calls `r
   Deferred construction shows the localized initialization placeholder; `map` remains undefined
   and `lr-map-load` waits for construction. Without `IntersectionObserver`, visible admission
   proceeds once the peer and caller inputs are ready.
+- Busy state follows construction, not deferral. Once the viewport check reports the element
+  off-screen (or, for `interaction`, until the first input), the map is deferred: host and base
+  read `aria-busy="false"` even while the peer prefetches. From admission (scrolled into view,
+  idle time, `eager`, input) until the map is built they read `"true"`; afterwards `"false"`. Tell
+  the states apart without a separate signal: deferred is `aria-busy="false"` with `map` undefined
+  and no `error` part; loading is `aria-busy="true"`; built is `map` defined
+  (`lr-map-load` fired, `whenStyleReady()` settled). `idle` waits at most about a second, so it
+  counts as loading. Before the first viewport report a `visible` map reads `"true"`, so an
+  on-screen map never flips to `"false"` before it loads.
 - Once constructed, the owner realm's `ResizeObserver` watches the rendered map container and calls
   the current peer's `resize()` on allocation changes. It is replaced on reconnect/adoption and
   disconnected before peer teardown, so a stale delivery cannot resize a removed map. Browsers

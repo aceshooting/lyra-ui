@@ -168,10 +168,10 @@ const rootHelperRegisteredTags = [];
 // Prior reviewed baseline and allowance:
 // https://github.com/aceshooting/lyra-ui/blob/cd597ad2425cba24e215a21a226df08b77f44aa3/scripts/check-packed-consumer.mjs
 const coreRawBudget = {
-  $comment: 'The complete core graph measures 5,949,255 raw bytes across 156 emitted files after the 33.0 corrections, presets, declarative overlay actions, the lazy token-layer, locale-chain and label-association chunks and the unpatched-hydration self-heal. The raw ceiling was 5,949,312 bytes, the next 64-byte boundary. The bar list, radial bar and category bar components and the pre-upgrade property restore bring the graph to 5,965,714 raw bytes; the ceiling advances to 5,965,760, the next 64-byte boundary. The 33.4 batch (navigation-menu auto collapse, page and toast landmarks, caller-formatter guards, hydration deferral, returnFocusTo, CSV options, viewer fill) brings the graph to 5,984,595 raw bytes; the ceiling advances to 5,984,640, the next 64-byte boundary. The lr-page mobile layout, empty-wrapper fixes and CSP-safe inline styles bring it to 5,986,325 raw bytes; the ceiling advances to 5,986,368, the next 64-byte boundary. The grid tiers, label-in-name and sticky header offsets bring it to 5,988,481 raw bytes; the ceiling advances to 5,988,544. The 33.5 fixes bring it to 5,990,949 raw bytes; the ceiling advances to 5,990,976. Optional peers remain lazy and no WASM is bundled.',
-  reviewedCoreMeasurementBytes: 5_990_949,
+  $comment: 'The complete core graph measures 5,949,255 raw bytes across 156 emitted files after the 33.0 corrections, presets, declarative overlay actions, the lazy token-layer, locale-chain and label-association chunks and the unpatched-hydration self-heal. The raw ceiling was 5,949,312 bytes, the next 64-byte boundary. The bar list, radial bar and category bar components and the pre-upgrade property restore bring the graph to 5,965,714 raw bytes; the ceiling advances to 5,965,760, the next 64-byte boundary. The 33.4 batch (navigation-menu auto collapse, page and toast landmarks, caller-formatter guards, hydration deferral, returnFocusTo, CSV options, viewer fill) brings the graph to 5,984,595 raw bytes; the ceiling advances to 5,984,640, the next 64-byte boundary. The lr-page mobile layout, empty-wrapper fixes and CSP-safe inline styles bring it to 5,986,325 raw bytes; the ceiling advances to 5,986,368, the next 64-byte boundary. The grid tiers, label-in-name and sticky header offsets bring it to 5,988,481 raw bytes; the ceiling advances to 5,988,544. The 33.5 fixes bring it to 5,990,949 raw bytes; the ceiling advances to 5,990,976. The deferred busy-state fixes bring it to 5,991,474 raw bytes; the ceiling advances to 5,991,488. Optional peers remain lazy and no WASM is bundled.',
+  reviewedCoreMeasurementBytes: 5_991_474,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 27,
+  selectedRegressionHeadroomBytes: 14,
 };
 
 /**
@@ -345,8 +345,9 @@ const bundleEntries = {
     // the ceiling advances to the next 64-byte boundary. The workspace MapLibre 6.20.0 engine and
     // the CSP-safe inline styles bring it to 2,647,953 raw bytes; the ceiling advances to the next
     // 64-byte boundary. The cancelable marker activation brings it to 2,649,008 raw bytes; the ceiling
-    // advances to the next 64-byte boundary.
-    maxRawBytes: 2_649_024,
+    // advances to the next 64-byte boundary. The deferred busy-state fix brings it to 2,649,710 raw
+    // bytes; the ceiling advances to the next 64-byte boundary.
+    maxRawBytes: 2_649_728,
   },
   graph: {
     fixture: 'optional',
