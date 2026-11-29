@@ -69,34 +69,40 @@ export const styles = css`
     max-inline-size: none;
     user-select: none;
   }
-  [part='content'] img:where([data-panning]) {
+  :host(:where([click-to-zoom])) [part='content'] img {
+    cursor: zoom-in;
+  }
+  :host(:where([click-to-zoom])) [part='viewport']:where([data-fit='actual']) img {
+    cursor: zoom-out;
+  }
+  [part='viewport'] [part='content'] img:where([data-panning]) {
     cursor: grabbing;
   }
   /* Auto margins center fitted images while positive and leave overflowing edges reachable. */
-  :host(:where([fit='contain'], [fit='width'])) [part='viewport']:where([data-image]) {
+  [part='viewport']:where([data-image]):where([data-fit='contain'], [data-fit='width']) {
     display: flex;
     flex-direction: column;
   }
   /* Percentages on the zoomed box resolve in viewport pixels. Multiply the fitted box
      explicitly so its base size scales with the selected zoom. */
-  :host(:where([fit='contain'], [fit='width'])) [part='viewport']:where([data-image]) [part='content'] {
+  [part='viewport']:where([data-image]):where([data-fit='contain'], [data-fit='width']) [part='content'] {
     flex: none;
     margin: auto;
     min-inline-size: 0;
     inline-size: calc(100% * var(--lr-pan-zoom-zoom, 1));
   }
-  :host([fit='contain']) [part='viewport']:where([data-image]) [part='content'] {
+  [part='viewport']:where([data-image])[data-fit='contain'] [part='content'] {
     min-block-size: 0;
     block-size: calc(100% * var(--lr-pan-zoom-zoom, 1));
   }
-  :host([fit='contain']) [part='content'] img {
+  [part='viewport'][data-fit='contain'] [part='content'] img {
     min-inline-size: 0;
     min-block-size: 0;
     inline-size: 100%;
     block-size: 100%;
     object-fit: contain;
   }
-  :host([fit='width']) [part='content'] img {
+  [part='viewport'][data-fit='width'] [part='content'] img {
     max-inline-size: 100%;
     inline-size: 100%;
     block-size: auto;

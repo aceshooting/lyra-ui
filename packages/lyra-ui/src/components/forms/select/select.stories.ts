@@ -202,7 +202,8 @@ export const RichRows: Story = {
 
 /**
  * `size` walks the library's one form-control ladder, shared with `<lr-button>`/`<lr-input>`/
- * `<lr-textarea>`, so same-tier controls are the same height in a toolbar row. Default `m`.
+ * `<lr-textarea>`, so same-tier controls are the same height in a toolbar row. Open each select
+ * to compare the popup row spacing, including the grouped options. Default `m`.
  */
 export const Sizes: Story = {
   render: () => {
@@ -213,7 +214,7 @@ export const Sizes: Story = {
           (size) => html`
             <lr-select size=${size} placeholder=${`Size "${size}"`}>
               <lr-option value="a">Apple</lr-option>
-              <lr-option value="b">Banana</lr-option>
+              <lr-option value="b" group="Citrus">Lemon</lr-option>
             </lr-select>
           `,
         )}

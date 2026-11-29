@@ -10,7 +10,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -60,6 +60,12 @@ Those writes are temporary ownership, not destructive normalization: when a desc
 removed, moved to another group, disconnected/reconnected, or adopted into another document, the
 group restores that element's latest author-owned `slot` value. An author write made while the group
 owns the projection is remembered and then reprojected until release.
+
+**Slots:** Use `nav-start` for a brand or heading and `nav-end` for actions. These slots sit
+inside `nav`, before and after the tablist and its scroll buttons. They follow logical inline
+direction on top and bottom strips and sit above and below the tablist on side strips. Their size
+reduces the space available to the tabs, including when the overflow menu decides which tabs fit.
+Slotted links and controls keep their normal tab order. Tab arrow keys only navigate the tablist.
 
 Each `<lr-tab>`'s content is projected into the real `role="tab"` button, so a tab can carry an icon
 or badge while the button's accessible name stays exactly its accessibility-exposed flattened text.
@@ -233,6 +239,7 @@ projection slot a standalone `<lr-tab>` uses before a hydrated group assigns its
 **CSS parts:** `base` and `tab-group` are aliases on the same root wrapper around the tablist and
 panels; `nav` (the row wrapping the
 tablist together with the two overflow scroll controls; mirrors the upstream part of the same name),
+`nav-start` and `nav-end` (navigation slot wrappers),
 `tablist` and `tabs` (aliases on the `role="tablist"` row of tab buttons and scroll container),
 `body` (wrapper around all panels), `scroll-button`, `scroll-button__base` and `scroll-button__button` (aliases shared by
 both overflow controls), `scroll-button-start`/`scroll-button--start` and
@@ -247,7 +254,9 @@ The two scroll controls exist in the DOM for horizontal `placement` in scroll mo
 scroll-control opt-out is set. Non-overflow and inactive-edge qualifiers are wrapped in `:where()`, so a consumer's
 own `::part(scroll-button)` rule can override presentation without `!important`.
 
-**Themeable custom properties:** `--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
+**Themeable custom properties:** `--lr-tab-group-nav-slot-gap` (default `var(--lr-space-m)`)
+spaces navigation slot items and separates them from the tab strip.
+`--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
 at each inline scroll edge of the tablist, painted only while the tablist actually overflows and
 only for a horizontal `placement`. `--lr-tab-group-selected-color` (default
 `var(--lr-color-brand)`) — text color of the selected tab, scoped to `[aria-selected='true']` only,

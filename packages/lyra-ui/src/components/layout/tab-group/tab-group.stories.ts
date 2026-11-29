@@ -3,6 +3,7 @@ import { html } from "lit";
 import "../../lr-tab-group.js";
 import "../../lr-tab.js";
 import "../../lr-tab-panel.js";
+import "../../lr-button.js";
 import { storyColor } from "../../../../../../.storybook/theme-contract.js";
 
 const meta: Meta = {
@@ -176,6 +177,19 @@ export const MoreMenuOverflow: Story = {
     <div style="inline-size: var(--lr-size-20rem); max-inline-size: 100%;">
       <lr-tab-group overflow="menu" active="permissions" aria-label="Workspace">
         ${crowdedPanels()}
+      </lr-tab-group>
+    </div>
+  `,
+};
+
+export const NavigationSlots: Story = {
+  name: 'Brand and action in the tab strip',
+  render: () => html`
+    <div style="inline-size: var(--lr-size-30rem); max-inline-size: 100%;">
+      <lr-tab-group overflow="menu" aria-label="Workspace">
+        <strong slot="nav-start">Workspace</strong>
+        ${crowdedPanels()}
+        <lr-button slot="nav-end" size="small">New project</lr-button>
       </lr-tab-group>
     </div>
   `,

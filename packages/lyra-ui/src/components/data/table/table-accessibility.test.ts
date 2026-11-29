@@ -1,6 +1,7 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-table.js';
 import '../../lr-select.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
@@ -10,6 +11,73 @@ import type { LyraTable, TableColumn } from '../../lr-table.js';
 import '../../../translations/ar/data.js';
 import { installTableTestHooks, TableOpenShellElement, sinkElement, sinkTexts, type Row, columns, editableColumns, rows, forcedWidthHeaderCell, priorityColumns } from '../../../../test/table.js';
 installTableTestHooks();
+
+it('applies actionable row cursor and fill on hover and keyboard focus, with an unchanged default', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Records"
+    .columns=${[{ ...columns[0]!, sticky: 'start' }]} .rows=${rows}></lr-table>`);
+  const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+  const background = 'rgb(16, 48, 80)';
+  el.style.setProperty('--lr-table-row-activation-bg', background);
+  expect(getComputedStyle(row).cursor).not.to.equal('pointer');
+  expect(row.getAttribute('aria-keyshortcuts')).to.equal(null);
+  el.rowActivation = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('row-activation')).to.equal(true);
+  expect(getComputedStyle(row).cursor).to.equal('pointer');
+  expect(row.getAttribute('aria-keyshortcuts')).to.equal('Enter Space');
+  expect(getComputedStyle(row).backgroundColor).not.to.equal(background);
+
+  try {
+    await hoverUntilMatched(row, 'Actionable row is hovered');
+    await waitUntil(() => getComputedStyle(row).backgroundColor === background);
+    expect(getComputedStyle(row.querySelector('[data-sticky]')!).backgroundColor).to.equal(background);
+  } finally {
+    await resetMouse();
+  }
+  await focusByKeyboard(row);
+  expect(row.matches(':focus-visible')).to.equal(true);
+  await waitUntil(() => getComputedStyle(row).backgroundColor === background);
+  expect(getComputedStyle(row).outlineStyle).to.equal('solid');
+
+  el.rowActivation = false;
+  await el.updateComplete;
+  expect(row.getAttribute('aria-keyshortcuts')).to.equal(null);
+  expect(getComputedStyle(row).cursor).not.to.equal('pointer');
+});
+
+it('advertises RTL row activation while preserving selection and nested button ownership', async () => {
+  let edits = 0;
+  const el = await fixture<LyraTable<Row>>(html`<lr-table row-activation dir="rtl" aria-label="Records"
+    selection-mode="multiple" .rows=${rows} .rowKey=${(row: Row) => row.id}
+    .columns=${[...columns, { key: 'edit', label: 'Edit', cell: () => html`<button type="button"
+      @click=${() => { edits += 1; }}>Edit</button>` }]}></lr-table>`);
+  const root = el.shadowRoot!;
+  const row = root.querySelector<HTMLElement>('[part="row"]')!;
+  const button = row.querySelector<HTMLButtonElement>('button')!;
+  expect(row.localName).to.equal('tr');
+  expect(row.getAttribute('role')).to.equal('row');
+  expect(row.getAttribute('aria-keyshortcuts')).to.equal('Enter Space');
+  expect(getComputedStyle(row).direction).to.equal('rtl');
+  await expect(el).to.be.accessible();
+
+  const activations: string[] = [];
+  el.addEventListener('lr-row-activate', event => activations.push(event.detail.row.id));
+  await focusByKeyboard(row);
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(row.getAttribute('aria-selected')).to.equal('true');
+  await sendKeys({ press: 'Space' });
+  await el.updateComplete;
+  expect(row.getAttribute('aria-selected')).to.equal('false');
+  row.querySelector<HTMLElement>('[part="cell"]')!.click();
+  await el.updateComplete;
+  expect(row.getAttribute('aria-selected')).to.equal('true');
+  await focusByKeyboard(button);
+  await sendKeys({ press: 'Enter' });
+  expect(edits).to.equal(1);
+  expect(row.getAttribute('aria-selected')).to.equal('true');
+  expect(activations).to.deep.equal([rows[0]!.id, rows[0]!.id, rows[0]!.id]);
+});
 
 for (const direction of ['ltr', 'rtl'] as const) {
   it(`names the expansion column in a populated ${direction} table before and after keyboard expansion`, async () => {

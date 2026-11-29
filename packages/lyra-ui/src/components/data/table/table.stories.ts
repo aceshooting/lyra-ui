@@ -870,11 +870,18 @@ export const RowActions: Story = {
     docs: {
       description: {
         story:
-          'The native Edit button owns its action, but the passive `<lr-format-number>` remains part of the row click surface. Open-shadow custom controls are recognized through the event composed path; an opaque closed-shadow control can opt out of row activation by marking its host `data-table-interactive`.',
+          'With `row-activation`, clicking a row or pressing Enter or Space on the focused row opens its record. The native Edit button owns its own action, while the passive `<lr-format-number>` remains part of the row click surface. Open-shadow controls are recognized through the event composed path. An opaque closed-shadow control can mark its host `data-table-interactive`.',
       },
     },
   },
-  render: () => html`<lr-table .columns=${actionColumns} .rows=${rows}></lr-table>`,
+  render: () => html`
+    <lr-table row-activation aria-label="Records" .columns=${actionColumns} .rows=${rows}
+      @lr-row-activate=${(event: CustomEvent<{ row: DemoRow }>) => {
+        const output = (event.currentTarget as HTMLElement).nextElementSibling;
+        if (output) output.textContent = `Opened ${event.detail.row.name}`;
+      }}></lr-table>
+    <output></output>
+  `,
 };
 
 const narrowPriorityActionColumns: TableColumn<DetailRow>[] = [

@@ -1,0 +1,80 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LyraMap } from '../../lr-map.js';
+
+const track = [
+  { time: 1000, longitude: 2, latitude: 40 },
+  { time: 1100, longitude: 3, latitude: 41 },
+  { time: 1300, longitude: 5, latitude: 42 },
+];
+
+it('seeks by timestamp, reports original indices, and pauses or replaces a running track', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  const progress: { time: number; index: number }[] = [];
+  map.addEventListener('lr-map-playback-progress', event => progress.push((event as CustomEvent).detail));
+  expect(map.playTrack()).to.equal(false);
+  map.playbackTrack = track;
+  expect(map.seekTrack(1250)).to.equal(true);
+  expect(progress.at(-1)).to.deep.equal({ time: 1250, index: 1 });
+  expect(Object.isFrozen(progress.at(-1))).to.equal(true);
+  map.playbackSpeed = 16;
+  expect(map.playTrack()).to.equal(true);
+  await waitUntil(() => progress.at(-1)?.time === 1300);
+  expect(progress.at(-1)?.index).to.equal(2);
+  map.playTrack();
+  map.pauseTrack();
+  map.playbackTrack = [];
+  expect(map.seekTrack(1000)).to.equal(false);
+  expect(map.playTrack()).to.equal(false);
+});
+
+it('rejects duplicate, unordered, oversized and accessor-backed tracks and snapshots accepted points', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  for (const bad of [[track[0]!, track[0]!], [track[2]!, track[1]!], Array(4097).fill(track[0]),
+    [{ ...track[0]!, get time(): number { throw new Error('accessor'); } }]]) {
+    map.playbackTrack = bad;
+    expect(map.playbackTrack.length).to.equal(0);
+  }
+  const point = { ...track[0]! };
+  map.playbackTrack = [point];
+  point.longitude = 99;
+  expect(map.playbackTrack[0]?.longitude).to.equal(2);
+  expect(map.playTrack()).to.equal(false);
+  expect(map.seekTrack(Infinity)).to.equal(false);
+});
+
+it('clamps speed and seeks, stops delivering after disconnect, and reconnects paused at the start', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-map></lr-map></div>`);
+  const map = wrapper.querySelector('lr-map') as LyraMap;
+  let detail = { time: -1, index: -1 };
+  let count = 0;
+  map.addEventListener('lr-map-playback-progress', event => { detail = (event as CustomEvent).detail; count++; });
+  expect(map.playbackSpeed).to.equal(1);
+  expect(map.playbackFollow).to.equal(false);
+  map.playbackSpeed = 10000;
+  expect(map.playbackSpeed).to.equal(64);
+  map.playbackSpeed = NaN;
+  expect(map.playbackSpeed).to.equal(1);
+  map.playbackTrack = track;
+  map.seekTrack(-100);
+  expect(detail).to.deep.equal({ time: 1000, index: 0 });
+  map.seekTrack(9999);
+  expect(detail).to.deep.equal({ time: 1300, index: 2 });
+  map.playTrack();
+  map.pauseTrack();
+  const paused = count;
+  // wait-reason: watch past the 80 ms paint interval to detect any tick after pausing.
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect(count).to.equal(paused);
+  map.playTrack();
+  map.remove();
+  const removed = count;
+  // wait-reason: allow deferred teardown and one paint interval for a stale tick to arrive.
+  await new Promise(resolve => setTimeout(resolve, 125));
+  expect(count).to.equal(removed);
+  wrapper.append(map);
+  expect(detail).to.deep.equal({ time: 1000, index: 0 });
+  const reconnected = count;
+  // wait-reason: watch past the paint interval to ensure reconnection leaves playback paused.
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect(count).to.equal(reconnected);
+});

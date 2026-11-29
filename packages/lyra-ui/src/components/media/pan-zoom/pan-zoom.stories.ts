@@ -57,6 +57,12 @@ export const BoundedPortrait: Story = {
   ></lr-pan-zoom>`,
 };
 
+export const ClickToInspect: Story = {
+  render: () => html`<lr-pan-zoom click-to-zoom fit="contain" src=${portrait}
+    alt="Portrait illustration" aria-label="Inspect portrait"
+    style="inline-size: min(100%, 28rem); block-size: 18rem"></lr-pan-zoom>`,
+};
+
 export const EmbeddedPortrait: Story = {
   render: () => html`<lr-pan-zoom
     frame="plain"

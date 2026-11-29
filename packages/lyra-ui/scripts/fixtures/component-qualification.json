@@ -34559,6 +34559,9 @@
           "src/components/media/map/map-style-overrides.test.ts",
           "src/components/media/map/map-style-value.test.ts",
           "src/components/media/map/map-tile-source-scale.test.ts",
+          "src/components/media/map/map-track-playback-native.test.ts",
+          "src/components/media/map/map-track-playback.property.test.ts",
+          "src/components/media/map/map-track-playback.test.ts",
           "src/components/media/map/map-vector-style-lowering.property.test.ts",
           "src/components/media/map/map-vector-style.property.test.ts",
           "src/components/media/map/map-vector-style.test.ts",
@@ -34931,6 +34934,9 @@
           "src/components/media/map/map-style-overrides.test.ts",
           "src/components/media/map/map-style-value.test.ts",
           "src/components/media/map/map-tile-source-scale.test.ts",
+          "src/components/media/map/map-track-playback-native.test.ts",
+          "src/components/media/map/map-track-playback.property.test.ts",
+          "src/components/media/map/map-track-playback.test.ts",
           "src/components/media/map/map-vector-style-lowering.property.test.ts",
           "src/components/media/map/map-vector-style.property.test.ts",
           "src/components/media/map/map-vector-style.test.ts",
@@ -42038,8 +42044,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/pan-zoom/pan-zoom-remediation.test.ts",
-              "test": "leaves browser zoom shortcuts with Ctrl, Meta or Alt to the browser",
+              "file": "src/components/media/pan-zoom/pan-zoom-anchor.test.ts",
+              "test": "opts into click-to-zoom, keeps the cursor anchored and offers a centered keyboard toggle",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -42171,6 +42177,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/pan-zoom/pan-zoom-anchor.test.ts",
           "src/components/media/pan-zoom/pan-zoom-remediation.test.ts",
           "src/components/media/pan-zoom/pan-zoom.test.ts"
         ],
@@ -57329,8 +57336,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "actually renders no mask under forced colors, in both LTR and RTL, while only one logical edge is reachable",
+              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+              "test": "flanks the tablist in each placement and preserves panels named like the slots",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -57415,7 +57422,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 577,
+              "line": 583,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57606,8 +57613,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "actually renders no mask under forced colors, in both LTR and RTL, while only one logical edge is reachable",
+              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+              "test": "flanks the tablist in each placement and preserves panels named like the slots",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -57704,7 +57711,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 577,
+              "line": 583,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57902,8 +57909,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "actually renders no mask under forced colors, in both LTR and RTL, while only one logical edge is reachable",
+              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+              "test": "flanks the tablist in each placement and preserves panels named like the slots",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -57988,7 +57995,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 577,
+              "line": 583,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58088,6 +58095,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/data/table/table-accessibility.test.ts",
+              "test": "advertises RTL row activation while preserving selection and nested button ownership",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/data/table/table-accessibility.test.ts",
               "test": "names the expansion column in a populated ${direction} table before and after keyboard expansion",
@@ -58283,7 +58296,7 @@
           "evidence": [
             {
               "file": "src/components/data/table/table-accessibility.test.ts",
-              "test": "names the expansion column in a populated ${direction} table before and after keyboard expansion",
+              "test": "advertises RTL row activation while preserving selection and nested button ownership",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -58294,7 +58307,7 @@
           "evidence": [
             {
               "file": "src/components/data/table/table-accessibility.test.ts",
-              "line": 14,
+              "test": "advertises RTL row activation while preserving selection and nested button ownership",
               "kind": "rendered RTL test signal"
             }
           ]

@@ -380,6 +380,13 @@ export const styles = css`
     --_lr-table-row-bg: var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')});
     background: var(--_lr-table-row-bg);
   }
+  :host([row-activation]) [part='row'] {
+    cursor: pointer;
+  }
+  :host([row-activation]) [part='row']:where(:hover, :focus-visible):not(:where(:active)) {
+    --_lr-table-row-bg: var(--lr-table-row-activation-bg, var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')}));
+    background: var(--_lr-table-row-bg);
+  }
   /* MUST stay after the selected-row rule above -- both are (0,2,0), so source order alone decides,
      and the selected row is the one a user presses to DEselect. */
   [part='row']:active {

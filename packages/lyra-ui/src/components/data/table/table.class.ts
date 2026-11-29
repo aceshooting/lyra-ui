@@ -262,6 +262,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-cell-editor-border-color=var(--lr-color-border)] - Resting border color of inline cell editors.
  * @cssprop [--lr-table-cell-editor-focus-border-color=var(--lr-color-brand)] - Border color of an inline editor with visible focus.
  * @cssprop --lr-table-row-hover-bg - Hover background of the row.
+ * @cssprop --lr-table-row-activation-bg - Hover and keyboard-focus background when row-activation is enabled. Falls back to the row hover background.
  * @cssprop --lr-table-row-active-bg - Active background of the row.
  * @cssprop --lr-table-sortable-header-hover-bg - Hover background of the sortable header.
  * @cssprop --lr-table-sortable-header-active-bg - Active background of the sortable header.
@@ -659,6 +660,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: false }) rowKey?: (row: T) => K;
   /** Allows no selection, one selected row or multiple selected rows. */
   @property({ reflect: true, attribute: 'selection-mode' }) selectionMode: TableSelectionMode = 'none';
+  /** Give rows a pointer cursor, hover and keyboard-focus feedback, and advertised Enter/Space
+   * shortcuts when the application uses `lr-row-activate` to open or act on a record. */
+  @property({ type: Boolean, attribute: 'row-activation', reflect: true }) rowActivation = false;
   /** Who owns `expandedRowKeys`, mirroring `selectionMode`'s three members. `'none'` (the default,
    *  and the behaviour this component shipped with) leaves the set entirely consumer-controlled:
    *  activation only reports `lr-row-expand-toggle`. `'single'` and `'multiple'` self-manage the
@@ -3734,6 +3738,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                           data-row-key=${token}
                           ?data-stripe=${entryIndex % 2 === 0}
                           aria-selected=${this.selectionMode === 'none' ? nothing : selected ? 'true' : 'false'}
+                          aria-keyshortcuts=${this.rowActivation ? 'Enter Space' : nothing}
                           tabindex=${token === focusedRow ? '0' : '-1'}
                           ${applyRowAttributes(this.rowAttributeMap(row, entryIndex))}
                         >

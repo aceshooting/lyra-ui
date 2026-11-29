@@ -311,3 +311,40 @@ test('a member exception lowers only the reviewed members of every matching rout
   assert.throws(() => applyReviewedExceptions(changes, reviewed([{ key: ':property:lr-child' }]),
     { baseline: before, current: after }), /members need key, before and after/);
 });
+
+test('a defaulted generic member review follows only the named declaration through public routes', () => {
+  const snapshot = (list, other = 'Other { item: unknown; }') => packageFixture({
+    'dist/sample.d.ts': `export declare class ${list}
+      export declare class ${other}
+      export interface ListConsumer { list: List }
+      export interface Both { list: List; other: Other }`,
+  });
+  const before = snapshot('List { item: unknown; }');
+  const review = { exceptions: [{
+    changeId: 'subpath-export:*',
+    declaration: 'subpath-export:./sample.js:List',
+    requiredBump: 'major', allowedBump: 'minor', reason: 'The item still defaults to unknown.',
+    reviewer: 'maintainer', reviewedOn: '2026-11-29',
+    members: [
+      { key: ':property:item:type', before: 'unknown', after: 'T0_0' },
+      { key: ':type-parameters', before: [], after: [
+        { name: 'T0_0', constraint: null, default: 'unknown', in: false, out: false, const: false },
+      ] },
+    ],
+  }] };
+  const compare = (after) => applyReviewedExceptions(diffPublicApi(before, after), review, { baseline: before, current: after });
+  const list = 'List<T = unknown> { item: T; }';
+  const compatible = compare(snapshot(list));
+  assert.ok(compatible.some(({ id, exception }) => id.endsWith(':ListConsumer:dependencies') && exception));
+  assert.notEqual(minimumRequiredBump(compatible), 'major');
+
+  // Both declarations now have identical old and new contract hashes. The second declaration
+  // and its dependents still require their own review.
+  const mixed = compare(snapshot(list, 'Other<T = unknown> { item: T; }'));
+  assert.equal(mixed.find(({ id }) => id.endsWith(':Other:contract')).bump, 'major');
+  assert.equal(mixed.find(({ id }) => id.endsWith(':Both:dependencies')).bump, 'major');
+  for (const generic of ['T', 'T = string', 'T extends string = string']) {
+    assert.throws(() => compare(snapshot(`List<${generic}> { item: T; }`)), /does not match/);
+  }
+  assert.throws(() => compare(snapshot('List<T = unknown> { item: T[]; }')), /does not match/);
+});

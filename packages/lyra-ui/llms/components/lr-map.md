@@ -264,6 +264,25 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 
 ### Composing independent map modules
 
+Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
+`LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
+uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 4,096 observations in
+strictly increasing time order. Assignment snapshots the points, stops playback and starts at
+the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
+and oversized or empty lists clear the route. A single observation displays a stationary head.
+
+`playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
+one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
+timestamp to the ends and preserves a running clock. Set `playbackSpeed` (`playback-speed`,
+default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
+and the shortest longitude interval. With reduced motion it steps between recorded observations.
+Set `playbackFollow` (`playback-follow`, default false) to center the camera with instant jumps.
+A genuine disconnect stops the clock. Reconnecting displays the first observation again.
+
+The modular and MapLibre engines both restore the current route after a style swap. When using
+playback, reserve the native source
+`lyra-track-playback` and the layer IDs `lyra-track-playback-trail` and `lyra-track-playback-head`.
+
 `setOverlayGroup(key, { sources, layers, images, styleOverrides }, { order })` registers one
 module's contribution without an application-side aggregator; `removeOverlayGroup(key)` removes
 only that module's resources. Groups are appended after `overlays`, `images` and `styleOverrides`
@@ -1745,6 +1764,11 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 | `map.fitBounds()` / `flyTo()` / `easeTo()` / `jumpTo()` | the same-named element methods, which write back into `center`/`zoom` |
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
+- `lr-map-playback-progress` supplies
+  `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`
+  to look up the latest reached observation in the original list, such as an associated photo.
+  Use `time` to synchronize an external scrubber. Normal playback updates up to about 12 times per
+  second. Seeks and endpoints are delivered immediately.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),

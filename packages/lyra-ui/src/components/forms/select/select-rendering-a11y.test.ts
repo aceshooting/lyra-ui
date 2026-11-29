@@ -1,4 +1,5 @@
 import { resolvedColorIn, resolvedInShadow } from '../../../../test/shadow-style.js';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { measureListboxRow, settlePointerStyle as settle } from '../../../../test/row-style.js';
 import { fixture, expect, oneEvent, html, waitUntil, aTimeout } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -1772,6 +1773,60 @@ it("names a chip, the trigger and the listbox row by the raw value when the opti
 });
 
 describe('shared listbox row geometry', () => {
+  it('sizes slotted and grouped popup rows with live changes to the select size', async () => {
+    const select = await fixture<LyraSelect>(html`
+      <lr-select open>
+        <lr-option value="apple">Apple</lr-option>
+        <lr-option value="lemon" group="Citrus">Lemon</lr-option>
+      </lr-select>
+    `);
+    await waitUntil(() => rows(select).length === 2);
+    const measure = () => [...rows(select)].map(row => {
+      const style = getComputedStyle(row);
+      return {
+        height: row.getBoundingClientRect().height,
+        padding: parseFloat(style.paddingBlockStart),
+        font: parseFloat(style.fontSize),
+      };
+    });
+    expect(rows(select)[1]!.parentElement?.getAttribute('role')).to.equal('group');
+    const [medium] = measure();
+    expect(medium!.height).to.be.greaterThan(24);
+
+    for (const size of ['s', 'small', 'xs', '2xs', 'l', 'large', 'xl', 'medium'] as const) {
+      select.size = size;
+      await select.updateComplete;
+      const [plain, grouped] = measure();
+      expect(plain, size).to.deep.equal(grouped);
+      expect(plain!.height, size).to.be.at.least(24);
+      if (['s', 'small', 'xs', '2xs'].includes(size)) {
+        expect(plain!.height, size).to.be.lessThan(medium!.height);
+        expect(plain!.padding, size).to.be.lessThan(medium!.padding);
+      } else if (size !== 'medium') {
+        expect(plain!.height, size).to.be.greaterThan(medium!.height);
+        expect(plain!.padding, size).to.be.greaterThan(medium!.padding);
+      } else {
+        expect(plain).to.deep.equal(medium);
+      }
+    }
+
+    select.size = '2xs';
+    await select.updateComplete;
+    const restore = forceCoarsePointer(select);
+    try {
+      expect(measure()[0]!.height).to.be.at.least(44);
+      select.size = 'medium';
+      await select.updateComplete;
+      expect(measure()[0]).to.deep.equal(medium);
+    } finally {
+      restore();
+    }
+
+    select.removeAttribute('size');
+    await select.updateComplete;
+    expect(measure()[0]).to.deep.equal(medium);
+  });
+
   it('aligns lr-select end adornments to the row end, like lr-combobox', async () => {
     const el = await fixture<LyraSelect>(html`
       <lr-select open>

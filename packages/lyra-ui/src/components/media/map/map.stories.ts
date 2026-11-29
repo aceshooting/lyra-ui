@@ -2635,3 +2635,36 @@ export const FullBleedCanvas: StoryObj = {
     </section>
   `,
 };
+
+/** Play time-stamped GPS observations and use the original sample index to show a field note. */
+export const RoutePlayback: Story = {
+  render: () => {
+    const notes = ['Departed', 'Crossed the river', 'Arrived'];
+    const track = [
+      { time: 0, longitude: 2.32, latitude: 48.85 },
+      { time: 3000, longitude: 2.34, latitude: 48.86 },
+      { time: 8000, longitude: 2.37, latitude: 48.87 },
+    ];
+    let map: LyraMap | undefined;
+    let position: HTMLInputElement | undefined;
+    let note: HTMLElement | undefined;
+    return html`<div>
+      <button type="button" @click=${() => map?.playTrack()}>Play</button>
+      <button type="button" @click=${() => map?.pauseTrack()}>Pause</button>
+      <label>Track time <input type="range" min="0" max="8000" step="1" value="0"
+        ${ref(node => { position = node as HTMLInputElement | undefined; })}
+        @input=${(event: Event) => map?.seekTrack((event.currentTarget as HTMLInputElement).valueAsNumber)}></label>
+      <label>Speed <select @change=${(event: Event) => { if (map) map.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>
+        <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
+      </select></label>
+      <label><input type="checkbox" @change=${(event: Event) => { if (map) map.playbackFollow = (event.currentTarget as HTMLInputElement).checked; }}> Follow head</label>
+      <p ${ref(node => { note = node as HTMLElement | undefined; })}>${notes[0]}</p>
+      <lr-map ${ref(node => { map = node as LyraMap | undefined; })} .mapStyle=${LYRA_MAP_EMPTY_STYLE}
+        .center=${[2.345, 48.86]} .zoom=${12} .playbackTrack=${track}
+        @lr-map-playback-progress=${(event: LyraMapEventMap['lr-map-playback-progress']) => {
+          if (position) position.valueAsNumber = event.detail.time;
+          if (note) note.textContent = notes[event.detail.index] ?? '';
+        }}></lr-map>
+    </div>`;
+  },
+};

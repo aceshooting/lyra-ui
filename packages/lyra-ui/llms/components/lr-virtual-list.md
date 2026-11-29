@@ -42,17 +42,30 @@ key, focus ownership and accessible list position. `indexAtOffset()` returns the
 the visual row. A count passed to `offsetForIndex()` includes the final partial row. Overscan is
 measured in visual rows. Grouped lists and `item-role="row"` use the single-column layout.
 
+In TypeScript, `LyraVirtualList<T = unknown>` uses the same row type for `items`, `source`,
+`renderItem`, and `keyFunction`. Specify it when constructing a list or typing a template ref.
+A plain `document.createElement('lr-virtual-list')` uses the default `unknown` item type.
+
+```ts
+import { LyraVirtualList } from '@aceshooting/lyra-ui/components/lr-virtual-list.js';
+
+const messages = new LyraVirtualList<{ id: number; subject: string }>();
+messages.items = [{ id: 1, subject: 'Welcome' }];
+messages.keyFunction = row => row.id;
+messages.renderItem = row => row.subject;
+```
+
 **Properties:**
 
-- `items: readonly unknown[] = []` (attribute: false) — the full, non-windowed item collection. JS-only; set via
+- `items: readonly T[] = []` (attribute: false) — the full, non-windowed item collection. JS-only; set via
   a property/lit-html binding (`.items=`), not an HTML attribute. This remains the compatibility
   source whenever `source` is unset. Its sequence is copied, bounded (the first 10,000 rows; a
   development warning names the property), and frozen while generic row identities are retained;
   assign a new array after sequence changes. Assigning the same array again, even after mutating it,
   is ignored, so re-committing the same rows never moves any row or cancels a pending
   `scrollToIndex()` correction.
-- `source?: LyraVirtualListSource` (attribute: false) — a readonly array or a count/index-backed
-  `{ readonly count: number; itemAt(index): unknown; keyAt?(index): string | number;
+- `source?: LyraVirtualListSource<T>` (attribute: false) — a readonly array or a count/index-backed
+  `{ readonly count: number; itemAt(index): T; keyAt?(index): string | number;
 indexOfKey?(key): number }`. When set it takes precedence over `items`. The indexed form performs
   bounded random access for only the rendered window instead of allocating `0…count`; invalid counts
   normalize to zero. Prefer a stable object identity and stable `keyAt`/`indexOfKey` implementations
@@ -63,7 +76,7 @@ indexOfKey?(key): number }`. When set it takes precedence over `items`. The inde
   not capped, so use one beyond 10,000 rows. After changing an indexed count or callback closure,
   call `requestUpdate()` to refresh the source and active-key lookup; this also works when a
   named property update is pending. `groups` keeps at most 10,000 entries and 50,000 nested values.
-- `renderItem: (item: unknown, index: number) => unknown = () => nothing` (attribute: false) — renders
+- `renderItem: (item: T, index: number) => unknown = () => nothing` (attribute: false) — renders
   one row's content, typically returning a `lit-html` `TemplateResult`. JS-only. The returned value
   is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light DOM, so
   document-level selectors cannot style arbitrary returned descendants. Use inherited custom
@@ -75,7 +88,7 @@ those extra lines. This is direction-neutral: LTR and RTL use the same inline-si
 intentionally preserve an unbroken row, set `white-space: nowrap` on the caller-rendered content; the
 list's `base` scroll container exposes horizontal scrolling for that explicit opt-out.
 
-- `keyFunction?: (item: unknown, index: number) => string | number` (attribute: false) — derives a
+- `keyFunction?: (item: T, index: number) => string | number` (attribute: false) — derives a
   row's stable reconciliation key. JS-only. Falls back to the effective source index when omitted,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback

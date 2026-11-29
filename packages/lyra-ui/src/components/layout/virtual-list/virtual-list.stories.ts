@@ -57,8 +57,7 @@ const narrowMessages: DemoMessage[] = [
   },
 ];
 
-const renderMessage = (item: unknown, index: number) => {
-  const m = item as DemoMessage;
+const renderMessage: LyraVirtualList<DemoMessage>['renderItem'] = (m, index) => {
   return html`
     <div style="display:flex; gap:0.5rem; padding:0.5rem 0.75rem; border-block-end:1px solid var(--lr-color-border);">
       <strong style="flex:0 0 auto; min-inline-size:5rem;">${m.author}</strong>
@@ -67,7 +66,7 @@ const renderMessage = (item: unknown, index: number) => {
   `;
 };
 
-const keyFunction = (item: unknown) => (item as DemoMessage).id;
+const keyFunction: LyraVirtualList<DemoMessage>['keyFunction'] = item => item.id;
 
 const meta: Meta = {
   title: 'VirtualList',
@@ -343,8 +342,8 @@ export const StickyGroups: Story = {
         style="max-width:32rem; --lr-virtual-list-height:20rem; --lr-virtual-list-sticky-group-bg:var(--lr-color-surface-raised)"
         .items=${rows}
         .groups=${groupStarts}
-        .renderItem=${(item: unknown, index: number) =>
-          index % groupSize === 0 ? header((item as Row).group) : renderMessage(item, index)}
+        .renderItem=${(item: Row, index: number) =>
+          index % groupSize === 0 ? header(item.group) : renderMessage(item, index)}
         .keyFunction=${keyFunction}
         .renderStickyGroup=${(group: { key: string | number }) => header(String(group.key))}
       ></lr-virtual-list>

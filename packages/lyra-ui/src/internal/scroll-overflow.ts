@@ -96,17 +96,19 @@ export class ScrollOverflowController implements ReactiveController {
    * @param host The component; registers itself so `hostUpdated`/`hostDisconnected` fire.
    * @param resolve Returns the scrollable track, re-resolved on every host update so a re-rendered
    *   (replaced) element is picked up rather than a stale reference kept alive.
-   * @param onResize Invoked from inside this controller's own `ResizeObserver` callback (never from
-   *   the synchronous `sync()` path, which the host's own `updated()` already covers) -- lets a
+   * @param onResize Invoked after a resize measurement (never from the synchronous `sync()` path,
+   *   which the host's own `updated()` already covers). This lets a
    *   consumer with extra resize-driven bookkeeping (e.g. `<lr-tab-group>`'s scroll-edge
    *   availability) piggyback on this controller's single observer instance instead of standing up
    *   a second one, which would double-count in anything stubbing `ResizeObserver` globally and
    *   need its own independent owner-realm rebind on adoption.
+   * @param scheduleResize Defers the resize pass when its style changes can resize the track.
    */
   constructor(
     host: ReactiveControllerHost,
     private readonly resolve: () => Element | null | undefined,
     private readonly onResize?: () => void,
+    private readonly scheduleResize?: (measure: () => void) => void,
   ) {
     host.addController(this);
   }
@@ -134,7 +136,7 @@ export class ScrollOverflowController implements ReactiveController {
       }
       const ResizeObserverConstructor = ownerWindow?.ResizeObserver;
       if (element && ResizeObserverConstructor) {
-        const observer = new ResizeObserverConstructor(() => {
+        const measure = (): void => {
           if (
             this.#observer !== observer ||
             this.#observed !== element ||
@@ -144,6 +146,10 @@ export class ScrollOverflowController implements ReactiveController {
           }
           this.measure();
           this.onResize?.();
+        };
+        const observer = new ResizeObserverConstructor(() => {
+          if (this.scheduleResize) this.scheduleResize(measure);
+          else measure();
         });
         this.#observer = observer;
         observer.observe(element);
@@ -222,11 +228,13 @@ export class ScrollOverflowController implements ReactiveController {
  * detail on the component's documented member surface.
  *
  * @param onResize See `ScrollOverflowController`'s constructor param of the same name.
+ * @param scheduleResize See `ScrollOverflowController`'s constructor param of the same name.
  */
 export function observeScrollOverflow(
   host: ReactiveControllerHost,
   resolve: () => Element | null | undefined,
   onResize?: () => void,
+  scheduleResize?: (measure: () => void) => void,
 ): ScrollOverflowController {
-  return new ScrollOverflowController(host, resolve, onResize);
+  return new ScrollOverflowController(host, resolve, onResize, scheduleResize);
 }

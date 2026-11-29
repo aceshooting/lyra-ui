@@ -94232,6 +94232,26 @@
             "default": false
           },
           {
+            "name": "playback-follow",
+            "property": "playbackFollow",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "playback-speed",
+            "property": "playbackSpeed",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
+          },
+          {
             "name": "projection",
             "property": "projection",
             "type": "LyraMapProjection | undefined",
@@ -94790,6 +94810,35 @@
             "default": false
           },
           {
+            "name": "playbackFollow",
+            "attribute": "playback-follow",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "playbackSpeed",
+            "attribute": "playback-speed",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
+          },
+          {
+            "name": "playbackTrack",
+            "attribute": null,
+            "type": "readonly LyraMapTrackPoint[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "projection",
             "attribute": "projection",
             "type": "LyraMapProjection | undefined",
@@ -95048,6 +95097,12 @@
             "name": "lr-map-pick-cancel-request",
             "type": "CustomEvent<Readonly<{ source: 'control' }>>",
             "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-map-playback-progress",
+            "type": "CustomEvent<LyraMapPlaybackProgressDetail>",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -96266,6 +96321,24 @@
             ]
           },
           {
+            "name": "pauseTrack",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "playTrack",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
             "name": "project",
             "overloads": [
               {
@@ -96311,6 +96384,22 @@
                   {
                     "name": "key",
                     "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "seekTrack",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "time",
+                    "type": "number",
                     "optional": false,
                     "hasDefault": false
                   }
@@ -116444,6 +116533,16 @@
             "default": null
           },
           {
+            "name": "click-to-zoom",
+            "property": "clickToZoom",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "fit",
             "property": "fit",
             "type": "LyraImageFit",
@@ -116554,6 +116653,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "clickToZoom",
+            "attribute": "click-to-zoom",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "fit",
@@ -116808,6 +116917,15 @@
             ]
           },
           {
+            "name": "centerView",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "click",
             "overloads": [
               {
@@ -116864,6 +116982,28 @@
             "overloads": [
               {
                 "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "zoomTo",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "zoom",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "point",
+                    "type": "LyraPanZoomPoint",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "void"
               }
             ]
@@ -155998,6 +156138,14 @@
           {
             "name": "nav",
             "deprecated": null
+          },
+          {
+            "name": "nav-end",
+            "deprecated": null
+          },
+          {
+            "name": "nav-start",
+            "deprecated": null
           }
         ],
         "events": [
@@ -156043,6 +156191,14 @@
           },
           {
             "name": "nav",
+            "deprecated": null
+          },
+          {
+            "name": "nav-end",
+            "deprecated": null
+          },
+          {
+            "name": "nav-start",
             "deprecated": null
           },
           {
@@ -156145,6 +156301,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-tab-group-nav-slot-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
           },
           {
             "name": "--lr-tab-group-panel-hover-outline-color",
@@ -156872,6 +157034,16 @@
             "hasDefault": false
           },
           {
+            "name": "row-activation",
+            "property": "rowActivation",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "scroll-mode",
             "property": "scrollMode",
             "type": "TableScrollMode",
@@ -157508,6 +157680,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "rowActivation",
+            "attribute": "row-activation",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "rowAttributes",
@@ -158389,6 +158571,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "--lr-table-row-activation-bg",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-table-row-active-bg",
@@ -181285,7 +181472,7 @@
           {
             "name": "items",
             "attribute": null,
-            "type": "readonly unknown[]",
+            "type": "readonly T[]",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -181295,7 +181482,7 @@
           {
             "name": "keyFunction",
             "attribute": null,
-            "type": "( item: unknown, index: number ) => string | number | undefined",
+            "type": "( item: T, index: number ) => string | number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -181362,7 +181549,7 @@
           {
             "name": "renderItem",
             "attribute": null,
-            "type": "( item: unknown, index: number ) => unknown",
+            "type": "( item: T, index: number ) => unknown",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -181428,7 +181615,7 @@
           {
             "name": "source",
             "attribute": null,
-            "type": "LyraVirtualListSource | undefined",
+            "type": "LyraVirtualListSource<T> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,

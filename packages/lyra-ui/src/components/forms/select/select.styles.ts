@@ -578,6 +578,18 @@ export const styles = css`
     text-align: start;
     cursor: pointer;
   }
+  /* The medium listbox keeps its original row spacing. Other tiers use the select's resolved
+     control geometry, including rows rendered under a group heading. */
+  :host(:where([size="2xs"], [size="xs"], [size="s"], [size="small"], [size="l"], [size="large"], [size="xl"])) [part="option"] {
+    min-block-size: var(--_lr-select-sized-option-min-height, var(--lr-size-24px));
+    padding: var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline);
+    font-size: var(--lr-form-control-font-size);
+  }
+  @media (hover: none), (pointer: coarse) {
+    [part="listbox"] {
+      --_lr-select-sized-option-min-height: max(var(--lr-size-24px), var(--_lr-touch-target-min));
+    }
+  }
   [part="option"][aria-selected="true"] {
     /* Per-component indirection (var() fallbacks to the shared brand tokens leave unset rendering
        unchanged), like the active-bg indirection below and lr-segmented's/lr-tab-group'

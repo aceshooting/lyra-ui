@@ -32,6 +32,17 @@ export const styles = css`
     min-inline-size: 0;
     min-block-size: 0;
   }
+  :where([part="nav-start"], [part="nav-end"]) {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+  :where([part="nav-start"]) ::slotted(*) {
+    margin-inline-end: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+  }
+  :where([part="nav-end"]) ::slotted(*) {
+    margin-inline-start: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+  }
   /* Keep descriptor CSS measurable without painting, accepting input, or extending scrollable
      document bounds. This box introduces no containment or container-query context. */
   [data-descriptor-staging] {
@@ -373,6 +384,7 @@ export const styles = css`
      Inline fallback so consumers can set it on the group or an ancestor. */
   :host([placement="start"]) [part="nav"],
   :host([placement="end"]) [part="nav"] {
+    flex-direction: column;
     flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: var(
@@ -380,6 +392,17 @@ export const styles = css`
       var(--lr-size-12rem)
     );
     max-block-size: 100%;
+  }
+  :host(:is([placement="start"], [placement="end"])) :where([part="nav-start"], [part="nav-end"]) {
+    flex-direction: column;
+  }
+  :host(:is([placement="start"], [placement="end"])) :where([part="nav-start"]) ::slotted(*) {
+    margin-inline-end: 0;
+    margin-block-end: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
+  }
+  :host(:is([placement="start"], [placement="end"])) :where([part="nav-end"]) ::slotted(*) {
+    margin-inline-start: 0;
+    margin-block-start: var(--lr-tab-group-nav-slot-gap, var(--lr-space-m));
   }
   :host([placement="start"]) [part~="base"],
   :host([placement="end"]) [part~="base"] {

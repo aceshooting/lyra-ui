@@ -82,6 +82,8 @@ import {
   type MaplibreModule,
 } from './map-loader.js';
 import { styles } from './map.styles.js';
+import { admitPlaybackTrack, createTrackPlayback, trackOverlay, trackPosition, type LyraMapTrackPoint, type LyraMapPlaybackProgressDetail } from './map-track-playback.js';
+export type { LyraMapTrackPoint, LyraMapPlaybackProgressDetail } from './map-track-playback.js';
 import { mapLayerHittable, queryMapHit, type MapHitRule, type LyraMapFeatureValue } from './map-hit-test.js';
 export type { LyraMapFeatureValue } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
@@ -2058,6 +2060,7 @@ export interface LyraMapEventMap {
   'lr-map-pointer-leave': CustomEvent<null>;
   'lr-map-contextmenu': CustomEvent<LyraMapInteractionDetail>;
   'lr-map-pick': CustomEvent<LyraMapPickDetail>;
+  'lr-map-playback-progress': CustomEvent<LyraMapPlaybackProgressDetail>;
   'lr-map-load': CustomEvent<null>;
   'lr-map-geolocate': CustomEvent<LyraMapGeolocateDetail>;
   'lr-map-geolocate-error': CustomEvent<LyraMapGeolocateErrorDetail>;
@@ -2184,6 +2187,7 @@ export interface LyraMapEventMap {
  * @csspart initialization-controls - Decorative requested controls, also exposing controls. After construction it
  *   remains only while requested controls are pending, `aria-hidden`, inert and without pointer events.
  * @csspart initialization-corner - Decorative control corner, also exposing its controls-top-left, controls-top-right, controls-bottom-left or controls-bottom-right token.
+ * @event lr-map-playback-progress - Playback advanced or was repositioned. Detail: `{ time: number; index: number }` (LyraMapPlaybackProgressDetail).
  * @event lr-map-style-load - `detail: { generation }` (`LyraMapReadinessDetail`). Fired once per
  *   connection/style after generated and registered overlays, images, style overrides and their
  *   asynchronous preparation are restored.
@@ -2647,6 +2651,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     'lr-map-move',
     'lr-map-export-error',
     'lr-map-geolocate',
+    'lr-map-playback-progress',
     'lr-map-style-load',
     'lr-map-idle',
     'lr-map-view-change',
@@ -4057,7 +4062,70 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * a dev warning; self-anchors and cross-owner cycles reject before mutation. Placement shares the 128-group/4,096-layer budget with owned overlays. */
   @property({ attribute: false }) styleOverrides: readonly LyraMapStyleOverride[] = [];
 
-  private readonly overlayGroups = new Map<string, { readonly order: number; readonly sequence: number; readonly group: LyraMapOverlayGroup }>();
+  private trackPoints: readonly LyraMapTrackPoint[] = Object.freeze([]);
+  private readonly trackGroupKey = Symbol('playback');
+  private trackPlayer?: ReturnType<typeof createTrackPlayback>;
+  private trackRate = 1;
+  private trackHead?: [number, number];
+
+  /** Up to 4,096 timestamped WGS84 observations, in strictly increasing millisecond order.
+   * Assignment snapshots the points, pauses playback and resets to the start. Invalid or empty tracks clear playback. */
+  @property({ attribute: false })
+  get playbackTrack(): readonly LyraMapTrackPoint[] { return this.trackPoints; }
+  set playbackTrack(input: readonly LyraMapTrackPoint[]) {
+    if (input === this.trackPoints) return;
+    const previous = this.trackPoints;
+    this.trackPoints = admitPlaybackTrack(input);
+    this.resetTrackPlayback();
+    this.requestUpdate('playbackTrack', previous);
+  }
+  /** Playback rate multiplier, clamped to 0.0625–64. Nonfinite input restores normal speed. */
+  @property({ attribute: 'playback-speed', converter: blankNumberConverter(1) })
+  get playbackSpeed(): number { return this.trackRate; }
+  set playbackSpeed(value: number) {
+    const previous = this.trackRate;
+    this.trackRate = finiteRange(value, 1, 1 / 16, 64);
+    this.trackPlayer?.setRate(this.trackRate);
+    this.requestUpdate('playbackSpeed', previous);
+  }
+  /** Center on the playback head as it moves. Reduced motion follows observed positions with instant camera jumps. */
+  @property({ attribute: 'playback-follow', type: Boolean }) playbackFollow = false;
+
+  /** Start or resume playback, restarting at the beginning after reaching the end. Returns false without a connected multi-point track. */
+  playTrack(): boolean { return this.isConnected && (this.trackPlayer?.play() ?? false); }
+  /** Pause at the current track time. */
+  pauseTrack(): void { this.trackPlayer?.pause(); }
+  /** Seek to a timestamp in milliseconds, clamped to the track range. A playing track continues unless it reaches the end. */
+  seekTrack(time: number): boolean {
+    if (!this.isConnected || !this.trackPlayer || !Number.isFinite(time)) return false;
+    this.trackPlayer.seek(time);
+    return true;
+  }
+  private resetTrackPlayback(): void {
+    this.trackPlayer?.dispose();
+    this.trackPlayer = undefined;
+    this.trackHead = undefined;
+    if (!this.isConnected || !this.trackPoints.length) {
+      if (this.overlayGroups.delete(this.trackGroupKey)) this.overlayGroupsChanged();
+      return;
+    }
+    const points = this.trackPoints;
+    this.trackPlayer = createTrackPlayback(points, this.trackRate, (detail, moved, tick) => {
+      if (!this.isConnected || this.trackPoints !== points) return;
+      const reduced = prefersReducedMotion(this);
+      if (!tick || moved || !reduced) {
+        const position = trackPosition(points, detail, reduced);
+        this.trackHead = position;
+        const group = trackOverlay(points, detail.index, position);
+        this.overlayGroups.set(this.trackGroupKey, { group, order: 0, sequence: -1 });
+        this.overlayGroupsChanged();
+        if (this.playbackFollow) this.jumpTo({ center: position });
+      }
+      this.emit('lr-map-playback-progress', detail);
+    });
+    this.trackPlayer.start();
+  }
+  private readonly overlayGroups = new Map<string | symbol, { readonly order: number; readonly sequence: number; readonly group: LyraMapOverlayGroup }>();
   private overlayGroupSequence = 0;
   private overlayGroupRevision = 0;
   private ownedInputCache?: { readonly key: readonly unknown[]; readonly value: { readonly overlays: LyraMapOverlays; readonly images: readonly LyraMapImage[]; readonly styleOverrides: readonly LyraMapStyleOverride[] } };
@@ -5947,6 +6015,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (!this.trackPlayer && this.trackPoints.length) this.resetTrackPlayback();
     // A same-task DOM move keeps the native map, its camera, markers and custom layers.
     if (this.detached.cancel()) { this.resumeAfterMove(); return; }
     const ownerWindow = this.ownerDocument.defaultView;
@@ -6068,6 +6137,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** A genuine disconnect's teardown; a same-task DOM move cancels it. */
   private releaseConnection(): void {
+    this.trackPlayer?.dispose();
+    this.trackPlayer = undefined;
     this.anchorAvoidance?.disconnect();
     this.controlsAvoidance?.disconnect();
     for (const announcer of this.drawingProgressAnnouncers) announcer.cancel();
@@ -6458,6 +6529,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (started || !current()) return;
       started = true;
       this._styleLoaded = true;
+      if (this.playbackFollow && this.trackHead) this.jumpTo({ center: this.trackHead });
+      if (!current()) return;
       this.captureStyleCatalog(map);
       this.geographicSceneRender?.styleReady();
       if (!current()) return;
@@ -6673,6 +6746,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.repairActionBarFocus();
+    if (changed.has('playbackFollow') && this.playbackFollow && this.trackHead) this.jumpTo({ center: this.trackHead });
     this.announceDrawingProgress();
     if (changed.has('failure')) this.syncGeographicSceneStatus();
     if (this.sceneRepairFocus) {

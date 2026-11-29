@@ -3442,8 +3442,11 @@ function propertyAccessBump(before, after, baseline, current) {
 let declarationBumpCache = new WeakMap();
 let declarationOrigins = { forward: new Map(), conflicts: new Set() };
 let dependencyTopologyBumps = new Map();
-function declarationContractBump(before, after, baseline, current) {
-  const cacheable = before && after && typeof before === 'object' && typeof after === 'object';
+function declarationContractBump(before, after, baseline, current, identity) {
+  const scopedReview = reviewedDeclaration !== undefined && identity === reviewedDeclaration;
+  // Contracts are interned by shape. Another declaration can share both hashes without
+  // sharing this review, so its cached result must stay independent.
+  const cacheable = !scopedReview && before && after && typeof before === 'object' && typeof after === 'object';
   const cache = cacheable ? declarationBumpCache.get(before) : undefined;
   const cached = cache?.get(after);
   if (cached) return cached;
@@ -3467,7 +3470,7 @@ function declarationContractBump(before, after, baseline, current) {
   for (const id of ids) {
     const beforeEntry = before?.[id];
     const afterEntry = after?.[id];
-    if (beforeEntry && !sameValue(beforeEntry.value, afterEntry?.value)
+    if ((!reviewedDeclaration || scopedReview) && beforeEntry && !sameValue(beforeEntry.value, afterEntry?.value)
       && isReviewedMemberChange(id, before, after)) continue;
     if (!beforeEntry) bump = maxBump(bump, 'minor');
     else if (!afterEntry) {
@@ -3511,6 +3514,7 @@ function isFrameworkFirstEventMap(id, before, after) {
 // one contract member's exact before -> after value (after `null` for a removal, which also
 // accepts the removal of that member's own sub-entries).
 let reviewedMemberChanges = [];
+let reviewedDeclaration;
 function isReviewedMemberChange(id, before, after) {
   for (const accepted of reviewedMemberChanges) {
     const exact = id === accepted.key;
@@ -3772,6 +3776,7 @@ function dependencyContractBump(before, after, baseline, current) {
         current?.contracts?.[afterContract],
         baseline,
         current,
+        identity === target ? identity : undefined,
       ),
     );
   }
@@ -3972,19 +3977,23 @@ function changeIdPattern(changeId) {
 
 /** Re-evaluate one contract change with reviewed member changes accepted, so everything else in
  * the same contract is still classified normally. */
-function reevaluateWithReviewedMembers(change, members, { baseline, current }) {
+function reevaluateWithReviewedMembers(change, { baseline, current }) {
   const beforeEntry = baseline.entries[change.id];
   const afterEntry = current.entries[change.id];
-  if (!beforeEntry || !afterEntry
-    || !['declaration-contract-ref', 'dependency-contract-ref'].includes(afterEntry.semantic)) return undefined;
-  prepareComparison(baseline, current);
-  reviewedMemberChanges = members;
-  try {
-    return changedBump(afterEntry, beforeEntry.value, afterEntry.value, baseline, current);
-  } finally {
-    reviewedMemberChanges = [];
-    prepareComparison(baseline, current);
+  if (!beforeEntry || !afterEntry) return undefined;
+  if (afterEntry.semantic === 'declaration-contract-ref') {
+    const route = change.id.slice(0, -':contract'.length);
+    const identity = baseline.publicOrigins?.[route];
+    const oldContract = baseline.contracts?.[beforeEntry.value];
+    const nextContract = current.contracts?.[afterEntry.value];
+    if (!oldContract || !nextContract) return undefined;
+    return declarationContractBump(oldContract, nextContract, baseline, current,
+      identity === current.publicOrigins?.[route] ? identity : undefined);
   }
+  if (afterEntry.semantic === 'dependency-contract-ref') {
+    return dependencyContractBump(beforeEntry.value, afterEntry.value, baseline, current);
+  }
+  return undefined;
 }
 
 /**
@@ -3992,7 +4001,9 @@ function reevaluateWithReviewedMembers(change, members, { baseline, current }) {
  * after values. A member exception instead lists contract members (`key`, exact `before`, exact
  * `after`, `null` meaning absent) and may use `*` in `changeId` to cover every route that reaches
  * the same declaration; each matching change is re-evaluated with only those members accepted,
- * so any other difference in that contract keeps its own classification. Both forms fail when
+ * so any other difference in that contract keeps its own classification. An optional declaration
+ * names an exact public route whose origin must be the same in both snapshots. Its member review
+ * applies only to that declaration, including when reached through another export. Both forms fail when
  * they no longer match, so a stale review cannot linger.
  */
 export function applyReviewedExceptions(changes, config = { exceptions: [] }, snapshots = undefined) {
@@ -4043,14 +4054,29 @@ export function applyReviewedExceptions(changes, config = { exceptions: [] }, sn
       const members = exception.members.map((member) => ({ ...member, used: false }));
       const pattern = changeIdPattern(exception.changeId);
       let applied = 0;
-      for (const change of adjusted) {
-        if (change.exception || change.kind !== 'changed' || change.bump !== exception.requiredBump
-          || !pattern.test(change.id)) continue;
-        const bump = reevaluateWithReviewedMembers(change, members, snapshots);
-        if (bump === undefined || BUMP_RANK[bump] > BUMP_RANK[exception.allowedBump]) continue;
-        change.bump = bump;
-        change.exception = review;
-        applied += 1;
+      const { baseline, current } = snapshots;
+      const route = exception.declaration;
+      const origin = typeof route === 'string' ? baseline.publicOrigins?.[route] : undefined;
+      if (route !== undefined && (!origin || origin !== current.publicOrigins?.[route])) {
+        throw new Error(`API exception ${exception.changeId} needs the same declaration on both public routes.`);
+      }
+      prepareComparison(baseline, current);
+      reviewedDeclaration = origin;
+      reviewedMemberChanges = members;
+      try {
+        for (const change of adjusted) {
+          if (change.exception || change.kind !== 'changed' || change.bump !== exception.requiredBump
+            || !pattern.test(change.id)) continue;
+          const bump = reevaluateWithReviewedMembers(change, snapshots);
+          if (bump === undefined || BUMP_RANK[bump] > BUMP_RANK[exception.allowedBump]) continue;
+          change.bump = bump;
+          change.exception = review;
+          applied += 1;
+        }
+      } finally {
+        reviewedDeclaration = undefined;
+        reviewedMemberChanges = [];
+        prepareComparison(baseline, current);
       }
       const unused = members.filter((member) => !member.used).map((member) => member.key);
       if (applied === 0 || unused.length > 0) {

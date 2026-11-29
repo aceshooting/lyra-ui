@@ -115,3 +115,20 @@ it('upgrades server-rendered video markup and plays a same-task source change at
     player.pause();
   }
 });
+
+it('serves a fitted image and toggles to natural size on the first hydrated activation', async () => {
+  const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"></svg>');
+  const template = html`<lr-pan-zoom src=${src} alt="Diagram" fit="contain" click-to-zoom frame="plain"
+    without-controls style="inline-size: 240px; block-size: 180px"></lr-pan-zoom>`;
+  const server = await ssrStaticDocument(template);
+  const served = server.querySelector('lr-pan-zoom')!.shadowRoot!;
+  expect(served.querySelector('[part="viewport"]')!.getAttribute('aria-keyshortcuts')).to.equal('Enter');
+  expect(served.querySelector('img')!.getAttribute('alt')).to.equal('Diagram');
+  const frame = await ssrFixture<LyraPanZoom>(template);
+  const image = frame.shadowRoot!.querySelector('img')!;
+  await image.decode();
+  image.click();
+  await frame.updateComplete;
+  expect(frame.fit).to.equal('actual');
+  expect(image.getBoundingClientRect().width).to.equal(480);
+});

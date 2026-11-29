@@ -197,6 +197,8 @@ export interface LyraTabGroupEventMap {
  * @customElement lr-tab-group
  * @slot - Canonical `<lr-tab>`/`<lr-tab-panel>` pairs.
  * @slot nav - Upstream-compatible slot used by `<lr-tab>` descriptors.
+ * @slot nav-start - Content before the tab strip outside the tablist.
+ * @slot nav-end - Content after the tab strip outside the tablist.
  * @event lr-tab-group-select-request - A user activation (click, an Arrow/Home/End key under
  *   `activation="auto"`, or Enter/Space under `activation="manual"`) is about to switch to a tab
  *   that is not active; `detail: { value, previousValue }` carries the proposed panel name while
@@ -221,6 +223,8 @@ export interface LyraTabGroupEventMap {
  * @csspart tab-group - The root wrapper around the tablist and panels. It is the same node as
  *   `base`.
  * @csspart nav - The row wrapping the tablist together with the two overflow scroll controls; mirrors the upstream part of the same name.
+ * @csspart nav-start - The wrapper for the leading navigation content.
+ * @csspart nav-end - The wrapper for the trailing navigation content.
  * @csspart tabs - Upstream name on the same scroll container as `tablist`.
  * @csspart body - Wrapper around all tab panels.
  * @csspart tablist - The `role="tablist"` row of tab buttons.
@@ -241,6 +245,7 @@ export interface LyraTabGroupEventMap {
  * @cssprop --indicator-color - Upstream alias for the active indicator color.
  * @cssprop --track-color - Upstream track color.
  * @cssprop --track-width - Upstream track width. Wins over `--lr-tab-group-track-width`.
+ * @cssprop [--lr-tab-group-nav-slot-gap=var(--lr-space-m)] - Gap between navigation slot items and the tab strip.
  * @cssprop [--lr-tab-group-track-width=var(--lr-border-width-thin)] - Width of the track rule along
  *   the tab strip, on whichever edge `placement` puts it. The selected underline overlaps it
  *   exactly.
@@ -462,8 +467,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   @state() private collapsedTabs: ReadonlySet<string> = new Set();
   @state() private menuOpen = false;
   @state() private moreFocused = false;
-  private menuMeasureFrame?: OwnerAnimationFrameWaiter;
-  private menuMeasurePending = false;
+  private overflowMeasureFrame?: OwnerAnimationFrameWaiter;
+  private overflowMeasurePending = false;
   private menuSession?: ReturnType<typeof mountTabOverflowMenu>;
   private menuRuntime?: Promise<typeof import('./tab-group-overflow-menu.js')>;
   private pendingMenu?: DocumentPointerListener;
@@ -476,7 +481,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private scrollOverflow = observeScrollOverflow(
     this,
     () => this.renderRoot.querySelector('[part~="tablist"]'),
-    () => this.menuMode ? this.queueMenuMeasurement() : this.measureTabScrollEdges()
+    () => this.measureTabScrollEdges(),
+    (measure) => this.queueOverflowMeasurement(measure),
   );
 
   override connectedCallback(): void {
@@ -513,7 +519,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.menuMeasureFrame?.cancel();
+    this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
     this.moreFocused = false;
     this.stopLabelObservation?.();
@@ -528,7 +534,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   override adoptedCallback(): void {
-    this.menuMeasureFrame?.cancel();
+    this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
     super.adoptedCallback();
     this.hostDescription.adopted();
@@ -702,7 +708,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       })
     );
     let stagingName = 'tab-group-sources';
-    while (authoredNames.has(stagingName))
+    while (authoredNames.has(stagingName) || authoredNames.has(`${stagingName}-nav-start`) ||
+      authoredNames.has(`${stagingName}-nav-end`))
       stagingName += '-sources';
     this.stagingSlotName = stagingName;
     let index = 0;
@@ -748,7 +755,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       // name; only an unpaneled descriptor is omitted for having no accessibility-exposed label.
       const label = visibleLabel || slotName;
       const panel = panelsByName.get(slotName);
-      if (panel) this.projectSlot(panel, slotName, projectedSlots);
+      if (panel) this.projectSlot(panel, this.panelSlotName(slotName), projectedSlots);
       next.push({
         slotName,
         panel: authoredPanel ?? '',
@@ -1356,6 +1363,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return `${slotName}-tab`;
   }
 
+  /** Keeps a panel's public name separate from author-accessible navigation slots. */
+  private panelSlotName(slotName: string): string {
+    return slotName === 'nav-start' || slotName === 'nav-end'
+      ? `${this.stagingSlotName}-${slotName}`
+      : slotName;
+  }
+
   private get menuMode(): boolean {
     return this.overflow === 'menu' && !this.isVertical;
   }
@@ -1383,13 +1397,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return this.renderRoot.querySelector('[part="overflow-menu"]');
   }
 
-  private queueMenuMeasurement(): void {
-    if (this.menuMeasurePending) return;
-    this.menuMeasurePending = true;
-    this.menuMeasureFrame ??= new OwnerAnimationFrameWaiter(this);
-    void this.menuMeasureFrame.wait().then(current => {
-      this.menuMeasurePending = false;
-      if (current && this.menuMode) this.measureTabScrollEdges();
+  private queueOverflowMeasurement(measure: () => void): void {
+    if (this.overflowMeasurePending) return;
+    this.overflowMeasurePending = true;
+    this.overflowMeasureFrame ??= new OwnerAnimationFrameWaiter(this);
+    void this.overflowMeasureFrame.wait().then(current => {
+      this.overflowMeasurePending = false;
+      if (current) measure();
     });
   }
 
@@ -1732,7 +1746,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       tabindex="0"
       ?hidden=${!selected}
     >
-      <slot name=${tab.slotName}></slot>
+      <slot name=${this.panelSlotName(tab.slotName)}></slot>
     </div>`;
   }
 
@@ -1752,6 +1766,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       <div part="base tab-group">
         <div part="nav">
           <div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div>
+          <div part="nav-start"><slot name="nav-start"></slot></div>
           ${this.renderScrollControl('start')}
           <div
             part="tablist tabs"
@@ -1773,6 +1788,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             ${this.menuMode ? this.renderMore(rovingTab) : nothing}
           </div>
           ${this.renderScrollControl('end')}
+          <div part="nav-end"><slot name="nav-end"></slot></div>
           ${this.menuOpen ? this.renderOverflowMenu() : nothing}
         </div>
         ${this.tabs.filter(tab => tab.element.closable && this.isNavigable(tab)).map(tab => html`

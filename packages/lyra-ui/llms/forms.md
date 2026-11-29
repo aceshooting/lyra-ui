@@ -1295,7 +1295,10 @@ the normal combobox trigger continues to expose `aria-required`.
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, same scale as
   `lr-input`/`lr-combobox`/`lr-button`, for compact toolbar placements that don't fit the default
   trigger height. Both spellings of every tier are accepted: `2xs`/`xs`/`s`/`m`/`l`/`xl` and
-  `small`/`medium`/`large`)
+  `small`/`medium`/`large`). Popup option rows, including options with a `group` heading,
+  also follow the select's size. The medium tier keeps its original row geometry. Other tiers
+  respect the library's minimum touch target on coarse pointers. The select owns the rendered rows, so style them
+  through `lr-select::part(option)`. Individual `lr-option` elements have no size override.
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary. `outlined` (the default) is a
   bordered surface; `filled` swaps the border for a raised fill; `filled-outlined` keeps both;

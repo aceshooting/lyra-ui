@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "1f6761faf9a22b22b9d2",
+      "fingerprint": "035ba54f99acfa146a66",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "f3e2e4fa72ba8df1ff3b",
+      "fingerprint": "f42ab0a17ae9709fc1ba",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "8336c16d1e5cf2a1ef33",
+      "fingerprint": "d747eeb6ad337e2fc4ed",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "30d4e63f2aa3f01c72bc",
+      "fingerprint": "161f388d24f6c6f44112",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "2f3532502a88904b4226",
+      "fingerprint": "82755ffe6d317313bcd8",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "100a3327f6c1ec69c20b",
+      "fingerprint": "2b9fbccbe6a9c996ac26",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23685,6 +23685,69 @@
         "kind": "component",
         "tag": "lr-lite-chart",
         "declaration": "LyraLiteChartCategoryBand"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-track-playback.ts",
+      "exportName": "LyraMapTrackPoint",
+      "kind": "interface",
+      "fingerprint": "f67b84ed44e7bf877c34",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-map",
+        "declaration": "LyraMapTrackPoint"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-track-playback.ts",
+      "exportName": "LyraMapPlaybackProgressDetail",
+      "kind": "interface",
+      "fingerprint": "365598be7f02375a5759",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-map",
+        "declaration": "LyraMapPlaybackProgressDetail"
+      }
+    },
+    {
+      "module": "src/components/media/pan-zoom/pan-zoom-anchor.ts",
+      "exportName": "LyraPanZoomPoint",
+      "kind": "interface",
+      "fingerprint": "ca178c3d562cbd3de1d8",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-pan-zoom.ts",
+        "src/components/media/index.ts",
+        "src/components/media/pan-zoom/pan-zoom.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-pan-zoom",
+        "declaration": "LyraPanZoomPoint"
       }
     }
   ],

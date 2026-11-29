@@ -16,6 +16,8 @@ import { normalizeImageFit, type LyraImageFit } from '../../../internal/image-fi
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './pan-zoom.styles.js';
+import { captureViewAnchor, pointerInViewport, restoreViewAnchor, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
+export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import type { LyraFrame } from '../../../internal/variants.js';
@@ -116,7 +118,13 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     top: number;
   };
 
+  private pendingView?: ViewAnchor | 'center' | 'origin';
+  private fittedMode: LyraImageFit = 'contain';
+  private dragged = false;
+
   override disconnectedCallback(): void {
+    this.pendingView = undefined;
+    this.dragged = false;
     this.endMousePan();
     super.disconnectedCallback();
   }
@@ -129,6 +137,14 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const view = this.pendingView;
+    this.pendingView = undefined;
+    const viewport = this.viewportEl;
+    if (view && viewport) {
+      if (view === 'center') this.scrollCenter(viewport);
+      else if (view === 'origin') viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+      else restoreViewAnchor(viewport, view);
+    }
     const zoom = this.pendingZoomChange;
     this.pendingZoomChange = undefined;
     if (zoom !== undefined && zoom === this.zoom) this.emit('lr-zoom-change', { zoom });
@@ -139,6 +155,10 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     if (changed.has('src')) {
       this.endMousePan();
       this.failedSrc = null;
+      this.fittedMode = 'contain';
+      if (typeof this.pendingView === 'object') this.pendingView = undefined;
+    } else if (changed.has('fit') && this.src && !this.pendingView && this.viewportEl) {
+      this.pendingView = captureViewAnchor(this.viewportEl);
     }
   }
 
@@ -151,6 +171,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   }
 
   private onImagePointerDown(event: PointerEvent): void {
+    this.dragged = false;
     if (event.defaultPrevented || event.pointerType !== 'mouse' || event.button !== 0 || this.mousePan) return;
     const viewport = this.viewportEl;
     const image = event.currentTarget as HTMLImageElement;
@@ -171,6 +192,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   private onImagePointerMove(event: PointerEvent): void {
     const pan = this.mousePan;
     if (!pan || pan.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - pan.x, event.clientY - pan.y) >= 3) this.dragged = true;
     pan.viewport.scrollTo({
       left: pan.left + pan.x - event.clientX,
       top: pan.top + pan.y - event.clientY,
@@ -199,6 +221,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   @property({ converter: blankNumberConverter(4), attribute: 'max-zoom' }) maxZoom = 4;
   /** Zoom change applied by each zoom-in or zoom-out action (default 0.25). */
   @property({ converter: blankNumberConverter(0.25), attribute: 'zoom-step' }) zoomStep = 0.25;
+  /** Clicking a source image toggles its fitted view and actual size around the pointer.
+   * Enter on the viewport toggles at its center. Mouse drags still pan. */
+  @property({ type: Boolean, attribute: 'click-to-zoom', reflect: true }) clickToZoom = false;
   /** Omits the built-in zoom controls while preserving viewport keyboard zoom and scrolling. */
   @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
   /** Viewport treatment. Plain removes the background, border, and rounding. */
@@ -241,11 +266,48 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     const min = this.safeMinZoom;
     const max = this.safeMaxZoom;
     const step = this.safeZoomStep;
-    const stepped = quantize ? Math.round(value / step) * step : value;
-    const next = Math.min(max, Math.max(min, Math.round(stepped * 100) / 100));
+    const stepped = quantize ? Math.round(Math.round(value / step) * step * 100) / 100 : value;
+    const next = Math.min(max, Math.max(min, stepped));
     if (next === this.zoom) return;
     this.pendingZoomChange = next;
     this.zoom = next;
+  }
+
+  /** Sets a bounded zoom multiplier around a point in viewport CSS pixels, defaulting to center.
+   * Set fit in the same update to apply both changes around the same point. */
+  zoomTo(zoom: number, point?: LyraPanZoomPoint): void {
+    const viewport = this.viewportEl;
+    this.pendingView = viewport ? captureViewAnchor(viewport, point) : undefined;
+    this.setZoom(normalizeImageZoom(zoom, this.minZoom, this.maxZoom), false);
+    if (this.pendingView && !this.isUpdatePending) this.requestUpdate();
+  }
+
+  /** Centers the native scroll ranges without changing zoom or fit. */
+  centerView(): void {
+    const viewport = this.viewportEl;
+    if (this.isUpdatePending || !viewport) this.pendingView = 'center';
+    else this.scrollCenter(viewport);
+  }
+
+  private scrollCenter(viewport: HTMLElement): void {
+    const direction = this.effectiveDirection === 'rtl' ? -1 : 1;
+    viewport.scrollTo({ left: direction * (viewport.scrollWidth - viewport.clientWidth) / 2,
+      top: (viewport.scrollHeight - viewport.clientHeight) / 2, behavior: 'instant' });
+  }
+
+  private toggleImageFit(point?: LyraPanZoomPoint): void {
+    if (this.fit === 'actual') this.fit = this.fittedMode;
+    else {
+      this.fittedMode = this.fit;
+      this.fit = 'actual';
+    }
+    this.zoomTo(1, point);
+  }
+
+  private onImageClick(event: MouseEvent): void {
+    if (!this.clickToZoom || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+      event.metaKey || event.altKey || event.shiftKey || this.dragged || !this.viewportEl) return;
+    this.toggleImageFit(event.detail === 0 ? undefined : pointerInViewport(this.viewportEl, event));
   }
 
   /** Raises `zoom` by one `zoomStep`, snapped to the step grid and clamped to `maxZoom`. */
@@ -268,6 +330,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   /** Sets `zoom` back to 1 and scrolls the viewport to its origin. */
   resetView(): void {
     this.resetZoom();
+    this.pendingView = this.isUpdatePending ? 'origin' : undefined;
     this.viewportEl?.scrollTo({ left: 0, top: 0 });
   }
 
@@ -304,7 +367,11 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
       event.defaultPrevented || shouldIgnoreNavigationKey(event) ||
       keyEventOwnedByInnerControl(event, { container: this })
     ) return;
-    if (event.key === '+' || event.key === '=') {
+    if (event.key === 'Enter' && this.clickToZoom && !event.shiftKey &&
+        event.composedPath()[0] === this.viewportEl && this.renderRoot.querySelector('img')) {
+      event.preventDefault();
+      if (!event.repeat) this.toggleImageFit();
+    } else if (event.key === '+' || event.key === '=') {
       event.preventDefault();
       this.zoomIn();
     } else if (event.key === '-' || event.key === '_') {
@@ -329,8 +396,10 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     return html`<div part="base">
       <div
         part="viewport"
+        data-fit=${this.fit}
         ?data-image=${safeSrc !== null && this.failedSrc !== safeSrc}
         role="group"
+        aria-keyshortcuts=${this.clickToZoom && safeSrc && this.failedSrc !== safeSrc ? 'Enter' : nothing}
         aria-label=${viewportLabel}
         tabindex="0"
         @keydown=${this.onViewportKeyDown}
@@ -350,6 +419,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
                   alt=${this.alt}
                   draggable="false"
                   @error=${(event: Event) => this.onImageError(event, safeSrc)}
+                  @click=${this.onImageClick}
                   @pointerdown=${this.onImagePointerDown}
                   @pointermove=${this.onImagePointerMove}
                   @pointerup=${this.onImagePointerEnd}

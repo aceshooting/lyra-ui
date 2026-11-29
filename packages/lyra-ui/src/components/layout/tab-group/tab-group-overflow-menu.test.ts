@@ -42,6 +42,94 @@ async function open(el: LyraTabGroup) {
 }
 
 describe('lr-tab-group menu overflow', () => {
+  it('reserves both navigation slots during menu measurement and leaves their controls outside tab roving', async () => {
+    const el = await mount({ rtl: true });
+    const initial = strip(el).length;
+    const brand = el.ownerDocument.createElement('button');
+    const action = el.ownerDocument.createElement('button');
+    brand.slot = 'nav-start';
+    action.slot = 'nav-end';
+    brand.textContent = 'Brand';
+    action.textContent = 'Action';
+    brand.style.inlineSize = '90px';
+    action.style.inlineSize = '70px';
+    el.prepend(brand);
+    el.append(action);
+    await waitUntil(() => strip(el).length < initial, 'adornments reserve their inline size');
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+    expect(brand.assignedSlot?.name).to.equal('nav-start');
+    expect(action.assignedSlot?.name).to.equal('nav-end');
+    expect(list.contains(brand.assignedSlot)).to.equal(false);
+    expect(list.contains(action.assignedSlot)).to.equal(false);
+    expect(brand.getBoundingClientRect().left).to.be.at.least(list.getBoundingClientRect().right);
+    expect(action.getBoundingClientRect().right).to.be.at.most(list.getBoundingClientRect().left);
+    await focusByKeyboard(brand);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(document.activeElement === brand).to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(strip(el).includes(focused(el)!)).to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === action).to.equal(true);
+    brand.style.inlineSize = '16px';
+    action.style.inlineSize = '16px';
+    await waitUntil(() => strip(el).length === initial, 'adornment resize restores the previous partition');
+    expect(document.activeElement === action).to.equal(true);
+  });
+
+  it('flanks the tablist in each placement and preserves panels named like the slots', async () => {
+    const el = await fixture<LyraTabGroup>(html`
+      <lr-tab-group label="Sections" style="inline-size: 380px; block-size: 180px; --lr-tab-group-nav-slot-gap: 9px">
+        <button slot="nav-start">Brand</button>
+        <lr-tab panel="nav-start">First panel</lr-tab><lr-tab-panel name="nav-start">First</lr-tab-panel>
+        <lr-tab panel="nav-end">Last panel</lr-tab><lr-tab-panel name="nav-end">Last</lr-tab-panel>
+        <button slot="nav-end">Action</button>
+      </lr-tab-group>
+    `);
+    await waitUntil(() => strip(el).length === 2);
+    const [brand, action] = el.querySelectorAll('button');
+    const panel = el.querySelector('lr-tab-panel')!;
+    expect(Boolean(panel.assignedSlot?.closest('[role="tabpanel"]:not([hidden])'))).to.equal(true);
+    const list = el.shadowRoot!.querySelector('[role="tablist"]')!;
+    el.dir = 'rtl';
+    for (const placement of ['top', 'bottom', 'start', 'end'] as const) {
+      el.placement = placement;
+      await el.updateComplete;
+      const listRect = list.getBoundingClientRect();
+      if (placement === 'start' || placement === 'end') {
+        expect(getComputedStyle(brand!).marginBlockEnd).to.equal('9px');
+        expect(brand!.getBoundingClientRect().bottom).to.be.at.most(listRect.top);
+        expect(action!.getBoundingClientRect().top).to.be.at.least(listRect.bottom);
+      } else {
+        expect(getComputedStyle(brand!).marginInlineEnd).to.equal('9px');
+        expect(brand!.getBoundingClientRect().left).to.be.at.least(listRect.right);
+        expect(action!.getBoundingClientRect().right).to.be.at.most(listRect.left);
+      }
+    }
+  });
+
+  it('reveals scroll controls when navigation content makes an otherwise fitting strip overflow', async () => {
+    const el = await fixture<LyraTabGroup>(html`
+      <lr-tab-group label="Sections"
+        style="inline-size: 360px; --lr-tab-group-tab-padding: 6px 12px; font: 16px monospace">
+        <lr-tab panel="overview">Overview</lr-tab><lr-tab-panel name="overview">Overview</lr-tab-panel>
+        <lr-tab panel="activity">Activity</lr-tab><lr-tab-panel name="activity">Activity</lr-tab-panel>
+      </lr-tab-group>
+    `);
+    const list = el.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+    await waitUntil(() => strip(el).length === 2);
+    expect(list.hasAttribute('data-scroll-overflow')).to.equal(false);
+    const action = el.ownerDocument.createElement('button');
+    action.slot = 'nav-end';
+    action.style.inlineSize = '200px';
+    action.textContent = 'Action';
+    el.append(action);
+    await waitUntil(() => list.hasAttribute('data-scroll-overflow'), 'the strip now scrolls');
+    expect(parts(el, '[part~="scroll-button-end"]').length).to.equal(1);
+    action.remove();
+    await waitUntil(() => !list.hasAttribute('data-scroll-overflow'), 'removing the action restores the space');
+    expect(parts(el, '[part~="scroll-button"]').length).to.equal(0);
+  });
+
   it('keeps outside focus when a pointer dismisses More before its menu runtime loads', async () => {
     const el = await mount();
     const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);

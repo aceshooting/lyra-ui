@@ -2073,6 +2073,12 @@ export type LyraMapPickCancelEvent = LyraMapEventMap['lr-map-pick-cancel'];
 export type LyraMapPickCancelRequestEvent = LyraMapEventMap['lr-map-pick-cancel-request'];
 
 /**
+ * `lr-map-playback-progress` — dispatched by `<lr-map>`; detail
+ * `LyraMapEventMap['lr-map-playback-progress']`.
+ */
+export type LyraMapPlaybackProgressEvent = LyraMapEventMap['lr-map-playback-progress'];
+
+/**
  * `lr-map-pointer-leave` — dispatched by `<lr-map>`; detail
  * `LyraMapEventMap['lr-map-pointer-leave']`.
  */
@@ -4237,6 +4243,7 @@ export interface LyraGlobalEventMap {
   'lr-map-pick': LyraMapPickEvent;
   'lr-map-pick-cancel': LyraMapPickCancelEvent;
   'lr-map-pick-cancel-request': LyraMapPickCancelRequestEvent;
+  'lr-map-playback-progress': LyraMapPlaybackProgressEvent;
   'lr-map-pointer-leave': LyraMapPointerLeaveEvent;
   'lr-map-pointer-move': LyraMapPointerMoveEvent;
   'lr-map-projection-change': LyraMapProjectionChangeEvent;

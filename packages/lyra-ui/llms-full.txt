@@ -9615,7 +9615,10 @@ the normal combobox trigger continues to expose `aria-required`.
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, same scale as
   `lr-input`/`lr-combobox`/`lr-button`, for compact toolbar placements that don't fit the default
   trigger height. Both spellings of every tier are accepted: `2xs`/`xs`/`s`/`m`/`l`/`xl` and
-  `small`/`medium`/`large`)
+  `small`/`medium`/`large`). Popup option rows, including options with a `group` heading,
+  also follow the select's size. The medium tier keeps its original row geometry. Other tiers
+  respect the library's minimum touch target on coarse pointers. The select owns the rendered rows, so style them
+  through `lr-select::part(option)`. Individual `lr-option` elements have no size override.
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary. `outlined` (the default) is a
   bordered surface; `filled` swaps the border for a raised fill; `filled-outlined` keeps both;
@@ -19308,6 +19311,12 @@ declaration to retheme every internal scroll container in the library, including
 - Headers and body rows each have one roving `tabindex="0"`. Left/Right/Home/End navigate headers;
   Up/Down/Home/End navigate rows. Down enters the body from a header; Up from the first row
   returns to the header. Enter/Space sort or activate. Priority-hidden columns are skipped.
+- Set `row-activation` (`rowActivation: boolean = false`, reflected) when the application handles
+  `lr-row-activate` to open or act on a record. Data rows gain a pointer cursor, advertise Enter
+  and Space through `aria-keyshortcuts`, and keep their row semantics in the grid. Set
+  `--lr-table-row-activation-bg` to theme the hover and keyboard-focus fill, which falls back
+  to `--lr-table-row-hover-bg`. The option adds these affordances to the existing activation
+  and selection behavior.
 - `cell()` controls retain their actions. Delegated clicks/Enter/Space inspect the composed path
   for buttons, links, inputs, selects, textareas, summaries, media with controls, editable content,
   non-negative `tabindex`, or roles `button`, `checkbox`, `combobox`, `listbox`, `menu`, `menuitem`,
@@ -26109,6 +26118,12 @@ removed, moved to another group, disconnected/reconnected, or adopted into anoth
 group restores that element's latest author-owned `slot` value. An author write made while the group
 owns the projection is remembered and then reprojected until release.
 
+**Slots:** Use `nav-start` for a brand or heading and `nav-end` for actions. These slots sit
+inside `nav`, before and after the tablist and its scroll buttons. They follow logical inline
+direction on top and bottom strips and sit above and below the tablist on side strips. Their size
+reduces the space available to the tabs, including when the overflow menu decides which tabs fit.
+Slotted links and controls keep their normal tab order. Tab arrow keys only navigate the tablist.
+
 Each `<lr-tab>`'s content is projected into the real `role="tab"` button, so a tab can carry an icon
 or badge while the button's accessible name stays exactly its accessibility-exposed flattened text.
 Direct default-slot element roots in that visual label become inert while projected and regain
@@ -26281,6 +26296,7 @@ projection slot a standalone `<lr-tab>` uses before a hydrated group assigns its
 **CSS parts:** `base` and `tab-group` are aliases on the same root wrapper around the tablist and
 panels; `nav` (the row wrapping the
 tablist together with the two overflow scroll controls; mirrors the upstream part of the same name),
+`nav-start` and `nav-end` (navigation slot wrappers),
 `tablist` and `tabs` (aliases on the `role="tablist"` row of tab buttons and scroll container),
 `body` (wrapper around all panels), `scroll-button`, `scroll-button__base` and `scroll-button__button` (aliases shared by
 both overflow controls), `scroll-button-start`/`scroll-button--start` and
@@ -26295,7 +26311,9 @@ The two scroll controls exist in the DOM for horizontal `placement` in scroll mo
 scroll-control opt-out is set. Non-overflow and inactive-edge qualifiers are wrapped in `:where()`, so a consumer's
 own `::part(scroll-button)` rule can override presentation without `!important`.
 
-**Themeable custom properties:** `--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
+**Themeable custom properties:** `--lr-tab-group-nav-slot-gap` (default `var(--lr-space-m)`)
+spaces navigation slot items and separates them from the tab strip.
+`--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
 at each inline scroll edge of the tablist, painted only while the tablist actually overflows and
 only for a horizontal `placement`. `--lr-tab-group-selected-color` (default
 `var(--lr-color-brand)`) — text color of the selected tab, scoped to `[aria-selected='true']` only,
@@ -27314,17 +27332,30 @@ key, focus ownership and accessible list position. `indexAtOffset()` returns the
 the visual row. A count passed to `offsetForIndex()` includes the final partial row. Overscan is
 measured in visual rows. Grouped lists and `item-role="row"` use the single-column layout.
 
+In TypeScript, `LyraVirtualList<T = unknown>` uses the same row type for `items`, `source`,
+`renderItem`, and `keyFunction`. Specify it when constructing a list or typing a template ref.
+A plain `document.createElement('lr-virtual-list')` uses the default `unknown` item type.
+
+```ts
+import { LyraVirtualList } from '@aceshooting/lyra-ui/components/lr-virtual-list.js';
+
+const messages = new LyraVirtualList<{ id: number; subject: string }>();
+messages.items = [{ id: 1, subject: 'Welcome' }];
+messages.keyFunction = row => row.id;
+messages.renderItem = row => row.subject;
+```
+
 **Properties:**
 
-- `items: readonly unknown[] = []` (attribute: false) — the full, non-windowed item collection. JS-only; set via
+- `items: readonly T[] = []` (attribute: false) — the full, non-windowed item collection. JS-only; set via
   a property/lit-html binding (`.items=`), not an HTML attribute. This remains the compatibility
   source whenever `source` is unset. Its sequence is copied, bounded (the first 10,000 rows; a
   development warning names the property), and frozen while generic row identities are retained;
   assign a new array after sequence changes. Assigning the same array again, even after mutating it,
   is ignored, so re-committing the same rows never moves any row or cancels a pending
   `scrollToIndex()` correction.
-- `source?: LyraVirtualListSource` (attribute: false) — a readonly array or a count/index-backed
-  `{ readonly count: number; itemAt(index): unknown; keyAt?(index): string | number;
+- `source?: LyraVirtualListSource<T>` (attribute: false) — a readonly array or a count/index-backed
+  `{ readonly count: number; itemAt(index): T; keyAt?(index): string | number;
 indexOfKey?(key): number }`. When set it takes precedence over `items`. The indexed form performs
   bounded random access for only the rendered window instead of allocating `0…count`; invalid counts
   normalize to zero. Prefer a stable object identity and stable `keyAt`/`indexOfKey` implementations
@@ -27335,7 +27366,7 @@ indexOfKey?(key): number }`. When set it takes precedence over `items`. The inde
   not capped, so use one beyond 10,000 rows. After changing an indexed count or callback closure,
   call `requestUpdate()` to refresh the source and active-key lookup; this also works when a
   named property update is pending. `groups` keeps at most 10,000 entries and 50,000 nested values.
-- `renderItem: (item: unknown, index: number) => unknown = () => nothing` (attribute: false) — renders
+- `renderItem: (item: T, index: number) => unknown = () => nothing` (attribute: false) — renders
   one row's content, typically returning a `lit-html` `TemplateResult`. JS-only. The returned value
   is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light DOM, so
   document-level selectors cannot style arbitrary returned descendants. Use inherited custom
@@ -27347,7 +27378,7 @@ those extra lines. This is direction-neutral: LTR and RTL use the same inline-si
 intentionally preserve an unbroken row, set `white-space: nowrap` on the caller-rendered content; the
 list's `base` scroll container exposes horizontal scrolling for that explicit opt-out.
 
-- `keyFunction?: (item: unknown, index: number) => string | number` (attribute: false) — derives a
+- `keyFunction?: (item: T, index: number) => string | number` (attribute: false) — derives a
   row's stable reconciliation key. JS-only. Falls back to the effective source index when omitted,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
@@ -39536,6 +39567,25 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 
 ### Composing independent map modules
 
+Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
+`LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
+uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 4,096 observations in
+strictly increasing time order. Assignment snapshots the points, stops playback and starts at
+the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
+and oversized or empty lists clear the route. A single observation displays a stationary head.
+
+`playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
+one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
+timestamp to the ends and preserves a running clock. Set `playbackSpeed` (`playback-speed`,
+default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
+and the shortest longitude interval. With reduced motion it steps between recorded observations.
+Set `playbackFollow` (`playback-follow`, default false) to center the camera with instant jumps.
+A genuine disconnect stops the clock. Reconnecting displays the first observation again.
+
+The modular and MapLibre engines both restore the current route after a style swap. When using
+playback, reserve the native source
+`lyra-track-playback` and the layer IDs `lyra-track-playback-trail` and `lyra-track-playback-head`.
+
 `setOverlayGroup(key, { sources, layers, images, styleOverrides }, { order })` registers one
 module's contribution without an application-side aggregator; `removeOverlayGroup(key)` removes
 only that module's resources. Groups are appended after `overlays`, `images` and `styleOverrides`
@@ -41016,6 +41066,11 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 | `map.fitBounds()` / `flyTo()` / `easeTo()` / `jumpTo()` | the same-named element methods, which write back into `center`/`zoom` |
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
+- `lr-map-playback-progress` supplies
+  `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`
+  to look up the latest reached observation in the original list, such as an associated photo.
+  Use `time` to synchronize an external scrubber. Normal playback updates up to about 12 times per
+  second. Seeks and endpoints are delivered immediately.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),
@@ -42987,6 +43042,10 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
   when an image loads after the frame first renders.
+- `clickToZoom: boolean = false` (reflected as `click-to-zoom`) — a click on the source image
+  switches between the fitted mode and natural size at the pointer. Each view uses multiplier 1
+  within the configured bounds. An initially actual-size image toggles to `contain`. Enter on the
+  focused viewport toggles at its center. Dragging an overflowing image continues to pan.
 - `withoutControls: boolean = false` (reflected as `without-controls`) — omits the built-in zoom
   controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
   methods remain available. If a control was focused when removed, focus returns to the viewport.
@@ -43002,6 +43061,20 @@ origin. Reset reaches 100% exactly whenever it is within `minZoom`/`maxZoom`; it
 the nearest `zoomStep`. The viewport accepts `+`/`=`, `-`/`_`, and `0`, without consuming keys from
 a slotted editor; with Ctrl, Cmd or Alt they stay the browser's page-zoom shortcuts. The three zoom buttons are independently tabbable inside a labelled `group`; the
 container does not claim toolbar arrow-key navigation.
+
+Use `centerView()` to center both scroll axes at the current zoom.
+`zoomTo(zoom, { x, y })` keeps the content under that point in place across the rendered scale
+change, within native scroll limits. Its point has the shape
+`LyraPanZoomPoint { readonly x: number; readonly y: number }`. Coordinates are physical CSS pixels from the viewport’s
+inner top-left corner in LTR and RTL. Omit the point to anchor the center. Changing `fit` on its
+own preserves the center of the viewed image. Set `fit` and call `zoomTo` in the same update
+to choose another anchor, including when the multiplier stays the same. For example:
+
+```js
+frame.fit = 'actual';
+frame.zoomTo(1, { x: 80, y: 60 });
+await frame.updateComplete;
+```
 
 **Slots:** default — inspected content, ignored while `src` renders an image.
 

@@ -56,7 +56,7 @@ const MAP_CHILD_EVENTS: Readonly<Record<keyof LyraMapEventMap, 1>> = {
   'lr-map-geolocate-out-of-bounds': 1, 'lr-map-idle': 1, 'lr-map-legend-panel-toggle-request': 1,
   'lr-map-legend-toggle-request': 1, 'lr-map-load': 1, 'lr-map-marker-activate': 1, 'lr-map-move': 1,
   'lr-map-pick': 1, 'lr-map-pick-cancel': 1, 'lr-map-pick-cancel-request': 1,
-  'lr-map-pointer-leave': 1, 'lr-map-pointer-move': 1, 'lr-map-projection-change': 1,
+  'lr-map-playback-progress': 1, 'lr-map-pointer-leave': 1, 'lr-map-pointer-move': 1, 'lr-map-projection-change': 1,
   'lr-map-projection-change-request': 1, 'lr-map-scene-activate': 1, 'lr-map-scene-state': 1,
   'lr-map-style-load': 1, 'lr-map-terrain-change': 1, 'lr-map-terrain-change-request': 1,
   'lr-map-view-change': 1,

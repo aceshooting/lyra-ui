@@ -193,9 +193,9 @@ export type LyraVirtualListSource<T = unknown> =
   | readonly T[]
   | LyraVirtualListIndexedSource<T>;
 
-function isIndexedSource(
-  source: LyraVirtualListSource,
-): source is LyraVirtualListIndexedSource {
+function isIndexedSource<T>(
+  source: LyraVirtualListSource<T>,
+): source is LyraVirtualListIndexedSource<T> {
   return !Array.isArray(source);
 }
 
@@ -269,7 +269,8 @@ export interface LyraVirtualListEventMap {
   'lr-virtual-scroll': CustomEvent<LyraVirtualListScroll>;
 }
 /**
- * `<lr-virtual-list>` — a generic windowed/virtualized list host. Renders
+ * `<lr-virtual-list>` — a generic windowed/virtualized list host. The optional TypeScript item type
+ * `T` defaults to `unknown` and types `items`, `source`, `renderItem`, and `keyFunction`. Renders
  * only the items within the current viewport (plus `overscan` padding rows
  * on each side) as real DOM, regardless of how large its effective source is, so a
  * multi-thousand-row chat history sidebar or long message thread stays cheap
@@ -501,7 +502,7 @@ export interface LyraVirtualListEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
+export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEventMap> {
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'items',
@@ -524,7 +525,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    * `source` is unset.
    * Assign a new array to update: mutating an array and assigning it again does not.
    */
-  @property({ attribute: false }) items: readonly unknown[] = [];
+  @property({ attribute: false }) items: readonly T[] = [];
 
   /**
    * A readonly array or count/index-backed collection. An array assignment is copied, bounded,
@@ -535,13 +536,13 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    * source's count or callback closures, call `requestUpdate()` to refresh identities, active-key
    * lookup and measured geometry; this remains effective when a property update is pending.
    */
-  @property({ attribute: false }) source?: LyraVirtualListSource;
+  @property({ attribute: false }) source?: LyraVirtualListSource<T>;
 
   /** Renders one row's content — typically a `lit-html` `TemplateResult` — inside this component's
    *  shadow root. The returned value is not light-DOM content: style it in its own template/custom
    *  element, with inherited custom properties, or through a part this component exports. */
   @property({ attribute: false }) renderItem: (
-    item: unknown,
+    item: T,
     index: number
   ) => unknown = () => nothing;
 
@@ -552,7 +553,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    *  across a mutation (same caveat as `<lr-table>`'s `rowKey`). Duplicate keys remain distinct
    *  by occurrence for rendering and measurement; `activeItemId` targets the first occurrence. */
   @property({ attribute: false }) keyFunction?: (
-    item: unknown,
+    item: T,
     index: number
   ) => string | number;
 
@@ -1168,7 +1169,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
    *  resolved. `row-projection="light"` renders the SAME array, keyed by the SAME identity, so the
    *  two sides can never disagree about which rows exist or what they are called. */
   private renderedWindow: readonly {
-    item: unknown;
+    item: T;
     index: number;
     identity: string;
     key: VirtualListKey;
@@ -1211,8 +1212,8 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
     identity: string;
     index: number;
     align: 'start' | 'end' | 'auto';
-    source: LyraVirtualListSource;
-    keyFunction?: (item: unknown, index: number) => string | number;
+    source: LyraVirtualListSource<T>;
+    keyFunction?: (item: T, index: number) => string | number;
     activeItemId?: VirtualListKey;
     lastMeasurementGeneration: number;
   };
@@ -1287,10 +1288,10 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
 
   /** Array identities build a first-key index with the offset cache. Indexed sources use the
    * caller's indexOfKey capability without scanning their declared count. */
-  private activeIndexFor?: LyraVirtualListSource;
+  private activeIndexFor?: LyraVirtualListSource<T>;
   private activeIndexForLength = -1;
   private activeIndexForId: VirtualListKey = '';
-  private activeIndexForKeyFn?: (item: unknown, index: number) => string | number;
+  private activeIndexForKeyFn?: (item: T, index: number) => string | number;
   private activeIndexCache = -1;
 
   /** `activeItemId`'s index in the effective source, or -1. Memoized -- see `activeIndexFor`. */
@@ -1639,7 +1640,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
     return normalized === 'auto' ? null : normalized;
   }
 
-  private get effectiveSource(): LyraVirtualListSource {
+  private get effectiveSource(): LyraVirtualListSource<T> {
     return this.source ?? this.items;
   }
 
@@ -1650,12 +1651,12 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
       : source.length;
   }
 
-  private itemAt(index: number): unknown {
+  private itemAt(index: number): T {
     const source = this.effectiveSource;
-    return isIndexedSource(source) ? source.itemAt(index) : source[index];
+    return isIndexedSource(source) ? source.itemAt(index) : source[index]!;
   }
 
-  private keyOf(item: unknown, index: number): VirtualListKey {
+  private keyOf(item: T, index: number): VirtualListKey {
     const source = this.effectiveSource;
     const key = this.keyFunction
       ? this.keyFunction(item, index)
@@ -1670,17 +1671,17 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
     return `${token.length}:${token}:${occurrence}`;
   }
 
-  private identityAt(index: number, item?: unknown): string {
+  private identityAt(index: number, item?: T): string {
     // Indexed geometry needs only the key. Fetch a record only when a caller key function
-    // actually consumes it; otherwise distant height probes must not demand remote pages.
+    // actually consumes it; otherwise keyOf ignores the omitted item and avoids demanding remote pages.
     if (arguments.length < 2 && this.keyFunction) item = this.itemAt(index);
     if (!isIndexedSource(this.effectiveSource)) {
-      return this.rowIdentities[index] ?? this.rowIdentity(this.keyOf(item, index), index);
+      return this.rowIdentities[index] ?? this.rowIdentity(this.keyOf(item as T, index), index);
     }
     // A source-provided key is expected to be stable and unique. Keeping the index in the internal
     // token still makes accidental duplicate keys distinct without scanning or allocating the
     // preceding collection merely to derive an occurrence count.
-    return this.rowIdentity(this.keyOf(item, index), index);
+    return this.rowIdentity(this.keyOf(item as T, index), index);
   }
 
   private groupHeightAt(index: number): number {
@@ -2820,7 +2821,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
   };
 
   private renderRow(
-    item: unknown,
+    item: T,
     index: number,
     total: number,
     activeIndex: number,
@@ -3055,7 +3056,7 @@ export class LyraVirtualList extends LyraElement<LyraVirtualListEventMap> {
     // The identity is computed once here and reused by both the `repeat()` key and the row
     // template (and, in projection mode, by the light-DOM template through `renderedWindow`), so
     // enabling projection adds no extra `identityAt()` call per row per frame.
-    const windowed: { item: unknown; index: number; identity: string; key: VirtualListKey }[] = [];
+    const windowed: { item: T; index: number; identity: string; key: VirtualListKey }[] = [];
     const add = (i: number): void => {
       const item = this.itemAt(i);
       const key = isIndexedSource(this.effectiveSource) ? this.keyOf(item, i) : this.rowKeys[i] ?? this.keyOf(item, i);

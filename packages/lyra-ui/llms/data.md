@@ -1552,6 +1552,12 @@ declaration to retheme every internal scroll container in the library, including
 - Headers and body rows each have one roving `tabindex="0"`. Left/Right/Home/End navigate headers;
   Up/Down/Home/End navigate rows. Down enters the body from a header; Up from the first row
   returns to the header. Enter/Space sort or activate. Priority-hidden columns are skipped.
+- Set `row-activation` (`rowActivation: boolean = false`, reflected) when the application handles
+  `lr-row-activate` to open or act on a record. Data rows gain a pointer cursor, advertise Enter
+  and Space through `aria-keyshortcuts`, and keep their row semantics in the grid. Set
+  `--lr-table-row-activation-bg` to theme the hover and keyboard-focus fill, which falls back
+  to `--lr-table-row-hover-bg`. The option adds these affordances to the existing activation
+  and selection behavior.
 - `cell()` controls retain their actions. Delegated clicks/Enter/Space inspect the composed path
   for buttons, links, inputs, selects, textareas, summaries, media with controls, editable content,
   non-negative `tabindex`, or roles `button`, `checkbox`, `combobox`, `listbox`, `menu`, `menuitem`,

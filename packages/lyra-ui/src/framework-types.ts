@@ -8824,6 +8824,9 @@ export interface LyraComponentTypeMap {
       | 'minZoom'
       | 'overlays'
       | 'pickMode'
+      | 'playbackFollow'
+      | 'playbackSpeed'
+      | 'playbackTrack'
       | 'projection'
       | 'refreshExpiredTiles'
       | 'renderWorldCopies'
@@ -8863,6 +8866,7 @@ export interface LyraComponentTypeMap {
       | 'lr-map-pick'
       | 'lr-map-pick-cancel'
       | 'lr-map-pick-cancel-request'
+      | 'lr-map-playback-progress'
       | 'lr-map-pointer-leave'
       | 'lr-map-pointer-move'
       | 'lr-map-projection-change'
@@ -8994,6 +8998,8 @@ export interface LyraComponentTypeMap {
       'max-zoom'?: LyraMap['maxZoom'];
       'min-zoom'?: LyraMap['minZoom'];
       'pick-mode'?: LyraMap['pickMode'];
+      'playback-follow'?: LyraMap['playbackFollow'];
+      'playback-speed'?: LyraMap['playbackSpeed'];
       'refresh-expired-tiles'?: LyraMap['refreshExpiredTiles'];
     };
   };
@@ -10791,6 +10797,7 @@ export interface LyraComponentTypeMap {
       LyraPanZoom,
       | 'accessibleLabel'
       | 'alt'
+      | 'clickToZoom'
       | 'fit'
       | 'frame'
       | 'locale'
@@ -10823,6 +10830,7 @@ export interface LyraComponentTypeMap {
       | '--lr-pan-zoom-zoom';
     attributeAliases: {
       'aria-label'?: LyraPanZoom['accessibleLabel'];
+      'click-to-zoom'?: LyraPanZoom['clickToZoom'];
       'max-zoom'?: LyraPanZoom['maxZoom'];
       'min-zoom'?: LyraPanZoom['minZoom'];
       'without-controls'?: LyraPanZoom['withoutControls'];
@@ -14356,6 +14364,7 @@ export interface LyraComponentTypeMap {
       | '--lr-tab-group-active-color'
       | '--lr-tab-group-hover-color'
       | '--lr-tab-group-indicator-color'
+      | '--lr-tab-group-nav-slot-gap'
       | '--lr-tab-group-panel-hover-outline-color'
       | '--lr-tab-group-panel-hover-outline-offset'
       | '--lr-tab-group-panel-hover-outline-style'
@@ -14448,6 +14457,7 @@ export interface LyraComponentTypeMap {
       | 'paginationWithSummary'
       | 'priorityColumnsVisible'
       | 'revealColumnsLabel'
+      | 'rowActivation'
       | 'rowAttributes'
       | 'rowExpandLabel'
       | 'rowKey'
@@ -14540,6 +14550,7 @@ export interface LyraComponentTypeMap {
       | '--lr-table-resize-min-width'
       | '--lr-table-reveal-columns-bg'
       | '--lr-table-reveal-columns-min-size'
+      | '--lr-table-row-activation-bg'
       | '--lr-table-row-active-bg'
       | '--lr-table-row-header-font-weight'
       | '--lr-table-row-height'
@@ -14591,6 +14602,7 @@ export interface LyraComponentTypeMap {
       'pagination-with-summary'?: LyraTable['paginationWithSummary'];
       'priority-columns-visible'?: LyraTable['priorityColumnsVisible'];
       'reveal-columns-label'?: LyraTable['revealColumnsLabel'];
+      'row-activation'?: LyraTable['rowActivation'];
       'scroll-mode'?: LyraTable['scrollMode'];
       'selection-mode'?: LyraTable['selectionMode'];
       'skeleton-rows'?: LyraTable['skeletonRows'];

@@ -40,6 +40,10 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
   when an image loads after the frame first renders.
+- `clickToZoom: boolean = false` (reflected as `click-to-zoom`) — a click on the source image
+  switches between the fitted mode and natural size at the pointer. Each view uses multiplier 1
+  within the configured bounds. An initially actual-size image toggles to `contain`. Enter on the
+  focused viewport toggles at its center. Dragging an overflowing image continues to pan.
 - `withoutControls: boolean = false` (reflected as `without-controls`) — omits the built-in zoom
   controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
   methods remain available. If a control was focused when removed, focus returns to the viewport.
@@ -55,6 +59,20 @@ origin. Reset reaches 100% exactly whenever it is within `minZoom`/`maxZoom`; it
 the nearest `zoomStep`. The viewport accepts `+`/`=`, `-`/`_`, and `0`, without consuming keys from
 a slotted editor; with Ctrl, Cmd or Alt they stay the browser's page-zoom shortcuts. The three zoom buttons are independently tabbable inside a labelled `group`; the
 container does not claim toolbar arrow-key navigation.
+
+Use `centerView()` to center both scroll axes at the current zoom.
+`zoomTo(zoom, { x, y })` keeps the content under that point in place across the rendered scale
+change, within native scroll limits. Its point has the shape
+`LyraPanZoomPoint { readonly x: number; readonly y: number }`. Coordinates are physical CSS pixels from the viewport’s
+inner top-left corner in LTR and RTL. Omit the point to anchor the center. Changing `fit` on its
+own preserves the center of the viewed image. Set `fit` and call `zoomTo` in the same update
+to choose another anchor, including when the multiplier stays the same. For example:
+
+```js
+frame.fit = 'actual';
+frame.zoomTo(1, { x: 80, y: 60 });
+await frame.updateComplete;
+```
 
 **Slots:** default — inspected content, ignored while `src` renders an image.
 

@@ -635,7 +635,8 @@ export class LyraSelect<
   /** Visual size on the library's one control ladder — shared with `lr-button`/`lr-input`/
    *  `lr-combobox`/`lr-locale-picker`, so same-tier controls line up in a toolbar row. Accepts both
    *  the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'`
-   *  spellings of `s`/`m`/`l`; the two render identically. */
+   *  spellings of `s`/`m`/`l`; the two render identically. The listbox uses this tier for its
+   *  option rows, including grouped rows. */
   @property({ reflect: true }) size: LyraSize = 'm';
   /** Visual treatment of the trigger surface. */
   @property({ reflect: true }) appearance: LyraAppearance = 'outlined';

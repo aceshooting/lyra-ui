@@ -688,6 +688,25 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 
 ### Composing independent map modules
 
+Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
+`LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
+uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 4,096 observations in
+strictly increasing time order. Assignment snapshots the points, stops playback and starts at
+the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
+and oversized or empty lists clear the route. A single observation displays a stationary head.
+
+`playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
+one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
+timestamp to the ends and preserves a running clock. Set `playbackSpeed` (`playback-speed`,
+default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
+and the shortest longitude interval. With reduced motion it steps between recorded observations.
+Set `playbackFollow` (`playback-follow`, default false) to center the camera with instant jumps.
+A genuine disconnect stops the clock. Reconnecting displays the first observation again.
+
+The modular and MapLibre engines both restore the current route after a style swap. When using
+playback, reserve the native source
+`lyra-track-playback` and the layer IDs `lyra-track-playback-trail` and `lyra-track-playback-head`.
+
 `setOverlayGroup(key, { sources, layers, images, styleOverrides }, { order })` registers one
 module's contribution without an application-side aggregator; `removeOverlayGroup(key)` removes
 only that module's resources. Groups are appended after `overlays`, `images` and `styleOverrides`
@@ -2169,6 +2188,11 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 | `map.fitBounds()` / `flyTo()` / `easeTo()` / `jumpTo()` | the same-named element methods, which write back into `center`/`zoom` |
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
+- `lr-map-playback-progress` supplies
+  `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`
+  to look up the latest reached observation in the original list, such as an associated photo.
+  Use `time` to synchronize an external scrubber. Normal playback updates up to about 12 times per
+  second. Seeks and endpoints are delivered immediately.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),
@@ -4140,6 +4164,10 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
   when an image loads after the frame first renders.
+- `clickToZoom: boolean = false` (reflected as `click-to-zoom`) — a click on the source image
+  switches between the fitted mode and natural size at the pointer. Each view uses multiplier 1
+  within the configured bounds. An initially actual-size image toggles to `contain`. Enter on the
+  focused viewport toggles at its center. Dragging an overflowing image continues to pan.
 - `withoutControls: boolean = false` (reflected as `without-controls`) — omits the built-in zoom
   controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
   methods remain available. If a control was focused when removed, focus returns to the viewport.
@@ -4155,6 +4183,20 @@ origin. Reset reaches 100% exactly whenever it is within `minZoom`/`maxZoom`; it
 the nearest `zoomStep`. The viewport accepts `+`/`=`, `-`/`_`, and `0`, without consuming keys from
 a slotted editor; with Ctrl, Cmd or Alt they stay the browser's page-zoom shortcuts. The three zoom buttons are independently tabbable inside a labelled `group`; the
 container does not claim toolbar arrow-key navigation.
+
+Use `centerView()` to center both scroll axes at the current zoom.
+`zoomTo(zoom, { x, y })` keeps the content under that point in place across the rendered scale
+change, within native scroll limits. Its point has the shape
+`LyraPanZoomPoint { readonly x: number; readonly y: number }`. Coordinates are physical CSS pixels from the viewport’s
+inner top-left corner in LTR and RTL. Omit the point to anchor the center. Changing `fit` on its
+own preserves the center of the viewed image. Set `fit` and call `zoomTo` in the same update
+to choose another anchor, including when the multiplier stays the same. For example:
+
+```js
+frame.fit = 'actual';
+frame.zoomTo(1, { x: 80, y: 60 });
+await frame.updateComplete;
+```
 
 **Slots:** default — inspected content, ignored while `src` renders an image.
 

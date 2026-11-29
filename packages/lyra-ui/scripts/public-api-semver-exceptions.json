@@ -1,3 +1,89 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "changeId": "cem:lr-virtual-list:member:field:items:type",
+      "requiredBump": "major",
+      "allowedBump": "minor",
+      "reason": "With the default item type of unknown, items still accepts a readonly unknown array.",
+      "reviewer": "Codex",
+      "reviewedOn": "2026-11-29",
+      "before": "readonly unknown[]",
+      "after": "readonly T[]"
+    },
+    {
+      "changeId": "cem:lr-virtual-list:member:field:keyFunction:type",
+      "requiredBump": "major",
+      "allowedBump": "minor",
+      "reason": "With the default item type of unknown, the key callback accepts the same item and index and returns the same key type.",
+      "reviewer": "Codex",
+      "reviewedOn": "2026-11-29",
+      "before": "(item:unknown,index:number)=>string|number|undefined",
+      "after": "(item:T,index:number)=>string|number|undefined"
+    },
+    {
+      "changeId": "cem:lr-virtual-list:member:field:renderItem:type",
+      "requiredBump": "major",
+      "allowedBump": "minor",
+      "reason": "With the default item type of unknown, the renderer accepts the same item and index and returns unknown.",
+      "reviewer": "Codex",
+      "reviewedOn": "2026-11-29",
+      "before": "(item:unknown,index:number)=>unknown",
+      "after": "(item:T,index:number)=>unknown"
+    },
+    {
+      "changeId": "cem:lr-virtual-list:member:field:source:type",
+      "requiredBump": "major",
+      "allowedBump": "minor",
+      "reason": "The list and its source type both default the item to unknown, preserving the array and indexed-provider contracts.",
+      "reviewer": "Codex",
+      "reviewedOn": "2026-11-29",
+      "before": "LyraVirtualListSource|undefined",
+      "after": "LyraVirtualListSource<T>|undefined"
+    },
+    {
+      "changeId": "subpath-export:*",
+      "requiredBump": "major",
+      "allowedBump": "minor",
+      "reason": "The class adds one unconstrained item parameter defaulting to unknown. Substituting that default restores each published property type, including the existing unknown default of LyraVirtualListSource.",
+      "reviewer": "Codex",
+      "reviewedOn": "2026-11-29",
+      "declaration": "subpath-export:./components/layout/virtual-list/virtual-list.class.js:LyraVirtualList",
+      "members": [
+        {
+          "key": ":property:items:type",
+          "before": "readonly unknown[]",
+          "after": "readonly T0_0[]"
+        },
+        {
+          "key": ":property:keyFunction:type",
+          "before": "(item:unknown,index:number)=>string|number",
+          "after": "(item:T0_0,index:number)=>string|number"
+        },
+        {
+          "key": ":property:renderItem:type",
+          "before": "(item:unknown,index:number)=>unknown",
+          "after": "(item:T0_0,index:number)=>unknown"
+        },
+        {
+          "key": ":property:source:type",
+          "before": "LyraVirtualListSource",
+          "after": "LyraVirtualListSource<T0_0>"
+        },
+        {
+          "key": ":type-parameters",
+          "before": [],
+          "after": [
+            {
+              "name": "T0_0",
+              "constraint": null,
+              "default": "unknown",
+              "in": false,
+              "out": false,
+              "const": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
