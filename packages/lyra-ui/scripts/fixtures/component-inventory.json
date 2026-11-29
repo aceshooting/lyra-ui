@@ -19663,6 +19663,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "without-navigation",
+            "property": "withoutNavigation",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -19743,6 +19753,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutNavigation",
+            "attribute": "without-navigation",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -59860,6 +59880,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-drop-zone-overlay-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
           },
           {
             "name": "--lr-drop-zone-overlay-font-size",
@@ -158227,6 +158253,17 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-table-group-footer-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-table-group-footer-padding",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-table-header-bg",

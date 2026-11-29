@@ -11,6 +11,7 @@ export const styles = css`
     ${inlineSizeContainer}
   }
   [part~='header'] { display: flex; align-items: center; justify-content: space-between; gap: var(--lr-space-s); margin-block-end: var(--lr-space-s); }
+  [part='title']:only-child { margin-inline: auto; text-align: center; overflow-wrap: anywhere; }
   [part='title'] { font-weight: var(--lr-font-weight-semibold); }
   /* justify-content on both axes: the nav buttons carry one icon-only glyph (nav-glyph), far
      narrower than the min-inline-size hit-area floor below, and the default (normal =>

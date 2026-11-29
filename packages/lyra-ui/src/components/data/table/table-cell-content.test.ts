@@ -1,3 +1,4 @@
+import { accessibleName } from '../../../../test/accessible-name.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import { LitElement, css } from 'lit';
 import '../../lr-table.js';
@@ -123,4 +124,17 @@ describe('lr-table cell content hooks', () => {
     expect(cell.querySelector('[part="cell-editor"]') !== null).to.equal(true);
     expect(cell.querySelector('[part~="cell-content"]') === null).to.equal(true);
   });
+});
+
+it('keeps visually hidden cell text in the accessible name of an abbreviated label', async () => {
+  const table = await ownedTable([{ key: 'name', label: 'Name', cell: () => html`
+    <a href="#details"><span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account details</span></a>` }]);
+  const link = firstCell(table, 'name').querySelector('a')!;
+  const label = link.querySelector<HTMLElement>('.lr-visually-hidden')!;
+  const style = getComputedStyle(label);
+  expect(style.clipPath).equal('inset(50%)');
+  expect(style.position).equal('absolute');
+  expect(label.getBoundingClientRect().width).equal(1);
+  await expect(table).to.be.accessible();
+  expect(accessibleName(link)).equal('Account details');
 });

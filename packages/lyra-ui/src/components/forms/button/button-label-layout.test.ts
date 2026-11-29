@@ -1,5 +1,6 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-button.js';
+import '../../lr-icon.js';
 import type { LyraButton } from './button.class.js';
 import { gemstoneGlyph, gemstoneSelectedGlyphStyles } from '../../../theme/gemstones.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -245,6 +246,35 @@ describe('lr-button slotted adornment truncation', () => {
       true
     );
   }
+
+  for (const [slot, dir] of [['start', 'ltr'], ['end', 'rtl'], ['prefix', 'rtl'], ['suffix', 'ltr']] as const) {
+    it(`keeps a fixed icon fully visible in the compact ${slot} slot under ${dir}`, async () => {
+      const el = await fixture<LyraButton>(html`<lr-button dir=${dir} aria-label="Details"
+        style="inline-size: 2rem; --lr-button-padding-inline: 0; --lr-button-gap: 0">
+        <lr-icon slot=${slot} name="info" style="--lr-icon-size: 1rem"></lr-icon>
+        <span hidden>Details</span>
+      </lr-button>`);
+      const icon = el.querySelector('lr-icon')!;
+      const iconWidth = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const wrapper = partRect(el, slot);
+      const glyph = icon.getBoundingClientRect();
+      expect(glyph.width).to.be.closeTo(iconWidth, 0.5);
+      expect(wrapper.left).to.be.at.most(glyph.left + 0.5);
+      expect(wrapper.right).to.be.at.least(glyph.right - 0.5);
+    });
+  }
+
+  it('restores the text cap when an icon shares its leading wrapper with metadata', async () => {
+    const el = await fixture<LyraButton>(html`<lr-button style="inline-size: 8rem">
+      <svg slot="prefix" width="16" height="16" aria-hidden="true"></svg>Save
+    </lr-button>`);
+    const text = document.createElement('span');
+    text.slot = 'start';
+    text.textContent = LONG;
+    el.append(text);
+    await waitUntil(() => text.scrollWidth > text.clientWidth);
+    expect(partRect(el, 'start').width).to.be.at.most(contentBox(el).width * 0.4 + 0.5);
+  });
 
   for (const slot of ['start', 'end'] as const) {
     it(`truncates a long slotted ${slot} text adornment with an ellipsis`, async () => {

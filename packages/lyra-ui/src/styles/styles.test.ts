@@ -591,6 +591,35 @@ it('re-spans 12-column grid children per container tier and ignores the tiers be
   expect(spansAt(31 * rem), 'single column').to.deep.equal([12, 12, 12, 12, 12, 12]);
 });
 
+it('applies wide spans at 110rem and 150rem in both inline directions', async () => {
+  const grid = await fixture<HTMLElement>(html`
+    <div class="lr-grid-12" style="--lr-layout-gap: 0px">
+      <div class="lr-span-12 lr-span-m-10 lr-span-l-9 lr-span-wide-8 lr-span-xl-7 lr-span-2xl-6">A</div>
+      <div class="lr-span-4 lr-span-wide-2">B</div>
+      <div class="lr-span-3 lr-span-xl-2 lr-span-2xl-1">C</div>
+    </div>
+  `);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const first = grid.firstElementChild!;
+  for (const direction of ['ltr', 'rtl']) {
+    grid.dir = direction;
+    const spansAt = (width: number) => {
+      const inlineSize = width * rem;
+      grid.style.inlineSize = `${inlineSize}px`;
+      return [...grid.children].map(child =>
+        Math.round((child.getBoundingClientRect().width / inlineSize) * 12));
+    };
+    expect(spansAt(109), direction).to.deep.equal([9, 4, 3]);
+    expect(spansAt(110), direction).to.deep.equal([8, 2, 3]);
+    expect(spansAt(119), direction).to.deep.equal([8, 2, 3]);
+    expect(spansAt(120), direction).to.deep.equal([7, 2, 2]);
+    expect(spansAt(149), direction).to.deep.equal([7, 2, 2]);
+    expect(spansAt(150), direction).to.deep.equal([6, 2, 1]);
+    const inlineStart = direction === 'rtl' ? 'right' : 'left';
+    expect(first.getBoundingClientRect()[inlineStart]).to.equal(grid.getBoundingClientRect()[inlineStart]);
+  }
+});
+
 it('keeps base spans unchanged at every tier width when no tier class is set', async () => {
   const el = await fixture(html`
     <div>
@@ -609,7 +638,7 @@ it('keeps base spans unchanged at every tier width when no tier class is set', a
       Math.round((child.getBoundingClientRect().width / inlineSize) * 12)
     );
   };
-  for (const width of [56, 80, 120, 150]) {
+  for (const width of [56, 80, 110, 120, 150, 170]) {
     expect(spansAt(width * rem), `${width}rem`).to.deep.equal([8, 3, 1]);
   }
 });

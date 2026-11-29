@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 6 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `overlay`: `--lr-drop-zone-accept-bg`, `--lr-drop-zone-accept-border-color`, `--lr-drop-zone-overlay-bg`, `--lr-drop-zone-overlay-border-color`, `--lr-drop-zone-overlay-padding`, `--lr-drop-zone-radius`, `--lr-drop-zone-reject-bg`, `--lr-drop-zone-reject-border-color`; `overlay-icon`: `--lr-drop-zone-overlay-icon-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -109,6 +109,8 @@ A targeted overlay uses `--lr-drop-zone-overlay-z-index`, which defaults to `--l
 `--lr-drop-zone-overlay-border-color` (default `var(--lr-color-brand)`, the dashed overlay border in
 its neutral drag state, before an accept/reject verdict) and `--lr-drop-zone-overlay-bg` (default
 `color-mix(in srgb, var(--lr-color-brand) 8%, transparent)`, that same neutral state's fill),
+`--lr-drop-zone-overlay-color` (default `var(--lr-color-text)`, the text and icon foreground
+in all drag states),
 `--lr-drop-zone-overlay-font-size` (default `var(--lr-font-size-md-sm)`, retuned per `size` tier),
 `--lr-drop-zone-overlay-icon-size` (default `var(--lr-font-size-xl)`, retuned per `size` tier),
 `--lr-drop-zone-overlay-padding` (default `var(--lr-space-l)`, retuned per `size` tier),
@@ -118,6 +120,8 @@ its neutral drag state, before an accept/reject verdict) and `--lr-drop-zone-ove
 `--lr-drop-zone-reject-border-color`/`--lr-drop-zone-reject-bg` (defaults `var(--lr-color-danger)`/
 `color-mix(in srgb, var(--lr-color-danger) 12%, transparent)`) — independently overridable on the
 element or any ancestor, mirroring `lr-file-input`'s equivalent hooks.
+When customizing the overlay fill or foreground, check their contrast against the surface beneath
+the veil, including each accept or reject fill that you use.
 
 **Optional peer deps:** none.
 

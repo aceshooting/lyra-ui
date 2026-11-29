@@ -228,7 +228,7 @@ const cellPartColumns: TableColumn<DemoRow>[] = [
     label: 'Score',
     align: 'end',
     cellPart: (r) => (r.score < 80 ? 'cell-below-target' : undefined),
-    cell: (r) => r.score,
+    cell: (r) => html`${r.score}<span class="lr-visually-hidden"> points</span>`,
   },
 ];
 
@@ -237,7 +237,7 @@ export const CellContentParts: Story = {
     docs: {
       description: {
         story:
-          '`cell()` templates render inside the table’s shadow root, so class rules from the page or the component that owns the table never reach them. `columns[].cellPart(row)` wraps the resting content in a block `[part~="cell-content"]` that also carries the returned names, and a `part` attribute written inside the template is a table part too. Style both from outside with `lr-table::part(...)`.',
+          '`cell()` templates render inside the table’s shadow root, so class rules from the page or the component that owns the table never reach them. `columns[].cellPart(row)` wraps the resting content in a block `[part~="cell-content"]` that also carries the returned names, and a `part` attribute written inside the template is a table part too. Style both from outside with `lr-table::part(...)`. The Score cell uses `.lr-visually-hidden` to give screen readers the unit.',
       },
     },
   },
@@ -719,6 +719,7 @@ export const GroupSubtotals: Story = {
   render: () =>
     html`<lr-table
       aria-label="Scores by group"
+      style="--lr-table-group-footer-bg: var(--lr-color-surface-raised); --lr-table-group-footer-padding: var(--lr-space-s)"
       .columns=${columns.map((col) =>
         col.key === 'score'
           ? { ...col, footer: (grouped: readonly DemoRow[]) => `Avg ${Math.round(grouped.reduce((sum, r) => sum + r.score, 0) / Math.max(grouped.length, 1))}` }

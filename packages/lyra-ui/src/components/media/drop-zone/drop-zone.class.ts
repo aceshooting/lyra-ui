@@ -112,6 +112,8 @@ export interface LyraDropZoneEventMap {
  *   `[part="overlay"]` in its neutral drag state, before an accept or reject verdict.
  * @cssprop [--lr-drop-zone-overlay-bg=color-mix(in srgb, var(--lr-color-brand) 8%, transparent)] -
  *   Fill of `[part="overlay"]` in that same neutral drag state.
+ * @cssprop [--lr-drop-zone-overlay-color=var(--lr-color-text)] - Foreground of the overlay text
+ *   and icon across drag states.
  * @cssprop [--lr-drop-zone-overlay-font-size=var(--lr-font-size-md-sm)] - Overlay instructional
  * text size. Retuned per `size` tier; the documented default is the `m`/`medium` tier.
  * @cssprop [--lr-drop-zone-overlay-icon-size=var(--lr-font-size-xl)] - `[part="overlay-icon"]`

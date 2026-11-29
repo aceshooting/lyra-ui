@@ -189,8 +189,9 @@ suppresses the native validation bubble and `reportValidity()`'s focus/scroll.
 **Slots:** default (label content), `start` (leading icon/content), `end` (trailing icon/content),
 plus Shoelace aliases `prefix` → `start` and `suffix` → `end`.
 
-In a constrained button the default label ellipsizes and each adornment wrapper is capped at 40%
-of the control. Fixed icons remain visible while unbroken labels or metadata cannot widen the row.
+In a constrained button the default label ellipsizes. A single `lr-icon`, `svg` or `img` in
+a leading or trailing slot keeps its natural width up to the available row width. Text and mixed
+adornments are capped at 40% of the row, including through the `prefix` and `suffix` aliases.
 
 A detected icon-only label (the `icon-button` state) has no text to ellipsize, so it does not clip
 paint. A glow drawn around the glyph extends past the label box instead of being cut to a square,

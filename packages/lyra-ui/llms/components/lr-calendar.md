@@ -46,6 +46,9 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month; an unparseable value falls back to the current month
+- `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
+  next buttons and centers the month title in both views. Set `view-date` from an external month
+  control. Grid keyboard navigation can emit `lr-month-change` to synchronize that control.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda'` (reflected) — agenda
   lists the effective visible month's events, date-sorted. Foreign tokens normalize and reflect to
   `month`

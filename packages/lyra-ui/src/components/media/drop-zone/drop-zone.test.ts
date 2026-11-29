@@ -2,6 +2,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-drop-zone.js';
 import '../../lr-file-input.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { contrastRatio, toRgba } from '../../../../test/color-contrast.js';
 import type { LyraFileInput } from '../../lr-file-input.js';
 import type { LyraDropZone, LyraDropZoneFilesDetail, LyraDropZoneFilesEvent } from '../../lr-drop-zone.js';
 
@@ -105,6 +106,63 @@ it('previews reject for a disallowed type', async () => {
   dragEnterWith(base(el), [makeFile('doc.pdf', 'application/pdf')]);
   await el.updateComplete;
   expect(overlay.dataset['dragState']).to.equal('reject');
+});
+
+for (const mode of ['light', 'dark'] as const) {
+  it(`keeps the overlay instruction legible on each composited veil in ${mode} mode`, async () => {
+    const el = await fixture<LyraDropZone>(html`<lr-drop-zone data-lr-mode=${mode} accept="image/*"
+      style="background-color: var(--lr-color-surface); color: var(--lr-color-text); --lr-transition-fast: 0ms;">
+      <div>Drop target region</div>
+    </lr-drop-zone>`);
+    const overlay = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
+    const message = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay-text"]')!;
+    const backdrop = toRgba(getComputedStyle(el).backgroundColor);
+    expect(backdrop[3]).to.equal(255);
+
+    const assertContrast = (state: string) => {
+      expect(overlay.dataset['dragState']).to.equal(state);
+      const [red, green, blue, opacity] = toRgba(getComputedStyle(overlay).backgroundColor);
+      expect(opacity).to.be.within(1, 254);
+      const alpha = opacity / 255;
+      const composite = [red, green, blue].map((channel, index) =>
+        channel * alpha + backdrop[index]! * (1 - alpha));
+      const foreground = getComputedStyle(message).color;
+      expect(contrastRatio(foreground, `rgb(${composite.join(' ')})`), state).to.be.at.least(4.5);
+      expect(foreground).to.equal(getComputedStyle(el).color);
+    };
+
+    assertContrast('default');
+    dragEnterWith(base(el), [makeFile('photo.png', 'image/png')]);
+    await el.updateComplete;
+    expect(overlay.hidden).to.equal(false);
+    assertContrast('accept');
+
+    base(el).dispatchEvent(new DragEvent('dragleave', { bubbles: true }));
+    dragEnterWith(base(el), [makeFile('doc.pdf', 'application/pdf')]);
+    await el.updateComplete;
+    assertContrast('reject');
+    dropWith(base(el), [makeFile('doc.pdf', 'application/pdf')]);
+    await el.updateComplete;
+    expect(overlay.hidden).to.equal(true);
+  });
+}
+
+it('lets the overlay color token style drop instructions across drag verdicts', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone accept="image/*">
+    <div>Drop target region</div>
+  </lr-drop-zone>`);
+  const message = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay-text"]')!;
+  const overlay = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
+  el.style.setProperty('--lr-drop-zone-overlay-color', 'rgb(30, 50, 70)');
+  dragEnterWith(base(el), [makeFile('photo.png', 'image/png')]);
+  await el.updateComplete;
+  expect(overlay.dataset['dragState']).to.equal('accept');
+  expect(getComputedStyle(message).color).to.equal('rgb(30, 50, 70)');
+  base(el).dispatchEvent(new DragEvent('dragleave', { bubbles: true }));
+  dragEnterWith(base(el), [makeFile('doc.pdf', 'application/pdf')]);
+  await el.updateComplete;
+  expect(overlay.dataset['dragState']).to.equal('reject');
+  expect(getComputedStyle(message).color).to.equal('rgb(30, 50, 70)');
 });
 
 it('renders the English fallback overlay text with no locale registered', async () => {
@@ -763,9 +821,7 @@ describe('for / target', () => {
     expect(overlay.hidden).to.equal(false);
     expect(overlay.dataset['dragState']).to.equal('accept');
     expect(rounded(overlay.getBoundingClientRect())).to.deep.equal(rounded(region.getBoundingClientRect()));
-    // The quiet overlay text on the tinted accept fill measures 4:1 in wrapper mode too; this
-    // targeting test leaves that shared paint out of scope.
-    await expect(zone).to.be.accessible({ ignoredRules: ['color-contrast'] });
+    await expect(zone).to.be.accessible();
 
     const over = dragWith(region, 'dragover', [makeFile('photo.png', 'image/png')]);
     expect(over.defaultPrevented, 'dragover on the region allows the drop').to.equal(true);

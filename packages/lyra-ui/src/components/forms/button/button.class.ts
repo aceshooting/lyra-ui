@@ -7,6 +7,7 @@ import {
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { installFormControlInternalsCapture } from '../../../internal/form-control-labels.js';
+import { tag } from '../../../internal/prefix.js';
 import { chevronIcon, spinnerIcon } from '../../../internal/icons.js';
 import {
   hasIconOnlyDefaultContent,
@@ -50,6 +51,8 @@ import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/sh
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlInternalsCapture();
+
+type ButtonAdornmentKind = 'graphic' | 'content';
 
 /** Alias of the library's one semantic-tone vocabulary, kept as an exported name so existing
  *  imports of `ButtonVariant` keep resolving while `internal/variants.ts` holds the only
@@ -134,8 +137,8 @@ export interface LyraButtonEventMap {
  * `--lr-icon-button-size` minimum target in every `size` tier; the tier still scales their glyph
  * and chrome, but cannot collapse the clickable box below that floor.
  * In a constrained row the default-slot label ellipsizes (set `wrap` for a multi-line label
- * instead), while each `start`/`end` adornment is capped at 40% of the control so unbroken
- * consumer content cannot force the button wider.
+ * instead). Text and mixed `start`/`end` adornments are capped at 40% of the row. A single
+ * slotted icon, SVG or image keeps its intrinsic width up to the available row width.
  * A detected icon-only label has no text to ellipsize, so it does not clip paint: a glow drawn
  * around the glyph (such as `gemstoneSelectedGlyphStyles`' drop-shadow halo on a
  * `data-lr-gemstone-selected` wrapper) reaches past the label box instead of being cut to a
@@ -639,13 +642,13 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `<button>` mode. */
   @property() download?: string;
 
-  /** Whether the `start`/`end` slots have assigned content. Drives `?hidden` on the adornment
+  /** The content in each pair of leading/trailing slots. Drives `?hidden` on the adornment
    *  wrappers so an unslotted wrapper collapses to `display: none` instead of contributing a dead
    *  `--lr-button-gap` of inline space (a bare `<slot>` is an element child, so a `:empty` rule
    *  could never match it). Seeded synchronously in `willUpdate` before the first paint, then kept
    *  current by each slot's `slotchange` — mirrors `<lr-input>`'s identical pattern. */
-  @state() private hasStartSlot = false;
-  @state() private hasEndSlot = false;
+  @state() private startAdornment?: ButtonAdornmentKind;
+  @state() private endAdornment?: ButtonAdornmentKind;
   /** Whether the default slot's visible content is a single icon-like element (see
    *  `hasIconOnlyDefaultContent()`). Seeded synchronously in `willUpdate` before the first paint,
    *  then kept current by the default slot's own `slotchange` for a DOM mutation AND by
@@ -949,14 +952,14 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     const collection = (this as unknown as { children?: HTMLCollection })
       .children;
     const children = collection ? Array.from(collection) : [];
-    this.hasStartSlot = children.some((element) => {
-      const slot = element.getAttribute('slot');
-      return slot === 'start' || slot === 'prefix';
-    });
-    this.hasEndSlot = children.some((element) => {
-      const slot = element.getAttribute('slot');
-      return slot === 'end' || slot === 'suffix';
-    });
+    const kind = (name: string, alias: string) => {
+      const assigned = children.filter(child => child.slot === name || child.slot === alias);
+      if (!assigned.length) return undefined;
+      const graphic = assigned.length === 1 && [tag('icon'), 'svg', 'img'].includes(assigned[0]!.localName);
+      return graphic ? 'graphic' : 'content';
+    };
+    this.startAdornment = kind('start', 'prefix');
+    this.endAdornment = kind('end', 'suffix');
   }
 
   private onAdornmentSlotChange = (): void => {
@@ -973,7 +976,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  detached glyphs when they float mid-row. A plain button (or one with only a `start`
    *  adornment) centres its content instead. */
   private get labelGrows(): boolean {
-    return this.withCaret || this.hasEndSlot || this.withEnd;
+    return this.withCaret || !!this.endAdornment || this.withEnd;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1068,7 +1071,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     const content = html`
       <span
         part="start prefix"
-        ?hidden=${!(this.hasStartSlot || this.withStart)}
+        ?hidden=${!(this.startAdornment || this.withStart)}
+        ?data-graphic=${this.startAdornment === 'graphic'}
       >
         <slot name="start" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="prefix" @slotchange=${this.onAdornmentSlotChange}></slot>
@@ -1076,7 +1080,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       <span part="label"
         ><slot @slotchange=${this.onDefaultSlotChange}></slot
       ></span>
-      <span part="end suffix" ?hidden=${!(this.hasEndSlot || this.withEnd)}>
+      <span part="end suffix" ?hidden=${!(this.endAdornment || this.withEnd)}
+        ?data-graphic=${this.endAdornment === 'graphic'}>
         <slot name="end" @slotchange=${this.onAdornmentSlotChange}></slot>
         <slot name="suffix" @slotchange=${this.onAdornmentSlotChange}></slot>
       </span>

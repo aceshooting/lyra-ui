@@ -2715,7 +2715,7 @@ the first connected Lyra element would otherwise adopt, available before any com
 | Group                       | Exact classes                                                                                                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Display and composition     | `lr-block`, `lr-inline-block`, `lr-flex`, `lr-inline-flex`, `lr-grid`, `lr-flow-root`, `lr-stack`, `lr-cluster`, `lr-grid-auto`                                   |
-| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`; width-tiered `lr-span-m-1` – `lr-span-m-12`, `lr-span-l-1` – `lr-span-l-12`, `lr-span-xl-1` – `lr-span-xl-12` |
+| Static 12-column grid       | `lr-grid-12`, `lr-span-1` – `lr-span-12`, `lr-row-span-2` – `lr-row-span-4`; width-tiered `lr-span-m-n`, `lr-span-l-n`, `lr-span-wide-n`, `lr-span-xl-n`, and `lr-span-2xl-n` for n from 1 to 12 |
 | Flex direction and wrapping | `lr-row`, `lr-column`, `lr-wrap`, `lr-wrap-reverse`, `lr-nowrap`, `lr-grow`, `lr-grow-0`, `lr-shrink`, `lr-shrink-0`                                                                 |
 | Item alignment              | `lr-items-start`, `lr-items-center`, `lr-items-end`, `lr-items-stretch`, `lr-items-baseline`, `lr-self-baseline`, `lr-self-start`, `lr-self-center`, `lr-self-end`, `lr-self-stretch` |
 | Distribution                | `lr-justify-start`, `lr-justify-center`, `lr-justify-end`, `lr-justify-between`, `lr-justify-around`, `lr-justify-evenly`                                                              |
@@ -2742,22 +2742,22 @@ allocated width, not the viewport: below 56rem spans count on a 6-column grid (`
 the row, `lr-span-6` and wider the full row, an unspanned child one sixth), and below 32rem every
 child takes the full row and a single row track. Source order is reading order at every width.
 
-Width-tiered spans re-span a child on wider grids, keyed to the same grid container:
-`lr-span-m-n` applies once the grid is at least 56rem wide, `lr-span-l-n` at 80rem and
-`lr-span-xl-n` at 120rem, each spanning n of the 12 tracks. A tier overrides the base `lr-span-n`
+Width-tiered spans re-span a child on wider grids, keyed to the same grid container.
+`lr-span-m-n` applies once the grid is at least 56rem wide, `lr-span-l-n` at 80rem,
+`lr-span-wide-n` at 110rem, `lr-span-xl-n` at 120rem, and `lr-span-2xl-n` at 150rem.
+Each spans n of the 12 tracks. A tier overrides the base `lr-span-n`
 and every smaller tier; a tier without its own class keeps the next smaller one that is set, so
 `lr-span-12 lr-span-l-8 lr-span-xl-6` is the full row up to 80rem, 8 tracks from 80rem and 6 from
 120rem. Tiers never apply below 56rem: the 6-column and single-column collapse still reads only the
 base `lr-span-n`. A child with tier classes and no base span starts as an unspanned child. Container
-query conditions cannot read custom properties, so the 32rem, 56rem, 80rem and 120rem widths are
-fixed.
+query conditions cannot read custom properties, so these thresholds are fixed.
 
 ```html
 <section class="lr-grid-12">
   <lr-card class="lr-span-8 lr-row-span-2">Revenue</lr-card>
   <lr-card class="lr-span-4">Orders</lr-card>
   <lr-card class="lr-span-4">Refunds</lr-card>
-  <lr-card class="lr-span-12 lr-span-l-8 lr-span-xl-6">Recent activity</lr-card>
+  <lr-card class="lr-span-12 lr-span-l-9 lr-span-wide-8 lr-span-xl-7 lr-span-2xl-6">Recent activity</lr-card>
 </section>
 ```
 
@@ -11098,8 +11098,9 @@ suppresses the native validation bubble and `reportValidity()`'s focus/scroll.
 **Slots:** default (label content), `start` (leading icon/content), `end` (trailing icon/content),
 plus Shoelace aliases `prefix` → `start` and `suffix` → `end`.
 
-In a constrained button the default label ellipsizes and each adornment wrapper is capped at 40%
-of the control. Fixed icons remain visible while unbroken labels or metadata cannot widen the row.
+In a constrained button the default label ellipsizes. A single `lr-icon`, `svg` or `img` in
+a leading or trailing slot keeps its natural width up to the available row width. Text and mixed
+adornments are capped at 40% of the row, including through the `prefix` and `suffix` aliases.
 
 A detected icon-only label (the `icon-button` state) has no text to ellipsize, so it does not clip
 paint. A glow drawn around the glyph extends past the label box instead of being cut to a square,
@@ -18506,7 +18507,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   **`cell()` output renders inside the table's shadow root**, so class rules from the page or from
   the component that owns the table never reach it (only inherited properties and custom
   properties cross): ``cell: () => html`<span class="muted">…</span>` `` stays unstyled by the
-  owner's `.muted` rule. Style cell content from outside with `::part()` instead —
+  owner's `.muted` rule. The table provides `.lr-visually-hidden` inside its shadow root for
+  screen-reader-only text. For an abbreviation, use
+  ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
+  Style cell content from outside with `::part()` instead —
   `cellPart(row) => string | undefined` wraps that column's resting content in a `display: block`
   `[part~='cell-content']` element that also carries every whitespace-separated name returned
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
@@ -19072,18 +19076,21 @@ first proposes `lr-column-resize-request` with the same detail. Preventing the r
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
 its own width keeps that value. Existing code that prevented `lr-column-resize` must move its veto
 handler to `lr-column-resize-request`.
+- `focus` is re-dispatched from the host as a bubbling, composed event when the internal filter
+  input or a cell editor gains focus.
+- `blur` is re-dispatched from the host as a bubbling, composed event when the internal filter
+  input or a cell editor loses focus.
+- `lr-retry-request` fires with `detail: null` when the built-in retry button is activated.
+  The button is rendered while `error` is set. The event is cancelable. The default action
+  clears `error`. Call `preventDefault()` to keep it set while managing the retry yourself.
+
 Inline text, number, and select editors use `--lr-table-cell-editor-border-color` at rest (default
 `var(--lr-color-border)`). On `:focus-visible` they use `--lr-table-cell-editor-focus-border-color`
 (default `var(--lr-color-brand)`) alongside the table’s focus ring.
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
-contained while an accepted edit publishes `lr-cell-edit`. Internal filter/cell-editor native
-`focus` and `blur` are re-dispatched from the host as bubbling, composed events (the native ones
-are neither). `lr-retry-request` — the built-in `[part='retry-button']` was activated, only rendered while
-`error` is set. **Cancelable**: the default action clears `error`; calling `preventDefault()` leaves
-it set, for a consumer that owns its own retry timing (e.g. it wants to keep the banner up until a
-fresh load has actually started, or failed again immediately).
+contained while an accepted edit publishes `lr-cell-edit`.
 
 A sort-request listener can replace the columns or set a different sort to retire the pending
 proposal. When a row-activation listener replaces the row model or assigns selection, the table
@@ -19172,7 +19179,11 @@ narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table
 `--lr-table-reveal-columns-min-size` (default `0`) sets the minimum inline and block size of the
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
-(default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group cells, and
+(default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group headers, and
+`--lr-table-group-footer-bg` fills subtotal cells (default transparent).
+`--lr-table-group-footer-padding` overrides their padding shorthand in both tabular and stacked
+layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
+
 `--lr-table-more-button-bg` / `--lr-table-reveal-columns-bg` set the resting fill of those two buttons
 (default none; hover and press keep their own fills). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
 the padding of a header cell, a body cell, and the row-total cell; `--lr-table-cell-padding-compact`
@@ -22798,6 +22809,9 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month; an unparseable value falls back to the current month
+- `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
+  next buttons and centers the month title in both views. Set `view-date` from an external month
+  control. Grid keyboard navigation can emit `lr-month-change` to synchronize that control.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda'` (reflected) — agenda
   lists the effective visible month's events, date-sorted. Foreign tokens normalize and reflect to
   `month`
@@ -42309,6 +42323,8 @@ A targeted overlay uses `--lr-drop-zone-overlay-z-index`, which defaults to `--l
 `--lr-drop-zone-overlay-border-color` (default `var(--lr-color-brand)`, the dashed overlay border in
 its neutral drag state, before an accept/reject verdict) and `--lr-drop-zone-overlay-bg` (default
 `color-mix(in srgb, var(--lr-color-brand) 8%, transparent)`, that same neutral state's fill),
+`--lr-drop-zone-overlay-color` (default `var(--lr-color-text)`, the text and icon foreground
+in all drag states),
 `--lr-drop-zone-overlay-font-size` (default `var(--lr-font-size-md-sm)`, retuned per `size` tier),
 `--lr-drop-zone-overlay-icon-size` (default `var(--lr-font-size-xl)`, retuned per `size` tier),
 `--lr-drop-zone-overlay-padding` (default `var(--lr-space-l)`, retuned per `size` tier),
@@ -42318,6 +42334,8 @@ its neutral drag state, before an accept/reject verdict) and `--lr-drop-zone-ove
 `--lr-drop-zone-reject-border-color`/`--lr-drop-zone-reject-bg` (defaults `var(--lr-color-danger)`/
 `color-mix(in srgb, var(--lr-color-danger) 12%, transparent)`) — independently overridable on the
 element or any ancestor, mirroring `lr-file-input`'s equivalent hooks.
+When customizing the overlay fill or foreground, check their contrast against the surface beneath
+the veil, including each accept or reject fill that you use.
 
 **Optional peer deps:** none.
 
@@ -47582,11 +47600,6 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   duplicate and out-of-range indexes. Hidden series leave the plot, value scale, stack totals,
   keyboard navigation, synchronized tooltips, and generated data table. Colors, formatters and
   activation events keep their original dataset indexes. CSV exports retain the full input.
-- A user toggle dispatches cancelable `lr-legend-visibility-change-request` with
-  `LyraChartLegendVisibilityChangeDetail`. The detail contains `datasetIndex`, the proposed
-  `visible` boolean and the complete sorted `hiddenDatasets` snapshot. Prevent the request to
-  retain the existing visibility. An accepted toggle updates the property and dispatches
-  `lr-legend-visibility-change` with the committed snapshot. Programmatic assignments are silent.
   The legend remains operable when every series is hidden.
 - `legendPosition: 'top'|'bottom'|'start'|'end' = 'bottom'` (attribute `legend-position`) — logical
   placement for the DOM legend; side positions are bounded and stack responsively in narrow hosts
@@ -47849,6 +47862,11 @@ or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
+- `lr-legend-visibility-change-request` proposes a user toggle. Its
+  `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
+  and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
+- `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
+  `hiddenDatasets`. Programmatic assignments are silent.
 
 **Methods:** `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
 markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every

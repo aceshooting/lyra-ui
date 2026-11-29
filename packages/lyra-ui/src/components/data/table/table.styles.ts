@@ -455,6 +455,9 @@ export const styles = css`
   [part='cell'][data-editable]:focus-visible {
     ${focusRingInsetOffset}
   }
+  :where(.lr-visually-hidden) {
+    ${visuallyHidden}
+  }
   /* A column's cell(row) may return any TemplateResult, rendered in this shadow root -- unreachable
      from the page's stylesheet, and ::part() cannot select past its first compound selector, so a
      returned anchor would compute to the UA default link blue. :where() keeps specificity at zero
@@ -713,9 +716,19 @@ export const styles = css`
   [part='footer-cell'][data-align='end'] {
     text-align: end;
   }
-  /* groupFooter: a group's subtotal row closes its group inside the body, so its rule sits below. */
+  /* Keep the layout-specific defaults in a lower layer so an authored padding shorthand can
+     override all four sides, including the tighter block padding in stacked mode. */
+  @layer {
+    [part='group-footer-cell'] {
+      padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
+    }
+    [part='base'][data-stacked] [part='group-footer-cell'] {
+      padding-block: var(--lr-space-2xs);
+    }
+  }
   [part='group-footer-cell'] {
-    padding: var(--lr-table-cell-padding-compact, var(--lr-space-xs) var(--lr-space-s));
+    background: var(--lr-table-group-footer-bg, transparent);
+    padding: var(--lr-table-group-footer-padding, revert-layer);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
     font-weight: var(--lr-font-weight-semibold);
     text-align: start;
@@ -817,10 +830,14 @@ export const styles = css`
   [part='base'][data-stacked] [part='expand-toggle-cell'],
   [part='base'][data-stacked] [part='footer-cell'],
   [part='base'][data-stacked] [part='expanded-cell'],
-  [part='base'][data-stacked] [part='group-footer-cell'],
   [part='base'][data-stacked] [part='group-cell'] {
     display: block;
     padding-block: var(--lr-space-2xs);
+    border-block-end: 0;
+    text-align: start;
+  }
+  [part='base'][data-stacked] [part='group-footer-cell'] {
+    display: block;
     border-block-end: 0;
     text-align: start;
   }

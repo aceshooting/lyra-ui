@@ -146,3 +146,17 @@ export const DayContent: Story = {
     ></lr-calendar>
   `,
 };
+
+/** A shared month control drives the calendar through view-date. */
+export const ExternalMonthControl: Story = {
+  render: () => html`
+    <label>Month <input type="month" value="2026-07" @change=${(event: Event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      if (input.value) input.closest('label')?.nextElementSibling?.setAttribute('view-date', input.value + '-01');
+    }}></label>
+    <lr-calendar without-navigation view-date="2026-07-01" @lr-month-change=${(event: CustomEvent<{ viewDate: string }>) => {
+      const input = (event.currentTarget as HTMLElement).previousElementSibling?.querySelector('input');
+      if (input) input.value = event.detail.viewDate.slice(0, 7);
+    }}></lr-calendar>
+  `,
+};

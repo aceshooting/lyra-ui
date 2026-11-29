@@ -477,17 +477,18 @@ export const IconOnly: Story = {
       description: {
         story:
           "The `2xs` tier scales the visible icon chrome, while icon-only and `circle` buttons " +
-          "retain the shared `--lr-icon-button-size` minimum interactive target.",
+          "retain the shared `--lr-icon-button-size` minimum interactive target. A fixed leading glyph keeps its width in the compact row.",
       },
     },
   },
   render: () => html`
     <div style="display:flex;align-items:center;gap:var(--lr-space-s)">
-      <lr-button size="2xs" appearance="plain" aria-label="Close dialog">
+      <lr-button size="2xs" appearance="plain" aria-label="Close dialog"
+        style="inline-size: 2rem; --lr-button-padding-inline: 0; --lr-button-gap: 0">
         <svg
           slot="start"
-          width="12"
-          height="12"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

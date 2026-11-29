@@ -1114,11 +1114,6 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   duplicate and out-of-range indexes. Hidden series leave the plot, value scale, stack totals,
   keyboard navigation, synchronized tooltips, and generated data table. Colors, formatters and
   activation events keep their original dataset indexes. CSV exports retain the full input.
-- A user toggle dispatches cancelable `lr-legend-visibility-change-request` with
-  `LyraChartLegendVisibilityChangeDetail`. The detail contains `datasetIndex`, the proposed
-  `visible` boolean and the complete sorted `hiddenDatasets` snapshot. Prevent the request to
-  retain the existing visibility. An accepted toggle updates the property and dispatches
-  `lr-legend-visibility-change` with the committed snapshot. Programmatic assignments are silent.
   The legend remains operable when every series is hidden.
 - `legendPosition: 'top'|'bottom'|'start'|'end' = 'bottom'` (attribute `legend-position`) — logical
   placement for the DOM legend; side positions are bounded and stack responsively in narrow hosts
@@ -1381,6 +1376,11 @@ or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
+- `lr-legend-visibility-change-request` proposes a user toggle. Its
+  `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
+  and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
+- `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
+  `hiddenDatasets`. Programmatic assignments are silent.
 
 **Methods:** `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
 markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every

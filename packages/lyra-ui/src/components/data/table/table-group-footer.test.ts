@@ -319,3 +319,25 @@ describe('groupHeaders', () => {
     expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'R:n2', 'F:|Σ 25', 'G:South', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
   });
 });
+
+it('themes subtotal cells independently and preserves compact padding in both layouts', async () => {
+  const table = await groupedTable(el => { el.groupFooter = true; });
+  const cell = table.shadowRoot!.querySelector<HTMLElement>('[part="group-footer-cell"]')!;
+  const header = table.shadowRoot!.querySelector<HTMLElement>('[part="group-cell"]')!;
+  table.style.setProperty('--lr-table-cell-padding-compact', '11px 17px');
+  expect(getComputedStyle(cell).backgroundColor).equal('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(cell).paddingBlockStart).equal('11px');
+  const originalHeader = getComputedStyle(header).backgroundColor;
+  table.style.setProperty('--lr-table-group-footer-bg', 'rgb(32, 47, 83)');
+  table.style.setProperty('--lr-table-group-footer-padding', '3px 5px 7px 9px');
+  for (const stack of ['never', 'always'] as const) {
+    table.stack = stack;
+    await table.updateComplete;
+    expect(getComputedStyle(cell).backgroundColor).equal('rgb(32, 47, 83)');
+    expect(getComputedStyle(cell).padding).equal('3px 5px 7px 9px');
+    expect(getComputedStyle(header).backgroundColor).equal(originalHeader);
+  }
+  table.style.removeProperty('--lr-table-group-footer-padding');
+  expect(getComputedStyle(cell).paddingInlineStart).equal('17px');
+  expect(getComputedStyle(cell).paddingBlockStart).equal(getComputedStyle(header).paddingBlockStart);
+});

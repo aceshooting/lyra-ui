@@ -2110,7 +2110,8 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'value'
       | 'view'
-      | 'viewDate',
+      | 'viewDate'
+      | 'withoutNavigation',
       {}
     >;
     events: LyraCalendarEventMap;
@@ -2136,6 +2137,7 @@ export interface LyraComponentTypeMap {
       'aria-label'?: LyraCalendar['accessibleLabel'];
       'first-day-of-week'?: LyraCalendar['firstDayOfWeek'];
       'view-date'?: LyraCalendar['viewDate'];
+      'without-navigation'?: LyraCalendar['withoutNavigation'];
     };
   };
   'lr-calendar-viewer': {
@@ -5634,6 +5636,7 @@ export interface LyraComponentTypeMap {
       | '--lr-drop-zone-accept-border-color'
       | '--lr-drop-zone-overlay-bg'
       | '--lr-drop-zone-overlay-border-color'
+      | '--lr-drop-zone-overlay-color'
       | '--lr-drop-zone-overlay-font-size'
       | '--lr-drop-zone-overlay-gap'
       | '--lr-drop-zone-overlay-icon-size'
@@ -14514,6 +14517,8 @@ export interface LyraComponentTypeMap {
       | '--lr-table-filter-wrap'
       | '--lr-table-font-size'
       | '--lr-table-group-bg'
+      | '--lr-table-group-footer-bg'
+      | '--lr-table-group-footer-padding'
       | '--lr-table-header-bg'
       | '--lr-table-header-border-color'
       | '--lr-table-header-color'

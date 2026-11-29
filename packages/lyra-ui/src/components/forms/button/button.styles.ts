@@ -302,6 +302,10 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  [part~="start"]:where([data-graphic]),
+  [part~="end"]:where([data-graphic]) {
+    max-inline-size: 100%;
+  }
   /* The part is a flex container, so its own text-overflow never fires on slotted content: each
      slotted adornment is a flex item that needs its own shrinkable block for the ellipsis. */
   [part~="start"] ::slotted(*),

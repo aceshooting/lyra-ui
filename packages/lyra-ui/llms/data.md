@@ -751,7 +751,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   **`cell()` output renders inside the table's shadow root**, so class rules from the page or from
   the component that owns the table never reach it (only inherited properties and custom
   properties cross): ``cell: () => html`<span class="muted">…</span>` `` stays unstyled by the
-  owner's `.muted` rule. Style cell content from outside with `::part()` instead —
+  owner's `.muted` rule. The table provides `.lr-visually-hidden` inside its shadow root for
+  screen-reader-only text. For an abbreviation, use
+  ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
+  Style cell content from outside with `::part()` instead —
   `cellPart(row) => string | undefined` wraps that column's resting content in a `display: block`
   `[part~='cell-content']` element that also carries every whitespace-separated name returned
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
@@ -1317,18 +1320,21 @@ first proposes `lr-column-resize-request` with the same detail. Preventing the r
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
 its own width keeps that value. Existing code that prevented `lr-column-resize` must move its veto
 handler to `lr-column-resize-request`.
+- `focus` is re-dispatched from the host as a bubbling, composed event when the internal filter
+  input or a cell editor gains focus.
+- `blur` is re-dispatched from the host as a bubbling, composed event when the internal filter
+  input or a cell editor loses focus.
+- `lr-retry-request` fires with `detail: null` when the built-in retry button is activated.
+  The button is rendered while `error` is set. The event is cancelable. The default action
+  clears `error`. Call `preventDefault()` to keep it set while managing the retry yourself.
+
 Inline text, number, and select editors use `--lr-table-cell-editor-border-color` at rest (default
 `var(--lr-color-border)`). On `:focus-visible` they use `--lr-table-cell-editor-focus-border-color`
 (default `var(--lr-color-brand)`) alongside the table’s focus ring.
 
 The internal filter input's composed native `input`/`change` events are contained; only
 `lr-filter-change` crosses the host boundary. Cell-editor `input`/`change` events are likewise
-contained while an accepted edit publishes `lr-cell-edit`. Internal filter/cell-editor native
-`focus` and `blur` are re-dispatched from the host as bubbling, composed events (the native ones
-are neither). `lr-retry-request` — the built-in `[part='retry-button']` was activated, only rendered while
-`error` is set. **Cancelable**: the default action clears `error`; calling `preventDefault()` leaves
-it set, for a consumer that owns its own retry timing (e.g. it wants to keep the banner up until a
-fresh load has actually started, or failed again immediately).
+contained while an accepted edit publishes `lr-cell-edit`.
 
 A sort-request listener can replace the columns or set a different sort to retire the pending
 proposal. When a row-activation listener replaces the row model or assigns selection, the table
@@ -1417,7 +1423,11 @@ narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table
 `--lr-table-reveal-columns-min-size` (default `0`) sets the minimum inline and block size of the
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
-(default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group cells, and
+(default `--lr-table-cell-border-color`), `--lr-table-group-bg` fills group headers, and
+`--lr-table-group-footer-bg` fills subtotal cells (default transparent).
+`--lr-table-group-footer-padding` overrides their padding shorthand in both tabular and stacked
+layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
+
 `--lr-table-more-button-bg` / `--lr-table-reveal-columns-bg` set the resting fill of those two buttons
 (default none; hover and press keep their own fills). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
 the padding of a header cell, a body cell, and the row-total cell; `--lr-table-cell-padding-compact`
@@ -5043,6 +5053,9 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month; an unparseable value falls back to the current month
+- `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
+  next buttons and centers the month title in both views. Set `view-date` from an external month
+  control. Grid keyboard navigation can emit `lr-month-change` to synchronize that control.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda'` (reflected) — agenda
   lists the effective visible month's events, date-sorted. Foreign tokens normalize and reflect to
   `month`

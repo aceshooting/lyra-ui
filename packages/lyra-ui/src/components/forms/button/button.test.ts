@@ -1860,12 +1860,12 @@ it("tracks slotted end content through slotchange", async () => {
     <lr-button>Save<span slot="end">&rarr;</span></lr-button>
   `)) as LyraButton;
   await el.updateComplete;
-  const flags = el as unknown as { hasEndSlot: boolean };
-  expect(flags.hasEndSlot).to.be.true;
+  const end = el.shadowRoot!.querySelector<HTMLElement>('[part~="end"]')!;
+  expect(end.hidden).to.be.false;
   el.querySelector('[slot="end"]')!.remove();
   await new Promise((r) => requestAnimationFrame(() => r(null)));
   await el.updateComplete;
-  expect(flags.hasEndSlot).to.be.false;
+  expect(end.hidden).to.be.true;
 });
 
 describe("lr-button: pill", () => {
@@ -3380,17 +3380,17 @@ it("treats missing light-DOM collections as empty during nested SSR state seedin
   });
   const internals = el as unknown as {
     willUpdate(changed: Map<PropertyKey, unknown>): void;
-    hasStartSlot: boolean;
-    hasEndSlot: boolean;
+    startAdornment?: 'graphic' | 'content';
+    endAdornment?: 'graphic' | 'content';
     isIconButton: boolean;
   };
-  internals.hasStartSlot = true;
-  internals.hasEndSlot = true;
+  internals.startAdornment = 'graphic';
+  internals.endAdornment = 'content';
   internals.isIconButton = true;
 
   expect(() => internals.willUpdate(new Map())).to.not.throw();
-  expect(internals.hasStartSlot).to.be.false;
-  expect(internals.hasEndSlot).to.be.false;
+  expect(internals.startAdornment).to.equal(undefined);
+  expect(internals.endAdornment).to.equal(undefined);
   expect(internals.isIconButton).to.be.false;
 });
 

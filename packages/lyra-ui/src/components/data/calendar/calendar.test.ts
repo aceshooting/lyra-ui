@@ -1247,3 +1247,42 @@ it('isolates caller event titles in RTL month and agenda views', async () => {
   expect(isolated(month, 'event')).to.equal('auto:v2 - (draft)');
   expect(isolated(agenda, 'agenda-event')).to.equal('auto:v2 - (draft)');
 });
+
+it('centers the month title without navigation and follows external view dates', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar without-navigation lang="en" view-date="2026-07-01"></lr-calendar>`);
+  const root = el.shadowRoot!;
+  let changes = 0;
+  el.addEventListener('lr-month-change', () => changes++);
+  for (const view of ['month', 'agenda'] as const) {
+    el.view = view;
+    for (const dir of ['ltr', 'rtl']) {
+      el.dir = dir;
+      el.style.width = dir === 'rtl' ? '320px' : '600px';
+      await el.updateComplete;
+      expect(root.querySelectorAll('[part~="nav"]').length).to.equal(0);
+      const title = root.querySelector('[part="title"]')!.getBoundingClientRect();
+      const header = root.querySelector('header')!.getBoundingClientRect();
+      expect(title.left + title.width / 2).to.be.closeTo(header.left + header.width / 2, 1);
+    }
+  }
+  el.viewDate = '2026-09-01';
+  await el.updateComplete;
+  expect(root.querySelector('[part="title"]')!.textContent).to.equal('September 2026');
+  expect(changes).to.equal(0);
+});
+
+it('moves focus from a removed navigation button to the title and restores the default controls', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`);
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll('[part~="nav"]').length).to.equal(2);
+  await focusByKeyboard(root.querySelector<HTMLElement>('[part~="next-button"]')!);
+  el.withoutNavigation = true;
+  await el.updateComplete;
+  expect(root.activeElement?.getAttribute('part')).to.equal('title');
+  await sendKeys({ press: 'Tab' });
+  expect(root.activeElement?.getAttribute('role')).to.equal('gridcell');
+  el.withoutNavigation = false;
+  await el.updateComplete;
+  expect(root.querySelectorAll('[part~="nav"]').length).to.equal(2);
+  expect(root.activeElement?.getAttribute('role')).to.equal('gridcell');
+});

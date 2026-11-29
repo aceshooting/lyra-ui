@@ -26,7 +26,7 @@ export const styles = css`
       var(--lr-drop-zone-overlay-border-color, var(--lr-color-brand));
     border-radius: var(--lr-drop-zone-radius, var(--lr-radius));
     background: var(--lr-drop-zone-overlay-bg, color-mix(in srgb, var(--lr-color-brand) 8%, transparent));
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-drop-zone-overlay-color, var(--lr-color-text));
     font-size: var(--lr-drop-zone-overlay-font-size, var(--_lr-dropzone-font-size));
     text-align: center;
     pointer-events: none;

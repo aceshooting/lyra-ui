@@ -8,6 +8,20 @@ interface PaginationHost extends HTMLElement {
 }
 
 describe('hydrated data', () => {
+  it('lr-calendar hydrates a title-only header and follows an external month control', async () => {
+    const calendar = await ssrFixture<HTMLElement & { updateComplete: Promise<boolean> }>(
+      html`<lr-calendar without-navigation view="agenda" view-date="2026-07-01"></lr-calendar>`,
+    );
+    const root = calendar.shadowRoot!;
+    expect(root.querySelectorAll('[part~="nav"]').length).to.equal(0);
+    expect(root.querySelector('[part="title"]')!.textContent).to.equal('July 2026');
+    calendar.setAttribute('view-date', '2026-08-01');
+    calendar.removeAttribute('without-navigation');
+    await calendar.updateComplete;
+    expect(root.querySelector('[part="title"]')!.textContent).to.equal('August 2026');
+    expect(root.querySelectorAll('[part~="nav"]').length).to.equal(2);
+  });
+
   it('lr-pagination applies a property-bound total, keeps the server page and advances after hydration', async () => {
     const pagination = await ssrFixture<PaginationHost>(html`<lr-pagination page="3" page-size="10" .total=${95}></lr-pagination>`);
     expect(pagination.total).to.equal(95);

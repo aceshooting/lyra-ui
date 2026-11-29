@@ -163,6 +163,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart cell-content - The `display: block` wrapper around a body cell's resting content,
  *   rendered only for a column that defines `cellPart(row)`; it also carries every part name that
  *   callback returns, for per-row styling of `cell()` output from outside the shadow root.
+ *   Cell templates can use `.lr-visually-hidden` for screen-reader-only text with or without a wrapper.
  * @csspart row-total-cell - Each body row's trailing `<td>` holding `rowTotal(row)`, rendered only
  *   when `rowTotal` is set. The corresponding footer-row cell (holding `grandTotal`) is a
  *   `footer-cell` instead, matching every other footer cell.
@@ -312,6 +313,9 @@ const DEFAULT_PAGE_SIZE = 100;
  *   cell, including a sticky one. The sorted header's own `--lr-table-header-sorted-bg` still wins.
  * @cssprop [--lr-table-header-border-color=var(--lr-table-cell-border-color,var(--lr-color-border-subtle))] -
  *   Colour of the rule under a header cell, distinct from the body-row rules.
+ * @cssprop [--lr-table-group-footer-bg=transparent] - Background of group subtotal cells.
+ * @cssprop --lr-table-group-footer-padding - Padding shorthand for group subtotal cells. Defaults to
+ *   compact cell padding with a tighter block inset in stacked mode.
  * @cssprop [--lr-table-group-bg=var(--lr-color-surface-raised)] - Background of a group-header cell.
  * @cssprop [--lr-table-more-button-bg=none] - Resting fill of the "load more" button; hover and press
  *   keep their own fills.

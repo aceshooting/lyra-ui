@@ -43,6 +43,23 @@ export const RegionWrapper: Story = {
   `,
 };
 
+export const ThemedOverlay: Story = {
+  render: () => html`
+    <lr-drop-zone
+      style="
+        --lr-drop-zone-overlay-color: var(--lr-color-brand-on-loud);
+        --lr-drop-zone-overlay-bg: var(--lr-color-brand);
+        --lr-drop-zone-accept-bg: var(--lr-color-brand);
+        max-inline-size: 32rem;
+      "
+    >
+      <div style="background: var(--lr-color-surface); padding: var(--lr-space-l);">
+        Drag a file over this region to preview the custom overlay.
+      </div>
+    </lr-drop-zone>
+  `,
+};
+
 /** `accept`, `max-files`, and `max-total-size` mirror `lr-file-input`'s own limits and reuse its
  *  localized rejection-UI shape. */
 /** `for` attaches the zone to a region that already exists in the page instead of wrapping it:
