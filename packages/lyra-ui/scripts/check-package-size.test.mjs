@@ -62,6 +62,7 @@ const requiredTarballFiles = [
   'llms.txt',
   'llms/index.md',
   'llms/shared.md',
+  'llms/shared/forms-and-accessibility.md',
   'llms/tokens.md',
   'llms/peers.md',
   'llms/migration.md',
@@ -589,7 +590,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 26_432_000],
+    [9_999_999, 26_440_512],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 

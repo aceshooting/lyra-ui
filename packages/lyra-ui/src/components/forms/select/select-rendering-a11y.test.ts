@@ -1825,6 +1825,33 @@ describe('shared listbox row geometry', () => {
     select.removeAttribute('size');
     await select.updateComplete;
     expect(measure()[0]).to.deep.equal(medium);
+
+    select.size = 's';
+    select.style.fontSize = '23px';
+    // Remove the editable trigger's touch font floor to measure the size tier on any runner.
+    select.style.setProperty('--lr-form-control-touch-font-size-min', '0px');
+    await select.updateComplete;
+    const triggerFont = () => getComputedStyle(trigger(select)).fontSize;
+    const optionFonts = () => [...rows(select)].map(row => getComputedStyle(row).fontSize);
+    expect(triggerFont()).not.to.equal(getComputedStyle(select).fontSize);
+    expect(optionFonts()).to.deep.equal([triggerFont(), triggerFont()]);
+
+    select.style.setProperty('--lr-form-control-font-size', '14px');
+    expect(triggerFont()).to.equal('14px');
+    expect(optionFonts()).to.deep.equal(['14px', '14px']);
+
+    select.style.removeProperty('--lr-form-control-touch-font-size-min');
+    const restoreTouchFontFloor = forceCoarsePointer(select);
+    try {
+      expect(triggerFont()).to.equal('16px');
+      expect(optionFonts()).to.deep.equal(['14px', '14px']);
+    } finally {
+      restoreTouchFontFloor();
+    }
+
+    select.style.setProperty('--lr-select-font-size', '20px');
+    expect(triggerFont()).to.equal('20px');
+    expect(optionFonts()).to.deep.equal(['14px', '14px']);
   });
 
   it('aligns lr-select end adornments to the row end, like lr-combobox', async () => {

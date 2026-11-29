@@ -18,7 +18,7 @@
 ## `lr-emoji-picker`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -87,7 +87,7 @@ supporting text rendered below the search/grid; unset renders no hint chrome. `e
 `error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
 label in an inline-start column beside the field, with the hint and error aligned under it, and
 collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-shared "Label beside the field: `label-placement`" guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
+shared [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement) guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
 visual size; scales the glyph and preferred emoji box while every interactive option remains
 floored at the shared `--lr-icon-button-size`.
 `frame: 'card' | 'plain' = 'card'` (reflected) — the shared container vocabulary: `card` keeps the

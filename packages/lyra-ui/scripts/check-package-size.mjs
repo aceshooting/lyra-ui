@@ -15,6 +15,7 @@ const REQUIRED_TARBALL_FILES = Object.freeze([
   'llms.txt',
   'llms/index.md',
   'llms/shared.md',
+  'llms/shared/forms-and-accessibility.md',
   'llms/tokens.md',
   'llms/peers.md',
   'llms/migration.md',

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   build,
   buildComponentFile,
@@ -354,6 +355,20 @@ const currentMetadata = JSON.parse(
 // One generation serves every artifact assertion below.
 const artifacts = build({ write: false });
 const generatedIndex = [...artifacts].find(([file]) => file.endsWith('/llms/index.md'))?.[1];
+
+const sharedForms = readFileSync(new URL('../llms/shared/forms-and-accessibility.md', import.meta.url), 'utf8');
+for (const [heading, anchor, tags] of [
+  ['Label beside the field: `label-placement`', 'label-beside-the-field-label-placement', ['lr-input', 'lr-select', 'lr-combobox', 'lr-model-select', 'lr-file-input']],
+  ['Touch font floor', 'touch-font-floor', ['lr-input', 'lr-select', 'lr-combobox', 'lr-color-picker']],
+]) {
+  for (const guide of [sharedForms, sharedReference]) {
+    assert.ok(guide.includes(`\n### ${heading}\n`), `shared form guide must include "${heading}"`);
+  }
+  for (const tag of tags) {
+    const page = artifacts.get(fileURLToPath(new URL(`../llms/components/${tag}.md`, import.meta.url)));
+    assert.ok(page?.includes(`](../shared/forms-and-accessibility.md#${anchor})`), `${tag} must link to ${heading}`);
+  }
+}
 
 assert.equal(
   relocateMarkdownLinks(

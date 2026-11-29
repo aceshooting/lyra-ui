@@ -63,6 +63,7 @@
 
 ### Patch Changes
 
+- The installed forms guide explains content-sized labels in compact toolbars and the touch font-size floor. Form control references link to both sections.
 - 06c5f41: Compact `lr-toggle` controls and button-styled radio controls preserve the width of a single slotted icon, SVG, or image. Long text adornments still truncate to leave room for the label.
 
   The `lr-combobox` popup now follows the control’s size, including grouped options and changes made while the popup is open. Medium rows retain their existing spacing.

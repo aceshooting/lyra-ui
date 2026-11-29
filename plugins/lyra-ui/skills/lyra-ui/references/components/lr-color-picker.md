@@ -18,7 +18,7 @@
 ## `lr-color-picker`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.

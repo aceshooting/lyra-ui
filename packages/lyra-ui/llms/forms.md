@@ -119,54 +119,11 @@ reflects, so `[label-display='hidden']` is also a styling hook.
 
 ## Label beside the field: `label-placement`
 
-Every field-shaped control takes `label-placement="start"` (property
-`labelPlacement: 'top' | 'start'`, default `'top'`, reflected) for settings forms with an aligned
-label column: `lr-input` (and `lr-number-input`, `lr-native-time-input`), `lr-textarea`,
-`lr-select`, `lr-combobox`, `lr-date-input`, `lr-time-input`, `lr-phone-input`, `lr-token-input`,
-`lr-otp-input`, `lr-code-editor`, `lr-signature-pad`, `lr-color-picker`, `lr-emoji-picker`,
-`lr-file-input`, `lr-locale-picker`, the
-catalog pickers (`lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`,
-`lr-unit-picker`), `lr-slider` (horizontal only; with `value-placement="label"` the label and
-readout row take the column), the legend-style groups `lr-checkbox-group` and `lr-radio-group` (their
-toolbar slot moves below the options) and, in the conversation family, `lr-model-select` and
-`lr-voice-picker`. `lr-segmented` keeps the label above. The label sits in an inline-start column of `--lr-form-control-label-inline-size` (default `30%`), `--lr-form-control-label-gap`
-(default `var(--lr-space-m)`) from the field, and the hint and error stay aligned under the field.
-`--lr-form-control-label-inline-size: auto` sizes the column to the label text instead, never wider
-than the row; a long label then stays on one line and the field takes the rest. The hint and error of
-a content-sized column start at the row's inline-start edge, because the indent cannot be derived
-from a keyword width.
-The label is top-aligned, level with the first line of the field, so it stays beside the first line
-of a tall field (`lr-textarea`, `lr-code-editor`, `lr-signature-pad`) instead of centring on it. With
-`label-display="hidden"` or no label the field spans the row and the hint and error start under it.
-When the control is narrower than `--lr-form-control-label-collapse-inline-size` (default
-`var(--lr-size-20rem)`) the label returns above the field, so a phone layout needs no media query.
-The switch reads the control's own width, so the breakpoint is a themeable token and the host needs
-no size containment. The `<label for>` association is unchanged.
-
-```html
-<form style="--lr-form-control-label-inline-size: 10rem">
-  <lr-input label="Reference" label-placement="start"></lr-input>
-  <lr-select label="Carrier" label-placement="start">…</lr-select>
-</form>
-
-<!-- A content-sized column: each label is as wide as its text. -->
-<lr-input label="Delivery instructions" label-placement="start"
-  style="--lr-form-control-label-inline-size: auto"></lr-input>
-```
+See [label placement and content-sized columns](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 ## Touch font floor
 
-Mobile Safari zooms the page when focus enters a text field whose computed font size is below
-16px, and the form-control scale sits below that up to `size="m"`. Under a coarse or hover-less
-pointer every text-entry surface — `lr-input`, `lr-number-input`, `lr-textarea`, `lr-select`,
-`lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-otp-input`, and the text
-fields of `lr-color-picker`, `lr-emoji-picker` and `lr-locale-picker`, plus the editable
-fields of the data views (`lr-pagination` page jump and page-size select, `lr-data-grid` search,
-column filter and page-size select, `lr-table` filter and cell editor, `lr-command-palette`
-search) — is floored at
-`--lr-form-control-touch-font-size-min` (default `16px`, the platform threshold). A larger
-authored size is kept and fine pointers are untouched; set the token to `0px` to opt out. No
-`::part()` rule is needed.
+See [touch font sizing and its opt-out](shared/forms-and-accessibility.md#touch-font-floor).
 
 ## Focusing a control right after creating it
 
@@ -355,10 +312,9 @@ other value (a plain object, a function) is dropped from the row instead of reac
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below
-`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside
-the field: `label-placement`". Under a coarse pointer the editable text is floored at
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). Under a coarse pointer the editable text is floored at
 `--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
-zoom on focus; see "Touch font floor".
+zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
@@ -1167,10 +1123,9 @@ Further custom properties:
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below
-`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside
-the field: `label-placement`". Under a coarse pointer the editable text is floored at
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). Under a coarse pointer the editable text is floored at
 `--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
-zoom on focus; see "Touch font floor".
+zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
@@ -1973,10 +1928,9 @@ height of the field label.
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below
-`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside
-the field: `label-placement`". Under a coarse pointer the editable text is floored at
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). Under a coarse pointer the editable text is floored at
 `--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
-zoom on focus; see "Touch font floor".
+zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
@@ -2343,10 +2297,9 @@ Further custom properties:
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below
-`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside
-the field: `label-placement`". Under a coarse pointer the editable text is floored at
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). Under a coarse pointer the editable text is floored at
 `--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
-zoom on focus; see "Touch font floor".
+zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 `--lr-textarea-placeholder-color` styles the native placeholder and defaults to `--lr-color-text-quiet`.
 
@@ -3261,10 +3214,9 @@ Field text can use tabular figures with `--lr-input-font-variant-numeric: tabula
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
 an inline-start column, sized by `--lr-form-control-label-inline-size` (default `30%`) and
 `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below
-`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside
-the field: `label-placement`". Under a coarse pointer the editable text is floored at
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). Under a coarse pointer the editable text is floored at
 `--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
-zoom on focus; see "Touch font floor".
+zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
@@ -3949,7 +3901,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A locale-aware segmented field and column picker mirroring `wa-time-input`. Its wire and submitted
 value is always timezone-free, 24-hour ASCII: `HH:mm`, or `HH:mm:ss` when seconds are visible.
@@ -4270,7 +4222,7 @@ Further custom properties:
 ## `lr-phone-input`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 `--lr-phone-input-placeholder-color` styles the native placeholder and defaults to `--lr-color-text-quiet`.
 
@@ -4279,7 +4231,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated, country-aware telephone field. The submitted `value` is either canonical E.164
 (for example `+352621123456`) or `''` while the editable input is empty, incomplete, or invalid.
@@ -5607,7 +5559,7 @@ checkbox and does not emit `lr-change`.
 
 ## `lr-slider`
 
-**Label and readout.** The label uses the form-control label size, `var(--lr-font-size-md-sm)`, like `lr-input` and `lr-select`; set `--lr-form-control-label-font-size: 1em` on the slider to follow the surrounding font size instead. `label-placement="start"` (see "Label beside the field") puts the label in a column beside a horizontal track. `with-value` shows the **localized number** by default, even when a `valueFormatter` is set and even with `value-placement="label"`; the formatter feeds `aria-valuetext` and the tooltip only. Set `value-display="formatted"` to show the formatter's text in the readout. This is deliberate: a formatter written for assistive text (`"40 percent"`) would otherwise change the visible readout of every existing slider.
+**Label and readout.** The label uses the form-control label size, `var(--lr-font-size-md-sm)`, like `lr-input` and `lr-select`; set `--lr-form-control-label-font-size: 1em` on the slider to follow the surrounding font size instead. `label-placement="start"` (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)) puts the label in a column beside a horizontal track. `with-value` shows the **localized number** by default, even when a `valueFormatter` is set and even with `value-placement="label"`; the formatter feeds `aria-valuetext` and the tooltip only. Set `value-display="formatted"` to show the formatter's text in the readout. This is deliberate: a formatter written for assistive text (`"40 percent"`) would otherwise change the visible readout of every existing slider.
 
 Labelled `marks` render in the `marks` part: one `mark` per tick, a `mark-label` per label, and
 `mark-label-thinned` on a label hidden for overlapping its neighbour.
@@ -5950,7 +5902,7 @@ is present for upstream form-surface parity but adds no missing-value constraint
 
 ---
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 Further custom properties:
 
@@ -6208,14 +6160,14 @@ the only one of the set worth setting on this tag.
 ## `lr-otp-input`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated one-time-code field: several character segments that together hold one value.
 Mirrors `wa-otp-input`.
@@ -6448,7 +6400,7 @@ Further custom properties:
 
 ## `lr-radio-group`
 
-`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see "Label beside the field"); the toolbar slot then follows the options.
+`label-placement="start"` (default `top`) puts the label in an inline-start column, shared with the other fields (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The default label size follows `--lr-form-control-font-size`.
@@ -6566,7 +6518,7 @@ group has no selected radio. `focus()` moves focus to the selected (or first ena
 `focus()` by activating the selected/first enabled radio. All three are inert under direct or
 fieldset disablement, so the group behaves like one native control.
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 Further custom properties:
 
@@ -6576,7 +6528,7 @@ Further custom properties:
 
 ## `lr-checkbox-group`
 
-`label-placement="start"` (default `top`) puts the legend in an inline-start column, shared with the other fields (see "Label beside the field"); the toolbar slot then follows the options. Wrapped options take separate gaps: `--lr-checkbox-group-option-row-gap` (between rows) and `--lr-checkbox-group-option-column-gap` (between options in a row), each defaulting to `--lr-checkbox-group-option-gap` (and `--gap`), so unset renders as before.
+`label-placement="start"` (default `top`) puts the legend in an inline-start column, shared with the other fields (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options. Wrapped options take separate gaps: `--lr-checkbox-group-option-row-gap` (between rows) and `--lr-checkbox-group-option-column-gap` (between options in a row), each defaulting to `--lr-checkbox-group-option-gap` (and `--gap`), so unset renders as before.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The default label size follows `--lr-form-control-font-size`.
@@ -6704,7 +6656,7 @@ once they arrive.
 - Assignments migrate to writes on the intended children's `checked` state; a host value such as
   `['on']` cannot identify which default-valued occurrence was intended.
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 Further custom properties:
 
@@ -6715,14 +6667,14 @@ Further custom properties:
 ## `lr-token-input`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 An editable form-associated token list. Enter, comma, Tab, or blur commits a token; Tab is not
 prevented, so focus still advances normally. Backspace removes the last token. `value` is a
@@ -6990,7 +6942,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 Long translated form chrome wraps within the host, while long source stays reachable through the
 editor's internal scroll extent instead of widening the page. The `Narrow RTL long content
@@ -7018,7 +6970,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 **Properties:**
 
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
-- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see "Label beside the field: `label-placement`" in the shared forms notes).
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `language: string = ''` — reflected on the host and projected onto the `editor` part as
   `data-language`; purely a consumer-reachable styling/metadata hook, nothing tokenizes the text
 - `withoutLineNumbers: boolean = false` (attribute `without-line-numbers`, reflected) — omits the
@@ -7162,7 +7114,7 @@ Further custom properties:
 ## `lr-color-picker`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -7552,7 +7504,7 @@ Further custom properties:
 ## `lr-emoji-picker`
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -7621,7 +7573,7 @@ supporting text rendered below the search/grid; unset renders no hint chrome. `e
 `error` content when provided); unset renders no error chrome. `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
 label in an inline-start column beside the field, with the hint and error aligned under it, and
 collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
-shared "Label beside the field: `label-placement`" guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
+shared [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement) guide. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` —
 visual size; scales the glyph and preferred emoji box while every interactive option remains
 floored at the shared `--lr-icon-button-size`.
 `frame: 'card' | 'plain' = 'card'` (reflected) — the shared container vocabulary: `card` keeps the
@@ -7926,14 +7878,14 @@ popover's minimum inline size, still capped by the viewport, the space beside th
 popover's `28rem` maximum.
 
 Under a coarse pointer the editable text is floored at `--lr-form-control-touch-font-size-min`
-(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see "Touch font floor".
+(default `16px`; `0px` opts out) so mobile Safari does not zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-font-floor).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
 `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A closed-list locale switcher over the library's own locale registry. First-party invention (no
 Web Awesome equivalent). With `locales` unset (the default), the offered rows are exactly
@@ -8814,7 +8766,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated, single-currency selector with a compact ISO-code trigger and localized currency
 names and symbols in its options. It composes `lr-select` (or `lr-combobox` when searchable) and `lr-option`; no additional popover,
@@ -9010,7 +8962,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated country/territory selector with localized names and decorative emoji flags.
 Import `@aceshooting/lyra-ui/components/lr-country-picker.js`. The default catalog is the pinned
@@ -9140,7 +9092,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated identifier selector. Import
 `@aceshooting/lyra-ui/components/lr-time-zone-picker.js`. It follows the
@@ -9203,7 +9155,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form-associated measurement-unit selector. Import
 `@aceshooting/lyra-ui/components/lr-unit-picker.js`. It follows the
@@ -9313,7 +9265,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
-`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see "Label beside the field: `label-placement`".
+`labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
 A form control that captures a drawn signature with a mouse, touch, a stylus or the keyboard and
 submits it as a PNG data URL. Strokes are stored as fractions of the pad box and drawn as SVG, so a
@@ -9345,7 +9297,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 **Properties:**
 
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
-- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see "Label beside the field: `label-placement`" in the shared forms notes).
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `readonly` (default `false`) keeps the signature focusable and submittable while blocking drawing
   and clearing. Setting it discards an in-progress stroke.
 

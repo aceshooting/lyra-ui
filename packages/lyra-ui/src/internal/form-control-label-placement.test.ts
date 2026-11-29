@@ -125,6 +125,26 @@ it('every control sizes a content-sized start column (auto) to the label text, a
   }
 });
 
+it('keeps a content-sized select label beside its trigger in a narrow toolbar', async () => {
+  for (const dir of ['ltr', 'rtl'] as const) {
+    const { root, control, field, label } = await mount('select', 192, dir, 'start', (el) => {
+      el.setAttribute('label', 'Page');
+      el.setAttribute('size', 's');
+      el.style.setProperty('--lr-form-control-label-inline-size', 'auto');
+      el.style.setProperty('--lr-form-control-label-collapse-inline-size', '0px');
+    });
+    const caption = root.querySelector<HTMLLabelElement>('label')!;
+    const trigger = root.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    expect(caption.control === trigger, 'the visible label names the trigger').to.equal(true);
+    expect(caption.textContent?.trim()).to.equal('Page');
+    expect(label.width).to.be.closeTo(labelText(root).width, 1);
+    expect(field.top).to.be.lessThan(label.bottom);
+    const gap = dir === 'ltr' ? field.left - label.right : label.left - field.right;
+    expect(gap).to.be.closeTo(parseFloat(getComputedStyle(control).columnGap), 1);
+    expect(field.width).to.be.greaterThan(0);
+  }
+});
+
 it('every control spaces a label above the field by --lr-form-control-label-gap', async () => {
   for (const name of NAMES) {
     for (const gap of [13, 29]) {

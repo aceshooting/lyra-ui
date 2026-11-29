@@ -1002,6 +1002,61 @@ import '@aceshooting/lyra-ui/components/lr-select.js';
 <lr-select label="Sort order" label-display="hidden"></lr-select>
 ```
 
+### Label beside the field: `label-placement`
+
+Set `label-placement="start"` to put the visible label beside the field. The reflected
+`labelPlacement` property accepts `'top'` (the default) or `'start'`. The label sits at
+inline start in either text direction, aligned with the first line of a tall field.
+
+- `--lr-form-control-label-inline-size` sets the label column width (default `30%`).
+  Use a shared length to align several controls, or `auto` to fit each control’s own label.
+  The label is capped at the row width.
+- `--lr-form-control-label-gap` separates the label and field (default `var(--lr-space-m)`
+  in start placement).
+- `--lr-form-control-label-collapse-inline-size` sets the control width below which the
+  label moves above its field (default `var(--lr-size-20rem)`). The layout responds to the
+  control’s allocation. A threshold of `0px` disables this automatic change.
+
+Hints and errors align under the field when the column has a length or percentage. With
+`auto` they start at the row’s inline-start edge. With a hidden or absent label the field
+uses the full row. Placement preserves the native label association.
+
+Input (including number and native-time input), textarea, select, combobox, date, time,
+phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
+locale and catalog pickers (country, currency, time zone and unit), model select and voice
+picker support start placement. The horizontal slider includes its readout in the label column
+with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
+their toolbar below the options. Segmented controls keep their label above.
+
+```html
+<form style="--lr-form-control-label-inline-size: 10rem">
+  <lr-input label="Reference" label-placement="start"></lr-input>
+  <lr-select label="Carrier" label-placement="start">…</lr-select>
+</form>
+
+<!-- Keep a short visible label beside a small select inside a compact toolbar. -->
+<lr-select size="s" label="Page" label-placement="start"
+  style="--lr-form-control-label-inline-size: auto; --lr-form-control-label-collapse-inline-size: 0px">
+  <lr-option value="1">1</lr-option>
+  <lr-option value="2">2</lr-option>
+</lr-select>
+```
+
+Allow room for the translated label and a usable field at larger text sizes. Keep the default
+collapse threshold when the label should move above the field as space runs out.
+
+### Touch font floor
+
+Mobile Safari can zoom on focus when a text field's computed font size is below 16px.
+For coarse or hover-less pointers, `--lr-form-control-touch-font-size-min` sets the minimum
+font size on editable surfaces (default `16px`). Larger text keeps its authored size.
+Fine pointers with hover keep the regular control font. Set the token to `0px` to opt out.
+
+The floor applies to input, number input, textarea, select, combobox, date, phone, token
+and OTP inputs, and the text fields of color, emoji and locale pickers. It also covers the
+pagination page jump and page-size select, data-grid search, column filter and page-size
+select, table filter and cell editor, and command-palette search.
+
 ### Enter submits the form
 
 A native `<input>` submits its form owner when the user presses Enter. The `<input>` these controls
