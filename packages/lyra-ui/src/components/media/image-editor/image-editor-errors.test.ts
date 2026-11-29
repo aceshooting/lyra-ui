@@ -115,6 +115,8 @@ describe('image editor source and export lifecycle', () => {
     const encode = HTMLCanvasElement.prototype.toBlob;
     const results: Blob[] = [];
     editor.addEventListener('lr-export', event => results.push((event as CustomEvent<{ blob: Blob }>).detail.blob));
+    let previewErrors = 0;
+    editor.addEventListener('lr-error', () => previewErrors++);
     editor.strings = { imageEditorExportError: 'Encoding unavailable' };
     try {
       HTMLCanvasElement.prototype.toBlob = callback => callback(null);
@@ -122,6 +124,7 @@ describe('image editor source and export lifecycle', () => {
       button(editor, 'Export image').click();
       await waitUntil(() => editor.shadowRoot!.textContent!.includes('Encoding unavailable'));
       expect(results.length).to.equal(0);
+      expect(previewErrors).to.equal(0);
     } finally { HTMLCanvasElement.prototype.toBlob = encode; }
     button(editor, 'Export image').click();
     await waitUntil(() => results.length === 1);
@@ -166,4 +169,67 @@ it('reports the first completed bitmap once for each source and canvas', async (
   editor.src = photo(13, 10);
   await waitUntil(() => sizes.length === 3);
   expect(sizes).to.deep.equal([9, 9, 13]);
+});
+
+it('reports current preview failures once to an external stage and recovers without reporting stale sources', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const editor = document.createElement('lr-image-editor');
+  editor.previewCanvas = document.createElement('canvas');
+  const failures: Event[] = [];
+  const loaded: Event[] = [];
+  host.addEventListener('lr-error', event => failures.push(event));
+  host.addEventListener('lr-load', event => loaded.push(event));
+  host.append(editor);
+  await editor.updateComplete;
+  editor.reset();
+  await editor.updateComplete;
+  expect(failures.length).to.equal(0);
+  editor.strings = { imageViewerFailedToLoad: 'Preview unavailable' };
+  editor.src = 'javascript:void(0)';
+  await waitUntil(() => failures.length === 1);
+  expect((failures[0] as CustomEvent).detail).to.equal(null);
+  expect(failures[0]?.composed).to.equal(true);
+  expect(failures[0]?.bubbles).to.equal(true);
+  expect(editor.shadowRoot!.textContent).to.contain('Preview unavailable');
+  editor.src = 'data:image/png;base64,YmFk';
+  await waitUntil(() => failures.length === 2);
+  const stale = editor.shadowRoot!.querySelector('img')!;
+  stale.dispatchEvent(new Event('error'));
+  editor.reset();
+  editor.src = photo(6, 3);
+  stale.dispatchEvent(new Event('error'));
+  await waitUntil(() => loaded.length === 1);
+  stale.dispatchEvent(new Event('error'));
+  expect(failures.length).to.equal(2);
+  expect(editor.previewCanvas.width).to.equal(6);
+  await expectFailure(editor.exportBlob('image/png', 1, 'javascript:void(0)'), 'NotSupportedError');
+  expect(failures.length).to.equal(2);
+  editor.src = '';
+  await editor.updateComplete;
+  expect(failures.length).to.equal(2);
+  editor.src = 'data:image/png;base64,YmFk';
+  await waitUntil(() => failures.length === 3);
+  editor.remove();
+  editor.addEventListener('lr-error', event => failures.push(event));
+  editor.src = 'javascript:detached';
+  await editor.updateComplete;
+  expect(failures.length).to.equal(3);
+});
+
+it('reports one drawing failure, ignoring a failing external canvas replaced during the draw', async () => {
+  const editor = await readyEditor();
+  let errors = 0;
+  editor.addEventListener('lr-error', () => errors++);
+  const retired = document.createElement('canvas');
+  const next = document.createElement('canvas');
+  retired.getContext = () => { queueMicrotask(() => { editor.previewCanvas = next; }); return null; };
+  editor.previewCanvas = retired;
+  await waitUntil(() => next.width === 8);
+  expect(errors).to.equal(0);
+  next.getContext = () => null;
+  button(editor, 'Rotate').click();
+  await waitUntil(() => errors === 1);
+  editor.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
+  expect(errors).to.equal(1);
+  expect(editor.shadowRoot!.textContent).to.contain('The image failed to load.');
 });

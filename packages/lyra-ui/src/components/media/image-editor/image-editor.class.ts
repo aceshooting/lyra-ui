@@ -36,6 +36,7 @@ export interface LyraImageEditorPreset {
 }
 
 export type LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid';
+const neutralEdit = snapshotEditorState(undefined);
 const defaultLooks: readonly LyraImageEditorBuiltinPreset[] = Object.freeze(['monochrome', 'vivid']);
 export type LyraImageEditorComparison = 'buttons' | 'split';
 export type LyraImageEditorDensity = 'default' | 'compact';
@@ -49,6 +50,7 @@ const densityMode = literalSetConverter(['default', 'compact'], 'default');
 
 export interface LyraImageEditorEventMap {
   'lr-load': CustomEvent<null>;
+  'lr-error': CustomEvent<null>;
   'lr-change': CustomEvent<{ readonly editState: LyraImageEditorEditState }>;
   'lr-export': CustomEvent<{ blob: Blob }>;
 }
@@ -57,6 +59,7 @@ export interface LyraImageEditorEventMap {
  * Edits a photo locally and exports the edited crop at its original pixel density.
  * @customElement lr-image-editor
  * @event lr-load - The first preview bitmap for this source and canvas has been drawn, including when the canvas is hidden. Detail is null.
+ * @event lr-error - The current nonempty preview source was blocked, failed to decode, or could not draw. Detail is null.
  * @event lr-change - An editing control or reset() changed the edit. Detail contains the immutable editState.
  * @csspart comparison-slider - Keyboard and pointer control for the split preview.
  * @event lr-export - The export button produced a PNG. The Blob is available in detail.blob.
@@ -153,13 +156,18 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private _builtinPresets = defaultLooks;
   /** Ordered crop menu choices. Supply 'original', 'free', or [width, height] pairs. At most 32 entries are displayed. */
   @property({ attribute: false }) cropRatios: readonly LyraImageEditorCropRatio[] = defaultRatios;
-  /** Edit the crop directly on the full oriented preview with a rule-of-thirds grid and pointer or keyboard controls. */
-  @property({ type: Boolean, attribute: 'crop-box' }) cropBox = false;
+  /** Edit the crop on the full oriented preview. Set false to compare without altering the crop,
+   *  or assign undefined to restore automatic editing when Free is selected.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'crop-box', converter: value => value === null ? undefined : true })
+  get cropBox(): boolean { return this.cropBoxOverride ?? this.settings.freeCrop; }
+  set cropBox(value: boolean | undefined) { this.cropBoxOverride = value; }
+  private cropBoxOverride?: boolean;
   private readonly cropInteraction = new EditorCropInteraction();
   private comparisonScratch?: HTMLCanvasElement;
   private comparisonDrag?: { canvas: HTMLCanvasElement; rtl: boolean; dispose: () => void };
   @state() private comparisonPosition = 50;
-  private settings = snapshotEditorState(undefined);
+  private settings = neutralEdit;
   private explicitEditPending = false;
   /** An immutable snapshot of the full edit. Assignment restores a detached copy without emitting lr-change. */
   @property({ attribute: false })
@@ -167,7 +175,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   set editState(value: LyraImageEditorEditState) {
     this.explicitEditPending = true;
     this.requestUpdate();
-    if (this.applyEdit(value, false)) this.preset = sameEditorState(this.settings, snapshotEditorState(undefined)) ? 'original' : 'custom';
+    if (this.applyEdit(value, false)) this.preset = this.hasEdits() ? 'custom' : 'original';
+  }
+
+  /** Compare the current edit with a normalized saved snapshot, or with the original when omitted. */
+  hasEdits(baseline?: LyraImageEditorEditState): boolean {
+    if (baseline === this.settings) return false;
+    return !sameEditorState(this.settings, baseline === undefined ? neutralEdit : snapshotEditorState(baseline));
   }
 
   private applyEdit(value: LyraImageEditorEditState, notify = true): boolean {
@@ -241,9 +255,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     // A server-rendered image can finish before hydration attaches its load listener.
     if (changed.has('src') && !this.image && !this.failed) {
       const source = this.renderRoot.querySelector('img');
-      if (source?.complete) {
+      if (typeof this.src === 'string' && this.src.trim() && !safeMediaSrc(this.src)) {
+        const blocked = this.src;
+        queueMicrotask(() => { if (this.src === blocked) this.loadFailed(); });
+      } else if (source?.complete) {
         queueMicrotask(() => {
-          if (this.image || this.failed || source.getAttribute('src') !== safeMediaSrc(this.src)) return;
+          if (this.image || this.failed || source !== this.renderRoot.querySelector('img') || source.getAttribute('src') !== safeMediaSrc(this.src)) return;
           if (source.naturalWidth > 0) this.image = source;
           else this.loadFailed();
         });
@@ -293,7 +310,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const canvas = this.previewCanvas ?? this.renderRoot.querySelector('canvas');
     if (!image || !canvas) return;
     const edge = normalizeEditorPreviewEdge(this.previewMaxEdge);
-    const crop = this.cropBox || this.settings.freeCrop;
+    const crop = this.cropBox;
     const split = this.comparison === 'split' && !crop;
     const rtl = this.effectiveDirection === 'rtl';
     if (!split || this.comparisonDrag?.canvas !== canvas || this.comparisonDrag.rtl !== rtl) {
@@ -305,9 +322,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       if (crop) {
         const geometry = editorImageGeometry(image.naturalWidth, image.naturalHeight, this.settings);
         const { orientedWidth: width, orientedHeight: height } = geometry;
-        renderEditorImage(canvas, image, { ...this.settings, aspect: 0, cropScale: 100 }, edge);
         const rect = { x: geometry.cropLeft / width, y: geometry.cropTop / height,
           width: geometry.cropWidth / width, height: geometry.cropHeight / height };
+        renderEditorImage(canvas, image, { ...this.settings, aspect: 0, cropScale: 100 }, edge, rect);
         this.cropInteraction.connect(canvas, { rect, ratio: this.settings.freeCrop ? undefined : rect.width / rect.height,
           minWidth: Math.max(0.01, 1 / width), minHeight: Math.max(0.01, 1 / height),
           description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(), onChange: next => this.updateCrop(next, width, height) });
@@ -322,7 +339,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       }
     } catch {
       queueMicrotask(() => {
-        if (this.image === image && image.getAttribute('src') === safeMediaSrc(this.src)) this.loadFailed();
+        if (this.image === image && image.getAttribute('src') === safeMediaSrc(this.src) &&
+          canvas === (this.previewCanvas ?? this.renderRoot.querySelector('canvas'))) this.loadFailed();
       });
       return;
     }
@@ -343,9 +361,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   private loadFailed(): void {
+    if (this.failed) return;
     this.image = undefined;
     this.failed = true;
-    this.announcements.announceAssertive(this.localize('imageViewerFailedToLoad'));
+    if (this.isConnected) {
+      this.announcements.announceAssertive(this.localize('imageViewerFailedToLoad'));
+      this.emit('lr-error', null);
+    }
   }
 
   /** Encode the current edit at full cropped resolution, including when the original is displayed. Pass a separate image URL to apply the captured edit to a higher-resolution original. */
@@ -473,7 +495,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const source = url ? keyed(url, html`<img hidden alt="" crossorigin="anonymous" src=${url}
       @load=${(event: Event) => { const image = this.currentImage(event); if (image && !this.failed) this.image = image; }}
       @error=${(event: Event) => { if (this.currentImage(event)) this.loadFailed(); }}>`) : nothing;
-    const crop = this.cropBox || settings.freeCrop;
+    const crop = this.cropBox;
     const split = this.comparison === 'split' && !crop;
     const canvas = html`<canvas part="preview" role="img" aria-label=${this.alt || this.localize('imageEditorLabel')}></canvas>`;
     const choices = this.cropChoices();

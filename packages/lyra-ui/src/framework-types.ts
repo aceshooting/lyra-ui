@@ -7683,6 +7683,7 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraImageEditorEventMap;
     eventNames:       | 'lr-change'
+      | 'lr-error'
       | 'lr-export'
       | 'lr-load';
     cssNames: never;

@@ -1,4 +1,5 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-time-input.js';
 import type { LyraTimeInput } from './time-input.class.js';
@@ -62,3 +63,88 @@ for (const format of ['12', '24']) {
     }
   });
 }
+
+it('preserves browser shortcuts in the picker wheel and keeps unmodified and Shift navigation', async () => {
+  const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="08:14"></lr-time-input>`);
+  await input.show();
+  const root = input.shadowRoot!;
+  const minute = root.querySelector<HTMLButtonElement>('[data-column="minute"][data-value="14"]')!;
+  await focusByKeyboard(minute);
+  const column = minute.closest<HTMLElement>('[part="column"]')!;
+  const initialScroll = column.scrollTop;
+  let inputEvents = 0;
+  let changeEvents = 0;
+  input.addEventListener('lr-input', () => { inputEvents += 1; });
+  input.addEventListener('lr-change', () => { changeEvents += 1; });
+
+  for (const [description, init] of [
+    ['already canceled', {}],
+    ['Alt', { altKey: true }],
+    ['Ctrl', { ctrlKey: true }],
+    ['Meta', { metaKey: true }],
+    ['composing', { isComposing: true }],
+    ['legacy composing', { keyCode: 229 }],
+  ] as const) {
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, ...init });
+    const canceled = description === 'already canceled';
+    if (canceled) event.preventDefault();
+    minute.dispatchEvent(event);
+    expect(event.defaultPrevented, description).to.equal(canceled);
+    expect(root.activeElement === minute, description).to.equal(true);
+    expect(minute.tabIndex, description).to.equal(0);
+    expect(column.scrollTop, description).to.equal(initialScroll);
+  }
+
+  for (const [press, value] of [
+    ['ArrowDown', '15'], ['Shift+ArrowDown', '16'], ['ArrowUp', '15'], ['Home', '0'], ['End', '59'],
+  ] as const) {
+    await sendKeys({ press });
+    const active = root.activeElement as HTMLElement | null;
+    expect(active?.dataset['value'], press).to.equal(value);
+    expect(active?.tabIndex, press).to.equal(0);
+  }
+  expect(minute.getAttribute('aria-selected')).to.equal('true');
+  expect(input.value).to.equal('08:14');
+  expect(inputEvents).to.equal(0);
+  expect(changeEvents).to.equal(0);
+  await input.hide();
+});
+
+it('opens the picker only on an available Alt+ArrowDown shortcut', async () => {
+  const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="08:14"></lr-time-input>`);
+  const root = input.shadowRoot!;
+  const field = root.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  await focusByKeyboard(field);
+  let shows = 0;
+  input.addEventListener('lr-show', () => { shows += 1; });
+  for (const [description, init] of [
+    ['already canceled', {}],
+    ['composing', { isComposing: true }],
+    ['legacy composing', { keyCode: 229 }],
+    ['Ctrl+Alt', { ctrlKey: true }],
+    ['Meta+Alt', { metaKey: true }],
+  ] as const) {
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true, ...init,
+    });
+    const canceled = description === 'already canceled';
+    if (canceled) event.preventDefault();
+    field.dispatchEvent(event);
+    await input.updateComplete;
+    expect(event.defaultPrevented, description).to.equal(canceled);
+    expect(input.open, description).to.equal(false);
+    expect(shows, description).to.equal(0);
+    expect(root.activeElement === field, description).to.equal(true);
+  }
+
+  for (const press of ['Alt+ArrowDown', 'Alt+Shift+ArrowDown']) {
+    const opened = oneEvent(input, 'lr-after-show');
+    await sendKeys({ press });
+    await opened;
+    expect(input.open, press).to.equal(true);
+    expect(root.activeElement === field, press).to.equal(true);
+    await input.hide();
+  }
+  expect(shows).to.equal(2);
+  expect(input.value).to.equal('08:14');
+});

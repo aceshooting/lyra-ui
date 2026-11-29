@@ -1,4 +1,6 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import type { LyraImageEditor } from './image-editor.class.js';
+import '../../lr-image-editor.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { EditorCropInteraction, type EditorCropRect } from './image-editor-crop.js';
 
@@ -137,4 +139,33 @@ it('does not request a second repaint for an intrinsic size change already inclu
   await nextFrame(); await nextFrame();
   expect(requested).to.equal(0);
   crop.disconnect();
+});
+
+it('shows the exported vignette within an offset crop on the full preview', async () => {
+  const source = document.createElement('canvas');
+  source.width = source.height = 200;
+  const sourceContext = source.getContext('2d')!;
+  sourceContext.fillStyle = 'rgb(180 180 180)';
+  sourceContext.fillRect(0, 0, 200, 200);
+  const stage = await fixture<HTMLCanvasElement>(html`<canvas></canvas>`);
+  stage.style.width = '200px';
+  stage.style.height = '200px';
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor crop-box .previewCanvas=${stage}></lr-image-editor>`);
+  editor.editState = { ...editor.editState, cropScale: 50, cropX: 20, cropY: 10,
+    adjustments: { ...editor.editState.adjustments, vignette: 100 } };
+  editor.src = source.toDataURL();
+  await waitUntil(() => stage.width === 200);
+  const bitmap = await createImageBitmap(await editor.exportBlob());
+  try {
+    expect([bitmap.width, bitmap.height]).to.deep.equal([100, 100]);
+    const exported = document.createElement('canvas').getContext('2d')!;
+    exported.drawImage(bitmap, 0, 0);
+    const preview = stage.getContext('2d')!;
+    for (const [x, y] of [[20, 20], [75, 75], [50, 40]] as const) {
+      const expected = Array.from(exported.getImageData(x, y, 1, 1).data);
+      expect(Array.from(preview.getImageData(x + 20, y + 10, 1, 1).data)).to.deep.equal(expected);
+    }
+  } finally {
+    bitmap.close();
+  }
 });

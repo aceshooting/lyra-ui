@@ -1235,13 +1235,13 @@ export type LyraEntitySelectEvent =
   | LyraProvenancePanelEventMap['lr-entity-select'];
 
 /**
- * `lr-error` — dispatched by 23 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
+ * `lr-error` — dispatched by 24 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
  * `<lr-avatar>`, `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`,
  * `<lr-context-inspector>`, `<lr-copy-button>`, `<lr-data-grid>`, `<lr-diff-view>`,
- * `<lr-document-compare>`, `<lr-env-list>`, `<lr-icon>`, `<lr-include>`, `<lr-json-viewer>`,
- * `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`, `<lr-selection-toolbar>`,
- * `<lr-stack-trace>`, `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union of
- * 20, e.g. `LyraAnimatedImageEventMap['lr-error']`.
+ * `<lr-document-compare>`, `<lr-env-list>`, `<lr-icon>`, `<lr-image-editor>`, `<lr-include>`,
+ * `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`,
+ * `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-terminal>`, `<lr-tool-call-block>`,
+ * `<lr-xml-viewer>`; detail union of 21, e.g. `LyraAnimatedImageEventMap['lr-error']`.
  */
 export type LyraErrorEvent =
   | LyraAnimatedImageEventMap['lr-error']
@@ -1255,6 +1255,7 @@ export type LyraErrorEvent =
   | LyraDocumentCompareEventMap['lr-error']
   | LyraEnvListEventMap['lr-error']
   | LyraIconEventMap['lr-error']
+  | LyraImageEditorEventMap['lr-error']
   | LyraIncludeEventMap['lr-error']
   | LyraJsonViewerEventMap['lr-error']
   | LyraMarkdownCoreEventMap['lr-error']

@@ -45,12 +45,15 @@ export const SeparatePreview: StoryObj = {
 export const PhotoPanel: StoryObj = {
   render: () => {
     let editor: LyraImageEditor | undefined;
+    let resetButton: HTMLButtonElement | undefined;
     return html`<label><input type="checkbox" @change=${(event: Event) => {
       if (editor) editor.cropBox = (event.currentTarget as HTMLInputElement).checked;
     }}> Show crop handles</label>
-    <button type="button" @click=${() => editor?.reset()}>Reset edits</button>
+    <button type="button" disabled ${ref(node => { resetButton = node as HTMLButtonElement | undefined; })}
+      @click=${() => editor?.reset()}>Reset edits</button>
     <lr-image-editor ${ref(node => { editor = node as LyraImageEditor | undefined; })}
       src=${source} alt="Mountain river" density="compact" comparison="split"
+      @lr-change=${() => { if (resetButton && editor) resetButton.disabled = !editor.hasEdits(); }}
       preview-max-edge="1800" without-builtin-presets
       .cropRatios=${['original', 'free', [4, 5], [3, 2], [1, 1]]}
       .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
@@ -77,7 +80,7 @@ async function createPhotoCopies(): Promise<{ preview: string; original: string 
 
 /** Reveal a caller-owned stage after the first draw and export from the higher-resolution original. */
 export const ExternalPreviewAndFullResolutionExport: StoryObj = {
-  render: () => until(createPhotoCopies().then(({ preview, original }) => {
+  render: () => html`${until(createPhotoCopies().then(({ preview, original }) => {
     let stage: HTMLCanvasElement | undefined;
     return html`<canvas ${ref(node => { stage = node as HTMLCanvasElement | undefined; })}
       hidden role="img" aria-label="Edited mountain river"></canvas>
@@ -86,6 +89,7 @@ export const ExternalPreviewAndFullResolutionExport: StoryObj = {
         .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
         ${ref(node => { if (node) (node as LyraImageEditor).previewCanvas = stage; })}
         @lr-load=${() => { if (stage) stage.hidden = false; }}
+        @lr-error=${() => { if (stage) stage.hidden = true; }}
         @lr-export=${downloadEdit}></lr-image-editor>`;
-  }, () => html`<p>Could not load the preview image.</p>`), html`<p>Loading preview image…</p>`),
+  }, () => html`<p>Could not load the preview image.</p>`), html`<p>Loading preview image…</p>`)}`,
 };

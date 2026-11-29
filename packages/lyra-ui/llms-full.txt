@@ -38959,7 +38959,9 @@ sends eligible IDs in the supplied order. Pause applies to queued and active tra
 paused transfers, cancel to queued, active and paused transfers, and retry to failed and cancelled
 transfers. The bulk Clear finished action appears when there are completed, failed, or cancelled
 transfers and requests removing their IDs from the queue. Handle the request and publish the next
-snapshot back to the component.
+snapshot back to the component. A paused job may still be waiting for its first worker. On resume,
+return it to `queued` until a worker starts it. A worker resuming an existing stream can report
+`active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
@@ -38976,7 +38978,7 @@ snapshot back to the component.
   const controller = new EventTarget();
   const statusByAction = {
     'lr-transfer-pause': 'paused',
-    'lr-transfer-resume': 'active',
+    'lr-transfer-resume': 'queued',
     'lr-transfer-cancel': 'cancelled',
     'lr-transfer-retry': 'queued',
   };
@@ -38988,7 +38990,7 @@ snapshot back to the component.
     manager.addEventListener(action, ({ detail }) => {
       const ids = new Set(detail.ids);
       manager.transfers = manager.transfers.map(transfer => ids.has(transfer.id)
-        ? { ...transfer, status, bytesDone: status === 'queued' ? 0 : transfer.bytesDone }
+        ? { ...transfer, status, bytesDone: action === 'lr-transfer-retry' ? 0 : transfer.bytesDone }
         : transfer);
     });
   }
@@ -38997,8 +38999,8 @@ snapshot back to the component.
     manager.transfers = manager.transfers.filter(transfer => !ids.has(transfer.id));
   });
   controller.addEventListener('progress', ({ detail }) => {
-    manager.transfers = manager.transfers.map(transfer => transfer.id === detail.id
-      ? { ...transfer, bytesDone: detail.bytesDone, bytesTotal: detail.bytesTotal }
+    manager.transfers = manager.transfers.map(transfer => transfer.id === detail.id && ['queued', 'active'].includes(transfer.status)
+      ? { ...transfer, status: 'active', bytesDone: detail.bytesDone, bytesTotal: detail.bytesTotal }
       : transfer);
   });
   // In an application, call the transport for each action and use its progress events.
@@ -46721,9 +46723,9 @@ Set `preview-max-edge` (property `previewMaxEdge`, default 1024, maximum 4096 pi
 
 - `LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid'`
 
-Assign `.cropRatios = ['original', 'free', [4, 5], [3, 2]]` to choose and order up to 32 choices. The defaults include Original, 1:1, 4:3, 3:4, 16:9, 9:16 and Free. Set `crop-box` (property `cropBox`) to edit the crop on the full oriented image. Selecting Free also shows the box. Drag inside to move, or drag a corner or edge to resize against the rule-of-thirds grid. On the focused canvas, arrow keys move the crop and Shift+arrow keys resize it. Free mode lets width and height change independently. While manipulating the crop, both built-in and external stages display the complete oriented image; the exported file contains only the selected rectangle, without handles or grid. Returning the external canvas or disconnecting the editor releases its keyboard and pointer controls.
+Assign `.cropRatios = ['original', 'free', [4, 5], [3, 2]]` to choose and order up to 32 choices. The defaults include Original, 1:1, 4:3, 3:4, 16:9, 9:16 and Free. Set `crop-box` (property `cropBox`) to edit the crop on the full oriented image. With automatic editing, selecting Free shows the box and choosing a fixed ratio closes it. Set `editor.cropBox = false` to switch to comparison and keep the current crop, or set it to `true` to show the box again. Assign `undefined` to restore automatic editing. The getter reports whether crop editing is enabled. Drag inside to move, or drag a corner or edge to resize against the rule-of-thirds grid. On the focused canvas, arrow keys move the crop and Shift+arrow keys resize it. Free mode lets width and height change independently. While manipulating the crop, both built-in and external stages display the complete oriented image. The exported file contains only the selected rectangle. Returning the external canvas or disconnecting the editor releases its keyboard and pointer controls.
 
-Read `editState` to save a deeply frozen snapshot of the nine color adjustments, crop, orientation and straighten angle. Assign a complete snapshot to restore it without emitting an event. Crop size and positions are percentages of the oriented image, independent of preview resolution. Replacing an existing source resets the edit unless an edit is assigned in the same update. The first source can be supplied after the snapshot. `reset()` restores the original crop, adjustments and orientation.
+Read `editState` to save a deeply frozen snapshot of the nine color adjustments, crop, orientation and straighten angle. Call `hasEdits()` to compare the current edit with the original, or `hasEdits(savedSnapshot)` to compare it with the last saved edit. Both compare normalized edit values and ignore preview presentation. Assign a complete snapshot to restore it without emitting an event. Crop size and positions are percentages of the oriented image, independent of preview resolution. Replacing an existing source resets the edit unless an edit is assigned in the same update. The first source can be supplied after the snapshot. `reset()` restores the original crop, adjustments and orientation.
 
 - `LyraImageEditorComparison = 'buttons' | 'split'`
 - `LyraImageEditorDensity = 'default' | 'compact'`
@@ -46735,6 +46737,7 @@ Read `editState` to save a deeply frozen snapshot of the nine color adjustments,
 
 **Events:**
 
+- `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
 - `lr-load` has null detail and fires once per source and preview canvas after the first successful draw. Edits, stage resizes and repeated paints of the same target do not re-emit it.
 - `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.

@@ -12,7 +12,7 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
@@ -1012,7 +1012,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const name = target.dataset['segment'] as SegmentName;
     if (isLiveDisabled(this)) return;
 
-    if (event.altKey && event.key === 'ArrowDown') {
+    if (isPopupOpenShortcut(event)) {
       event.preventDefault();
       void this.show();
       return;
@@ -1604,7 +1604,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private onColumnKeyDown = (event: KeyboardEvent): void => {
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || shouldIgnoreNavigationKey(event)) return;
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     const current = event.currentTarget as HTMLButtonElement;
     const column = current.closest('[role="listbox"]');

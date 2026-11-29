@@ -1,4 +1,5 @@
 import { clamp, finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import type { EditorCropRect } from './image-editor-crop.js';
 
 export interface EditorSettings {
   adjustments: {
@@ -99,6 +100,7 @@ export function renderEditorImage(
   image: HTMLImageElement,
   settings: EditorSettings,
   maxEdge?: number,
+  previewCrop?: EditorCropRect,
 ): void {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
@@ -111,7 +113,7 @@ export function renderEditorImage(
   if (!context) throw new Error('Image canvas is unavailable');
 
   drawEditorImage(context, image, settings, geometry);
-  applyAdjustments(context, geometry.width, geometry.height, settings.adjustments);
+  applyAdjustments(context, geometry.width, geometry.height, settings.adjustments, previewCrop);
 }
 
 function drawEditorImage(
@@ -202,6 +204,7 @@ function applyAdjustments(
   width: number,
   height: number,
   adjustments: EditorSettings['adjustments'],
+  previewCrop?: EditorCropRect,
 ): void {
   const exposure = finiteRange(adjustments.exposure, 0, -100, 100) / 100;
   const contrast = finiteRange(adjustments.contrast, 0, -100, 100) / 100;
@@ -220,8 +223,16 @@ function applyAdjustments(
   const { data } = frame;
   const exposureGain = 2 ** exposure;
   const contrastGain = 2 ** contrast;
+  // Inside the retained rectangle, the vignette is centered and scaled as in the cropped export.
+  // The surrounding context keeps its full-frame treatment while the crop handles are visible.
+  const left = (previewCrop?.x ?? 0) * width;
+  const top = (previewCrop?.y ?? 0) * height;
+  const cropWidth = (previewCrop?.width ?? 1) * width;
+  const cropHeight = (previewCrop?.height ?? 1) * height;
   for (let y = 0; y < height; y++) {
     const verticalDistance = (2 * (y + 0.5) / height - 1) ** 2;
+    const cropRow = previewCrop !== undefined && y + 0.5 >= top && y + 0.5 < top + cropHeight;
+    const cropVerticalDistance = cropRow ? (2 * (y + 0.5 - top) / cropHeight - 1) ** 2 : verticalDistance;
     for (let x = 0; x < width; x++) {
       const index = (y * width + x) * 4;
       if (data[index + 3] === 0) continue;
@@ -235,7 +246,10 @@ function applyAdjustments(
         + 0.3 * (highlights * highlightWeight + shadows * shadowWeight);
       const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
       const colorGain = exposureGain * contrastGain * (1 + saturation) * (1 + vibrance * (1 - chroma));
-      const radialDistance = ((2 * (x + 0.5) / width - 1) ** 2 + verticalDistance) / 2;
+      const inCrop = cropRow && x + 0.5 >= left && x + 0.5 < left + cropWidth;
+      const radialDistance = inCrop
+        ? ((2 * (x + 0.5 - left) / cropWidth - 1) ** 2 + cropVerticalDistance) / 2
+        : ((2 * (x + 0.5) / width - 1) ** 2 + verticalDistance) / 2;
       const vignetteGain = 1 - 0.85 * vignette * radialDistance ** 2;
 
       data[index] = 255 * vignetteGain * (light + (red - luma) * colorGain + 0.16 * warmth + 0.06 * tint);

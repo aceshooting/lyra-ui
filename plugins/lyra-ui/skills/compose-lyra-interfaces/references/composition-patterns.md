@@ -51,6 +51,11 @@ loading or retrying. Use a table for comparable columns, a tree for hierarchy, a
 large linear data, and a chart only when the visual relationship conveys more than a text summary.
 Provide an accessible label and a non-visual equivalent for meaningful graphics.
 
+When a result tile has both an open action and a selection toggle, render them as sibling
+controls with distinct accessible names. Store selection by a stable item key so it follows the
+item through filtering and virtual scrolling. Verify that Space on the toggle changes selection
+without opening the item.
+
 ### Responsive application shell
 
 Lay out semantic regions first. Let reusable content respond to its own allocation; use a shell's

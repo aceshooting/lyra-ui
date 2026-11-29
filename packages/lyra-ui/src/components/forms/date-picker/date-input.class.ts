@@ -37,6 +37,7 @@ import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { PopupController, emitPopupEvent } from '../../../internal/popup-controller.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { nextId } from '../../../internal/a11y.js';
+import { isPopupOpenShortcut } from '../../../internal/list-navigation.js';
 import {
   closeIcon,
   calendarIcon,
@@ -1982,7 +1983,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   private onInputKey = (e: KeyboardEvent): void => {
-    if (e.altKey && e.key === 'ArrowDown') {
+    if (isPopupOpenShortcut(e)) {
       e.preventDefault();
       void this.show();
       return;

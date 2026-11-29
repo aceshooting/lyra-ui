@@ -1,4 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 
@@ -24,6 +26,77 @@ async function decodeCenter(blob: Blob) {
   } finally {
     image.close();
   }
+}
+
+for (const comparison of ['buttons', 'split'] as const) {
+  it(`switches from free crop to ${comparison} comparison without changing the crop or its export`, async () => {
+    const external = comparison === 'split';
+    const panel = await fixture<HTMLElement>(html`<div>
+      ${external ? html`<canvas role="img" aria-label="Edited photo"></canvas>` : ''}
+      <lr-image-editor comparison=${comparison} export-src=${photograph(1200, 800)}></lr-image-editor>
+    </div>`);
+    const editor = panel.querySelector('lr-image-editor')!;
+    const root = editor.shadowRoot!;
+    if (external) editor.previewCanvas = panel.querySelector('canvas')!;
+    editor.editState = { ...editor.editState, cropScale: 50 };
+    const loaded = oneEvent(editor, 'lr-load');
+    editor.src = photograph(120, 80);
+    await loaded;
+    const canvas = (external ? panel : root).querySelector('canvas')!;
+    const aspect = root.querySelector<HTMLSelectElement>('[name="aspect"]')!;
+    const selectAspect = async (value: string) => {
+      aspect.value = value;
+      aspect.dispatchEvent(new Event('change'));
+      await editor.updateComplete;
+    };
+    const enterFree = async () => {
+      await selectAspect('free');
+      await waitUntil(() => canvas.tabIndex === 0);
+    };
+    await enterFree();
+    await selectAspect('1');
+    await waitUntil(() => canvas.tabIndex !== 0);
+    await enterFree();
+    await focusByKeyboard(canvas);
+    const originalAspect = editor.editState.aspect;
+    await sendKeys({ press: 'Shift+ArrowDown' });
+    const crop = editor.editState;
+    expect(crop.freeCrop).to.equal(true);
+    expect(crop.aspect).to.be.lessThan(originalAspect);
+    const originalExport = await decodeCenter(await editor.exportBlob());
+    expect(originalExport.size[0]).to.be.lessThan(1200);
+    expect(originalExport.size[1]).to.be.lessThan(800);
+    let changes = 0;
+    editor.addEventListener('lr-change', () => { changes++; });
+
+    editor.cropBox = false;
+    await editor.updateComplete;
+    const open: boolean = editor.cropBox;
+    expect(open).to.equal(false);
+    const split = root.querySelector('[part="comparison-slider"]');
+    const before = [...root.querySelectorAll('button')].find(button => button.textContent === 'Before');
+    expect(Boolean(external ? split : before)).to.equal(true);
+    expect(canvas.tabIndex).to.equal(-1);
+    expect(editor.editState === crop).to.equal(true);
+    expect(await decodeCenter(await editor.exportBlob())).to.deep.equal(originalExport);
+
+    editor.cropBox = true;
+    await editor.updateComplete;
+    expect(canvas.tabIndex).to.equal(0);
+    expect(editor.editState === crop).to.equal(true);
+    expect(changes).to.equal(0);
+    await selectAspect('1');
+    expect(canvas.tabIndex).to.equal(0);
+
+    editor.cropBox = false;
+    editor.reset();
+    await selectAspect('free');
+    expect(editor.cropBox).to.equal(false);
+    editor.cropBox = undefined;
+    await editor.updateComplete;
+    expect(editor.cropBox).to.equal(true);
+    expect(canvas.tabIndex).to.equal(0);
+  });
 }
 
 it('reveals a painted external preview and exports its edit from the configured original', async () => {
@@ -73,4 +146,31 @@ it('reveals a painted external preview and exports its edit from the configured 
   expect(editor.editState === edit).to.equal(true);
   expect(editor.src).to.equal(preview);
   expect([canvas.width, canvas.height]).to.deep.equal([120, 80]);
+});
+
+it('compares edits against neutral or a normalized saved snapshot across restore and reset', async () => {
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+  const original = editor.editState;
+  expect(editor.hasEdits()).to.equal(false);
+  editor.editState = { ...original, turns: 1, adjustments: { ...original.adjustments, warmth: 10 } };
+  const saved = editor.editState;
+  expect(editor.hasEdits()).to.equal(true);
+  expect(editor.hasEdits({ ...saved, adjustments: { ...saved.adjustments }, turns: 5 })).to.equal(false);
+  let changes = 0;
+  editor.addEventListener('lr-change', () => { changes++; });
+  editor.comparison = 'split';
+  editor.previewMaxEdge = 400;
+  editor.cropBox = true;
+  await editor.updateComplete;
+  expect(editor.hasEdits(saved)).to.equal(false);
+  expect(editor.editState === saved).to.equal(true);
+  expect(changes).to.equal(0);
+  editor.editState = { ...saved, adjustments: { ...saved.adjustments, warmth: 11 } };
+  expect(editor.hasEdits(saved)).to.equal(true);
+  editor.editState = saved;
+  expect(editor.hasEdits(saved)).to.equal(false);
+  editor.reset();
+  expect(editor.hasEdits()).to.equal(false);
+  expect(editor.hasEdits(saved)).to.equal(true);
+  expect(changes).to.equal(1);
 });

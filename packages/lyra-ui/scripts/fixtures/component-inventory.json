@@ -81849,6 +81849,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-error",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-export",
             "type": "CustomEvent<{ blob: Blob }>",
             "cancelable": "never",
@@ -81908,6 +81914,22 @@
                   }
                 ],
                 "returnType": "Promise<Blob>"
+              }
+            ]
+          },
+          {
+            "name": "hasEdits",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "baseline",
+                    "type": "LyraImageEditorEditState",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
               }
             ]
           },

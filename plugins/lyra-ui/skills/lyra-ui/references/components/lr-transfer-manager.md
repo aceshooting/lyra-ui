@@ -54,7 +54,9 @@ sends eligible IDs in the supplied order. Pause applies to queued and active tra
 paused transfers, cancel to queued, active and paused transfers, and retry to failed and cancelled
 transfers. The bulk Clear finished action appears when there are completed, failed, or cancelled
 transfers and requests removing their IDs from the queue. Handle the request and publish the next
-snapshot back to the component.
+snapshot back to the component. A paused job may still be waiting for its first worker. On resume,
+return it to `queued` until a worker starts it. A worker resuming an existing stream can report
+`active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `list`, `item`, `name`, `status`, `detail`, `metrics`, `bytes`, `rate`, `eta`,
@@ -71,7 +73,7 @@ snapshot back to the component.
   const controller = new EventTarget();
   const statusByAction = {
     'lr-transfer-pause': 'paused',
-    'lr-transfer-resume': 'active',
+    'lr-transfer-resume': 'queued',
     'lr-transfer-cancel': 'cancelled',
     'lr-transfer-retry': 'queued',
   };
@@ -83,7 +85,7 @@ snapshot back to the component.
     manager.addEventListener(action, ({ detail }) => {
       const ids = new Set(detail.ids);
       manager.transfers = manager.transfers.map(transfer => ids.has(transfer.id)
-        ? { ...transfer, status, bytesDone: status === 'queued' ? 0 : transfer.bytesDone }
+        ? { ...transfer, status, bytesDone: action === 'lr-transfer-retry' ? 0 : transfer.bytesDone }
         : transfer);
     });
   }
@@ -92,8 +94,8 @@ snapshot back to the component.
     manager.transfers = manager.transfers.filter(transfer => !ids.has(transfer.id));
   });
   controller.addEventListener('progress', ({ detail }) => {
-    manager.transfers = manager.transfers.map(transfer => transfer.id === detail.id
-      ? { ...transfer, bytesDone: detail.bytesDone, bytesTotal: detail.bytesTotal }
+    manager.transfers = manager.transfers.map(transfer => transfer.id === detail.id && ['queued', 'active'].includes(transfer.status)
+      ? { ...transfer, status: 'active', bytesDone: detail.bytesDone, bytesTotal: detail.bytesTotal }
       : transfer);
   });
   // In an application, call the transport for each action and use its progress events.

@@ -24,6 +24,11 @@ export function isHandledOrComposingKey(event: KeyboardEvent): boolean {
   return event.defaultPrevented || isComposingKey(event);
 }
 
+/** Alt+ArrowDown opens an attached picker unless composition, an earlier handler, or a system chord owns it. */
+export function isPopupOpenShortcut(event: KeyboardEvent): boolean {
+  return event.key === 'ArrowDown' && event.altKey && !event.ctrlKey && !event.metaKey && !isHandledOrComposingKey(event);
+}
+
 /** Navigation yields to a key an earlier listener already claimed (`preventDefault()`), to
  *  composition, and to browser or system shortcuts. */
 export function shouldIgnoreNavigationKey(event: KeyboardEvent): boolean {
