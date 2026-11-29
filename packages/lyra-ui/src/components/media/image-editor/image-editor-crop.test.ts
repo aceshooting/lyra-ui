@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { EditorCropInteraction, type EditorCropRect } from './image-editor-crop.js';
 
@@ -73,4 +73,68 @@ it('positions the bitmap inside a padded preview with end-edge offsets', async (
   expect(content.height).to.equal(80);
   expect(content.x - bounds.left).to.be.closeTo(13, .01);
   expect(content.y - bounds.top).to.be.closeTo(65, .01);
+});
+
+it('redraws after a hidden preview is revealed or resized, and releases previous canvases', async () => {
+  const stage = await fixture<HTMLElement>(html`<div hidden><canvas></canvas><canvas></canvas></div>`);
+  const [first, second] = Array.from(stage.querySelectorAll('canvas')) as [HTMLCanvasElement, HTMLCanvasElement];
+  for (const canvas of [first, second]) Object.assign(canvas.style, { width: '160px', height: '100px' });
+  let active = first;
+  let updates = 0;
+  const crop = new EditorCropInteraction();
+  const options = {
+    rect: { x: .25, y: .25, width: .5, height: .5 }, minWidth: .01, minHeight: .01, description: 'Crop',
+    onChange() {},
+    onResize() {
+      updates++;
+      active.width = 320;
+      active.height = 200;
+      crop.connect(active, options);
+      crop.draw();
+    },
+  };
+  crop.connect(active, options);
+  crop.draw();
+  stage.hidden = false;
+  await waitUntil(() => updates === 1, 'revealed stage repaints');
+  active.style.width = '240px';
+  await waitUntil(() => updates === 2, 'resized stage repaints');
+  active = second;
+  crop.connect(active, options);
+  crop.draw();
+  first.style.width = '180px';
+  active.width = 480;
+  active.height = 300;
+  crop.draw();
+  // wait-reason: allow native resize delivery and the next frame to expose a stale or repeated repaint.
+  await nextFrame(); await nextFrame();
+  expect(updates).to.equal(2);
+  active.style.height = '120px';
+  await waitUntil(() => updates === 3, 'replacement stage repaints');
+  crop.disconnect();
+  active.style.height = '140px';
+  // wait-reason: a disconnected observer must stay silent across layout and native resize delivery.
+  await nextFrame(); await nextFrame();
+  expect(updates).to.equal(3);
+  crop.connect(active, options);
+  crop.draw();
+  active.style.height = '160px';
+  await waitUntil(() => updates === 4, 'reconnected stage repaints');
+  crop.disconnect();
+});
+
+it('does not request a second repaint for an intrinsic size change already included in a draw', async () => {
+  const canvas = await fixture<HTMLCanvasElement>(html`<canvas width="160" height="100"></canvas>`);
+  let requested = 0;
+  const crop = new EditorCropInteraction();
+  crop.connect(canvas, { rect: { x: 0, y: 0, width: 1, height: 1 }, minWidth: .01, minHeight: .01,
+    description: 'Crop', onChange() {}, onResize() { requested++; } });
+  canvas.width = 240;
+  canvas.height = 150;
+  crop.draw();
+  expect(canvas.getBoundingClientRect().width).to.equal(240);
+  // wait-reason: native resize delivery follows the synchronous intrinsic size change and overlay draw.
+  await nextFrame(); await nextFrame();
+  expect(requested).to.equal(0);
+  crop.disconnect();
 });

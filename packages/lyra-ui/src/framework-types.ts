@@ -7665,11 +7665,13 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraImageEditor,
       | 'alt'
+      | 'builtinPresets'
       | 'comparison'
       | 'cropBox'
       | 'cropRatios'
       | 'density'
       | 'editState'
+      | 'exportSrc'
       | 'locale'
       | 'presets'
       | 'previewCanvas'
@@ -7681,10 +7683,12 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraImageEditorEventMap;
     eventNames:       | 'lr-change'
-      | 'lr-export';
+      | 'lr-export'
+      | 'lr-load';
     cssNames: never;
     attributeAliases: {
       'crop-box'?: LyraImageEditor['cropBox'];
+      'export-src'?: LyraImageEditor['exportSrc'];
       'preview-max-edge'?: LyraImageEditor['previewMaxEdge'];
       'without-builtin-presets'?: LyraImageEditor['withoutBuiltinPresets'];
     };
@@ -8842,6 +8846,7 @@ export interface LyraComponentTypeMap {
       | 'pickMode'
       | 'playbackFollow'
       | 'playbackFollowDuration'
+      | 'playbackFollowMinZoom'
       | 'playbackFollowZoom'
       | 'playbackPaint'
       | 'playbackSpeed'
@@ -9020,6 +9025,7 @@ export interface LyraComponentTypeMap {
       'pick-mode'?: LyraMap['pickMode'];
       'playback-follow'?: LyraMap['playbackFollow'];
       'playback-follow-duration'?: LyraMap['playbackFollowDuration'];
+      'playback-follow-min-zoom'?: LyraMap['playbackFollowMinZoom'];
       'playback-follow-zoom'?: LyraMap['playbackFollowZoom'];
       'playback-speed'?: LyraMap['playbackSpeed'];
       'refresh-expired-tiles'?: LyraMap['refreshExpiredTiles'];

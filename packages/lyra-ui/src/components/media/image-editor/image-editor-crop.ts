@@ -12,6 +12,7 @@ interface CropOptions {
   readonly minHeight: number;
   readonly description: string;
   readonly onChange: (rect: EditorCropRect) => void;
+  readonly onResize?: (() => void) | undefined;
 }
 type Direction = -1 | 0 | 1;
 interface Handle { readonly x: Direction; readonly y: Direction }
@@ -60,6 +61,8 @@ export class EditorCropInteraction {
   private canvas?: HTMLCanvasElement;
   private options?: CropOptions;
   private drag?: Drag;
+  private resizeObserver?: ResizeObserver;
+  private previewSize?: { width: number; height: number };
   private previousTab: string | null = null;
   private previousDescription: string | null = null;
   private appliedDescription = '';
@@ -84,14 +87,40 @@ export class EditorCropInteraction {
       canvas.addEventListener('keydown', this.key);
     }
     this.options = options;
+    this.observePreview(canvas);
     this.appliedDescription = [this.previousDescription, options.description].filter(Boolean).join(' ');
     if (canvas.getAttribute('aria-description') !== this.appliedDescription) canvas.setAttribute('aria-description', this.appliedDescription);
+  }
+
+  private observePreview(canvas: HTMLCanvasElement): void {
+    if (!this.options?.onResize) {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+      return;
+    }
+    const Observer = canvas.ownerDocument.defaultView?.ResizeObserver;
+    if (this.resizeObserver || !Observer) return;
+    this.previewSize = editorBitmapBox(canvas);
+    const observer = new Observer(() => {
+      if (this.resizeObserver !== observer) return;
+      const size = editorBitmapBox(canvas);
+      const previous = this.previewSize;
+      this.previewSize = size;
+      if (size.width && size.height && (size.width !== previous?.width || size.height !== previous?.height)) {
+        this.options?.onResize?.();
+      }
+    });
+    this.resizeObserver = observer;
+    observer.observe(canvas);
   }
 
   disconnect(): void {
     const canvas = this.canvas;
     if (!canvas) return;
     this.endDrag();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.previewSize = undefined;
     canvas.removeEventListener('pointerdown', this.down);
     canvas.removeEventListener('pointermove', this.pointerMove);
     canvas.removeEventListener('pointerup', this.up);
@@ -115,6 +144,9 @@ export class EditorCropInteraction {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const box = editorBitmapBox(canvas);
+    // A bitmap assignment may itself resize an intrinsically sized canvas. This draw already
+    // accounts for that layout when the observer subsequently delivers the new content box.
+    this.previewSize = box;
     if (!box.width || !box.height) return;
     const rect = this.options.rect;
     const x = rect.x * box.width, y = rect.y * box.height;

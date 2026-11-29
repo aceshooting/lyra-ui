@@ -58,6 +58,42 @@ it('reports natural completion once per replay after the final progress and expo
   expect(endings).to.have.lengthOf(2);
 });
 
+it('keeps ordered equal-time observations by opt-in and reports the last index at each tie', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  const ties = [track[0]!, { ...track[0]!, longitude: 2.5 }, track[1]!,
+    { ...track[1]!, longitude: 3.5 }, track[2]!, { ...track[2]!, longitude: 5.5 }];
+  let progress: { time: number; index: number } | undefined;
+  let completed: typeof progress;
+  map.addEventListener('lr-map-playback-progress', event => { progress = event.detail; });
+  map.addEventListener('lr-map-playback-ended', event => { completed = event.detail; });
+  map.playbackTrack = ties;
+  expect(map.playbackTrack).to.have.lengthOf(0);
+  map.setPlaybackTrack(ties, { allowEqualTimestamps: true });
+  expect(map.playbackTrack).to.have.lengthOf(6);
+  expect(progress).to.deep.equal({ time: 1_000, index: 1 });
+  map.seekTrack(1_100);
+  expect(progress).to.deep.equal({ time: 1_100, index: 3 });
+  map.seekTrack(1_300);
+  expect(progress).to.deep.equal({ time: 1_300, index: 5 });
+  expect(completed).to.equal(undefined);
+  map.playbackSpeed = 8;
+  expect(map.playTrack()).to.equal(true);
+  expect(progress).to.deep.equal({ time: 1_000, index: 1 });
+  await waitUntil(() => completed !== undefined);
+  expect(completed).to.deep.equal({ time: 1_300, index: 5 });
+  expect(progress).to.deep.equal(completed);
+  expect(map.playbackPlaying).to.equal(false);
+
+  map.playbackTrack = map.playbackTrack;
+  expect(map.playbackTrack).to.have.lengthOf(0);
+  map.setPlaybackTrack(ties.slice(0, 2), { allowEqualTimestamps: true });
+  expect(map.playbackTrack).to.have.lengthOf(2);
+  expect(progress).to.deep.equal({ time: 1_000, index: 1 });
+  expect(map.playTrack()).to.equal(false);
+  map.setPlaybackTrack([track[1]!, track[0]!], { allowEqualTimestamps: true });
+  expect(map.playbackTrack).to.have.lengthOf(0);
+});
+
 it('suppresses completion from a track replaced in its final progress handler', async () => {
   const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
   let replaced = false;

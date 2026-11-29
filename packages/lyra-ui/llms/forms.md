@@ -4005,6 +4005,9 @@ single clear transaction, emitting `input`, `lr-input`, `change`, then `lr-chang
 `base time-input input-wrapper` (same node), `input`, `segment`, `segment-literal`, `start`, `end`,
 `clear-button`, `expand-button`, `expand-icon`, `popup`, `columns`, `column`, `column-item`,
 `column-item-selected`, `now-button`, `hint`, and `error`.
+The popup sizes to its columns independently of the field. When the available width is narrower
+than the columns together, the popup scrolls horizontally. Opening or reopening it reveals the
+selected option in each column while preserving focus and the surrounding scroll position.
 Each `column` is a block-axis scroll container and explicitly clips inline overflow, so an
 undersized `--column-width` cannot introduce a second scrollbar.
 The label/hint/error chrome wraps unbroken localized content within the host, while `start`/`end`

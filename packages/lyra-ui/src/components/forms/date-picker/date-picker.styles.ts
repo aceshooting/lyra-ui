@@ -267,6 +267,11 @@ export const styles = css`
        cell's fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
   }
+  /* Built-in numbers use the full square. Custom day content keeps its own wrapping behavior. */
+  :where([part~="day"])[aria-label] {
+    padding: 0;
+    white-space: nowrap;
+  }
   :where([part~="day"]):hover:not(:disabled) {
     background: var(--lr-date-picker-day-hover-bg, var(--lr-color-brand-quiet));
   }

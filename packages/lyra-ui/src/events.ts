@@ -1851,13 +1851,14 @@ export type LyraLinkActivateEvent =
   | LyraStreamingTextEventMap['lr-link-activate'];
 
 /**
- * `lr-load` — dispatched by 23 components: `<lr-animated-image>`, `<lr-archive-viewer>`,
+ * `lr-load` — dispatched by 24 components: `<lr-animated-image>`, `<lr-archive-viewer>`,
  * `<lr-av-player>`, `<lr-calendar-viewer>`, `<lr-code-block-core>`, `<lr-code-block>`,
  * `<lr-contact-viewer>`, `<lr-csv-viewer>`, `<lr-dataset-viewer>`, `<lr-document-viewer>`,
  * `<lr-email-viewer>`, `<lr-geojson-viewer>`, `<lr-html-viewer>`, `<lr-icon>`,
- * `<lr-image-viewer>`, `<lr-include>`, `<lr-model-viewer>`, `<lr-notebook-viewer>`,
- * `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-svg-viewer>`,
- * `<lr-xml-viewer>`; detail union of 22, e.g. `LyraAnimatedImageEventMap['lr-load']`.
+ * `<lr-image-editor>`, `<lr-image-viewer>`, `<lr-include>`, `<lr-model-viewer>`,
+ * `<lr-notebook-viewer>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`,
+ * `<lr-svg-viewer>`, `<lr-xml-viewer>`; detail union of 23, e.g.
+ * `LyraAnimatedImageEventMap['lr-load']`.
  */
 export type LyraLoadEvent =
   | LyraAnimatedImageEventMap['lr-load']
@@ -1873,6 +1874,7 @@ export type LyraLoadEvent =
   | LyraGeoJsonViewerEventMap['lr-load']
   | LyraHtmlViewerEventMap['lr-load']
   | LyraIconEventMap['lr-load']
+  | LyraImageEditorEventMap['lr-load']
   | LyraImageViewerEventMap['lr-load']
   | LyraIncludeEventMap['lr-load']
   | LyraModelViewerEventMap['lr-load']

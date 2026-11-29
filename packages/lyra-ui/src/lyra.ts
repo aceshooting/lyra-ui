@@ -853,6 +853,7 @@ export type {
   LyraMapTileSource,
   LyraMapTrackPoint,
   LyraMapPlaybackPaint,
+  LyraMapPlaybackTrackOptions,
   LyraMapVectorDataLayer,
   LyraMapVectorPaintProperty,
   LyraMapVectorLayoutProperty,
@@ -1357,6 +1358,7 @@ export type {
 } from './components/media/image-comparer/image-comparer.class.js';
 export type {
   LyraImageEditorAdjustments,
+  LyraImageEditorBuiltinPreset,
   LyraImageEditorComparison,
   LyraImageEditorCropRatio,
   LyraImageEditorDensity,

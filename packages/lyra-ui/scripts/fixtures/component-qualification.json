@@ -5351,6 +5351,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -5853,6 +5854,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -6922,6 +6924,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -9562,6 +9565,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -17791,7 +17795,7 @@
           "evidence": [
             {
               "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
-              "test": "places the start adornment on the inline-start under dir=\"rtl\"",
+              "test": "fits localized two-digit dates in a narrow standalone RTL picker with week numbers",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -18022,7 +18026,7 @@
           "evidence": [
             {
               "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
-              "test": "places the start adornment on the inline-start under dir=\"rtl\"",
+              "test": "fits localized two-digit dates in a narrow standalone RTL picker with week numbers",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -20425,6 +20429,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -29221,6 +29226,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -30208,6 +30214,7 @@
           "src/components/media/image-editor/image-editor-pixels.property.test.ts",
           "src/components/media/image-editor/image-editor-state.property.test.ts",
           "src/components/media/image-editor/image-editor-state.test.ts",
+          "src/components/media/image-editor/image-editor-workflow.test.ts",
           "src/components/media/image-editor/image-editor.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -31030,6 +31037,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -33227,6 +33235,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -33601,6 +33610,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -39509,6 +39519,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -40764,6 +40775,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"
@@ -43405,6 +43417,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -43713,6 +43726,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -46550,6 +46564,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -51219,6 +51234,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -60174,6 +60190,7 @@
           "src/components/forms/input/time-input-locale-request.test.ts",
           "src/components/forms/input/time-input-picker-boundaries.test.ts",
           "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
           "src/components/forms/input/time-input-shared.test.ts",
           "src/components/forms/input/time-input-top-layer.test.ts",
           "src/components/forms/input/time-input.test.ts"

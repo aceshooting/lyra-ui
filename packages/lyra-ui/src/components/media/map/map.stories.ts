@@ -2662,7 +2662,7 @@ export const RoutePlayback: Story = {
       <p ${ref(node => { note = node as HTMLElement | undefined; })}>${notes[0]}</p>
       <lr-map ${ref(node => { map = node as LyraMap | undefined; })} .mapStyle=${LYRA_MAP_EMPTY_STYLE}
         .center=${[2.345, 48.86]} .zoom=${12} .playbackTrack=${track}
-        .playbackFollowDuration=${80} .playbackFollowZoom=${13}
+        .playbackFollowDuration=${80} .playbackFollowMinZoom=${13}
         .playbackPaint=${{ trailWidth: 5, trailOpacity: 0.8, headRadius: 8, headStrokeWidth: 3 }}
         @lr-map-playback-progress=${(event: LyraMapEventMap['lr-map-playback-progress']) => {
           if (toggle) toggle.textContent = map?.playbackPlaying ? 'Pause' : 'Play';

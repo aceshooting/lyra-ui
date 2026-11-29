@@ -82,8 +82,8 @@ import {
   type MaplibreModule,
 } from './map-loader.js';
 import { styles } from './map.styles.js';
-import { admitPlaybackTrack, createTrackPlayback, projectTrackPlaybackPaint, trackOverlay, trackPosition, type LyraMapTrackPoint, type LyraMapPlaybackPaint, type LyraMapPlaybackProgressDetail } from './map-track-playback.js';
-export type { LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail } from './map-track-playback.js';
+import { admitPlaybackTrack, createTrackPlayback, projectTrackPlaybackPaint, trackOverlay, trackPosition, type LyraMapTrackPoint, type LyraMapPlaybackPaint, type LyraMapPlaybackProgressDetail, type LyraMapPlaybackTrackOptions } from './map-track-playback.js';
+export type { LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDetail, LyraMapPlaybackTrackOptions } from './map-track-playback.js';
 import { mapLayerHittable, queryMapHit, type MapHitRule, type LyraMapFeatureValue } from './map-hit-test.js';
 export type { LyraMapFeatureValue } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
@@ -4067,6 +4067,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * a dev warning; self-anchors and cross-owner cycles reject before mutation. Placement shares the 128-group/4,096-layer budget with owned overlays. */
   @property({ attribute: false }) styleOverrides: readonly LyraMapStyleOverride[] = [];
 
+  private trackAllowsEqualTimestamps = false;
   private trackPoints: readonly LyraMapTrackPoint[] = Object.freeze([]);
   private readonly trackGroupKey = Symbol('playback');
   private trackPlayer?: ReturnType<typeof createTrackPlayback>;
@@ -4080,9 +4081,17 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: false })
   get playbackTrack(): readonly LyraMapTrackPoint[] { return this.trackPoints; }
   set playbackTrack(input: readonly LyraMapTrackPoint[]) {
-    if (input === this.trackPoints) return;
+    this.setPlaybackTrack(input);
+  }
+
+  /** Snapshots the observations and resets playback. Enable allowEqualTimestamps to retain tied
+   * observations in input order. At a tied time, progress reports the last index in its group. */
+  setPlaybackTrack(input: readonly LyraMapTrackPoint[], options?: LyraMapPlaybackTrackOptions): void {
+    const allowEqualTimestamps = mapOwnValue(options, 'allowEqualTimestamps') === true;
+    if (input === this.trackPoints && allowEqualTimestamps === this.trackAllowsEqualTimestamps) return;
     const previous = this.trackPoints;
-    this.trackPoints = admitPlaybackTrack(input);
+    this.trackPoints = admitPlaybackTrack(input, allowEqualTimestamps);
+    this.trackAllowsEqualTimestamps = allowEqualTimestamps;
     this.resetTrackPlayback();
     this.requestUpdate('playbackTrack', previous);
   }
@@ -4114,6 +4123,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: 'playback-follow-duration', converter: blankNumberConverter(0) }) playbackFollowDuration = 0;
   /** Fixed zoom while following, clamped to the map's zoom limits. Omit to retain the current zoom. */
   @property({ attribute: 'playback-follow-zoom', converter: blankNumberConverter(undefined) }) playbackFollowZoom?: number | undefined;
+  /** Minimum follow zoom. Retains closer views and is overridden by a fixed playbackFollowZoom. */
+  @property({ attribute: 'playback-follow-min-zoom', converter: blankNumberConverter(undefined) })
+  playbackFollowMinZoom?: number | undefined;
 
   /** Start or resume playback, restarting at the beginning after reaching the end. Returns false without a connected multi-point track. */
   playTrack(): boolean { return this.isConnected && (this.trackPlayer?.play() ?? false); }
@@ -4132,7 +4144,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.scheduleAfterUpdate(() => this.followTrackHead(), 'map-playback-camera');
       return;
     }
-    const options = { center: this.trackHead, zoom: this.playbackFollowZoom };
+    let zoom = this.playbackFollowZoom;
+    if (!isFiniteCoordinate(zoom) && isFiniteCoordinate(this.playbackFollowMinZoom)) {
+      const camera = this._map ? readPeerCamera(this._map) : undefined;
+      if ((camera?.zoom ?? this.zoom) < this.playbackFollowMinZoom) zoom = this.playbackFollowMinZoom;
+    }
+    const options = { center: this.trackHead, zoom };
     const duration = finiteRange(this.playbackFollowDuration, 0, 0, 1_000);
     // The shared camera path turns ease requests into jumps under reduced motion.
     if (duration > 0) this.easeTo({ ...options, duration });
@@ -6790,7 +6807,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.repairActionBarFocus();
-    if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') || changed.has('playbackFollowZoom')) {
+    if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') ||
+      changed.has('playbackFollowZoom') || changed.has('playbackFollowMinZoom')) {
       this.followTrackHead();
     }
     this.announceDrawingProgress();

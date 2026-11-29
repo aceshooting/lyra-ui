@@ -1215,7 +1215,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.cleanupPositioner = place(anchor, popup, {
       placement: rtlAwarePlacement(this.placement as Placement, this),
       offset: finiteNumber(this.distance, 0),
-      sync: 'width',
       ...topLayerPlacement(this.topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
     });
     const operation = this.cleanupPositioner;
@@ -1237,12 +1236,15 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     });
     this.popupController.bindPointer();
     void this.updateComplete.then(() => {
-      // Scroll only the column; scrollIntoView() would also move ancestor scrollers.
-      const option = this.renderRoot.querySelector<HTMLElement>('[part~="column-item-selected"]');
-      const column = option?.closest<HTMLElement>('[part="column"]');
-      if (!option || !column) return;
-      const offset = option.getBoundingClientRect().top - column.getBoundingClientRect().top;
-      column.scrollTop += offset - (column.clientHeight - option.offsetHeight) / 2;
+      if (!this.open) return;
+      // Each listbox owns its scroll position. Moving the option with scrollIntoView would
+      // also scroll the page or a containing dialog.
+      for (const column of this.renderRoot.querySelectorAll<HTMLElement>('[part="column"]')) {
+        const option = column.querySelector<HTMLElement>('[part~="column-item-selected"]');
+        if (!option) continue;
+        const offset = option.getBoundingClientRect().top - column.getBoundingClientRect().top;
+        column.scrollTop += offset - (column.clientHeight - option.offsetHeight) / 2;
+      }
     });
   }
 

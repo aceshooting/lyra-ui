@@ -165,3 +165,32 @@ it('rounds builtin bars on request and preserves the configured canvas radius wh
   el.removeAttribute('rounded-bars');
   await waitUntil(() => !!el.shadowRoot!.querySelector('lr-lite-chart')?.shadowRoot?.querySelector('rect[part~="bar"]'));
 });
+
+it('places the builtin legend on the histogram’s configured edge and responds to allocation', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" dir="rtl"
+    style="inline-size:600px" .samples=${[{ category: 'A', value: 2 }]}></lr-histogram>`);
+  const plot = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  const placement = () => plot.shadowRoot!.querySelector('[part="base"]')?.getAttribute('data-legend-position');
+  await plot.updateComplete;
+  expect(placement()).to.equal('top');
+  const legendBox = () => plot.shadowRoot!.querySelector('[part="legend"]')!.getBoundingClientRect();
+  const plotBox = () => plot.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+  expect(legendBox().bottom).to.be.at.most(plotBox().top + 1);
+  const cases = [
+    ['start', 'inline-start'], ['end', 'inline-end'], ['left', 'inline-end'], ['right', 'inline-start'],
+    ['bottom', 'bottom'], ['chartArea', 'bottom'], ['center', 'bottom'], ['top', 'top'], ['auto', 'inline-end'],
+  ] as const;
+  for (const [setting, expected] of cases) {
+    el.legendPosition = setting;
+    await waitUntil(() => placement() === expected);
+  }
+  expect(legendBox().right).to.be.at.most(plotBox().left + 1);
+  el.style.inlineSize = '320px';
+  await waitUntil(() => placement() === 'bottom');
+  expect(legendBox().top).to.be.at.least(plotBox().bottom - 1);
+  el.dir = 'ltr';
+  el.legendPosition = 'left';
+  await waitUntil(() => placement() === 'inline-start');
+  el.withoutLegend = true;
+  await waitUntil(() => placement() === null);
+});

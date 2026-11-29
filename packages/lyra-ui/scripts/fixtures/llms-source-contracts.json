@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "149d0fd1aba6264ba4ef",
+      "fingerprint": "bee08a95628f77b8fe9e",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "b4cfb6f5debddf32935e",
+      "fingerprint": "6c518141529ec6673bad",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "dea471aad4fe44d4e077",
+      "fingerprint": "21a7bfdaa945910b0737",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "d926a0bcd73e3abbc8bf",
+      "fingerprint": "1e35747f35653849f20d",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "c9d2d941e7daf84859fb",
+      "fingerprint": "d01a8d699229d149b9ab",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "ee673fa94d1b49de5174",
+      "fingerprint": "54c2c95d3703c78d8571",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23844,6 +23844,27 @@
         "kind": "component",
         "tag": "lr-map",
         "declaration": "LyraMapPlaybackPaint"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-track-playback.ts",
+      "exportName": "LyraMapPlaybackTrackOptions",
+      "kind": "interface",
+      "fingerprint": "0c21a7be7747f1e7473a",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-map",
+        "declaration": "LyraMapPlaybackTrackOptions"
       }
     }
   ],

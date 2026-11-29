@@ -35,6 +35,8 @@ export interface LyraImageEditorPreset {
   adjustments: Partial<Record<Adjustment, number>>;
 }
 
+export type LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid';
+const defaultLooks: readonly LyraImageEditorBuiltinPreset[] = Object.freeze(['monochrome', 'vivid']);
 export type LyraImageEditorComparison = 'buttons' | 'split';
 export type LyraImageEditorDensity = 'default' | 'compact';
 /** A named built-in aspect mode or a positive [width, height] pair. */
@@ -46,6 +48,7 @@ const comparisonMode = literalSetConverter(['buttons', 'split'], 'buttons');
 const densityMode = literalSetConverter(['default', 'compact'], 'default');
 
 export interface LyraImageEditorEventMap {
+  'lr-load': CustomEvent<null>;
   'lr-change': CustomEvent<{ readonly editState: LyraImageEditorEditState }>;
   'lr-export': CustomEvent<{ blob: Blob }>;
 }
@@ -53,6 +56,7 @@ export interface LyraImageEditorEventMap {
 /**
  * Edits a photo locally and exports the edited crop at its original pixel density.
  * @customElement lr-image-editor
+ * @event lr-load - The first preview bitmap for this source and canvas has been drawn, including when the canvas is hidden. Detail is null.
  * @event lr-change - An editing control or reset() changed the edit. Detail contains the immutable editState.
  * @csspart comparison-slider - Keyboard and pointer control for the split preview.
  * @event lr-export - The export button produced a PNG. The Blob is available in detail.blob.
@@ -108,6 +112,10 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   /** Image URL. Cross-origin sources must permit anonymous CORS access. */
   @property() src = '';
+  /** Optional original image URL for the Export button and exportBlob(). A per-call source overrides this URL. */
+  @property({ attribute: 'export-src' }) exportSrc = '';
+  private readyTargets = new WeakSet<HTMLCanvasElement>();
+  private exportRequest?: { source: string; original: string };
   /** Accessible description of the image preview. */
   @property() alt = '';
 
@@ -130,6 +138,19 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private _density: LyraImageEditorDensity = 'default';
   /** Hide Monochrome and Vivid in the preset selector. Original and application presets stay available. */
   @property({ type: Boolean, attribute: 'without-builtin-presets' }) withoutBuiltinPresets = false;
+  /** Ordered built-in looks to show, in addition to Original. without-builtin-presets hides all these looks. */
+  @property({ attribute: false })
+  get builtinPresets(): readonly LyraImageEditorBuiltinPreset[] { return this._builtinPresets; }
+  set builtinPresets(value: readonly LyraImageEditorBuiltinPreset[]) {
+    const accepted: LyraImageEditorBuiltinPreset[] = [];
+    const choices = Array.isArray(value) ? value : defaultLooks;
+    for (let index = 0; index < Math.min(choices.length, 32); index++) {
+      const look = choices[index];
+      if ((look === 'monochrome' || look === 'vivid') && !accepted.includes(look)) accepted.push(look);
+    }
+    this._builtinPresets = Object.freeze(accepted);
+  }
+  private _builtinPresets = defaultLooks;
   /** Ordered crop menu choices. Supply 'original', 'free', or [width, height] pairs. At most 32 entries are displayed. */
   @property({ attribute: false }) cropRatios: readonly LyraImageEditorCropRatio[] = defaultRatios;
   /** Edit the crop directly on the full oriented preview with a rule-of-thirds grid and pointer or keyboard controls. */
@@ -185,6 +206,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.exportRequest = undefined;
     this.releasePreviewInteraction();
     this.pendingPreview = undefined;
     this.previewFrame.cancel();
@@ -194,11 +216,16 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('presets') && this.preset.startsWith('app:')) this.preset = 'custom';
-    if (changed.has('withoutBuiltinPresets') && this.withoutBuiltinPresets && (this.preset === 'monochrome' || this.preset === 'vivid')) this.preset = 'custom';
+    if ((changed.has('withoutBuiltinPresets') || changed.has('builtinPresets')) &&
+      (this.preset === 'monochrome' || this.preset === 'vivid') && (this.withoutBuiltinPresets || !this.builtinPresets.includes(this.preset))) this.preset = 'custom';
+    if (changed.has('src') || changed.has('exportSrc')) {
+      if (this.exportRequest && (this.exportRequest.source !== this.src || this.exportRequest.original !== this.exportSrc)) this.exportRequest = undefined;
+      this.exportFailed = false;
+    }
     if (changed.has('src')) {
+      this.readyTargets = new WeakSet();
       this.image = undefined;
       this.failed = false;
-      this.exportFailed = false;
       if (changed.get('src') && !this.explicitEditPending) {
         this.applyEdit(defaultEditorSettings(), false);
         this.preset = 'original';
@@ -283,7 +310,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
           width: geometry.cropWidth / width, height: geometry.cropHeight / height };
         this.cropInteraction.connect(canvas, { rect, ratio: this.settings.freeCrop ? undefined : rect.width / rect.height,
           minWidth: Math.max(0.01, 1 / width), minHeight: Math.max(0.01, 1 / height),
-          description: this.localize('imageEditorCropKeyboard'), onChange: next => this.updateCrop(next, width, height) });
+          description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(), onChange: next => this.updateCrop(next, width, height) });
         this.cropInteraction.draw();
       } else if (split) {
         this.comparisonScratch ??= this.ownerDocument.createElement('canvas');
@@ -296,6 +323,16 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     } catch {
       queueMicrotask(() => {
         if (this.image === image && image.getAttribute('src') === safeMediaSrc(this.src)) this.loadFailed();
+      });
+      return;
+    }
+    if (!this.readyTargets.has(canvas)) {
+      // A readiness listener may replace the source or canvas, which schedules a new render.
+      queueMicrotask(() => {
+        if (!this.isConnected || this.image !== image || image.getAttribute('src') !== safeMediaSrc(this.src) ||
+          canvas !== (this.previewCanvas ?? this.renderRoot.querySelector('canvas')) || this.readyTargets.has(canvas)) return;
+        this.readyTargets.add(canvas);
+        this.emit('lr-load', null);
       });
     }
   }
@@ -317,8 +354,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (!image || image.getAttribute('src') !== safeMediaSrc(this.src)) throw new DOMException('Image unavailable', 'InvalidStateError');
     const edit = this.settings;
     let original = image;
-    if (source !== undefined) {
-      const url = safeMediaSrc(source);
+    const requestedSource = source ?? (this.exportSrc || undefined);
+    if (requestedSource !== undefined) {
+      const url = safeMediaSrc(requestedSource);
       if (!url) throw new DOMException('Invalid export image URL', 'NotSupportedError');
       original = this.ownerDocument.createElement('img');
       original.crossOrigin = 'anonymous';
@@ -334,15 +372,23 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   private async exportFromControl(): Promise<void> {
-    const image = this.image;
+    if (!this.image || this.exportRequest) return;
+    const image = this.image, source = this.src, original = this.exportSrc;
+    const request = { source, original };
+    this.exportRequest = request;
+    const current = () => this.exportRequest === request && this.isConnected && this.image === image &&
+      this.src === source && this.exportSrc === original;
     this.exportFailed = false;
     try {
       const blob = await this.exportBlob();
-      if (this.isConnected && this.image === image && image?.getAttribute('src') === safeMediaSrc(this.src)) this.emit('lr-export', { blob });
+      if (current()) this.emit('lr-export', { blob });
     } catch {
-      if (!this.isConnected || this.image !== image) return;
-      this.exportFailed = true;
-      this.announcements.announceAssertive(this.localize('imageEditorExportError'));
+      if (current()) {
+        this.exportFailed = true;
+        this.announcements.announceAssertive(this.localize('imageEditorExportError'));
+      }
+    } finally {
+      if (this.exportRequest === request) this.exportRequest = undefined;
     }
   }
 
@@ -448,8 +494,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         </div>`}
         <label>${this.localize('imageEditorPreset')}<select name="preset" @change=${(e: Event) => this.setPreset((e.currentTarget as HTMLSelectElement).value)}>
           <option value="original" .selected=${live(this.preset === 'original')}>${this.localize('imageEditorOriginal')}</option>
-          ${this.withoutBuiltinPresets ? nothing : html`<option value="monochrome" .selected=${live(this.preset === 'monochrome')}>${this.localize('imageEditorMonochrome')}</option>
-          <option value="vivid" .selected=${live(this.preset === 'vivid')}>${this.localize('imageEditorVivid')}</option>`}
+          ${this.withoutBuiltinPresets ? nothing : this.builtinPresets.map(look => html`<option value=${look}
+            .selected=${live(this.preset === look)}>${look === 'monochrome' ? this.localize('imageEditorMonochrome') : this.localize('imageEditorVivid')}</option>`)}
           ${this.presets.map(item => html`<option value=${`app:${item.name}`}
             .selected=${live(this.preset === `app:${item.name}`)}>${item.name}</option>`)}
           <option value="custom" disabled .selected=${live(this.preset === 'custom')}>${this.localize('imageEditorCustom')}</option>

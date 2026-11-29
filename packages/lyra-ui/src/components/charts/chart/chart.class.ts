@@ -4461,8 +4461,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * therefore pick a column outright and let the grid perform the single mirror, while a literal
    * `left`/`right` (the Chart.js-vocabulary passthrough) is pre-compensated so it stays on the
    * physical edge its name promises. `auto` keeps its existing reading-end placement.
+   * @internal
    */
-  private legendGridPlacement():
+  protected legendGridPlacement():
     | 'top' | 'bottom' | 'inline-start' | 'inline-end' {
     const position = normalizeLegendPosition(this.legendPosition);
     if (position === 'auto') {
@@ -5638,6 +5639,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return resolved;
   }
 
+  /** @internal Commits an accepted dataset legend interaction. */
+  protected commitLegendVisibility(hidden: readonly number[]): void {
+    this.hiddenDatasets = hidden;
+  }
+
   private toggleDataset(datasetIndex: number): void {
     const chart = this.chart;
     const generation = this.legendDataGeneration;
@@ -5654,7 +5660,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const { visible, nextHidden } = toggle;
     // Materialize the full effective snapshot, including any configured-hidden peers, so an
     // accepted user choice survives Chart.js reconstruction and can be persisted by a host.
-    this.hiddenDatasets = nextHidden;
+    this.commitLegendVisibility(nextHidden);
     const appliedVisibility = { chart, hidden: this.canonicalHiddenDatasets() };
     this.withCanvasRenderer(() => {
       this.applyDatasetVisibility();

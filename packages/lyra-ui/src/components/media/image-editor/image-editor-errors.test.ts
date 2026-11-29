@@ -129,7 +129,7 @@ describe('image editor source and export lifecycle', () => {
     expect(editor.shadowRoot!.textContent).not.to.contain('Encoding unavailable');
   });
 
-  it('drops success and failure notifications from exports completed after source replacement', async () => {
+  for (const key of ['src', 'exportSrc'] as const) for (const result of [null, new Blob(['old'], { type: 'image/png' })]) it(`drops stale ${result ? 'success' : 'failure'} after ${key} replacement and ignores duplicate clicks`, async () => {
     const editor = await readyEditor();
     const encode = HTMLCanvasElement.prototype.toBlob;
     const pending: BlobCallback[] = [];
@@ -139,14 +139,31 @@ describe('image editor source and export lifecycle', () => {
       HTMLCanvasElement.prototype.toBlob = callback => { pending.push(callback); };
       button(editor, 'Export image').click();
       button(editor, 'Export image').click();
-      expect(pending.length).to.equal(2);
-      editor.src = photo(7, 2);
-      await waitUntil(() => editor.shadowRoot!.querySelector('canvas')?.width === 7);
-      pending[0]!(new Blob(['old'], { type: 'image/png' }));
-      pending[1]!(null);
+      expect(pending.length).to.equal(1);
+      editor[key] = photo(7, 2);
+      await editor.updateComplete;
+      pending[0]!(result);
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(results.length).to.equal(0);
       expect(editor.shadowRoot!.textContent).not.to.contain('The image could not be exported.');
     } finally { HTMLCanvasElement.prototype.toBlob = encode; }
   });
+});
+
+it('reports the first completed bitmap once for each source and canvas', async () => {
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+  const first = document.createElement('canvas'), second = document.createElement('canvas');
+  editor.previewCanvas = first;
+  const sizes: number[] = [];
+  editor.addEventListener('lr-load', () => sizes.push(editor.previewCanvas!.width));
+  editor.src = photo(9, 7);
+  await waitUntil(() => sizes.length === 1);
+  editor.editState = { ...editor.editState, straighten: 4 };
+  editor.previewCanvas = second;
+  await waitUntil(() => sizes.length === 2);
+  editor.previewCanvas = first;
+  await editor.updateComplete;
+  editor.src = photo(13, 10);
+  await waitUntil(() => sizes.length === 3);
+  expect(sizes).to.deep.equal([9, 9, 13]);
 });

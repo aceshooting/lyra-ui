@@ -8,4 +8,4 @@ Tab groups in overflow-menu mode recalculate which tabs fit when tab padding, fo
 
 `lr-segmented` updates its scroll fade when segment padding changes at a fixed track width.
 
-The histogram options add 536 gzip bytes to the charts entry. The date input also uses the shared overflow observer. Its initial route measures 40,069 gzip bytes, so its limit moves to the next 64-byte boundary.
+The histogram options and legend behavior bring the charts entry to 147,019 gzip bytes. The date input also uses the shared overflow observer. Its initial route measures 40,083 gzip bytes with a limit of 40,128 bytes.

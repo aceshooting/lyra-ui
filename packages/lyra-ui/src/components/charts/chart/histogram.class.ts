@@ -196,6 +196,7 @@ export class LyraHistogram extends LyraChart {
       this.distributionDirty = true;
       if (this._distribution != null) super.requestUpdate('preparedData', undefined);
     }
+    this.reconcileCategoryVisibility(changed);
     super.willUpdate(changed);
   }
 
@@ -259,12 +260,14 @@ export class LyraHistogram extends LyraChart {
       })) };
     }
     const summary = this.inputLimitMessage();
+    const placement = this.legendGridPlacement();
     return html`<div part="base"><lr-lite-chart part="plot" type="bar" max-labels="auto"
       .labels=${this.labels} .datasets=${this.builtinCache.series} .label=${hostAriaLabel(this) ?? this.label}
       .locale=${this.effectiveLocale} .strings=${this.strings} .height=${this.height}
       .description=${this.description} .formatter=${this.formatter} .roundedBars=${this.roundedBars}
       .withoutZeroBaseline=${this.withoutZeroBaseline} .scale=${this.scaleType === 'logarithmic' ? 'logarithmic' : 'linear'}
       .maxRecords=${this.maxRecords} .stacked=${this.axisStacked('y')} .withLegend=${!this.withoutLegend}
+      .legendPosition=${placement === 'inline-start' ? 'start' : placement === 'inline-end' ? 'end' : placement}
       .hiddenDatasets=${this.hiddenDatasets}
       @lr-legend-visibility-change-request=${this.onBuiltinLegendRequest}
       @lr-legend-visibility-change=${this.onBuiltinLegendChange}
@@ -283,8 +286,50 @@ export class LyraHistogram extends LyraChart {
   };
 
   private readonly onBuiltinLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    this.hiddenDatasets = event.detail.hiddenDatasets;
+    this.commitLegendVisibility(event.detail.hiddenDatasets);
   };
+
+  private categoryVisibility?: { labels: Set<string>; snapshot: readonly number[] | undefined };
+
+  /** @internal Map an accepted legend choice to the categories present in this view. */
+  protected override commitLegendVisibility(hidden: readonly number[]): void {
+    const previous = this.categoryVisibility;
+    const labels = previous && previous.snapshot === this.hiddenDatasets ? previous.labels : new Set<string>();
+    super.commitLegendVisibility(hidden);
+    if (this.samples == null || this.distribution != null || !mappedCategoryColors(this.categoryColors)) {
+      this.categoryVisibility = undefined;
+      return;
+    }
+    const indexes = new Set(hidden);
+    this.datasets.forEach((series, index) => {
+      const label = series.label ?? '';
+      if (indexes.has(index)) labels.add(label);
+      else labels.delete(label);
+    });
+    // Bound retained preferences even if a stream continually introduces distinct categories.
+    while (labels.size > MAX_HISTOGRAM_SAMPLES) labels.delete(labels.values().next().value!);
+    this.categoryVisibility = { labels, snapshot: this.hiddenDatasets };
+  }
+
+  private reconcileCategoryVisibility(changed: PropertyValues): void {
+    const preference = this.categoryVisibility;
+    if (!preference) return;
+    if (this.hiddenDatasets !== preference.snapshot) {
+      // A caller-provided replacement takes ownership of the index-based property.
+      this.categoryVisibility = undefined;
+      return;
+    }
+    if (!histogramContentKeys.some(key => changed.has(key))) return;
+    if (this.samples == null || this.distribution != null || !mappedCategoryColors(this.categoryColors)) {
+      this.categoryVisibility = undefined;
+      this.hiddenDatasets = undefined;
+      return;
+    }
+    const hidden = this.datasets.flatMap((series, index) => preference.labels.has(series.label ?? '') ? [index] : []);
+    if (hidden.length === preference.snapshot?.length && hidden.every((index, i) => index === preference.snapshot?.[i])) return;
+    this.hiddenDatasets = hidden;
+    preference.snapshot = this.hiddenDatasets;
+  }
 
   private readonly onBuiltinDatum = (event: CustomEvent<LyraChartDatumActivateDetail<'bar' | 'point', number | null>>): void => {
     event.stopPropagation();

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { ref } from 'lit/directives/ref.js';
+import { until } from 'lit/directives/until.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 
@@ -55,4 +56,36 @@ export const PhotoPanel: StoryObj = {
       .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
       @lr-export=${downloadEdit}></lr-image-editor>`;
   },
+};
+
+
+async function createPhotoCopies(): Promise<{ preview: string; original: string }> {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Image canvas is unavailable');
+  const renderCopy = (width: number, height: number): string => {
+    canvas.width = width;
+    canvas.height = height;
+    context.drawImage(image, 0, 0, width, height);
+    return canvas.toDataURL();
+  };
+  return { preview: renderCopy(360, 240), original: renderCopy(1800, 1200) };
+}
+
+/** Reveal a caller-owned stage after the first draw and export from the higher-resolution original. */
+export const ExternalPreviewAndFullResolutionExport: StoryObj = {
+  render: () => until(createPhotoCopies().then(({ preview, original }) => {
+    let stage: HTMLCanvasElement | undefined;
+    return html`<canvas ${ref(node => { stage = node as HTMLCanvasElement | undefined; })}
+      hidden role="img" aria-label="Edited mountain river"></canvas>
+      <lr-image-editor src=${preview} export-src=${original} comparison="split" density="compact"
+        .builtinPresets=${['vivid']}
+        .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
+        ${ref(node => { if (node) (node as LyraImageEditor).previewCanvas = stage; })}
+        @lr-load=${() => { if (stage) stage.hidden = false; }}
+        @lr-export=${downloadEdit}></lr-image-editor>`;
+  }, () => html`<p>Could not load the preview image.</p>`), html`<p>Loading preview image…</p>`),
 };

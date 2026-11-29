@@ -266,12 +266,19 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 
 Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
 `LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
-uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 16,384 observations in
+uses epoch or elapsed milliseconds and WGS84 degrees. Supply up to 16,384 observations in
 strictly increasing time order. Assignment snapshots the points, stops playback and starts at
 the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
 and oversized or empty lists clear the route. A single observation displays a stationary head.
 The trail preserves every reached observation, including when a fast playback tick spans several
 points. An application with a longer track can replay separate segments.
+
+Use `map.setPlaybackTrack(points, { allowEqualTimestamps: true })` to retain observations with
+equal timestamps in their original order. Times must still be nondecreasing and other validation
+is the same as for property assignment. At a tied timestamp, the trail includes every reached
+observation and the head and progress index identify the last observation at that time. A track
+whose timestamps are all equal displays its trail and stays paused.
+The method accepts `LyraMapPlaybackTrackOptions { readonly allowEqualTimestamps?: boolean | undefined }`.
 
 `playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
 one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
@@ -283,7 +290,9 @@ Set `playbackFollow` (`playback-follow`, default false) to center the camera on 
 `playbackFollowDuration` (`playback-follow-duration`) is 0 for immediate camera updates. Set it to
 a duration up to 1,000 milliseconds to ease toward each new head position. Reduced motion keeps
 camera updates immediate. Set `playbackFollowZoom` (`playback-follow-zoom`) to follow at a fixed
-zoom within the configured map zoom range. Leave it unset to preserve the current zoom.
+zoom within the configured map zoom range. Set `playbackFollowMinZoom` (`playback-follow-min-zoom`)
+to raise the zoom when it is below a floor and preserve closer views. The fixed zoom takes precedence
+when both are set. Leave both unset to preserve the current zoom.
 A genuine disconnect stops the clock. Reconnecting displays the first observation and stays paused.
 
 Set `.playbackPaint` with a `LyraMapPlaybackPaint` object to repaint the current route in place.
@@ -1302,8 +1311,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   `dash: [3, 2]` applies to every line. Pattern lengths are multiples of the stroke width, with
   1–32 finite entries between 0 and 256 and a positive total. `opacity` sets the base opacity (default 1).
   `opacities` supplies `[category, opacity]` pairs that override it for matching features.
-  Set `opacityField: 'day'` and `opacities: [['weekday', 0.5]]` to dim weekday routes while
-  keeping their colors and dashes keyed by `field: 'mode'`. An omitted or blank `opacityField`
+  Set `opacityField: 'emphasis'` and `opacities: [['muted', 0.5]]` to dim features with the
+  string property `emphasis: 'muted'` while keeping their colors and dashes keyed by `field: 'mode'`. An omitted or blank `opacityField`
   uses `field`. Missing, non-string, and unmatched values use the base `opacity`.
   Finite opacities clamp to `[0, 1]`. All categorical options inspect the first 32 pairs and keep the
   first valid entry for each category. For an interactive
@@ -1794,7 +1803,9 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
   second. Seeks and endpoints are delivered immediately.
 - `lr-map-playback-ended` fires once when a running clock naturally reaches the final observation.
   It follows final progress with the same frozen `{ time, index }` values. `playbackPlaying` is
-  false at delivery. Seeking, pausing, replacing, or disconnecting a track does not emit it.
+  false during the final progress event and the ended event. Update a final media preview from the
+  ended event if the usual progress handler only renders while playing. Seeking, pausing, replacing,
+  or disconnecting a track does not emit it.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),

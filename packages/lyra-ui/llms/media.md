@@ -690,12 +690,19 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 
 Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
 `LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
-uses milliseconds (absolute or relative) and WGS84 degrees. Supply up to 16,384 observations in
+uses epoch or elapsed milliseconds and WGS84 degrees. Supply up to 16,384 observations in
 strictly increasing time order. Assignment snapshots the points, stops playback and starts at
 the first observation. Invalid coordinates, nonfinite or duplicate times, out-of-order points,
 and oversized or empty lists clear the route. A single observation displays a stationary head.
 The trail preserves every reached observation, including when a fast playback tick spans several
 points. An application with a longer track can replay separate segments.
+
+Use `map.setPlaybackTrack(points, { allowEqualTimestamps: true })` to retain observations with
+equal timestamps in their original order. Times must still be nondecreasing and other validation
+is the same as for property assignment. At a tied timestamp, the trail includes every reached
+observation and the head and progress index identify the last observation at that time. A track
+whose timestamps are all equal displays its trail and stays paused.
+The method accepts `LyraMapPlaybackTrackOptions { readonly allowEqualTimestamps?: boolean | undefined }`.
 
 `playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
 one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
@@ -707,7 +714,9 @@ Set `playbackFollow` (`playback-follow`, default false) to center the camera on 
 `playbackFollowDuration` (`playback-follow-duration`) is 0 for immediate camera updates. Set it to
 a duration up to 1,000 milliseconds to ease toward each new head position. Reduced motion keeps
 camera updates immediate. Set `playbackFollowZoom` (`playback-follow-zoom`) to follow at a fixed
-zoom within the configured map zoom range. Leave it unset to preserve the current zoom.
+zoom within the configured map zoom range. Set `playbackFollowMinZoom` (`playback-follow-min-zoom`)
+to raise the zoom when it is below a floor and preserve closer views. The fixed zoom takes precedence
+when both are set. Leave both unset to preserve the current zoom.
 A genuine disconnect stops the clock. Reconnecting displays the first observation and stays paused.
 
 Set `.playbackPaint` with a `LyraMapPlaybackPaint` object to repaint the current route in place.
@@ -1726,8 +1735,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   `dash: [3, 2]` applies to every line. Pattern lengths are multiples of the stroke width, with
   1–32 finite entries between 0 and 256 and a positive total. `opacity` sets the base opacity (default 1).
   `opacities` supplies `[category, opacity]` pairs that override it for matching features.
-  Set `opacityField: 'day'` and `opacities: [['weekday', 0.5]]` to dim weekday routes while
-  keeping their colors and dashes keyed by `field: 'mode'`. An omitted or blank `opacityField`
+  Set `opacityField: 'emphasis'` and `opacities: [['muted', 0.5]]` to dim features with the
+  string property `emphasis: 'muted'` while keeping their colors and dashes keyed by `field: 'mode'`. An omitted or blank `opacityField`
   uses `field`. Missing, non-string, and unmatched values use the base `opacity`.
   Finite opacities clamp to `[0, 1]`. All categorical options inspect the first 32 pairs and keep the
   first valid entry for each category. For an interactive
@@ -2218,7 +2227,9 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
   second. Seeks and endpoints are delivered immediately.
 - `lr-map-playback-ended` fires once when a running clock naturally reaches the final observation.
   It follows final progress with the same frozen `{ time, index }` values. `playbackPlaying` is
-  false at delivery. Seeking, pausing, replacing, or disconnecting a track does not emit it.
+  false during the final progress event and the ended event. Update a final media preview from the
+  ended event if the usual progress handler only renders while playing. Seeking, pausing, replacing,
+  or disconnecting a track does not emit it.
 - `lr-map-projection-change-request` and `lr-map-terrain-change-request` are cancelable and share the details of their corresponding change events. A veto or a property assignment from a request listener suppresses the default change.
 - `lr-map-anchor-close-request` carries frozen `{ reason }` when the slotted anchor is dismissed with the close button, Escape or `closeAnchor()`. Vetoing the request preserves placement and focus.
 - `lr-map-load` (fired once, after the underlying map's own `'load'`),
@@ -7692,9 +7703,11 @@ Assign application presets through the JavaScript `presets` property. The export
 
 - `LyraImageEditorPreset { name: string; adjustments: Partial<Record<'exposure' | 'contrast' | 'highlights' | 'shadows' | 'saturation' | 'vibrance' | 'warmth' | 'tint' | 'vignette', number>> }`
 
-For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give that canvas `role="img"` and a localized `aria-label`, and size it responsively with CSS. The editor sets the canvas bitmap dimensions and draws there whenever the preview changes. Loading or clearing a source clears the active external canvas. Assign `undefined` to resume the built-in preview. The application owns placement, labeling, and disposal of its canvas.
+For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give that canvas `role="img"` and a localized `aria-label`, and size it responsively with CSS. The editor sets the canvas bitmap dimensions and draws there whenever the preview changes. Listen for `lr-load` to reveal an initially hidden stage after its first bitmap is ready. Loading or clearing a source clears the active external canvas. Assign `undefined` to resume the built-in preview. The application owns placement, labeling, and disposal of its canvas.
 
-Set `preview-max-edge` (property `previewMaxEdge`, default 1024, maximum 4096 pixels) for a larger preview. Export always uses the source pixel density. `comparison="split"` puts neutral and adjusted colors on opposite sides of the same transformed crop. Drag the divider on either canvas, or use the labeled comparison slider with the keyboard. The Before side starts at inline-start. The default `comparison="buttons"` keeps separate Before and After views. `density="compact"` places each label, range, and precise numeric field together in one row; the default is `default`. Set `without-builtin-presets` (property `withoutBuiltinPresets`) to hide Monochrome and Vivid while retaining Original and your application presets.
+Set `preview-max-edge` (property `previewMaxEdge`, default 1024, maximum 4096 pixels) for a larger preview. Export always uses the source pixel density. `comparison="split"` puts neutral and adjusted colors on opposite sides of the same transformed crop. Drag the divider on either canvas, or use the labeled comparison slider with the keyboard. The Before side starts at inline-start. The default `comparison="buttons"` keeps separate Before and After views. `density="compact"` places each label, range, and precise numeric field together in one row; the default is `default`. Set `without-builtin-presets` (property `withoutBuiltinPresets`) to hide Monochrome and Vivid while retaining Original and your application presets. To keep only Vivid alongside your own looks, assign `editor.builtinPresets = ['vivid']`. Both built-ins are offered by default. Original remains available for a neutral baseline, and `without-builtin-presets` takes precedence over the individual selection.
+
+- `LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid'`
 
 Assign `.cropRatios = ['original', 'free', [4, 5], [3, 2]]` to choose and order up to 32 choices. The defaults include Original, 1:1, 4:3, 3:4, 16:9, 9:16 and Free. Set `crop-box` (property `cropBox`) to edit the crop on the full oriented image. Selecting Free also shows the box. Drag inside to move, or drag a corner or edge to resize against the rule-of-thirds grid. On the focused canvas, arrow keys move the crop and Shift+arrow keys resize it. Free mode lets width and height change independently. While manipulating the crop, both built-in and external stages display the complete oriented image; the exported file contains only the selected rectangle, without handles or grid. Returning the external canvas or disconnecting the editor releases its keyboard and pointer controls.
 
@@ -7706,10 +7719,11 @@ Read `editState` to save a deeply frozen snapshot of the nine color adjustments,
 - `LyraImageEditorAdjustments { readonly exposure: number; readonly contrast: number; readonly highlights: number; readonly shadows: number; readonly saturation: number; readonly vibrance: number; readonly warmth: number; readonly tint: number; readonly vignette: number }`
 - `LyraImageEditorEditState { readonly adjustments: LyraImageEditorAdjustments; readonly aspect: number; readonly freeCrop: boolean; readonly cropScale: number; readonly cropX: number; readonly cropY: number; readonly straighten: number; readonly turns: number; readonly flipX: boolean; readonly flipY: boolean }`
 
-`exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Supply the URL of a higher-resolution copy of the same oriented photo as the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails.
+`exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Set `export-src` (property `exportSrc`) to the higher-resolution copy of the same oriented photo to use it for both the built-in PNG action and programmatic exports. This URL loads only when exporting. Override it for one call with the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails.
 
 **Events:**
 
+- `lr-load` has null detail and fires once per source and preview canvas after the first successful draw. Edits, stage resizes and repeated paints of the same target do not re-emit it.
 - `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.
 

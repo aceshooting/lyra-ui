@@ -18,6 +18,55 @@ interface WindowWithDate extends Window {
   Date: DateConstructor;
 }
 
+function expectSingleLineDate(picker: LyraDatePicker, description: string): void {
+  const day = picker.shadowRoot!.querySelector('[data-date="2026-07-15"]')!;
+  const label = day.querySelector('slot')!;
+  const range = day.ownerDocument.createRange();
+  range.selectNodeContents(label);
+  const glyphs = [...range.getClientRects()];
+  expect(glyphs.length, description).to.equal(1);
+  const cell = day.getBoundingClientRect();
+  const text = glyphs[0]!;
+  expect(text.left, description).to.be.at.least(cell.left);
+  expect(text.right, description).to.be.at.most(cell.right);
+  expect(text.top, description).to.be.at.least(cell.top);
+  expect(text.bottom, description).to.be.at.most(cell.bottom);
+}
+
+it('fits two-digit dates inside compact popup cells in a narrow dark Shadcn layout', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div data-lr-look="shadcn" data-lr-mode="dark" lang="en-GB"
+      style="inline-size: 320px; font: 18px monospace">
+      <lr-date-input size="xs" value="2026-07-15"></lr-date-input>
+    </div>
+  `);
+  const input = wrapper.querySelector('lr-date-input')!;
+  await input.show();
+  const picker = input.shadowRoot!.querySelector('lr-date-picker')!;
+  const popup = input.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
+  popup.style.minInlineSize = '280px';
+  for (const size of ['xs', 's', 'm'] as const) {
+    input.size = size;
+    await input.updateComplete;
+    await picker.updateComplete;
+    expectSingleLineDate(picker, size);
+  }
+});
+
+it('fits localized two-digit dates in a narrow standalone RTL picker with week numbers', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div dir="rtl" lang="ar" style="inline-size: 240px; font: 16px monospace">
+      <lr-date-picker size="2xs" value="2026-07-15" with-week-numbers></lr-date-picker>
+    </div>
+  `);
+  const picker = wrapper.querySelector('lr-date-picker')!;
+  await picker.updateComplete;
+  expectSingleLineDate(picker, 'Arabic RTL');
+  const day = picker.shadowRoot!.querySelector('[data-date="2026-07-15"]')!;
+  expect(day.querySelector('slot')?.textContent).to.equal(new Intl.NumberFormat('ar').format(15));
+  expect(day.getBoundingClientRect().width).to.be.at.least(24);
+});
+
 it("renders inherited action hover/pressed hooks while direct host values still win", async () => {
   const wrapper = await fixture(html`
     <div

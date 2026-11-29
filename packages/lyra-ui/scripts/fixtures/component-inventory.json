@@ -81651,6 +81651,16 @@
             "default": "default"
           },
           {
+            "name": "export-src",
+            "property": "exportSrc",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -81703,6 +81713,15 @@
             "default": ""
           },
           {
+            "name": "builtinPresets",
+            "attribute": null,
+            "type": "readonly LyraImageEditorBuiltinPreset[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "comparison",
             "attribute": "comparison",
             "type": "LyraImageEditorComparison",
@@ -81750,6 +81769,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "exportSrc",
+            "attribute": "export-src",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "locale",
@@ -81822,6 +81851,12 @@
           {
             "name": "lr-export",
             "type": "CustomEvent<{ blob: Blob }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-load",
+            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -94436,6 +94471,15 @@
             "default": 0
           },
           {
+            "name": "playback-follow-min-zoom",
+            "property": "playbackFollowMinZoom",
+            "type": "number | undefined | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "playback-follow-zoom",
             "property": "playbackFollowZoom",
             "type": "number | undefined | undefined",
@@ -95031,6 +95075,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "playbackFollowMinZoom",
+            "attribute": "playback-follow-min-zoom",
+            "type": "number | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "playbackFollowZoom",
@@ -96702,6 +96755,28 @@
                   }
                 ],
                 "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "setPlaybackTrack",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "input",
+                    "type": "readonly LyraMapTrackPoint[]",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraMapPlaybackTrackOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
               }
             ]
           },

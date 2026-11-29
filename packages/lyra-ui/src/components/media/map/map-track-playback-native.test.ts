@@ -49,6 +49,44 @@ describe('route playback on native map engines', function () {
       expect(native.getZoom()).to.be.closeTo(9, 0.001);
     });
 
+    it(`raises follow zoom to a floor and keeps closer views on ${engine}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div data-lr-motion="reduce"><lr-map .engine=${engine}
+        initialization="eager" .mapStyle=${LYRA_MAP_EMPTY_STYLE} zoom="3" max-zoom="12"
+        playback-follow-min-zoom="7"></lr-map></div>`);
+      const map = wrapper.querySelector('lr-map') as LyraMap;
+      await map.whenIdle();
+      const native = map.map as unknown as NativeTrackMap;
+      map.playbackTrack = [
+        { time: 1_000, longitude: 2, latitude: 40 },
+        { time: 2_000, longitude: 4, latitude: 42 },
+      ];
+      map.playbackFollow = true;
+      await map.updateComplete;
+      await waitUntil(() => native.getZoom() === 7);
+
+      map.jumpTo({ zoom: 10 });
+      map.seekTrack(2_000);
+      expect(native.getCenter().lng).to.be.closeTo(4, 0.001);
+      expect(native.getZoom()).to.equal(10);
+
+      map.playbackFollowZoom = 6;
+      await map.updateComplete;
+      await waitUntil(() => native.getZoom() === 6);
+      map.playbackFollowZoom = undefined;
+      await map.updateComplete;
+      await waitUntil(() => native.getZoom() === 7);
+
+      map.playbackFollowMinZoom = 20;
+      await map.updateComplete;
+      await waitUntil(() => native.getZoom() === 12);
+      map.setAttribute('playback-follow-min-zoom', '');
+      await map.updateComplete;
+      expect(map.playbackFollowMinZoom).to.equal(undefined);
+      map.jumpTo({ zoom: 4 });
+      map.seekTrack(1_000);
+      expect(native.getZoom()).to.equal(4);
+    });
+
     it(`draws, seeks, restores and clears an owned trail on ${engine}`, async () => {
       const wrapper = await fixture<HTMLElement>(html`<div data-lr-motion="system"><lr-map .engine=${engine} initialization="eager"
         .mapStyle=${LYRA_MAP_EMPTY_STYLE} .overlays=${{ sources: [{ id: 'observations', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } }] }}></lr-map></div>`);
@@ -92,6 +130,17 @@ describe('route playback on native map engines', function () {
       expect(await geometry()).to.deep.equal([[2, 40]]);
       map.playbackFollow = false;
       map.playbackPaint = undefined;
+      map.setPlaybackTrack([
+        { time: 1_000, longitude: 2, latitude: 40 },
+        { time: 1_000, longitude: 3, latitude: 41 },
+        { time: 2_000, longitude: 4, latitude: 42 },
+        { time: 2_000, longitude: 5, latitude: 43 },
+      ], { allowEqualTimestamps: true });
+      await map.updateComplete; await map.whenIdle();
+      expect(await geometry()).to.deep.equal([[[2, 40], [3, 41]], [3, 41]]);
+      map.seekTrack(2_000);
+      await map.updateComplete; await map.whenIdle();
+      expect(await geometry()).to.deep.equal([[[2, 40], [3, 41], [4, 42], [5, 43]], [5, 43]]);
       const points = Array.from({ length: 11_000 }, (_value, index) =>
         ({ time: index, longitude: index / 1_000, latitude: (index % 2) / 100 }));
       map.playbackTrack = points;

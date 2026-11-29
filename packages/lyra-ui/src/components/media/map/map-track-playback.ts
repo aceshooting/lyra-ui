@@ -4,11 +4,17 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { boundedOwnArrayLength } from './map-descriptor-values.js';
 
-/** A GPS observation with an epoch-millisecond timestamp and WGS84 coordinates in degrees. */
+/** A GPS observation with an epoch or elapsed time in milliseconds and WGS84 coordinates in degrees. */
 export interface LyraMapTrackPoint {
   readonly time: number;
   readonly longitude: number;
   readonly latitude: number;
+}
+
+/** Options for assigning a playback track without changing the strict property setter. */
+export interface LyraMapPlaybackTrackOptions {
+  /** Preserve observations that share a timestamp, keeping them in input order. */
+  readonly allowEqualTimestamps?: boolean | undefined;
 }
 
 /** Playback time in milliseconds and the original index of the last reached observation. */
@@ -55,7 +61,7 @@ export function projectTrackPlaybackPaint(input: unknown): CanonicalPlaybackPain
   });
 }
 
-export function admitPlaybackTrack(input: unknown): readonly LyraMapTrackPoint[] {
+export function admitPlaybackTrack(input: unknown, allowEqualTimestamps = false): readonly LyraMapTrackPoint[] {
   const length = boundedOwnArrayLength(input, limit + 1);
   if (!length || length > limit) return empty;
   const points: LyraMapTrackPoint[] = [];
@@ -66,7 +72,8 @@ export function admitPlaybackTrack(input: unknown): readonly LyraMapTrackPoint[]
     const time = readOwnDataValue(point, 'time');
     const longitude = readOwnDataValue(point, 'longitude');
     const latitude = readOwnDataValue(point, 'latitude');
-    if (typeof time !== 'number' || !Number.isFinite(time) || Math.abs(time) > 8.64e15 || time <= previous ||
+    if (typeof time !== 'number' || !Number.isFinite(time) || Math.abs(time) > 8.64e15 ||
+        time < previous || (time === previous && !allowEqualTimestamps) ||
         typeof longitude !== 'number' || !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
         typeof latitude !== 'number' || !Number.isFinite(latitude) || Math.abs(latitude) > 90) return empty;
     points.push(Object.freeze({ time, longitude, latitude }));

@@ -228,6 +228,8 @@ export const styles = css`
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
     box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: var(--lr-positioner-available-inline-size);
     max-block-size: var(--lr-positioner-available-block-size);
     overflow: auto;
     padding: var(--lr-space-s);
@@ -265,6 +267,7 @@ export const styles = css`
   [part='column'] {
     display: flex;
     flex-direction: column;
+    flex: none;
     inline-size: var(--column-width, calc(var(--lr-size-1em) * 3));
     max-block-size: calc(var(--column-item-height, calc(var(--lr-size-1em) * 2.25)) * 6);
     overflow-block: auto;
@@ -362,9 +365,6 @@ export const styles = css`
   ${formControlSupportingText}
 
   @container ${compactContainerQuery} {
-    [part='popup'] {
-      max-inline-size: var(--lr-positioner-available-inline-size);
-    }
     [part='columns'] {
       gap: var(--lr-space-2xs);
     }

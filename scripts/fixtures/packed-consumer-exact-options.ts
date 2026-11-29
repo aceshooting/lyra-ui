@@ -1,4 +1,4 @@
-import { toast, type ConfirmOptions, type LyraImageEditorEditState, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
+import { toast, type ConfirmOptions, type LyraImageEditorEditState, type LyraMapPlaybackTrackOptions, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
 import { LyraInput } from '@aceshooting/lyra-ui/components/lr-input.js';
 import type { LyraHistogram } from '@aceshooting/lyra-ui/components/lr-histogram.js';
 import type { LyraImageEditor } from '@aceshooting/lyra-ui/components/lr-image-editor.js';
@@ -121,6 +121,13 @@ playbackMap.playbackFollow = true;
 playbackMap.playbackFollowDuration = 250;
 playbackMap.playbackFollowZoom = 12;
 playbackMap.playbackFollowZoom = undefined;
+playbackMap.playbackFollowMinZoom = 12;
+playbackMap.playbackFollowMinZoom = undefined;
+const trackOptions: LyraMapPlaybackTrackOptions = { allowEqualTimestamps: undefined };
+playbackMap.setPlaybackTrack([], trackOptions);
+playbackMap.setPlaybackTrack([], { allowEqualTimestamps: true });
+// @ts-expect-error Track admission options are read-only.
+trackOptions.allowEqualTimestamps = false;
 playbackMap.playbackPaint = { headRadius: 4, trailWidth: undefined };
 playbackMap.playbackPaint = undefined;
 playbackMap.addEventListener('lr-map-playback-ended', event => {

@@ -24,7 +24,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `renderer: LyraHistogramRenderer = 'chartjs'` selects the existing Chart.js canvas or the
   peer-free `builtin` SVG renderer. Set `renderer="builtin"` before connecting to skip the
   Chart.js download. Both backends use the same bin membership, including the final upper edge.
-  The SVG renderer supplies axes, axis labels, a legend, an accessible table, and pointer and
+  The SVG renderer honors the histogram’s legend position, including logical sides and the
+  responsive `auto` setting. It supplies axes, axis labels, an accessible table, and pointer and
   keyboard activation through `lr-lite-chart`. Chart.js plugins and canvas configuration apply
   to the canvas backend.
 - `roundedBars: boolean = false` (attribute `rounded-bars`) rounds the top corners of builtin SVG bars.
@@ -44,6 +45,11 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   sample category names to CSS colors. For example, `[['Morning', 'steelblue'], ['Afternoon', 'darkorange']]`
   keeps those colors when filtering or reordering samples. With a valid partial map, other
   categories receive stable palette colors. An empty map keeps the default series palette order.
+  With a valid mapping, interactive legend choices follow category names when samples reorder
+  or a category disappears and returns. Up to 10,000 hidden category names are retained.
+  `hiddenDatasets` still reports indexes in the current view. A caller assignment replaces
+  this remembered preference and controls visibility by index until the next legend interaction.
+  Categories appear in the order of their first in-range sample.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
   The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
