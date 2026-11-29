@@ -1,5 +1,18 @@
 # Changelog
 
+## 33.6.0
+
+### Minor Changes
+
+- 40a23b8: `lr-map`'s attribution control accepts `attributionOrder: 'declared'` (type `LyraMapAttributionOrder`, `'length' | 'declared'`). Declared order lists `customAttribution` first in array order, then each style source's credit in source declaration order, dropping exact-markup and normalized-text duplicates, so a licence that requires one credit first (for example OpenStreetMap contributors before the tile provider) no longer depends on markup length or whitespace padding. `exportImage()` uses the same order. The default, `'length'`, keeps the renderer's shortest-markup-first order unchanged.
+- 40a23b8: `lr-table` gains `groupHeaders` (attribute `group-headers`, default `true`). Set it to `false` to render `groupBy` groups with no header row before each group: rows keep their group order, client sorting still applies within each group, each `groupFooter` subtotal row still renders after its group's last row, and the column footers still render after the last group. This covers ledgers that need a subtotal after each group, such as weekly subtotals in a day-by-day payroll ledger followed by a monthly total.
+
+### Patch Changes
+
+- 0d6c6cf: `lr-file-input` recognizes `File` objects from DOM implementations without brand-checked accessors (happy-dom, jsdom) through the element's own and the global realm's `File` constructor, so selection, form restore and `relativePathOf(file)` work in those test environments; `relativePathOf(file)` also reads the path of any well-formed file-like object instead of returning `''`.
+- 0d6c6cf: `lr-navigation-menu` with `mobile-breakpoint="auto"` measures its one-row size as the bar layout draws it, without the `collapsed` custom state, so application styles keyed on `:state(collapsed)` (icons shown only in the folded list, for example) no longer keep a menu folded once its expanded row fits.
+- 3814a1a: `lr-page`'s stuck banner, header and subheader now stack on a new `--lr-layer-sticky` layer (theme input `--lr-theme-z-index-sticky`, default `100`), between `--lr-layer-content` and `--lr-layer-dropdown`. Positioned page content at the content layer, such as a linked `lr-stat`, no longer paints over the bars or takes their clicks when it scrolls under them. `lr-table`'s pinned header and footer rows now stack above sticky columns and positioned cell content scrolling underneath, and `lr-chat-viewport`'s jump pill stacks above positioned message content; both stay in the content tier, below the page's sticky bars.
+
 ## 33.5.0
 
 ### Minor Changes
