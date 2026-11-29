@@ -388,3 +388,19 @@ it('reinstates external crop controls after a same-task move cancels a pending p
   external.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
   expect(el.editState.cropX).to.be.greaterThan(before);
 });
+
+it('delivers the exact immutable edit to every change listener', async () => {
+  const { el, setControl } = await gradientEditor();
+  const original = el.editState;
+  const seen: boolean[] = [];
+  el.addEventListener('lr-change', event => {
+    seen.push(Reflect.set(event.detail, 'editState', original));
+  });
+  el.addEventListener('lr-change', event => {
+    const snapshot = event.detail.editState;
+    seen.push(snapshot === el.editState, snapshot.adjustments === el.editState.adjustments,
+      Object.isFrozen(event.detail), Object.isFrozen(snapshot), Object.isFrozen(snapshot.adjustments));
+  });
+  await setControl('exposure-number', '18', 'change');
+  expect(seen).to.deep.equal([false, true, true, true, true, true]);
+});

@@ -104,7 +104,6 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  protected static override readonly immutableEventDetails = Object.freeze(['lr-change']);
   static override styles = [LyraElement.styles, styles];
 
   /** Image URL. Cross-origin sources must permit anonymous CORS access. */
@@ -156,7 +155,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (sameEditorState(previous, next)) return false;
     this.settings = next;
     this.requestUpdate('editState', previous);
-    if (notify) this.emit('lr-change', { editState: next });
+    if (notify) this.emit('lr-change', Object.freeze({ editState: next }));
     return true;
   }
 
