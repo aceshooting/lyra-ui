@@ -415,7 +415,21 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group, so the **groups** are ordered by that value instead. To force another group order,
   pre-sort `rows` or use `sort-mode="server"`.
 - `groupLabel?: (key: string | number, rows: readonly T[]) => unknown` (attribute: false) — custom group
-  header content; without it, the group key is rendered as text
+  header content; without it, the group key is rendered as text. Unused while `groupHeaders` is `false`
+- `groupHeaders: boolean = true` (`group-headers`; only the literal `"false"` turns it off) — whether
+  `groupBy` inserts the header row before each group. `false` renders no header rows (and never calls
+  `groupLabel`) while rows keep their group order, client sorting still applies within each group,
+  and each `groupFooter` row still renders after its group, with the `<tfoot>` after the last group.
+  Groups never collapse, so no control is lost. The table sets no `aria-rowcount`/`aria-rowindex`,
+  so the grid's rows are exactly those rendered; subtotal rows stay out of `viewRows`, `pageRows`,
+  selection, pagination and roving focus. With no header naming a group, name it in its subtotal
+  cells. Ignored without `groupBy`.
+
+  ```js
+  table.groupBy = (day) => day.week;
+  table.groupHeaders = false;
+  table.groupFooter = (week, days) => ({ date: `Week ${week} subtotal`, pay: fmt.format(sum(days)) });
+  ```
 - `groupFooter?: boolean | ((groupKey: string | number, rows: readonly T[]) => Record<string, unknown> | null | undefined)`
   (attribute: false; type `TableGroupFooter<T>`) — per-group subtotal rows, only with `groupBy`.
   Unset (the default) renders none. `true` reuses each column's `footer(rows)` — and, with
@@ -427,7 +441,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group's last row (and its expanded panel) on the page that holds it; sorting keeps it at the
   group end. The row (`group-footer` / `group-footer-cell`) is `role="row"` with the localized
   `tableRowTotal` role description, never selectable, focusable or counted, and — like the
-  `<tfoot>` — not in `viewRows`/`pageRows`, so not exported. Groups do not collapse.
+  `<tfoot>` — not in `viewRows`/`pageRows`, so not exported. Groups do not collapse. Pair with
+  `groupHeaders = false` for subtotal rows with no group header row.
 
   ```js
   table.groupBy = (r) => r.region;

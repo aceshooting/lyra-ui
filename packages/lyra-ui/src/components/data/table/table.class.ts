@@ -197,7 +197,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart expanded-cell - The single `colspan`-spanning `<td>` inside
  *   `expanded-row`, containing `expandedContent(row)`. Resolved from script by
  *   `expandedContentElement(rowKey)`.
- * @csspart group-row - A non-focusable group header row.
+ * @csspart group-row - A non-focusable group header row, omitted while `groupHeaders` is `false`.
  * @csspart group-cell - The full-width group header cell.
  * @csspart filter - The optional row-filter input.
  * @csspart filter-label - The `<label>` wrapping the filter input.
@@ -746,8 +746,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  — reorders the *groups* by that value instead, since there is nothing to reorder within
    *  them. */
   @property({ attribute: false }) groupBy?: (row: T) => string | number;
-  /** Renders the label for a group of rows. */
+  /** Renders the label for a group of rows. Unused while `groupHeaders` is `false`. */
   @property({ attribute: false }) groupLabel?: (key: string | number, rows: readonly T[]) => unknown;
+  /** Whether `groupBy` inserts a group header row before each group. `true` (the default) keeps the
+   *  header rows. `false` (attribute `group-headers="false"`) renders no header rows -- and never
+   *  calls `groupLabel` -- while every other grouping behavior stays: rows keep their group order,
+   *  a client sort still applies within each group, and each `groupFooter` subtotal row still
+   *  renders after its group's last row, so a ledger can show subtotal rows after each group with
+   *  no row before it. Groups never collapse in this table, so dropping the header removes no
+   *  control. The table adds no `aria-rowcount` or `aria-rowindex` of its own, so the grid's row
+   *  count and positions are simply the rendered rows; subtotal rows stay out of `viewRows`,
+   *  `pageRows`, selection, pagination and roving focus either way. Without a header row a group
+   *  has no rendered name, so put one in the subtotal row's own cells (for example a
+   *  `groupFooter` callback returning `{ day: 'Week 1 subtotal' }`). Ignored without `groupBy`. */
+  @property({ attribute: 'group-headers', converter: trueDefaultBooleanConverter }) groupHeaders = true;
   /** Per-group subtotal rows, rendered only alongside `groupBy` (ignored without it). Unset (the
    *  default) renders no subtotal rows, unchanged output. `true` reuses the table-wide footer
    *  callbacks per group: each column's `footer(rows)` -- and, with `rowTotal` set, `grandTotal(rows)`
@@ -766,7 +778,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  localized `tableRowTotal` role description, never selectable, focusable or sortable, and not
    *  part of `viewRows`, `pageRows`, the row counts or pagination -- so, like the `<tfoot>`, it is
    *  not exported through `viewRows`. Groups cannot collapse in this table, so every group with a
-   *  subtotal shows it. */
+   *  subtotal shows it. Set `groupHeaders` to `false` for subtotal rows with no group header row. */
   @property({ attribute: false }) groupFooter?: TableGroupFooter<T>;
   /** Maximum rows mounted per page. Defaults to 100 and normalizes into 1..500 so a bare table
    * never creates an unbounded row-by-column DOM projection. */
@@ -3589,7 +3601,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             this.grandTotal, hasRowTotal, this.effectiveLocale)
         : undefined;
     const renderedGroupRows = new Map<string | number, T[]>();
-    if (this.groupLabel) {
+    if (this.groupLabel && this.groupHeaders) {
       renderedEntries.forEach((entry, index) => {
         const groupKey = renderedGroupKeys[index];
         if (groupKey === undefined) return;
@@ -3698,7 +3710,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                       const groupKey = renderedGroupKeys[entryIndex];
                       const previousGroupKey = entryIndex > 0 ? renderedGroupKeys[entryIndex - 1] : undefined;
                       const isNewGroup =
-                        this.groupBy !== undefined && (entryIndex === 0 || groupKey !== previousGroupKey);
+                        this.groupBy !== undefined && this.groupHeaders &&
+                        (entryIndex === 0 || groupKey !== previousGroupKey);
                       return [
                         isNewGroup
                           ? html`<tr part="group-row" role="row">

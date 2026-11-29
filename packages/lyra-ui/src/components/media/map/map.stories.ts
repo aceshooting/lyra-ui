@@ -82,6 +82,18 @@ export const CompactAttribution: StoryObj = {
   `,
 };
 
+/** `attributionOrder: 'declared'` keeps custom credits first, in array order, ahead of source credits. */
+export const DeclaredAttributionOrder: StoryObj = {
+  parameters: { docs: { description: { story: 'With `controls.attribution.attributionOrder: \'declared\'` the custom credits lead in array order, followed by each style source credit in declaration order; a source credit whose text repeats a custom credit is dropped. Image exports use the same order. Without it, the renderer orders credits by markup length.' } } },
+  render: () => html`
+    <lr-map label="Map with ordered credits" .mapStyle=${OFFLINE_RASTER_STYLE}
+      .controls=${{ attribution: { compact: false, attributionOrder: 'declared', customAttribution: [
+        { label: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }, 'Survey team',
+      ] } }}
+      style="inline-size: min(100%, 32rem); block-size: 18rem"></lr-map>
+  `,
+};
+
 /** `initialExpanded` seeds the compact credits once; `lr-map-attribution-toggle` reports later changes. */
 export const CollapsedInitialAttribution: StoryObj = {
   parameters: { docs: { description: { story: 'The compact credits start collapsed through `controls.attribution.initialExpanded: false`, applied once when the control is installed. The native summary still opens and closes them, and each settled change emits a non-cancelable `lr-map-attribution-toggle` with `detail.expanded`, which a host can persist and pass back as `initialExpanded` for a later installation. Installation and the seed itself emit nothing.' } } },

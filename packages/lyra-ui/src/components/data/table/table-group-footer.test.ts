@@ -191,3 +191,131 @@ it('ignores groupFooter without groupBy', async () => {
   });
   expect(el.shadowRoot!.querySelectorAll('[part="group-footer"]').length).to.equal(0);
 });
+
+describe('groupHeaders', () => {
+  it('defaults to true and keeps group header rows unchanged while unset (unset-regression)', async () => {
+    const el = await groupedTable((table) => {
+      table.groupFooter = true;
+    });
+    expect(el.groupHeaders).to.equal(true);
+    expect(el.hasAttribute('group-headers')).to.equal(false);
+    expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'R:n2', 'F:|Σ 25', 'G:South', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
+  });
+
+  it('parses the group-headers attribute, treating only the literal "false" as false', async () => {
+    const el = await fixture<LyraTable<Sale>>(html`<lr-table aria-label="Sales" group-headers="false"></lr-table>`);
+    expect(el.groupHeaders).to.equal(false);
+    el.setAttribute('group-headers', '');
+    expect(el.groupHeaders).to.equal(true);
+  });
+
+  it('renders footer-only groups: rows in group order, each subtotal after its group, the table footer last', async () => {
+    const el = await groupedTable((table) => {
+      table.groupFooter = true;
+      table.groupHeaders = false;
+      table.groupLabel = () => 'unused label';
+    });
+    expect(el.shadowRoot!.querySelectorAll('[part="group-row"], [part="group-cell"]').length).to.equal(0);
+    expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'F:|Σ 25', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
+    const table = el.shadowRoot!.querySelector('[part="table"]')!;
+    expect(table.lastElementChild!.getAttribute('part')).to.equal('foot');
+    expect(table.querySelector('[part="footer-row"]')!.textContent).to.contain('Σ 36');
+  });
+
+  it('renders plain grouped rows with neither header nor footer rows when groupFooter is unset', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+    });
+    expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'R:s1', 'R:s2', 'R:s3']);
+  });
+
+  it('keeps grid row semantics: every rendered row is a role="row" and no row count or index is invented', async () => {
+    const el = await groupedTable((table) => {
+      table.groupFooter = true;
+      table.groupHeaders = false;
+    });
+    const grid = el.shadowRoot!.querySelector('[role="grid"]')!;
+    expect(grid.hasAttribute('aria-rowcount')).to.equal(false);
+    const rows = [...grid.querySelectorAll('tr')];
+    // Header row + 5 data rows + 2 subtotal rows + the table footer row.
+    expect(rows.length).to.equal(9);
+    expect(rows.filter((row) => row.hasAttribute('aria-rowindex')).length).to.equal(0);
+    for (const row of grid.querySelectorAll('tbody > tr')) expect(row.getAttribute('role')).to.equal('row');
+    expect(el.viewRows.length).to.equal(5);
+    expect(el.pageRows.length).to.equal(5);
+    await expect(el).to.be.accessible();
+  });
+
+  it('keeps consumer aria-rowindex row attributes on data rows only', async () => {
+    const el = await groupedTable((table) => {
+      table.groupFooter = true;
+      table.groupHeaders = false;
+      table.rowAttributes = (_row, index) => ({ 'aria-rowindex': index + 2 });
+    });
+    const indexes = [...el.shadowRoot!.querySelectorAll('tbody > tr')].map((row) => row.getAttribute('aria-rowindex'));
+    expect(indexes).to.deep.equal(['2', '3', null, '4', '5', '6', null]);
+  });
+
+  it('sorts within groups and keeps each subtotal at its group end', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+      table.groupFooter = (_key, rows) => ({ item: rows.map((row) => row.item).join(','), amount: sum(rows) });
+      table.sortKey = 'amount';
+      table.sortDir = 'desc';
+    });
+    expect(bodySequence(el)).to.deep.equal(['R:n2', 'R:n1', 'F:Ink,Pens|25', 'R:s1', 'R:s3', 'R:s2', 'F:Paper,Tape,Clips|11']);
+  });
+
+  it('paginates without header rows, rendering a split group subtotal once on its last page', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+      table.groupFooter = true;
+      table.pageSize = 3;
+    });
+    expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'F:|Σ 25', 'R:s1']);
+    el.page = 2;
+    await el.updateComplete;
+    expect(bodySequence(el)).to.deep.equal(['R:s2', 'R:s3', 'F:|Σ 11']);
+  });
+
+  it('moves roving focus across subtotal rows in both directions without skipping data rows', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+      table.groupFooter = true;
+      table.selectionMode = 'multiple';
+    });
+    const bodyRows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="row"]')];
+    await focusByKeyboard(bodyRows[1]!);
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === bodyRows[2]).to.equal(true);
+    await sendKeys({ press: 'ArrowUp' });
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === bodyRows[1]).to.equal(true);
+    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="group-footer"]')!;
+    expect(footer.hasAttribute('tabindex')).to.equal(false);
+    expect(footer.hasAttribute('aria-selected')).to.equal(false);
+  });
+
+  it('renders footer-only subtotal rows as blocks in the stacked layout', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+      table.groupFooter = true;
+      table.stack = 'always';
+    });
+    expect(el.shadowRoot!.querySelectorAll('[part="group-row"]').length).to.equal(0);
+    const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="group-footer"]')!;
+    expect(getComputedStyle(footer).display).to.equal('block');
+    expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'F:|Σ 25', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
+  });
+
+  it('restores group header rows when groupHeaders returns to true', async () => {
+    const el = await groupedTable((table) => {
+      table.groupHeaders = false;
+      table.groupFooter = true;
+    });
+    el.groupHeaders = true;
+    await el.updateComplete;
+    expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'R:n2', 'F:|Σ 25', 'G:South', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
+  });
+});

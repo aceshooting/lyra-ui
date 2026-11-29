@@ -88,9 +88,10 @@ export class MapImageExportController {
             try {
               if (typeof map.getStyle !== 'function') throw new LyraMapImageExportError('attribution-failed');
               const normalized = normalizeMapControlOptions(element.controls);
-              const customAttribution = normalized.controls.get('attribution')?.attributionText;
+              const control = normalized.controls.get('attribution');
+              const customAttribution = control?.attributionText, attributionOrder = control?.attributionOrder;
               attribution = await collectMapExportAttribution({ getStyle: () => map.getStyle!(), getSource: id => map.getSource(id) },
-                { document: element.ownerDocument, customAttribution, signal, current });
+                { document: element.ownerDocument, customAttribution, signal, current, ...(attributionOrder ? { attributionOrder } : {}) });
             } catch (error) {
               request.attributionFailed = error instanceof LyraMapImageExportError && error.code === 'attribution-failed';
               throw error;

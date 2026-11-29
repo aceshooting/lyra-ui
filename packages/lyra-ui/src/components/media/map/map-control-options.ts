@@ -3,6 +3,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isPlainDataRecord, readOwnDataValueOr } from '../../../internal/data-descriptors.js';
+import type { LyraMapAttributionOrder } from './map-attribution-order.js';
 
 export type MapOwnedControlKind = 'navigation' | 'scale' | 'geolocate' | 'globe' | 'terrain' | 'attribution';
 /** Corner a declarative control is added to. The corners follow text direction under RTL. */
@@ -59,6 +60,13 @@ export interface LyraMapAttributionControlOptions extends LyraMapNavigationContr
    * persist the user's choice for a later installation.
    */
   readonly initialExpanded?: boolean;
+  /**
+   * Credit order of the control and of image exports. `'length'` (default) keeps the renderer's
+   * shortest-markup-first order. `'declared'` lists `customAttribution` first in array order, then
+   * the credit of every style source in source declaration order, dropping exact-markup and
+   * normalized-text duplicates. Changing it replaces the control.
+   */
+  readonly attributionOrder?: LyraMapAttributionOrder;
 }
 export interface NormalizedMapControlOptions {
   readonly kind: MapOwnedControlKind;
@@ -71,6 +79,8 @@ export interface NormalizedMapControlOptions {
   readonly attributionText?: readonly string[];
   /** Attribution wrapper metadata: the compact disclosure seed, never a native constructor option. */
   readonly initialExpanded?: boolean;
+  /** Attribution wrapper metadata: `'declared'` when credits keep declaration order; omitted for the renderer's order. */
+  readonly attributionOrder?: 'declared';
 }
 export interface MapControlOptionsResult {
   readonly controls: ReadonlyMap<MapOwnedControlKind, NormalizedMapControlOptions>;
@@ -163,6 +173,7 @@ export function normalizeMapControlOptions(input: unknown): MapControlOptionsRes
       let options: Readonly<Record<string, unknown>>;
       let attributionLabels: readonly string[] | undefined;
       let initialExpanded: boolean | undefined;
+      let attributionOrder: 'declared' | undefined;
       if (kind === 'globe') {
         options = Object.freeze({});
       } else if (kind === 'terrain') {
@@ -184,14 +195,17 @@ export function normalizeMapControlOptions(input: unknown): MapControlOptionsRes
         const compact = own(entry, 'compact'), custom = own(entry, 'customAttribution'), seed = own(entry, 'initialExpanded');
         if (compact !== undefined && typeof compact !== 'boolean') throw new TypeError('Invalid attribution mode');
         if (seed !== undefined && typeof seed !== 'boolean') throw new TypeError('Invalid attribution expansion');
+        const creditOrder = own(entry, 'attributionOrder');
+        if (creditOrder !== undefined && creditOrder !== 'length' && creditOrder !== 'declared') throw new TypeError('Invalid attribution order');
         initialExpanded = seed;
+        if (creditOrder === 'declared') attributionOrder = creditOrder;
         const credits = custom === undefined ? undefined : attributionText(custom);
         attributionLabels = credits?.text;
         options = Object.freeze({ ...(compact === undefined ? {} : { compact }), ...(credits === undefined ? {} : { customAttribution: credits.html }) });
       }
       controls.set(kind, Object.freeze({ kind, position: corner, order, unit: undefined, options, ...(attributionLabels ? { attributionText: attributionLabels } : {}),
-        ...(initialExpanded === undefined ? {} : { initialExpanded }),
-        key: `${corner}:${order}:${JSON.stringify(options)}${initialExpanded === undefined ? '' : `:${initialExpanded}`}` }));
+        ...(initialExpanded === undefined ? {} : { initialExpanded }), ...(attributionOrder ? { attributionOrder } : {}),
+        key: `${corner}:${order}:${JSON.stringify(options)}${initialExpanded === undefined ? '' : `:${initialExpanded}`}${attributionOrder ? `:${attributionOrder}` : ''}` }));
     } catch { diagnostics.push({ kind, code: 'invalid-options' }); }
   }
   return done();

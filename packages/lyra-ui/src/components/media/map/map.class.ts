@@ -150,6 +150,7 @@ import { normalizeMapControlOptions, type NormalizedMapControlOptions, type Lyra
   type LyraMapGlobeControlOptions, type LyraMapTerrainControlOptions, type LyraMapNavigationControlOptions, type LyraMapScaleControlOptions } from './map-control-options.js';
 export type { LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapControlPosition, LyraMapScaleUnit, LyraMapNavigationControlOptions, LyraMapScaleControlOptions,
   LyraMapGeolocateControlOptions, LyraMapAttributionControlOptions, LyraMapAttributionLink, LyraMapGeolocationErrorCode } from './map-control-options.js';
+export type { LyraMapAttributionOrder } from './map-attribution-order.js';
 import type { MapControlLifecyclePeer, MapControlsLifecycle } from './map-controls-lifecycle.js';
 import { MapEngineEvents } from './map-engine-events.js';
 import { MapReadiness } from './map-readiness.js';
@@ -5288,6 +5289,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       const lifecycle = this.controlLifecycle ??= new MapControlsLifecycle(kind => loadMapControl(kind, this.engine, this._maplibreModule));
       const synchronized = lifecycle.sync(peer, wanted, {
       isCurrent: current,
+      attribution: { map, document: this.ownerDocument },
       scene: {
         isCurrent: current,
         state: kind => ({ ready: this._styleLoaded && !this.failure,

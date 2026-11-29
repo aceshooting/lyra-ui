@@ -730,6 +730,58 @@ export const GroupSubtotals: Story = {
     ></lr-table>`,
 };
 
+interface LedgerDay {
+  id: string;
+  date: string;
+  week: number;
+  hours: number;
+  pay: number;
+}
+
+const ledgerDays: LedgerDay[] = [
+  { id: 'd1', date: 'Mon 2 Mar', week: 1, hours: 8, pay: 160 },
+  { id: 'd2', date: 'Tue 3 Mar', week: 1, hours: 7.5, pay: 150 },
+  { id: 'd3', date: 'Wed 4 Mar', week: 1, hours: 9, pay: 180 },
+  { id: 'd4', date: 'Mon 9 Mar', week: 2, hours: 8, pay: 160 },
+  { id: 'd5', date: 'Tue 10 Mar', week: 2, hours: 6, pay: 120 },
+  { id: 'd6', date: 'Mon 16 Mar', week: 3, hours: 8.5, pay: 170 },
+];
+
+const ledgerHours = (days: readonly LedgerDay[]): number => days.reduce((total, day) => total + day.hours, 0);
+const ledgerPay = (days: readonly LedgerDay[]): string =>
+  new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(days.reduce((total, day) => total + day.pay, 0));
+
+const ledgerColumns: TableColumn<LedgerDay>[] = [
+  { key: 'date', label: 'Day', cell: (day) => day.date, footer: () => 'Month total' },
+  { key: 'hours', label: 'Hours', align: 'end', sortable: true, cell: (day) => day.hours, footer: ledgerHours },
+  { key: 'pay', label: 'Pay', align: 'end', cell: (day) => ledgerPay([day]), footer: ledgerPay },
+];
+
+export const FooterOnlyGroups: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`group-headers="false"` drops the header row `groupBy` inserts before each group while keeping every other grouping behavior: a day-by-day payroll ledger shows a weekly subtotal row after each week, and the column footers still total the month after the last week. Name each group inside its subtotal row, since no header row names it. Sorting reorders days within their week.',
+      },
+    },
+  },
+  render: () =>
+    html`<lr-table
+      aria-label="March payroll ledger"
+      group-headers="false"
+      .columns=${ledgerColumns}
+      .rows=${ledgerDays}
+      .rowKey=${(day: LedgerDay) => day.id}
+      .groupBy=${(day: LedgerDay) => day.week}
+      .groupFooter=${(week: string | number, days: readonly LedgerDay[]) => ({
+        date: html`<strong>Week ${week} subtotal</strong>`,
+        hours: ledgerHours(days),
+        pay: ledgerPay(days),
+      })}
+    ></lr-table>`,
+};
+
 interface DetailRow extends DemoRow {
   region: string;
   updated: string;

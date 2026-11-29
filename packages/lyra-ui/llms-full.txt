@@ -18858,7 +18858,21 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group, so the **groups** are ordered by that value instead. To force another group order,
   pre-sort `rows` or use `sort-mode="server"`.
 - `groupLabel?: (key: string | number, rows: readonly T[]) => unknown` (attribute: false) — custom group
-  header content; without it, the group key is rendered as text
+  header content; without it, the group key is rendered as text. Unused while `groupHeaders` is `false`
+- `groupHeaders: boolean = true` (`group-headers`; only the literal `"false"` turns it off) — whether
+  `groupBy` inserts the header row before each group. `false` renders no header rows (and never calls
+  `groupLabel`) while rows keep their group order, client sorting still applies within each group,
+  and each `groupFooter` row still renders after its group, with the `<tfoot>` after the last group.
+  Groups never collapse, so no control is lost. The table sets no `aria-rowcount`/`aria-rowindex`,
+  so the grid's rows are exactly those rendered; subtotal rows stay out of `viewRows`, `pageRows`,
+  selection, pagination and roving focus. With no header naming a group, name it in its subtotal
+  cells. Ignored without `groupBy`.
+
+  ```js
+  table.groupBy = (day) => day.week;
+  table.groupHeaders = false;
+  table.groupFooter = (week, days) => ({ date: `Week ${week} subtotal`, pay: fmt.format(sum(days)) });
+  ```
 - `groupFooter?: boolean | ((groupKey: string | number, rows: readonly T[]) => Record<string, unknown> | null | undefined)`
   (attribute: false; type `TableGroupFooter<T>`) — per-group subtotal rows, only with `groupBy`.
   Unset (the default) renders none. `true` reuses each column's `footer(rows)` — and, with
@@ -18870,7 +18884,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group's last row (and its expanded panel) on the page that holds it; sorting keeps it at the
   group end. The row (`group-footer` / `group-footer-cell`) is `role="row"` with the localized
   `tableRowTotal` role description, never selectable, focusable or counted, and — like the
-  `<tfoot>` — not in `viewRows`/`pageRows`, so not exported. Groups do not collapse.
+  `<tfoot>` — not in `viewRows`/`pageRows`, so not exported. Groups do not collapse. Pair with
+  `groupHeaders = false` for subtotal rows with no group header row.
 
   ```js
   table.groupBy = (r) => r.region;
@@ -39991,7 +40006,8 @@ commands and fits queue as usual. Deferred UI exposes `initialization-placeholde
 Static `LyraMap.preload(engine)` loads the engine without constructing a map.
 `exportImage(options?: LyraMapImageExportOptions): Promise<Blob>` captures the current native
 frame with `type` of `image/png` (default), `image/jpeg`, or `image/webp`. Attribution is included
-by default, including admitted source credits and custom attribution; preserve required credits
+by default, including admitted source credits and custom attribution, in the control's
+`attributionOrder` (custom credits first when `'declared'`); preserve required credits
 when sharing an export. DOM markers, popups and slotted overlays are excluded. Export waits for
 current-frame readiness; handle rejection as `LyraMapImageExportError` with a sanitized `code`.
 `lr-map-export-error` carries `LyraMapImageExportErrorDetail`, never raw renderer errors. The first
@@ -40622,7 +40638,23 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   stay native: it is not a controlled state. Changing it replaces the control; position- or
   order-only changes keep the current user-selected state, and reconnecting applies it again. A
   malformed value is rejected like other malformed attribution options, with the default credits
-  retained. `lr-map-attribution-toggle` (`LyraMapAttributionToggleDetail { expanded }`) reports each
+  retained. `attributionOrder?: LyraMapAttributionOrder` (`'length' | 'declared'`, default
+  `'length'`) chooses the credit order. `'length'` keeps the renderer's order, shortest markup first
+  with custom credits mixed in. `'declared'` lists `customAttribution` first in array order, then the
+  credit of every style source in source declaration order (each source's style credit, then its
+  resolved TileJSON credit), dropping exact-markup duplicates and credits whose normalized text
+  repeats an earlier one, so a custom credit can stand in for a provider's. A source credit that
+  leaves an element open follows the others. Declared order lists every style source's credit, as
+  image export does, not only sources with visible layers; provider markup is still sanitized by the
+  renderer, and image exports use the same order. Changing it replaces the control:
+
+  ```js
+  mapElement.controls = { attribution: { attributionOrder: 'declared', customAttribution: [
+    { label: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }, 'Survey team'
+  ] } };
+  ```
+
+  `lr-map-attribution-toggle` (`LyraMapAttributionToggleDetail { expanded }`) reports each
   later settled change of the owned (or default) attribution control: synchronous native changes
   coalesce to their result, repeats are not reported, and installation, seeding, replacement and
   reconnect emit nothing. Persist `expanded` and pass it as `initialExpanded` for a later

@@ -795,6 +795,7 @@ export type {
   LyraMapAnchorSafeArea,
   LyraMapAttributionControlOptions,
   LyraMapAttributionLink,
+  LyraMapAttributionOrder,
   LyraMapAttributionToggleDetail,
   LyraMapBasemapInteraction,
   LyraMapCanvasDataLayer,

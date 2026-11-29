@@ -34337,6 +34337,8 @@
           "src/components/media/map/map-anchors-recovery.test.ts",
           "src/components/media/map/map-anchors-scenario.test.ts",
           "src/components/media/map/map-app-parity.test.ts",
+          "src/components/media/map/map-attribution-order-native.test.ts",
+          "src/components/media/map/map-attribution-order.test.ts",
           "src/components/media/map/map-attribution-state.test.ts",
           "src/components/media/map/map-basemap-order.property.test.ts",
           "src/components/media/map/map-basemap-order.test.ts",
@@ -34707,6 +34709,8 @@
           "src/components/media/map/map-anchors-recovery.test.ts",
           "src/components/media/map/map-anchors-scenario.test.ts",
           "src/components/media/map/map-app-parity.test.ts",
+          "src/components/media/map/map-attribution-order-native.test.ts",
+          "src/components/media/map/map-attribution-order.test.ts",
           "src/components/media/map/map-attribution-state.test.ts",
           "src/components/media/map/map-basemap-order.property.test.ts",
           "src/components/media/map/map-basemap-order.test.ts",
@@ -58051,6 +58055,12 @@
             {
               "file": "src/components/data/table/table-group-footer.test.ts",
               "test": "exposes a localized total row that passes axe in ${direction}",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/table/table-group-footer.test.ts",
+              "test": "keeps grid row semantics: every rendered row is a role=\"row\" and no row count or index is invented",
               "target": "el",
               "state": "populated"
             },

@@ -1197,7 +1197,8 @@ commands and fits queue as usual. Deferred UI exposes `initialization-placeholde
 Static `LyraMap.preload(engine)` loads the engine without constructing a map.
 `exportImage(options?: LyraMapImageExportOptions): Promise<Blob>` captures the current native
 frame with `type` of `image/png` (default), `image/jpeg`, or `image/webp`. Attribution is included
-by default, including admitted source credits and custom attribution; preserve required credits
+by default, including admitted source credits and custom attribution, in the control's
+`attributionOrder` (custom credits first when `'declared'`); preserve required credits
 when sharing an export. DOM markers, popups and slotted overlays are excluded. Export waits for
 current-frame readiness; handle rejection as `LyraMapImageExportError` with a sanitized `code`.
 `lr-map-export-error` carries `LyraMapImageExportErrorDetail`, never raw renderer errors. The first
@@ -1828,7 +1829,23 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   stay native: it is not a controlled state. Changing it replaces the control; position- or
   order-only changes keep the current user-selected state, and reconnecting applies it again. A
   malformed value is rejected like other malformed attribution options, with the default credits
-  retained. `lr-map-attribution-toggle` (`LyraMapAttributionToggleDetail { expanded }`) reports each
+  retained. `attributionOrder?: LyraMapAttributionOrder` (`'length' | 'declared'`, default
+  `'length'`) chooses the credit order. `'length'` keeps the renderer's order, shortest markup first
+  with custom credits mixed in. `'declared'` lists `customAttribution` first in array order, then the
+  credit of every style source in source declaration order (each source's style credit, then its
+  resolved TileJSON credit), dropping exact-markup duplicates and credits whose normalized text
+  repeats an earlier one, so a custom credit can stand in for a provider's. A source credit that
+  leaves an element open follows the others. Declared order lists every style source's credit, as
+  image export does, not only sources with visible layers; provider markup is still sanitized by the
+  renderer, and image exports use the same order. Changing it replaces the control:
+
+  ```js
+  mapElement.controls = { attribution: { attributionOrder: 'declared', customAttribution: [
+    { label: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }, 'Survey team'
+  ] } };
+  ```
+
+  `lr-map-attribution-toggle` (`LyraMapAttributionToggleDetail { expanded }`) reports each
   later settled change of the owned (or default) attribution control: synchronous native changes
   coalesce to their result, repeats are not reported, and installation, seeding, replacement and
   reconnect emit nothing. Persist `expanded` and pass it as `initialExpanded` for a later

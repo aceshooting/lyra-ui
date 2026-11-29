@@ -156365,6 +156365,16 @@
             "default": false
           },
           {
+            "name": "group-headers",
+            "property": "groupHeaders",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
             "name": "has-hidden-priority-columns",
             "property": "hasHiddenPriorityColumns",
             "type": "boolean",
@@ -156945,6 +156955,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "groupHeaders",
+            "attribute": "group-headers",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
           },
           {
             "name": "groupLabel",

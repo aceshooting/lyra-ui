@@ -14398,6 +14398,7 @@ export interface LyraComponentTypeMap {
       | 'grandTotal'
       | 'groupBy'
       | 'groupFooter'
+      | 'groupHeaders'
       | 'groupLabel'
       | 'hasHiddenPriorityColumns'
       | 'hasMore'
@@ -14543,6 +14544,7 @@ export interface LyraComponentTypeMap {
       'filter-label'?: LyraTable['filterLabel'];
       'filter-placeholder'?: LyraTable['filterPlaceholder'];
       'filter-text'?: LyraTable['filterText'];
+      'group-headers'?: LyraTable['groupHeaders'];
       'has-hidden-priority-columns'?: LyraTable['hasHiddenPriorityColumns'];
       'has-more'?: LyraTable['hasMore'];
       'has-next'?: LyraTable['hasNext'];

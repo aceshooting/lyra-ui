@@ -2,6 +2,7 @@ import type { MapSceneControlActivation, MapSceneControlContext } from './map-sc
 import { moveKeepingFocus } from './map-control-chrome.js';
 import { mapGeolocationErrorCode, type LyraMapGeolocationErrorCode, type MapOwnedControlKind, type LyraMapControlPosition,
   type NormalizedMapControlOptions } from './map-control-options.js';
+import { customAttributionList, declaredAttributionMarkup, readMapSourceAttributions } from './map-attribution-order.js';
 
 export interface MapManagedControl {
   setSceneContext?(context: MapSceneControlContext): void;
@@ -28,6 +29,8 @@ export interface MapControlLifecycleContext {
   readonly isCurrent: () => boolean;
   readonly onEvent: (event: MapControlLifecycleEvent) => void;
   readonly onFailure: (failure: { readonly kind: MapOwnedControlKind; readonly code: 'control-failed' }) => void;
+  /** The native map whose public style and sources supply declared-order attribution credits. */
+  readonly attribution?: { readonly map: object; readonly document: Document };
 }
 /** Reads a native `GeolocationPosition` through own data or its standard prototype getters only:
  *  finite `longitude`/`latitude` within range and a finite nonnegative `accuracy`, or nothing. */
@@ -80,7 +83,7 @@ export class MapControlsLifecycle {
       const next = desired.get(kind);
       if (entry.map === map && entry.installed && next && (next.key === entry.options.key ||
         (entry.root && map.controlContainer && next.initialExpanded === entry.options.initialExpanded &&
-          JSON.stringify(next.options) === JSON.stringify(entry.options.options)))) {
+          next.attributionOrder === entry.options.attributionOrder && JSON.stringify(next.options) === JSON.stringify(entry.options.options)))) {
         entry.context = context; entry.options = next;
         if (context.scene) entry.control?.setSceneContext?.(context.scene);
       }
@@ -178,7 +181,8 @@ export class MapControlsLifecycle {
     try {
       if (!this.current(entry)) { this.release(entry); return; }
       if (typeof Constructor !== 'function') throw new Error('Map control is unavailable.');
-      const control: unknown = new Constructor(entry.options.options);
+      const control: unknown = new Constructor(entry.options.kind === 'attribution' && entry.options.attributionOrder === 'declared'
+        ? this.declaredAttributionOptions(entry) : entry.options.options);
       if (control === null || (typeof control !== 'object' && typeof control !== 'function')) throw new Error('Map control is unavailable.');
       entry.control = control as MapManagedControl;
       if (!this.current(entry)) { this.release(entry); return; }
@@ -251,6 +255,21 @@ export class MapControlsLifecycle {
         try { entry.context.onFailure({ kind: entry.options.kind, code: 'control-failed' }); } catch { /* Caller owns feedback. */ }
       }
     }
+  }
+
+  /**
+   * The native control reads `customAttribution` on every credit update, so a getter hands it one
+   * entry with every credit in declared order, composed from the current style each time. When
+   * composition is unavailable or fails, the admitted custom credits keep the renderer's order.
+   */
+  private declaredAttributionOptions(entry: Entry): Record<string, unknown> {
+    const options = entry.options.options, admitted = options['customAttribution'];
+    const custom = customAttributionList(admitted);
+    return Object.defineProperty({ ...options }, 'customAttribution', { enumerable: true, get: (): unknown => {
+      const source = entry.context.attribution;
+      if (!source) return admitted;
+      try { return declaredAttributionMarkup(custom, readMapSourceAttributions(source.map), source.document); } catch { return admitted; }
+    } });
   }
 
   private subscribe(entry: Entry, type: string, callback: (event: unknown) => void): void {
