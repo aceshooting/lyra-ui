@@ -179,6 +179,14 @@ ancestor to retheme only that region; `::part(header)` and its siblings still wi
 `disable-sticky` drops back to a transparent background, and the non-sticky `footer` is never
 painted.
 
+The stuck banner, header and subheader stack at `--lr-layer-sticky` (theme input
+`--lr-theme-z-index-sticky`, default `100`): above positioned page content, including anything at
+`--lr-layer-content` that scrolls underneath them, and below dropdowns, popovers, modals and toasts.
+Page content therefore never paints over the bars or takes their clicks. The sticky menu and aside
+keep their own columns and pass under the top regions at the end of the body. A sticky header
+inside a component in the page content, such as an `lr-table` header row, stays in the content tier
+below the Page's bars.
+
 `disable-sticky` is a whitespace-token attribute, not a comma-separated value. Accepted tokens are
 `banner`, `header`, `subheader`, `menu`, and `aside`; each only disables that region. By default,
 sticky offsets use the three configured height properties. Enable `auto-sticky-offsets` for rows

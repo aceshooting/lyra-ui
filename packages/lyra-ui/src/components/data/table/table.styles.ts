@@ -209,9 +209,14 @@ export const styles = css`
       var(--_lr-density-target-min, 0px)
     );
   }
+  /* The header row stacks above body content -- sticky body cells at the content layer, their
+     one-step focus raise, and positioned cell content -- that scrolls underneath it; otherwise a
+     later positioned box wins the paint order and takes the header's clicks. It stays in the content
+     tier, below a page's sticky bars (the sticky layer) and every overlay layer. */
   [part='header-cell'] {
     position: sticky;
     inset-block-start: 0;
+    z-index: calc(var(--lr-layer-content) + 2);
     /* --_lr-table-header-bg is set only by the sorted-header rule below (mirroring the
        --_lr-table-row-bg/[part='row'] pattern for body rows) -- reading it here, instead of a plain
        background: var(--lr-color-surface), lets the sorted fill still reach a header cell even when
@@ -659,7 +664,10 @@ export const styles = css`
      this rule's opaque background (0,2,0) always out-specified and painted over the sorted rule's
      own 'background' declaration (0,1,0), regardless of source order. A sticky header cell that is
      not sorted still falls back to the plain surface color, unchanged from before. */
+  /* A pinned header cell is the corner both axes scroll under, so it rises one step above the
+     rest of the header row. */
   [part='header-cell'][data-sticky] {
+    z-index: calc(var(--lr-layer-content) + 3);
     background: var(--_lr-table-header-bg, var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface))));
   }
   [part='header-cell'][data-sticky='end'],
@@ -687,9 +695,11 @@ export const styles = css`
      to the popover layer where the panel itself sits; a cell with focus inside rises one step so an
      outward focus ring is not covered by the next row. After the sticky z-index above on purpose. */
   ${raiseWhileOverlayOpen("[part='cell'][data-sticky]", 'var(--lr-layer-popover)', 'calc(var(--lr-layer-content) + 1)')}
+  /* Same tier as the header row, for the same body content scrolling under the pinned footer. */
   [part='foot'] {
     position: sticky;
     inset-block-end: 0;
+    z-index: calc(var(--lr-layer-content) + 2);
     background: var(--lr-table-surface, var(--lr-color-surface));
   }
   [part='footer-cell'] {

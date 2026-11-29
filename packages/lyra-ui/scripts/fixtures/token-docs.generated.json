@@ -1609,6 +1609,16 @@
       "themeInput": "--lr-theme-z-index-popover"
     },
     {
+      "name": "--lr-layer-sticky",
+      "type": "number",
+      "group": "layer",
+      "scope": "shared",
+      "values": {
+        "light": "var(--lr-theme-z-index-sticky, 100)"
+      },
+      "themeInput": "--lr-theme-z-index-sticky"
+    },
+    {
       "name": "--lr-layer-toast",
       "type": "number",
       "group": "layer",
@@ -7574,6 +7584,15 @@
       "scope": "theme-input",
       "values": {
         "light": "1000"
+      }
+    },
+    {
+      "name": "--lr-theme-z-index-sticky",
+      "type": "number",
+      "group": "z",
+      "scope": "theme-input",
+      "values": {
+        "light": "100"
       }
     },
     {

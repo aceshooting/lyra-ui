@@ -1628,6 +1628,16 @@
       },
       "themeInput": "--lr-theme-z-index-popover"
     },
+    "--lr-layer-sticky": {
+      "type": "number",
+      "group": "layer",
+      "scope": "shared",
+      "description": "Canonical shared component token for layer sticky.",
+      "values": {
+        "light": "var(--lr-theme-z-index-sticky, 100)"
+      },
+      "themeInput": "--lr-theme-z-index-sticky"
+    },
     "--lr-layer-toast": {
       "type": "number",
       "group": "layer",
@@ -7594,6 +7604,15 @@
       "description": "Canonical application theme input for z index popover.",
       "values": {
         "light": "1000"
+      }
+    },
+    "--lr-theme-z-index-sticky": {
+      "type": "number",
+      "group": "z",
+      "scope": "theme-input",
+      "description": "Canonical application theme input for z index sticky.",
+      "values": {
+        "light": "100"
       }
     },
     "--lr-theme-z-index-toast": {

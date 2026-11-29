@@ -3156,6 +3156,14 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         }
       },
       {
+        "name": "--lr-layer-sticky",
+        "type": "number",
+        "scope": "shared",
+        "values": {
+          "light": "var(--lr-theme-z-index-sticky, 100)"
+        }
+      },
+      {
         "name": "--lr-layer-toast",
         "type": "number",
         "scope": "shared",
@@ -5540,6 +5548,14 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "theme-input",
         "values": {
           "light": "1000"
+        }
+      },
+      {
+        "name": "--lr-theme-z-index-sticky",
+        "type": "number",
+        "scope": "theme-input",
+        "values": {
+          "light": "100"
         }
       },
       {

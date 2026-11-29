@@ -51,7 +51,7 @@ These work on any element, theme scope or not. Every other `--lr-theme-*` input 
 
 `--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-icon-button-size`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
 
-## Direct theme-backed tokens (287)
+## Direct theme-backed tokens (288)
 
 | Internal token | `--lr-theme-*` input | Light/default fallback | Mode overrides |
 |---|---|---|---|
@@ -187,6 +187,7 @@ These work on any element, theme scope or not. Every other `--lr-theme-*` input 
 | `--lr-layer-dropdown` | `--lr-theme-z-index-dropdown` | `900` | — |
 | `--lr-layer-modal` | `--lr-theme-z-index-modal` | `1000` | — |
 | `--lr-layer-popover` | `--lr-theme-z-index-popover` | `1000` | — |
+| `--lr-layer-sticky` | `--lr-theme-z-index-sticky` | `100` | — |
 | `--lr-layer-toast` | `--lr-theme-z-index-toast` | `9999` | — |
 | `--lr-line-break` | `--lr-theme-line-break` | `inherit` | — |
 | `--lr-line-height-1-4` | `--lr-theme-line-height-1-4` | `1.4` | — |

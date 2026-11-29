@@ -113,6 +113,34 @@ describe('lr-chat-viewport layout tokens', () => {
     expect(Math.round(rect.width)).to.be.at.least(36);
   });
 
+  it('keeps the jump pill above positioned message content', async () => {
+    const host = await fixture<HTMLElement>(html`
+      <div style="block-size:200px">
+        <lr-chat-viewport follow="false"
+          ><div id="positioned" style="position:relative;z-index:var(--lr-layer-content);block-size:400px;background:rgb(200, 0, 0)">
+            Message
+          </div></lr-chat-viewport
+        >
+      </div>
+    `);
+    const viewport = host.querySelector<LyraChatViewport>('lr-chat-viewport')!;
+    await viewport.updateComplete;
+    const pill = viewport.shadowRoot!.querySelector<HTMLElement>('[part="jump-pill"]')!;
+    const positioned = viewport.querySelector<HTMLElement>('#positioned')!;
+    const rect = pill.getBoundingClientRect();
+    const x = Math.round(rect.left + rect.width / 2);
+    const y = Math.round(rect.top + rect.height / 2);
+    const message = positioned.getBoundingClientRect();
+    expect(y > message.top && y < message.bottom, 'the message lies under the pill').to.equal(true);
+    const hit = viewport.shadowRoot!.elementFromPoint(x, y);
+    expect(hit === pill || pill.contains(hit)).to.equal(true);
+    expect(document.elementFromPoint(x, y) === positioned).to.equal(false);
+    const content = Number(getComputedStyle(pill).getPropertyValue('--lr-layer-content'));
+    const sticky = Number(getComputedStyle(pill).getPropertyValue('--lr-layer-sticky'));
+    expect(Number(getComputedStyle(pill).zIndex)).to.be.greaterThan(content + 1);
+    expect(Number(getComputedStyle(pill).zIndex)).to.be.lessThan(sticky);
+  });
+
   it('centres a constrained content column under RTL too', async () => {
     const host = await fixture<HTMLElement>(html`<div dir="rtl" style="block-size:300px;inline-size:600px">
       <lr-chat-viewport style="--lr-chat-viewport-content-max-inline-size:240px">

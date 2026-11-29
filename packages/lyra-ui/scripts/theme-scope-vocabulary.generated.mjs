@@ -225,6 +225,7 @@ export const THEME_SCOPE_VOCABULARY = Object.freeze({
     '--lr-theme-z-index-dropdown',
     '--lr-theme-z-index-modal',
     '--lr-theme-z-index-popover',
+    '--lr-theme-z-index-sticky',
     '--lr-theme-z-index-toast'
   ],
   'outputs': [
@@ -347,6 +348,7 @@ export const THEME_SCOPE_VOCABULARY = Object.freeze({
     '--lr-layer-dropdown',
     '--lr-layer-modal',
     '--lr-layer-popover',
+    '--lr-layer-sticky',
     '--lr-layer-toast',
     '--lr-line-break',
     '--lr-line-height-1-4',

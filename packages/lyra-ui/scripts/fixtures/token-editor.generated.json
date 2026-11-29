@@ -1011,6 +1011,13 @@
       ]
     },
     {
+      "name": "--lr-layer-sticky",
+      "description": "Canonical shared component token for layer sticky.",
+      "references": [
+        "--lr-theme-z-index-sticky"
+      ]
+    },
+    {
       "name": "--lr-layer-toast",
       "description": "Canonical shared component token for layer toast.",
       "references": [
@@ -3825,6 +3832,11 @@
     {
       "name": "--lr-theme-z-index-popover",
       "description": "Canonical application theme input for z index popover.",
+      "references": []
+    },
+    {
+      "name": "--lr-theme-z-index-sticky",
+      "description": "Canonical application theme input for z index sticky.",
       "references": []
     },
     {

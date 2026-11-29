@@ -764,6 +764,10 @@ below the top edge of the page or outer scroller, such as an app shell's own sti
 `columns[].footer` row. Both apply under `scroll-mode="page"`, and under `"auto"` while the table
 keeps page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins at its
 own scrollport's edge, which nothing outside can cover, so both are ignored there.
+The pinned header row and footer row stack above body content that scrolls underneath them, including
+sticky columns and positioned cell content at `--lr-layer-content`, so neither paints over the header
+nor takes its clicks. They stay in the content tier, below an `lr-page`'s sticky bars
+(`--lr-layer-sticky`) and every overlay layer.
 `--lr-table-heat-t` is likewise component-written (each `[data-heat]` cell's position on the ramp).
 `[part="base"]`, the table's own scroll container, also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks (defaults `auto`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one

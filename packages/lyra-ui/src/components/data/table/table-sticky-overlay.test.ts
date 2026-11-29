@@ -182,3 +182,74 @@ for (const sticky of ['end', 'start'] as const) {
     });
   }
 }
+
+describe('sticky header and footer stacking', () => {
+  interface ScrollRow {
+    id: string;
+    name: string;
+  }
+  const scrollRows: ScrollRow[] = Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}` }));
+  const positionedCell = (row: ScrollRow) => html`<span
+    data-positioned
+    style="display: block; position: relative; z-index: var(--lr-layer-content); background: rgb(200, 0, 0)"
+  >${row.name}</span>`;
+
+  async function mountScrolled(scrollMode: 'self' | 'page') {
+    const columns: TableColumn<ScrollRow>[] = [
+      { key: 'id', label: 'Id', sticky: 'start', cell: (r) => r.id },
+      { key: 'name', label: 'Name', cell: positionedCell, footer: () => 'Total' },
+    ];
+    const table = await fixture<LyraTable<ScrollRow>>(html`<lr-table
+      aria-label="Stacking" scroll-mode=${scrollMode} style="--lr-table-max-height: 160px; inline-size: 320px"
+      .columns=${columns} .rows=${scrollRows}></lr-table>`);
+    await table.updateComplete;
+    return table;
+  }
+
+  /** Hit-tests the centre of the first overlap between `target` and a box scrolled underneath it. */
+  function winsOverlap(root: ShadowRoot, target: HTMLElement, underneath: HTMLElement[]): boolean {
+    const box = target.getBoundingClientRect();
+    for (const candidate of underneath) {
+      const other = candidate.getBoundingClientRect();
+      const left = Math.max(box.left, other.left);
+      const right = Math.min(box.right, other.right);
+      const top = Math.max(box.top, other.top);
+      const bottom = Math.min(box.bottom, other.bottom);
+      if (right - left < 4 || bottom - top < 4) continue;
+      const hit = root.elementFromPoint(Math.round((left + right) / 2), Math.round((top + bottom) / 2));
+      return hit === target || target.contains(hit);
+    }
+    throw new Error('nothing positioned was scrolled underneath the target');
+  }
+
+  it('keeps sticky columns and content-layer cell content scrolled under the header and footer from covering them', async () => {
+    const table = await mountScrolled('self');
+    const root = table.shadowRoot!;
+    const scrollport = root.querySelector<HTMLElement>('[part="base"]')!;
+    scrollport.scrollTop = 120;
+    await waitUntil(() => scrollport.scrollTop > 0, 'the table scrolled itself');
+    const header = root.querySelector<HTMLElement>('[part="header-cell"]:not([data-sticky])')!;
+    const corner = root.querySelector<HTMLElement>('[part="header-cell"][data-sticky]')!;
+    const footer = root.querySelector<HTMLElement>('[part="footer-cell"]:last-child')!;
+    const positioned = [...root.querySelectorAll<HTMLElement>('[data-positioned]')];
+    const stickyCells = [...root.querySelectorAll<HTMLElement>('[part="cell"][data-sticky]')];
+    expect(winsOverlap(root, header, positioned), 'header cell').to.equal(true);
+    expect(winsOverlap(root, corner, stickyCells), 'pinned header cell').to.equal(true);
+    expect(winsOverlap(root, footer, positioned), 'footer cell').to.equal(true);
+  });
+
+  it('keeps the header row in the content tier, below the sticky layer', async () => {
+    const table = await mountScrolled('page');
+    const root = table.shadowRoot!;
+    const header = root.querySelector<HTMLElement>('[part="header-cell"]:not([data-sticky])')!;
+    const corner = root.querySelector<HTMLElement>('[part="header-cell"][data-sticky]')!;
+    const foot = root.querySelector<HTMLElement>('[part="foot"]')!;
+    const content = Number(layer(header, '--lr-layer-content'));
+    const sticky = Number(layer(header, '--lr-layer-sticky'));
+    const z = (el: HTMLElement) => Number(getComputedStyle(el).zIndex);
+    expect(z(header)).to.be.greaterThan(content + 1);
+    expect(z(corner)).to.be.greaterThan(z(header));
+    expect(z(foot)).to.be.greaterThan(content + 1);
+    expect(Math.max(z(header), z(corner), z(foot))).to.be.lessThan(sticky);
+  });
+});

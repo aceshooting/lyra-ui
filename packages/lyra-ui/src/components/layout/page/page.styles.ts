@@ -127,23 +127,27 @@ export const styles = css`
     );
   }
 
+  /* The stuck top regions sit on the sticky layer, above positioned page content (a later sibling
+     at the content layer would otherwise win the tie, paint over the bar and take its clicks) and
+     below dropdowns, popovers, modals and toasts. Menu and aside stay unlayered: they keep their
+     own grid tracks and slide under these regions at the end of the body. */
   :host(:not([disable-sticky~="banner"])) [part~="banner"] {
     position: sticky;
     background: var(--lr-page-banner-bg, var(--lr-color-surface));
     inset-block-start: 0;
-    z-index: var(--lr-layer-content);
+    z-index: var(--lr-layer-sticky);
   }
   :host(:not([disable-sticky~="header"])) [part~="header"] {
     position: sticky;
     background: var(--lr-page-header-bg, var(--lr-color-surface));
     inset-block-start: var(--_lr-page-banner-offset);
-    z-index: var(--lr-layer-content);
+    z-index: var(--lr-layer-sticky);
   }
   :host(:not([disable-sticky~="subheader"])) [part~="subheader"] {
     position: sticky;
     background: var(--lr-page-subheader-bg, var(--lr-color-surface));
     inset-block-start: var(--_lr-page-above-subheader);
-    z-index: var(--lr-layer-content);
+    z-index: var(--lr-layer-sticky);
   }
 
   .navigation-toggle-container {

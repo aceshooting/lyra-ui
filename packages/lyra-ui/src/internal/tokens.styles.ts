@@ -165,6 +165,7 @@ const baseTokens = css`
     --lr-mask-opaque: #000;
     --lr-layer-base: var(--lr-theme-z-index-base, 0);
     --lr-layer-content: var(--lr-theme-z-index-content, 1);
+    --lr-layer-sticky: var(--lr-theme-z-index-sticky, 100);
     --lr-layer-dropdown: var(--lr-theme-z-index-dropdown, 900);
     --lr-layer-popover: var(--lr-theme-z-index-popover, 1000);
     --lr-layer-modal: var(--lr-theme-z-index-modal, 1000);

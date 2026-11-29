@@ -104,9 +104,13 @@ export const styles = css`
     block-size: var(--lr-border-width-thin);
     background: var(--lr-color-border-subtle);
   }
+  /* The pill floats over the transcript it scrolls, so it stacks above positioned message content
+     (content-layer boxes and their one-step raises, which would otherwise paint over it and take
+     its clicks) while staying in the content tier, below a page's sticky bars and every overlay. */
   [part='jump-pill'] {
     font: inherit;
     position: absolute;
+    z-index: calc(var(--lr-layer-content) + 2);
     inset-block-end: var(--lr-space-m);
     inset-inline-start: 50%;
     transform: translateX(-50%);

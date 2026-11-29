@@ -3537,7 +3537,8 @@ target, never for arbitrary descendant controls.
 **CSS parts:** `base` (the positioning root), `scroll` (the scroll container, non-live `role="log"`,
 `tabindex="0"`; in virtual mode it stops scrolling itself, keeps the role, and drops its tab stop), `content` (the
 slotted-content wrapper the growth observers watch), `jump-pill` (the built-in jump-to-latest button,
-absent while `follow` is engaged), `unread-divider` (the "New messages" separator, slotted mode
+absent while `follow` is engaged; it stacks above positioned message content, such as a box at
+`--lr-layer-content`, and below a page's sticky bars and overlays), `unread-divider` (the "New messages" separator, slotted mode
 only).
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state

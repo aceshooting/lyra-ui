@@ -2190,6 +2190,17 @@ code. See each control's own reference page for its exact pair.
 
 ### Tokens with a contract attached
 
+- **The `--lr-layer-*` stacking scale** orders every z-index the library sets, lowest first:
+  `--lr-layer-base` (`0`), `--lr-layer-content` (`1`, positioned content inside a component),
+  `--lr-layer-sticky` (`100`, page-level sticky chrome such as `lr-page`'s banner, header and
+  subheader), `--lr-layer-dropdown` (`900`), `--lr-layer-popover` and `--lr-layer-modal` (`1000`)
+  and `--lr-layer-toast` (`9999`). Each reads a `--lr-theme-z-index-*` input of the same suffix
+  (`--lr-theme-z-index-sticky` for the sticky layer) on `:root` or a theme scope. Keep the order when
+  you retheme: a sticky value at or below content lets scrolled page content paint over the bars and
+  take their clicks, and one at or above dropdown covers anchored menus opened from page content.
+  Sticky headers inside a component in the page content (an `lr-table` header row, a viewer's header
+  row) stay in the content tier, below the page's sticky layer.
+
 - **`--lr-form-control-touch-font-size-min`** (default `16px`) floors the font size of every text
   field under a coarse or hover-less pointer, so mobile Safari does not zoom on focus. Keep it at
   16px or above for that guarantee; `0px` opts out. See `llms/components/lr-input.md`.
@@ -19196,6 +19207,10 @@ below the top edge of the page or outer scroller, such as an app shell's own sti
 `columns[].footer` row. Both apply under `scroll-mode="page"`, and under `"auto"` while the table
 keeps page flow; a table that scrolls itself (`"self"`, or `"auto"` containing overflow) pins at its
 own scrollport's edge, which nothing outside can cover, so both are ignored there.
+The pinned header row and footer row stack above body content that scrolls underneath them, including
+sticky columns and positioned cell content at `--lr-layer-content`, so neither paints over the header
+nor takes its clicks. They stay in the content tier, below an `lr-page`'s sticky bars
+(`--lr-layer-sticky`) and every overlay layer.
 `--lr-table-heat-t` is likewise component-written (each `[data-heat]` cell's position on the ramp).
 `[part="base"]`, the table's own scroll container, also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks (defaults `auto`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one
@@ -31160,6 +31175,14 @@ themes). They are inherited inline fallbacks like the paints above, so set one o
 ancestor to retheme only that region; `::part(header)` and its siblings still win. A region named in
 `disable-sticky` drops back to a transparent background, and the non-sticky `footer` is never
 painted.
+
+The stuck banner, header and subheader stack at `--lr-layer-sticky` (theme input
+`--lr-theme-z-index-sticky`, default `100`): above positioned page content, including anything at
+`--lr-layer-content` that scrolls underneath them, and below dropdowns, popovers, modals and toasts.
+Page content therefore never paints over the bars or takes their clicks. The sticky menu and aside
+keep their own columns and pass under the top regions at the end of the body. A sticky header
+inside a component in the page content, such as an `lr-table` header row, stays in the content tier
+below the Page's bars.
 
 `disable-sticky` is a whitespace-token attribute, not a comma-separated value. Accepted tokens are
 `banner`, `header`, `subheader`, `menu`, and `aside`; each only disables that region. By default,
@@ -56240,7 +56263,8 @@ target, never for arbitrary descendant controls.
 **CSS parts:** `base` (the positioning root), `scroll` (the scroll container, non-live `role="log"`,
 `tabindex="0"`; in virtual mode it stops scrolling itself, keeps the role, and drops its tab stop), `content` (the
 slotted-content wrapper the growth observers watch), `jump-pill` (the built-in jump-to-latest button,
-absent while `follow` is engaged), `unread-divider` (the "New messages" separator, slotted mode
+absent while `follow` is engaged; it stacks above positioned message content, such as a box at
+`--lr-layer-content`, and below a page's sticky bars and overlays), `unread-divider` (the "New messages" separator, slotted mode
 only).
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state

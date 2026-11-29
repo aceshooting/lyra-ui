@@ -1512,6 +1512,73 @@ describe('sticky region surfaces', () => {
     }
   });
 
+  it('keeps positioned content at the content layer from painting over the stuck regions', async () => {
+    const page = (await fixture(html`
+      <lr-page
+        style="--lr-page-banner-height: 30px; --lr-page-header-height: 40px; --lr-page-subheader-height: 30px;"
+      >
+        <span slot="banner">Banner</span>
+        <span slot="header">Header</span>
+        <span slot="subheader">Subheader</span>
+        <div
+          id="positioned"
+          style="position: relative; z-index: var(--lr-layer-content); block-size: 300vh; background: rgb(200, 0, 0);"
+        >Positioned content</div>
+      </lr-page>
+    `)) as LyraPage;
+    const positioned = page.querySelector<HTMLElement>('#positioned')!;
+    const previousScroll = window.scrollY;
+    try {
+      window.scrollTo(0, 400);
+      await nextFrame();
+      const lowest = byPart(page, 'subheader').getBoundingClientRect();
+      expect(positioned.getBoundingClientRect().top, 'content scrolled under the stuck regions').to.be.lessThan(0);
+      expect(Math.round(lowest.bottom)).to.be.greaterThan(0);
+      for (const region of stickyRegions) {
+        const part = byPart(page, region);
+        const box = part.getBoundingClientRect();
+        const x = Math.round(box.left + box.width - 2);
+        const y = Math.round(box.top + box.height / 2);
+        const hit = page.shadowRoot!.elementFromPoint(x, y);
+        expect(hit === part || part.contains(hit), `${region} wins the hit test`).to.equal(true);
+        expect(document.elementFromPoint(x, y) === positioned, `${region} is not covered`).to.equal(false);
+      }
+    } finally {
+      window.scrollTo(0, previousScroll);
+    }
+  });
+
+  it('stacks the stuck regions on the sticky layer, between content and dropdown', async () => {
+    const page = (await fixture(html`<lr-page><span slot="header">Header</span></lr-page>`)) as LyraPage;
+    const layer = (name: string): number =>
+      Number(resolvedInShadow(page, `position: relative; z-index: var(${name})`, 'z-index'));
+    const sticky = layer('--lr-layer-sticky');
+    expect(sticky).to.equal(100);
+    expect(sticky).to.be.greaterThan(layer('--lr-layer-content'));
+    expect(sticky).to.be.lessThan(layer('--lr-layer-dropdown'));
+    for (const region of stickyRegions) {
+      expect(getComputedStyle(byPart(page, region)).zIndex, region).to.equal(String(sticky));
+    }
+  });
+
+  it('follows a sticky-layer theme input and a token override', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div data-lr-theme-scope style="--lr-theme-z-index-sticky: 37;">
+        <lr-page><span slot="header">Header</span></lr-page>
+        <div style="--lr-layer-sticky: 41;">
+          <lr-page><span slot="header">Header</span></lr-page>
+        </div>
+      </div>
+    `);
+    const [themed, overridden] = [...wrapper.querySelectorAll<LyraPage>('lr-page')];
+    await themed!.updateComplete;
+    await overridden!.updateComplete;
+    for (const region of stickyRegions) {
+      expect(getComputedStyle(byPart(themed!, region)).zIndex, region).to.equal('37');
+      expect(getComputedStyle(byPart(overridden!, region)).zIndex, region).to.equal('41');
+    }
+  });
+
   it('leaves a region transparent when its sticky positioning is disabled', async () => {
     const page = (await fixture(html`
       <lr-page disable-sticky="header"></lr-page>

@@ -287,6 +287,7 @@
     --lr-theme-z-index-dropdown: 900;
     --lr-theme-z-index-modal: 1000;
     --lr-theme-z-index-popover: 1000;
+    --lr-theme-z-index-sticky: 100;
     --lr-theme-z-index-toast: 9999;
   }
 
@@ -569,6 +570,7 @@
     --lr-theme-z-index-dropdown: 900;
     --lr-theme-z-index-modal: 1000;
     --lr-theme-z-index-popover: 1000;
+    --lr-theme-z-index-sticky: 100;
     --lr-theme-z-index-toast: 9999;
   }
 }

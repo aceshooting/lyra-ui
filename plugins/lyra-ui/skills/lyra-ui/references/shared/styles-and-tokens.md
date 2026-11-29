@@ -983,6 +983,17 @@ code. See each control's own reference page for its exact pair.
 
 ### Tokens with a contract attached
 
+- **The `--lr-layer-*` stacking scale** orders every z-index the library sets, lowest first:
+  `--lr-layer-base` (`0`), `--lr-layer-content` (`1`, positioned content inside a component),
+  `--lr-layer-sticky` (`100`, page-level sticky chrome such as `lr-page`'s banner, header and
+  subheader), `--lr-layer-dropdown` (`900`), `--lr-layer-popover` and `--lr-layer-modal` (`1000`)
+  and `--lr-layer-toast` (`9999`). Each reads a `--lr-theme-z-index-*` input of the same suffix
+  (`--lr-theme-z-index-sticky` for the sticky layer) on `:root` or a theme scope. Keep the order when
+  you retheme: a sticky value at or below content lets scrolled page content paint over the bars and
+  take their clicks, and one at or above dropdown covers anchored menus opened from page content.
+  Sticky headers inside a component in the page content (an `lr-table` header row, a viewer's header
+  row) stay in the content tier, below the page's sticky layer.
+
 - **`--lr-form-control-touch-font-size-min`** (default `16px`) floors the font size of every text
   field under a coarse or hover-less pointer, so mobile Safari does not zoom on focus. Keep it at
   16px or above for that guarantee; `0px` opts out. See `llms/components/lr-input.md`.
