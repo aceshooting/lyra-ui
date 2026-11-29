@@ -6,7 +6,7 @@ const esbuild = createRequire(require.resolve('@web/dev-server-esbuild'))('esbui
 
 /** Preserve the CLI entry points and adjacent contract lookup in the installed package. */
 export function buildMigrationRuntime(sourceDirectory, outputDirectory) {
-  esbuild.buildSync({
+  return esbuild.buildSync({
     entryPoints: ['lyra-ui', 'init-agents', 'migrate-wa'].map(name => join(sourceDirectory, name + '.mjs')),
     outdir: outputDirectory,
     outExtension: { '.js': '.mjs' },
@@ -18,5 +18,7 @@ export function buildMigrationRuntime(sourceDirectory, outputDirectory) {
     minify: true,
     keepNames: true,
     charset: 'utf8',
-  });
+    define: { LYRA_PACKAGED_MIGRATION_CLI: 'true' },
+    metafile: true,
+  }).metafile;
 }

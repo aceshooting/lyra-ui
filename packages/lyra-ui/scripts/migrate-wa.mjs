@@ -752,17 +752,19 @@ function invokedAsCli() {
 }
 
 async function prepareContributorContext() {
-  const { readCurrentCompatibilityContext } = await import('./check-published-compatibility.mjs');
-  const { readComponentMetadataSources, assembleComponentMetadata } = await import('./component-metadata-source.mjs');
-  const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const compatibilityContext = await readCurrentCompatibilityContext(packageRoot);
-  return { compatibilityContext,
-    currentExportDeprecations: assembleComponentMetadata(readComponentMetadataSources(packageRoot)).exportDeprecations };
+  // The packaged CLI uses the validated projection next to its executable.
+  if (typeof LYRA_PACKAGED_MIGRATION_CLI === 'undefined') {
+    const { readCurrentCompatibilityContext } = await import('./check-published-compatibility.mjs');
+    const { readComponentMetadataSources, assembleComponentMetadata } = await import('./component-metadata-source.mjs');
+    const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const compatibilityContext = await readCurrentCompatibilityContext(packageRoot);
+    return { compatibilityContext,
+      currentExportDeprecations: assembleComponentMetadata(readComponentMetadataSources(packageRoot)).exportDeprecations };
+  }
 }
 
 /** Runs the CLI, preparing contributor history only when the selected migration consumes it. */
 export async function runCli(argv, { prepareContext = prepareContributorContext } = {}) {
-  // Build-only history is never imported by the packed CLI, whose inventory is prevalidated.
   if (packagedRuntime) return run(argv);
   let options;
   try {

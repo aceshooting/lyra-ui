@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isBuiltin } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -393,14 +394,18 @@ test('the packaged runtime projection stays narrow, complete, and fail-closed', 
 
 });
 
-test('the packaged runtime executes from its adjacent projected contract', () => {
+test('the packaged runtime executes from its adjacent projected contract with no package dependencies', () => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-packaged-runtime-v8-'));
   try {
     const cliDir = path.join(scratch, 'cli');
     const sourceDir = path.join(scratch, 'consumer');
     fs.mkdirSync(cliDir);
     fs.mkdirSync(sourceDir);
-    packagedCli(cliDir);
+    const { outputs } = buildMigrationRuntime(scriptDir, cliDir);
+    const cliOutput = Object.entries(outputs).find(([file]) => path.basename(file) === 'migrate-wa.mjs')[1];
+    assert.deepEqual(Object.keys(cliOutput.inputs).filter((file) => file.split(/[\\/]/u).includes('node_modules')), []);
+    assert.deepEqual(cliOutput.imports.filter(({ external, path: specifier }) => external && !isBuiltin(specifier)), []);
+    fs.writeFileSync(path.join(cliDir, MIGRATION_CONTRACT_FILE), encodeMigrationContract(checkedMigrationContract));
 
     const source = path.join(sourceDir, 'component.ts');
     fs.writeFileSync(

@@ -4682,12 +4682,18 @@ test('method options permit explicit undefined only on already optional input pr
   const target = (type, options) => surface(type, { returnType: 'LyraTreeItem[]', ...options });
 
   assert.deepEqual(compare(surface(upstreamType), target(targetType)), []);
+  assert.deepEqual(compare(
+    surface('{ side?: Left | Right; nested?: { value: number } }'),
+    target('{ side?: Left | undefined | Right; nested?: { value: number } }'),
+  ), []);
   for (const [upstream, candidate] of [
     [surface(upstreamType), target(targetType.replace('depth?', 'depth'))],
     [surface(upstreamType), target(targetType.replace('number | undefined', 'string | undefined'))],
     [surface(upstreamType), target(targetType.replace('label?: string | undefined', 'label?: string'))],
     [surface('{ depth: number }'), target('{ depth: number | undefined }')],
     [surface('{ read?: () => number }'), target('{ read?: () => number | undefined }')],
+    [surface('{ value?: T extends U ? A : B }'), target('{ value?: T extends U ? A : B | undefined }')],
+    [surface('{ text?: "number" }'), target('{ text?: "number | undefined" }')],
     [surface(upstreamType), target(targetType, { defaultValue: '{ depth: 1 }' })],
     [surface(upstreamType), target(targetType, { returnType: 'LyraTreeItem[] | undefined' })],
   ]) {
