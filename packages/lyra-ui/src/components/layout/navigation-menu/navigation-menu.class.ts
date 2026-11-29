@@ -93,6 +93,25 @@ function isAnchorWithHref(value: EventTarget): boolean {
 }
 
 /**
+ * An element's inline sizes in its own layout px, the unit a `ResizeObserver` reports: computed
+ * sizes stay clear of ancestor `zoom` and transforms, which scale client rectangles by factors the
+ * element's own offset sizes do not reliably divide out. Falls back to the rectangle when the
+ * computed size is not a used length.
+ */
+function layoutInlineBox(el: HTMLElement, view: Window): { content: number; border: number } | undefined {
+  const style = view.getComputedStyle(el);
+  const px = (value: string): number => Number.parseFloat(value) || 0;
+  const edges =
+    px(style.paddingInlineStart) + px(style.paddingInlineEnd) + px(style.borderInlineStartWidth) + px(style.borderInlineEndWidth);
+  const size = Number.parseFloat(style.inlineSize);
+  if (Number.isFinite(size)) {
+    return style.boxSizing === 'border-box' ? { content: size - edges, border: size } : { content: size, border: size + edges };
+  }
+  const width = el.getBoundingClientRect().width / layoutScale(el).x;
+  return Number.isFinite(width) ? { content: width - edges, border: width } : undefined;
+}
+
+/**
  * `<lr-navigation-menu>` — a site-header navigation bar following the WAI-ARIA disclosure
  * navigation pattern: a `nav` landmark holding a list of `<lr-navigation-menu-item>` links and
  * disclosure buttons whose flyout panels share one region below the bar. It never uses menu
@@ -111,7 +130,9 @@ function isAnchorWithHref(value: EventTarget): boolean {
  *
  * `mobile-breakpoint="auto"` collapses instead when the items no longer fit on one row in the
  * menu's content box: the menu measures the row's natural inline size (items at their own widths
- * plus the gap) and re-evaluates on resize, web-font loads, and item, label or slot changes. To
+ * plus the gap) in the layout pixels of its content box, so an ancestor CSS `zoom` or transform
+ * never shifts the threshold, and re-evaluates on resize, web-font loads, item, label or slot
+ * changes, and any change to an item's natural size, even while the collapsed list is hidden. To
  * avoid flapping at the threshold it collapses as soon as the row overflows but expands only once
  * the available size reaches the natural size plus `--lr-navigation-menu-auto-collapse-margin`.
  * While a collapsed panel is open the last measured size is kept.
@@ -1056,11 +1077,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private measureContentInlineSize(): number | undefined {
     const view = this.ownerDocument.defaultView;
     if (!view || !this.isConnected) return this.lastInlineSize;
-    const style = view.getComputedStyle(this);
-    const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
-    let width = this.getBoundingClientRect().width / layoutScale(this).x;
-    for (const edge of edges) width -= Number.parseFloat(style[edge]) || 0;
-    return Math.max(0, width);
+    const box = layoutInlineBox(this, view);
+    return box ? Math.max(0, box.content) : undefined;
   }
 
   private applyAllocation(width: number | undefined): void {
@@ -1091,15 +1109,15 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!list || !view || !this.isConnected) return this.autoRow;
     if (this.collapsedLayout && this.openItem) return this.autoRow;
     list.setAttribute('data-measure', '');
-    let width: number;
+    let width: number | undefined;
     let margin: number;
     try {
-      width = list.getBoundingClientRect().width / layoutScale(this).x;
+      width = layoutInlineBox(list, view)?.border;
       margin = Number.parseFloat(view.getComputedStyle(list).marginInlineEnd);
     } finally {
       list.removeAttribute('data-measure');
     }
-    if (!Number.isFinite(width)) return this.autoRow;
+    if (width === undefined) return this.autoRow;
     this.autoRow = { needed: Math.max(0, width), margin: Number.isFinite(margin) ? Math.max(0, margin) : 0 };
     return this.autoRow;
   }
@@ -1228,6 +1246,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
         role="list"
         id=${this.listId}
         data-layout=${collapsed ? 'stacked' : 'bar'}
+        ?data-auto=${this.autoMode}
         ?hidden=${collapsed && !this._expanded}
       ><slot @slotchange=${this.onSlotChange}></slot></div>
       ${this.indicator && !collapsed

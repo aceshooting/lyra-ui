@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 61 parts, 66 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 62 parts, 66 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -395,6 +395,15 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   pager item-range summary at the inline start, controls at the inline end
 - `paginationFormat: 'standard'|'compact' = 'compact'` (attribute `pagination-format`) — pager
   `format`; invalid values resolve to `compact`
+- `pageSizeOptions: readonly number[] = []` (JS property only) — opts in to the nested pager's
+  page-size selector (`[part="pagination-page-size"]`). Values that are not finite positive integers
+  or exceed the 500-row page bound are dropped, duplicates collapse, the list sorts ascending, and
+  the applied `pageSize` is always offered. While non-empty, the footer stays mounted whenever a
+  smaller listed size would page the rows, so a one-page size can be changed back. A choice is
+  proposed through the cancelable `lr-before-page-change` and committed through `lr-page-change`,
+  both with the chosen `pageSize` and the `page` that keeps the current first row in view; client
+  mode applies both, server mode leaves `pageSize` and `page` controlled. Empty, the default,
+  renders no selector
 - Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
   group row wherever this key changes between consecutive rendered rows. Supply `rows` with each
@@ -573,7 +582,7 @@ same way. The panel deliberately does **not** repeat `data-row-key`, so a `[data
 still resolves exactly one element per row. Prefer these three methods over building a selector from
 any of the attributes — a consumer-supplied key is not safe to interpolate into CSS unescaped.
 
-The table emits a cancelable `lr-before-page-change` before applying a pager change. Preventing it preserves the current page and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
+The table emits a cancelable `lr-before-page-change` before applying a pager change, including a page-size selector choice. Preventing it preserves the current page (and size) and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
 
 **Events:** `lr-sort-request` (cancelable frozen readonly
 `detail: { phase: 'request', sortKey, sortDir }`) precedes `lr-sort` (frozen readonly
@@ -645,7 +654,8 @@ only while it has a value), `loading` (visible spinner wrapper in spinner mode; 
 `row`/`cell`/`row-total-cell` parts and geometry. Example: `::part(skeleton) { --lr-skeleton-h: 2em; }`),
 `pagination` (the pager host; re-exported as `pagination-summary`,
 `pagination-controls`, `pagination-pages`, `pagination-page`, `pagination-page-current`,
-`pagination-page-field`, `pagination-page-input`, `pagination-page-count`, `pagination-button`), `cell-editor`,
+`pagination-page-field`, `pagination-page-input`, `pagination-page-count`, `pagination-button`,
+`pagination-page-size` while `pageSizeOptions` is non-empty), `cell-editor`,
 `cell-content` (the block wrapper around a body cell's resting content, rendered only for a column
 defining `cellPart(row)`, which also carries every name that callback returns), `cell-link` (the
 real anchor around a body cell's resting content while the column's `href(row)` returns a safe URL), `cell-label` (the

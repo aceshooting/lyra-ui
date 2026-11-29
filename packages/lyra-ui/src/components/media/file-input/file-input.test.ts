@@ -4671,3 +4671,66 @@ it("places the label in an inline-start column with label-placement=\"start\" an
   const unset = await geometry(null, 640);
   expect([unset.el.labelPlacement, unset.beside]).to.deep.equal(["top", false]);
 });
+
+describe("relative paths of dropped folder files", () => {
+  type FakeEntry = Record<string, unknown>;
+  const fileEntry = (file: File): FakeEntry => ({
+    isDirectory: false, isFile: true, name: file.name,
+    // A browser-like virtual root that the reported path must not depend on.
+    fullPath: `/virtual-root/${file.name}`,
+    file: (success: (value: File) => void) => success(file),
+  });
+  const directoryEntry = (name: string, children: FakeEntry[]): FakeEntry => {
+    let read = false;
+    return {
+      isDirectory: true, isFile: false, name,
+      createReader: () => ({
+        readEntries: (success: (entries: FakeEntry[]) => void) => {
+          success(read ? [] : children);
+          read = true;
+        },
+      }),
+    };
+  };
+
+  it("reports each traversed file's path from the drop root without touching the File or form value", async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-file-input multiple name="upload"></lr-file-input></form>`);
+    const el = form.querySelector("lr-file-input") as LyraFileInput;
+    const top = makeFile("top.csv", "text/csv");
+    const deep = makeFile("deep.csv", "text/csv");
+    const sibling = makeFile("other.csv", "text/csv");
+    const loose = makeFile("loose.csv", "text/csv");
+    const transfer = {
+      files: [loose] as unknown as FileList,
+      items: [
+        { kind: "file", webkitGetAsEntry: () => directoryEntry("photos", [fileEntry(top), directoryEntry("2024", [fileEntry(deep)])]) },
+        { kind: "file", webkitGetAsEntry: () => directoryEntry("docs", [fileEntry(sibling)]) },
+        { kind: "file", webkitGetAsEntry: () => fileEntry(loose) },
+      ],
+    };
+    const event = new DragEvent("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: transfer });
+    const result = oneEvent(el, "lr-files");
+    el.shadowRoot!.querySelector<HTMLElement>('[part~="dropzone"]')!.dispatchEvent(event);
+    const { detail } = await result;
+
+    const paths = (files: readonly File[]) => files.map((file) => [file.name, el.relativePathOf(file)]);
+    expect(paths(detail.files)).to.deep.equal([
+      ["loose.csv", ""],
+      ["top.csv", "photos/top.csv"],
+      ["other.csv", "docs/other.csv"],
+      ["deep.csv", "photos/2024/deep.csv"],
+    ]);
+    expect(paths(el.files)).to.deep.equal(paths(detail.files));
+    expect([el.files[3] === deep, deep.name, deep.webkitRelativePath]).to.deep.equal([true, "deep.csv", ""]);
+    const submitted = new FormData(form).getAll("upload") as File[];
+    expect([submitted.length, submitted.map((file) => file.name).join()]).to.deep.equal([4, "loose.csv,top.csv,other.csv,deep.csv"]);
+  });
+
+  it("reports an empty path for a loose file and for a non-File value", async () => {
+    const el = (await fixture(html`<lr-file-input></lr-file-input>`)) as LyraFileInput;
+    const file = makeFile("a.csv", "text/csv");
+    expect(el.relativePathOf(file)).to.equal("");
+    expect(el.relativePathOf({ name: "fake", webkitRelativePath: "x/fake" } as unknown as File)).to.equal("");
+  });
+});

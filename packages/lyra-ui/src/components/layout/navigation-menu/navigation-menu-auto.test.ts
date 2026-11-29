@@ -3,6 +3,7 @@ import { nothing } from 'lit';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import type { LyraNavigationMenu } from './navigation-menu.class.js';
 import '../../lr-navigation-menu.js';
+import '../../lr-icon.js';
 
 ignoreResizeObserverLoopErrors('auto collapse toggles host block size');
 
@@ -112,4 +113,104 @@ it('leaves an unset mobile-breakpoint never collapsing, with a wrapping row', as
   const tops = new Set([...menu.querySelectorAll('lr-navigation-menu-item')].map(item => Math.round(item.getBoundingClientRect().top)));
   expect(tops.size, 'the unset row wraps').to.be.greaterThan(1);
   expect(menu.shadowRoot!.querySelector('[part="list"]')!.hasAttribute('data-measure')).to.equal(false);
+});
+
+/** Brand and actions beside the menu in the header row take this much of its inline size. */
+const CHROME = 360;
+
+interface HeaderFixture {
+  header: HTMLDivElement;
+  menu: LyraNavigationMenu;
+}
+
+/** A desktop app header: brand, the menu, actions; five links with a start icon and short labels. */
+async function headerFixture(width: number, zoom = 1, padding?: string): Promise<HeaderFixture> {
+  const root = await fixture<HTMLDivElement>(html`<div style="zoom:${zoom}">
+    <div style="display:flex;align-items:center;inline-size:${width}px">
+      <div style="flex:none;inline-size:160px">Brand</div>
+      <lr-navigation-menu
+        mobile-breakpoint="auto"
+        style="--lr-navigation-menu-auto-collapse-margin: 0${padding ? `; --lr-navigation-menu-item-padding-inline: ${padding}` : ''}"
+      >
+        ${['Home', 'Projects', 'Reports', 'Team', 'Settings'].map(
+          label => html`<lr-navigation-menu-item href="#${label}"><lr-icon slot="start" name="check"></lr-icon>${label}</lr-navigation-menu-item>`,
+        )}
+      </lr-navigation-menu>
+      <div style="flex:none;inline-size:200px">Actions</div>
+    </div>
+  </div>`);
+  const header = root.firstElementChild as HTMLDivElement;
+  const menu = header.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+  await menu.updateComplete;
+  await settle();
+  return { header, menu };
+}
+
+/** The expanded row's real inline size in layout px (item boxes plus gaps), immune to CSS zoom. */
+function layoutRow(menu: LyraNavigationMenu): number {
+  const items = [...menu.querySelectorAll('lr-navigation-menu-item')];
+  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+  return items.reduce((sum, item) => sum + Number.parseFloat(getComputedStyle(item).inlineSize), 0) + gap * (items.length - 1);
+}
+
+function oneRow(menu: LyraNavigationMenu): boolean {
+  const tops = new Set([...menu.querySelectorAll('lr-navigation-menu-item')].map(item => Math.round(item.getBoundingClientRect().top)));
+  return tops.size === 1;
+}
+
+for (const zoom of [1, 1.25, 0.8]) {
+  describe(`lr-navigation-menu mobile-breakpoint="auto" in an app header (zoom ${zoom})`, () => {
+    it('stays expanded while the icon row fits and collapses only once it overflows', async () => {
+      const { header, menu } = await headerFixture(2000, zoom);
+      expect(menu.collapsed).to.equal(false);
+      const needed = layoutRow(menu);
+      header.style.inlineSize = `${Math.ceil(needed) + 3 + CHROME}px`;
+      await settle();
+      await aTimeout(30);
+      await settle();
+      expect(menu.collapsed, `a row of ${needed}px fits ${Math.ceil(needed) + 3}px`).to.equal(false);
+      expect(oneRow(menu), 'the expanded items share one row').to.equal(true);
+      header.style.inlineSize = `${Math.floor(needed) - 1 + CHROME}px`;
+      await waitUntil(() => menu.collapsed, 'a row 1px too wide collapses');
+      header.style.inlineSize = `${Math.ceil(needed) + 3 + CHROME}px`;
+      await waitUntil(() => !menu.collapsed, 'the fitting row expands again with a zero margin');
+      let flips = 0;
+      const observer = new MutationObserver(() => { flips += 1; });
+      observer.observe(menu.shadowRoot!, { childList: true, subtree: true });
+      await settle();
+      await aTimeout(50);
+      await settle();
+      observer.disconnect();
+      expect(menu.collapsed, 'stays expanded').to.equal(false);
+      expect(flips, 'no layout flips once settled').to.equal(0);
+    });
+
+    it('expands when a menu that started narrow is resized until the row just fits', async () => {
+      const wide = await headerFixture(2000, zoom);
+      const needed = layoutRow(wide.menu);
+      const { header, menu } = await headerFixture(CHROME + 120, zoom);
+      await waitUntil(() => menu.collapsed, 'a narrow header collapses');
+      header.style.inlineSize = `${Math.ceil(needed) + 3 + CHROME}px`;
+      await waitUntil(() => !menu.collapsed, 'the row fits once the header widens');
+      await settle();
+      expect(oneRow(menu)).to.equal(true);
+    });
+  });
+}
+
+it('mobile-breakpoint="auto" re-measures a collapsed menu whose items shrink without a resize', async () => {
+  const { header, menu } = await headerFixture(CHROME + 700, 1, '80px');
+  await waitUntil(() => menu.collapsed, 'wide item padding overflows the row');
+  const list = menu.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  expect(list.hidden).to.equal(true);
+  const listStyle = getComputedStyle(list);
+  expect(listStyle.display === 'none' || listStyle.visibility === 'hidden', 'the collapsed list stays invisible').to.equal(true);
+  const host = menu.getBoundingClientRect();
+  const probe = list.getBoundingClientRect();
+  expect(probe.right <= host.right + 0.5, 'the hidden row overflows toward the start edge only').to.equal(true);
+  expect(probe.bottom <= host.bottom + 0.5, 'and never below the menu').to.equal(true);
+  menu.style.setProperty('--lr-navigation-menu-item-padding-inline', '8px');
+  await waitUntil(() => !menu.collapsed, 'narrower items fit the unchanged header');
+  expect(header.style.inlineSize).to.equal(`${CHROME + 700}px`);
 });

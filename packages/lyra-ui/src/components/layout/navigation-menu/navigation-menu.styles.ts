@@ -41,6 +41,23 @@ export const styles = css`
     display: none;
   }
 
+  /* An automatic breakpoint keeps the hidden collapsed list laid out as an invisible one-row probe,
+     so a later change to the items' natural size (a stylesheet, token or icon that settles after
+     the first measurement) still resizes the observed items. Anchored to the end edges, its
+     overflow runs toward the start edges, which never become scrollable. */
+  [part='list'][hidden][data-auto] {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    inline-size: max-content;
+    max-inline-size: none;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   /* One synchronous measurement of the one-row natural size for an automatic breakpoint, removed
      before paint. The margin carries the expand hysteresis so the token resolves live. */
   [part='list'][data-measure] {

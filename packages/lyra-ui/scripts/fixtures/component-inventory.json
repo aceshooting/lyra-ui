@@ -68498,6 +68498,22 @@
             ]
           },
           {
+            "name": "relativePathOf",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "file",
+                    "type": "File",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "string"
+              }
+            ]
+          },
+          {
             "name": "reportValidity",
             "overloads": [
               {
@@ -157095,6 +157111,16 @@
             "default": 100
           },
           {
+            "name": "pageSizeOptions",
+            "attribute": null,
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "paginationFormat",
             "attribute": "pagination-format",
             "type": "LyraPaginationFormat",
@@ -157663,6 +157689,10 @@
           },
           {
             "name": "pagination-page-input",
+            "deprecated": null
+          },
+          {
+            "name": "pagination-page-size",
             "deprecated": null
           },
           {

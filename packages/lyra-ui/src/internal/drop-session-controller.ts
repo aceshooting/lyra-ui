@@ -46,6 +46,22 @@ function dragCarriesFiles(dataTransfer: DataTransfer | null | undefined): boolea
 
 const MAX_DROPPED_FOLDER_ENTRIES = 10_000;
 
+/** `/`-separated path of each file read out of a dropped folder, relative to the drop root (so it
+ *  starts with the dropped folder's own name), keyed by the `File` the traversal produced. A weak
+ *  map: every traversal reads fresh `File` objects, so entries never leak across drops and vanish
+ *  with the file. */
+const droppedRelativePaths = new WeakMap<File, string>();
+
+/** The path of `file` relative to the drop root, in the native directory picker's
+ *  `webkitRelativePath` shape (`folder/sub/name.ext`), when a folder-drop traversal produced it;
+ *  otherwise the file's own `webkitRelativePath`, which is `''` for a loose file. */
+export function fileRelativePath(file: File): string {
+  const dropped = droppedRelativePaths.get(file);
+  if (dropped !== undefined) return dropped;
+  const native = (file as File & { webkitRelativePath?: unknown }).webkitRelativePath;
+  return typeof native === 'string' ? native : '';
+}
+
 export type DroppedFolderReadResult =
   | { status: 'complete'; files: File[] }
   | { status: 'cancelled' }
@@ -256,27 +272,34 @@ export class DropSessionController implements ReactiveController {
     const isCurrent = () => this.isCurrent(token);
     const files: File[] = [];
     const queue: FileSystemEntry[] = [];
+    // Built from entry names rather than `fullPath`, so the path is relative to the drop root
+    // whatever virtual root a browser reports, and the same for every engine.
+    const paths: string[] = [];
+    const filePaths: string[] = [];
     let entryCount = 0;
-    const enqueue = (entry: FileSystemEntry): boolean => {
+    const enqueue = (entry: FileSystemEntry, path: string): boolean => {
       if (entryCount >= MAX_DROPPED_FOLDER_ENTRIES) return false;
       entryCount++;
       queue.push(entry);
+      paths.push(path);
       return true;
     };
 
     for (const folder of folders) {
       if (!isCurrent()) return { status: 'cancelled' };
-      if (!enqueue(folder)) return { status: 'limit', name: folder.name };
+      if (!enqueue(folder, folder.name)) return { status: 'limit', name: folder.name };
     }
 
     for (let index = 0; index < queue.length; index++) {
       if (!isCurrent()) return { status: 'cancelled' };
       const entry = queue[index]!;
+      const path = paths[index]!;
       if (entry.isFile) {
         const result = await this.readDroppedFile(entry as FileSystemFileEntry, isCurrent);
         if (result.status === 'cancelled' || !isCurrent()) return { status: 'cancelled' };
         if (result.status === 'error') return { status: 'error', name: entry.name };
         files.push(result.file);
+        filePaths.push(path);
         continue;
       }
       if (!entry.isDirectory) continue;
@@ -295,10 +318,12 @@ export class DropSessionController implements ReactiveController {
         if (!batch.entries.length) break;
         for (const child of batch.entries) {
           if (!isCurrent()) return { status: 'cancelled' };
-          if (!enqueue(child)) return { status: 'limit', name: entry.name };
+          if (!enqueue(child, `${path}/${child.name}`)) return { status: 'limit', name: entry.name };
         }
       }
     }
+    // Recorded only for a complete walk: a cancelled or failed one publishes no files at all.
+    files.forEach((file, index) => droppedRelativePaths.set(file, filePaths[index]!));
     return { status: 'complete', files };
   }
 }

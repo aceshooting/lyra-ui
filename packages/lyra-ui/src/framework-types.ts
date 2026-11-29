@@ -14414,6 +14414,7 @@ export interface LyraComponentTypeMap {
       | 'moreLabel'
       | 'page'
       | 'pageSize'
+      | 'pageSizeOptions'
       | 'paginationFormat'
       | 'paginationMode'
       | 'paginationWithSummary'

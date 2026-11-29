@@ -64,8 +64,10 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
-  measures the row's natural inline size (each item at its own width plus the gap) in either layout
-  and re-evaluates on resize, web-font loads, and item, label or slot changes. It collapses as soon
+  measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
+  the threshold), and re-evaluates on resize, web-font loads, item, label or slot changes, and any
+  change to an item's natural size, including while the collapsed list is hidden. It collapses as soon
   as the row overflows but expands only once the available size reaches the natural size plus
   `--lr-navigation-menu-auto-collapse-margin`, so a width at the threshold never flaps; while a
   collapsed panel is open the last measured size is kept.

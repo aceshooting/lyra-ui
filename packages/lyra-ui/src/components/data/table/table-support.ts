@@ -72,7 +72,7 @@ export const TABLE_PART_NAMES: readonly string[] = Object.freeze([
   'group-footer-cell', 'group-row', 'head',
   'header-cell', 'loading', 'more-button', 'pagination', 'pagination-button', 'pagination-controls',
   'pagination-page', 'pagination-page-count', 'pagination-page-current', 'pagination-page-field',
-  'pagination-page-input', 'pagination-pages', 'pagination-summary', 'resize-handle',
+  'pagination-page-input', 'pagination-page-size', 'pagination-pages', 'pagination-summary', 'resize-handle',
   'retry-button', 'reveal-columns-button', 'row', 'row-expand-icon', 'row-expand-toggle',
   'row-limit', 'row-total-cell', 'skeleton', 'sort-icon', 'sort-icon-active', 'sort-icon-inactive',
   'table',

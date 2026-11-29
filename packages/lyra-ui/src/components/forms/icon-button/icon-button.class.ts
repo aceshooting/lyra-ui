@@ -17,6 +17,7 @@ import { collectInitialSlotAssignment } from '../../../internal/initial-slot-col
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
+import { styleMap } from '../../../internal/style-map.js';
 import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -180,7 +181,8 @@ function namesControl(nodes: Iterable<Node>): boolean {
  *   reference can. Per ARIA it wins over `aria-label`/`label` and the localized fallback name.
  * @attr rel - Independently settable author relationship tokens (no default). `opener` is always
  *   stripped, and any `target` force-adds the non-removable `noopener noreferrer` guard.
- * @slot - Optional custom icon content, rendered beside (not inside) the `icon` glyph.
+ * @slot - Optional custom icon content, rendered beside (not inside) the `icon` glyph. `flip` and
+ *   `rotate` transform it as one group, so a slotted directional `<svg>` follows `flip="rtl"`.
  * @csspart base - Shoelace compatibility name for the interactive native control; use `button`.
  * @csspart button - Native button, or the native anchor in safe link mode. The same node also
  *   carries `base`.
@@ -281,12 +283,16 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   @property() library?: string;
   /** Remote SVG URL forwarded to the nested `<lr-icon>` and handled by its guarded loader. */
   @property() src?: string;
-  /** Mirrors the `icon`/`src` glyph, forwarded to the nested `<lr-icon>`'s `flip`. `rtl` mirrors
-   *  only under a right-to-left direction, so a directional chevron follows reading order. Unset by
-   *  default: no mirroring. Slotted custom icon content is not affected. */
+  /** Mirrors the glyph with `<lr-icon>`'s `flip` semantics: `x`/`horizontal`, `y`/`vertical` and
+   *  `both` are physical axes; `rtl` mirrors on the x axis only under a right-to-left direction, so
+   *  a directional chevron follows reading order. Forwarded to the nested `<lr-icon>` for an
+   *  `icon`/`src` glyph, and applied to the wrapper around slotted custom icon content (an `<svg>`,
+   *  an `<lr-icon>`, bare geometry), so each is transformed exactly once. Unset by default: no
+   *  mirroring. */
   @property() flip?: LyraIconFlip;
-  /** Clockwise rotation in degrees, forwarded to the nested `<lr-icon>`'s `rotate`. Defaults to
-   *  `0` (no transform). Slotted custom icon content is not affected. */
+  /** Clockwise rotation in degrees, composed with `flip`. Forwarded to the nested `<lr-icon>`'s
+   *  `rotate` for an `icon`/`src` glyph, and applied to the wrapper around slotted custom icon
+   *  content. Defaults to `0` (no transform). */
   @property({ converter: blankNumberConverter(0) }) rotate = 0;
   /** Accessible name forwarded to the internal native button or anchor; bound to the host's `aria-label` attribute. Takes precedence over `label`. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
@@ -540,17 +546,26 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       ? this.triggerCurrent : nothing;
     const label = hostAriaLabel(this) ?? normalizeLabel(this.label) ??
       (this.contentNamed ? nothing : this.localize('iconButtonLabel'));
+    const rotate = finiteNumber(this.rotate, 0);
+    // Slotted custom content (and its bare-geometry clone) sits in a wrapper that stays
+    // `display: contents` until `flip`/`rotate` asks for a transform; the nested `<lr-icon>` stays
+    // outside it, so it is transformed by its own `flip`/`rotate` and never twice.
     const content = html`${this.icon || this.src
       ? html`<lr-icon
           name=${this.icon || nothing}
           library=${this.library || nothing}
           src=${this.src || nothing}
           flip=${this.flip || nothing}
-          rotate=${finiteNumber(this.rotate, 0) || nothing}
+          rotate=${rotate || nothing}
         ></lr-icon>`
-      : nothing}${this.hasBareGeometry
+      : nothing}<span
+        class="custom"
+        data-flip=${this.flip || nothing}
+        data-rotate=${rotate ? '' : nothing}
+        style=${styleMap({ '--_lr-icon-button-rotate': rotate ? `${rotate}deg` : null })}
+      >${this.hasBareGeometry
       ? html`<svg part="fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>`
-      : nothing}<slot @slotchange=${this.onSlotChange}></slot>`;
+      : nothing}<slot @slotchange=${this.onSlotChange}></slot></span>`;
     // Empty is still present for native anchors: `download=""` asks the browser to derive a
     // filename and must select the same strict resource-URL policy as a named download.
     const hasDownload = this.download !== undefined;

@@ -26,7 +26,7 @@ import {
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { DropSessionController, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
+import { DropSessionController, fileRelativePath, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
 import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -1014,6 +1014,19 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
       emitValueEvents(this, 'change', { value }, detail => this.emit('lr-change', detail));
     }
     this.emit('lr-files', detail);
+  }
+
+  /**
+   * The `/`-separated path of `file` relative to the root of the selection it came from, or `''`
+   * for a loose file. A file read out of a dropped folder (traversed while `multiple`) reports the
+   * path from the drop root, starting with the dropped folder's own name
+   * (`photos/2024/beach.jpg`) -- the same shape a `directory` picker selection already carries in
+   * `File.webkitRelativePath`, which is returned for any other file. Accepts any `File` from
+   * `files`, the `lr-files` detail or the `lr-input`/`lr-change` value; the `File` objects
+   * themselves, and so the submitted form value, are never modified.
+   */
+  relativePathOf(file: File): string {
+    return isFileValue(file) ? fileRelativePath(file) : '';
   }
 
   /** Programmatically open the native file picker. */

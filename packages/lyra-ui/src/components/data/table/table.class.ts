@@ -29,6 +29,7 @@ import {
 import { styles } from './table.styles.js';
 import { chevronIcon, closeIcon, sortIcon } from '../../../internal/icons.js';
 import { minMax } from '../../../internal/numbers.js';
+import { pageSizeChoices } from '../../../internal/page-size.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import type {} from '../../overlays/empty/empty.class.js';
 import {
@@ -110,10 +111,13 @@ const DEFAULT_PAGE_SIZE = 100;
  *   one-based, like `page` itself and `<lr-pagination>`, and `offset` is `(page - 1) * pageSize`,
  *   the zero-based index of the page's first row. The nested pager's own event of this name stops
  *   inside the shadow root, so one page action reaches a document listener once, targeted at the
- *   table. Vetoing it keeps `page` and suppresses `lr-page-change`.
+ *   table. Vetoing it keeps `page` and suppresses `lr-page-change`. A page-size selector choice
+ *   (`pageSizeOptions`) is proposed through this same event, with the chosen `pageSize` and the
+ *   `page` that keeps the current first row in view; vetoing it keeps both and restores the selector.
  * @event lr-page-change - A pagination control requested a page. Frozen readonly `detail: { page, pageSize, offset }`,
  *   all three always present (the same shape as `lr-before-page-change` and `<lr-pagination>`);
- *   `page` is one-based and `offset` is `(page - 1) * pageSize`.
+ *   `page` is one-based and `offset` is `(page - 1) * pageSize`. Also fired for an accepted
+ *   page-size selector choice, carrying the new `pageSize` and its remapped `page`.
  * @event lr-cell-edit - An inline editor committed a value. `detail: { row, columnKey, value }`.
  * @event lr-column-resize-request - Cancelable proposal before accepting a keyboard resize or
  *   final pointer drag width. `detail: { columnKey, width }`. Vetoing discards the proposal or drag preview.
@@ -217,6 +221,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart pagination-page-input - The compact page-jump input.
  * @csspart pagination-page-count - The compact total page count after the input.
  * @csspart pagination-button - Every page, ellipsis and navigation control of the nested pager.
+ * @csspart pagination-page-size - The nested pager's page-size `<select>`, rendered only while
+ *   `pageSizeOptions` is non-empty.
  * @csspart row-limit - Localized notice when the assigned row collection exceeds `maxRows`.
  * @csspart empty - The built-in `<lr-empty>` host, in all three empty states (no columns
  *   configured, no rows at all, and filtered/paginated down to zero rows). The two data-empty
@@ -765,6 +771,28 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Maximum rows mounted per page. Defaults to 100 and normalizes into 1..500 so a bare table
    * never creates an unbounded row-by-column DOM projection. */
   @property({ converter: blankNumberConverter(DEFAULT_PAGE_SIZE), attribute: 'page-size' }) pageSize = DEFAULT_PAGE_SIZE;
+  private _pageSizeOptions: readonly number[] = Object.freeze([]);
+  /** Page sizes offered by an opt-in page-size selector in the nested `<lr-pagination>` footer
+   *  (its `[part="page-size"]`, re-exported as `pagination-page-size`). JS property only. Values
+   *  that are not finite positive integers, or exceed the 500-row page bound, are dropped;
+   *  duplicates collapse and the list sorts ascending; the applied `pageSize` is always offered.
+   *  While non-empty, the footer stays mounted whenever a smaller listed size would page the rows,
+   *  so a size that fits everything on one page can still be changed back. A choice is proposed
+   *  through `lr-before-page-change` and committed through `lr-page-change`, both carrying the new
+   *  `pageSize` and the `page` that keeps the current first row in view; client mode applies both,
+   *  server mode leaves `pageSize` and `page` controlled. Empty (the default) renders no selector.
+   * @default [] */
+  @property({ attribute: false })
+  get pageSizeOptions(): readonly number[] {
+    return this._pageSizeOptions;
+  }
+  set pageSizeOptions(value: readonly number[]) {
+    const previous = this._pageSizeOptions;
+    const next = Object.freeze(pageSizeChoices(value, 0).filter((size) => size <= MAX_PAGE_SIZE));
+    if (next.length === previous.length && next.every((size, index) => size === previous[index])) return;
+    this._pageSizeOptions = next;
+    this.requestUpdate('pageSizeOptions', previous);
+  }
   /** Current page. Client pagination updates it on accepted navigation; server pagination leaves it
    * controlled and only emits `lr-page-change`. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
@@ -2114,17 +2142,42 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     relayNativeEvent(this, event);
   };
 
-  private onPaginationRequest = (event: CustomEvent<{ page: number }>): void => {
+  /** Proposes `lr-before-page-change` for a nested-pager request and vetoes the pager's own event
+   *  when a listener cancels it or changes the paging inputs in the meantime. */
+  private proposePageChange(event: CustomEvent<unknown>, requested: number, size: number): void {
     event.stopPropagation();
     const { page, pageSize, rows, totalItems, paginationMode, filterText, unknownTotal, hasNext } = this;
-    const requested = event.detail.page;
-    const size = this.normalizedPageSize;
     const detail = Object.freeze({ page: requested, pageSize: size, offset: (requested - 1) * size });
     if (this.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
       !this.isConnected || this.page !== page || this.pageSize !== pageSize || this.rows !== rows ||
       this.totalItems !== totalItems || this.paginationMode !== paginationMode || this.filterText !== filterText ||
       this.unknownTotal !== unknownTotal || this.hasNext !== hasNext) event.preventDefault();
+  }
+
+  private onPaginationRequest = (event: CustomEvent<{ page: number }>): void => {
+    this.proposePageChange(event, event.detail.page, this.normalizedPageSize);
   };
+
+  private onPageSizeRequest = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
+    this.proposePageChange(event, event.detail.page, event.detail.pageSize);
+  };
+
+  private onPageSizeChange = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
+    event.stopPropagation();
+    const { page, pageSize } = event.detail;
+    if (this.paginationMode === 'client') {
+      this.pageSize = pageSize;
+      this.page = page;
+    }
+    this.emit('lr-page-change', Object.freeze({ page, pageSize, offset: (page - 1) * pageSize }));
+  };
+
+  /** Whether the opt-in page-size selector must stay reachable: some listed size smaller than the
+   *  matching row count would page the rows, even when the applied size fits them on one page. */
+  private get pageSizeSelectorNeeded(): boolean {
+    const smallest = this.pageSizeOptions[0];
+    return smallest !== undefined && Math.min(smallest, this.normalizedPageSize) < this.matchingTotalItems;
+  }
 
   private onPaginationChange = (event: Event): void => {
     event.stopPropagation();
@@ -3547,7 +3600,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
     // Indeterminate server pagination has no computable page count to gate on -- previous/next stay
     // relevant regardless, so the footer is always mounted for it, same as the loading skeleton.
-    const hasPagination = skeletonLoading || this.pageCount > 1 || this.serverUnknownTotal;
+    const hasPagination = skeletonLoading || this.pageCount > 1 || this.serverUnknownTotal || this.pageSizeSelectorNeeded;
     const filterLabel = this.localizedOverride('tableFilterLabel', this.filterLabel);
     const filterPlaceholder = this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder);
     const tableContent =
@@ -3841,17 +3894,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         ${hasPagination
           ? html`<lr-pagination
               part="pagination"
-              exportparts="summary:pagination-summary, controls:pagination-controls, pages:pagination-pages, page:pagination-page, page-current:pagination-page-current, page-field:pagination-page-field, page-input:pagination-page-input, page-count:pagination-page-count, button:pagination-button"
+              exportparts="summary:pagination-summary, controls:pagination-controls, pages:pagination-pages, page:pagination-page, page-current:pagination-page-current, page-field:pagination-page-field, page-input:pagination-page-input, page-count:pagination-page-count, button:pagination-button, page-size:pagination-page-size"
               .format=${this.paginationFormat}
               .withSummary=${this.paginationWithSummary}
               .page=${this.page}
               .pageSize=${this.normalizedPageSize}
+              .pageSizeOptions=${this.pageSizeOptions}
               .total=${this.serverUnknownTotal ? -1 : this.matchingTotalItems}
               .hasNext=${this.hasNext}
               .strings=${this.strings}
               @lr-before-page-change=${this.onPaginationRequest}
               @lr-activate=${this.stopOwnedEvent}
               @lr-page-change=${this.onPaginationChange}
+              @lr-before-page-size-change=${this.onPageSizeRequest}
+              @lr-page-size-change=${this.onPageSizeChange}
             ></lr-pagination>`
           : nothing}
       </div>

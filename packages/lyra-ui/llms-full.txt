@@ -11366,9 +11366,12 @@ until `<lr-icon>` is registered by something else.
 - `library?: string` / `src?: string` — forwarded to the nested `lr-icon`, preserving Shoelace
   icon-library and remote-SVG markup. Remote SVG loading inherits `lr-icon`'s URL, byte-ceiling,
   sanitization, and stale-generation guards
-- `flip?: LyraIconFlip` / `rotate: number = 0` — forwarded to the nested `lr-icon`'s `flip` and
-  `rotate`; unset by default. `flip="rtl"` mirrors the glyph only under a right-to-left direction,
-  so a directional chevron follows reading order. Slotted custom icon content is not affected
+- `flip?: LyraIconFlip` / `rotate: number = 0` — `lr-icon`'s `flip`/`rotate` semantics; unset by
+  default. `flip="rtl"` mirrors the glyph only under a right-to-left direction, so a directional
+  chevron follows reading order. An `icon`/`src` glyph receives them through the nested `lr-icon`;
+  slotted custom icon content (an `<svg>`, an `lr-icon`, bare geometry) is transformed as one group
+  by its internal wrapper, so a slotted directional glyph mirrors without app code, and nothing is
+  transformed twice
 - `accessibleLabel: string = ''` (attribute: `aria-label`) — the typed override for the button's
   accessible name; wins over `label`
 - `label: string = ''` — accessible name when `accessibleLabel` is unset
@@ -11549,6 +11552,9 @@ them leaves rendering unchanged.
   href="https://example.com/docs"
   target="_blank"
 ></lr-icon-button>
+<lr-icon-button flip="rtl" label="Next">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+</lr-icon-button>
 ```
 
 ## `lr-input`
@@ -18821,6 +18827,15 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   pager item-range summary at the inline start, controls at the inline end
 - `paginationFormat: 'standard'|'compact' = 'compact'` (attribute `pagination-format`) — pager
   `format`; invalid values resolve to `compact`
+- `pageSizeOptions: readonly number[] = []` (JS property only) — opts in to the nested pager's
+  page-size selector (`[part="pagination-page-size"]`). Values that are not finite positive integers
+  or exceed the 500-row page bound are dropped, duplicates collapse, the list sorts ascending, and
+  the applied `pageSize` is always offered. While non-empty, the footer stays mounted whenever a
+  smaller listed size would page the rows, so a one-page size can be changed back. A choice is
+  proposed through the cancelable `lr-before-page-change` and committed through `lr-page-change`,
+  both with the chosen `pageSize` and the `page` that keeps the current first row in view; client
+  mode applies both, server mode leaves `pageSize` and `page` controlled. Empty, the default,
+  renders no selector
 - Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
   group row wherever this key changes between consecutive rendered rows. Supply `rows` with each
@@ -18999,7 +19014,7 @@ same way. The panel deliberately does **not** repeat `data-row-key`, so a `[data
 still resolves exactly one element per row. Prefer these three methods over building a selector from
 any of the attributes — a consumer-supplied key is not safe to interpolate into CSS unescaped.
 
-The table emits a cancelable `lr-before-page-change` before applying a pager change. Preventing it preserves the current page and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
+The table emits a cancelable `lr-before-page-change` before applying a pager change, including a page-size selector choice. Preventing it preserves the current page (and size) and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
 
 **Events:** `lr-sort-request` (cancelable frozen readonly
 `detail: { phase: 'request', sortKey, sortDir }`) precedes `lr-sort` (frozen readonly
@@ -19071,7 +19086,8 @@ only while it has a value), `loading` (visible spinner wrapper in spinner mode; 
 `row`/`cell`/`row-total-cell` parts and geometry. Example: `::part(skeleton) { --lr-skeleton-h: 2em; }`),
 `pagination` (the pager host; re-exported as `pagination-summary`,
 `pagination-controls`, `pagination-pages`, `pagination-page`, `pagination-page-current`,
-`pagination-page-field`, `pagination-page-input`, `pagination-page-count`, `pagination-button`), `cell-editor`,
+`pagination-page-field`, `pagination-page-input`, `pagination-page-count`, `pagination-button`,
+`pagination-page-size` while `pageSizeOptions` is non-empty), `cell-editor`,
 `cell-content` (the block wrapper around a body cell's resting content, rendered only for a column
 defining `cellPart(row)`, which also carries every name that callback returns), `cell-link` (the
 real anchor around a body cell's resting content while the column's `href(row)` returns a safe URL), `cell-label` (the
@@ -31835,8 +31851,10 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
-  measures the row's natural inline size (each item at its own width plus the gap) in either layout
-  and re-evaluates on resize, web-font loads, and item, label or slot changes. It collapses as soon
+  measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
+  the threshold), and re-evaluates on resize, web-font loads, item, label or slot changes, and any
+  change to an item's natural size, including while the collapsed list is hidden. It collapses as soon
   as the row overflows but expands only once the available size reaches the natural size plus
   `--lr-navigation-menu-auto-collapse-margin`, so a width at the threshold never flaps; while a
   collapsed panel is open the last measured size is kept.
@@ -42405,7 +42423,18 @@ The shared file-intake event detail and rejection types are available as type-on
   visible rejection list are unchanged, and the drag instruction is still announced.
 
 **Methods:** `openPicker()` programmatically opens the native file dialog; `focus(options?)`,
-`blur()`, and `click()` forward to the interactive dropzone. Standard FACE methods are
+`blur()`, and `click()` forward to the interactive dropzone. `relativePathOf(file)` returns a
+file's `/`-separated path relative to its selection root, or `''` for a loose file: a file from a
+dropped folder reports the path from the drop root, starting with the folder's own name
+(`photos/2024/beach.jpg`), the same shape a `directory` picker selection carries in
+`File.webkitRelativePath` (returned for any other file). The `File` objects and the form value are
+never modified:
+
+```js
+input.addEventListener('lr-files', (event) => {
+  for (const file of event.detail.files) upload(file, input.relativePathOf(file));
+});
+``` Standard FACE methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`; reset clears only consumer custom validity and restores current intrinsic
 `required` validity.
@@ -42600,7 +42629,8 @@ an extension-only `accept` list.
   failure or over-budget traversal rejects the complete drop atomically and emits one `lr-files`
   result with `rejected[].reason === 'read'` or `'limit'`, plus dedicated visible and assertive
   localized feedback. Lifecycle cancellation and supersession remain silent and emit no partial
-  result. In single-file mode a folder is reported as `rejected[].reason === 'directory'` (paired
+  result. Each traversed file keeps its path from the drop root through `relativePathOf(file)`. In
+  single-file mode a folder is reported as `rejected[].reason === 'directory'` (paired
   with a synthetic zero-byte `File` carrying the folder name).
 - `maxFileSize` fails safe rather than open: `0` (the default) or `Infinity` mean "no limit", but a
   `NaN`/negative value — an unparsable `max-file-size` attribute, or a config that hasn't loaded

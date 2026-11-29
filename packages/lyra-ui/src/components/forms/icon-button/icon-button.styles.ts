@@ -43,6 +43,21 @@ export const styles = css`
      Mounted only when there is fallback content (see icon-button.class.ts's hasBareGeometry). */
   [part='fallback'] { display: block; inline-size: var(--lr-icon-size, var(--lr-size-1-25rem)); block-size: var(--lr-icon-size, var(--lr-size-1-25rem)); color: inherit; }
 
+  /* Slotted custom icon content. Box-less until flip/rotate is set, so the default layout is the
+     slotted nodes as direct flex items of the button. A transform needs a box, so an opted-in
+     wrapper becomes a centring inline-flex box and is mirrored as a whole, the same physical axes
+     and rtl resolution lr-icon's own flip uses. The nested lr-icon is outside this wrapper. */
+  .custom { display: contents; }
+  .custom:where([data-flip], [data-rotate]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(var(--_lr-icon-button-rotate, 0deg)) scale(var(--_lr-icon-button-flip-x, 1), var(--_lr-icon-button-flip-y, 1));
+  }
+  .custom:where([data-flip='x'], [data-flip='horizontal'], [data-flip='both']) { --_lr-icon-button-flip-x: -1; }
+  .custom:where([data-flip='y'], [data-flip='vertical'], [data-flip='both']) { --_lr-icon-button-flip-y: -1; }
+  :host(:dir(rtl)) .custom:where([data-flip='rtl']) { --_lr-icon-button-flip-x: -1; }
+
   ${forcedColorsPart('[part~="button"]:not(:disabled, [aria-disabled="true"]):hover:not(:focus-visible)')}
   @media (forced-colors: active) {
     [part~="button"]:not(:disabled, [aria-disabled="true"]):active:not(:focus-visible) {

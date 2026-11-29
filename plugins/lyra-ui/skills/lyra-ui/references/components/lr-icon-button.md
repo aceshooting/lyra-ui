@@ -55,9 +55,12 @@ until `<lr-icon>` is registered by something else.
 - `library?: string` / `src?: string` — forwarded to the nested `lr-icon`, preserving Shoelace
   icon-library and remote-SVG markup. Remote SVG loading inherits `lr-icon`'s URL, byte-ceiling,
   sanitization, and stale-generation guards
-- `flip?: LyraIconFlip` / `rotate: number = 0` — forwarded to the nested `lr-icon`'s `flip` and
-  `rotate`; unset by default. `flip="rtl"` mirrors the glyph only under a right-to-left direction,
-  so a directional chevron follows reading order. Slotted custom icon content is not affected
+- `flip?: LyraIconFlip` / `rotate: number = 0` — `lr-icon`'s `flip`/`rotate` semantics; unset by
+  default. `flip="rtl"` mirrors the glyph only under a right-to-left direction, so a directional
+  chevron follows reading order. An `icon`/`src` glyph receives them through the nested `lr-icon`;
+  slotted custom icon content (an `<svg>`, an `lr-icon`, bare geometry) is transformed as one group
+  by its internal wrapper, so a slotted directional glyph mirrors without app code, and nothing is
+  transformed twice
 - `accessibleLabel: string = ''` (attribute: `aria-label`) — the typed override for the button's
   accessible name; wins over `label`
 - `label: string = ''` — accessible name when `accessibleLabel` is unset
@@ -238,4 +241,7 @@ them leaves rendering unchanged.
   href="https://example.com/docs"
   target="_blank"
 ></lr-icon-button>
+<lr-icon-button flip="rtl" label="Next">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+</lr-icon-button>
 ```

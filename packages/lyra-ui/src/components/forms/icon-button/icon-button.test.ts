@@ -1105,3 +1105,73 @@ it('mirrors a flip="rtl" chevron only under a right-to-left direction', async ()
   expect(await scale(ltr!)).to.equal(1);
   expect(await scale(rtl!)).to.equal(-1);
 });
+
+describe('flip and rotate on slotted icon content', () => {
+  const glyph = html`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>`;
+  const wrapperOf = (button: LyraIconButton) => button.shadowRoot!.querySelector<HTMLElement>('.custom')!;
+  const matrix = (node: Element) => {
+    const transform = getComputedStyle(node).transform;
+    const m = new DOMMatrix(transform === 'none' ? undefined : transform);
+    return [m.a, m.b, m.c, m.d].map((value) => Math.round(value) + 0);
+  };
+
+  it('mirrors a slotted svg for flip="rtl" only under a right-to-left direction, following live changes', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <lr-icon-button label="Next" flip="rtl">${glyph}</lr-icon-button>
+      <div dir="rtl"><lr-icon-button label="Next" flip="rtl">${glyph}</lr-icon-button></div>
+    </div>`);
+    const [ltr, rtl] = [...root.querySelectorAll<LyraIconButton>('lr-icon-button')];
+    expect(matrix(wrapperOf(ltr!))).to.deep.equal([1, 0, 0, 1]);
+    expect(matrix(wrapperOf(rtl!))).to.deep.equal([-1, 0, 0, 1]);
+    // The slotted node itself carries no transform: the wrapping element mirrors it.
+    expect(getComputedStyle(rtl!.querySelector('svg')!).transform).to.equal('none');
+    root.setAttribute('dir', 'rtl');
+    expect(matrix(wrapperOf(ltr!))).to.deep.equal([-1, 0, 0, 1]);
+  });
+
+  it('applies physical flips and rotation to a slotted lr-icon and to bare geometry', async () => {
+    const root = await fixture<HTMLElement>(html`<div dir="rtl">
+      <lr-icon-button label="Up" flip="x" rotate="90"><lr-icon name="chevron-right"></lr-icon></lr-icon-button>
+      <lr-icon-button label="Down" flip="y"><path d="M9 6l6 6-6 6"></path></lr-icon-button>
+    </div>`);
+    const [slottedIcon, bare] = [...root.querySelectorAll<LyraIconButton>('lr-icon-button')];
+    // rotate(90deg) then scale(-1, 1).
+    expect(matrix(wrapperOf(slottedIcon!))).to.deep.equal([0, -1, -1, 0]);
+    expect(matrix(slottedIcon!.querySelector('lr-icon')!)).to.deep.equal([1, 0, 0, 1]);
+    await waitUntil(() => bare!.shadowRoot!.querySelector('[part="fallback"] path') !== null);
+    const fallback = bare!.shadowRoot!.querySelector('[part="fallback"]')!;
+    expect(fallback.parentNode === wrapperOf(bare!)).to.equal(true);
+    expect(matrix(wrapperOf(bare!))).to.deep.equal([1, 0, 0, -1]);
+    slottedIcon!.flip = undefined;
+    slottedIcon!.rotate = 0;
+    await slottedIcon!.updateComplete;
+    expect([getComputedStyle(wrapperOf(slottedIcon!)).display, getComputedStyle(wrapperOf(slottedIcon!)).transform])
+      .to.deep.equal(['contents', 'none']);
+  });
+
+  it('transforms a name-based glyph exactly once', async () => {
+    const root = await fixture<HTMLElement>(html`<div dir="rtl">
+      <lr-icon-button name="chevron-right" label="Next" flip="rtl" rotate="180"></lr-icon-button>
+    </div>`);
+    const button = root.querySelector<LyraIconButton>('lr-icon-button')!;
+    const icon = button.shadowRoot!.querySelector('lr-icon') as HTMLElement & { updateComplete: Promise<unknown> };
+    await icon.updateComplete;
+    expect(icon.closest('.custom') === null).to.equal(true);
+    // rotate(180deg) then scale(-1, 1), applied by lr-icon alone.
+    expect(matrix(icon)).to.deep.equal([1, 0, 0, -1]);
+    let ancestor: Node | null = icon.parentNode;
+    while (ancestor && ancestor !== button.shadowRoot) {
+      expect(getComputedStyle(ancestor as Element).transform).to.equal('none');
+      ancestor = ancestor.parentNode;
+    }
+  });
+
+  it('leaves slotted content untransformed and box-less when flip and rotate are unset', async () => {
+    const root = await fixture<HTMLElement>(html`<div dir="rtl"><lr-icon-button label="Next">${glyph}</lr-icon-button></div>`);
+    const button = root.querySelector<LyraIconButton>('lr-icon-button')!;
+    const wrapper = wrapperOf(button);
+    expect([wrapper.hasAttribute('data-flip'), wrapper.hasAttribute('data-rotate')]).to.deep.equal([false, false]);
+    expect([getComputedStyle(wrapper).display, getComputedStyle(wrapper).transform]).to.deep.equal(['contents', 'none']);
+    expect(getComputedStyle(button.querySelector('svg')!).transform).to.equal('none');
+  });
+});

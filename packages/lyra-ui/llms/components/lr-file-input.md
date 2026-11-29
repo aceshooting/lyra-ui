@@ -172,7 +172,18 @@ The shared file-intake event detail and rejection types are available as type-on
   visible rejection list are unchanged, and the drag instruction is still announced.
 
 **Methods:** `openPicker()` programmatically opens the native file dialog; `focus(options?)`,
-`blur()`, and `click()` forward to the interactive dropzone. Standard FACE methods are
+`blur()`, and `click()` forward to the interactive dropzone. `relativePathOf(file)` returns a
+file's `/`-separated path relative to its selection root, or `''` for a loose file: a file from a
+dropped folder reports the path from the drop root, starting with the folder's own name
+(`photos/2024/beach.jpg`), the same shape a `directory` picker selection carries in
+`File.webkitRelativePath` (returned for any other file). The `File` objects and the form value are
+never modified:
+
+```js
+input.addEventListener('lr-files', (event) => {
+  for (const file of event.detail.files) upload(file, input.relativePathOf(file));
+});
+``` Standard FACE methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`; reset clears only consumer custom validity and restores current intrinsic
 `required` validity.
@@ -367,7 +378,8 @@ an extension-only `accept` list.
   failure or over-budget traversal rejects the complete drop atomically and emits one `lr-files`
   result with `rejected[].reason === 'read'` or `'limit'`, plus dedicated visible and assertive
   localized feedback. Lifecycle cancellation and supersession remain silent and emit no partial
-  result. In single-file mode a folder is reported as `rejected[].reason === 'directory'` (paired
+  result. Each traversed file keeps its path from the drop root through `relativePathOf(file)`. In
+  single-file mode a folder is reported as `rejected[].reason === 'directory'` (paired
   with a synthetic zero-byte `File` carrying the folder name).
 - `maxFileSize` fails safe rather than open: `0` (the default) or `Infinity` mean "no limit", but a
   `NaN`/negative value — an unparsable `max-file-size` attribute, or a config that hasn't loaded

@@ -1492,3 +1492,95 @@ describe('lr-table page proposal', () => {
     expect(el.page).to.equal(2);
   });
 });
+
+describe('lr-table page-size selector', () => {
+  type Pager = HTMLElement & { updateComplete: Promise<unknown> };
+  const manyRows: Row[] = Array.from({ length: 25 }, (_, index) => ({ id: `r${index}`, name: `Row ${index}`, score: index }));
+
+  async function settled(el: LyraTable<Row>): Promise<Pager | null> {
+    await el.updateComplete;
+    const pager = el.shadowRoot!.querySelector<Pager>('lr-pagination');
+    await pager?.updateComplete;
+    return pager;
+  }
+
+  async function sizedTable(mode: 'client' | 'server', options: readonly number[]): Promise<LyraTable<Row>> {
+    const el = (await fixture(html`<lr-table page-size="10" page="2" pagination-mode=${mode}></lr-table>`)) as LyraTable<Row>;
+    el.columns = columns;
+    el.rows = manyRows;
+    if (mode === 'server') el.totalItems = manyRows.length;
+    el.pageSizeOptions = options;
+    await settled(el);
+    return el;
+  }
+
+  function sizeSelect(el: LyraTable<Row>): HTMLSelectElement | null {
+    return el.shadowRoot!.querySelector('lr-pagination')?.shadowRoot!.querySelector<HTMLSelectElement>('[part="page-size"]') ?? null;
+  }
+
+  function choose(el: LyraTable<Row>, size: number): void {
+    const select = sizeSelect(el)!;
+    select.value = String(size);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  it('renders no selector while pageSizeOptions is unset', async () => {
+    const el = (await fixture(html`<lr-table page-size="10"></lr-table>`)) as LyraTable<Row>;
+    el.columns = columns;
+    el.rows = manyRows;
+    await settled(el);
+    expect([el.pageSizeOptions.length, sizeSelect(el) === null]).to.deep.equal([0, true]);
+  });
+
+  it('forwards normalized options and commits a client choice through the page events', async () => {
+    const el = await sizedTable('client', [50, 5, 10, 5, 1000, -1, 2.5]);
+    expect([...el.pageSizeOptions]).to.deep.equal([5, 10, 50]);
+    expect(Object.isFrozen(el.pageSizeOptions)).to.equal(true);
+    expect([...sizeSelect(el)!.options].map((option) => option.value)).to.deep.equal(['5', '10', '50']);
+    expect(sizeSelect(el)!.getAttribute('part')).to.equal('page-size');
+    expect(sizeSelect(el)!.value).to.equal('10');
+
+    const leaked: string[] = [];
+    const onLeak = (event: Event): void => { leaked.push(event.type); };
+    document.addEventListener('lr-before-page-size-change', onLeak);
+    document.addEventListener('lr-page-size-change', onLeak);
+    try {
+      const proposal = oneEvent(el, 'lr-before-page-change');
+      const committed = oneEvent(el, 'lr-page-change');
+      choose(el, 5);
+      const request = await proposal;
+      expect([request.cancelable, { ...request.detail }]).to.deep.equal([true, { page: 3, pageSize: 5, offset: 10 }]);
+      expect({ ...(await committed).detail }).to.deep.equal({ page: 3, pageSize: 5, offset: 10 });
+    } finally {
+      document.removeEventListener('lr-before-page-size-change', onLeak);
+      document.removeEventListener('lr-page-size-change', onLeak);
+    }
+    await settled(el);
+    expect(leaked).to.deep.equal([]);
+    expect([el.pageSize, el.page, el.pageRows.length, sizeSelect(el)!.value]).to.deep.equal([5, 3, 5, '5']);
+
+    // A size that fits every row on one page keeps the footer, so the size can be changed back.
+    choose(el, 50);
+    await settled(el);
+    expect([el.pageSize, el.page, el.pageRows.length, sizeSelect(el)?.value]).to.deep.equal([50, 1, 25, '50']);
+  });
+
+  it('a vetoed choice keeps the size and page and restores the selector', async () => {
+    const el = await sizedTable('client', [5, 10]);
+    let changes = 0;
+    el.addEventListener('lr-page-change', () => { changes++; });
+    el.addEventListener('lr-before-page-change', (event) => event.preventDefault(), { once: true });
+    choose(el, 5);
+    await settled(el);
+    expect([el.pageSize, el.page, changes, sizeSelect(el)!.value]).to.deep.equal([10, 2, 0, '10']);
+  });
+
+  it('leaves pageSize and page controlled in server mode', async () => {
+    const el = await sizedTable('server', [5, 10]);
+    const committed = oneEvent(el, 'lr-page-change');
+    choose(el, 5);
+    expect({ ...(await committed).detail }).to.deep.equal({ page: 3, pageSize: 5, offset: 10 });
+    await settled(el);
+    expect([el.pageSize, el.page, sizeSelect(el)!.value]).to.deep.equal([10, 2, '10']);
+  });
+});
