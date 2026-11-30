@@ -117,7 +117,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-carousel-item` · lr-carousel-item.js · `stable` since `4.0.0` · ~24 KiB gzip — an optional semantic wrapper for one child of `<lr-carousel>`.
 - `lr-button-group` · lr-button-group.js · `stable` since `4.0.0` · ~28 KiB gzip — a responsive grouping primitive for related actions.
 - `lr-scroller` · lr-scroller.js · `stable` since `4.0.0` · ~32 KiB gzip — a responsive overflow surface with optional previous and next controls.
-- `lr-tab-group` · lr-tab-group.js · `stable` since `8.0.0` · ~65 KiB gzip — a tab strip composed from direct `<lr-tab panel="x">` and `<lr-tab-panel name="x">` children.
+- `lr-tab-group` · lr-tab-group.js · `stable` since `8.0.0` · ~66 KiB gzip — a tab strip composed from direct `<lr-tab panel="x">` and `<lr-tab-panel name="x">` children.
 - `lr-stepper` · lr-stepper.js · `stable` since `4.0.0` · ~45 KiB gzip — ordered multi-step wizard/form navigation: label + index per step, current/completed/locked/error state, click-to-jump.
 - `lr-tab` · lr-tab.js · `stable` since `8.0.0` · ~25 KiB gzip — one tab in a `<lr-tab-group>`'s strip.
 - `lr-step` · lr-step.js · `experimental` since `32.1.0` · ~29 KiB gzip — one stage inside a child-driven `<lr-stepper>`: its position marker, label, optional description and completion status.
@@ -272,7 +272,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-notebook-viewer` · lr-notebook-viewer.js · `stable` since `4.0.0` · ~149 KiB gzip — read-only Jupyter notebook (nbformat 4.x) renderer, composing existing components per cell.
 - `lr-xml-viewer` · lr-xml-viewer.js · `stable` since `4.0.0` · ~81 KiB gzip — Property-only treeSource takes display precedence over xml/src without parsing provider records.
 - `lr-document-compare` · lr-document-compare.js · `stable` since `4.1.0` · ~72 KiB gzip — side-by-side or inline comparison of two document versions, composed entirely from two existing primitives rather than reimplementing...
-- `lr-geojson-viewer` · lr-geojson-viewer.js · `stable` since `9.0.0` · ~284 KiB gzip — document-registry bridge rendering a fetched GeoJSON file, or already-parsed host `data` under the same validation and ceilings, through...
+- `lr-geojson-viewer` · lr-geojson-viewer.js · `stable` since `9.0.0` · ~285 KiB gzip — document-registry bridge rendering a fetched GeoJSON file, or already-parsed host `data` under the same validation and ceilings, through...
 - `lr-model-viewer` · lr-model-viewer.js · `experimental` since `30.0.0` · ~46 KiB gzip — Bounded static 3D model and point-cloud viewer with a persistent text alternative.
 - `lr-docx-editor` · lr-docx-editor.js · `experimental` since `0.1.0` — Experimental DOCX editing surface.
 

@@ -97,7 +97,7 @@ export const DeclaredAttributionOrder: StoryObj = {
 
 /** `initialExpanded` seeds the compact credits once; `lr-map-attribution-toggle` reports later changes. */
 export const CollapsedInitialAttribution: StoryObj = {
-  parameters: { docs: { description: { story: 'The compact credits start collapsed through `controls.attribution.initialExpanded: false`, applied once when the control is installed. The native summary still opens and closes them, and each settled change emits a non-cancelable `lr-map-attribution-toggle` with `detail.expanded`, which a host can persist and pass back as `initialExpanded` for a later installation. Installation and the seed itself emit nothing.' } } },
+  parameters: { docs: { description: { story: 'Set `controls.attribution.initialExpanded` to `false` to fold the credits the first time the control becomes compact, even if source credits load later or the map starts wide. The summary opens and closes the credits. Listen for `lr-map-attribution-toggle` and save `detail.expanded` to restore that choice on a later installation. Applying the initial preference is silent.' } } },
   render: () => {
     let status: HTMLElement | undefined;
     return html`

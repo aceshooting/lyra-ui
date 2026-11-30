@@ -1,0 +1,9 @@
+---
+'@aceshooting/lyra-ui': patch
+---
+
+`lr-map` now honors `controls.attribution.initialExpanded` when credits first become compact, including after source credits load or the map narrows. Applying the preference is silent and subsequent native toggles still report the user's choice.
+
+`lr-tab-group.focusTab()` now returns `false` when the browser cannot focus the tab or its overflow trigger. A failed focus request preserves selection and the roving tab stop, so callers can focus a fallback control.
+
+Tracking the first compact layout and verifying native tab focus add 32–144 gzip bytes to seven bundles. Their size budgets advance to the next 64-byte boundary. The updated runtime, declarations and guides bring the unpacked UI package estimate to 26,518,874 bytes.

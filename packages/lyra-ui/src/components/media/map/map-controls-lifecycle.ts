@@ -50,6 +50,7 @@ interface Entry {
   readonly map: MapControlLifecyclePeer;
   options: NormalizedMapControlOptions;
   root?: HTMLElement;
+  attributionSeedApplied?: boolean;
   context: MapControlLifecycleContext;
   control?: MapManagedControl;
   installed: boolean;
@@ -157,6 +158,20 @@ export class MapControlsLifecycle {
     return entry?.installed && !entry.retired ? entry.root : undefined;
   }
 
+  /** Applies the installation's preference on its first compact layout, including after credits load. */
+  applyAttributionSeed(): boolean {
+    const entry = this.entries.get('attribution');
+    const seed = entry?.options.initialExpanded;
+    const root = entry?.root;
+    if (!entry?.installed || seed === undefined || entry.attributionSeedApplied ||
+      !root?.classList.contains('maplibregl-compact') || !this.current(entry)) return false;
+    entry.attributionSeedApplied = true;
+    // The peer uses both flags to display credits and to handle the next native activation.
+    root.classList.toggle('maplibregl-compact-show', seed);
+    root.toggleAttribute('open', seed);
+    return true;
+  }
+
   refreshSceneControls(): void {
     for (const entry of this.entries.values()) if (this.current(entry)) entry.control?.refreshSceneControl?.();
   }
@@ -237,16 +252,9 @@ export class MapControlsLifecycle {
         }
       }
       if (!this.current(entry)) { this.release(entry); return; }
-      const seed = entry.options.initialExpanded;
-      // Initial-only seed of a compact native disclosure. The peer renders its credits from both the
-      // details `open` state and its compact-show class, so both move together or the next native
-      // activation would be consumed. A noncompact surface is never hidden.
-      if (entry.options.kind === 'attribution' && seed !== undefined && entry.root?.classList.contains('maplibregl-compact')) {
-        entry.root.classList.toggle('maplibregl-compact-show', seed);
-        entry.root.toggleAttribute('open', seed);
-      }
-      if (!this.current(entry)) { this.release(entry); return; }
       entry.installed = true;
+      if (entry.options.kind === 'attribution') this.applyAttributionSeed();
+      if (!this.current(entry)) this.release(entry);
     } catch {
       const report = this.current(entry);
       const generation = this.generation;

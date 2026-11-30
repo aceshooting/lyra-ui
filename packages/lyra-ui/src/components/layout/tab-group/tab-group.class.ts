@@ -381,6 +381,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** Where keyboard focus currently sits under `activation="manual"`, which is allowed to differ
    *  from `active`. Under `auto` the two are always the same, so this simply follows selection. */
   @state() private focusedTab = '';
+  private tabFocusRevision = 0;
 
   private baseId = nextId('tab-group');
   private nextOpaqueId = 0;
@@ -1235,7 +1236,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const button = this.isCollapsed(slotName) ? this.moreButton() : this.tabButton(slotName);
     if (!button) return false;
     button.focus(options);
-    return true;
+    return shadowFocusTarget(this) === button;
   }
 
   private tabButton(slotName: string): HTMLElement | undefined {
@@ -1244,11 +1245,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   /** Moves keyboard focus to the real tab button of the enabled, non-inert tab whose `panel` is
-   *  `panel`, and moves the roving tab stop with it. Under `activation="auto"` focus and selection
+   *  `panel` (or the More trigger for a collapsed tab), and moves the roving tab stop with it.
+   *  Under `activation="auto"` focus and selection
    *  move together, so focusing an unselected tab also selects it exactly as `show()` does
    *  (`lr-tab-hide`/`lr-tab-show`, never `lr-activate`); under `manual` only focus moves. A missing,
    *  hidden, disabled or inert tab leaves focus and selection unchanged, and so does a tab added since the
-   *  group last read its children (await `updateComplete` first). Returns `true` when focus moved. */
+   *  group last read its children (await `updateComplete` first). Returns `true` when the target
+   *  receives or already holds focus. If the browser cannot focus the target, returns `false`
+   *  without updating selection or the roving tab stop. */
   focusTab(panel: string, options?: FocusOptions): boolean {
     const tab = this.tabs.find((candidate) => candidate.slotName === panel);
     return tab ? this.focusTabDefinition(tab, options) : false;
@@ -1269,9 +1273,15 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   private focusTabDefinition(tab: TabDef, options?: FocusOptions): boolean {
     if (!this.isNavigable(tab)) return false;
+    const revision = this.tabFocusRevision;
+    // Focus handlers can redirect focus before focus() returns. Commit only after native focus succeeds.
+    if (!this.focusTabButton(tab.slotName, options) || !this.isNavigable(tab)) return false;
+    // Two collapsed tabs can share the same More button. A nested successful request owns the state.
+    if (revision !== this.tabFocusRevision) return true;
+    this.tabFocusRevision += 1;
     if (this.activation === 'manual') this.focusedTab = tab.slotName;
     else this.selectTab(tab);
-    return this.focusTabButton(tab.slotName, options);
+    return true;
   }
 
   /** Whether the strip runs down the side rather than across the top -- which decides both the

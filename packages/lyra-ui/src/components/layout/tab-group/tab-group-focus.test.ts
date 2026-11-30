@@ -79,6 +79,60 @@ describe('lr-tab-group programmatic tab focus', () => {
     expect(focusedSlot(el)).to.equal('a');
   });
 
+  for (const activation of ['auto', 'manual'] as const) {
+    it(`leaves focus, selection, and the roving stop alone when CSS hides the tablist in ${activation} mode`, async () => {
+      const wrapper = await fixture(html`
+        <div>
+          <style>lr-tab-group::part(tablist) { display: none; }</style>
+          <button type="button">Outside the tablist</button>
+          ${group(activation)}
+        </div>
+      `);
+      const el = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+      await el.updateComplete;
+      const outside = wrapper.querySelector('button')!;
+      await focusByKeyboard(outside);
+      const events: string[] = [];
+      el.addEventListener('lr-tab-hide', () => events.push('hide'));
+      el.addEventListener('lr-tab-show', () => events.push('show'));
+
+      expect(el.focusTab('b')).to.equal(false);
+      await el.updateComplete;
+      expect(document.activeElement === outside).to.equal(true);
+      expect(el.active).to.equal('a');
+      expect(rovingSlots(el)).to.deep.equal(['a']);
+      expect(events).to.deep.equal([]);
+    });
+  }
+
+  it('preserves a reentrant focus move to a different tab', async () => {
+    const el = await fixture<LyraTabGroup>(group());
+    const button = el.shadowRoot!.querySelector('[part="tab"][data-slot="b"]')!;
+    const shows: string[] = [];
+    el.addEventListener('lr-tab-show', (event) => shows.push(event.detail.name));
+    button.addEventListener('focus', () => tab(el, 'a').focus(), { once: true });
+
+    expect(el.focusTab('b')).to.equal(false);
+    await el.updateComplete;
+    expect(el.active).to.equal('a');
+    expect(focusedSlot(el)).to.equal('a');
+    expect(rovingSlots(el)).to.deep.equal(['a']);
+    expect(shows).to.deep.equal([]);
+  });
+
+  it('does not fall back to an owned descriptor after its tab button redirects focus', async () => {
+    const el = await fixture<LyraTabGroup>(group());
+    const button = el.shadowRoot!.querySelector('[part="tab"][data-slot="b"]')!;
+    const descriptor = tab(el, 'b');
+    descriptor.tabIndex = -1;
+    descriptor.style.display = 'block';
+    button.addEventListener('focus', () => el.focusTab('a'), { once: true });
+
+    descriptor.focus();
+    expect(focusedSlot(el)).to.equal('a');
+    expect(el.active).to.equal('a');
+  });
+
   it('lr-tab.focus() forwards to its real tab button, and blur() releases it', async () => {
     const el = await fixture<LyraTabGroup>(group('manual'));
     tab(el, 'b').focus();

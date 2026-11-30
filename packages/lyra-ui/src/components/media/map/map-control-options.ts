@@ -53,11 +53,11 @@ export interface LyraMapAttributionControlOptions extends LyraMapNavigationContr
   /** Text or guarded links; at most 32 items and 16 KiB of labels and URLs. Caller HTML is never interpreted. */
   readonly customAttribution?: string | LyraMapAttributionLink | readonly (string | LyraMapAttributionLink)[] | undefined;
   /**
-   * Initial state of the compact credits disclosure, applied once when the control is installed
-   * and only while the native control is compact; omission keeps the peer's initial state. It never
-   * hides noncompact credits, and later resizing, dragging or user activation stay native. Changing
-   * it replaces the control; reconnecting reapplies it. Observe `lr-map-attribution-toggle` to
-   * persist the user's choice for a later installation.
+   * Sets the disclosure once, the first time the installed control becomes compact. This can happen
+   * when source credits arrive or the map narrows. Noncompact credits stay visible. Omit this option
+   * to keep the native initial state. Later resizing, dragging and user activation stay native.
+   * Changing the option or reconnecting installs a fresh control. Observe `lr-map-attribution-toggle`
+   * to persist the user's choice for a later installation.
    */
   readonly initialExpanded?: boolean | undefined;
   /**

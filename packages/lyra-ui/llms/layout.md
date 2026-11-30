@@ -1207,7 +1207,9 @@ tab. Under `activation="auto"` focus and selection move together, so focusing an
 also selects it exactly as `show()` does (`lr-tab-hide`/`lr-tab-show`, never `lr-activate`); under
 `activation="manual"` only focus moves. It returns `false` and changes nothing for an unknown,
 hidden, disabled or inert name, or for a tab added since the group last read its children (await
-`updateComplete` first). Calling `focus()` on an `<lr-tab>` descriptor does the same for that tab.
+`updateComplete` first). If the browser cannot focus the target, for example because CSS hides
+the tab strip, the method returns `false` without updating selection or the roving tab stop.
+Calling `focus()` on an `<lr-tab>` descriptor does the same for that tab.
 
 ```js
 group.show("activity");

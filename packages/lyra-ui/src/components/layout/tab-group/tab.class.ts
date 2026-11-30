@@ -138,7 +138,8 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
       });
       return;
     }
-    if (!owner?.focusTabElement(this, options)) super.focus(options);
+    if (owner) owner.focusTabElement(this, options);
+    else super.focus(options);
   }
 
   /** Removes focus from the owning group's real tab button when it is focused. */

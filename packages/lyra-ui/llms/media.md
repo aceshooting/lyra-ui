@@ -1886,11 +1886,12 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   limited to 4,096 characters. Admission snapshots own data properties without invoking accessors.
   An invalid item rejects the whole custom option and shows localized feedback while retaining
   provider credits. Image exports include link labels as text alongside provider credits, without
-  the link URLs or markup. `initialExpanded?: boolean` sets the compact credits disclosure once, when
-  the control is installed and only while the native control is compact; omit it to keep the native
-  initial state. It never hides noncompact credits, and later resizing, dragging or user activation
-  stay native: it is not a controlled state. Changing it replaces the control; position- or
-  order-only changes keep the current user-selected state, and reconnecting applies it again. A
+  the link URLs or markup. `initialExpanded?: boolean` sets the disclosure once, the first time the
+  installed control becomes compact. This can happen immediately, when source credits arrive, or
+  when the map narrows. Noncompact credits stay visible. Omit the option to keep the native initial
+  state. Later resizing, dragging and user activation follow the renderer. Changing the option
+  replaces the control. Position- or order-only changes keep the current state, and reconnecting
+  applies the preference to the new control. A
   malformed value is rejected like other malformed attribution options, with the default credits
   retained. `attributionOrder?: LyraMapAttributionOrder` (`'length' | 'declared'`, default
   `'length'`) chooses the credit order. `'length'` keeps the renderer's order, shortest markup first

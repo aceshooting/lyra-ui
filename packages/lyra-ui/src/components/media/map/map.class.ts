@@ -9658,14 +9658,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** The exact owned attribution root and its last reported credit visibility. */
   private attributionState?: { readonly root: HTMLElement; expanded: boolean };
 
-  /** A new owned root sets a silent baseline; the same root reports each settled change once. */
+  /** Installation and the first seeded compact layout set a silent baseline for later transitions. */
   private syncAttributionState(): void {
     const root = this.controlLifecycle?.ownedRoot('attribution');
     const container = this.containerEl;
     if (!root || !container || !this.isConnected || !container.contains(root)) { this.attributionState = undefined; return; }
+    const seeded = this.controlLifecycle?.applyAttributionSeed();
     const expanded = attributionExpanded(root);
     const previous = this.attributionState;
-    if (previous?.root !== root) { this.attributionState = { root, expanded }; return; }
+    if (seeded || previous?.root !== root) { this.attributionState = { root, expanded }; return; }
     if (previous.expanded === expanded) return;
     previous.expanded = expanded;
     this.emit('lr-map-attribution-toggle', { expanded });

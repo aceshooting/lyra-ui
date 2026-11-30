@@ -23,6 +23,50 @@ describe('lr-map native peer chrome hooks', function () {
   afterEach(() => { fixtureCleanup(); setWorkerUrl(workerUrl); });
 
   for (const engine of ['modular', 'maplibre'] as const) {
+    for (const cause of ['late source credits', 'a narrower map'] as const) {
+      it(`seeds ${engine} compact attribution silently after ${cause}`, async () => {
+        const lateCredits = cause === 'late source credits';
+        const element = document.createElement('lr-map') as LyraMap;
+        element.engine = engine; element.initialization = 'eager'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+        element.style.cssText = `inline-size:${lateCredits ? 390 : 800}px;block-size:300px`;
+        element.controls = { attribution: false };
+        const wrapper = await fixture<HTMLElement>(html`<section></section>`); wrapper.append(element);
+        await element.whenIdle();
+        element.controls = { attribution: lateCredits ? { compact: true, initialExpanded: false }
+          : { initialExpanded: false, customAttribution: 'Map contributors' } };
+        const events: boolean[] = [];
+        element.addEventListener('lr-map-attribution-toggle', event => events.push(event.detail.expanded));
+        await element.whenControlsReady();
+        const disclosure = part<HTMLDetailsElement>(element, 'attribution');
+        expect(disclosure.classList.contains('maplibregl-compact')).to.equal(false);
+        if (lateCredits) {
+          element.mapStyle = { version: 8, sources: { survey: {
+            type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Map contributors',
+          } }, layers: [{ id: 'survey', type: 'circle', source: 'survey' }] };
+        } else {
+          expect(disclosure.open).to.equal(true);
+          element.style.inlineSize = '390px';
+        }
+        await waitUntil(() => disclosure.classList.contains('maplibregl-compact'));
+        expect(part(element, 'attribution-content').textContent).to.include('Map contributors');
+        expect(disclosure.open).to.equal(false);
+        expect(disclosure.classList.contains('maplibregl-compact-show')).to.equal(false);
+        expect(disclosure.part.contains('attribution-expanded')).to.equal(false);
+        expect(events).to.deep.equal([]);
+        await focusByKeyboard(part(element, 'attribution-toggle'));
+        await sendKeys({ press: 'Enter' });
+        await waitUntil(() => disclosure.open && disclosure.part.contains('attribution-expanded'));
+        expect(events).to.deep.equal([true]);
+        if (!lateCredits) {
+          element.style.inlineSize = '800px';
+          await waitUntil(() => !disclosure.classList.contains('maplibregl-compact'));
+          element.style.inlineSize = '390px';
+          await waitUntil(() => disclosure.classList.contains('maplibregl-compact'));
+          expect(disclosure.open).to.equal(true);
+          expect(events).to.deep.equal([true]);
+        }
+      });
+    }
     it(`seeds ${engine} compact attribution without consuming the next native activation`, async () => {
       const element = document.createElement('lr-map') as LyraMap;
       element.engine = engine; element.initialization = 'eager'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;

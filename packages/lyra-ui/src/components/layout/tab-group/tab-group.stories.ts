@@ -412,7 +412,7 @@ export const ProgrammaticFocus: StoryObj = {
     docs: {
       description: {
         story:
-          '`focusTab(name)` moves keyboard focus to the real tab button and the roving tab stop with it; under the default `activation="auto"` it also selects that tab, as `show()` does. `lr-tab.focus()` forwards the same way. Use it after `show(name)` or when closing an overlay opened from a tab.',
+          '`focusTab(name)` moves keyboard focus to the real tab button and the roving tab stop with it. Under the default `activation="auto"` it also selects that tab, as `show()` does. If the tab button cannot receive focus, the method returns `false` and leaves the selection and roving stop unchanged. `lr-tab.focus()` forwards the same way. Use it after `show(name)` or when closing an overlay opened from a tab.',
       },
     },
   },

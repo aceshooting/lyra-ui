@@ -42,6 +42,32 @@ async function open(el: LyraTabGroup) {
 }
 
 describe('lr-tab-group menu overflow', () => {
+  it('focuses More and selects a collapsed tab through focusTab()', async () => {
+    const el = await mount();
+    await waitUntil(() => Boolean(trigger(el)), 'overflow trigger is visible');
+    expect(strip(el).some(tab => tab.dataset['slot'] === 'Exports')).to.equal(false);
+
+    expect(el.focusTab('Exports')).to.equal(true);
+    await el.updateComplete;
+    expect(focused(el) === trigger(el)).to.equal(true);
+    expect(el.active).to.equal('Exports');
+    expect(trigger(el)?.getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('preserves a reentrant focus request when two collapsed tabs share More', async () => {
+    const el = await mount();
+    await waitUntil(() => Boolean(trigger(el)), 'overflow trigger is visible');
+    const visible = strip(el).map(tab => tab.dataset['slot']);
+    expect(visible).to.not.include('Settings');
+    expect(visible).to.not.include('Exports');
+    trigger(el)!.addEventListener('focus', () => el.focusTab('Exports'), { once: true });
+
+    expect(el.focusTab('Settings')).to.equal(true);
+    await el.updateComplete;
+    expect(focused(el) === trigger(el)).to.equal(true);
+    expect(el.active).to.equal('Exports');
+  });
+
   it('repartitions intrinsically resized visible and overflowed tabs at a fixed strip width', async () => {
     const wrapper = await fixture<HTMLElement>(html`<section>
       <lr-tab-group active="last" label="Sections" overflow="menu"

@@ -26321,7 +26321,9 @@ tab. Under `activation="auto"` focus and selection move together, so focusing an
 also selects it exactly as `show()` does (`lr-tab-hide`/`lr-tab-show`, never `lr-activate`); under
 `activation="manual"` only focus moves. It returns `false` and changes nothing for an unknown,
 hidden, disabled or inert name, or for a tab added since the group last read its children (await
-`updateComplete` first). Calling `focus()` on an `<lr-tab>` descriptor does the same for that tab.
+`updateComplete` first). If the browser cannot focus the target, for example because CSS hides
+the tab strip, the method returns `false` without updating selection or the roving tab stop.
+Calling `focus()` on an `<lr-tab>` descriptor does the same for that tab.
 
 ```js
 group.show("activity");
@@ -40901,11 +40903,12 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   limited to 4,096 characters. Admission snapshots own data properties without invoking accessors.
   An invalid item rejects the whole custom option and shows localized feedback while retaining
   provider credits. Image exports include link labels as text alongside provider credits, without
-  the link URLs or markup. `initialExpanded?: boolean` sets the compact credits disclosure once, when
-  the control is installed and only while the native control is compact; omit it to keep the native
-  initial state. It never hides noncompact credits, and later resizing, dragging or user activation
-  stay native: it is not a controlled state. Changing it replaces the control; position- or
-  order-only changes keep the current user-selected state, and reconnecting applies it again. A
+  the link URLs or markup. `initialExpanded?: boolean` sets the disclosure once, the first time the
+  installed control becomes compact. This can happen immediately, when source credits arrive, or
+  when the map narrows. Noncompact credits stay visible. Omit the option to keep the native initial
+  state. Later resizing, dragging and user activation follow the renderer. Changing the option
+  replaces the control. Position- or order-only changes keep the current state, and reconnecting
+  applies the preference to the new control. A
   malformed value is rejected like other malformed attribution options, with the default credits
   retained. `attributionOrder?: LyraMapAttributionOrder` (`'length' | 'declared'`, default
   `'length'`) chooses the credit order. `'length'` keeps the renderer's order, shortest markup first
