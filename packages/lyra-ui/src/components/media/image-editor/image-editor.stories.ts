@@ -41,26 +41,31 @@ export const SeparatePreview: StoryObj = {
       @lr-export=${downloadEdit}></lr-image-editor>`,
 };
 
-/** A compact side panel with application crop ratios and a draggable before/after divider. */
+/** Drag or resize the crop on the color-adjusted photo, then release to see the full preview detail. */
 export const PhotoPanel: StoryObj = {
-  render: () => {
+  render: () => html`${until(createPhotoCopies().then(({ original }) => {
     let editor: LyraImageEditor | undefined;
     let resetButton: HTMLButtonElement | undefined;
-    return html`<label><input type="checkbox" @change=${(event: Event) => {
+    return html`<label><input type="checkbox" checked @change=${(event: Event) => {
       if (editor) editor.cropBox = (event.currentTarget as HTMLInputElement).checked;
     }}> Show crop handles</label>
-    <button type="button" disabled ${ref(node => { resetButton = node as HTMLButtonElement | undefined; })}
+    <button type="button" ${ref(node => { resetButton = node as HTMLButtonElement | undefined; })}
       @click=${() => editor?.reset()}>Reset edits</button>
-    <lr-image-editor ${ref(node => { editor = node as LyraImageEditor | undefined; })}
-      src=${source} alt="Mountain river" density="compact" comparison="split"
+    <lr-image-editor ${ref(node => {
+      editor = node as LyraImageEditor | undefined;
+      if (editor) {
+        const initial = editor.editState;
+        editor.editState = { ...initial, cropScale: 70, adjustments: { ...initial.adjustments, warmth: 25, contrast: 15 } };
+      }
+    })}
+      src=${original} alt="Mountain river" density="compact" comparison="split" crop-box
       @lr-change=${() => { if (resetButton && editor) resetButton.disabled = !editor.hasEdits(); }}
       preview-max-edge="1800" without-builtin-presets
       .cropRatios=${['original', 'free', [4, 5], [3, 2], [1, 1]]}
       .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
       @lr-export=${downloadEdit}></lr-image-editor>`;
-  },
+  }, () => html`<p>Could not load the preview image.</p>`), html`<p>Loading preview image…</p>`)}`,
 };
-
 
 async function createPhotoCopies(): Promise<{ preview: string; original: string }> {
   const image = new Image();

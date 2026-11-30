@@ -324,10 +324,11 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         const { orientedWidth: width, orientedHeight: height } = geometry;
         const rect = { x: geometry.cropLeft / width, y: geometry.cropTop / height,
           width: geometry.cropWidth / width, height: geometry.cropHeight / height };
-        renderEditorImage(canvas, image, { ...this.settings, aspect: 0, cropScale: 100 }, edge, rect);
+        this.cropInteraction.drawPhoto(canvas, image, this.settings, edge, rect);
         this.cropInteraction.connect(canvas, { rect, ratio: this.settings.freeCrop ? undefined : rect.width / rect.height,
           minWidth: Math.max(0.01, 1 / width), minHeight: Math.max(0.01, 1 / height),
-          description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(), onChange: next => this.updateCrop(next, width, height) });
+          description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(),
+          onDragEnd: () => this.queuePreview(), onChange: next => this.updateCrop(next, width, height) });
         this.cropInteraction.draw();
       } else if (split) {
         this.comparisonScratch ??= this.ownerDocument.createElement('canvas');

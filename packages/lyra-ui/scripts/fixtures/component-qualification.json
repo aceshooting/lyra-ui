@@ -30212,6 +30212,7 @@
           "src/components/media/image-editor/image-editor-comparison.test.ts",
           "src/components/media/image-editor/image-editor-crop.property.test.ts",
           "src/components/media/image-editor/image-editor-crop.test.ts",
+          "src/components/media/image-editor/image-editor-drag-preview.test.ts",
           "src/components/media/image-editor/image-editor-errors.test.ts",
           "src/components/media/image-editor/image-editor-pixels.property.test.ts",
           "src/components/media/image-editor/image-editor-state.property.test.ts",

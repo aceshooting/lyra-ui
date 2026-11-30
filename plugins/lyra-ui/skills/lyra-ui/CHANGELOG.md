@@ -12,16 +12,16 @@
 
   The histogram options and legend behavior bring the charts entry to 147,019 gzip bytes. The date input also uses the shared overflow observer. Its initial route measures 40,083 gzip bytes with a limit of 40,128 bytes.
 
-  The Chromium quick benchmark flagged timing differences in table and chart scenarios. In a reversed repeat, 1,000-point chart assignment took 66.9 → 79.7 ms at the median and 80.5 → 80.1 ms at p95, consistent with frame scheduling variation. The 10,000-row table assignment had a higher update tail (p95 5.7 → 7.8 ms). Outputs and deterministic work counts matched the published baseline.
+  Across 15 Chromium benchmark workloads, outputs and deterministic work counts matched 33.7.0. In the 5,000-item ingestion queue, total p95 rose from 47.2 to 61.7 ms in the first run. Reversing the run order gave 59.6 ms for 33.7.0 and 47.0 ms for 33.8.0.
 - 94ebcdc: `lr-image-editor` exposes the current edits through `editState`, emits `lr-change` when edits change, and supports `reset()`. Use `hasEdits()` to check for changes against the original or pass a saved edit snapshot as the baseline. Pass a separate source to `exportBlob()` to apply the same edits to a full-resolution original. Assign `undefined` to `previewCanvas` to return to the built-in preview, including in strict TypeScript projects.
 
-  Use `cropRatios` to choose the available aspect ratios, including free crop, and enable `crop-box` to move and resize the crop on the preview. The editor also supports a draggable before-and-after divider, compact controls, a configurable preview resolution, and hiding the built-in presets.
+  Use `cropRatios` to choose the available aspect ratios, including free crop, and enable `crop-box` to move and resize the crop on the preview. The editor also supports a draggable before-and-after divider, compact controls, a configurable preview resolution, and hiding the built-in presets. While you drag the crop box on a color-adjusted image, the editor draws the photo at up to 768 pixels on its longest edge and keeps the handles sharp. Releasing or cancelling restores the configured preview detail. Export retains the original pixel density.
 
   Set `cropBox` to false to compare a free crop while retaining its geometry for editing and export. Set it to true to resume editing, or assign undefined to restore automatic crop editing when Free is selected. The vignette inside the crop handles matches the exported crop.
 
   Listen for `lr-load` to reveal an external preview after its first completed draw, and `lr-error` to offer recovery if the current preview fails. Crop handles follow the canvas when it becomes visible or changes size. Choose individual looks with `builtinPresets` and set `export-src` to use the full-resolution original from both the built-in export button and `exportBlob()`.
 
-  The editor controls and map playback features bring the media entry to 435,475 gzip bytes. With the chart, picker and localization updates included, the full registration bundle measures 1,607.6 KiB gzip. The affected component barrels, autoloaders and SSR entry were measured with the same build.
+  The editor controls and map playback features bring the media entry to 435,475 gzip bytes. With the chart, picker and localization updates included, the full registration bundle measures 1,607.8 KiB gzip. The affected component barrels, autoloaders and SSR entry were measured with the same build.
 
   The installed core bundle keeps the editing helpers in its existing JavaScript files. The packages include updated editor metadata, crop instructions, and free-ratio labels.
 - 94ebcdc: Map playback preserves the full trail for tracks of up to 16,384 observations. Set `playbackPaint` to style the trail and moving head. Use `playbackFollowDuration` and `playbackFollowZoom` to control the follow camera. Read `playbackPlaying` for its current state and listen for `lr-map-playback-ended` when it reaches the final observation.

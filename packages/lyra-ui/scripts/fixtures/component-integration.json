@@ -3460,9 +3460,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39125,
-        "kib": 38.2,
-        "bundleSha256": "67feaab2cd1648ff5c4363bfd08feef1c61405a6528dc08cd924c6a74fe08294",
+        "bytes": 39298,
+        "kib": 38.4,
+        "bundleSha256": "89668e9265f0f1dae779fc7c0c95e345a3624ecc8b61faed3226ca48502127a6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },

@@ -1,9 +1,10 @@
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
+import { editorImageGeometry, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
 import { clamp } from '../../../internal/numbers.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 
 /** Fractions of the full oriented image, measured from its physical top-left corner. */
-export interface EditorCropRect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+export type { EditorCropRect } from './image-editor-pixels.js';
 interface CropOptions {
   readonly rect: EditorCropRect;
   /** Fixed width/height in normalized image space. Omit for a free crop. */
@@ -13,6 +14,7 @@ interface CropOptions {
   readonly description: string;
   readonly onChange: (rect: EditorCropRect) => void;
   readonly onResize?: (() => void) | undefined;
+  readonly onDragEnd?: () => void;
 }
 type Direction = -1 | 0 | 1;
 interface Handle { readonly x: Direction; readonly y: Direction }
@@ -54,7 +56,8 @@ export function changeCrop(rect: EditorCropRect, handle: Handle, dx: number, dy:
   return { x: position(rect.x, rect.width, width, handle.x), y: position(rect.y, rect.height, height, handle.y), width, height };
 }
 
-interface Drag { id: number; x: number; y: number; handle: Handle; rect: EditorCropRect }
+interface Drag { id: number; x: number; y: number; handle: Handle; rect: EditorCropRect; surface?: HTMLCanvasElement }
+const dragPreviewEdge = 768;
 
 /** Paints the crop over a freshly rendered full-frame preview and owns interactions only while enabled. */
 export class EditorCropInteraction {
@@ -117,6 +120,7 @@ export class EditorCropInteraction {
   disconnect(): void {
     const canvas = this.canvas;
     if (!canvas) return;
+    this.options = undefined;
     this.endDrag();
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
@@ -135,7 +139,27 @@ export class EditorCropInteraction {
     if (canvas.getAttribute('aria-description') === this.appliedDescription) restore('aria-description', this.previousDescription);
     if (canvas.style.touchAction === 'none') canvas.style.setProperty('touch-action', this.previousTouch, this.previousPriority);
     this.canvas = undefined;
-    this.options = undefined;
+  }
+
+  /** Keep the displayed bitmap and all handle geometry at their configured size.
+   * Only adjusted pixels need a smaller working surface during a pointer drag. */
+  drawPhoto(canvas: HTMLCanvasElement, image: HTMLImageElement, settings: EditorSettings, edge: number, rect: EditorCropRect): void {
+    const fullFrame = { ...settings, aspect: 0, cropScale: 100 };
+    const drag = this.canvas === canvas ? this.drag : undefined;
+    if (!drag || Math.min(edge, Math.max(image.naturalWidth, image.naturalHeight)) <= dragPreviewEdge ||
+      !Object.values(settings.adjustments).some(value => value !== 0)) {
+      renderEditorImage(canvas, image, fullFrame, edge, rect);
+      return;
+    }
+    drag.surface ??= canvas.ownerDocument.createElement('canvas');
+    renderEditorImage(drag.surface, image, fullFrame, dragPreviewEdge, rect);
+    const { width, height } = editorImageGeometry(image.naturalWidth, image.naturalHeight, fullFrame, edge);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Image canvas is unavailable');
+    context.clearRect(0, 0, width, height);
+    context.drawImage(drag.surface, 0, 0, width, height);
   }
 
   draw(): void {
@@ -220,6 +244,7 @@ export class EditorCropInteraction {
     const drag = this.drag;
     this.drag = undefined;
     if (drag && this.canvas?.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
+    if (drag?.surface) this.options?.onDragEnd?.();
   }
   private change(rect: EditorCropRect, handle: Handle, dx: number, dy: number): void {
     const options = this.options!;

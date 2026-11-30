@@ -1,5 +1,6 @@
 import { clamp, finiteInteger, finiteRange } from '../../../internal/numbers.js';
-import type { EditorCropRect } from './image-editor-crop.js';
+
+export interface EditorCropRect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
 export interface EditorSettings {
   adjustments: {
