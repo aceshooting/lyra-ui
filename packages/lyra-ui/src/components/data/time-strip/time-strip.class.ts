@@ -72,7 +72,7 @@ export interface TimeStripKind {
  * @csspart empty - The localized empty state.
  * @cssprop [--lr-time-strip-height=var(--lr-size-1-5rem)] - Height of a full-size segment.
  * @status experimental
- * @since unreleased
+ * @since 33.10.0
  */
 export class LyraTimeStrip extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: START
