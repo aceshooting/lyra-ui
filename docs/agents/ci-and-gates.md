@@ -840,6 +840,12 @@ pack`), reading actual compressed size and validating the exact package name/ver
 file count, required files and artifact hygiene. The dry-run figure is labelled an estimate because
 package-manager compression can differ.
 
+The pre-push IDE check packs committed editor data with the pinned toolchain and checks the
+result against the same archive budget as CI. Run `pnpm check:push --check ide` to measure
+the checked-out commit. In CI the companion job checks every budgeted tarball it produced and
+reports all findings before returning a failure. Fix the listed archives together, then review
+any intentional size increases against their measured output.
+
 - The compressed download ceiling is strictly below 10 MB decimal (a 9,999,999-byte tarball passes,
   10,000,000 fails); `packedBudgetPolicy` names it and `maximum.packedBytes` is bound to it. There is
   no percentage-reduction target for packed size.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pack prepared companions as CI does and check each archive against the hard size ceilings.
+// Check hard size ceilings on existing archives or pack prepared companions locally.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,24 +24,31 @@ function run(command, args, cwd = root) {
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} exited with ${result.status ?? result.signal}`);
 }
 
-function checkArchive({ name, directory, prepare }, destination) {
+function packArchive({ name, directory, prepare }, destination) {
   const packOptions = [];
   if (prepare) {
     run('pnpm', ['--filter', name, prepare]);
     packOptions.push('--config.ignore-scripts=true');
   }
   run('pnpm', [...packOptions, 'pack', '--pack-destination', destination], resolve(root, directory));
+}
+
+function checkArchive({ name, prepare }, destination) {
   const prefix = `${name.replace('@', '').replace('/', '-')}-`;
   const archives = readdirSync(destination).filter(file => file.startsWith(prefix) && file.endsWith('.tgz'));
-  if (archives.length !== 1) throw new Error(`${name}: expected exactly one archive from pnpm pack`);
+  if (archives.length !== 1) throw new Error(`${name}: expected exactly one archive, found ${archives.length}`);
   const options = prepare ? ['--package', name] : [];
   run(process.execPath, [sizeChecker, ...options, '--tarball', join(destination, archives[0])]);
 }
 
 const args = process.argv.slice(2);
 const includeUi = args.length === 1 && args[0] === '--include-ui';
-if (args.length && !includeUi) throw new Error('Usage: node scripts/check-companion-package-sizes.mjs [--include-ui]');
-const destination = mkdtempSync(join(tmpdir(), 'lyra-package-sizes-'));
+const packedDir = args.length === 2 && args[0] === '--packed-dir' && args[1].trim() &&
+  !args[1].startsWith('--') && !/[\u0000\r\n]/u.test(args[1]) ? resolve(args[1]) : undefined;
+if (args.length && !includeUi && !packedDir) {
+  throw new Error('Usage: node scripts/check-companion-package-sizes.mjs [--include-ui | --packed-dir <directory>]');
+}
+const destination = packedDir ?? mkdtempSync(join(tmpdir(), 'lyra-package-sizes-'));
 let failed = false;
 function attempt(operation) {
   try {
@@ -54,10 +61,18 @@ function attempt(operation) {
 try {
   if (includeUi) {
     attempt(() => run(process.execPath, [sizeChecker]));
-    attempt(() => checkArchive(UI, destination));
+    attempt(() => {
+      packArchive(UI, destination);
+      checkArchive(UI, destination);
+    });
   }
-  for (const companion of COMPANIONS) attempt(() => checkArchive(companion, destination));
+  for (const companion of COMPANIONS) {
+    attempt(() => {
+      if (!packedDir) packArchive(companion, destination);
+      checkArchive(companion, destination);
+    });
+  }
 } finally {
-  rmSync(destination, { recursive: true, force: true });
+  if (!packedDir) rmSync(destination, { recursive: true, force: true });
 }
 process.exitCode = failed ? 1 : 0;

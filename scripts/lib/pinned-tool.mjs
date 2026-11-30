@@ -103,8 +103,8 @@ async function download(url, fetchImpl) {
   throw new Error(`Could not download ${url}: ${lastError?.message ?? lastError}`);
 }
 
-function installedVersionOutput(command) {
-  const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 15_000 });
+function installedVersionOutput(command, timeout) {
+  const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout });
   return result.status === 0 ? `${result.stdout}${result.stderr}` : null;
 }
 
@@ -123,7 +123,8 @@ export async function pinnedToolPath(name, {
   platform = process.platform,
   arch = process.arch,
   fetchImpl = fetch,
-  probe = installedVersionOutput,
+  allowDownload = true,
+  probe = (command) => installedVersionOutput(command, allowDownload ? 15_000 : 1000),
 } = {}) {
   const pin = pins[name];
   if (!pin) throw new Error(`No pinned release is defined for ${name}.`);
@@ -134,6 +135,7 @@ export async function pinnedToolPath(name, {
 
   const target = join(cacheDir, `${name}-${pin.version}`, basename(pin.member));
   if (existsSync(target)) return target;
+  if (!allowDownload) return null;
 
   if (platform !== 'linux' || arch !== 'x64') {
     throw new Error(

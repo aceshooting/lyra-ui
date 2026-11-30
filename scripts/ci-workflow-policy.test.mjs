@@ -114,6 +114,48 @@ test('local aggregate builds package artifacts before workspace lint', () => {
   assert.equal(commands.filter(line => line === 'pnpm build').length, 1, 'reuse the build for later test gates');
 });
 
+test('checks every prepared companion archive when two budgets fail and an archive is missing', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-prepared-companion-sizes-'));
+  try {
+    const destination = join(root, 'packed companions');
+    mkdirSync(destination);
+    mkdirSync(join(root, 'scripts'));
+    mkdirSync(join(root, 'packages/lyra-ui/scripts'), { recursive: true });
+    writeFileSync(join(root, 'scripts/check-companion-package-sizes.mjs'), read('scripts/check-companion-package-sizes.mjs'));
+    const expected = ['translations', 'ide', 'map', '3d', 'gen', 'cdn'];
+    for (const name of expected.filter(name => name !== 'map')) {
+      writeFileSync(join(destination, `aceshooting-lyra-${name}-0.0.0.tgz`), 'fixture archive');
+    }
+    writeFileSync(join(root, 'packages/lyra-ui/scripts/check-package-size.mjs'), `import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const [option, name, tarballOption, archive, ...rest] = process.argv.slice(2);
+assert.deepEqual([option, tarballOption, ...rest], ['--package', '--tarball']);
+assert.equal(readFileSync(archive, 'utf8'), 'fixture archive');
+console.log(name);
+const findings = {
+  '@aceshooting/lyra-translations': 'packedBytes 125 exceeds hard budget 100',
+  '@aceshooting/lyra-ide': 'fileCount 208 exceeds hard budget 200',
+};
+if (findings[name]) {
+  console.error(findings[name]);
+  process.exitCode = 1;
+}
+`);
+    const result = spawnSync(process.execPath, ['scripts/check-companion-package-sizes.mjs', '--packed-dir', 'packed companions'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(result.stdout.trim().split('\n'), expected.filter(name => name !== 'map').map(name => `@aceshooting/lyra-${name}`));
+    assert.match(result.stderr, /packedBytes 125 exceeds hard budget 100[\s\S]*@aceshooting\/lyra-translations/u);
+    assert.match(result.stderr, /fileCount 208 exceeds hard budget 200[\s\S]*@aceshooting\/lyra-ide/u);
+    assert.match(result.stderr, /@aceshooting\/lyra-map: expected exactly one archive, found 0/u);
+    assert.equal(readdirSync(destination).length, 5, 'check-only mode preserves the prepared tarballs');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // Section of a top-level job body (up to the next sibling job).
 function job(text, name) {
   const start = text.indexOf(`\n  ${name}:\n`);
@@ -122,6 +164,20 @@ function job(text, name) {
   const next = rest.slice(1).search(/\n  [a-z][a-z0-9_-]*:\n/u);
   return next < 0 ? rest : rest.slice(0, next + 1);
 }
+
+test('hosted companion packaging checks all prepared archives before recording and uploading checksums', () => {
+  const steps = job(read('.github/workflows/ci.yml'), 'packed_consumer_companions');
+  const command = 'node scripts/check-companion-package-sizes.mjs --packed-dir artifacts/packed-companions';
+  assert.equal(steps.split('\n').filter(line => line.trim() === command).length, 1);
+  const guards = ['git diff --exit-code', command, 'test "${#tarballs[@]}" -eq 8', 'sha256sum', 'name: packed-companion-tarballs'];
+  let previous = steps.lastIndexOf(' pack --pack-destination ');
+  for (const guard of guards) {
+    const next = steps.indexOf(guard);
+    assert.ok(next > previous, `${guard} follows the preceding check`);
+    previous = next;
+  }
+  assert.doesNotMatch(steps, /continue-on-error|check-package-size\.mjs/u);
+});
 
 test('qualification and release Node setup never restores package-manager caches', () => {
   const workflows = new Map([

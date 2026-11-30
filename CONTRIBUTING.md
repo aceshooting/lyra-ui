@@ -41,6 +41,18 @@ Node ≥ 22, `pnpm@12.23.0` (pinned via `packageManager` in `package.json`).
 
 ## Running things locally
 
+`pnpm install` activates the project's Git hooks. Before a push, the spelling check reads the
+changed files from the commit being pushed. Run `pnpm check:spelling` once to prepare the pinned
+spelling tool. A new remote ref or a change to the spelling policy triggers a full spelling scan.
+On Linux and macOS, changes to the IDE package or its editor metadata also trigger an archive
+size check for the checked-out commit. It uses the committed manifests and takes about a second
+on a warm Linux checkout. For another revision, the hook prints how to check it explicitly.
+
+Run `pnpm check:push` to check your latest commit before pushing, or
+`pnpm check:push --base origin/main` to cover a branch's changes. Failures identify the file or
+the package budget to fix. The hosted checks also cover translations built from source, installed
+consumer bundles and browser behavior.
+
 ```bash
 pnpm test         # -r: @web/test-runner for @aceshooting/lyra-ui; the other packages run
                   #     plain Node scripts

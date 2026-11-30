@@ -435,6 +435,9 @@ pnpm check:workflow-security
 step "spelling"
 pnpm check:spelling
 
+step "pre-push tooling tests"
+pnpm test:push-checks
+
 step "Markdown links"
 pnpm check:links
 

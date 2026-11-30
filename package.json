@@ -9,6 +9,8 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
+    "check:push": "node scripts/check-push.mjs",
+    "test:push-checks": "node --test scripts/check-push.test.mjs scripts/check-push-ide-budget.test.mjs scripts/check-push-spelling.test.mjs",
     "build": "pnpm --filter @aceshooting/lyra-ui run build && pnpm -r --filter '!@aceshooting/lyra-ui' --filter '!@aceshooting/lyra-map' --filter '!@aceshooting/lyra-3d' --if-present run build",
     "test": "pnpm -r --if-present run test",
     "benchmark": "node benchmarks/run.mjs",

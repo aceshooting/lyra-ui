@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Git passes every ref update on standard input.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec node "$root/scripts/check-push.mjs" --hook
