@@ -60,7 +60,7 @@ The baseline below predates the 30.0.0 work.
 - [x] Record the earlier plan's restoration observation after the collections and map camera
   work: 505,798 of 506,953 UI lines (99.7722%) in 1,415 ordinary test files plus the native-scrollbar
   check. The original metric is not reproduced here and does not establish the Codecov goal.
-- [x] Observe a [complete successful main CI run](https://github.com/aceshooting/lyra-ui/actions/runs/39750951606)
+- [x] Observe a complete successful main CI run `39750951606`
   under 15 minutes: 13m53s across 37 jobs. Its four coverage test steps took 10m06s, 8m11s,
   9m12s and 8m07s in shard order. Measured costs are refreshed; runner variation and the
   remaining duration spread still need tracking.

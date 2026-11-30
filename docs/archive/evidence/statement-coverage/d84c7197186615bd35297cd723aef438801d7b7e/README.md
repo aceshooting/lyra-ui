@@ -43,7 +43,7 @@ transcript contains 835 passing unit tests and 230 passing Chromium checks.
 ## Completed collection
 
 The UI measurement comes from the four successful coverage shards and successful
-merge/floor job in [CI run 39666245495](https://github.com/aceshooting/lyra-ui/actions/runs/39666245495),
+merge/floor job in [CI run 39666245495](./assembly-receipt.json),
 run attempt 1. Exact committed test membership was checked against the deterministic
 four-shard partition before merging. The overall source-commit CI run had a separate
 IDE-package size failure; the coverage jobs' successful results are reported separately.
