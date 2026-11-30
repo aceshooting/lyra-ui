@@ -647,9 +647,10 @@ not replace the separate Quality tools A/B job.
    `.nvmrc` Node patch, a clean tree and a HEAD containing `origin/main`. It fetches `origin/main` and
    tags (refusing to overwrite conflicting local tags), runs `pnpm changeset version`, refreshes the
    lockfile, then follows `PACKAGE_GENERATORS` for the exact generation order (preserve tagged
-   history, stamp metadata, regenerate API and consumer references, build and measure each released
-   package). A lyra-ui release also syncs the plugin versions, runs `./package.sh`, and rebuilds and
-   remeasures because `package.sh` writes source; `node scripts/update-readme-status.mjs` runs last.
+   history, stamp metadata, regenerate the API manifest and editor data, build and measure each
+   released package). A lyra-ui release also syncs the plugin versions and runs `./package.sh` so
+   the generated reference index includes the fresh component size measurements.
+   `node scripts/update-readme-status.mjs` runs last.
    When UI or Gen releases, preparation builds Gen against the final UI output and refreshes its
    bundle version stamps only after the existing byte ceilings and dependency inventories pass.
    It never lints, tests, packs, commits, tags or pushes. Then run `pnpm release:budgets`

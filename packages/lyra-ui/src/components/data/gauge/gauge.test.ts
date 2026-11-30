@@ -2,12 +2,91 @@ import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-gauge.js';
 import type { LyraGauge, LyraGaugeThreshold } from '../../lr-gauge.js';
 import type { LyraProgressVariant } from '../../lr-progress-bar.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 
 async function fillStroke(el: LyraGauge): Promise<string> {
   await el.updateComplete;
   return getComputedStyle(el.shadowRoot!.querySelector('[part="fill"]') as SVGElement).stroke;
 }
+
+it('uses the threshold tone beneath a customizable hatch only while uncertain, in every shape', async () => {
+  for (const shape of ['radial', 'ring', 'linear'] as const) {
+    const el = (await fixture(html`<lr-gauge shape=${shape} value="78"
+      .thresholds=${[{ at: 70, variant: 'warning' }]}
+    ></lr-gauge>`)) as LyraGauge;
+    const warning = await toneStroke('warning');
+    expect(await fillStroke(el)).to.equal(warning);
+    const fill = el.shadowRoot!.querySelector('[part="fill"]')!;
+    const offset = fill.getAttribute('stroke-dashoffset');
+    expect(el.shadowRoot!.querySelectorAll('pattern').length).to.equal(0);
+    expect(el.getAttribute('aria-valuetext')).to.equal(null);
+
+    el.uncertain = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('uncertain')).to.equal(true);
+    expect(await fillStroke(el)).to.contain('#gauge-uncertain-pattern');
+    expect(fill.getAttribute('stroke-dashoffset')).to.equal(offset);
+    const pattern = el.shadowRoot!.querySelector('pattern')!;
+    expect(getComputedStyle(pattern.querySelector('rect')!).fill).to.equal(warning);
+    el.style.setProperty('--lr-gauge-uncertain-pattern', 'rebeccapurple');
+    expect(getComputedStyle(pattern.querySelector('path')!).stroke).to.equal('rgb(102, 51, 153)');
+    expect(el.getAttribute('aria-valuetext')).to.equal('78, Uncertain');
+    expect(el.getAttribute('aria-valuenow')).to.equal('78');
+
+    el.removeAttribute('uncertain');
+    expect(await fillStroke(el)).to.equal(warning);
+    expect(el.getAttribute('aria-valuetext')).to.equal(null);
+  }
+});
+
+it('localizes uncertainty alongside caller value text and keeps linear reference marks', async () => {
+  const el = (await fixture(html`<lr-gauge uncertain shape="linear" value="72"
+    value-text="72°F" target="80" aria-valuetext="Seventy-two degrees"
+  ></lr-gauge>`)) as LyraGauge;
+  expect(el.getAttribute('aria-valuetext')).to.equal('Seventy-two degrees, Uncertain');
+  expect(el.getAttribute('aria-description')).to.equal('Target: 80');
+  el.strings = { gaugeUncertain: 'Estimated' };
+  await el.updateComplete;
+  expect(el.getAttribute('aria-valuetext')).to.equal('Seventy-two degrees, Estimated');
+  expect(el.shadowRoot!.querySelector('[part="value"]')?.textContent).to.equal('72°F');
+  expect(el.shadowRoot!.querySelector('title')?.textContent).to.equal('72°F, Target: 80, Estimated');
+  el.removeAttribute('aria-valuetext');
+  await el.updateComplete;
+  expect(el.getAttribute('aria-valuetext')).to.equal('72°F, Estimated');
+  el.setAttribute('aria-valuetext', 'Temperature estimate');
+  await el.updateComplete;
+  el.uncertain = false;
+  await el.updateComplete;
+  expect(el.getAttribute('aria-valuetext')).to.equal('Temperature estimate');
+});
+
+it('provides uncertainty as a description when there is no valid meter range', async () => {
+  const el = (await fixture(html`<lr-gauge uncertain value="Infinity"
+    value-text="Unknown" aria-description="Reading unavailable"
+  ></lr-gauge>`)) as LyraGauge;
+  expect(el.getAttribute('role')).to.equal('img');
+  expect(el.getAttribute('aria-valuetext')).to.equal(null);
+  expect(el.getAttribute('aria-description')).to.equal('Reading unavailable, Uncertain');
+  el.uncertain = false;
+  await el.updateComplete;
+  expect(el.getAttribute('aria-description')).to.equal('Reading unavailable');
+});
+
+it('keeps a distinct two-tone hatch in forced colors', async () => {
+  try {
+    await setForcedColors('active');
+    const el = (await fixture(html`<lr-gauge uncertain value="75"></lr-gauge>`)) as LyraGauge;
+    const solid = (await fixture(html`<lr-gauge value="75"></lr-gauge>`)) as LyraGauge;
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    expect(await fillStroke(el)).to.contain('#gauge-uncertain-pattern');
+    const pattern = el.shadowRoot!.querySelector('pattern')!;
+    const solidStroke = await fillStroke(solid);
+    expect(getComputedStyle(pattern.querySelector('rect')!).fill).to.equal(solidStroke);
+    expect(getComputedStyle(pattern.querySelector('path')!).stroke).not.to.equal(solidStroke);
+  } finally {
+    await setForcedColors('none');
+  }
+});
 
 /** The resolved color for a given semantic tone, read through the already-established
  *  `--lr-gauge-fill` cssprop override (proven elsewhere in this file) rather than through

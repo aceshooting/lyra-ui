@@ -19,7 +19,7 @@ import { styles } from './gauge.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_gaugeLabel, LYRA_DEFAULT_gaugeTarget, LYRA_DEFAULT_gaugeTargetCeiling, LYRA_DEFAULT_gaugeTargetFloor, LYRA_DEFAULT_gaugeThresholds, LYRA_DEFAULT_gaugeValueLabel } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_gaugeLabel, LYRA_DEFAULT_gaugeTarget, LYRA_DEFAULT_gaugeTargetCeiling, LYRA_DEFAULT_gaugeTargetFloor, LYRA_DEFAULT_gaugeThresholds, LYRA_DEFAULT_gaugeUncertain, LYRA_DEFAULT_gaugeValueLabel } from '../../../internal/default-strings/data.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The rendered geometry of a gauge. */
@@ -97,6 +97,7 @@ function arcPath(startDeg: number, endDeg: number): string {
 const RADIAL_ARC_D = arcPath(START_DEG, START_DEG + SWEEP_DEG);
 const RADIAL_ARC_LENGTH = (SWEEP_DEG / 360) * 2 * Math.PI * RADIUS;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const UNCERTAIN_PATTERN_SIZE = 6;
 
 /**
  * `<lr-gauge>` — a radial, full-circle ring, or linear meter. First-party invention; no
@@ -130,6 +131,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RADIUS;
  * @cssprop [--lr-gauge-danger-fill=var(--lr-color-danger)] - Fill stroke used when the effective
  * variant is `danger`.
  * @cssprop [--lr-gauge-track-color=var(--lr-color-border)] - Stroke of the unfilled track.
+ * @cssprop [--lr-gauge-uncertain-pattern=var(--lr-color-surface)] - Stroke paint for the
+ * diagonal hatch over the effective fill color while `uncertain` is set. Forced-colors mode
+ * supplies its own system colors.
  * @status stable
  * @since 4.0.0
  */
@@ -143,6 +147,7 @@ export class LyraGauge extends LyraElement {
     gaugeTargetCeiling: LYRA_DEFAULT_gaugeTargetCeiling,
     gaugeTargetFloor: LYRA_DEFAULT_gaugeTargetFloor,
     gaugeThresholds: LYRA_DEFAULT_gaugeThresholds,
+    gaugeUncertain: LYRA_DEFAULT_gaugeUncertain,
     gaugeValueLabel: LYRA_DEFAULT_gaugeValueLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -182,6 +187,8 @@ export class LyraGauge extends LyraElement {
   /** Displayed/announced value text, e.g. `'72°F'` for a raw `value` of `72`.
    * An empty string is treated the same as unset and falls back to the numeric `value`. */
   @property({ attribute: 'value-text' }) valueText?: string;
+  /** Hatches the filled stroke and announces that the reading is uncertain. */
+  @property({ type: Boolean, reflect: true }) uncertain = false;
   /** Omits the decorative `part="value"` caption. The accessible value -- `aria-valuenow`/
    *  `aria-valuetext` and the host's computed accessible name -- comes from `value`/`valueText`
    *  directly and stays correct either way, since the caption itself is always `aria-hidden`.
@@ -227,6 +234,7 @@ export class LyraGauge extends LyraElement {
   private visibleThresholds = NO_THRESHOLDS;
   private visibleTarget?: number;
   private marksText = '';
+  private uncertaintyText = '';
 
   override connectedCallback(): void {
     this.serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
@@ -356,14 +364,22 @@ export class LyraGauge extends LyraElement {
       this.authorValueText = this.readAuthoredAriaText('aria-valuetext');
       this.authorDescription = this.readAuthoredAriaText('aria-description');
     }
-    // The author's value text stays verbatim. Describe any extra reference marks separately.
+    // Describe reference marks separately when a caller supplies the reading.
     const description = (!finiteTrio || this.authorValueText !== null || this.valueText)
       ? this.marksText || null
       : null;
+    const reading = this.authorValueText ?? valueText;
+    const details = this.authorDescription ?? description;
+    const announcedValue = this.uncertaintyText && finiteTrio
+      ? this.joinText([reading || this.displayText, this.uncertaintyText])
+      : reading;
+    const announcedDescription = this.uncertaintyText && !finiteTrio
+      ? this.joinText([details ?? '', this.uncertaintyText])
+      : details;
     this.syncingAriaText = true;
     try {
-      if (this.authorValueText === null) this.writeAriaText('aria-valuetext', valueText);
-      if (this.authorDescription === null) this.writeAriaText('aria-description', description);
+      this.writeAriaText('aria-valuetext', announcedValue, this.authorValueText);
+      this.writeAriaText('aria-description', announcedDescription, this.authorDescription);
     } finally {
       this.syncingAriaText = false;
     }
@@ -373,17 +389,23 @@ export class LyraGauge extends LyraElement {
   private readAuthoredAriaText(name: GaugeAriaText): string | null {
     const current = this.getAttribute(name);
     const marker = `data-lr-gauge-generated-${name}`;
+    const authored = this.getAttribute(`${marker}-author`);
     const generated = this.getAttribute(marker);
+    if (authored !== null) this.removeAttribute(`${marker}-author`);
     if (generated !== null) this.removeAttribute(marker);
-    return current === generated ? null : current;
+    return current === generated ? authored : current;
   }
 
-  private writeAriaText(name: GaugeAriaText, text: string | null): void {
+  private writeAriaText(name: GaugeAriaText, text: string | null, authored: string | null): void {
     if (this.getAttribute(name) === text) return;
     if (text === null) this.removeAttribute(name);
     else {
       this.setAttribute(name, text);
-      if (isServer) this.setAttribute(`data-lr-gauge-generated-${name}`, text);
+      if (isServer) {
+        const marker = `data-lr-gauge-generated-${name}`;
+        this.setAttribute(marker, text);
+        if (authored !== null) this.setAttribute(`${marker}-author`, authored);
+      }
     }
   }
 
@@ -404,6 +426,7 @@ export class LyraGauge extends LyraElement {
     this.marksText = this.visibleTarget !== undefined || this.visibleThresholds.length
       ? this.referenceText()
       : '';
+    this.uncertaintyText = this.uncertain ? this.localize('gaugeUncertain') : '';
     const finiteTrio =
       Number.isFinite(this.value) && Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi;
     if (this.authorRole === null) {
@@ -457,11 +480,23 @@ export class LyraGauge extends LyraElement {
     this.updateAriaText(finiteTrio);
   }
 
+  private renderUncertainPattern(): TemplateResult | typeof nothing {
+    if (!this.uncertain) return nothing;
+    const size = UNCERTAIN_PATTERN_SIZE;
+    return svg`<defs>
+      <pattern id="gauge-uncertain-pattern" width=${size} height=${size}
+        patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect class="uncertain-background" width=${size} height=${size}></rect>
+        <path class="uncertain-stripe" d=${`M 0 ${size / 2} H ${size}`}></path>
+      </pattern>
+    </defs>`;
+  }
+
   private renderRadial(): TemplateResult {
     const fullText = this.displayText;
     const text = abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
     const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', RADIAL_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(fullText, text, label);
+    const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
     // Dashoffset counts down from the full arc length (nothing revealed) to 0
     // (whole sweep revealed) as ratio goes 0 -> 1 — the classic "draw an SVG
     // path" technique, which transitions smoothly via plain CSS.
@@ -472,6 +507,7 @@ export class LyraGauge extends LyraElement {
       aria-hidden="true"
     >
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
+      ${this.renderUncertainPattern()}
       <path part="track" stroke-width=${STROKE} d=${RADIAL_ARC_D}></path>
       <path
         part="fill"
@@ -503,7 +539,9 @@ export class LyraGauge extends LyraElement {
     const fullText = this.displayText;
     const text = abbreviateSvgText(fullText, LINEAR_VALUE_CHARACTERS);
     const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', LINEAR_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(fullText, text, label, this.marksText);
+    const tooltip = this.captionTooltip(
+      fullText, text, label, this.joinText([this.marksText, this.uncertaintyText]),
+    );
     const dashoffset = LINEAR_LENGTH * (1 - this.ratio);
     // Under RTL the meter must still visually fill and read in the same
     // start-to-end order as the surrounding text, so the physical x=0/x=100
@@ -521,6 +559,7 @@ export class LyraGauge extends LyraElement {
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
       <svg width="100%" height="100%" viewBox="0 0 100 20" preserveAspectRatio="none"
         class=${hasMarks ? 'track-with-marks' : nothing}>
+        ${this.renderUncertainPattern()}
         <line part="track" x1=${startX} y1=${LINEAR_BAR_Y} x2=${endX} y2=${LINEAR_BAR_Y} stroke-width=${LINEAR_STROKE}></line>
         <line
           part="fill"
@@ -576,7 +615,7 @@ export class LyraGauge extends LyraElement {
     const fullText = this.displayText;
     const text = abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
     const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', RADIAL_LABEL_CHARACTERS);
-    const tooltip = this.captionTooltip(fullText, text, label);
+    const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
     const dashoffset = RING_CIRCUMFERENCE * (1 - this.ratio);
     return html`<svg
       part="base"
@@ -584,6 +623,7 @@ export class LyraGauge extends LyraElement {
       aria-hidden="true"
     >
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
+      ${this.renderUncertainPattern()}
       <circle part="track" cx=${CENTER} cy=${CENTER} r=${RADIUS} stroke-width=${STROKE}></circle>
       <circle
         part="fill"

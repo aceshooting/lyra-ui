@@ -1230,6 +1230,7 @@ export type {
 } from './components/conversation/model-settings-panel/model-settings-panel.class.js';
 export type {
   ContextMeterLegendDisplay,
+  ContextMeterMode,
   ContextMeterSegment,
   ContextMeterShape,
   ContextMeterTone,

@@ -28,12 +28,17 @@ export const styles = css`
     block-size: 100%;
   }
 
-  [part='label'] {
+  [part='label'],
+  [part='summary'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
     font-family: var(--lr-font);
+  }
+
+  [part='summary'] {
+    margin-block-end: var(--lr-space-xs);
   }
 
   /* --- bar variant ------------------------------------------------- */
@@ -243,13 +248,11 @@ export const styles = css`
      every existing meter that happens to hold a zero band. It exists so a consumer can express
      its own "nothing in this bucket" treatment through ::part(). */
 
-  /* The ring is a fixed 8em square, so a legend under it would be clipped by the host's own block
-     size. Only under with-legend does the host stop being square: the ring keeps its declared size
-     and the key flows beneath it. */
-  :host([shape='ring'][with-legend]) {
+  /* Keep the ring square and let its summary and legend take their own space. */
+  :host([shape='ring']:is([with-legend], [mode='proportion'])) {
     block-size: auto;
   }
-  :host([shape='ring'][with-legend]) svg[part='base'] {
+  :host([shape='ring']:is([with-legend], [mode='proportion'])) svg[part='base'] {
     inline-size: var(--lr-size-8em);
     block-size: var(--lr-size-8em);
   }

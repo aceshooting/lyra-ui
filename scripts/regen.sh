@@ -153,9 +153,6 @@ pnpm --filter @aceshooting/lyra-ui generate-editor-data
 step "Claude/Codex plugin manifest versions"
 pnpm plugin:sync
 
-step "plugin skill packages (generated API references + skills/*.skill)"
-./package.sh
-
 step "pnpm build"
 pnpm build
 
@@ -167,6 +164,10 @@ pnpm --filter @aceshooting/lyra-ui component-quality
 
 step "verify built component-quality evidence"
 pnpm --filter @aceshooting/lyra-ui check:component-quality:built
+
+# The LLM index reads standalone gzip measurements from component-integration.json.
+step "plugin skill packages (generated API references + skills/*.skill)"
+./package.sh
 
 step "Storybook + sitemap (storybook-static/, .storybook/sitemap.xml)"
 pnpm docs:build

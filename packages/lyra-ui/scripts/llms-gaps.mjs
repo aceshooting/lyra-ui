@@ -1,12 +1,13 @@
 // Shared gap computation between `llms-gap-report.mjs` (prints the worklist) and
 // `check-llms-freshness.mjs` (fails the build). One implementation so the report an author fixes
 // is exactly the set CI enforces.
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { splitSections, FAMILIES } from './build-llms.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
+import { collectStyleSources } from './manifest-style-reachability.mjs';
 import {
   readSourceContractBaseline,
   sourceContractCensus,
@@ -248,16 +249,15 @@ function inheritedSurfaceIsDocumented(item, text, tagByDeclaration) {
   return Boolean(baseTag && inheritsAllPublicSurface(text, baseTag));
 }
 
-/** Custom properties a component's own stylesheet reads but the manifest may not declare. */
+/** Custom properties read by styles the class actually adopts, including composed fragments. */
 function stylesheetTokens(modulePath) {
-  const dir = path.join(packageDir, path.dirname(modulePath));
-  if (!existsSync(dir)) return [];
+  const sheets = collectStyleSources(modulePath, file => {
+    const absolute = path.join(packageDir, file);
+    return existsSync(absolute) ? readFileSync(absolute, 'utf8') : undefined;
+  });
   const found = new Set();
-  for (const file of readdirSync(dir)) {
-    if (!file.endsWith('.styles.ts')) continue;
-    for (const m of readFileSync(path.join(dir, file), 'utf8').matchAll(/var\((--lr-[a-z0-9-]+)/g)) {
-      found.add(m[1]);
-    }
+  for (const source of sheets.values()) {
+    for (const match of source.matchAll(/var\(\s*(--lr-[a-z0-9-]+)/g)) found.add(match[1]);
   }
   return [...found];
 }
@@ -378,8 +378,8 @@ export function collectGaps(
         );
         // Component-scoped tokens only — the shared --lr-color-*/--lr-space-* layer lives in
         // llms/tokens.md and is deliberately not restated per component.
-        // Ownership is by the LONGEST matching tag, not merely a prefix match: sibling components
-        // sharing a directory can have tags that prefix one another (`lr-tab` / `lr-tab-group`),
+        // Ownership is by the LONGEST matching tag, not merely a prefix match: components
+        // sharing a stylesheet can have tags that prefix one another (`lr-tab` / `lr-tab-group`),
         // and a plain `startsWith` would bill `--lr-tab-group-hover-color` to `lr-tab` as well,
         // demanding it be documented in a section it has nothing to do with.
         miss(

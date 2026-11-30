@@ -41,11 +41,24 @@ export const styles = css`
     fill: none;
     stroke: var(--lr-gauge-track-color, var(--lr-color-border));
   }
+  [part='base'] {
+    --_lr-gauge-fill: var(--lr-gauge-fill, var(--_lr-gauge-variant-fill, var(--lr-color-brand)));
+  }
   [part='fill'] {
     fill: none;
-    stroke: var(--lr-gauge-fill, var(--_lr-gauge-variant-fill, var(--lr-color-brand)));
+    stroke: var(--_lr-gauge-fill);
     stroke-linecap: round;
     transition: stroke-dashoffset var(--lr-transition-base);
+  }
+  :host([uncertain]) [part='fill'] {
+    stroke: url(#gauge-uncertain-pattern) var(--_lr-gauge-fill);
+  }
+  .uncertain-background {
+    fill: var(--_lr-gauge-fill);
+  }
+  .uncertain-stripe {
+    stroke: var(--lr-gauge-uncertain-pattern, var(--lr-color-surface));
+    stroke-width: var(--lr-border-width-medium);
   }
   .track-with-marks {
     overflow: hidden;
@@ -101,6 +114,17 @@ export const styles = css`
     [part='fill'] {
       forced-color-adjust: none;
       stroke: Highlight;
+    }
+    :host([uncertain]) [part='fill'] {
+      stroke: url(#gauge-uncertain-pattern) Highlight;
+    }
+    .uncertain-background {
+      forced-color-adjust: none;
+      fill: Highlight;
+    }
+    .uncertain-stripe {
+      forced-color-adjust: none;
+      stroke: HighlightText;
     }
     [part='threshold'],
     [part='target'] {

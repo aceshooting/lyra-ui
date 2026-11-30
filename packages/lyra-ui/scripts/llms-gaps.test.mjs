@@ -161,10 +161,26 @@ test('a name containing a regex metacharacter is matched literally, not as a pat
   assert.equal(mentionsName('the literal `a.b` appears here', 'a.b'), true);
 });
 
+test('stylesheet gaps follow the adopted sheet and its shared fragments in a multi-component directory', () => {
+  withSourceContractFixture({
+    'chart.class.ts': "import { styles } from './chart.styles.js'; export class LyraChart { static styles = [styles]; }",
+    'chart.styles.ts': "import { shared } from './shared.styles.js'; export const styles = css`${shared}`;",
+    'shared.styles.ts': 'export const shared = css`:host { color: var(--lr-chart-fixture-shared); }`;',
+    'sibling.styles.ts': 'export const styles = css`:host { stroke: var(--lr-chart-fixture-sibling); }`;',
+  }, dir => {
+    const packageDir = fileURLToPath(new URL('..', import.meta.url));
+    const manifest = { modules: [{
+      path: path.relative(packageDir, path.join(dir, 'chart.class.ts')),
+      declarations: [{ kind: 'class', name: 'LyraChart', customElement: true, tagName: 'lr-chart' }],
+    }] };
+    const gaps = collectGaps(['charts'], manifest).filter(gap => gap.kind.startsWith('cssprop (stylesheet'));
+    assert.deepEqual(gaps.flatMap(gap => gap.names), ['--lr-chart-fixture-shared']);
+  });
+});
+
 test('a component-scoped token belongs to the longest matching tag, not every tag that prefixes it', () => {
-  // `lr-tab`, `lr-tab-group` and `lr-tab-panel` share one directory, so they share one stylesheet
-  // scan. A plain prefix match would bill every `--lr-tab-group-*` token to `lr-tab` as well and
-  // demand it be documented in a section it has nothing to do with.
+  // A shared stylesheet can read tokens from several related components. A plain prefix match
+  // would bill every `--lr-tab-group-*` token to `lr-tab` as well.
   const tags = ['lr-tab', 'lr-tab-group', 'lr-tab-panel'];
   assert.equal(ownsToken('lr-tab-group', '--lr-tab-group-hover-color', tags), true);
   assert.equal(ownsToken('lr-tab', '--lr-tab-group-hover-color', tags), false);

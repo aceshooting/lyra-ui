@@ -29,6 +29,15 @@ export const Bar: Story = {
   },
 };
 
+export const Proportion: Story = {
+  render: () => html`<lr-context-meter mode="proportion" label="Crossing types" unit="crossings" with-legend
+    .segments=${[
+      { label: 'Rail', value: 9, tone: 'brand' },
+      { label: 'Road', value: 4, tone: 'warning' },
+      { label: 'Other', value: 3, tone: 'neutral' },
+    ]}></lr-context-meter>`,
+};
+
 export const ArbitraryCategoryColors: Story = {
   render: () => html`<lr-context-meter total="100" label="Release categories"></lr-context-meter>`,
   play: async ({ canvasElement }) => {

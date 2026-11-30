@@ -258,16 +258,13 @@ pnpm --filter @aceshooting/lyra-ui run registration-graph
 pnpm --filter @aceshooting/lyra-ui run scoped-definitions
 
 echo
-echo "==> Regenerating llms/ reference docs and the packaged plugin/skill archives"
-./package.sh
-
-echo
 echo "==> Rebuilding final workspace output and measuring component quality"
-# Source generators above (including package.sh's documentation and skill generators) can change
-# code after earlier generation steps. Quality measurements must consume the final source tree and
-# a dist rebuilt from that tree.
 pnpm build
 node packages/lyra-ui/scripts/generate-component-quality.mjs --write --measure-gzip
+
+echo
+echo "==> Regenerating llms/ reference docs and the packaged plugin/skill archives"
+./package.sh
 
 echo
 echo "Dependency upgrade, install, workspace build, and full generated-artifact regeneration complete."

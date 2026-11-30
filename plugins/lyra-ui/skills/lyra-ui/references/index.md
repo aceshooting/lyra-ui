@@ -91,7 +91,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-flow-minimap` · lr-flow-minimap.js · `stable` since `4.0.0` · ~34 KiB gzip — a corner overview map of a `lr-flow-canvas`: scaled node rectangles plus a draggable viewport rectangle, for orientation and fast...
 - `lr-flow-controls` · lr-flow-controls.js · `stable` since `4.0.0` · ~28 KiB gzip — the canvas's button cluster: zoom in/out, fit, and interaction lock, so every flow surface ships the same affordances without hosts...
 - `lr-flow-run-status` · lr-flow-run-status.js · `stable` since `9.0.0` · ~30 KiB gzip — execution-state presentation for a `lr-flow-canvas`: pushes a `FlowRunDecorations` map into the resolved canvas (the canvas itself...
-- `lr-context-meter` · lr-context-meter.js · `stable` since `4.0.0` · ~38 KiB gzip — a segmented occupancy meter (bar or ring) for showing how a fixed capacity (a model's context window, a token budget, any consumable...
+- `lr-context-meter` · lr-context-meter.js · `stable` since `4.0.0` · ~38 KiB gzip — a segmented bar or ring showing either fixed capacity usage or each category's share of the observed total.
 - `lr-calendar` · lr-calendar.js · `stable` since `4.0.0` · ~43 KiB gzip — responsive month calendar with event markers and agenda mode.
 - `lr-timeline` · lr-timeline.js · `stable` since `4.0.0` · ~43 KiB gzip — an ordered, connected sequence of past-event rows (an audit trail, an agent action history, a changelog) composed from...
 - `lr-timeline-item` · lr-timeline-item.js · `stable` since `4.0.0` · ~30 KiB gzip — one marker + title + optional timestamp + optional description row inside `<lr-timeline>`'s default slot.
@@ -236,7 +236,7 @@ and optional peers are excluded, so a second component usually costs much less t
 ## Charts — `components/charts/` (13)
 
 - `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — the core Chart.js wrapper used directly and by the typed Chart.js tags plus `<lr-histogram>`.
-- `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~77 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
+- `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~78 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
 - `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
 - `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"bar"` default.
 - `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~98 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.

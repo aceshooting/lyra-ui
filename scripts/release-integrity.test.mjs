@@ -678,11 +678,11 @@ function assertCanonicalRegenOrder(source) {
     'pnpm --filter @aceshooting/lyra-ui design-tokens',
     'pnpm --filter @aceshooting/lyra-ui generate-editor-data',
     'pnpm plugin:sync',
-    './package.sh',
     'pnpm build',
     'pnpm --filter @aceshooting/lyra-ui exec node scripts/check-bundle-size.mjs --write-stats',
     'pnpm --filter @aceshooting/lyra-ui component-quality',
     'pnpm --filter @aceshooting/lyra-ui check:component-quality:built',
+    './package.sh',
   ];
   let cursor = -1;
   for (const command of expectedCommands) {
@@ -702,10 +702,10 @@ function assertCanonicalRegenOrder(source) {
       `regen.sh must run ${command} exactly ${expectedCount === 1 ? 'once' : `${expectedCount} times`}`,
     );
   }
-  const finalQualityCommand = expectedCommands.at(-1);
+  const finalQualityCommand = expectedCommands.at(-2);
   const finalQualityIndex = source.indexOf(`\n${finalQualityCommand}\n`);
   const afterFinalQuality = source.slice(finalQualityIndex + finalQualityCommand.length + 2);
-  for (const command of expectedCommands.slice(0, -1)) {
+  for (const command of expectedCommands.slice(0, -2)) {
     assert.equal(
       exactShellCommandCount(afterFinalQuality, command),
       0,
@@ -1329,6 +1329,15 @@ test('regen fails closed on the exact toolchain before the canonical complete ge
     () => assertCanonicalRegenOrder(duplicateLateWriter),
     /exactly once|after final component quality/u,
     'a duplicated source writer after final quality must fail the canonical-order authority',
+  );
+  const packageCommand = './package.sh';
+  const earlyPackaging = regenScript
+    .replace(`\n${packageCommand}\n`, '\n')
+    .replace('\npnpm build\n', `\n${packageCommand}\npnpm build\n`);
+  assert.throws(
+    () => assertCanonicalRegenOrder(earlyPackaging),
+    /canonical order: \.\/package\.sh/u,
+    'packaging before measurement would use stale sizes in the reference index',
   );
 });
 
@@ -2783,7 +2792,7 @@ test('editor data is generated only after its manifest and parity inventory inpu
   );
 });
 
-test('upgrade measures component quality after packaging and the final source build', () => {
+test('upgrade packages references after measuring component quality from the final build', () => {
   const upgradeScript = readFileSync(path.join(repoRoot, 'scripts/upgrade.sh'), 'utf8');
   const lastSourceWriter = upgradeScript.indexOf('run scoped-definitions');
   const finalBuild = upgradeScript.lastIndexOf('pnpm build');
@@ -2791,9 +2800,9 @@ test('upgrade measures component quality after packaging and the final source bu
   const packageScript = upgradeScript.indexOf('./package.sh');
 
   assert.ok(lastSourceWriter >= 0, 'upgrade must regenerate source-backed registrations');
-  assert.ok(packageScript > lastSourceWriter, 'upgrade must package after its source generators');
-  assert.ok(finalBuild > packageScript, 'upgrade must rebuild after package.sh finishes its generators');
+  assert.ok(finalBuild > lastSourceWriter, 'upgrade must rebuild after its source generators');
   assert.ok(quality > finalBuild, 'component quality must measure the final built output');
+  assert.ok(packageScript > quality, 'the reference index must use the fresh measurements');
   assert.equal(
     (upgradeScript.match(/generate-component-quality\.mjs --write --measure-gzip/gu) ?? []).length,
     1,

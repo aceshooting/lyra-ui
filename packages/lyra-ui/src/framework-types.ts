@@ -4013,11 +4013,13 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'legendDisplay'
       | 'locale'
+      | 'mode'
       | 'segments'
       | 'selectedIndices'
       | 'shape'
       | 'strings'
       | 'total'
+      | 'unit'
       | 'valueFormatter'
       | 'withLegend',
       {}
@@ -6842,6 +6844,7 @@ export interface LyraComponentTypeMap {
       | 'target'
       | 'targetKind'
       | 'thresholds'
+      | 'uncertain'
       | 'value'
       | 'valueText'
       | 'variant'
@@ -6856,6 +6859,7 @@ export interface LyraComponentTypeMap {
       | '--lr-gauge-neutral-fill'
       | '--lr-gauge-success-fill'
       | '--lr-gauge-track-color'
+      | '--lr-gauge-uncertain-pattern'
       | '--lr-gauge-warning-fill';
     attributeAliases: {
       'show-thresholds'?: LyraGauge['showThresholds'];

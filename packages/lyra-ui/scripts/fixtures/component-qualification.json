@@ -15521,6 +15521,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/context-meter/context-meter-proportion.test.ts",
+              "test": "lays out a proportion bar from the inline start in RTL and retains interactive labels",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/context-meter/context-meter-proportion.test.ts",
+              "test": "renders each segment against the observed sum and exposes the breakdown as a group",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/context-meter/context-meter-ring-label.test.ts",
               "test": "passes axe color-contrast with a warning arc behind the caption",
               "target": "el",
@@ -15675,6 +15687,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/context-meter/context-meter-interactive.test.ts",
+          "src/components/data/context-meter/context-meter-proportion.test.ts",
           "src/components/data/context-meter/context-meter-remediation-b09.test.ts",
           "src/components/data/context-meter/context-meter-requests.test.ts",
           "src/components/data/context-meter/context-meter-ring-label.test.ts",

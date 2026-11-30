@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -44,6 +44,9 @@ square when constrained by their container.
 - `label: string = ''`
 - `valueText?: string` (attribute `value-text` — overrides both the visible text and the host's
   default `aria-valuetext`; an empty string falls back to the numeric `value`)
+- `uncertain: boolean = false` (reflected) adds a diagonal hatch over the filled stroke in every
+  shape while preserving the color selected by `variant` or `thresholds`. The accessible reading
+  includes the localized uncertainty message alongside any caller-supplied value text.
 - `withoutValue: boolean = false` (attribute `without-value`, not reflected) — omits the decorative
   `part="value"` caption, the same way an empty `label` already omits `part="label"`.
   `aria-valuenow`/`aria-valuetext` and the host's accessible name are unaffected either way, since
@@ -87,7 +90,9 @@ the neutral loud tier follows the brand in the default look),
 `--lr-gauge-brand-fill` (default `var(--lr-color-brand)`), `--lr-gauge-success-fill` (default
 `var(--lr-color-success)`), `--lr-gauge-warning-fill` (default `var(--lr-color-warning)`), and
 `--lr-gauge-danger-fill` (default `var(--lr-color-danger)`). `--lr-gauge-track-color` (default
-`var(--lr-color-border)`) strokes the unfilled track.
+`var(--lr-color-border)`) strokes the unfilled track. `--lr-gauge-uncertain-pattern` (default
+`var(--lr-color-surface)`) sets the hatch stripe paint. Forced-colors mode uses system colors
+for both the fill and the stripes.
 
 **Optional peer deps:** none.
 
@@ -100,6 +105,7 @@ the neutral loud tier follows the brand in the default look),
   style="--lr-gauge-fill: var(--lr-color-success)"
 ></lr-gauge>
 <lr-gauge shape="linear" value="0.4" max="1" value-text="72°F"></lr-gauge>
+<lr-gauge shape="linear" value="78" value-text="78%" label="Load" uncertain></lr-gauge>
 <lr-gauge id="days-off" shape="linear" label="Days off" value="14" max="24"
   show-thresholds target="17" target-kind="floor"></lr-gauge>
 <script type="module">
@@ -159,7 +165,9 @@ the neutral loud tier follows the brand in the default look),
   to provide a custom description. The SVG and its captions are hidden from assistive technology.
 - The text for the marks can be customized through `.strings`. Use `gaugeTarget`,
   `gaugeTargetFloor`, or `gaugeTargetCeiling` with `{target}`. Use `gaugeThresholds` with
-  `{thresholds}` for the localized list of visible threshold values.
+  `{thresholds}` for the localized list of visible threshold values. Use `gaugeUncertain` for
+  the uncertainty message, which appears in the accessible description when the gauge has no
+  valid meter range.
 - `thresholds` recolors the fill from `value` alone — no reactive application-state wiring needed
   for the common success/warning/danger case. It never rewrites the `variant` property or its
   reflected attribute; the resolved color is tracked separately so a component reading back

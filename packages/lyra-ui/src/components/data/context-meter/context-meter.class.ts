@@ -28,7 +28,7 @@ import { styles } from './context-meter.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_contextMeterInputLimit, LYRA_DEFAULT_contextMeterSegmentLabel, LYRA_DEFAULT_contextMeterUsed, LYRA_DEFAULT_contextMeterUsedOfTotal } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_contextMeterInputLimit, LYRA_DEFAULT_contextMeterProportionSegment, LYRA_DEFAULT_contextMeterProportionTotal, LYRA_DEFAULT_contextMeterSegmentLabel, LYRA_DEFAULT_contextMeterUsed, LYRA_DEFAULT_contextMeterUsedOfTotal } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -37,6 +37,9 @@ export type ContextMeterTone = LyraVariant;
 /** The meter geometry. This is deliberately separate from the semantic `variant` vocabulary. */
 export type ContextMeterShape = 'ring' | 'bar';
 const CONTEXT_METER_SHAPE = literalSetConverter<ContextMeterShape>(['bar', 'ring'], 'bar');
+/** Whether shares are measured against a fixed capacity or the sum of the segments. */
+export type ContextMeterMode = 'capacity' | 'proportion';
+const CONTEXT_METER_MODE = literalSetConverter<ContextMeterMode>(['capacity', 'proportion'], 'capacity');
 /**
  * What each legend row shows beside its swatch. Combinable rather than mutually exclusive (the
  * `label | value | percentage` spelling `<lr-chart>`'s own legend uses cannot express "count AND
@@ -182,18 +185,14 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
 }
 
 /**
- * `<lr-context-meter>` — a segmented occupancy meter (bar or ring) for
- * showing how a fixed capacity (a model's context window, a token budget,
- * any consumable quota) is divided across labeled categories. First-party
- * invention; no equivalent exists in Web Awesome.
- *
- * Pure data visualization: it renders `segments`/`total` as given and never
- * computes token counts, costs, or any other domain-specific estimate
- * itself — the one exception is the plain arithmetic sum of the segment
- * values used to build the accessible "X of Y used" summary below.
+ * `<lr-context-meter>` — a segmented bar or ring showing either fixed capacity
+ * usage or each category's share of the observed total. The component accepts
+ * absolute quantities and calculates shares; domain-specific counts come from the caller.
  *
  * The visually hidden meter is named by a host `aria-label`, else `label`, and speaks the
  * "X of Y used" summary as its `aria-valuetext`; with neither name set the summary is the name.
+ * In proportion mode, a group contains the visualization and exposes the observed total
+ * and each segment's count and share.
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
@@ -212,7 +211,8 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  * @csspart segment-disabled - A band whose `segments` entry sets `disabled`. The control is
  *   genuinely disabled: no tab stop, no hover/press affordance, and activating it emits nothing.
  * @csspart label - The visible caption, when `label` is set.
- * @csspart semantic - The visually-hidden meter/group carrying aggregate range semantics.
+ * @csspart summary - The visible observed total and optional unit in proportion mode.
+ * @csspart semantic - The visually-hidden meter/group in capacity mode or the containing group in proportion mode.
  * @csspart segment-list - The visually-hidden list exposing the segment breakdown.
  * @csspart segment-item - One visually-hidden segment label/count pair.
  * @csspart legend - The visible category key rendered below the meter when `with-legend` is set.
@@ -260,6 +260,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     contextMeterInputLimit: LYRA_DEFAULT_contextMeterInputLimit,
+    contextMeterProportionSegment: LYRA_DEFAULT_contextMeterProportionSegment,
+    contextMeterProportionTotal: LYRA_DEFAULT_contextMeterProportionTotal,
     contextMeterSegmentLabel: LYRA_DEFAULT_contextMeterSegmentLabel,
     contextMeterUsed: LYRA_DEFAULT_contextMeterUsed,
     contextMeterUsedOfTotal: LYRA_DEFAULT_contextMeterUsedOfTotal,
@@ -280,11 +282,27 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
 
   static override styles = [LyraElement.styles, srOnly, styles];
 
-  /** Occupied segments, each an absolute quantity against `total` — never a percentage. */
+  /** Segments, each an absolute quantity. */
   @property({ attribute: false }) segments: readonly ContextMeterSegment[] = [];
 
-  /** The full capacity segments are measured against (e.g. a model's context window size). */
+  /** The full capacity segments are measured against in capacity mode. */
   @property({ converter: blankNumberConverter(0) }) total = 0;
+
+  private _mode: ContextMeterMode = 'capacity';
+
+  /** Capacity uses `total`. Proportion measures each segment against the sum of the segments. */
+  @property({ reflect: true, converter: CONTEXT_METER_MODE })
+  get mode(): ContextMeterMode { return this._mode; }
+  set mode(value: ContextMeterMode) {
+    const normalized = CONTEXT_METER_MODE.normalizeReflected(this, 'mode', value);
+    const previous = this._mode;
+    if (previous === normalized) return;
+    this._mode = normalized;
+    this.requestUpdate('mode', previous);
+  }
+
+  /** Caller-provided unit wording for the observed total in proportion mode. */
+  @property() unit = '';
 
   private _shape: ContextMeterShape = 'bar';
 
@@ -330,7 +348,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    * band it stands for, and it is formatted through `effectiveLocale`. Has no effect while
    * `withLegend` is unset. Folding the number into `segment.label` instead would push it into the
    * hover title and the visually-hidden breakdown too, where a screen reader would hear the count
-   * twice.
+   * twice. Proportion mode shows both count and share whenever the legend is enabled.
    */
   @property({
     attribute: 'legend-display',
@@ -402,26 +420,31 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return Math.max(0, finiteNumber(segment.value, 0));
   }
 
-  /** Sum of segment values, clamped so a negative/NaN entry can't produce a negative total. */
+  /** Sum of the normalized nonnegative segment values. */
   private get usedTotal(): number {
-    return this.effectiveSegments.reduce((sum, segment) => {
-      const next = sum + this.normalizedSegmentValue(segment);
-      return finiteNumber(next, Number.MAX_VALUE);
-    }, 0);
+    return this.effectiveSegments.reduce((sum, segment) => sum + this.normalizedSegmentValue(segment), 0);
   }
 
   /** Per-segment ratio of `value` to `total`, clamped to [0,1] and capped so the
    *  running sum across all segments never overflows past 1 — a `segments` array
    *  that sums to more than `total` still renders a fully (not over-) filled meter. */
-  private ratios(): RatioSegment[] {
-    const total = Math.max(0, finiteNumber(this.total, 0));
+  private ratios(total: number): RatioSegment[] {
     if (total <= 0) return [];
+    // Scale finite segment values before summing when their aggregate exceeds the number range.
+    let scale = 1;
+    if (!Number.isFinite(total)) {
+      scale = this.effectiveSegments.reduce(
+        (largest, segment) => Math.max(largest, this.normalizedSegmentValue(segment)),
+        0,
+      );
+      total = this.effectiveSegments.reduce((sum, segment) => sum + this.normalizedSegmentValue(segment) / scale, 0);
+    }
     const out: RatioSegment[] = [];
     let cumulative = 0;
     for (const segment of this.effectiveSegments) {
       const raw = this.normalizedSegmentValue(segment);
       const available = Math.max(0, 1 - cumulative);
-      const ratio = Math.min(raw / total, available);
+      const ratio = Math.min(raw / scale / total, available);
       cumulative += ratio;
       out.push({ segment, value: raw, ratio });
     }
@@ -436,7 +459,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  can never diverge. */
   private get clampedUsedTotal(): { used: number; total: number } {
     const total = Math.max(0, finiteNumber(this.total, 0));
-    const used = total > 0 ? Math.min(this.usedTotal, total) : this.usedTotal;
+    const segmentSum = this.usedTotal;
+    const used = total > 0 ? Math.min(segmentSum, total) : finiteNumber(segmentSum, Number.MAX_VALUE);
     return { used, total };
   }
 
@@ -458,11 +482,14 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
 
   /** Hover/`<title>` text for one segment. Templated so a locale controls
    *  where the count sits relative to the label, not just the words. */
-  private segmentTitle(segment: Readonly<ContextMeterSegment>, value = this.normalizedSegmentValue(segment)): string {
-    return this.localize('contextMeterSegmentLabel', undefined, {
+  private segmentTitle(segment: Readonly<ContextMeterSegment>, value = this.normalizedSegmentValue(segment), ratio = 0): string {
+    const values = {
       label: segment.label,
       count: this.formatSegmentCount(segment, value),
-    });
+    };
+    return this.mode === 'proportion'
+      ? this.localize('contextMeterProportionSegment', undefined, { ...values, share: this.formatShare(ratio) })
+      : this.localize('contextMeterSegmentLabel', undefined, values);
   }
 
   /** A missing or non-finite segment value reads as no data, not as a measured zero. */
@@ -570,14 +597,17 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
         aria-valuemin=${total > 0 ? '0' : nothing}
         aria-valuemax=${total > 0 ? String(total) : nothing}
       ></div>
-      ${this.interactive
-        ? nothing
-        : html`<ul part="segment-list" class="sr-only">
-            ${this.effectiveSegments.map(
-              (segment) => html`<li part="segment-item">${this.segmentTitle(segment)}</li>`,
-            )}
-          </ul>`}
+      ${this.interactive ? nothing : this.renderSegmentList()}
     `;
+  }
+
+  private renderSegmentList(ratios: RatioSegment[] = []): TemplateResult {
+    return html`<ul part="segment-list" class="sr-only">
+      ${this.effectiveSegments.map(
+        (segment, index) => html`<li part="segment-item"
+          >${this.segmentTitle(segment, ratios[index]?.value, ratios[index]?.ratio)}</li>`,
+      )}
+    </ul>`;
   }
 
   private renderBar(ratios: RatioSegment[]): TemplateResult {
@@ -586,7 +616,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
         ${this.label ? html`<div part="label" aria-hidden="true">${this.label}</div>` : nothing}
         <div part="track" aria-hidden=${this.interactive ? nothing : 'true'}>
           ${ratios.map(({ segment, value, ratio }, index) => {
-            const title = this.segmentTitle(segment, value);
+            const title = this.segmentTitle(segment, value, ratio);
             const selected = this.isSelected(index);
             const color = this.segmentColor(segment);
             const style: StyleInfo = {
@@ -627,7 +657,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       const segLen = ratio * CIRCUMFERENCE;
       const dashoffset = -cumulative * CIRCUMFERENCE;
       cumulative += ratio;
-      const title = this.segmentTitle(segment, value);
+      const title = this.segmentTitle(segment, value, ratio);
       const selected = this.isSelected(index);
       const color = this.segmentColor(segment);
       // An SVG shape cannot be a native `<button>`, so an interactive arc carries the role, its own
@@ -677,7 +707,9 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  all. Same stance, and the same `legend`/`legend-item`/`legend-swatch`/`legend-label` part
    *  names, as `<lr-sequence-strip>`'s legend. */
   private renderLegend(ratios: RatioSegment[]): TemplateResult {
-    const display = normalizeContextMeterLegendDisplay(this.legendDisplay);
+    const display = this.mode === 'proportion'
+      ? 'label-value-percent'
+      : normalizeContextMeterLegendDisplay(this.legendDisplay);
     const showsValue = display === 'label-value' || display === 'label-value-percent';
     const showsPercent = display === 'label-percent' || display === 'label-value-percent';
     return html`
@@ -738,11 +770,34 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
 
   override render(): TemplateResult {
     const notice = this.inputLimitMessage();
-    const ratios = this.ratios();
-    return html`
+    const proportion = this.mode === 'proportion';
+    const total = proportion ? this.usedTotal : Math.max(0, finiteNumber(this.total, 0));
+    const ratios = this.ratios(total);
+    const content = html`
       ${this.shape === 'ring' ? this.renderRing(ratios) : this.renderBar(ratios)}
       ${this.withLegend ? this.renderLegend(ratios) : nothing}
       ${notice ? html`<div part="limit">${notice}</div>` : nothing}
+    `;
+    if (proportion) {
+      const count = this.formatCount(finiteNumber(total, Number.MAX_VALUE));
+      const unit = normalizeLabel(this.unit);
+      const summary = unit
+        ? this.localize('contextMeterProportionTotal', undefined, { total: count, unit })
+        : count;
+      const name = normalizeLabel(this.hostAccessibleLabel) ?? normalizeLabel(this.label);
+      return html`<div
+        part="semantic"
+        role="group"
+        aria-label=${name ?? summary}
+        aria-describedby=${name === undefined ? nothing : 'proportion-summary'}
+      >
+        <div part="summary" id="proportion-summary" aria-hidden="true">${summary}</div>
+        ${content}
+        ${this.interactive && (ratios.length > 0 || this.withLegend) ? nothing : this.renderSegmentList(ratios)}
+      </div>`;
+    }
+    return html`
+      ${content}
       ${this.renderSemantics()}
     `;
   }

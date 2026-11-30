@@ -41351,6 +41351,16 @@
             "default": ""
           },
           {
+            "name": "mode",
+            "property": "mode",
+            "type": "ContextMeterMode",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "capacity"
+          },
+          {
             "name": "shape",
             "property": "shape",
             "type": "ContextMeterShape",
@@ -41369,6 +41379,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "unit",
+            "property": "unit",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "with-legend",
@@ -41423,6 +41443,16 @@
             "default": ""
           },
           {
+            "name": "mode",
+            "attribute": "mode",
+            "type": "ContextMeterMode",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "capacity"
+          },
+          {
             "name": "segments",
             "attribute": null,
             "type": "readonly ContextMeterSegment[]",
@@ -41461,6 +41491,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "unit",
+            "attribute": "unit",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "valueFormatter",
@@ -41564,6 +41604,10 @@
           },
           {
             "name": "semantic",
+            "deprecated": null
+          },
+          {
+            "name": "summary",
             "deprecated": null
           },
           {
@@ -73023,6 +73067,16 @@
             "default": "neutral"
           },
           {
+            "name": "uncertain",
+            "property": "uncertain",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "value",
             "property": "value",
             "type": "number",
@@ -73162,6 +73216,16 @@
             "default": "[]"
           },
           {
+            "name": "uncertain",
+            "attribute": "uncertain",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "value",
             "attribute": "value",
             "type": "number",
@@ -73269,6 +73333,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-gauge-uncertain-pattern",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
           },
           {
             "name": "--lr-gauge-warning-fill",

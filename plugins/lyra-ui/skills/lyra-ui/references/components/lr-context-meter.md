@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-context-meter-segment-color`; `segment`: `--lr-context-meter-segment-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -17,25 +17,26 @@
 
 ## `lr-context-meter`
 
-A segmented occupancy meter (bar or ring) for showing how a fixed capacity — a model's context
-window, a token budget, any consumable quota — is divided across labeled categories. First-party
-invention (no Web Awesome equivalent). Pure data visualization: it renders `segments`/`total` exactly
-as given and never computes token counts, costs, or any other domain-specific estimate itself — the
-one exception is the plain arithmetic sum of segment values used to build the accessible "X of Y
-used" summary.
+A segmented bar or ring that shows fixed capacity usage or each category's share of the observed
+total. Supply absolute quantities and the component calculates their shares.
 
 **Properties:**
 
 - `segments: ContextMeterSegment[] = []` (attribute: false, JS-only) — `{ label: string; value:
 number; tone?: 'brand' | 'success' | 'warning' | 'danger' | 'neutral'; color?: string; disabled?:
-boolean }[]`. `value` is an _absolute_
-  quantity measured against `total`, never a pre-computed percentage.
+boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured against `total`.
   `color`, when supplied, is a sanitized arbitrary CSS color that takes precedence over `tone`.
   `disabled`, when set, marks that band non-actionable while `interactive` is set: its control
   renders genuinely disabled (no tab stop, no hover/press affordance) and activating it emits no
   `lr-segment-activate-request`.
 - `total: number = 0` — the full capacity segments are measured against (e.g. a model's context
   window size).
+- `mode: ContextMeterMode = 'capacity'` (`'capacity' | 'proportion'`, reflected) — capacity mode
+  measures usage against `total`. Proportion mode uses the sum of the normalized segment values,
+  displays it in `[part="summary"]`, and exposes a group with the total and the breakdown.
+  If every normalized segment value is zero, the track is empty and legend shares are zero.
+- `unit: string = ''` — optional caller-provided wording appended to the proportion total, such as
+  `"crossings"`. The `contextMeterProportionTotal` message controls the count and unit order.
 - `shape: ContextMeterShape = 'bar'` (`'bar' | 'ring'`, reflected) — the v9 geometry name;
   `variant` remains reserved for semantic tone across Lyra.
 - `label: string = ''` — overall accessible caption, e.g. `"128K context window"`. Also rendered
@@ -57,7 +58,8 @@ boolean }[]`. `value` is an _absolute_
   numbers are formatted through `effectiveLocale`. Combinable rather than mutually exclusive,
   unlike `lr-chart`'s `label | value | percentage` legend vocabulary, because a part-to-whole key is
   ordinarily read as "count AND share". A foreign attribute value normalizes to `'label'`. No
-  effect while `withLegend` is unset.
+  effect while `withLegend` is unset. In proportion mode the enabled legend always shows each
+  label, count, and share.
 - `valueFormatter?: (value: number, context: { readonly locale: string }) => string` (attribute:
   false) — formats every token count: the used/total summary, each segment's title and breakdown
   entry, and `[part="legend-value"]`. Same shape as `lr-budget-meter`'s `valueFormatter`; receives
@@ -85,6 +87,25 @@ Accessible summaries, segment tooltips, and ring titles format normalized nonneg
 using `effectiveLocale` (up to three fraction digits, more below one, so a small quantity never reads
 0). A host `aria-label`, else `label`, names the nested meter owner, which then speaks the generated
 aggregate summary as its `aria-valuetext`.
+In proportion mode that same label precedence names the group, whose description is the observed
+total. Without a label, the total names the group.
+
+```ts
+import '@aceshooting/lyra-ui/components/lr-context-meter.js';
+
+const meter = document.querySelector('lr-context-meter');
+if (meter) {
+  meter.mode = 'proportion';
+  meter.label = 'Crossing types';
+  meter.unit = 'crossings';
+  meter.withLegend = true;
+  meter.segments = [
+    { label: 'Rail', value: 9, tone: 'brand' },
+    { label: 'Road', value: 4, tone: 'warning' },
+    { label: 'Other', value: 3, tone: 'neutral' },
+  ];
+}
+```
 
 **Events:** `lr-segment-activate-request` — a band or its legend row was activated while `interactive` is
 set. `detail: { index: number; label: string; value: number }`, bubbling and composed like every
@@ -102,8 +123,9 @@ counts using the `contextMeterInputLimit` message. Later limit changes are annou
 
 **Slots:** none.
 
-**CSS parts:** `base` (a `<div>` for `bar`, an `<svg>` for `ring`), `semantic` (the visually hidden
-meter semantics), `track` (the unfilled/empty capacity), `segment` (one occupied segment — carries
+**CSS parts:** `base` (a `<div>` for `bar`, an `<svg>` for `ring`), `semantic` (the hidden semantic
+node in capacity mode or the containing group in proportion mode), `summary` (the visible observed
+total and optional unit in proportion mode), `track` (the unfilled/empty capacity), `segment` (one occupied segment — carries
 `data-tone` and, for custom colors, `--lr-context-meter-segment-color`), `segment-list` (the hidden
 category list), `segment-item` (one hidden category/value entry), `label`, and — only under
 `withLegend` — `legend`, `legend-item`, `legend-swatch` (carrying the same `data-tone` and custom
@@ -205,6 +227,6 @@ need more width to stay visually distinct than a gauge's single fill arc.
 
 - `part="segment-item"` — One visually-hidden segment label/count pair.
 - `part="segment-list"` — The visually-hidden list exposing the segment breakdown.
-- `part="semantic"` — The visually-hidden meter/group carrying aggregate range semantics.
+- `part="semantic"` — The hidden semantic node in capacity mode or the containing group in proportion mode.
 
 ---

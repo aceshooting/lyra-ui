@@ -26,3 +26,15 @@ it('keeps the authored value text and updates the generated description after hy
   expect(gauge.getAttribute('aria-valuetext')).to.equal('14, Target: 17');
   expect(gauge.getAttribute('aria-description')).to.equal('Target: 18');
 });
+
+it('hydrates uncertainty and restores the authored reading when certainty changes', async () => {
+  const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
+    value="14" aria-valuetext="Fourteen degrees" uncertain></lr-gauge>`);
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('Fourteen degrees, Uncertain');
+  expect(gauge.shadowRoot!.querySelectorAll('pattern').length).to.equal(1);
+
+  gauge.uncertain = false;
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('Fourteen degrees');
+  expect(gauge.shadowRoot!.querySelectorAll('pattern').length).to.equal(0);
+});

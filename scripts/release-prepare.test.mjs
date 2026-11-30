@@ -152,7 +152,6 @@ for (const released of [
       mkdirSync(docs, { recursive: true });
       mkdirSync(join(gen, 'scripts'), { recursive: true });
       writeFileSync(join(gen, 'metadata.json'), '"current"');
-      writeFileSync(join(ui, 'source-revision.json'), '"initial"');
       // Source metadata starts at the unchanged version; the released UI generator updates it.
       writeFileSync(join(ui, 'metadata.json'), '"current"');
       writeFileSync(join(root, 'package.json'), JSON.stringify({
@@ -186,11 +185,10 @@ const ui = new URL('packages/lyra-ui/', root);
 const metadata = new URL('metadata.json', ui);
 const declaration = new URL('dist/localization.d.ts', ui);
 const gen = new URL('packages/lyra-gen/', root);
-const revision = new URL('source-revision.json', ui);
+const quality = new URL('component-integration.json', ui);
 const task = process.argv[2];
 if (task === 'metadata') writeFileSync(metadata, '"released"');
 if (task === 'gen-metadata') writeFileSync(new URL('metadata.json', gen), '"released"');
-if (task === 'packaged') writeFileSync(revision, '"packaged"');
 if (task === 'map') {
   mkdirSync(new URL('packages/lyra-map/dist/', root), { recursive: true });
   writeFileSync(new URL('packages/lyra-map/dist/index.d.ts', root), 'map declarations');
@@ -198,10 +196,14 @@ if (task === 'map') {
 if (task === 'ui') {
   assert.equal(readFileSync(new URL('packages/lyra-map/dist/index.d.ts', root), 'utf8'), 'map declarations');
   mkdirSync(new URL('dist/', ui), { recursive: true });
-  writeFileSync(declaration, JSON.stringify({ metadata: JSON.parse(readFileSync(metadata)), revision: JSON.parse(readFileSync(revision)) }));
+  writeFileSync(declaration, JSON.stringify({ metadata: JSON.parse(readFileSync(metadata)) }));
 }
 if (task === 'docs' || task === 'quality') {
   assert.equal(JSON.parse(readFileSync(declaration)).metadata, process.env.EXPECTED_METADATA);
+}
+if (task === 'quality') writeFileSync(quality, readFileSync(declaration));
+if (task === 'packaged') {
+  assert.deepEqual(JSON.parse(readFileSync(quality)), JSON.parse(readFileSync(declaration)));
 }
 if (task === 'gen') {
   mkdirSync(new URL('dist/', gen), { recursive: true });
@@ -212,7 +214,6 @@ if (task === '--refresh-versions') {
   const built = JSON.parse(readFileSync(new URL('dist/ui-input.json', gen)));
   assert.deepEqual(built, JSON.parse(readFileSync(declaration)));
   assert.equal(built.metadata, process.env.EXPECTED_METADATA);
-  assert.equal(built.revision, process.env.EXPECTED_REVISION);
   assert.equal(JSON.parse(readFileSync(new URL('metadata.json', gen))), process.env.EXPECTED_GEN_METADATA);
 }
 appendFileSync(new URL('steps.log', root), task + '\\n');
@@ -230,7 +231,6 @@ appendFileSync(new URL('steps.log', root), task + '\\n');
           env: {
             ...process.env,
             EXPECTED_METADATA: uiReleased ? 'released' : 'current',
-            EXPECTED_REVISION: uiReleased ? 'packaged' : 'initial',
             EXPECTED_GEN_METADATA: genReleased ? 'released' : 'current',
           },
           encoding: 'utf8',
@@ -245,8 +245,10 @@ appendFileSync(new URL('steps.log', root), task + '\\n');
       if (released.includes('@aceshooting/lyra-docs')) {
         assert.ok(tasks.indexOf('ui') < tasks.indexOf('docs'), 'UI declarations exist before docs builds');
       }
-      assert.equal(tasks.filter(task => task === 'ui').length, uiReleased ? 2 : needsUI ? 1 : 0,
-        'a prerequisite is prepared once, plus the post-packaging UI rebuild when released');
+      assert.equal(tasks.filter(task => task === 'ui').length, needsUI ? 1 : 0,
+        'each build prerequisite is prepared once');
+      assert.equal(tasks.filter(task => task === 'quality').length, uiReleased ? 1 : 0);
+      assert.equal(tasks.filter(task => task === 'packaged').length, uiReleased ? 1 : 0);
       assert.equal(tasks.filter(task => task === 'metadata').length, uiReleased ? 1 : 0,
         'an unchanged prerequisite is built without regenerating its release metadata');
       assert.equal(tasks.filter(task => task === 'gen').length, refreshGen ? 1 : 0,
@@ -297,7 +299,6 @@ test('release preparation runs every per-package generator in dependency order',
     'framework-types',
     'design-tokens',
     'generate-editor-data',
-    'llms',
     'build',
     'component-quality',
   ]);
@@ -407,15 +408,15 @@ exit 73
   }
 });
 
-test('a lyra-ui release syncs the plugin, repackages, and rebuilds quality evidence before the README', () => {
+test('a lyra-ui release packages references after measuring component quality and syncing the plugin', () => {
   const lines = render(releasePreparationSteps(['@aceshooting/lyra-ui', '@aceshooting/lyra-flags']));
   const lastQuality = lines.lastIndexOf('pnpm --filter @aceshooting/lyra-flags --if-present run component-quality');
   const recipes = indexAfter(lines, 'node scripts/update-framework-recipe-versions.mjs', lastQuality);
   const sync = indexAfter(lines, 'node scripts/sync-plugin-version.mjs', recipes);
-  const pack = indexAfter(lines, './package.sh', sync);
-  const rebuild = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui run build', pack);
-  const remeasure = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui run component-quality', rebuild);
-  const readme = indexAfter(lines, 'node scripts/update-readme-status.mjs', remeasure);
+  const build = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui --if-present run build');
+  const measure = indexAfter(lines, 'pnpm --filter @aceshooting/lyra-ui --if-present run component-quality', build);
+  const pack = indexAfter(lines, './package.sh', Math.max(sync, measure));
+  const readme = indexAfter(lines, 'node scripts/update-readme-status.mjs', pack);
   assert.equal(readme, lines.length - 1, 'the README status update is the final step');
 });
 

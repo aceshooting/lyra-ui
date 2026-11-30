@@ -78,6 +78,17 @@ export const WithValueText: Story = {
   render: () => html`<lr-gauge value="72" max="100" label="Temp" .valueText=${'72°F'}></lr-gauge>`,
 };
 
+export const Uncertain: Story = {
+  render: () => html`
+    <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap">
+      ${(['radial', 'ring', 'linear'] as const).map((shape) => html`
+        <lr-gauge shape=${shape} label="Load" value="78" value-text="78%" uncertain
+          .thresholds=${[{ at: 70, variant: 'warning' }]}></lr-gauge>
+      `)}
+    </div>
+  `,
+};
+
 export const AuthoredRoleAndLongText: Story = {
   render: () => html`
     <lr-gauge
