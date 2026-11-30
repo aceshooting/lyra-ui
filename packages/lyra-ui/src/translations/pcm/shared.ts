@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} out of {total} node dey visible.',
     other: '{visible} out of {total} nodes dey visible.',
   },
+  stepperStateCompleted: 'E don finish',
   sourceSearchUnavailable: 'Search no dey available for dis data source.',
   sourceSelectionLoading: 'Selected items dey load…',
   sourceSelectionFailed: 'Di selected items no fit load.',

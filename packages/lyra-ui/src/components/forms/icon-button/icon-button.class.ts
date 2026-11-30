@@ -90,7 +90,7 @@ function namesControl(nodes: Iterable<Node>): boolean {
  * value; whitespace-only is ignored), then `label`, then a name the slotted content already carries; the localized generic
  * fallback applies only when none of them supplies one.
  *
- * Set `icon` for one of `<lr-icon>`'s named glyphs, or slot your own content instead. Slotted
+ * Set `icon` for a named glyph or `path` for SVG path data, or supply slotted content. Slotted
  * content is a **sibling** of the built-in glyph rather than being piped through `<lr-icon>`, so
  * any complete element — an `<svg>`, an `<img>`, an `<lr-flag>` — renders at its own natural
  * aspect ratio instead of being forced into a 1:1 box. Bare SVG geometry (`<path>`, `<circle>`,
@@ -181,7 +181,7 @@ function namesControl(nodes: Iterable<Node>): boolean {
  *   reference can. Per ARIA it wins over `aria-label`/`label` and the localized fallback name.
  * @attr rel - Independently settable author relationship tokens (no default). `opener` is always
  *   stripped, and any `target` force-adds the non-removable `noopener noreferrer` guard.
- * @slot - Optional custom icon content, rendered beside (not inside) the `icon` glyph. `flip` and
+ * @slot - Optional custom icon content, rendered beside the nested glyph. `flip` and
  *   `rotate` transform it as one group, so a slotted directional `<svg>` follows `flip="rtl"`.
  * @csspart base - Shoelace compatibility name for the interactive native control; use `button`.
  * @csspart button - Native button, or the native anchor in safe link mode. The same node also
@@ -279,6 +279,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   @property()
   get name(): string { return this.icon; }
   set name(next: string | undefined) { this.icon = next ?? ''; }
+  /** Raw SVG path data for the nested icon's 24 × 24 viewBox. Follows `lr-icon` source precedence. */
+  @property({ useDefault: true }) path = '';
   /** Icon-library name forwarded to the nested `<lr-icon>`. */
   @property() library?: string;
   /** Remote SVG URL forwarded to the nested `<lr-icon>` and handled by its guarded loader. */
@@ -286,12 +288,12 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   /** Mirrors the glyph with `<lr-icon>`'s `flip` semantics: `x`/`horizontal`, `y`/`vertical` and
    *  `both` are physical axes; `rtl` mirrors on the x axis only under a right-to-left direction, so
    *  a directional chevron follows reading order. Forwarded to the nested `<lr-icon>` for an
-   *  `icon`/`src` glyph, and applied to the wrapper around slotted custom icon content (an `<svg>`,
+   *  nested glyph, and applied to the wrapper around slotted custom icon content (an `<svg>`,
    *  an `<lr-icon>`, bare geometry), so each is transformed exactly once. Unset by default: no
    *  mirroring. */
   @property() flip?: LyraIconFlip;
   /** Clockwise rotation in degrees, composed with `flip`. Forwarded to the nested `<lr-icon>`'s
-   *  `rotate` for an `icon`/`src` glyph, and applied to the wrapper around slotted custom icon
+   *  `rotate` for the nested glyph, and applied to the wrapper around slotted custom icon
    *  content. Defaults to `0` (no transform). */
   @property({ converter: blankNumberConverter(0) }) rotate = 0;
   /** Accessible name forwarded to the internal native button or anchor; bound to the host's `aria-label` attribute. Takes precedence over `label`. */
@@ -550,9 +552,10 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     // Slotted custom content (and its bare-geometry clone) sits in a wrapper that stays
     // `display: contents` until `flip`/`rotate` asks for a transform; the nested `<lr-icon>` stays
     // outside it, so it is transformed by its own `flip`/`rotate` and never twice.
-    const content = html`${this.icon || this.src
+    const content = html`${this.icon || this.path || this.src
       ? html`<lr-icon
           name=${this.icon || nothing}
+          path=${this.path || nothing}
           library=${this.library || nothing}
           src=${this.src || nothing}
           flip=${this.flip || nothing}

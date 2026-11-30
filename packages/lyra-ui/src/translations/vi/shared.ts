@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '{visible} nút hiển thị trên tổng số {total} nút.',
   },
+  stepperStateCompleted: 'Đã hoàn tất',
   sourceSearchUnavailable: 'Nguồn dữ liệu này không hỗ trợ tìm kiếm.',
   sourceSelectionLoading: 'Đang tải các mục đã chọn…',
   sourceSelectionFailed: 'Không thể tải các mục đã chọn.',

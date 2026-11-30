@@ -24,7 +24,7 @@ export interface LyraTabEventMap {
  * `<lr-tab>` — one tab in a `<lr-tab-group>`'s strip. Mirrors `wa-tab` / `sl-tab`.
  *
  * A declarative descriptor, not the interactive control: `<lr-tab-group>` renders the real
- * `role="tab"` button and projects this element's content into it, so the whole ARIA and
+ * `role="tab"` control (an anchor for an enabled tab with a safe `href`) and projects this element's content into it, so the whole ARIA and
  * roving-tabindex contract stays in one place. That means the content may be rich (an icon plus a
  * label, a badge), but its direct element roots are inert while projected so the button remains the
  * sole action. The group's real button gets only the default slot's accessibility-exposed flattened
@@ -73,6 +73,9 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
   /** The `name` of the `<lr-tab-panel>` this tab reveals. */
   @property({ reflect: true }) panel = '';
 
+  /** Optional navigation URL for the owning group's native tab link. */
+  @property({ reflect: true }) href = '';
+
   /** Removes the tab from keyboard navigation and prevents activation. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
@@ -109,6 +112,7 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
   };
 
   private onCloseClick = (event: MouseEvent): void => {
+    event.preventDefault();
     event.stopPropagation();
     this.requestCloseFromOwner();
   };

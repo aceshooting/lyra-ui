@@ -22,9 +22,9 @@ export const styles = css`
   /* Hover/active below (on both this compound selector's parts) only ever repaint background, so
      background-color is all this needs; without it the nav button's and day cell's fill snaps
      while lr-button/lr-icon-button ease. */
-  button[part~='nav'], [part='day'] { min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); border: var(--lr-border-width-thin) solid var(--lr-color-border); background: var(--lr-color-surface); color: var(--lr-color-text); cursor: pointer; font: inherit; ${interactiveTransition} }
+  button[part~='nav'], [part~='day'] { min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); border: var(--lr-border-width-thin) solid var(--lr-color-border); background: var(--lr-color-surface); color: var(--lr-color-text); cursor: pointer; font: inherit; ${interactiveTransition} }
   button[part~='nav'] { padding-inline: var(--lr-space-s); border-radius: var(--lr-radius); }
-  button[part~='nav']:disabled, [part='day'][aria-disabled='true'] {
+  button[part~='nav']:disabled, [part~='day'][aria-disabled='true'] {
     cursor: default;
     pointer-events: none;
   }
@@ -38,33 +38,45 @@ export const styles = css`
     ${focusRingInwardOffset}
   }
   /* Paint priority runs from month context through selection, pointer feedback and focus. */
-  [part='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface)); }
-  [part='day'][data-today='true'] { outline: var(--lr-border-width-medium) solid var(--lr-calendar-day-today-outline-color, var(--lr-color-brand)); outline-offset: calc(var(--lr-border-width-medium) * -1); }
-  [part='day'][data-selected='true'] {
+  [part~='day'][data-outside='true'] { color: var(--lr-calendar-day-outside-color, var(--lr-color-text-quiet)); background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface)); }
+  [part~='day'][data-today='true'] { outline: var(--lr-border-width-medium) solid var(--lr-calendar-day-today-outline-color, var(--lr-color-brand)); outline-offset: calc(var(--lr-border-width-medium) * -1); }
+  [part~='day'][data-selected='true'] {
     background: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
   }
   /* An unselected day hovers with a neutral step off the surface, never the selected fill, so the
      day under the pointer cannot pass for the selection. */
-  [part='day']:hover {
+  [part~='day']:hover {
     background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-color-surface)')});
   }
-  [part='day']:active {
+  [part~='day']:active {
     background: var(--lr-calendar-day-active-bg, ${activeFill(`var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`)});
   }
-  [part='day'][data-selected='true']:hover {
+  [part~='day'][data-selected='true']:hover {
     background: var(--lr-calendar-day-hover-bg, ${hoverFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
   }
-  [part='day'][data-selected='true']:active {
+  [part~='day'][data-selected='true']:active {
     background: var(--lr-calendar-day-active-bg, ${activeFill('var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet))')});
   }
-  [part='day']:focus-visible {
+  [part~='day']:focus-visible {
     ${focusRingInwardOffset}
   }
   [part='weekdays'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   [part='weekday'] { padding: var(--lr-space-xs); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); text-align: center; }
   [part='grid'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border); border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border); }
+  :host([show-week-numbers]) :is([part='weekdays'], [part='grid']) {
+    grid-template-columns: var(--lr-icon-button-size) repeat(7, minmax(0, 1fr));
+  }
+  [part='week-number'] {
+    min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size);
+    padding: 0; border: 0; border-radius: var(--lr-radius); font: inherit;
+    color: var(--lr-color-text); background: var(--lr-color-surface); cursor: pointer;
+    ${interactiveTransition}
+  }
+  [part='week-number']:hover { background: var(--lr-color-brand-quiet); }
+  [part='week-number']:active { background: ${activeFill('var(--lr-color-brand-quiet)')}; }
+  [part='week-number']:focus-visible { ${focusRingInwardOffset} }
   [part='week'] { display: contents; }
-  [part='day'] { display: flex; flex-direction: column; align-items: stretch; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-space-xs); border-block-start: 0; border-inline-start: 0; text-align: start; }
+  [part~='day'] { display: flex; flex-direction: column; align-items: stretch; min-block-size: var(--lr-calendar-day-min-block-size, var(--lr-size-6rem)); padding: var(--lr-space-xs); border-block-start: 0; border-inline-start: 0; text-align: start; }
   [part='date'] { font-weight: var(--lr-font-weight-semibold); }
   [part='event'] { overflow: hidden; box-sizing: border-box; inline-size: 100%; min-inline-size: var(--lr-size-1-5rem); min-block-size: var(--lr-size-1-5rem); margin-block-start: var(--lr-space-2xs); padding: var(--lr-space-2xs); border: 0; border-radius: var(--lr-radius); background: var(--lr-calendar-event-bg, var(--lr-color-brand)); color: var(--lr-calendar-event-color, var(--lr-color-on-brand)); font: inherit; font-size: var(--lr-font-size-sm); text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   [part='day-content'] { min-inline-size: 0; margin-block-start: var(--lr-space-2xs); font-size: var(--lr-font-size-xs); overflow-wrap: anywhere; }
@@ -94,18 +106,18 @@ export const styles = css`
   /* Hover/active below only repaint background, so that is all this needs; without it this
      event's fill snaps while lr-button/lr-icon-button ease. */
   [part='agenda-event'] { padding: var(--lr-space-s); border: 0; border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-brand); background: var(--_lr-calendar-agenda-event-background, var(--lr-color-surface)); color: var(--_lr-calendar-agenda-event-foreground, var(--lr-color-text)); font: inherit; text-align: start; cursor: pointer; ${interactiveTransition} }
-  @container (max-inline-size: 28rem) { [part='day'] { min-block-size: var(--lr-calendar-day-min-block-size-narrow, var(--lr-size-4rem)); } [part='event'] { font-size: var(--lr-font-size-xs); } }
+  @container (max-inline-size: 28rem) { [part~='day'] { min-block-size: var(--lr-calendar-day-min-block-size-narrow, var(--lr-size-4rem)); } [part='event'] { font-size: var(--lr-font-size-xs); } }
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
 
   @media (forced-colors: active) {
-    [part='day'][data-selected='true'] {
+    [part~='day'][data-selected='true'] {
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(var(--lr-border-width-medium) * -1);
     }
-    [part='day'][data-today='true'] {
+    [part~='day'][data-today='true'] {
       border-style: double;
     }
-    [part='day']:hover,
+    [part~='day']:hover,
     button[part~='nav']:hover,
     [part='agenda-event']:hover {
       outline: var(--lr-border-width-thin) dashed Highlight;

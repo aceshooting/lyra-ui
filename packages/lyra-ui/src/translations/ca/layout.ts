@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Tanca {label}',
   tabGroupMore: 'Més',
-  stepperStateCompleted: 'Completat',
   stepperStateError: 'Error',
   stepperStatePending: 'No iniciat',
   stepperStateLocked: 'Bloquejat',

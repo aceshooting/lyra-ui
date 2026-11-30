@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'; import { html } from 'lit'; import '../../lr-calendar.js';
 const meta: Meta = { title: 'Calendar', component: 'lr-calendar', tags: ['autodocs'] }; export default meta; type Story = StoryObj;
+export const WeekNumbers: Story = {
+  render: () => html`<lr-calendar show-week-numbers first-day-of-week="mon" view-date="2021-01-01"></lr-calendar>`,
+};
 export const Month: Story = { render: () => html`<lr-calendar view-date="2026-07-01" .events=${[{ date: '2026-07-15', title: 'Planning review' }, { date: '2026-07-22', title: 'Release' }]}></lr-calendar>` };
 
 /** Agenda is a closed display mode; invalid values normalize back to the month view. */
@@ -159,4 +162,29 @@ export const ExternalMonthControl: Story = {
       if (input) input.value = event.detail.viewDate.slice(0, 7);
     }}></lr-calendar>
   `,
+};
+
+export const DayParts: Story = {
+  render: () => {
+    const restDates = new Set(['2026-07-12', '2026-07-19', '2026-07-26']);
+    return html`
+      <style>
+        lr-calendar[data-rest-days]::part(day-rest) {
+          border-inline-end-style: dashed;
+          border-inline-end-color: var(--lr-color-brand);
+        }
+        @media (forced-colors: active) {
+          lr-calendar[data-rest-days]::part(day-rest) {
+            border-inline-end-color: CanvasText;
+          }
+        }
+      </style>
+      <lr-calendar
+        data-rest-days
+        view-date="2026-07-01"
+        .dayParts=${(_date: Date, context: { date: string }) => restDates.has(context.date) ? ['day-rest'] : undefined}
+        .dayContent=${(_date: Date, context: { date: string }) => restDates.has(context.date) ? 'Rest day' : undefined}
+      ></lr-calendar>
+    `;
+  },
 };

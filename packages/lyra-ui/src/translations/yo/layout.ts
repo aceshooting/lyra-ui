@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Pa {label} dé',
   tabGroupMore: 'Síwájú sí i',
-  stepperStateCompleted: 'Ó parí',
   stepperStateError: 'Àṣìṣe',
   stepperStatePending: 'Kò tíì bẹ̀rẹ̀',
   stepperStateLocked: 'Títì',

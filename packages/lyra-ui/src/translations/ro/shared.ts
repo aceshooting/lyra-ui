@@ -176,6 +176,7 @@ const strings: LyraLocaleStrings = {
     few: 'Vizibile: {visible} din {total} noduri.',
     other: 'Vizibile: {visible} din {total} de noduri.',
   },
+  stepperStateCompleted: 'Finalizat',
   sourceSearchUnavailable: 'Căutarea nu este disponibilă pentru această sursă de date.',
   sourceSelectionLoading: 'Se încarcă elementele selectate…',
   sourceSelectionFailed: 'Elementele selectate nu au putut fi încărcate.',

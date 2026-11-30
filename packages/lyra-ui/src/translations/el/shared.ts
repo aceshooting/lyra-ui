@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} ορατός από {total} κόμβο.',
     other: '{visible} ορατοί από {total} κόμβους.',
   },
+  stepperStateCompleted: 'Ολοκληρώθηκε',
   sourceSearchUnavailable: 'Η αναζήτηση δεν είναι διαθέσιμη για αυτή την πηγή δεδομένων.',
   sourceSelectionLoading: 'Φόρτωση επιλεγμένων στοιχείων…',
   sourceSelectionFailed: 'Δεν ήταν δυνατή η φόρτωση των επιλεγμένων στοιχείων.',

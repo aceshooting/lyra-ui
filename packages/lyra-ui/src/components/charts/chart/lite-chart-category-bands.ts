@@ -1,5 +1,6 @@
 import { svg, nothing } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { getSegmenter } from '../../../internal/intl-cache.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 
 /** An inclusive range of categories. Numeric endpoints are zero-based indices;
@@ -82,10 +83,25 @@ export function resolveCategoryBands(
   return ranges;
 }
 
+/** Keep the cut before the first incomplete grapheme (or code point without Segmenter). */
+export function categoryBandLabelPrefix(label: string, end: number, locale: string | undefined): string {
+  if (typeof Intl.Segmenter === 'function') {
+    const cluster = getSegmenter(locale, { granularity: 'grapheme' }).segment(label).containing(end);
+    return label.slice(0, cluster?.index ?? end);
+  }
+  const final = label.charCodeAt(end - 1);
+  return label.slice(0, final >= 0xd800 && final <= 0xdbff ? end - 1 : end);
+}
+
+export function categoryBandLabelX(center: number, left: number, right: number, width: number): number {
+  return Math.max(left + width / 2, Math.min(center, right - width / 2));
+}
+
 export function renderCategoryBands(
   ranges: readonly BandRange[],
   bounds: (start: number, end: number) => readonly [number, number] | undefined,
-  idPrefix: string, plotY: number, plotHeight: number, stripHeight: number, fontSize: number,
+  idPrefix: string, plotX: number, plotWidth: number, plotY: number, plotHeight: number,
+  stripHeight: number, fontSize: number, locale: string | undefined,
   onMove?: (event: PointerEvent, start: number, end: number) => void,
 ) {
   return ranges.map(({ band, start, end }, index) => {
@@ -101,25 +117,37 @@ export function renderCategoryBands(
     const color = band.fill === 'none' ? 'none' :
       sanitizeCssColor(band.fill) ?? 'var(--lr-chart-category-band-fill, var(--lr-color-brand-quiet))';
     const diagonal = band.pattern === 'diagonal' && color !== 'none';
-    const visibleLabel = band.labelVisible !== false && band.label.trim();
+    const label = band.labelVisible !== false && band.label.trim() ? band.label : '';
+    const center = left + width / 2;
+    // Allow glyph overhang at the plot edge. Before layout, estimate the text's width
+    // conservatively; the browser refits against the rendered font after hydration.
+    const inset = Math.min(plotWidth / 2, 2);
+    const labelLeft = plotX + inset;
+    const labelRight = plotX + plotWidth - inset;
+    const labelWidth = labelRight - labelLeft;
+    const characters = Math.floor(labelWidth / Math.max(1, fontSize * 1.5));
+    const visibleLabel = label.length <= characters ? label
+      : `${categoryBandLabelPrefix(label, Math.max(0, characters - 1), locale)}…`;
+    const labelX = categoryBandLabelX(center, labelLeft, labelRight,
+      Math.min(labelWidth, visibleLabel.length * fontSize * 1.5));
     const edge = band.edge;
     const name = categoryBandName(band);
     return svg`<g part="category-band" role="img" aria-label=${name}
       @pointermove=${onMove ? (event: PointerEvent) => onMove(event, start, end) : nothing}>
       ${onMove ? nothing : nativeSvgTitle(name)}
-      <defs>
-        ${visibleLabel ? svg`<clipPath id=${id}><rect x=${left} y=${y} width=${width} height=${height}></rect></clipPath>` : nothing}
-        ${diagonal ? svg`<pattern id=${`${id}-pattern`} patternUnits="userSpaceOnUse" width="8" height="8">
-          <path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" fill="none" stroke=${color}></path>
-        </pattern>` : nothing}
-      </defs>
+      ${diagonal ? svg`<defs><pattern id=${`${id}-pattern`} patternUnits="userSpaceOnUse" width="8" height="8">
+        <path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" fill="none" stroke=${color}></path>
+      </pattern></defs>` : nothing}
       <rect part="category-band-fill" x=${left} y=${y} width=${width} height=${height}
         fill=${diagonal ? `url(#${id}-pattern)` : color}></rect>
       ${edge === 'solid' || edge === 'dashed' || edge === 'dotted' ? svg`<path part="category-band-edge"
         d=${`M${left} ${y}v${height}M${right} ${y}v${height}`}
         stroke-dasharray=${edge === 'dashed' ? '4 3' : edge === 'dotted' ? '1 3' : 'none'}></path>` : nothing}
-      ${visibleLabel ? svg`<text part="category-band-label" x=${left + width / 2} y=${y + Math.min(height / 2, fontSize)}
-        dominant-baseline="central" text-anchor="middle" clip-path=${`url(#${id})`}>${band.label}</text>` : nothing}
+      ${label ? svg`<text part="category-band-label" x=${labelX} y=${y + Math.min(height / 2, fontSize)}
+        aria-hidden="true" visibility=${characters < 1 ? 'hidden' : nothing}
+        data-full-label=${label} data-band-center=${center}
+        data-label-left=${labelLeft} data-label-right=${labelRight}
+        dominant-baseline="central" text-anchor="middle">${visibleLabel}</text>` : nothing}
     </g>`;
   });
 }

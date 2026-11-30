@@ -190,6 +190,7 @@ const strings: LyraLocaleStrings = {
     many: '{visible} le feiceáil as {total} nód.',
     other: '{visible} le feiceáil as {total} nód.',
   },
+  stepperStateCompleted: 'Críochnaithe',
   sourceSearchUnavailable: 'Níl cuardach ar fáil don fhoinse sonraí seo.',
   sourceSelectionLoading: 'Míreanna roghnaithe á lódáil…',
   sourceSelectionFailed: 'Níorbh fhéidir na míreanna roghnaithe a lódáil.',

@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'له ټولې {total} غوټې څخه {visible} ښکاره دي.',
     other: 'له ټولو {total} غوټو څخه {visible} ښکاره دي.',
   },
+  stepperStateCompleted: 'بشپړ شو',
   sourceSearchUnavailable: 'د دې معلوماتي سرچینې لپاره لټون نشته.',
   sourceSelectionLoading: 'ټاکل شوي توکي رانیول کېږي…',
   sourceSelectionFailed: 'ټاکل شوي توکي رانیول کېدای نه شول.',

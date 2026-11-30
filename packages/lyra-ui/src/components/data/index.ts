@@ -27,6 +27,7 @@ export * from '../lr-stat.js';
 export * from '../lr-table.js';
 export * from '../lr-timeline-item.js';
 export * from '../lr-timeline.js';
+export * from '../lr-todo-list.js';
 export * from '../lr-tree-item.js';
 export * from '../lr-tree.js';
 export * from '../lr-treemap.js';

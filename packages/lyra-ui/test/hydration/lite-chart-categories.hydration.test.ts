@@ -19,3 +19,23 @@ it('hydrates a category gap and its hidden band label with the same accessible d
   await chart.updateComplete;
   expect(chart.shadowRoot!.querySelectorAll('[part="category-gap"]').length).to.equal(0);
 });
+
+it('hydrates an ellipsized category-band label without losing its full name', async () => {
+  const name = '計測期間'.repeat(20);
+  const template = html`<lr-lite-chart layout="scroll" bar-width="32"
+    .labels=${['Spring', 'Summer']} .datasets=${[{ label: 'Visits', data: [2, 3] }]}
+    .categoryBands=${[{ start: 1, end: 1, label: name, placement: 'strip' }]}></lr-lite-chart>`;
+  const server = await ssrStaticDocument(template);
+  const chart = await ssrFixture<LyraLiteChart>(template);
+  for (const root of [server.querySelector('lr-lite-chart')!.shadowRoot!, chart.shadowRoot!]) {
+    const band = root.querySelector('[part="category-band"]')!;
+    const label = band.querySelector('[part="category-band-label"]')!;
+    expect(label.textContent).to.match(/^計.+…$/u);
+    expect(name.startsWith(label.textContent!.slice(0, -1))).to.equal(true);
+    expect(band.getAttribute('aria-label')).to.equal(name);
+    expect(band.querySelector('title')?.textContent).to.equal(name);
+  }
+  chart.barWidth = 960;
+  await chart.updateComplete;
+  expect(chart.shadowRoot!.querySelector('[part="category-band-label"]')?.textContent).to.equal(name);
+});

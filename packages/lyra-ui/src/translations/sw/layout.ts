@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Funga {label}',
   tabGroupMore: 'Zaidi',
-  stepperStateCompleted: 'Imekamilika',
   stepperStateError: 'Hitilafu',
   stepperStatePending: 'Haijaanza',
   stepperStateLocked: 'Imefungwa',

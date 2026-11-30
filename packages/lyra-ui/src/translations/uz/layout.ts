@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label}ni yopish',
   tabGroupMore: 'Yana',
-  stepperStateCompleted: 'Bajarildi',
   stepperStateError: 'Xato',
   stepperStatePending: 'Boshlanmagan',
   stepperStateLocked: 'Qulflangan',

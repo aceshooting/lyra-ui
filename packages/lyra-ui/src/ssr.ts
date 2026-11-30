@@ -535,6 +535,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-timeline-item',
   'lr-toast',
   'lr-toast-item',
+  'lr-todo-list',
   'lr-toggle',
   'lr-token-input',
   'lr-tool-approval-dialog',

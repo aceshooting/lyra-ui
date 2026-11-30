@@ -12,7 +12,8 @@ import type { LyraVariant } from '../../../internal/variants.js';
 import { stepStyles } from './step.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_stepperStateCompleted, LYRA_DEFAULT_stepperStateDisabled, LYRA_DEFAULT_stepperStateLoading, LYRA_DEFAULT_stepperStateLocked, LYRA_DEFAULT_stepperStatePending } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_stepperStateDisabled, LYRA_DEFAULT_stepperStateLoading, LYRA_DEFAULT_stepperStateLocked, LYRA_DEFAULT_stepperStatePending } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_stepperStateCompleted } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The stepper-owned state a step renders. */

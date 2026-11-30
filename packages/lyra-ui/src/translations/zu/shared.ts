@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Amanodi abonakalayo angu-{visible} kunodi elingu-{total} esewonke.',
     other: 'Amanodi abonakalayo angu-{visible} kwamanodi angu-{total} esewonke.',
   },
+  stepperStateCompleted: 'Kuqediwe',
   sourceSearchUnavailable: 'Ukusesha akutholakali kulo mthombo wedatha.',
   sourceSelectionLoading: 'Kulayishwa izinto ezikhethiwe…',
   sourceSelectionFailed: 'Izinto ezikhethiwe azikwazanga ukulayishwa.',

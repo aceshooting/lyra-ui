@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Noodii {total} keessaa {visible} mulʼata.',
     other: 'Noodota {total} keessaa {visible} mulʼatu.',
   },
+  stepperStateCompleted: 'Xumurameera',
   sourceSearchUnavailable: 'Madda deetaa kanaaf barbaaduun hin danda\'amu.',
   sourceSelectionLoading: 'Wantoonni filataman feʼamaa jiru…',
   sourceSelectionFailed: 'Wantoota filataman feʼuun hin dandaʼamne.',

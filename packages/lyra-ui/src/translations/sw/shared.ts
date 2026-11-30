@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Nodi {visible} zinaonekana kati ya jumla ya {total}.',
     other: 'Nodi {visible} zinaonekana kati ya jumla ya {total}.',
   },
+  stepperStateCompleted: 'Imekamilika',
   sourceSearchUnavailable: 'Utafutaji haupatikani kwa chanzo hiki cha data.',
   sourceSelectionLoading: 'Inapakia vipengee vilivyochaguliwa…',
   sourceSelectionFailed: 'Vipengee vilivyochaguliwa havikuweza kupakiwa.',

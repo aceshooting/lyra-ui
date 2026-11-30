@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'মোট {total}টি নোডের মধ্যে {visible}টি দৃশ্যমান।',
     other: 'মোট {total}টি নোডের মধ্যে {visible}টি দৃশ্যমান।',
   },
+  stepperStateCompleted: 'সম্পন্ন',
   sourceSearchUnavailable: 'এই তথ্য উৎসে অনুসন্ধান উপলব্ধ নয়।',
   sourceSelectionLoading: 'নির্বাচিত আইটেম লোড হচ্ছে…',
   sourceSelectionFailed: 'নির্বাচিত আইটেম লোড করা যায়নি।',

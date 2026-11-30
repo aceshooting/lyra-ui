@@ -3006,23 +3006,28 @@ shadow root — an idref cannot cross that boundary, the reflected element refer
 wins over `aria-label`/`label` and the localized fallback name.
 
 **Lean registration entry.** `components/lr-icon-button.js` eagerly imports
-`<lr-icon>` so an `icon`/`src` attribute paints synchronously. A consumer who only ever slots their
+`<lr-icon>` so the nested glyph paints synchronously. A consumer who only ever slots their
 own SVG can import `components/forms/icon-button/icon-button-register.js` instead, which registers
 `<lr-icon-button>` and nothing else — no `<lr-icon>` implementation in the entry chunk and no
-unreachable sanitizer chunk. Setting `icon`/`src` on a button registered that way renders no glyph
-until `<lr-icon>` is registered by something else.
+unreachable sanitizer chunk. To use `icon`, `path` or `src` with the lean entry, also register
+`<lr-icon>`.
 
 **Properties:**
 
 - `icon: string = ''` — an `lr-icon` glyph name (see `llms/components/lr-icon.md`)
 - `name: string = ''` — Shoelace alias for `icon`; reads and writes stay synchronized. Assigning
   the upstream `undefined` spelling clears both names to the canonical `''` read value
+- `path: string = ''` — raw SVG path data in the nested icon's `0 0 24 24` viewBox.
+  The nested icon resolves the registered library or `src` first. With no resolved source, the
+  path takes precedence over a built-in glyph. Use a complete slotted
+  `<svg>` for other viewBoxes. The path inherits the glyph's size and color, and the native
+  action receives its accessible name from `aria-label` or `label`.
 - `library?: string` / `src?: string` — forwarded to the nested `lr-icon`, preserving Shoelace
   icon-library and remote-SVG markup. Remote SVG loading inherits `lr-icon`'s URL, byte-ceiling,
   sanitization, and stale-generation guards
 - `flip?: LyraIconFlip` / `rotate: number = 0` — `lr-icon`'s `flip`/`rotate` semantics; unset by
   default. `flip="rtl"` mirrors the glyph only under a right-to-left direction, so a directional
-  chevron follows reading order. An `icon`/`src` glyph receives them through the nested `lr-icon`;
+  chevron follows reading order. The nested `lr-icon` receives both settings.
   slotted custom icon content (an `<svg>`, an `lr-icon`, bare geometry) is transformed as one group
   by its internal wrapper, so a slotted directional glyph mirrors without app code, and nothing is
   transformed twice

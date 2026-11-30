@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "144fee1911679b0f818e",
+      "fingerprint": "faededa4b9f23470d3a3",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "51051400ccff7478cc6a",
+      "fingerprint": "8ade910405ae6fd7c2a6",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "0c96d739877593f4a002",
+      "fingerprint": "c1cb198aafd6b3f4f96e",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "b559909a454abdd47056",
+      "fingerprint": "7a14269c313acb4a6d17",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -3546,7 +3546,7 @@
       "module": "src/components/data/bar-list/bar-list.class.ts",
       "exportName": "LyraBarListItem",
       "kind": "interface",
-      "fingerprint": "dacfb5427677b6f2d85c",
+      "fingerprint": "b9cef2cdd40f33164d7f",
       "routes": [
         "src/all.ts",
         "src/components/data/bar-list/bar-list.class.ts",
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "c0ecd54d4057b9bc4c5f",
+      "fingerprint": "43644641b2a86cff3997",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15519,7 +15519,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "492d2a88527b68eae857",
+      "fingerprint": "d59c5143c3b787078981",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15653,7 +15653,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "f6d958fb0c79b065a62f",
+      "fingerprint": "708fa9861c9cb88585fb",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "fa5a17e0a8bba76f2f17",
+      "fingerprint": "7d9b291462a4654e65ab",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "9aee5335ed881652dcef",
+      "fingerprint": "992647dc0a9646e30d13",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "2d4028af3d414308dd04",
+      "fingerprint": "7b72f194baa00044b05e",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16814,7 +16814,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "524697a99ebbb1a571a0",
+      "fingerprint": "62d6888acd6fe5b217cb",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "ac717275fbc0d534fcec",
+      "fingerprint": "a78e093b884914c8994d",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "28087bc63d1cac36babd",
+      "fingerprint": "2205e70a7bdd76b2a354",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17248,7 +17248,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "093364efd1a64e053815",
+      "fingerprint": "164deb09b074ace175f2",
       "routes": [
         "src/localization.ts"
       ],
@@ -23128,7 +23128,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "bc91b1da144395b45642",
+      "fingerprint": "530b683e32138e12485f",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23865,6 +23865,27 @@
         "kind": "component",
         "tag": "lr-map",
         "declaration": "LyraMapPlaybackTrackOptions"
+      }
+    },
+    {
+      "module": "src/components/data/todo-list/todo-list.class.ts",
+      "exportName": "LyraTodoItem",
+      "kind": "interface",
+      "fingerprint": "599fcee9e27a2dafcc9b",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/todo-list/todo-list.class.ts",
+        "src/components/lr-todo-list.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-todo-list",
+        "declaration": "LyraTodoItem"
       }
     }
   ],

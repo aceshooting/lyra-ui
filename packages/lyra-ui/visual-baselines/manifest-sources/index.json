@@ -420,6 +420,10 @@
       "family": "layout"
     },
     {
+      "id": "data-display-todo-list--expanded",
+      "family": "data"
+    },
+    {
       "id": "table--default",
       "family": "data"
     },
@@ -552,6 +556,7 @@
     "lr-tool-approval-dialog",
     "lr-tooltip",
     "lr-transfer-manager",
+    "lr-todo-list",
     "lr-tree-item",
     "lr-video",
     "lr-video-playlist",

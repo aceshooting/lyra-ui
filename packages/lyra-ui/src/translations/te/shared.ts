@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{total} నోడ్‌లో {visible} కనిపిస్తోంది.',
     other: '{total} నోడ్‌లలో {visible} కనిపిస్తున్నాయి.',
   },
+  stepperStateCompleted: 'పూర్తయింది',
   sourceSearchUnavailable: 'ఈ డేటా మూలానికి శోధన అందుబాటులో లేదు.',
   sourceSelectionLoading: 'ఎంచుకున్న అంశాలు లోడ్ అవుతున్నాయి…',
   sourceSelectionFailed: 'ఎంచుకున్న అంశాలను లోడ్ చేయడం సాధ్యపడలేదు.',

@@ -190,6 +190,7 @@ const strings: LyraLocaleStrings = {
     many: '{visible} viżibbli minn {total} nodu.',
     other: '{visible} viżibbli minn {total} nodu.',
   },
+  stepperStateCompleted: 'Komplut',
   sourceSearchUnavailable: 'It-tfittxija mhix disponibbli għal dan is-sors tad-data.',
   sourceSelectionLoading: 'Qed jitgħabbew l-elementi magħżula…',
   sourceSelectionFailed: 'L-elementi magħżula ma setgħux jitgħabbew.',

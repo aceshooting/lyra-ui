@@ -283,6 +283,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-timeline-item',
   'lr-toast',
   'lr-toast-item',
+  'lr-todo-list',
   'lr-toggle',
   'lr-toggle-group',
   'lr-token-input',

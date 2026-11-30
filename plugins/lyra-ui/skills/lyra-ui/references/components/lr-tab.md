@@ -33,7 +33,7 @@ branches do not contribute. Use text/glyph markup rather than a second action.
 reveals; `disabled: boolean = false` (reflected) — removes the tab from keyboard navigation and
 prevents activation; `active: boolean = false` (reflected) — SSR selection hint, synchronized by
 the owning group after hydration; `closable: boolean = false` (reflected) — shows the mapped close
-affordance.
+affordance. Set the reflected `href: string = ''` property or `href` attribute to render a link tab.
 
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a

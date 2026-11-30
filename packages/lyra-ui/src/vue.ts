@@ -621,6 +621,8 @@ export type LyraToastVueProps = LyraVueCustomElement<'lr-toast'>;
 
 export type LyraToastItemVueProps = LyraVueCustomElement<'lr-toast-item'>;
 
+export type LyraTodoListVueProps = LyraVueCustomElement<'lr-todo-list'>;
+
 export type LyraToggleVueProps = LyraVueCustomElement<'lr-toggle'>;
 
 export type LyraToggleGroupVueProps = LyraVueCustomElement<'lr-toggle-group'>;
@@ -980,6 +982,7 @@ export interface LyraVueGlobalComponents {
   'lr-timeline-item': LyraTimelineItemVueProps;
   'lr-toast': LyraToastVueProps;
   'lr-toast-item': LyraToastItemVueProps;
+  'lr-todo-list': LyraTodoListVueProps;
   'lr-toggle': LyraToggleVueProps;
   'lr-toggle-group': LyraToggleGroupVueProps;
   'lr-token-input': LyraTokenInputVueProps;

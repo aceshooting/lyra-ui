@@ -298,6 +298,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-timeline-item': () => import('../components/data/timeline/timeline-item.class.js').then((module) => module.LyraTimelineItem),
   'lr-toast': () => import('../components/overlays/toast/toast.class.js').then((module) => module.LyraToast),
   'lr-toast-item': () => import('../components/overlays/toast/toast-item.class.js').then((module) => module.LyraToastItem),
+  'lr-todo-list': () => import('../components/data/todo-list/todo-list.class.js').then((module) => module.LyraTodoList),
   'lr-toggle': () => import('../components/forms/toggle/toggle.class.js').then((module) => module.LyraToggle),
   'lr-toggle-group': () => import('../components/forms/toggle-group/toggle-group.class.js').then((module) => module.LyraToggleGroup),
   'lr-token-input': () => import('../components/forms/token-input/token-input.class.js').then((module) => module.LyraTokenInput),

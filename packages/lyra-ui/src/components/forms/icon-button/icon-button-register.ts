@@ -1,6 +1,6 @@
 // Lean registration entry for `<lr-icon-button>`: it registers the tag and nothing else.
 //
-// `lr-icon-button.js` additionally imports `<lr-icon>`, because an `icon`/`src` attribute renders a
+// `lr-icon-button.js` additionally imports `<lr-icon>`, because `icon`, `path`, and `src` render a
 // nested `<lr-icon>` and that has to be registered synchronously -- the common case must not paint
 // its glyph a frame late. A consumer who only ever slots their own SVG pays for that anyway: the
 // icon implementation lands in the entry chunk, and `<lr-icon>`'s guarded remote-SVG loader drags
@@ -11,7 +11,7 @@
 //
 //   import '@aceshooting/lyra-ui/components/forms/icon-button/icon-button-register.js';
 //
-// Setting `icon`/`src` on a button registered this way renders nothing until `<lr-icon>` is
+// A nested glyph on a button registered this way renders nothing until `<lr-icon>` is
 // registered by something else, which is the whole trade: an explicit, synchronous choice rather
 // than a mount-time dynamic import that would make the common path asynchronous for everyone.
 export * from './icon-button.class.js';

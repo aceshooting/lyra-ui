@@ -24,9 +24,10 @@ import { LYRA_DEFAULT_highlightLayerLabel } from '../../../internal/default-stri
 
 export interface HighlightLayerItem {
   readonly id: string;
-  /** Finite percent-of-box coordinates (the `region` anchor convention). One item may span
-   * multiple rects (a quote wrapping lines); only the first 1,000 positions are read, and invalid
-   * coordinates and negative sizes are omitted. */
+  /** Each rect uses percentages of the overlay box. The origin is the physical top-left;
+   * x/width use its width and y/height use its height. For example, x: 25 starts a quarter
+   * of the way from the left. One item may span multiple rects. Only the first 1,000
+   * positions are read, and invalid coordinates and negative sizes are omitted. */
   readonly rects: readonly Readonly<{
     x: number;
     y: number;
@@ -96,17 +97,21 @@ export interface LyraHighlightLayerEventMap {
  * @csspart highlight-actions - Non-overlapping actions used instead of in-place targets when the
  *   minimum hit areas of different highlights would overlap; at most half the box tall, scrolling.
  * @csspart highlight-action - One action in the non-overlapping highlight action list.
- * @cssprop --lr-highlight-layer-accent-bg - Accent highlight background.
+ * @cssprop --lr-highlight-layer-accent-bg - Accent highlight background. Defaults to a translucent tone tint.
  * @cssprop --lr-highlight-layer-accent-outline - Accent highlight outline.
- * @cssprop --lr-highlight-layer-success-bg - Success highlight background.
+ * @cssprop --lr-highlight-layer-success-bg - Success highlight background. Defaults to a translucent tone tint.
  * @cssprop --lr-highlight-layer-success-outline - Success highlight outline.
- * @cssprop --lr-highlight-layer-warning-bg - Warning highlight background.
+ * @cssprop --lr-highlight-layer-warning-bg - Warning highlight background. Defaults to a translucent tone tint.
  * @cssprop --lr-highlight-layer-warning-outline - Warning highlight outline.
- * @cssprop --lr-highlight-layer-danger-bg - Danger highlight background.
+ * @cssprop --lr-highlight-layer-danger-bg - Danger highlight background. Defaults to a translucent tone tint.
  * @cssprop --lr-highlight-layer-danger-outline - Danger highlight outline.
- * @cssprop --lr-highlight-layer-neutral-bg - Neutral highlight background.
+ * @cssprop --lr-highlight-layer-neutral-bg - Neutral highlight background. Defaults to a translucent tone tint.
  * @cssprop --lr-highlight-layer-neutral-outline - Neutral highlight outline.
- * @cssprop --lr-highlight-layer-flash-bg - Flash-state background.
+ * @cssprop --lr-highlight-layer-flash-bg - Flash-state background. Defaults to a translucent brand tint.
+ * @cssprop [--lr-highlight-layer-outline-width=var(--lr-border-width-thin)] - Outline width for
+ *   inactive highlights. Hover and press use the medium border width when this is unset.
+ * @cssprop [--lr-highlight-layer-active-outline-width=var(--lr-border-width-thick)] - Outline width
+ *   for the active highlight and flashes shown with an emphasized outline.
  * @cssprop [--lr-highlight-layer-action-bg=var(--lr-color-surface)] - Resting background of
  *   the highlight action buttons.
  * @cssprop [--lr-highlight-layer-action-hover-bg=var(--lr-color-surface-raised)] - Hover background

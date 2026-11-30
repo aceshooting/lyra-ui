@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { focusRing } from '../../../internal/interactive-control.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
@@ -42,28 +43,30 @@ export const styles = css`
     grid-column: 1;
     justify-self: start;
     block-size: var(--lr-bar-list-bar-size, var(--lr-size-2rem));
-    background: var(--lr-bar-list-bar-color, var(--lr-color-brand-fill-quiet));
+    position: relative;
+    background-color: var(--_lr-bar-list-color, var(--lr-bar-list-bar-color, var(--lr-color-brand-fill-quiet)));
     border-radius: var(--lr-radius-xs);
     transition: inline-size var(--lr-transition-base);
   }
 
   [part='bar']:where([data-variant='neutral']) {
-    background: var(--lr-color-neutral-fill-quiet);
+    background-color: var(--_lr-bar-list-color, var(--lr-color-neutral-fill-quiet));
   }
   [part='bar']:where([data-variant='brand']) {
-    background: var(--lr-color-brand-fill-quiet);
+    background-color: var(--_lr-bar-list-color, var(--lr-color-brand-fill-quiet));
   }
   [part='bar']:where([data-variant='success']) {
-    background: var(--lr-color-success-fill-quiet);
+    background-color: var(--_lr-bar-list-color, var(--lr-color-success-fill-quiet));
   }
   [part='bar']:where([data-variant='warning']) {
-    background: var(--lr-color-warning-fill-quiet);
+    background-color: var(--_lr-bar-list-color, var(--lr-color-warning-fill-quiet));
   }
   [part='bar']:where([data-variant='danger']) {
-    background: var(--lr-color-danger-fill-quiet);
+    background-color: var(--_lr-bar-list-color, var(--lr-color-danger-fill-quiet));
   }
 
   [part='label'] {
+    position: relative;
     grid-row: 1;
     grid-column: 1;
     min-inline-size: 0;
@@ -85,6 +88,56 @@ export const styles = css`
     text-align: end;
   }
 
+  [part='label']:where([data-colored]) bdi {
+    color: var(--lr-color-text);
+    background-color: var(--lr-color-surface);
+  }
+
+  [part='marker'] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    box-sizing: border-box;
+    border-inline-start: var(--lr-border-width-thin) solid currentColor;
+    background-image: repeating-linear-gradient(135deg, transparent 0 var(--lr-size-3px), currentColor var(--lr-size-3px) var(--lr-size-4px));
+  }
+
+  [part='toggle'], [part='hint-trigger'] {
+    box-sizing: border-box;
+    min-block-size: var(--lr-icon-button-size);
+    min-inline-size: var(--lr-icon-button-size);
+    cursor: pointer;
+    transition: var(--lr-transition-interactive);
+  }
+  [part='toggle'] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    align-self: stretch;
+    position: relative;
+    background: transparent;
+    border: var(--lr-border-width-medium) solid transparent;
+    border-radius: var(--lr-radius-xs);
+  }
+  [part='toggle']:hover { border-color: var(--lr-color-border); }
+  [part='toggle']:active { border-color: var(--lr-color-text); }
+  [part='toggle']:where([aria-pressed='true']) {
+    border-color: var(--lr-color-brand);
+    border-inline-start-width: var(--lr-border-width-thick);
+  }
+  [part='toggle']:focus-visible, [part='hint-trigger']:focus-visible {
+    ${focusRing}
+  }
+
+  [part='secondary'], [part='hint'] {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--lr-font-size-sm);
+  }
+  [part='hint-trigger'] { inline-size: fit-content; padding-inline: var(--lr-space-xs); }
+  [part='hint-trigger']:hover { background-color: var(--lr-color-neutral-fill-quiet); }
+  [part='hint-trigger']:active { background-color: var(--lr-color-neutral-fill-normal); }
+
   [part='empty'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);
@@ -101,6 +154,11 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
+    [part='marker'] {
+      color: CanvasText;
+      forced-color-adjust: none;
+    }
+    [part='toggle']:where([aria-pressed='true']) { border-color: Highlight; }
     [part='bar'] {
       forced-color-adjust: none;
       background: Canvas;
@@ -110,7 +168,7 @@ export const styles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part='bar'] {
+    [part='bar'], [part='toggle'], [part='hint-trigger'] {
       transition: none;
     }
   }

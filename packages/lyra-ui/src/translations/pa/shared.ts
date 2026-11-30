@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ਕੁੱਲ {total} ਨੋਡ ਵਿੱਚੋਂ {visible} ਦਿੱਖ ਰਹੇ ਹਨ।',
     other: 'ਕੁੱਲ {total} ਨੋਡਾਂ ਵਿੱਚੋਂ {visible} ਦਿੱਖ ਰਹੇ ਹਨ।',
   },
+  stepperStateCompleted: 'ਪੂਰਾ ਹੋਇਆ',
   sourceSearchUnavailable: 'ਇਸ ਡਾਟਾ ਸਰੋਤ ਲਈ ਖੋਜ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
   sourceSelectionLoading: 'ਚੁਣੀਆਂ ਆਈਟਮਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ…',
   sourceSelectionFailed: 'ਚੁਣੀਆਂ ਆਈਟਮਾਂ ਲੋਡ ਨਹੀਂ ਕੀਤੀਆਂ ਜਾ ਸਕੀਆਂ।',

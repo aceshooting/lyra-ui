@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     many: 'Matoma {visible} iš {total} mazgo.',
     other: 'Matoma {visible} iš {total} mazgų.',
   },
+  stepperStateCompleted: 'Užbaigta',
   sourceSearchUnavailable: 'Šiam duomenų šaltiniui paieška nepasiekiama.',
   sourceSelectionLoading: 'Įkeliami pasirinkti elementai…',
   sourceSelectionFailed: 'Nepavyko įkelti pasirinktų elementų.',

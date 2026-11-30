@@ -118,3 +118,58 @@ it('synchronizes from a boundary-only strip over a category without data and kee
     await resetMouse();
   }
 });
+
+for (const dir of ['ltr', 'rtl']) {
+  it(`keeps first and last category labels intact inside the plot in ${dir}`, async () => {
+    const labels = Array.from({ length: 12 }, (_, index) => String(index + 1));
+    const firstLabel = dir === 'rtl' ? 'قياس الشهور' : '計測期間';
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart dir=${dir} style="inline-size: 240px"
+      .labels=${labels} .datasets=${[{ label: 'Visits', data: labels.map(Number) }]}
+      .categoryBands=${[
+        { start: 0, end: 0, label: firstLabel, placement: 'strip' },
+        { start: 11, end: 11, label: 'en cours' },
+      ]}></lr-lite-chart>`);
+    const root = chart.shadowRoot!;
+    await waitUntil(() => root.querySelectorAll('[part="category-band-label"]').length === 2);
+    const fills = [...root.querySelectorAll<SVGRectElement>('[part="category-band-fill"]')];
+    const left = Math.min(...fills.map(fill => fill.x.baseVal.value));
+    const right = Math.max(...fills.map(fill => fill.x.baseVal.value + fill.width.baseVal.value));
+    const texts = [...root.querySelectorAll<SVGTextElement>('[part="category-band-label"]')];
+    expect(texts.map(text => text.textContent)).to.deep.equal([firstLabel, 'en cours']);
+    for (const [index, text] of texts.entries()) {
+      const { x, width } = text.getBBox();
+      expect(width).to.be.greaterThan(fills[index]!.width.baseVal.value);
+      expect(x).to.be.at.least(left - 0.1);
+      expect(x + width).to.be.at.most(right + 0.1);
+      expect(getComputedStyle(text).clipPath).to.equal('none');
+    }
+    await expect(chart).to.be.accessible();
+  });
+}
+
+it('ellipsizes a label wider than the plot and restores it when the chart grows', async () => {
+  const full = '👩🏽‍💻'.repeat(16);
+  const border = { start: 0, end: 0, label: 'Border', labelVisible: false };
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart dir="rtl" style="inline-size: 150px; --lr-chart-tick-font-size: 16px"
+    .labels=${['A', 'B']} .datasets=${[{ label: 'Visits', data: [1, 2] }]}
+    .categoryBands=${[border, { start: 1, end: 1, label: full, placement: 'strip' }]}></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  const label = () => root.querySelector<SVGTextElement>('[part="category-band-label"]');
+  await waitUntil(() => label()?.textContent?.endsWith('…') === true);
+  expect(label()!.textContent).to.match(/^(?:👩🏽‍💻)+…$/u);
+  expect(label()!.parentElement?.getAttribute('aria-label')).to.equal(full);
+  expect(label()!.parentElement?.querySelector('title')?.textContent).to.equal(full);
+  const visible = label()!.getBBox();
+  const fills = [...root.querySelectorAll<SVGRectElement>('[part="category-band-fill"]')];
+  const left = Math.min(...fills.map(fill => fill.x.baseVal.value));
+  const right = Math.max(...fills.map(fill => fill.x.baseVal.value + fill.width.baseVal.value));
+  expect(visible.x).to.be.at.least(left - 0.1);
+  expect(visible.x + visible.width).to.be.at.most(right + 0.1);
+  chart.style.inlineSize = '960px';
+  await waitUntil(() => label()?.textContent === full);
+  chart.style.setProperty('--lr-chart-tick-font-size', '80px');
+  await waitUntil(() => label()?.textContent?.endsWith('…') === true);
+  chart.style.setProperty('--lr-chart-tick-font-size', '16px');
+  await waitUntil(() => label()?.textContent === full);
+  expect(root.querySelectorAll('[part="category-band-label"]').length).to.equal(1);
+});

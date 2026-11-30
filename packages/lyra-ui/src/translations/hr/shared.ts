@@ -176,6 +176,7 @@ const strings: LyraLocaleStrings = {
     few: 'Vidljivi čvorovi: {visible} od {total}.',
     other: 'Vidljivi čvorovi: {visible} od {total}.',
   },
+  stepperStateCompleted: 'Završeno',
   sourceSearchUnavailable: 'Pretraživanje nije dostupno za ovaj izvor podataka.',
   sourceSelectionLoading: 'Učitavanje odabranih stavki…',
   sourceSelectionFailed: 'Nije moguće učitati odabrane stavke.',

@@ -62,7 +62,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Uždaryti {label}',
   tabGroupMore: 'Daugiau',
-  stepperStateCompleted: 'Užbaigta',
   stepperStateError: 'Klaida',
   stepperStatePending: 'Nepradėta',
   stepperStateLocked: 'Užrakinta',

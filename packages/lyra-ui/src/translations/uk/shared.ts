@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     many: 'Видимі вузли: {visible} із {total}.',
     other: 'Видимі вузли: {visible} із {total}.',
   },
+  stepperStateCompleted: 'Завершено',
   sourceSearchUnavailable: 'Пошук недоступний для цього джерела даних.',
   sourceSelectionLoading: 'Завантаження вибраних елементів…',
   sourceSelectionFailed: 'Не вдалося завантажити вибрані елементи.',

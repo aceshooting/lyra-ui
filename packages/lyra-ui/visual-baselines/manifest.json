@@ -697,6 +697,12 @@
       "profile": "standard"
     },
     {
+      "id": "data-display-todo-list--expanded",
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The expanded list with its task details is enrolled as automated evidence pending human visual review."
+    },
+    {
       "id": "table--default",
       "profile": "standard",
       "comparisonPolicy": "evidence-only",
@@ -1033,6 +1039,9 @@
     ],
     "lr-transfer-manager": [
       "utility-transfer-manager--default"
+    ],
+    "lr-todo-list": [
+      "data-display-todo-list--expanded"
     ],
     "lr-tree-item": [
       "navigation-tree-node--declarative"

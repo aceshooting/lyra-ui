@@ -74,6 +74,7 @@ import type { LyraThreadListEventMap } from './components/conversation/thread-li
 import type { LyraTranscriptFeedEventMap } from './components/conversation/transcript-feed/transcript-feed.class.js';
 import type { LyraVoicePickerEventMap } from './components/conversation/voice-picker/voice-picker.class.js';
 import type { LyraWidgetRendererEventMap } from './components/conversation/widget-renderer/widget-renderer.class.js';
+import type { LyraBarListEventMap } from './components/data/bar-list/bar-list.class.js';
 import type { LyraCalendarEventMap } from './components/data/calendar/calendar.class.js';
 import type { LyraChordEventMap } from './components/data/chord/chord.class.js';
 import type { LyraChoroplethEventMap } from './components/data/choropleth/choropleth.class.js';
@@ -92,6 +93,7 @@ import type { LyraSankeyEventMap } from './components/data/sankey/sankey.class.j
 import type { LyraSequenceStripEventMap } from './components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from './components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from './components/data/timeline/timeline.class.js';
+import type { LyraTodoListEventMap } from './components/data/todo-list/todo-list.class.js';
 import type { LyraTreeItemEventMap } from './components/data/tree/tree-item.class.js';
 import type { LyraTreeEventMap } from './components/data/tree/tree.class.js';
 import type { LyraTreemapEventMap } from './components/data/treemap/treemap.class.js';
@@ -263,6 +265,11 @@ import type { LyraSvgViewerEventMap } from './components/viewers/svg-viewer/svg-
 import type { LyraXmlViewerEventMap } from './components/viewers/xml-viewer/xml-viewer.class.js';
 import type { LyraAnchorTargetEventMap } from './internal/anchor-target-base.js';
 import type { LyraTextViewerTargetEventMap } from './internal/text-viewer-target.js';
+
+/**
+ * `lr-action` — dispatched by `<lr-todo-list>`; detail `LyraTodoListEventMap['lr-action']`.
+ */
+export type LyraActionEvent = LyraTodoListEventMap['lr-action'];
 
 /**
  * `lr-activate` — dispatched by 18 components: `<lr-combobox>`, `<lr-country-picker>`,
@@ -3049,9 +3056,12 @@ export type LyraReviewValidityChangeEvent = LyraEvalResultEventMap['lr-review-va
 export type LyraRotationChangeEvent = LyraImageViewerEventMap['lr-rotation-change'];
 
 /**
- * `lr-row-activate` — dispatched by `<lr-table>`; detail `LyraTableEventMap['lr-row-activate']`.
+ * `lr-row-activate` — dispatched by 2 components: `<lr-bar-list>`, `<lr-table>`; detail union of
+ * 2, e.g. `LyraBarListEventMap['lr-row-activate']`.
  */
-export type LyraRowActivateEvent = LyraTableEventMap['lr-row-activate'];
+export type LyraRowActivateEvent =
+  | LyraBarListEventMap['lr-row-activate']
+  | LyraTableEventMap['lr-row-activate'];
 
 /**
  * `lr-row-collapse` — dispatched by `<lr-data-grid>`; detail
@@ -3220,12 +3230,13 @@ export type LyraSelectEvent =
 export type LyraSelectionActionEvent = LyraSelectionToolbarEventMap['lr-selection-action'];
 
 /**
- * `lr-selection-change` — dispatched by 9 components: `<lr-document-library>`, `<lr-flow-canvas>`,
- * `<lr-graph>`, `<lr-heatmap>`, `<lr-knowledge-graph-explorer>`, `<lr-retrieval-results>`,
- * `<lr-source-picker>`, `<lr-table>`, `<lr-tree>`; detail union of 9, e.g.
- * `LyraDocumentLibraryEventMap['lr-selection-change']`.
+ * `lr-selection-change` — dispatched by 10 components: `<lr-bar-list>`, `<lr-document-library>`,
+ * `<lr-flow-canvas>`, `<lr-graph>`, `<lr-heatmap>`, `<lr-knowledge-graph-explorer>`,
+ * `<lr-retrieval-results>`, `<lr-source-picker>`, `<lr-table>`, `<lr-tree>`; detail union of 10,
+ * e.g. `LyraBarListEventMap['lr-selection-change']`.
  */
 export type LyraSelectionChangeEvent =
+  | LyraBarListEventMap['lr-selection-change']
   | LyraDocumentLibraryEventMap['lr-selection-change']
   | LyraFlowCanvasEventMap['lr-selection-change']
   | LyraGraphEventMap['lr-selection-change']
@@ -3968,6 +3979,12 @@ export type LyraVoteChangeEvent = LyraComparePanelEventMap['lr-vote-change'];
 export type LyraVoteRequestEvent = LyraComparePanelEventMap['lr-vote-request'];
 
 /**
+ * `lr-week-select` — dispatched by `<lr-calendar>`; detail
+ * `LyraCalendarEventMap['lr-week-select']`.
+ */
+export type LyraWeekSelectEvent = LyraCalendarEventMap['lr-week-select'];
+
+/**
  * `lr-widget-action` — dispatched by 2 components: `<lr-message-parts>`, `<lr-widget-renderer>`;
  * detail `LyraWidgetRendererEventMap['lr-widget-action']`.
  */
@@ -4045,6 +4062,7 @@ export type LyraZoomChangeEvent =
  * Those stay typed per component through the component's own event map.
  */
 export interface LyraGlobalEventMap {
+  'lr-action': LyraActionEvent;
   'lr-activate': LyraActivateEvent;
   'lr-add': LyraAddEvent;
   'lr-add-condition': LyraAddConditionEvent;
@@ -4506,6 +4524,7 @@ export interface LyraGlobalEventMap {
   'lr-voice-change': LyraVoiceChangeEvent;
   'lr-vote-change': LyraVoteChangeEvent;
   'lr-vote-request': LyraVoteRequestEvent;
+  'lr-week-select': LyraWeekSelectEvent;
   'lr-widget-action': LyraWidgetActionEvent;
   'lr-widget-state-change': LyraWidgetStateChangeEvent;
   'lr-widget-view-change': LyraWidgetViewChangeEvent;

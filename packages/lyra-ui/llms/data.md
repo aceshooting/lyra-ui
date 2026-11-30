@@ -5129,6 +5129,11 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   integer form is gone; the value is now one of the shared weekday-name tokens (`'auto'`, then
   `'sun'` through `'sat'`), which pins the week start independent of locale. Pass `'mon'` to keep
   the pre-10.0.0 rendering.
+- `showWeekNumbers: boolean = false` (attribute `show-week-numbers`) — adds a leading row-header
+  button to each complete week in month view. Week one contains January 4. A Monday start uses ISO
+  week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
+  activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
+  contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
 - `accessibleLabel: string = ''` (attribute `aria-label`) — names the nested calendar section,
   whether authored as the host attribute or set programmatically; unset, the section keeps the
   localized purpose name
@@ -5142,6 +5147,16 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   `preventDefault()`; keep the content non-interactive, since arrow keys move between cells. Agenda
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
   renderer replaces the day number instead of adding under it.
+- `dayParts?: (date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined`
+  (JS only, default unset) — adds styling tokens to each valid month-view gridcell's built-in
+  `day` part. The callback receives a copy of the local `Date` and the same context as
+  `dayContent`. Use `context.date` as the ISO `YYYY-MM-DD` key, including on adjacent-month cells.
+  The calendar inspects the first eight array entries. Tokens start with an ASCII letter or
+  underscore and contain at most 64 ASCII letters, digits, underscores or hyphens. Invalid and
+  duplicate tokens are ignored. Returning nothing, returning an unreadable array, or throwing
+  leaves the base part in place. Agenda view does not call the callback. Use application-specific
+  names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
+  information with a readable label through `dayContent`.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
 
@@ -5169,21 +5184,36 @@ page's `rows`. Set `totalItems` to the full event count for the selected month o
 `lr-event-select.detail.event` identifies a calendar preview action. Complete traversal comes
 from the paged table; the calendar remains a bounded month/day preview.
 
-**Keyboard:** the month grid is a fixed 6×7 matrix (leading/trailing days of adjacent months fill it
-out) with one roving tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
+**Keyboard:** the month grid has six rows of seven dates (including adjacent-month days)
+with one roving day tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
 Arrows move by 1 day (Left/Right swapped under RTL) or 7, PageUp/PageDown by one month (clamping
 the day), Home/End to the month's first/last day; stepping past the rendered grid rolls
 `viewDate` to the target's month and emits `lr-month-change`. Enter/Space select.
 
 **Events:** `lr-date-select` (`detail: { date }`), `lr-event-select` (`detail: { event }`),
+`lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
 `lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves).
+
+For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
+Use a visible shape or border style to distinguish the state when system colors are active:
+
+```css
+lr-calendar::part(day-rest) {
+  border-inline-end-style: dashed;
+}
+@media (forced-colors: active) {
+  lr-calendar::part(day-rest) {
+    border-inline-end-color: CanvasText;
+  }
+}
+```
 
 **Slots:** none.
 
 **CSS parts:** `header` and `navigation` are aliases on the header wrapper; `nav` is shared by both
 month-navigation buttons; `previous-button` and `next-button` identify each direct button;
 `nav-glyph` is the chevron (`scaleX(-1)`-mirrored under RTL); `title`, `weekdays`, `weekday`,
-`grid`, `week` (`display: contents`), `day`, `date`, `day-content` (`dayContent` output under the
+`grid`, `week` (`display: contents`), `week-number` (the optional row-header button), `day`, `date`, `day-content` (`dayContent` output under the
 day number), `event` (a month-view marker), `event-limit`
 (localized "+N more" notice shown in a day cell whose events exceed the 4-event per-cell render
 ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice shown in agenda
@@ -7095,6 +7125,8 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 **Properties:**
 
 - `items: readonly LyraBarListItem[] = []` (property only)
+- `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
+- `selected: string = ''` is the selected key. The empty string means no selection.
 - `label: string = ''` (accessible name of the list)
 - `max?: number` (attribute `max`; unset, non-finite or non-positive uses the largest value)
 - `sort: LyraBarListSort = 'descending'` (attribute `sort`, reflected; `'descending' | 'ascending' | 'none'`,
@@ -7105,19 +7137,37 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 interface LyraBarListItem {
   readonly label: string;
   readonly value: number;
+  readonly key?: string;
+  readonly color?: string;
+  readonly secondary?: string;
+  readonly hint?: string;
+  readonly markerValue?: number;
   readonly variant?: LyraVariant; // 'neutral' | 'brand' | 'success' | 'warning' | 'danger'
 }
 ```
 
-**Events:** none.
+**Events:** `lr-row-activate` carries `{ key }` and `lr-selection-change` carries `{ selected }`.
+Click, Enter, or Space selects a row. Activating the selected row clears selection. Programmatic
+selection is silent. Missing, blank or repeated keys leave the corresponding rows static.
+Use a stable key distinct from the localized display label to preserve row identity after sorting.
 
-**Slots:** none.
+**Slots:** `secondary-<key>` accepts rich secondary content for that unique row key. Its fallback
+is the caller's `secondary` text. Secondary links and the separately focusable `hint` disclosure
+are outside the row button, so using either leaves selection alone.
 
-**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`
+**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `toggle`, `secondary`, `hint`, `hint-trigger`, `marker`
 
 **Themeable custom properties:** `--lr-bar-list-bar-color` (fill of bars without a `variant`,
 default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block size, default
 `var(--lr-size-2rem)`). A `variant` row uses `--lr-color-<variant>-fill-quiet`.
+
+A valid CSS `color` overrides the row's variant. The label keeps a surface-colored backing
+over caller-defined colors. An invalid color falls back to the variant or default fill.
+`markerValue` uses the same absolute units as the row's value. The logical end of the bar
+hatches the marked fraction of the row. When an explicit `max` caps a bar, that fraction
+is preserved within the visible bar. Negative and non-finite markers are
+omitted. A screen reader can read the marked amount and row total. Use the secondary line to
+explain what the marked portion represents.
 
 **Optional peer deps:** none.
 
@@ -7145,6 +7195,11 @@ default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block
     readonly label: string;
     readonly value: number;
     readonly variant?: LyraVariant;
+    readonly key?: string;
+    readonly color?: string;
+    readonly secondary?: string;
+    readonly hint?: string;
+    readonly markerValue?: number;
   }`
 
 ## `lr-radial-bar`
@@ -7278,5 +7333,38 @@ locale. `values` and `variants` are owned collections. When no range has a posit
   const bar = document.querySelector('#score');
   bar.values = [40, 30, 20, 10];
   bar.variants = ['danger', 'warning', 'brand', 'success'];
+</script>
+```
+
+## `lr-todo-list`
+
+Import the item type from the registration entry or the package root.
+`LyraTodoItem { readonly text: string; readonly icon?: string; readonly iconPath?: string; readonly severity?: LyraTodoSeverity; readonly count?: number; readonly href?: string; readonly action?: string; readonly done?: boolean }`.
+
+**Events:** `lr-action` — an application command was activated. The detail contains `action` and `item`.
+
+**CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`.
+
+A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
+`items` as a JavaScript array. Each item has required `text`, optional decorative built-in icon name
+`icon` or 24×24 SVG path data `iconPath`, `severity` (`urgent`, `normal`, or `info`), optional nonnegative integer `count`, and
+optional `done`. Completed items follow unfinished items. Within each group, urgent items
+precede normal items and informational items. Ties keep the caller's order. Counts describe
+individual rows and do not contribute to the summary. A missing severity means normal.
+
+Use `href` for navigation, or provide a string `action` to render a command button. Listen for
+`lr-action` and read `event.detail.action` and `event.detail.item`. A rejected URL yields an
+inert row. Caller-owned text is rendered as plain text. When there are no items, the localized
+empty state is visible immediately. Supply a named `empty` slot to replace it. The disclosure uses native keyboard behavior.
+
+```html
+<lr-todo-list id="inbox" open></lr-todo-list>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-todo-list.js';
+  document.querySelector('#inbox').items = [
+    { text: 'Review submissions', severity: 'urgent', count: 3, href: '/submissions' },
+    { text: 'Archive notes', action: 'archive' },
+    { text: 'Read the brief', done: true },
+  ];
 </script>
 ```

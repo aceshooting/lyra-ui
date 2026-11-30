@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Sulje: {label}',
   tabGroupMore: 'Lisää',
-  stepperStateCompleted: 'Valmis',
   stepperStateError: 'Virhe',
   stepperStatePending: 'Ei aloitettu',
   stepperStateLocked: 'Lukittu',

@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: 'แสดง {visible} จาก {total} โหนด',
   },
+  stepperStateCompleted: 'เสร็จสมบูรณ์',
   sourceSearchUnavailable: 'แหล่งข้อมูลนี้ไม่รองรับการค้นหา',
   sourceSelectionLoading: 'กำลังโหลดรายการที่เลือก…',
   sourceSelectionFailed: 'ไม่สามารถโหลดรายการที่เลือกได้',

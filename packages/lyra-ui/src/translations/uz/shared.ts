@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Jami {total} ta tugundan {visible} tasi koʻrinadi.',
     other: 'Jami {total} ta tugundan {visible} tasi koʻrinadi.',
   },
+  stepperStateCompleted: 'Bajarildi',
   sourceSearchUnavailable: 'Bu maʼlumot manbasi uchun qidiruv mavjud emas.',
   sourceSelectionLoading: 'Tanlangan elementlar yuklanmoqda…',
   sourceSelectionFailed: 'Tanlangan elementlarni yuklab bo‘lmadi.',

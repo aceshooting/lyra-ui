@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} synlige av {total} node.',
     other: '{visible} synlige av {total} noder.',
   },
+  stepperStateCompleted: 'Fullført',
   sourceSearchUnavailable: 'Søk er ikke tilgjengelig for denne datakilden.',
   sourceSelectionLoading: 'Laster inn valgte elementer …',
   sourceSelectionFailed: 'De valgte elementene kunne ikke lastes inn.',

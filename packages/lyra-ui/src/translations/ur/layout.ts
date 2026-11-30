@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} بند کریں',
   tabGroupMore: 'مزید',
-  stepperStateCompleted: 'مکمل',
   stepperStateError: 'خرابی',
   stepperStatePending: 'شروع نہیں ہوا',
   stepperStateLocked: 'مقفل',

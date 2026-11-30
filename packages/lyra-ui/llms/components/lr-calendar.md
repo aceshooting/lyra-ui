@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 21 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -61,6 +61,11 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   integer form is gone; the value is now one of the shared weekday-name tokens (`'auto'`, then
   `'sun'` through `'sat'`), which pins the week start independent of locale. Pass `'mon'` to keep
   the pre-10.0.0 rendering.
+- `showWeekNumbers: boolean = false` (attribute `show-week-numbers`) — adds a leading row-header
+  button to each complete week in month view. Week one contains January 4. A Monday start uses ISO
+  week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
+  activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
+  contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
 - `accessibleLabel: string = ''` (attribute `aria-label`) — names the nested calendar section,
   whether authored as the host attribute or set programmatically; unset, the section keeps the
   localized purpose name
@@ -74,6 +79,16 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   `preventDefault()`; keep the content non-interactive, since arrow keys move between cells. Agenda
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
   renderer replaces the day number instead of adding under it.
+- `dayParts?: (date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined`
+  (JS only, default unset) — adds styling tokens to each valid month-view gridcell's built-in
+  `day` part. The callback receives a copy of the local `Date` and the same context as
+  `dayContent`. Use `context.date` as the ISO `YYYY-MM-DD` key, including on adjacent-month cells.
+  The calendar inspects the first eight array entries. Tokens start with an ASCII letter or
+  underscore and contain at most 64 ASCII letters, digits, underscores or hyphens. Invalid and
+  duplicate tokens are ignored. Returning nothing, returning an unreadable array, or throwing
+  leaves the base part in place. Agenda view does not call the callback. Use application-specific
+  names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
+  information with a readable label through `dayContent`.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
 
@@ -101,21 +116,36 @@ page's `rows`. Set `totalItems` to the full event count for the selected month o
 `lr-event-select.detail.event` identifies a calendar preview action. Complete traversal comes
 from the paged table; the calendar remains a bounded month/day preview.
 
-**Keyboard:** the month grid is a fixed 6×7 matrix (leading/trailing days of adjacent months fill it
-out) with one roving tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
+**Keyboard:** the month grid has six rows of seven dates (including adjacent-month days)
+with one roving day tab stop — `focusedDate`, else `value`, else today, else the first rendered day.
 Arrows move by 1 day (Left/Right swapped under RTL) or 7, PageUp/PageDown by one month (clamping
 the day), Home/End to the month's first/last day; stepping past the rendered grid rolls
 `viewDate` to the target's month and emits `lr-month-change`. Enter/Space select.
 
 **Events:** `lr-date-select` (`detail: { date }`), `lr-event-select` (`detail: { event }`),
+`lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
 `lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves).
+
+For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
+Use a visible shape or border style to distinguish the state when system colors are active:
+
+```css
+lr-calendar::part(day-rest) {
+  border-inline-end-style: dashed;
+}
+@media (forced-colors: active) {
+  lr-calendar::part(day-rest) {
+    border-inline-end-color: CanvasText;
+  }
+}
+```
 
 **Slots:** none.
 
 **CSS parts:** `header` and `navigation` are aliases on the header wrapper; `nav` is shared by both
 month-navigation buttons; `previous-button` and `next-button` identify each direct button;
 `nav-glyph` is the chevron (`scaleX(-1)`-mirrored under RTL); `title`, `weekdays`, `weekday`,
-`grid`, `week` (`display: contents`), `day`, `date`, `day-content` (`dayContent` output under the
+`grid`, `week` (`display: contents`), `week-number` (the optional row-header button), `day`, `date`, `day-content` (`dayContent` output under the
 day number), `event` (a month-view marker), `event-limit`
 (localized "+N more" notice shown in a day cell whose events exceed the 4-event per-cell render
 ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice shown in agenda

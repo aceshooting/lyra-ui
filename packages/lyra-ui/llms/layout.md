@@ -1096,6 +1096,19 @@ The host `aria-label`, the `accessibleLabel` property, and the `label` fallback 
 
 A tab strip. Mirrors `wa-tab-group` / `sl-tab-group`.
 
+Set `href` on a tab descriptor to make its enabled control a native link with `role="tab"`.
+For example, `<lr-tab panel="settings" href="#settings">Settings</lr-tab>` selects the
+settings panel and follows the fragment on activation. The context menu, middle click, and
+modified clicks use the browser's link behavior. Canceling `lr-tab-group-select-request`
+also cancels navigation. Tabs without a permitted destination use the usual button.
+
+Arrow navigation keeps the group's existing activation mode and does not visit URLs. For a
+route-backed strip, use `activation="manual"` so arrows move focus and Enter or Space follows
+the focused link. Set the group's `active` property to the panel key for the current route
+on initial load and on router updates, including Back and Forward. For a fragment route whose
+keys match panel names, the route handler can assign `group.active = location.hash.slice(1) || 'overview'`
+on `hashchange`.
+
 With manual activation, removing the focused unselected tab rehomes actual focus to a valid survivor
 while retaining a valid selected tab and panel. This repair emits no show/hide events and preserves
 focus already held by an outside control.
@@ -1725,7 +1738,7 @@ branches do not contribute. Use text/glyph markup rather than a second action.
 reveals; `disabled: boolean = false` (reflected) — removes the tab from keyboard navigation and
 prevents activation; `active: boolean = false` (reflected) — SSR selection hint, synchronized by
 the owning group after hydration; `closable: boolean = false` (reflected) — shows the mapped close
-affordance.
+affordance. Set the reflected `href: string = ''` property or `href` attribute to render a link tab.
 
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a

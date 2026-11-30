@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ମୋଟ {total}ଟି ନୋଡ୍‌ରୁ {visible}ଟି ଦୃଶ୍ୟମାନ।',
     other: 'ମୋଟ {total}ଟି ନୋଡ୍‌ରୁ {visible}ଟି ଦୃଶ୍ୟମାନ।',
   },
+  stepperStateCompleted: 'ସମ୍ପୂର୍ଣ୍ଣ',
   sourceSearchUnavailable: 'ଏହି ତଥ୍ୟ ଉତ୍ସ ପାଇଁ ସନ୍ଧାନ ଉପଲବ୍ଧ ନାହିଁ।',
   sourceSelectionLoading: 'ଚୟନିତ ଆଇଟମ୍‌ଗୁଡ଼ିକ ଲୋଡ୍ ହେଉଛି…',
   sourceSelectionFailed: 'ଚୟନିତ ଆଇଟମ୍‌ଗୁଡ଼ିକ ଲୋଡ୍ କରିହେଲା ନାହିଁ।',

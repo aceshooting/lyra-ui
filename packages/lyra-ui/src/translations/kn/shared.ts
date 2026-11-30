@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ಒಟ್ಟು {total} ನೋಡ್‌ನಲ್ಲಿ {visible} ಗೋಚರಿಸುತ್ತವೆ.',
     other: 'ಒಟ್ಟು {total} ನೋಡ್‌ಗಳಲ್ಲಿ {visible} ಗೋಚರಿಸುತ್ತವೆ.',
   },
+  stepperStateCompleted: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
   sourceSearchUnavailable: 'ಈ ಡೇಟಾ ಮೂಲಕ್ಕೆ ಹುಡುಕಾಟ ಲಭ್ಯವಿಲ್ಲ.',
   sourceSelectionLoading: 'ಆಯ್ಕೆಮಾಡಿದ ಐಟಂಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',
   sourceSelectionFailed: 'ಆಯ್ಕೆಮಾಡಿದ ಐಟಂಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',

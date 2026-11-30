@@ -573,6 +573,17 @@ export const CategoryBands: Story = {
   `,
 };
 
+/** Keep a short label readable at the edge of a dense monthly chart. */
+export const CategoryBandAtPlotEdge: Story = {
+  render: () => html`
+    <lr-lite-chart lang="fr" label="Visites mensuelles" style="max-inline-size: 20rem"
+      .labels=${['Jan', 'Fév', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc']}
+      .datasets=${[{ label: 'Visites', data: [16, 18, 21, 28, 27, 23, 31, 32, 27, 21, 18, 8] }]}
+      .categoryBands=${[{ start: 'Déc', end: 'Déc', label: 'en cours', placement: 'strip' }]}>
+    </lr-lite-chart>
+  `,
+};
+
 export const MissingMonthlyObservations: Story = {
   render: () => html`
     <lr-lite-chart null-style="gap-mark" with-data-table skip-zero

@@ -1,13 +1,15 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
@@ -15,7 +17,8 @@ import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './bar-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -27,6 +30,16 @@ export interface LyraBarListItem {
   readonly value: number;
   /** Semantic fill for this row's bar. Omitted rows use the shared bar color. */
   readonly variant?: LyraVariant;
+  /** Unique stable identity for selection and the secondary slot. */
+  readonly key?: string;
+  /** CSS color overriding the variant fill when valid. */
+  readonly color?: string;
+  /** Caller-authored secondary line, also used as the keyed slot fallback. */
+  readonly secondary?: string;
+  /** Additional caller-authored text behind an independent disclosure. */
+  readonly hint?: string;
+  /** Absolute portion of the row value to hatch at its logical end. */
+  readonly markerValue?: number;
 }
 
 /** Row ordering: largest first, smallest first, or the caller's own order. */
@@ -35,10 +48,21 @@ export type LyraBarListSort = 'descending' | 'ascending' | 'none';
 /** Formats a row value for display; receives the item's finite value. */
 export type LyraBarListValueFormatter = (value: number) => string;
 
+export interface LyraBarListEventMap {
+  'lr-row-activate': CustomEvent<{ key: string }>;
+  'lr-selection-change': CustomEvent<{ selected: string }>;
+}
+
 const SORT_VALUES: readonly LyraBarListSort[] = ['descending', 'ascending', 'none'];
 
 interface ResolvedRow {
   readonly label: string;
+  readonly index: number;
+  key: string;
+  readonly color: string | undefined;
+  readonly secondary: string;
+  readonly hint: string;
+  readonly markerValue: number;
   /** `null` when the item's value is missing or non-finite. */
   readonly value: number | null;
   readonly variant: LyraVariant | undefined;
@@ -47,15 +71,29 @@ interface ResolvedRow {
 function validRows(value: unknown): ResolvedRow[] {
   if (!Array.isArray(value)) return [];
   const rows: ResolvedRow[] = [];
+  const keys = new Set<string>();
+  const duplicates = new Set<string>();
   for (const entry of value as readonly unknown[]) {
     if (!isSafeNonArrayObject(entry)) continue;
-    const { label, value: rowValue, variant } = entry as Partial<Record<keyof LyraBarListItem, unknown>>;
+    const { label, value: rowValue, variant, key, color, secondary, hint, markerValue } = entry as Partial<Record<keyof LyraBarListItem, unknown>>;
     if (typeof label !== 'string') continue;
+    const rowKey = typeof key === 'string' && key.trim() ? key : '';
+    if (keys.has(rowKey)) duplicates.add(rowKey);
+    keys.add(rowKey);
     rows.push({
       label,
+      index: rows.length,
+      key: rowKey,
+      color: sanitizeCssColor(color),
+      secondary: typeof secondary === 'string' ? secondary : '',
+      hint: typeof hint === 'string' ? hint : '',
+      markerValue: typeof markerValue === 'number' ? Math.max(0, finiteNumber(markerValue, 0)) : 0,
       value: typeof rowValue === 'number' && Number.isFinite(rowValue) ? rowValue : null,
       variant: (LYRA_VARIANT_VALUES as readonly unknown[]).includes(variant) ? (variant as LyraVariant) : undefined,
     });
+  }
+  if (duplicates.size) {
+    for (const row of rows) if (duplicates.has(row.key)) row.key = '';
   }
   return rows;
 }
@@ -103,6 +141,14 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @csspart bar - A row's decorative bar, drawn behind its label.
  * @csspart label - A row's name.
  * @csspart value - A row's formatted value.
+ * @slot secondary-<key> - Rich secondary content for the row with that unique key; falls back to secondary text.
+ * @event lr-row-activate - A user activated a keyed row. Detail contains its key.
+ * @event lr-selection-change - The resulting selected key changed through user activation. An empty key clears selection.
+ * @csspart toggle - The row's native toggle button when selection is enabled.
+ * @csspart secondary - The secondary line, independent of the row button.
+ * @csspart hint - The independent disclosure for caller-provided hint text.
+ * @csspart hint-trigger - The disclosure control.
+ * @csspart marker - The hatched absolute portion of the visible bar.
  * @csspart empty - The localized no-data text shown when there are no rows.
  * @cssprop [--lr-bar-list-bar-color=var(--lr-color-brand-fill-quiet)] - Fill of every bar whose row
  *   has no `variant`.
@@ -110,13 +156,15 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @status experimental
  * @since 33.2.0
  */
-export class LyraBarList extends LyraElement {
+export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     chart: LYRA_DEFAULT_chart,
+    details: LYRA_DEFAULT_details,
     noData: LYRA_DEFAULT_noData,
+    radialBarSegment: LYRA_DEFAULT_radialBarSegment,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -124,7 +172,7 @@ export class LyraBarList extends LyraElement {
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, styles, srOnly];
 
   /** The rows to rank. Assigned arrays are detached; assign a new array to publish a change. */
   @property({ attribute: false }) items: readonly LyraBarListItem[] = [];
@@ -140,6 +188,12 @@ export class LyraBarList extends LyraElement {
   /** Row order: `descending` (largest first, the default), `ascending`, or `none` to keep the order
    *  of `items`. Rows without a value always come last when sorting. */
   @property({ reflect: true }) sort: LyraBarListSort = 'descending';
+
+  /** Enable native toggle buttons for rows with a nonblank, unique key. */
+  @property({ type: Boolean, reflect: true }) selectable = false;
+
+  /** Selected key, or an empty string for no selection. Programmatic writes emit no event. */
+  @property({ reflect: true }) selected = '';
 
   /** Optional display formatter for row values. Host-only (no attribute); unset uses the locale's
    *  number format. */
@@ -175,6 +229,38 @@ export class LyraBarList extends LyraElement {
     return `${Math.min(1, value / scale) * 100}%`;
   }
 
+  private activateRow(key: string): void {
+    const selected = this.selected === key ? '' : key;
+    this.selected = selected;
+    this.emit('lr-row-activate', { key });
+    this.emit('lr-selection-change', { selected });
+  }
+
+  private renderRow(row: ResolvedRow, scale: number): TemplateResult {
+    const id = `row-${row.index}`;
+    const value = row.value === null ? this.localize('noData') : this.formatValue(row.value);
+    const marker = Math.min(row.markerValue, Math.max(0, row.value ?? 0));
+    return html`<li part="row">
+      <span part="bar" aria-hidden="true" data-variant=${row.variant ?? nothing}
+        style=${styleMap({ inlineSize: this.barLength(row.value, scale), '--_lr-bar-list-color': row.color })}>
+        ${marker > 0 ? html`<span part="marker" style=${styleMap({ inlineSize: this.barLength(marker, row.value ?? 0) })}></span>` : nothing}
+      </span>
+      <span part="label" id=${id + '-label'} ?data-colored=${row.color !== undefined}>${bdi(row.label)}</span>
+      <span part="value" id=${id + '-value'}>${value}</span>
+      ${this.selectable && row.key ? html`<button part="toggle" type="button"
+        aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selected === row.key)}
+        @click=${() => this.activateRow(row.key)}></button>` : nothing}
+      ${marker > 0 ? html`<span class="sr-only">${this.localize('radialBarSegment', undefined, {
+        label: row.label, value: this.formatValue(marker), max: value,
+      })}</span>` : nothing}
+      ${row.key || row.secondary ? html`<span part="secondary">${row.key
+        ? html`<slot name=${'secondary-' + row.key}>${bdi(row.secondary)}</slot>` : bdi(row.secondary)}</span>` : nothing}
+      ${row.hint ? html`<details part="hint"><summary part="hint-trigger"
+        aria-labelledby=${id + '-hint ' + id + '-label'}><span id=${id + '-hint'}>${this.localize('details')}</span></summary>
+        ${bdi(row.hint)}</details>` : nothing}
+    </li>`;
+  }
+
   override render(): TemplateResult {
     const rows = sortRows(validRows(this.items), this.effectiveSort);
     if (rows.length === 0) {
@@ -184,18 +270,8 @@ export class LyraBarList extends LyraElement {
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
     return html`<div part="base">
       <ul part="list" role="list" aria-label=${name}>
-        ${rows.map(
-          (row) => html`<li part="row">
-            <span
-              part="bar"
-              aria-hidden="true"
-              data-variant=${row.variant ?? nothing}
-              style=${styleMap({ inlineSize: this.barLength(row.value, scale) })}
-            ></span>
-            <span part="label">${bdi(row.label)}</span>
-            <span part="value">${row.value === null ? this.localize('noData') : this.formatValue(row.value)}</span>
-          </li>`,
-        )}
+        ${repeat(rows, row => row.key ? 'key:' + row.key : 'row:' + row.index + ':' + row.label,
+          row => this.renderRow(row, scale))}
       </ul>
     </div>`;
   }

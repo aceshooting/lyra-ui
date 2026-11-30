@@ -62,7 +62,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Zavřít {label}',
   tabGroupMore: 'Další',
-  stepperStateCompleted: 'Dokončeno',
   stepperStateError: 'Chyba',
   stepperStatePending: 'Nezahájeno',
   stepperStateLocked: 'Uzamčeno',

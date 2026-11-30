@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Tutup {label}',
   tabGroupMore: 'Lagi',
-  stepperStateCompleted: 'Selesai',
   stepperStateError: 'Ralat',
   stepperStatePending: 'Belum bermula',
   stepperStateLocked: 'Dikunci',

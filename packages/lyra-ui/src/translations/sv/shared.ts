@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} synliga av totalt {total} nod.',
     other: '{visible} synliga av totalt {total} noder.',
   },
+  stepperStateCompleted: 'Slutfört',
   sourceSearchUnavailable: 'Sökning är inte tillgänglig för den här datakällan.',
   sourceSelectionLoading: 'Läser in valda objekt…',
   sourceSelectionFailed: 'De valda objekten kunde inte läsas in.',

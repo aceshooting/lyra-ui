@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '전체 노드 {total}개 중 {visible}개가 표시 대상입니다.',
   },
+  stepperStateCompleted: '완료됨',
   sourceSearchUnavailable: '이 데이터 소스에서는 검색을 사용할 수 없습니다.',
   sourceSelectionLoading: '선택한 항목 로드 중…',
   sourceSelectionFailed: '선택한 항목을 로드할 수 없습니다.',

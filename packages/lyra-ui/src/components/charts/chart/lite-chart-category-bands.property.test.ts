@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { resolveCategoryBands, resolveMissingCategories } from './lite-chart-category-bands.js';
+import { categoryBandLabelX, resolveCategoryBands, resolveMissingCategories } from './lite-chart-category-bands.js';
 
 it('resolves inclusive key and index ranges against the displayed source rows', () => {
   const key = fc.integer({ min: 0, max: 40 });
@@ -24,5 +24,20 @@ it('retains only declared eligible categories in the displayed sample and uses t
     const expected = sample.filter(index => index % 3 === 0 && missing.some(input =>
       typeof input === 'number' ? input === index : keys.indexOf(input) === index));
     expect([...resolveMissingCategories(missing, keys, sample, index => index % 3 === 0)]).to.deep.equal(expected);
+  }), propertyRuns());
+});
+
+it('shifts a fitted label only as far as needed to keep it within the plot', () => {
+  const coordinate = fc.integer({ min: 0, max: 2000 });
+  fc.assert(fc.property(coordinate, coordinate, coordinate, coordinate, (left, span, offset, length) => {
+    const width = Math.min(span, length);
+    const right = left + span;
+    const center = left + Math.min(offset, span);
+    const shifted = categoryBandLabelX(center, left, right, width);
+    expect(shifted - width / 2).to.be.at.least(left);
+    expect(shifted + width / 2).to.be.at.most(right);
+    if (center !== shifted) {
+      expect(Math.min(shifted - width / 2 - left, right - shifted - width / 2)).to.equal(0);
+    }
   }), propertyRuns());
 });

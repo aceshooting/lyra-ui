@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Vala u-{label}',
   tabGroupMore: 'Okwengeziwe',
-  stepperStateCompleted: 'Kuqediwe',
   stepperStateError: 'Iphutha',
   stepperStatePending: 'Akuqalwa',
   stepperStateLocked: 'Kukhiyiwe',

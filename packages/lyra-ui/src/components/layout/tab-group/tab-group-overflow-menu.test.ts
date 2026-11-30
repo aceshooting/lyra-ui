@@ -42,6 +42,24 @@ async function open(el: LyraTabGroup) {
 }
 
 describe('lr-tab-group menu overflow', () => {
+  it('retains native link destinations on collapsed items and follows their fragments', async () => {
+    const el = await mount();
+    const previousUrl = location.href;
+    const previousState: unknown = history.state;
+    try {
+      el.querySelector('lr-tab[panel="Exports"]')!.setAttribute('href', '#exports');
+      await open(el);
+      const item = items(el).find(choice => choice.dataset['slot'] === 'Exports')!;
+      expect(item.localName).to.equal('a');
+      expect(item.getAttribute('href')).to.equal('#exports');
+      item.click();
+      await waitUntil(() => location.hash === '#exports');
+      expect(el.active).to.equal('Exports');
+    } finally {
+      history.replaceState(previousState, '', previousUrl);
+    }
+  });
+
   it('focuses More and selects a collapsed tab through focusTab()', async () => {
     const el = await mount();
     await waitUntil(() => Boolean(trigger(el)), 'overflow trigger is visible');

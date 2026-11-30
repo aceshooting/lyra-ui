@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Aizvērt {label}',
   tabGroupMore: 'Vairāk',
-  stepperStateCompleted: 'Pabeigts',
   stepperStateError: 'Kļūda',
   stepperStatePending: 'Nav sākts',
   stepperStateLocked: 'Bloķēts',

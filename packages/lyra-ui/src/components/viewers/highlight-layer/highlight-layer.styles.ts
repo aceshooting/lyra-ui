@@ -14,21 +14,24 @@ export const styles = css`
     inset: 0;
   }
   [part='rect'] {
+    --_lr-highlight-layer-tone: var(--lr-color-brand);
+    --_lr-highlight-layer-tint: color-mix(in srgb, var(--_lr-highlight-layer-tone) 20%, transparent);
+    --_lr-highlight-layer-width: var(--lr-highlight-layer-outline-width, var(--lr-border-width-thin));
     --_lr-highlight-layer-background: var(
       --lr-highlight-layer-accent-bg,
-      var(--lr-color-brand-quiet)
+      var(--_lr-highlight-layer-tint)
     );
     --_lr-highlight-layer-outline: var(
       --lr-highlight-layer-accent-outline,
-      var(--lr-color-brand)
+      var(--_lr-highlight-layer-tone)
     );
     position: absolute;
     pointer-events: none;
     box-sizing: border-box;
     border-radius: var(--lr-radius-xs);
     background: var(--_lr-highlight-layer-background);
-    outline: var(--lr-border-width-thin) solid var(--_lr-highlight-layer-outline);
-    outline-offset: calc(-1 * var(--lr-border-width-thin));
+    outline: var(--_lr-highlight-layer-width) solid var(--_lr-highlight-layer-outline);
+    outline-offset: calc(-1 * min(var(--_lr-highlight-layer-width), var(--lr-border-width-thin)));
   }
   [part='rect-target'] {
     position: absolute;
@@ -38,59 +41,58 @@ export const styles = css`
     cursor: pointer;
     transform: translate(-50%, -50%);
   }
-  [part='rect-target']:hover + [part='rect'] {
-    outline-width: var(--lr-border-width-medium);
+  :where([part='rect-target']:hover, [part='rect-target']:active) + [part='rect'] {
+    --_lr-highlight-layer-width: var(--lr-highlight-layer-outline-width, var(--lr-border-width-medium));
   }
-  /* Pressed keeps the thickened outline (a keyboard activation never sets :hover, so the rule has
-     to restate it) and adds a deepened fill on top, so the press is a stronger signal than the
-     hover rather than the same one. */
-  [part='rect-target']:active + [part='rect'] {
-    outline-width: var(--lr-border-width-medium);
+  :where([part='rect-target']:active) + [part='rect'] {
     background: ${activeFill('var(--_lr-highlight-layer-background)')};
   }
   [part='rect']:where([data-tone='success']) {
+    --_lr-highlight-layer-tone: var(--lr-color-success);
     --_lr-highlight-layer-background: var(
       --lr-highlight-layer-success-bg,
-      var(--lr-color-success-quiet)
+      var(--_lr-highlight-layer-tint)
     );
     --_lr-highlight-layer-outline: var(
       --lr-highlight-layer-success-outline,
-      var(--lr-color-success)
+      var(--_lr-highlight-layer-tone)
     );
   }
   [part='rect']:where([data-tone='warning']) {
+    --_lr-highlight-layer-tone: var(--lr-color-warning);
     --_lr-highlight-layer-background: var(
       --lr-highlight-layer-warning-bg,
-      var(--lr-color-warning-quiet)
+      var(--_lr-highlight-layer-tint)
     );
     --_lr-highlight-layer-outline: var(
       --lr-highlight-layer-warning-outline,
-      var(--lr-color-warning)
+      var(--_lr-highlight-layer-tone)
     );
   }
   [part='rect']:where([data-tone='danger']) {
+    --_lr-highlight-layer-tone: var(--lr-color-danger);
     --_lr-highlight-layer-background: var(
       --lr-highlight-layer-danger-bg,
-      var(--lr-color-danger-quiet)
+      var(--_lr-highlight-layer-tint)
     );
     --_lr-highlight-layer-outline: var(
       --lr-highlight-layer-danger-outline,
-      var(--lr-color-danger)
+      var(--_lr-highlight-layer-tone)
     );
   }
   [part='rect']:where([data-tone='neutral']) {
+    --_lr-highlight-layer-tone: var(--lr-color-text-quiet);
     --_lr-highlight-layer-background: var(
       --lr-highlight-layer-neutral-bg,
-      var(--lr-color-surface-raised)
+      var(--_lr-highlight-layer-tint)
     );
     --_lr-highlight-layer-outline: var(
       --lr-highlight-layer-neutral-outline,
-      var(--lr-color-text-quiet)
+      var(--_lr-highlight-layer-tone)
     );
   }
   [part='rect']:where([data-active]) {
-    outline-width: var(--lr-border-width-thick);
-    outline-offset: calc(-1 * var(--lr-border-width-thick));
+    --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
   }
   [part='rect-target']:focus-visible {
     ${focusRingShorthand}
@@ -128,7 +130,7 @@ export const styles = css`
   [part='rect']:where([data-flash]) {
     background: var(
       --lr-highlight-layer-flash-bg,
-      var(--lr-color-brand)
+      color-mix(in srgb, var(--lr-color-brand) 30%, transparent)
     );
     animation: var(--_lr-motion-animation, lr-highlight-layer-flash var(--lr-transition-ambient));
   }
@@ -144,8 +146,19 @@ export const styles = css`
     [part='rect']:where([data-flash]) {
       animation: none;
       background: var(--_lr-highlight-layer-background);
-      outline-width: var(--lr-border-width-thick);
-      outline-offset: calc(-1 * var(--lr-border-width-thick));
+      --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+    }
+  }
+  @media (forced-colors: active) {
+    [part='rect'] {
+      forced-color-adjust: none;
+      background: transparent;
+      outline-color: Highlight;
+    }
+    [part='rect']:where([data-flash]) {
+      animation: none;
+      outline-style: dashed;
+      --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
     }
   }
 `;

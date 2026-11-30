@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Lukk {label}',
   tabGroupMore: 'Mer',
-  stepperStateCompleted: 'Fullført',
   stepperStateError: 'Feil',
   stepperStatePending: 'Ikke startet',
   stepperStateLocked: 'Låst',

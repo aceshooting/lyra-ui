@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} látható csomópont, összesen {total}.',
     other: '{visible} látható csomópont, összesen {total}.',
   },
+  stepperStateCompleted: 'Befejezve',
   sourceSearchUnavailable: 'Ehhez az adatforráshoz nem érhető el keresés.',
   sourceSelectionLoading: 'A kijelölt elemek betöltése…',
   sourceSelectionFailed: 'A kijelölt elemek betöltése nem sikerült.',

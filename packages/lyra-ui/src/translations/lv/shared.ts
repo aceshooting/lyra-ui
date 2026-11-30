@@ -176,6 +176,7 @@ const strings: LyraLocaleStrings = {
     one: 'Redzami {visible} no {total} mezgla.',
     other: 'Redzami {visible} no {total} mezgliem.',
   },
+  stepperStateCompleted: 'Pabeigts',
   sourceSearchUnavailable: 'Šim datu avotam meklēšana nav pieejama.',
   sourceSelectionLoading: 'Ielādē atlasītos vienumus…',
   sourceSelectionFailed: 'Neizdevās ielādēt atlasītos vienumus.',

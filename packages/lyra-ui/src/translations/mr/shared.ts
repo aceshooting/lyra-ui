@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'एकूण {total} नोडपैकी {visible} दिसत आहेत.',
     other: 'एकूण {total} नोडपैकी {visible} दिसत आहेत.',
   },
+  stepperStateCompleted: 'पूर्ण झाले',
   sourceSearchUnavailable: 'या डेटा स्रोतासाठी शोध उपलब्ध नाही.',
   sourceSelectionLoading: 'निवडलेले आयटम लोड होत आहेत…',
   sourceSelectionFailed: 'निवडलेले आयटम लोड करता आले नाहीत.',

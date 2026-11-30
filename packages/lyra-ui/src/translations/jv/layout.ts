@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Tutup {label}',
   tabGroupMore: 'Liyane',
-  stepperStateCompleted: 'Rampung',
   stepperStateError: 'Kasalahan',
   stepperStatePending: 'Durung diwiwiti',
   stepperStateLocked: 'Dikunci',

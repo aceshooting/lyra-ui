@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: 'Àwọn ojúpọ̀ {visible} ló hàn nínú àpapọ̀ {total}.',
   },
+  stepperStateCompleted: 'Ó parí',
   sourceSearchUnavailable: 'Ìṣàwárí kò sí fún orísun dátà yìí.',
   sourceSelectionLoading: 'A ń gbé àwọn ohun tí a yàn wọlé…',
   sourceSelectionFailed: 'Kò ṣeé ṣe láti gbé àwọn ohun tí a yàn wọlé.',

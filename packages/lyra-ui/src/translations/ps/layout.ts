@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} وتړئ',
   tabGroupMore: 'نور',
-  stepperStateCompleted: 'بشپړ شو',
   stepperStateError: 'تېروتنه',
   stepperStatePending: 'نه دی پیل شوی',
   stepperStateLocked: 'بند شوی',

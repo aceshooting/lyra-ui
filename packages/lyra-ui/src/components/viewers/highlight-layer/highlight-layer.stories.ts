@@ -49,3 +49,18 @@ export const Narrow320: Story = {
     </figure>
   `,
 };
+
+export const OverText: Story = {
+  render: () => html`
+    <div style="position:relative; width:320px; color:var(--lr-color-text); background:var(--lr-color-surface);">
+      <div style="line-height:1.5rem;">Order summary</div>
+      <div style="line-height:1.5rem;">Reference 4376</div>
+      <div style="line-height:1.5rem;">Total €128.40</div>
+      <lr-highlight-layer
+        style="--lr-highlight-layer-outline-width:1px; --lr-highlight-layer-active-outline-width:2px;"
+        .items=${[{ id: 'total', rects: [{ x: 0, y: 67, width: 32, height: 33 }], label: 'Total', tone: 'success' }]}
+        active-highlight-id="total"
+      ></lr-highlight-layer>
+    </div>
+  `,
+};

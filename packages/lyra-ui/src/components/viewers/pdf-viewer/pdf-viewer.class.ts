@@ -71,6 +71,9 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
+export type LyraPdfViewerFit = 'none' | 'width' | 'page';
+export type LyraPdfViewerToolbar = 'standard' | 'compact';
+
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.25;
@@ -506,6 +509,16 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** Page zoom multiplier, clamped to the range 0.25–4. */
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
+  /** Resize zoom to fit the current page's width or whole page. Manual zoom exits fit mode. */
+  @property({ reflect: true }) fit: LyraPdfViewerFit = 'none';
+  /** Show text controls or a single row of icon buttons with localized tooltips. */
+  @property({ reflect: true }) toolbar: LyraPdfViewerToolbar = 'standard';
+
+  private readonly renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
+  private fitObserver?: ResizeObserver;
+  private fitViewport?: HTMLElement;
+  private fittedZoom?: number;
+
   /** A CSS length (e.g. `"30rem"`); once set, overrides `--lr-pdf-viewer-height` -- the block size
    *  of the virtualized page list -- declaratively, the same `max-height` attribute
    *  `<lr-notebook-viewer>`/`<lr-svg-viewer>`/`<lr-xml-viewer>` expose, rather than requiring a
@@ -649,6 +662,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (changed.has('page') && !changed.has('scrollDrivenPage')) this.scrollDrivenPage = false;
     if (changed.has('zoom')) {
       this.zoom = clampZoom(this.zoom);
+      if (changed.get('zoom') !== undefined && this.zoom !== this.fittedZoom && !changed.has('fit')) {
+        this.fit = 'none';
+      }
+      this.fittedZoom = undefined;
       for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
     }
     if (changed.has('src')) {
@@ -665,6 +682,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.keepToolbarFocus();
+    if (changed.has('fit') || changed.has('page') || changed.has('loadState')) {
+      this.scheduleAfterUpdate(this.updateFit, 'pdf-fit');
+    }
     const locale = this.effectiveLocale;
     const localeChanged = this.textIndexLocale !== undefined && this.textIndexLocale !== locale;
     this.textIndexLocale = locale;
@@ -768,12 +788,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const moved = this.detached.cancel();
     if (this.hasUpdated) {
       const base = this.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null;
+      this.updateFit();
       if (base && !this.textSelectionCleanup) this.bindTextSelection(base);
       if (this.src && (!moved || this.pendingTransport !== undefined)) this.scheduleAfterUpdate(() => { void this.load(); }, 'pdf-load');
     }
   }
 
   override disconnectedCallback(): void {
+    this.fitObserver?.disconnect();
+    this.fitViewport = undefined;
     this.textSelectionCleanup?.();
     this.textSelectionCleanup = undefined;
     this.announcements.disconnect();
@@ -1018,7 +1041,41 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (next !== this.page) this.page = next;
   }
 
+  private updateFit = (): void => {
+    const fitting = this.fit === 'width' || this.fit === 'page';
+    const viewport = this.isConnected && fitting && this.loadState.kind === 'ready'
+      ? this.virtualListScrollContainer() ?? undefined : undefined;
+    if (viewport !== this.fitViewport) {
+      this.fitObserver?.disconnect();
+      this.fitViewport = viewport;
+      if (viewport) {
+        this.fitObserver ??= new ResizeObserver(this.updateFit);
+        this.fitObserver.observe(viewport);
+      }
+    }
+    if (!viewport || !viewport.clientWidth) return;
+    const canvas = this.pageCanvases.get(this.page);
+    const page = canvas && this.renderedPages.get(canvas);
+    if (!page || !canvas?.parentElement) return;
+    const original = page.getViewport({ scale: 1 });
+    if (!(original.width > 0 && original.height > 0)) return;
+    const style = getComputedStyle(canvas.parentElement);
+    const width = viewport.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    let scale = width / original.width;
+    if (this.fit === 'page') {
+      const height = viewport.clientHeight - parseFloat(style.paddingBlockStart) - parseFloat(style.paddingBlockEnd);
+      scale = Math.min(scale, height / original.height);
+    }
+    if (!Number.isFinite(scale) || scale <= 0) return;
+    const next = clampZoom(scale);
+    if (next !== this.zoom) {
+      this.fittedZoom = next;
+      this.zoom = next;
+    }
+  };
+
   private setZoom(value: number): void {
+    this.fit = 'none';
     const next = clampZoom(value);
     if (next !== this.zoom) this.zoom = next;
   }
@@ -2156,17 +2213,18 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.loadState.kind !== 'ready') return html``;
     const { pageCount } = this.loadState;
     const numberFormat = getNumberFormat(this.effectiveLocale);
+    const compact = this.toolbar === 'compact';
     const formattedZoom = numberFormat.format(Math.round(this.zoom * 100));
     return html`<div part="toolbar">
-      <button type="button" part="previous-button" data-action="previous" ?disabled=${this.page <= 1} @click=${this.previousPage}>${this.localize('pdfViewerPreviousPage')}</button>
+      <button type="button" part="previous-button" data-action="previous" ?disabled=${this.page <= 1} aria-label=${compact ? this.localize('pdfViewerPreviousPage') : nothing} title=${compact ? this.localize('pdfViewerPreviousPage') : nothing} @click=${this.previousPage}>${compact ? html`<span aria-hidden="true">‹</span>` : this.localize('pdfViewerPreviousPage')}</button>
       <span part="page-indicator">${this.localize('pdfViewerPageOf', undefined, {
         page: numberFormat.format(this.page),
         total: numberFormat.format(pageCount),
       })}</span>
-      <button type="button" part="next-button" data-action="next" ?disabled=${this.page >= pageCount} @click=${this.nextPage}>${this.localize('pdfViewerNextPage')}</button>
-      <button type="button" part="zoom-out-button" data-action="zoom-out" ?disabled=${this.zoom <= MIN_ZOOM} @click=${this.zoomOut}>${this.localize('pdfViewerZoomOut')}</button>
+      <button type="button" part="next-button" data-action="next" ?disabled=${this.page >= pageCount} aria-label=${compact ? this.localize('pdfViewerNextPage') : nothing} title=${compact ? this.localize('pdfViewerNextPage') : nothing} @click=${this.nextPage}>${compact ? html`<span aria-hidden="true">›</span>` : this.localize('pdfViewerNextPage')}</button>
+      <button type="button" part="zoom-out-button" data-action="zoom-out" ?disabled=${this.zoom <= MIN_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomOut') : nothing} title=${compact ? this.localize('pdfViewerZoomOut') : nothing} @click=${this.zoomOut}>${compact ? html`<span aria-hidden="true">−</span>` : this.localize('pdfViewerZoomOut')}</button>
       <span part="zoom-indicator">${this.localize('pdfViewerCurrentZoom', undefined, { percent: formattedZoom })}</span>
-      <button type="button" part="zoom-in-button" data-action="zoom-in" ?disabled=${this.zoom >= MAX_ZOOM} @click=${this.zoomIn}>${this.localize('pdfViewerZoomIn')}</button>
+      <button type="button" part="zoom-in-button" data-action="zoom-in" ?disabled=${this.zoom >= MAX_ZOOM} aria-label=${compact ? this.localize('pdfViewerZoomIn') : nothing} title=${compact ? this.localize('pdfViewerZoomIn') : nothing} @click=${this.zoomIn}>${compact ? html`<span aria-hidden="true">+</span>` : this.localize('pdfViewerZoomIn')}</button>
     </div>`;
   }
 
@@ -2190,6 +2248,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         this.pageRenderVersions.get(pageNumber) !== version ||
         this.pageCanvases.get(pageNumber) !== canvas
       ) return;
+      this.renderedPages.set(canvas, page);
+      if (this.fit !== 'none' && pageNumber === this.page) {
+        this.updateFit();
+        if (zoom !== this.zoom) return;
+      }
       const viewport = page.getViewport({ scale: zoom });
       const allocation = boundedPdfCanvas(canvas, viewport);
       canvas.width = allocation.pixelWidth;

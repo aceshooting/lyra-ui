@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} von {total} Knoten sichtbar.',
     other: '{visible} von {total} Knoten sichtbar.',
   },
+  stepperStateCompleted: 'Abgeschlossen',
   sourceSearchUnavailable: 'Für diese Datenquelle ist keine Suche verfügbar.',
   sourceSelectionLoading: 'Ausgewählte Elemente werden geladen…',
   sourceSelectionFailed: 'Die ausgewählten Elemente konnten nicht geladen werden.',

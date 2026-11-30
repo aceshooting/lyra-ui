@@ -92,7 +92,7 @@ import type { LyraTypingIndicator } from './components/conversation/typing-indic
 import type { LyraUsageBadge } from './components/conversation/usage-badge/usage-badge.class.js';
 import type { LyraVoicePicker, LyraVoicePickerEventMap } from './components/conversation/voice-picker/voice-picker.class.js';
 import type { LyraWidgetRenderer, LyraWidgetRendererEventMap } from './components/conversation/widget-renderer/widget-renderer.class.js';
-import type { LyraBarList } from './components/data/bar-list/bar-list.class.js';
+import type { LyraBarList, LyraBarListEventMap } from './components/data/bar-list/bar-list.class.js';
 import type { LyraCalendar, LyraCalendarEventMap } from './components/data/calendar/calendar.class.js';
 import type { LyraCategoryBar } from './components/data/category-bar/category-bar.class.js';
 import type { LyraChord, LyraChordEventMap } from './components/data/chord/chord.class.js';
@@ -121,6 +121,7 @@ import type { LyraStat } from './components/data/stat/stat.class.js';
 import type { LyraTable, LyraTableEventMap } from './components/data/table/table.class.js';
 import type { LyraTimelineItem } from './components/data/timeline/timeline-item.class.js';
 import type { LyraTimeline, LyraTimelineEventMap } from './components/data/timeline/timeline.class.js';
+import type { LyraTodoList, LyraTodoListEventMap } from './components/data/todo-list/todo-list.class.js';
 import type { LyraTreeItem, LyraTreeItemEventMap } from './components/data/tree/tree-item.class.js';
 import type { LyraTree, LyraTreeEventMap } from './components/data/tree/tree.class.js';
 import type { LyraTreemap, LyraTreemapEventMap } from './components/data/treemap/treemap.class.js';
@@ -1610,13 +1611,16 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'locale'
       | 'max'
+      | 'selectable'
+      | 'selected'
       | 'sort'
       | 'strings'
       | 'valueFormatter',
       {}
     >;
-    events: {};
-    eventNames: never;
+    events: LyraBarListEventMap;
+    eventNames:       | 'lr-row-activate'
+      | 'lr-selection-change';
     cssNames:       | '--lr-bar-list-bar-color'
       | '--lr-bar-list-bar-size';
     attributeAliases: {};
@@ -2104,9 +2108,11 @@ export interface LyraComponentTypeMap {
       LyraCalendar,
       | 'accessibleLabel'
       | 'dayContent'
+      | 'dayParts'
       | 'events'
       | 'firstDayOfWeek'
       | 'locale'
+      | 'showWeekNumbers'
       | 'strings'
       | 'value'
       | 'view'
@@ -2117,7 +2123,8 @@ export interface LyraComponentTypeMap {
     events: LyraCalendarEventMap;
     eventNames:       | 'lr-date-select'
       | 'lr-event-select'
-      | 'lr-month-change';
+      | 'lr-month-change'
+      | 'lr-week-select';
     cssNames:       | '--lr-calendar-agenda-event-active-bg'
       | '--lr-calendar-agenda-event-hover-bg'
       | '--lr-calendar-day-active-bg'
@@ -2136,6 +2143,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraCalendar['accessibleLabel'];
       'first-day-of-week'?: LyraCalendar['firstDayOfWeek'];
+      'show-week-numbers'?: LyraCalendar['showWeekNumbers'];
       'view-date'?: LyraCalendar['viewDate'];
       'without-navigation'?: LyraCalendar['withoutNavigation'];
     };
@@ -7314,11 +7322,13 @@ export interface LyraComponentTypeMap {
       | '--lr-highlight-layer-action-active-bg'
       | '--lr-highlight-layer-action-bg'
       | '--lr-highlight-layer-action-hover-bg'
+      | '--lr-highlight-layer-active-outline-width'
       | '--lr-highlight-layer-danger-bg'
       | '--lr-highlight-layer-danger-outline'
       | '--lr-highlight-layer-flash-bg'
       | '--lr-highlight-layer-neutral-bg'
       | '--lr-highlight-layer-neutral-outline'
+      | '--lr-highlight-layer-outline-width'
       | '--lr-highlight-layer-success-bg'
       | '--lr-highlight-layer-success-outline'
       | '--lr-highlight-layer-warning-bg'
@@ -7596,6 +7606,7 @@ export interface LyraComponentTypeMap {
       | 'library'
       | 'locale'
       | 'name'
+      | 'path'
       | 'pressed'
       | 'rel'
       | 'rotate'
@@ -10904,6 +10915,7 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'fill'
+      | 'fit'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -10912,6 +10924,7 @@ export interface LyraComponentTypeMap {
       | 'pageViewerSnapshot'
       | 'src'
       | 'strings'
+      | 'toolbar'
       | 'workerSrc'
       | 'zoom',
       {}
@@ -14367,6 +14380,7 @@ export interface LyraComponentTypeMap {
       | 'active'
       | 'closable'
       | 'disabled'
+      | 'href'
       | 'locale'
       | 'panel'
       | 'strings',
@@ -15525,6 +15539,21 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'with-icon'?: LyraToastItem['withIcon'];
     };
+  };
+  'lr-todo-list': {
+    element: LyraTodoList;
+    properties: LyraElementProperties<
+      LyraTodoList,
+      | 'items'
+      | 'locale'
+      | 'open'
+      | 'strings',
+      {}
+    >;
+    events: LyraTodoListEventMap;
+    eventNames:       | 'lr-action';
+    cssNames: never;
+    attributeAliases: {};
   };
   'lr-toggle': {
     element: LyraToggle;

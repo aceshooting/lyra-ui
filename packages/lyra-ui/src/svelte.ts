@@ -628,6 +628,8 @@ export type LyraToastSvelteProps = LyraSvelteElementProps<'lr-toast'>;
 
 export type LyraToastItemSvelteProps = LyraSvelteElementProps<'lr-toast-item'>;
 
+export type LyraTodoListSvelteProps = LyraSvelteElementProps<'lr-todo-list'>;
+
 export type LyraToggleSvelteProps = LyraSvelteElementProps<'lr-toggle'>;
 
 export type LyraToggleGroupSvelteProps = LyraSvelteElementProps<'lr-toggle-group'>;
@@ -987,6 +989,7 @@ export interface LyraSvelteElements {
   'lr-timeline-item': LyraTimelineItemSvelteProps;
   'lr-toast': LyraToastSvelteProps;
   'lr-toast-item': LyraToastItemSvelteProps;
+  'lr-todo-list': LyraTodoListSvelteProps;
   'lr-toggle': LyraToggleSvelteProps;
   'lr-toggle-group': LyraToggleGroupSvelteProps;
   'lr-token-input': LyraTokenInputSvelteProps;
@@ -1316,6 +1319,7 @@ export interface LyraElementTagNameMap {
   'lr-timeline-item': LyraComponentTypeMap['lr-timeline-item']['element'];
   'lr-toast': LyraComponentTypeMap['lr-toast']['element'];
   'lr-toast-item': LyraComponentTypeMap['lr-toast-item']['element'];
+  'lr-todo-list': LyraComponentTypeMap['lr-todo-list']['element'];
   'lr-toggle': LyraComponentTypeMap['lr-toggle']['element'];
   'lr-toggle-group': LyraComponentTypeMap['lr-toggle-group']['element'];
   'lr-token-input': LyraComponentTypeMap['lr-token-input']['element'];

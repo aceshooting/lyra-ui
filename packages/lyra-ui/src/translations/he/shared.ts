@@ -176,6 +176,7 @@ const strings: LyraLocaleStrings = {
     two: '{visible} צמתים גלויים מתוך {total} צמתים.',
     other: '{visible} צמתים גלויים מתוך {total} צמתים.',
   },
+  stepperStateCompleted: 'הושלם',
   sourceSearchUnavailable: 'חיפוש אינו זמין עבור מקור הנתונים הזה.',
   sourceSelectionLoading: 'טוען את הפריטים שנבחרו…',
   sourceSelectionFailed: 'לא ניתן לטעון את הפריטים שנבחרו.',

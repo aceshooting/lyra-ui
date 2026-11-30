@@ -56,3 +56,7 @@ export const ThemedToolbarAndSelection: Story = {
 export const Narrow320: Story = {
   render: () => html`<div style="max-inline-size:320px"><lr-pdf-viewer src=${SAMPLE_PDF_URL} name="sample.pdf"></lr-pdf-viewer></div>`,
 };
+
+export const FitPage: Story = {
+  render: () => html`<lr-pdf-viewer src=${SAMPLE_PDF_URL} name="sample.pdf" fit="page" toolbar="compact"></lr-pdf-viewer>`,
+};

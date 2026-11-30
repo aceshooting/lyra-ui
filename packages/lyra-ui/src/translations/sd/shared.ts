@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ڪل {total} نوڊ مان {visible} نظر اچي ٿو.',
     other: 'ڪل {total} نوڊن مان {visible} نظر اچن ٿا.',
   },
+  stepperStateCompleted: 'مڪمل',
   sourceSearchUnavailable: 'هن ڊيٽا ماخذ لاءِ ڳولا موجود ناهي.',
   sourceSelectionLoading: 'چونڊيل شيون لوڊ ٿي رهيون آهن…',
   sourceSelectionFailed: 'چونڊيل شيون لوڊ نه ٿي سگهيون.',

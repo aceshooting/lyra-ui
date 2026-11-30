@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Tutup {label}',
   tabGroupMore: 'Séjénna',
-  stepperStateCompleted: 'Réngsé',
   stepperStateError: 'Kasalahan',
   stepperStatePending: 'Can dimimitian',
   stepperStateLocked: 'Dikonci',

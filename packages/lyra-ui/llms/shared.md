@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 311
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 312
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -6567,6 +6567,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewReactProps;
   'lr-tool-select-dialog': LyraToolSelectDialogReactProps;
   'lr-tool-timeline': LyraToolTimelineReactProps;
+  'lr-todo-list': LyraTodoListReactProps;
   'lr-tooltip': LyraTooltipReactProps;
   'lr-tour': LyraTourReactProps;
   'lr-trace-tree': LyraTraceTreeReactProps;
@@ -7024,6 +7025,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraComponentTypeMap['lr-tool-result-view']['element'];
   'lr-tool-select-dialog': LyraComponentTypeMap['lr-tool-select-dialog']['element'];
   'lr-tool-timeline': LyraComponentTypeMap['lr-tool-timeline']['element'];
+  'lr-todo-list': LyraComponentTypeMap['lr-todo-list']['element'];
   'lr-tooltip': LyraComponentTypeMap['lr-tooltip']['element'];
   'lr-tour': LyraComponentTypeMap['lr-tour']['element'];
   'lr-trace-tree': LyraComponentTypeMap['lr-trace-tree']['element'];
@@ -7352,6 +7354,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewSvelteProps;
   'lr-tool-select-dialog': LyraToolSelectDialogSvelteProps;
   'lr-tool-timeline': LyraToolTimelineSvelteProps;
+  'lr-todo-list': LyraTodoListSvelteProps;
   'lr-tooltip': LyraTooltipSvelteProps;
   'lr-tour': LyraTourSvelteProps;
   'lr-trace-tree': LyraTraceTreeSvelteProps;
@@ -7850,6 +7853,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewVueProps;
   'lr-tool-select-dialog': LyraToolSelectDialogVueProps;
   'lr-tool-timeline': LyraToolTimelineVueProps;
+  'lr-todo-list': LyraTodoListVueProps;
   'lr-tooltip': LyraTooltipVueProps;
   'lr-tour': LyraTourVueProps;
   'lr-trace-tree': LyraTraceTreeVueProps;

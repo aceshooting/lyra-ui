@@ -62,7 +62,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Zavrieť {label}',
   tabGroupMore: 'Viac',
-  stepperStateCompleted: 'Dokončené',
   stepperStateError: 'Chyba',
   stepperStatePending: 'Nezačaté',
   stepperStateLocked: 'Uzamknuté',

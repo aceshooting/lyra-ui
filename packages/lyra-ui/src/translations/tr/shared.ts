@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Toplam {total} düğümden {visible} tanesi görünür.',
     other: 'Toplam {total} düğümden {visible} tanesi görünür.',
   },
+  stepperStateCompleted: 'Tamamlandı',
   sourceSearchUnavailable: 'Bu veri kaynağında arama kullanılamıyor.',
   sourceSelectionLoading: 'Seçili öğeler yükleniyor…',
   sourceSelectionFailed: 'Seçili öğeler yüklenemedi.',

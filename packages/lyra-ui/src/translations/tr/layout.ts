@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} sekmesini kapat',
   tabGroupMore: 'Diğer',
-  stepperStateCompleted: 'Tamamlandı',
   stepperStateError: 'Hata',
   stepperStatePending: 'Başlamadı',
   stepperStateLocked: 'Kilitli',

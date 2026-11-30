@@ -175,6 +175,7 @@ const strings: LyraLocaleStrings = {
     many: '{visible} visíveis de {total} de nós.',
     other: '{visible} visíveis de {total} nós.',
   },
+  stepperStateCompleted: 'Concluído',
   sourceSearchUnavailable: 'A pesquisa não está disponível para esta origem de dados.',
   sourceSelectionLoading: 'A carregar itens selecionados…',
   sourceSelectionFailed: 'Não foi possível carregar os itens selecionados.',

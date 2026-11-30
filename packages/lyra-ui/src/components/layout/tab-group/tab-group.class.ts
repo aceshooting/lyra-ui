@@ -6,6 +6,8 @@ import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html as staticHtml, literal } from 'lit/static-html.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -39,6 +41,7 @@ interface TabDef {
   slotName: string;
   panel: string;
   label: string;
+  href: string | null;
   disabled: boolean;
   hidden: boolean;
   /** The source child's own `inert` state — see `isInertChild()`. */
@@ -508,6 +511,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         'closable',
         'disabled',
         'hidden',
+        'href',
         'inert',
         'id',
         'label',
@@ -663,7 +667,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       next.some((tab, index) => {
         const previous = this.tabs[index]!;
         return tab.element !== previous.element || tab.slotName !== previous.slotName || tab.panel !== previous.panel ||
-          tab.label !== previous.label || tab.disabled !== previous.disabled || tab.inert !== previous.inert || tab.hidden !== previous.hidden;
+          tab.href !== previous.href || tab.label !== previous.label || tab.disabled !== previous.disabled || tab.inert !== previous.inert || tab.hidden !== previous.hidden;
       })
     ) this.tabs = next;
     if (this.projectionPending || this.projectionTimer !== undefined)
@@ -763,6 +767,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         panel: authoredPanel ?? '',
         label,
         hidden,
+        href: safeLinkHref(child.getAttribute('href')),
         disabled: child.hasAttribute('disabled'),
         inert: isInertChild(child),
         element: child as LyraTab,
@@ -1045,14 +1050,18 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       if (!this.tabs.some(tab => tab.slotName === name && this.isNavigable(tab))) {
         this.scheduleAfterUpdate(() => {
           const panel = this.menuPanel();
-          (panel?.querySelector<HTMLButtonElement>('button:enabled') ?? panel)?.focus();
+          (panel?.querySelector<HTMLElement>('[role="menuitemradio"][aria-disabled="false"]') ?? panel)?.focus();
         }, 'tab-overflow-item-focus');
       }
     }
     const focusedSlot = focused?.getAttribute('part') === 'tab'
       ? focused.getAttribute('data-slot')
       : null;
-    if (focusedSlot !== null && !this.tabs.some((tab) => tab.slotName === focusedSlot && this.isNavigable(tab))) {
+    const focusedTab = this.tabs.find(tab => tab.slotName === focusedSlot);
+    if (focusedTab && this.isNavigable(focusedTab) && Boolean(focusedTab.href) !== (focused?.localName === 'a')) {
+      this.scheduleAfterUpdate(() => this.focusTabButton(focusedTab.slotName), 'tab-link-focus');
+    }
+    if (focusedSlot !== null && (!focusedTab || !this.isNavigable(focusedTab))) {
       this.rehomeTabFocus = true;
       this.focusedTab = this.active;
     }
@@ -1324,13 +1333,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // Manual activation commits the focused tab; the APG requires this precisely because automatic
     // activation would reveal every panel arrowed past.
     if (
-      this.activation === 'manual' &&
+      (this.activation === 'manual' || (origin?.href && e.key !== 'Enter')) &&
       (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')
     ) {
       if (!origin) return;
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
-      this.activateTab(origin);
+      if (origin.href) this.tabButton(origin.slotName)?.click();
+      else this.activateTab(origin);
       return;
     }
 
@@ -1472,16 +1482,31 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     >${this.localize('tabGroupMore')}${selected ? html`<span part="active-tab-indicator" aria-hidden="true"></span>` : nothing}</button>`;
   }
 
+  private onControlClick(event: MouseEvent, tab: TabDef, inMenu = false): void {
+    if (event.defaultPrevented) return;
+    if (!this.isNavigable(tab)) {
+      event.preventDefault();
+      return;
+    }
+    if (tab.href && (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return;
+    if (!this.activateTab(tab)) event.preventDefault();
+    else if (inMenu) this.closeOverflow(true);
+  }
+
   private renderOverflowMenu(): TemplateResult {
     return html`<div part="overflow-menu" role="menu" id=${this.baseId + '-overflow'}
       aria-label=${this.localize('tabGroupMore')} tabindex="-1" @keydown=${this.onMenuKeyDown}>
       ${repeat(this.tabs.filter(tab => !tab.hidden && this.isCollapsed(tab.slotName)), tab => tab.slotName,
-        tab => html`<button type="button" part="overflow-item" role="menuitemradio" tabindex="-1"
+        tab => {
+          const href = this.isNavigable(tab) && tab.href;
+          const control = href ? literal`a` : literal`button`;
+          return staticHtml`<${control} type=${href ? nothing : 'button'} href=${href || nothing} part="overflow-item" role="menuitemradio" tabindex="-1"
           data-slot=${tab.slotName} aria-checked=${String(tab.slotName === this.active)}
           aria-keyshortcuts=${this.isNavigable(tab) && tab.element.closable ? 'Delete' : nothing}
           aria-disabled=${String(!this.isNavigable(tab))} ?disabled=${!this.isNavigable(tab)}
-          @click=${() => { if (this.activateTab(tab)) this.closeOverflow(true); }}
-        >${tab.label}</button>`)}
+          @click=${(event: MouseEvent) => this.onControlClick(event, tab, true)}
+        >${tab.label}</${control}>`;
+        })}
     </div>`;
   }
 
@@ -1526,8 +1551,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.closeOverflow(!focusMoved());
       return;
     }
-    const items = panel.querySelectorAll<HTMLButtonElement>('button:enabled');
-    const target = last ? items[items.length - 1] : panel.querySelector<HTMLButtonElement>('button:enabled[aria-checked="true"]') ?? items[0];
+    const items = panel.querySelectorAll<HTMLElement>('[role="menuitemradio"][aria-disabled="false"]');
+    const target = last ? items[items.length - 1] : panel.querySelector<HTMLElement>('[role="menuitemradio"][aria-disabled="false"][aria-checked="true"]') ?? items[0];
     (target ?? panel).focus();
   }
 
@@ -1546,8 +1571,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.closeOverflow(true);
       return;
     }
-    const items = Array.from(this.menuPanel()?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? []);
+    const items = Array.from(this.menuPanel()?.querySelectorAll<HTMLElement>('[role="menuitemradio"][aria-disabled="false"]') ?? []);
     const current = items.findIndex(item => event.composedPath().includes(item));
+    if ((event.key === ' ' || event.key === 'Spacebar') && items[current]?.localName === 'a') {
+      event.preventDefault();
+      if (!isRepeatedActivationKey(event)) items[current]?.click();
+      return;
+    }
     if (event.key === 'Delete') {
       const name = items[current]?.dataset['slot'];
       const tab = this.tabs.find(candidate => candidate.slotName === name);
@@ -1720,8 +1750,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const selected = tab.slotName === this.active;
     const collapsed = this.isCollapsed(tab.slotName);
     const closable = this.isNavigable(tab) && tab.element.closable;
-    return html`<button
-      type="button"
+    const href = !collapsed && this.isNavigable(tab) && tab.href;
+    const control = href ? literal`a` : literal`button`;
+    return staticHtml`<${control}
+      type=${href ? nothing : 'button'}
+      href=${href || nothing}
       part="tab"
       id=${this.tabId(tab.slotName)}
       data-slot=${tab.slotName}
@@ -1735,14 +1768,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       aria-controls=${this.panelId(tab.slotName)}
       aria-keyshortcuts=${closable ? 'Delete' : nothing}
       tabindex=${!collapsed && !this.moreFocused && tab.slotName === rovingTab ? '0' : '-1'}
-      @click=${() => this.activateTab(tab)}
+      @click=${(event: MouseEvent) => this.onControlClick(event, tab)}
     >
       <span data-tab-label><slot name=${this.tabSlotName(tab.slotName)} @slotchange=${this.queueProjectionReconciliation}></slot></span>${tab.label
         ? html`<span hidden aria-hidden="true">${tab.label}</span>`
         : nothing}${selected && !collapsed
         ? html`<span part="active-tab-indicator" aria-hidden="true"></span>`
         : nothing}
-    </button>`;
+    </${control}>`;
   }
 
   private renderPanel(tab: TabDef): TemplateResult {

@@ -8,6 +8,7 @@
       "lr-choropleth",
       "lr-radial-bar",
       "lr-sankey",
+      "lr-todo-list",
       "lr-treemap"
     ],
     "published-stable": [

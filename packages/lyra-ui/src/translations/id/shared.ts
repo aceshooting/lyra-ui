@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '{visible} simpul terlihat dari {total} simpul.',
   },
+  stepperStateCompleted: 'Selesai',
   sourceSearchUnavailable: 'Pencarian tidak tersedia untuk sumber data ini.',
   sourceSelectionLoading: 'Memuat item yang dipilih…',
   sourceSelectionFailed: 'Item yang dipilih tidak dapat dimuat.',

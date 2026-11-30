@@ -17,6 +17,8 @@
 
 ## `lr-pdf-viewer`
 
+Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of icon buttons with localized names and tooltips. The default `toolbar="standard"` shows text buttons.
+
 Fetches a PDF and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
 `lr-virtual-list`, and PDF.js's selectable text layer is positioned over each rendered canvas.
 The virtual list's raw `lr-visible-range-change` and `lr-virtual-scroll` events are internal and do
@@ -54,7 +56,9 @@ LyraHighlight[] = []` (property only; reassign after mutation), `activeHighlight
 null` (attribute `active-highlight-id`), and `anchor: LyraAnchor | string | null = null` (property
 only). Page and page-addressed region anchors require an in-range integer page
 and are rejected rather than clamped; region rectangles also require finite coordinates and
-nonnegative dimensions.
+nonnegative dimensions. PDF region coordinates are percentages of the rendered page measured from
+its physical top-left corner. `x` and `width` use the page width, while `y` and `height` use its
+height. For example, `x: 25` starts one quarter of the way across the page from the left.
 
 **Events:**
 

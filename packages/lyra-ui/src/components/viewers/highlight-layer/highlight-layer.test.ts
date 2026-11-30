@@ -955,6 +955,10 @@ describe('lr-highlight-layer', () => {
         () => getComputedStyle(rect).outlineWidth !== restingOutline,
         'the rendered rectangle never reflected its target hover state',
       );
+      rectLayer.style.setProperty('--lr-highlight-layer-active-outline-width', '4px');
+      rectLayer.activeHighlightId = 'rect';
+      await rectLayer.updateComplete;
+      expect(getComputedStyle(rect).outlineWidth).to.equal('4px');
 
       const actionWrapper = await fixture<HTMLElement>(html`
         <div style="position: relative; width: 200px; height: 200px">

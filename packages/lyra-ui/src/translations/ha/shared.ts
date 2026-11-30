@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Ana ganin {visible} cikin mahaɗi {total}.',
     other: 'Ana ganin {visible} cikin mahaɗai {total}.',
   },
+  stepperStateCompleted: 'An kammala',
   sourceSearchUnavailable: 'Babu bincike don wannan tushen bayanai.',
   sourceSelectionLoading: 'Ana loda abubuwan da aka zaɓa…',
   sourceSelectionFailed: 'Ba a iya loda abubuwan da aka zaɓa ba.',

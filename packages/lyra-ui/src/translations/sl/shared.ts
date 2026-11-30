@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     few: 'Vidnih je {visible} od {total} vozlišč.',
     other: 'Vidnih je {visible} od {total} vozlišč.',
   },
+  stepperStateCompleted: 'Dokončano',
   sourceSearchUnavailable: 'Iskanje ni na voljo za ta vir podatkov.',
   sourceSelectionLoading: 'Nalaganje izbranih elementov …',
   sourceSelectionFailed: 'Izbranih elementov ni bilo mogoče naložiti.',

@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Chiudi {label}',
   tabGroupMore: 'Altro',
-  stepperStateCompleted: 'Completato',
   stepperStateError: 'Errore',
   stepperStatePending: 'Non iniziato',
   stepperStateLocked: 'Bloccato',

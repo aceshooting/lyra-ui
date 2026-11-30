@@ -14,7 +14,7 @@ interface DetailsHost extends HTMLElement {
 describe('hydrated layout', () => {
   it('lr-tab-group hydrates its server tab strip and switches panels after hydration', async () => {
     const group = await ssrFixture<TabGroupHost>(html`<lr-tab-group active="preview">
-      <lr-tab panel="input">Input</lr-tab>
+      <lr-tab panel="input" href="#input">Input</lr-tab>
       <lr-tab panel="preview">Preview</lr-tab>
       <lr-tab panel="settings">Settings</lr-tab>
       <lr-tab-panel name="input">Raw input</lr-tab-panel>
@@ -24,6 +24,8 @@ describe('hydrated layout', () => {
     expect(group.active).to.equal('preview');
     expect(group.getAttribute('active')).to.equal('preview');
     const tabs = [...group.shadowRoot!.querySelectorAll<HTMLElement>('[part="tab"]')];
+    expect(tabs[0]!.localName).to.equal('a');
+    expect(tabs[0]!.getAttribute('href')).to.equal('#input');
     const shown = oneEvent(group, 'lr-tab-show');
     tabs[2]!.click();
     await shown;

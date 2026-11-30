@@ -295,6 +295,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-timeline-item': ['lr-relative-time', 'lr-timeline-item'],
   'lr-toast': ['lr-toast', 'lr-toast-item'],
   'lr-toast-item': ['lr-toast-item'],
+  'lr-todo-list': ['lr-icon', 'lr-todo-list'],
   'lr-toggle': ['lr-toggle'],
   'lr-toggle-group': ['lr-toggle-group'],
   'lr-token-input': ['lr-token-input'],

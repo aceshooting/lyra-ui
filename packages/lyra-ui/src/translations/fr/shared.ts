@@ -176,6 +176,7 @@ const strings: LyraLocaleStrings = {
     many: '{visible} visibles sur {total} de nœuds.',
     other: '{visible} visibles sur {total} nœuds.',
   },
+  stepperStateCompleted: 'Terminé',
   sourceSearchUnavailable: 'La recherche n’est pas disponible pour cette source de données.',
   sourceSelectionLoading: 'Chargement des éléments sélectionnés…',
   sourceSelectionFailed: 'Impossible de charger les éléments sélectionnés.',

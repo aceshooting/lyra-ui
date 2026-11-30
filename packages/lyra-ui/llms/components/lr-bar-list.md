@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 12 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -35,6 +35,8 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 **Properties:**
 
 - `items: readonly LyraBarListItem[] = []` (property only)
+- `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
+- `selected: string = ''` is the selected key. The empty string means no selection.
 - `label: string = ''` (accessible name of the list)
 - `max?: number` (attribute `max`; unset, non-finite or non-positive uses the largest value)
 - `sort: LyraBarListSort = 'descending'` (attribute `sort`, reflected; `'descending' | 'ascending' | 'none'`,
@@ -45,19 +47,37 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 interface LyraBarListItem {
   readonly label: string;
   readonly value: number;
+  readonly key?: string;
+  readonly color?: string;
+  readonly secondary?: string;
+  readonly hint?: string;
+  readonly markerValue?: number;
   readonly variant?: LyraVariant; // 'neutral' | 'brand' | 'success' | 'warning' | 'danger'
 }
 ```
 
-**Events:** none.
+**Events:** `lr-row-activate` carries `{ key }` and `lr-selection-change` carries `{ selected }`.
+Click, Enter, or Space selects a row. Activating the selected row clears selection. Programmatic
+selection is silent. Missing, blank or repeated keys leave the corresponding rows static.
+Use a stable key distinct from the localized display label to preserve row identity after sorting.
 
-**Slots:** none.
+**Slots:** `secondary-<key>` accepts rich secondary content for that unique row key. Its fallback
+is the caller's `secondary` text. Secondary links and the separately focusable `hint` disclosure
+are outside the row button, so using either leaves selection alone.
 
-**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`
+**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `toggle`, `secondary`, `hint`, `hint-trigger`, `marker`
 
 **Themeable custom properties:** `--lr-bar-list-bar-color` (fill of bars without a `variant`,
 default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block size, default
 `var(--lr-size-2rem)`). A `variant` row uses `--lr-color-<variant>-fill-quiet`.
+
+A valid CSS `color` overrides the row's variant. The label keeps a surface-colored backing
+over caller-defined colors. An invalid color falls back to the variant or default fill.
+`markerValue` uses the same absolute units as the row's value. The logical end of the bar
+hatches the marked fraction of the row. When an explicit `max` caps a bar, that fraction
+is preserved within the visible bar. Negative and non-finite markers are
+omitted. A screen reader can read the marked amount and row total. Use the secondary line to
+explain what the marked portion represents.
 
 **Optional peer deps:** none.
 
@@ -85,4 +105,9 @@ default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block
     readonly label: string;
     readonly value: number;
     readonly variant?: LyraVariant;
+    readonly key?: string;
+    readonly color?: string;
+    readonly secondary?: string;
+    readonly hint?: string;
+    readonly markerValue?: number;
   }`

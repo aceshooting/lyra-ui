@@ -21,13 +21,16 @@ export type LyraAnchor =
   | {
       readonly kind: 'region';
       readonly page?: number;
+      /** Percent coordinates from the physical top-left of the target page or content box.
+       * x/width use its width and y/height use its height. For example, x: 25 is a quarter
+       * of the way from the left. */
       readonly rect: Readonly<{
         x: number;
         y: number;
         width: number;
         height: number;
       }>;
-    } // percent units
+    }
   | { readonly kind: 'node-path'; readonly path: readonly (string | number)[] }; // json/xml tree
 
 /** Every possible `LyraAnchor['kind']` value, e.g. for a viewer's `anchorKinds` capability list. */

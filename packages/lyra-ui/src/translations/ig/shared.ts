@@ -164,6 +164,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: 'A na-ahụ ebe njikọ {visible} n’ime {total}.',
   },
+  stepperStateCompleted: 'Emechara',
   sourceSearchUnavailable: 'Ọchụchọ adịghị maka isi iyi data a.',
   sourceSelectionLoading: 'A na-ebunye ihe ndị ahọpụtara…',
   sourceSelectionFailed: 'Enweghị ike ibunye ihe ndị ahọpụtara.',

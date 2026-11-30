@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Tutup {label}',
   tabGroupMore: 'Lainnya',
-  stepperStateCompleted: 'Selesai',
   stepperStateError: 'Galat',
   stepperStatePending: 'Belum dimulai',
   stepperStateLocked: 'Terkunci',

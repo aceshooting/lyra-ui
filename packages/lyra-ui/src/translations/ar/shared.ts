@@ -197,6 +197,7 @@ const strings: LyraLocaleStrings = {
     many: '{visible} ظاهرة من أصل {total} عقدةً.',
     other: '{visible} ظاهرة من أصل {total} عقدة.',
   },
+  stepperStateCompleted: 'مكتمل',
   sourceSearchUnavailable: 'البحث غير متاح لمصدر البيانات هذا.',
   sourceSelectionLoading: 'جارٍ تحميل العناصر المحددة…',
   sourceSelectionFailed: 'تعذّر تحميل العناصر المحددة.',

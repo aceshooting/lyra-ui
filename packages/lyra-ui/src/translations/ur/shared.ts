@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'کل {total} نوڈ میں سے {visible} نظر آ رہے ہیں۔',
     other: 'کل {total} نوڈز میں سے {visible} نظر آ رہے ہیں۔',
   },
+  stepperStateCompleted: 'مکمل',
   sourceSearchUnavailable: 'اس ڈیٹا ماخذ کے لیے تلاش دستیاب نہیں ہے۔',
   sourceSelectionLoading: 'منتخب آئٹمز لوڈ ہو رہے ہیں…',
   sourceSelectionFailed: 'منتخب آئٹمز لوڈ نہیں ہو سکے۔',

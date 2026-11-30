@@ -147,6 +147,7 @@ export const LYRA_DEFAULT_statusPending: LyraMessage = 'Pending';
 export const LYRA_DEFAULT_statusRunning: LyraMessage = 'Running';
 export const LYRA_DEFAULT_statusSuccess: LyraMessage = 'Success';
 export const LYRA_DEFAULT_statusUnknown: LyraMessage = 'Unknown';
+export const LYRA_DEFAULT_stepperStateCompleted: LyraMessage = 'Completed';
 export const LYRA_DEFAULT_tableLoadFailed: LyraMessage = 'Could not load data';
 export const LYRA_DEFAULT_tagFacetLimit: LyraMessage = { one: '+{count} more tag', other: '+{count} more tags' };
 export const LYRA_DEFAULT_thinking: LyraMessage = 'Thinking…';

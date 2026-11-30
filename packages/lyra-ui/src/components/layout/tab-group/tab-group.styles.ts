@@ -68,7 +68,7 @@ export const styles = css`
     position: relative;
     mask-image: none;
   }
-  [data-menu-mode] > button {
+  [data-menu-mode] > :is(button, a) {
     flex: none;
     inline-size: max-content;
   }
@@ -82,6 +82,7 @@ export const styles = css`
   }
   [part="overflow-trigger"], [part="overflow-item"] {
     ${iconHitTarget}
+    text-decoration: none;
     appearance: none;
     font: inherit;
     color: var(--lr-color-text);
@@ -154,6 +155,7 @@ export const styles = css`
     ${iconHitTarget}
     padding: 0;
     appearance: none;
+    text-decoration: none;
     background: none;
     border: none;
     font: inherit;

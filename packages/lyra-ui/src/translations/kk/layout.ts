@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Жабу: {label}',
   tabGroupMore: 'Тағы',
-  stepperStateCompleted: 'Аяқталды',
   stepperStateError: 'Қате',
   stepperStatePending: 'Басталмаған',
   stepperStateLocked: 'Құлыпталған',

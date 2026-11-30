@@ -324,6 +324,7 @@
     "radial-bar": "data",
     "category-bar": "data",
     "image-editor": "media",
-    "transfer-manager": "utility"
+    "transfer-manager": "utility",
+    "todo-list": "data"
   }
 }

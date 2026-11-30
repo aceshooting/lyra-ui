@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ከ{total} አንጓ {visible} ይታያል።',
     other: 'ከ{total} አንጓዎች {visible} ይታያሉ።',
   },
+  stepperStateCompleted: 'ተጠናቀቀ',
   sourceSearchUnavailable: 'ለዚህ የውሂብ ምንጭ ፍለጋ አይገኝም።',
   sourceSelectionLoading: 'የተመረጡ ንጥሎች በመጫን ላይ…',
   sourceSelectionFailed: 'የተመረጡትን ንጥሎች መጫን አልተቻለም።',

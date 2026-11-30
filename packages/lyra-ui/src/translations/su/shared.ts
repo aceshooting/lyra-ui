@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '{visible} titik anu katingali tina jumlah {total}.',
   },
+  stepperStateCompleted: 'Réngsé',
   sourceSearchUnavailable: 'Pilarian teu sayaga pikeun sumber data ieu.',
   sourceSelectionLoading: 'Keur ngamuat item anu dipilih…',
   sourceSelectionFailed: 'Item anu dipilih teu tiasa dimuat.',

@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 113);
-  assert.equal(captures.length, 329);
-  assert.equal(evidenceOnly.length, 221);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 114);
+  assert.equal(captures.length, 332);
+  assert.equal(evidenceOnly.length, 224);
   assert.equal(captures.length - evidenceOnly.length, 108);
 });
 
@@ -72,7 +72,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [110, 110, 109]);
+  assert.deepEqual(shards.map((shard) => shard.length), [111, 111, 110]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

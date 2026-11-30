@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Затвори {label}',
   tabGroupMore: 'Још',
-  stepperStateCompleted: 'Завршено',
   stepperStateError: 'Грешка',
   stepperStatePending: 'Није започето',
   stepperStateLocked: 'Закључано',

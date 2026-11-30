@@ -1454,6 +1454,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewReactProps;
   'lr-tool-select-dialog': LyraToolSelectDialogReactProps;
   'lr-tool-timeline': LyraToolTimelineReactProps;
+  'lr-todo-list': LyraTodoListReactProps;
   'lr-tooltip': LyraTooltipReactProps;
   'lr-tour': LyraTourReactProps;
   'lr-trace-tree': LyraTraceTreeReactProps;
@@ -1911,6 +1912,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraComponentTypeMap['lr-tool-result-view']['element'];
   'lr-tool-select-dialog': LyraComponentTypeMap['lr-tool-select-dialog']['element'];
   'lr-tool-timeline': LyraComponentTypeMap['lr-tool-timeline']['element'];
+  'lr-todo-list': LyraComponentTypeMap['lr-todo-list']['element'];
   'lr-tooltip': LyraComponentTypeMap['lr-tooltip']['element'];
   'lr-tour': LyraComponentTypeMap['lr-tour']['element'];
   'lr-trace-tree': LyraComponentTypeMap['lr-trace-tree']['element'];
@@ -2239,6 +2241,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewSvelteProps;
   'lr-tool-select-dialog': LyraToolSelectDialogSvelteProps;
   'lr-tool-timeline': LyraToolTimelineSvelteProps;
+  'lr-todo-list': LyraTodoListSvelteProps;
   'lr-tooltip': LyraTooltipSvelteProps;
   'lr-tour': LyraTourSvelteProps;
   'lr-trace-tree': LyraTraceTreeSvelteProps;
@@ -2737,6 +2740,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewVueProps;
   'lr-tool-select-dialog': LyraToolSelectDialogVueProps;
   'lr-tool-timeline': LyraToolTimelineVueProps;
+  'lr-todo-list': LyraTodoListVueProps;
   'lr-tooltip': LyraTooltipVueProps;
   'lr-tour': LyraTourVueProps;
   'lr-trace-tree': LyraTraceTreeVueProps;

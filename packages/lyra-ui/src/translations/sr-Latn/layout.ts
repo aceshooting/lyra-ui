@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Zatvori {label}',
   tabGroupMore: 'Još',
-  stepperStateCompleted: 'Završeno',
   stepperStateError: 'Greška',
   stepperStatePending: 'Nije započeto',
   stepperStateLocked: 'Zaključano',

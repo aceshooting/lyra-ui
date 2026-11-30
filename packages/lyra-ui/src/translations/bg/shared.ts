@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} видим от {total} възел.',
     other: '{visible} видими от {total} възела.',
   },
+  stepperStateCompleted: 'Завършено',
   sourceSearchUnavailable: 'Търсенето не е налично за този източник на данни.',
   sourceSelectionLoading: 'Зареждат се избраните елементи…',
   sourceSelectionFailed: 'Избраните елементи не можаха да се заредят.',

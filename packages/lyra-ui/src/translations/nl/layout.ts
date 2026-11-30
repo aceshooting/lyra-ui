@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} sluiten',
   tabGroupMore: 'Meer',
-  stepperStateCompleted: 'Voltooid',
   stepperStateError: 'Fout',
   stepperStatePending: 'Niet gestart',
   stepperStateLocked: 'Vergrendeld',

@@ -1677,6 +1677,8 @@ export type { LyraContactViewerEventMap } from './components/viewers/contact-vie
 export type {
   PdfOutlineItem,
   LyraPdfViewerEventMap,
+  LyraPdfViewerFit,
+  LyraPdfViewerToolbar,
 } from './components/viewers/pdf-viewer/pdf-viewer.class.js';
 export { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './components/media/image-viewer/image-viewer-limits.js';
 export type {
@@ -2232,6 +2234,7 @@ export type {
   LyraTreemapNode,
 } from './components/data/treemap/treemap.class.js';
 export type {
+  LyraBarListEventMap,
   LyraBarListItem,
   LyraBarListSort,
   LyraBarListValueFormatter,
@@ -2315,6 +2318,11 @@ export type { LyraSourceListEventMap } from './components/retrieval/source-list/
 export type { LyraStepperEventMap } from './components/layout/stepper/stepper.class.js';
 export type { LyraStreamStatusEventMap } from './components/conversation/stream-status/stream-status.class.js';
 export type { LyraSwitchEventMap } from './components/forms/switch/switch.class.js';
+export type {
+  LyraTodoItem,
+  LyraTodoListEventMap,
+  LyraTodoSeverity,
+} from './components/data/todo-list/todo-list.class.js';
 export type { LyraTableEventMap } from './components/data/table/table.class.js';
 export type { LyraTabGroupEventMap } from './components/layout/tab-group/tab-group.class.js';
 export type { LyraTextareaEventMap } from './components/forms/textarea/textarea.class.js';

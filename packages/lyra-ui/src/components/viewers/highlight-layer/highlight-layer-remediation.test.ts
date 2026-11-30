@@ -1,7 +1,8 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-highlight-layer.js';
 import type { LyraHighlightLayer, HighlightLayerItem } from '../../lr-highlight-layer.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { toRgba } from '../../../../test/color-contrast.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const ITEMS: HighlightLayerItem[] = [
@@ -126,10 +127,68 @@ describe('lr-highlight-layer remediation', () => {
     expect(active).to.be.greaterThan(medium);
   });
 
+  it('paints every default tone and the transient flash with a translucent fill', async () => {
+    const tones = ['accent', 'success', 'warning', 'danger', 'neutral'] as const;
+    const items = tones.map((tone) => ({ ...ITEMS[0]!, id: tone, tone }));
+    const el = await fixture<LyraHighlightLayer>(html`
+      <lr-highlight-layer without-interaction .items=${items}></lr-highlight-layer>
+    `);
+    const rects = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="rect"]')];
+    expect(rects.length).to.equal(tones.length);
+    for (const [index, rect] of rects.entries()) {
+      const style = getComputedStyle(rect);
+      expect(toRgba(style.backgroundColor)[3], tones[index]).to.be.within(1, 77);
+      expect(toRgba(style.outlineColor)[3], tones[index]).to.equal(255);
+    }
+    el.flash('accent');
+    await el.updateComplete;
+    expect(rects[0]!.hasAttribute('data-flash')).to.be.true;
+    expect(toRgba(getComputedStyle(rects[0]!).backgroundColor)[3]).to.be.within(1, 77);
+  });
+
+  it('applies independent resting and active outline widths, including zero', async () => {
+    const el = await fixture<LyraHighlightLayer>(html`
+      <lr-highlight-layer .items=${ITEMS} active-highlight-id="a"></lr-highlight-layer>
+    `);
+    el.style.setProperty('--lr-highlight-layer-outline-width', '2px');
+    el.style.setProperty('--lr-highlight-layer-active-outline-width', '0px');
+    const [first, second] = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="rect"]');
+    expect(getComputedStyle(first!).outlineWidth).to.equal('0px');
+    expect(getComputedStyle(second!).outlineWidth).to.equal('2px');
+    el.activeHighlightId = 'b';
+    await el.updateComplete;
+    expect(getComputedStyle(first!).outlineWidth).to.equal('2px');
+    expect(getComputedStyle(second!).outlineWidth).to.equal('0px');
+  });
+
+  it('preserves a transparent fill and a visible system-color flash in forced colors', async function () {
+    try {
+      await setForcedColors('active');
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await fixture<LyraHighlightLayer>(html`
+        <lr-highlight-layer without-interaction .items=${ITEMS}></lr-highlight-layer>
+      `);
+      el.style.setProperty('--lr-highlight-layer-accent-bg', 'red');
+      el.style.setProperty('--lr-highlight-layer-flash-bg', 'red');
+      const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="rect"]')!;
+      expect(toRgba(getComputedStyle(rect).backgroundColor)[3]).to.equal(0);
+      expect(getComputedStyle(rect).outlineStyle).to.equal('solid');
+      el.flash('a');
+      await el.updateComplete;
+      const style = getComputedStyle(rect);
+      expect(toRgba(style.backgroundColor)[3]).to.equal(0);
+      expect(toRgba(style.outlineColor)[3]).to.be.greaterThan(0);
+      expect(style.outlineStyle).to.equal('dashed');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
   it('keeps a lasting non-opaque cue for a flash under reduced motion', async () => {
     await setReducedMotion('reduce');
     try {
       const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+      el.style.setProperty('--lr-highlight-layer-active-outline-width', '4px');
       el.flash('a');
       await el.updateComplete;
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -141,7 +200,7 @@ describe('lr-highlight-layer remediation', () => {
       if (style.animationName === 'none') {
         const sibling = el.shadowRoot!.querySelector<HTMLElement>('[part="rect"]:not([data-flash])')!;
         expect(style.backgroundColor).to.equal(getComputedStyle(sibling).backgroundColor);
-        expect(parseFloat(style.outlineWidth)).to.be.greaterThan(2);
+        expect(style.outlineWidth).to.equal('4px');
       }
       await waitUntil(() => el.shadowRoot!.querySelector('[data-flash]') === null, 'the flash cue never cleared');
     } finally {

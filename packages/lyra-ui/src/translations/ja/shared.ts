@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '全 {total} ノードのうち {visible} ノードが表示対象です。',
   },
+  stepperStateCompleted: '完了',
   sourceSearchUnavailable: 'このデータソースでは検索を利用できません。',
   sourceSelectionLoading: '選択した項目を読み込み中…',
   sourceSelectionFailed: '選択した項目を読み込めませんでした。',

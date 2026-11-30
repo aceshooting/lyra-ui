@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} ကို ပိတ်ရန်',
   tabGroupMore: 'နောက်ထပ်',
-  stepperStateCompleted: 'ပြီးသွားပြီ',
   stepperStateError: 'အမှား',
   stepperStatePending: 'မစသေးပါ',
   stepperStateLocked: 'သော့ခတ်ထားသည်',

@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Kanga {label}',
   tabGroupMore: 'Mosusu',
-  stepperStateCompleted: 'Esili',
   stepperStateError: 'Libunga',
   stepperStatePending: 'Ebandaki naino te',
   stepperStateLocked: 'Ekangami',

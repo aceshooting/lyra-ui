@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: 'ဆုံမှတ် {total} ခုအနက် {visible} ခု မြင်နိုင်သည်။',
   },
+  stepperStateCompleted: 'ပြီးသွားပြီ',
   sourceSearchUnavailable: 'ဤဒေတာအရင်းအမြစ်အတွက် ရှာဖွေမှုမရနိုင်ပါ။',
   sourceSelectionLoading: 'ရွေးထားသော အရာများကို တင်နေသည်…',
   sourceSelectionFailed: 'ရွေးထားသော အရာများကို တင်၍မရပါ။',

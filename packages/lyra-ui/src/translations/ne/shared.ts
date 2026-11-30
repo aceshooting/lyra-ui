@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{total} नोडमध्ये {visible} देखिन्छ।',
     other: '{total} नोडमध्ये {visible} देखिन्छ।',
   },
+  stepperStateCompleted: 'पूरा भयो',
   sourceSearchUnavailable: 'यस डेटा स्रोतमा खोज उपलब्ध छैन।',
   sourceSelectionLoading: 'चयन गरिएका वस्तुहरू लोड हुँदैछन्…',
   sourceSelectionFailed: 'चयन गरिएका वस्तुहरू लोड गर्न सकिएन।',

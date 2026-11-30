@@ -21,3 +21,14 @@ export const Default: StoryObj = {
     </lr-tab-group>
   `,
 };
+
+export const LinkTabs: StoryObj = {
+  render: () => html`
+    <lr-tab-group activation="manual" active="overview">
+      <lr-tab panel="overview" href="#overview">Overview</lr-tab>
+      <lr-tab panel="settings" href="#settings">Settings</lr-tab>
+      <lr-tab-panel name="overview">Overview</lr-tab-panel>
+      <lr-tab-panel name="settings">Settings</lr-tab-panel>
+    </lr-tab-group>
+  `,
+};

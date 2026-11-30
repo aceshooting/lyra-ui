@@ -6889,3 +6889,80 @@ describe("fill", () => {
     }
   });
 });
+
+describe('fit and compact toolbar', () => {
+  it('tracks the scroll viewport, respects the zoom bounds, and releases fit for manual zoom', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    const restore = stubFetch();
+    try {
+      const events: number[] = [];
+      el.addEventListener('lr-zoom-change', event => events.push(event.detail.zoom));
+      installFakeLoader(el, fakeDocument(1));
+      el.style.width = '400px';
+      el.src = '/sample.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      await waitUntil(() => !!listShadowRoot(el).querySelector<HTMLCanvasElement>('canvas')?.style.width);
+      expect(el.fit).to.equal('none');
+      expect(el.zoom).to.equal(1);
+      el.fit = 'width';
+      const viewport = listShadowRoot(el).querySelector<HTMLElement>('[part="base"]')!;
+      const canvas = listShadowRoot(el).querySelector<HTMLCanvasElement>('canvas')!;
+      await waitUntil(() => canvas.style.width === viewport.clientWidth + 'px');
+      expect(events.at(-1)).to.equal(el.zoom);
+      el.style.width = '300px';
+      await waitUntil(() => canvas.style.width === viewport.clientWidth + 'px' && el.zoom < 2);
+      el.maxHeight = '180px';
+      el.fit = 'page';
+      await waitUntil(() => el.zoom < 0.7);
+      const padding = getComputedStyle(canvas.parentElement!);
+      expect(parseFloat(canvas.style.height)).to.be.closeTo(viewport.clientHeight - parseFloat(padding.paddingBlockStart) - parseFloat(padding.paddingBlockEnd), 1);
+      el.fit = 'width';
+      el.style.width = '15px';
+      await waitUntil(() => el.zoom === 0.25);
+      el.style.display = 'none';
+      await twoFrames();
+      expect(el.zoom).to.equal(0.25);
+      el.style.display = '';
+      el.style.width = '1200px';
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+      await waitUntil(() => el.zoom === 4);
+      el.zoomOut();
+      await el.updateComplete;
+      expect(el.fit).to.equal('none');
+      el.style.width = '300px';
+      await twoFrames();
+      expect(el.zoom).to.equal(3.75);
+      el.fit = 'width';
+      await waitUntil(() => el.zoom < 2);
+      el.zoom = 2.25;
+      await el.updateComplete;
+      expect(el.fit).to.equal('none');
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps localized compact controls in one row at 320px', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer toolbar="compact" dir="rtl"></lr-pdf-viewer>`);
+    const restore = stubFetch();
+    try {
+      el.style.width = '320px';
+      el.strings = { pdfViewerNextPage: 'Page suivante' };
+      installFakeLoader(el, fakeDocument(2));
+      el.src = '/sample.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const buttons = [...el.shadowRoot!.querySelectorAll('button')];
+      expect(buttons.map(button => button.title)).to.include('Page suivante');
+      for (const button of buttons) {
+        expect(button.getAttribute('aria-label')).to.equal(button.title);
+        expect(button.querySelector('[aria-hidden="true"]')?.textContent?.length).to.equal(1);
+        expect(button.offsetTop).to.equal(buttons[0]!.offsetTop);
+      }
+      expect(buttons.find(button => button.dataset['action'] === 'zoom-in')?.title).to.equal('Zoom in');
+    } finally {
+      restore();
+    }
+  });
+});

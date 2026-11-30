@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'ആകെ {total} നോഡിൽ {visible} ദൃശ്യമാണ്.',
     other: 'ആകെ {total} നോഡുകളിൽ {visible} ദൃശ്യമാണ്.',
   },
+  stepperStateCompleted: 'പൂർത്തിയാക്കി',
   sourceSearchUnavailable: 'ഈ ഡാറ്റ ഉറവിടത്തിൽ തിരയൽ ലഭ്യമല്ല.',
   sourceSelectionLoading: 'തിരഞ്ഞെടുത്ത ഇനങ്ങൾ ലോഡ് ചെയ്യുന്നു…',
   sourceSelectionFailed: 'തിരഞ്ഞെടുത്ത ഇനങ്ങൾ ലോഡ് ചെയ്യാനായില്ല.',

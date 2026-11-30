@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: '{label} cufi',
   tabGroupMore: 'Dabalata',
-  stepperStateCompleted: 'Xumurameera',
   stepperStateError: 'Dogoggora',
   stepperStatePending: 'Hin jalqabamne',
   stepperStateLocked: 'Cufameera',

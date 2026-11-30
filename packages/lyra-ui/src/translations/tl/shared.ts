@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} na nakikitang node mula sa kabuuang {total}.',
     other: '{visible} na nakikitang node mula sa kabuuang {total}.',
   },
+  stepperStateCompleted: 'Nakumpleto',
   sourceSearchUnavailable: 'Hindi available ang paghahanap para sa pinagmumulan ng datos na ito.',
   sourceSelectionLoading: 'Nilo-load ang mga napiling item…',
   sourceSelectionFailed: 'Hindi ma-load ang mga napiling item.',

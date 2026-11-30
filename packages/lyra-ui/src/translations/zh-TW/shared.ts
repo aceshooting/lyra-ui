@@ -162,6 +162,7 @@ const strings: LyraLocaleStrings = {
   treeSourceSummary: {
     other: '共 {total} 個節點，其中 {visible} 個可見。',
   },
+  stepperStateCompleted: '已完成',
   sourceSearchUnavailable: '此資料來源不支援搜尋。',
   sourceSelectionLoading: '正在載入已選擇的項目…',
   sourceSelectionFailed: '無法載入已選擇的項目。',

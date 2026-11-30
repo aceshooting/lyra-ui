@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     many: 'Viditelných: {visible} z {total} uzlu.',
     other: 'Viditelných: {visible} z {total} uzlů.',
   },
+  stepperStateCompleted: 'Dokončeno',
   sourceSearchUnavailable: 'Vyhledávání pro tento zdroj dat není dostupné.',
   sourceSelectionLoading: 'Načítání vybraných položek…',
   sourceSelectionFailed: 'Vybrané položky se nepodařilo načíst.',

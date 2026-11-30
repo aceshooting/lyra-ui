@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Näkyviä solmuja: {visible}/{total}.',
     other: 'Näkyviä solmuja: {visible}/{total}.',
   },
+  stepperStateCompleted: 'Valmis',
   sourceSearchUnavailable: 'Haku ei ole käytettävissä tälle tietolähteelle.',
   sourceSelectionLoading: 'Ladataan valittuja kohteita…',
   sourceSelectionFailed: 'Valittujen kohteiden lataaminen epäonnistui.',

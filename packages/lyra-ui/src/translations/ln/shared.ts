@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Nœud {visible} emonani kati na {total}.',
     other: 'Ba nœuds {visible} emonani kati na {total}.',
   },
+  stepperStateCompleted: 'Esili',
   sourceSearchUnavailable: 'Boluki ezali te mpo na source ya ba donnée oyo.',
   sourceSelectionLoading: 'Ezali kozwa biloko oyo eponami…',
   sourceSelectionFailed: 'Ekokaki te kozwa biloko oyo eponami.',

@@ -16,6 +16,17 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     flex-wrap: wrap;
   }
+  :host([toolbar='compact']) [part="toolbar"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--lr-space-xs);
+  }
+  :host([toolbar='compact']) button {
+    flex: none;
+  }
+  :host(:dir(rtl)) :where([data-action='previous'], [data-action='next']) span {
+    transform: scaleX(-1);
+  }
   [part="toolbar"] button {
     --_lr-pdf-viewer-button-hover-bg: var(--lr-pdf-viewer-toolbar-button-hover-bg, var(--lr-color-surface));
     display: inline-flex;

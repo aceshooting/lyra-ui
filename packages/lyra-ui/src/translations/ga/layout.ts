@@ -63,7 +63,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Dún {label}',
   tabGroupMore: 'Tuilleadh',
-  stepperStateCompleted: 'Críochnaithe',
   stepperStateError: 'Earráid',
   stepperStatePending: 'Gan tosú',
   stepperStateLocked: 'Faoi ghlas',

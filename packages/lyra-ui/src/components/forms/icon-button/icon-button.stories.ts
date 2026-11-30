@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'; import { html } from 'lit'; import '../../lr-icon-button.js'; import '../../lr-button.js'; import '../../media/flag/flag-peer.js';
 const meta: Meta = { title: 'Icon Button', component: 'lr-icon-button', tags: ['autodocs'] }; export default meta; type Story = StoryObj;
 export const Actions: Story = { render: () => html`<div style="display:flex;gap:0.5rem"><lr-icon-button icon="search" aria-label="Search"></lr-icon-button><lr-icon-button icon="close" aria-label="Close"></lr-icon-button></div>` };
+export const CustomPath: Story = {
+  render: () => html`
+    <lr-icon-button path="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z"
+      label="Grid view"></lr-icon-button>
+  `,
+};
+
 export const LiveDescription: Story = {
   parameters: {
     docs: { description: { story: 'External description targets stay current when their source element is replaced, removed or reinserted, including native link mode.' } },

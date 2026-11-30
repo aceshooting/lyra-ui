@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} گره از مجموع {total} گره قابل مشاهده است.',
     other: '{visible} گره از مجموع {total} گره قابل مشاهده است.',
   },
+  stepperStateCompleted: 'تکمیل شد',
   sourceSearchUnavailable: 'جستجو برای این منبع داده در دسترس نیست.',
   sourceSelectionLoading: 'در حال بارگیری موارد انتخاب‌شده…',
   sourceSelectionFailed: 'موارد انتخاب‌شده بارگیری نشد.',

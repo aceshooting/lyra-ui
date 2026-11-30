@@ -273,6 +273,7 @@
     "./components/data/table/table.class.js": "./dist/components/data/table/table.class.js",
     "./components/data/timeline/timeline-item.class.js": "./dist/components/data/timeline/timeline-item.class.js",
     "./components/data/timeline/timeline.class.js": "./dist/components/data/timeline/timeline.class.js",
+    "./components/data/todo-list/todo-list.class.js": "./dist/components/data/todo-list/todo-list.class.js",
     "./components/data/tree/tree-item.class.js": "./dist/components/data/tree/tree-item.class.js",
     "./components/data/tree/tree.class.js": "./dist/components/data/tree/tree.class.js",
     "./components/data/treemap/treemap.class.js": "./dist/components/data/treemap/treemap.class.js",
@@ -1538,6 +1539,10 @@
     "./components/lr-toast.js": {
       "types": "./dist/components/lr-toast.d.ts",
       "default": "./dist/components/lr-toast.js"
+    },
+    "./components/lr-todo-list.js": {
+      "types": "./dist/components/lr-todo-list.d.ts",
+      "default": "./dist/components/lr-todo-list.js"
     },
     "./components/lr-toggle-group.js": {
       "types": "./dist/components/lr-toggle-group.d.ts",

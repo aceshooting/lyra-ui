@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     many: 'Видимые узлы: {visible} из {total}.',
     other: 'Видимые узлы: {visible} из {total}.',
   },
+  stepperStateCompleted: 'Завершено',
   sourceSearchUnavailable: 'Поиск недоступен для этого источника данных.',
   sourceSelectionLoading: 'Загрузка выбранных элементов…',
   sourceSelectionFailed: 'Не удалось загрузить выбранные элементы.',

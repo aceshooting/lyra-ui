@@ -626,6 +626,8 @@ export type LyraToastReactProps = LyraReactElementProps<'lr-toast'>;
 
 export type LyraToastItemReactProps = LyraReactElementProps<'lr-toast-item'>;
 
+export type LyraTodoListReactProps = LyraReactElementProps<'lr-todo-list'>;
+
 export type LyraToggleReactProps = LyraReactElementProps<'lr-toggle'>;
 
 export type LyraToggleGroupReactProps = LyraReactElementProps<'lr-toggle-group'>;
@@ -985,6 +987,7 @@ export interface LyraReactIntrinsicElements {
   'lr-timeline-item': LyraTimelineItemReactProps;
   'lr-toast': LyraToastReactProps;
   'lr-toast-item': LyraToastItemReactProps;
+  'lr-todo-list': LyraTodoListReactProps;
   'lr-toggle': LyraToggleReactProps;
   'lr-toggle-group': LyraToggleGroupReactProps;
   'lr-token-input': LyraTokenInputReactProps;

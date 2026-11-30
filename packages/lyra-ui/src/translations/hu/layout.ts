@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Bezárás: {label}',
   tabGroupMore: 'Továbbiak',
-  stepperStateCompleted: 'Befejezve',
   stepperStateError: 'Hiba',
   stepperStatePending: 'Nincs elkezdve',
   stepperStateLocked: 'Zárolva',

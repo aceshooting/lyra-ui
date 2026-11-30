@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} zichtbaar van {total} knooppunt.',
     other: '{visible} zichtbaar van {total} knooppunten.',
   },
+  stepperStateCompleted: 'Voltooid',
   sourceSearchUnavailable: 'Zoeken is niet beschikbaar voor deze gegevensbron.',
   sourceSelectionLoading: 'Geselecteerde items laden…',
   sourceSelectionFailed: 'De geselecteerde items konden niet worden geladen.',

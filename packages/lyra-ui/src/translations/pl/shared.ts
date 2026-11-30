@@ -183,6 +183,7 @@ const strings: LyraLocaleStrings = {
     many: 'Widocznych: {visible} z {total} węzłów.',
     other: 'Widocznych: {visible} z {total} węzła.',
   },
+  stepperStateCompleted: 'Ukończono',
   sourceSearchUnavailable: 'Wyszukiwanie nie jest dostępne dla tego źródła danych.',
   sourceSelectionLoading: 'Wczytywanie wybranych elementów…',
   sourceSelectionFailed: 'Nie udało się wczytać wybranych elementów.',

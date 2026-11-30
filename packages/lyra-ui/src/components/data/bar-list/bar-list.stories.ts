@@ -59,3 +59,14 @@ export const RightToLeft: StoryObj = {
     <lr-bar-list label="Top pages" .items=${PAGES}></lr-bar-list>
   </div>`,
 };
+
+/** Toggle selection or open the independent notes beneath each category. */
+export const SelectableWithMarkers: StoryObj = {
+  render: () => html`<lr-bar-list label="Completed surveys" selectable selected="postal"
+    .items=${[
+      { key: 'online', label: 'Online', value: 42, color: 'teal', markerValue: 7,
+        secondary: 'Seven provisional responses', hint: 'Provisional responses await confirmation.' },
+      { key: 'postal', label: 'Postal', value: 24, color: 'rebeccapurple', markerValue: 2,
+        secondary: 'Two provisional responses' },
+    ]}><em slot="secondary-postal">Two responses await confirmation.</em></lr-bar-list>`,
+};

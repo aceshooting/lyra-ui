@@ -296,6 +296,7 @@ import '../components/lr-timeline.js';
 import '../components/lr-timeline-item.js';
 import '../components/lr-toast.js';
 import '../components/lr-toast-item.js';
+import '../components/lr-todo-list.js';
 import '../components/lr-toggle.js';
 import '../components/lr-toggle-group.js';
 import '../components/lr-token-input.js';

@@ -79,6 +79,7 @@ import type { LyraThreadListEventMap } from '../components/conversation/thread-l
 import type { LyraTranscriptFeedEventMap } from '../components/conversation/transcript-feed/transcript-feed.class.js';
 import type { LyraVoicePickerEventMap } from '../components/conversation/voice-picker/voice-picker.class.js';
 import type { LyraWidgetRendererEventMap } from '../components/conversation/widget-renderer/widget-renderer.class.js';
+import type { LyraBarListEventMap } from '../components/data/bar-list/bar-list.class.js';
 import type { LyraCalendarEventMap } from '../components/data/calendar/calendar.class.js';
 import type { LyraChordEventMap } from '../components/data/chord/chord.class.js';
 import type { LyraChoroplethEventMap } from '../components/data/choropleth/choropleth.class.js';
@@ -97,6 +98,7 @@ import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.
 import type { LyraSequenceStripEventMap } from '../components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from '../components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from '../components/data/timeline/timeline.class.js';
+import type { LyraTodoListEventMap } from '../components/data/todo-list/todo-list.class.js';
 import type { LyraTreeItemEventMap } from '../components/data/tree/tree-item.class.js';
 import type { LyraTreeEventMap } from '../components/data/tree/tree.class.js';
 import type { LyraTreemapEventMap } from '../components/data/treemap/treemap.class.js';
@@ -301,6 +303,7 @@ export interface LyraTagEventTypes {
   'lr-avatar-group': LyraAvatarGroupEventMap;
   'lr-background-runs': LyraBackgroundRunsEventMap;
   'lr-bar-chart': LyraChartEventMap;
+  'lr-bar-list': LyraBarListEventMap;
   'lr-box-plot': LyraBoxPlotEventMap;
   'lr-branch-picker': LyraBranchPickerEventMap;
   'lr-browser-frame': LyraBrowserFrameEventMap;
@@ -526,6 +529,7 @@ export interface LyraTagEventTypes {
   'lr-timeline': LyraTimelineEventMap;
   'lr-toast': LyraToastEventMap;
   'lr-toast-item': LyraToastItemEventMap;
+  'lr-todo-list': LyraTodoListEventMap;
   'lr-toggle': LyraToggleEventMap;
   'lr-toggle-group': LyraToggleGroupEventMap;
   'lr-token-input': LyraTokenInputEventMap;

@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Nähtaval {visible} sõlm {total}-st.',
     other: 'Nähtaval {visible} sõlme {total}-st.',
   },
+  stepperStateCompleted: 'Lõpetatud',
   sourceSearchUnavailable: 'Selle andmeallika puhul pole otsing saadaval.',
   sourceSelectionLoading: 'Valitud üksuste laadimine…',
   sourceSelectionFailed: 'Valitud üksusi ei õnnestunud laadida.',

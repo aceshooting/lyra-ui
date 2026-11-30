@@ -52,6 +52,12 @@
       "comparisonReason": "Current capture differs from its historical baseline by a small (~0.15-0.17%) indentation/geometry shift with no corresponding change in tree-item.class.ts, tree.class.ts, or their stylesheets since the last baseline refresh (bd4ac0ac) -- root cause not established from source diff alone. Awaits human visual review."
     },
     {
+      "id": "data-display-todo-list--expanded",
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The expanded list with its task details is enrolled as automated evidence pending human visual review."
+    },
+    {
       "id": "table--default",
       "profile": "standard",
       "comparisonPolicy": "evidence-only",
@@ -77,6 +83,9 @@
     ],
     "lr-table": [
       "table--default"
+    ],
+    "lr-todo-list": [
+      "data-display-todo-list--expanded"
     ],
     "lr-tree-item": [
       "navigation-tree-node--declarative"

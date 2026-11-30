@@ -14648,6 +14648,26 @@
             "hasDefault": false
           },
           {
+            "name": "selectable",
+            "property": "selectable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "selected",
+            "property": "selected",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "sort",
             "property": "sort",
             "type": "LyraBarListSort",
@@ -14699,6 +14719,26 @@
             "hasDefault": false
           },
           {
+            "name": "selectable",
+            "attribute": "selectable",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "selected",
+            "attribute": "selected",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "sort",
             "attribute": "sort",
             "type": "LyraBarListSort",
@@ -14718,8 +14758,26 @@
             "hasDefault": false
           }
         ],
-        "slots": [],
-        "events": [],
+        "slots": [
+          {
+            "name": "secondary-<key>",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-row-activate",
+            "type": "CustomEvent<{ key: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-selection-change",
+            "type": "CustomEvent<{ selected: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
         "parts": [
           {
             "name": "bar",
@@ -14734,6 +14792,14 @@
             "deprecated": null
           },
           {
+            "name": "hint",
+            "deprecated": null
+          },
+          {
+            "name": "hint-trigger",
+            "deprecated": null
+          },
+          {
             "name": "label",
             "deprecated": null
           },
@@ -14742,7 +14808,19 @@
             "deprecated": null
           },
           {
+            "name": "marker",
+            "deprecated": null
+          },
+          {
             "name": "row",
+            "deprecated": null
+          },
+          {
+            "name": "secondary",
+            "deprecated": null
+          },
+          {
+            "name": "toggle",
             "deprecated": null
           },
           {
@@ -19636,6 +19714,16 @@
             "default": ""
           },
           {
+            "name": "show-week-numbers",
+            "property": "showWeekNumbers",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "value",
             "property": "value",
             "type": "string",
@@ -19696,6 +19784,15 @@
             "hasDefault": false
           },
           {
+            "name": "dayParts",
+            "attribute": null,
+            "type": "(date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "events",
             "attribute": null,
             "type": "readonly CalendarEvent[]",
@@ -19724,6 +19821,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "showWeekNumbers",
+            "attribute": "show-week-numbers",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "value",
@@ -19782,6 +19889,12 @@
           {
             "name": "lr-month-change",
             "type": "CustomEvent<{ viewDate: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-week-select",
+            "type": "CustomEvent<{ start: string; end: string }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -19861,6 +19974,10 @@
           },
           {
             "name": "week",
+            "deprecated": null
+          },
+          {
+            "name": "week-number",
             "deprecated": null
           },
           {
@@ -78256,6 +78373,12 @@
             "default": "var(--lr-color-surface-raised)"
           },
           {
+            "name": "--lr-highlight-layer-active-outline-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thick)"
+          },
+          {
             "name": "--lr-highlight-layer-danger-bg",
             "deprecated": null,
             "hasDefault": false
@@ -78279,6 +78402,12 @@
             "name": "--lr-highlight-layer-neutral-outline",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-highlight-layer-outline-width",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin)"
           },
           {
             "name": "--lr-highlight-layer-success-bg",
@@ -80948,6 +81077,16 @@
             "default": ""
           },
           {
+            "name": "path",
+            "property": "path",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "rel",
             "property": "rel",
             "type": "string | undefined",
@@ -81094,6 +81233,16 @@
             "name": "name",
             "attribute": "name",
             "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "path",
+            "attribute": "path",
+            "type": "string",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -117823,6 +117972,16 @@
             "default": false
           },
           {
+            "name": "fit",
+            "property": "fit",
+            "type": "LyraPdfViewerFit",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -117871,6 +118030,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "toolbar",
+            "property": "toolbar",
+            "type": "LyraPdfViewerToolbar",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "standard"
           },
           {
             "name": "worker-src",
@@ -117933,6 +118102,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "fit",
+            "attribute": "fit",
+            "type": "LyraPdfViewerFit",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
           },
           {
             "name": "highlights",
@@ -118002,6 +118181,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "toolbar",
+            "attribute": "toolbar",
+            "type": "LyraPdfViewerToolbar",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "standard"
           },
           {
             "name": "workerSrc",
@@ -156269,6 +156458,16 @@
             "default": false
           },
           {
+            "name": "href",
+            "property": "href",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -156319,6 +156518,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "href",
+            "attribute": "href",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "locale",
@@ -169109,6 +169318,164 @@
             ]
           }
         ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-todo-list",
+      "family": "data",
+      "classModule": "src/components/data/todo-list/todo-list.class.ts",
+      "registrationModule": "src/components/lr-todo-list.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-icon"
+        ],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "open",
+            "property": "open",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "items",
+            "attribute": null,
+            "type": "readonly LyraTodoItem[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "open",
+            "attribute": "open",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [
+          {
+            "name": "empty",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-action",
+            "type": "CustomEvent<{ readonly action: string; readonly item: LyraTodoItem }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "action",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "count",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "list",
+            "deprecated": null
+          },
+          {
+            "name": "row",
+            "deprecated": null
+          },
+          {
+            "name": "severity",
+            "deprecated": null
+          },
+          {
+            "name": "summary",
+            "deprecated": null
+          },
+          {
+            "name": "text",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [],
+        "cssStates": [],
+        "methods": [],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],

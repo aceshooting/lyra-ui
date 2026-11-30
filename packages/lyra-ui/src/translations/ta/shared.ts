@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'மொத்தம் {total} முனையில் {visible} காணப்படுகிறது.',
     other: 'மொத்தம் {total} முனைகளில் {visible} காணப்படுகின்றன.',
   },
+  stepperStateCompleted: 'முடிந்தது',
   sourceSearchUnavailable: 'இந்தத் தரவு மூலத்திற்கு தேடல் கிடைக்கவில்லை.',
   sourceSelectionLoading: 'தேர்ந்தெடுக்கப்பட்ட உருப்படிகள் ஏற்றப்படுகின்றன…',
   sourceSelectionFailed: 'தேர்ந்தெடுக்கப்பட்ட உருப்படிகளை ஏற்ற முடியவில்லை.',

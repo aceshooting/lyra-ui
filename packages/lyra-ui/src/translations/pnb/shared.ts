@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{total} نوڈ وچوں {visible} نظر آندا اے۔',
     other: '{total} نوڈاں وچوں {visible} نظر آندے نیں۔',
   },
+  stepperStateCompleted: 'مکمل',
   sourceSearchUnavailable: 'اِس ڈیٹا ماخذ لئی تلاش دستیاب نئیں اے۔',
   sourceSelectionLoading: 'چنیاں چیزاں لوڈ ہو رہیاں نیں…',
   sourceSelectionFailed: 'چنیاں چیزاں لوڈ نئیں ہو سکیاں۔',

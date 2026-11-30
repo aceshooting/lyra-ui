@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: '{visible} synleg av {total} node.',
     other: '{visible} synlege av {total} nodar.',
   },
+  stepperStateCompleted: 'Fullført',
   sourceSearchUnavailable: 'Søk er ikkje tilgjengeleg for denne datakjelda.',
   sourceSelectionLoading: 'Lastar inn valde element…',
   sourceSelectionFailed: 'Dei valde elementa kunne ikkje lastast inn.',

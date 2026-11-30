@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
   },
   tabCloseAction: 'Rufe {label}',
   tabGroupMore: 'Ƙari',
-  stepperStateCompleted: 'An kammala',
   stepperStateError: 'Kuskure',
   stepperStatePending: 'Ba a fara ba',
   stepperStateLocked: 'A kulle',

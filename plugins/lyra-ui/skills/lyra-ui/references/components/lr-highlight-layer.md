@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 16 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -20,6 +20,12 @@ A presentational overlay that paints highlight rectangles (percent-of-box coordi
 positioned content and owns their activation, active/flash styling, and keyboard access. `items`
 order is the caller's own reading order; the layer does not re-sort geometrically. Fills its nearest
 positioned ancestor.
+
+Each `rects` entry uses the overlay box's physical top-left corner as its origin, including in
+right-to-left layouts. `x` and `width` are percentages of the box's width. `y` and `height` are
+percentages of its height. For example, `{ x: 25, y: 10, width: 50, height: 5 }` spans the middle
+half of the box horizontally and runs from 10% to 15% down. A PDF viewer `region` anchor uses the
+same units relative to the rendered page.
 
 **Properties:** `items: HighlightLayerItem[] = []` (attribute: false), with IDs trimmed and required
 to be nonempty and the first item retained when IDs repeat; at most the first 10,000 items and, per
@@ -50,9 +56,10 @@ tab stop follow a highlight's `id` when `items` is re-sorted or prepended.
 Enter/Space activation ignores Alt/Ctrl/Meta-modified, IME-composing and auto-repeating keys, and
 arrow navigation ignores modified or composing keys, so browser shortcuts keep working. `items` are
 snapshotted with each rectangle sanitized once; a whitespace-only item `label` is treated as absent.
-The active highlight is drawn with a heavier outline than a hovered one. Under reduced motion a
-`flash(id)` keeps the tone's own fill and shows the heavier outline for a short hold instead of an
-opaque one-frame fill.
+The active highlight has a thicker outline by default. It grows mostly outward to keep the
+content inside small rectangles legible. Under reduced motion, `flash(id)` keeps the tone's fill
+and briefly emphasizes the outline. In forced colors, an unfilled system-color outline marks the
+rectangle, with a dashed outline for the flash cue.
 
 **Themeable custom properties:**
 `--lr-highlight-layer-accent-bg`, `--lr-highlight-layer-accent-outline`,
@@ -60,7 +67,10 @@ opaque one-frame fill.
 `--lr-highlight-layer-warning-bg`, `--lr-highlight-layer-warning-outline`,
 `--lr-highlight-layer-danger-bg`, `--lr-highlight-layer-danger-outline`,
 `--lr-highlight-layer-neutral-bg`, and `--lr-highlight-layer-neutral-outline` control each
-tone independently, defaulting to the corresponding Lyra quiet background and foreground tokens.
-`--lr-highlight-layer-flash-bg` controls the temporary flash state (default
-`--lr-color-brand`).
+tone independently. Each tone defaults to a translucent fill and an opaque outline using the
+corresponding Lyra color. `--lr-highlight-layer-flash-bg` defaults to a translucent brand tint.
+`--lr-highlight-layer-outline-width` sets the outline of inactive highlights (defaults to
+`--lr-border-width-thin` at rest and `--lr-border-width-medium` on hover or press).
+`--lr-highlight-layer-active-outline-width` sets the active outline and emphasized flash outline
+(defaults to `--lr-border-width-thick`). Set either width to `0px` to hide that outline.
 Highlight action buttons accept `--lr-highlight-layer-action-bg` (default `var(--lr-color-surface)`), `--lr-highlight-layer-action-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-highlight-layer-action-active-bg`.

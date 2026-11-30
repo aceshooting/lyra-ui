@@ -169,6 +169,7 @@ const strings: LyraLocaleStrings = {
     one: 'Барлығы {total} түйіннің {visible} түйіні көрінеді.',
     other: 'Барлығы {total} түйіннің {visible} түйіні көрінеді.',
   },
+  stepperStateCompleted: 'Аяқталды',
   sourceSearchUnavailable: 'Бұл деректер көзі үшін іздеу қолжетімді емес.',
   sourceSelectionLoading: 'Таңдалған элементтер жүктелуде…',
   sourceSelectionFailed: 'Таңдалған элементтерді жүктеу мүмкін болмады.',

@@ -1,5 +1,5 @@
 import { polarBoundaries, polarSampleRows, polarSector } from './lite-chart-polar.js';
-import { categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
+import { categoryBandLabelPrefix, categoryBandLabelX, categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 export type { LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 import { emitPreparedSourceSelection, legendVisibilityDetail, normalizeHiddenDatasets, proposeLegendToggle, type LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { tag } from '../../../internal/prefix.js';
@@ -770,6 +770,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Inclusive category ranges with a label, optional accessibleLabel, fill, pattern and edge.
+   * Labels shift inward at plot edges and are ellipsized if wider than the plot.
    * Set labelVisible to false to keep just the accessible name and tooltip context.
    * The default placement paints behind the marks. Strip placement reserves one row above them.
    * Bands apply to bar charts and categorical line charts. Invalid ranges are omitted. */
@@ -1105,8 +1106,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private resizeObserverDocument?: Document;
   private resizeObserverTarget?: SVGSVGElement;
   private resizeObserverGeneration = 0;
-  private axisTitleTargets = new Set<SVGTextElement>();
-  private axisTitleFrame?: number;
+  private measuredLabelTargets = new Set<SVGTextElement>();
+  private measuredLabelFrame?: number;
   private axisTitleFits = new WeakMap<SVGTextElement, {
     source: string; extent: number; display: string; width: number;
   }>();
@@ -1220,6 +1221,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (oldValue !== value && (name === 'style' || name === 'class')) {
       this.fitAxisTitles();
       this.fitCategoryLabels();
+      this.fitBandLabels();
     }
   }
 
@@ -1288,8 +1290,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         // unconditionally re-fits once that render settles, so an immediate call here would
         // only ever ride stale pre-render geometry and duplicate that work.
       }
-      if (entries.some((entry) => this.axisTitleTargets.has(entry.target as SVGTextElement))) {
-        this.queueAxisTitleFit();
+      if (entries.some((entry) => this.measuredLabelTargets.has(entry.target as SVGTextElement))) {
+        this.queueMeasuredLabelFit();
       }
     });
     this.resizeObserver = observer;
@@ -1300,7 +1302,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // shadow root) — re-observe it here (firstUpdated() only ever runs once,
     // on the very first render, so it can't be relied on for a reconnect).
     if (target) observer.observe(target);
-    this.syncAxisTitleTargets();
+    this.syncMeasuredLabelTargets();
   }
 
   private readonly detached = new DeferredTeardown(() => this.teardownConnection());
@@ -1342,11 +1344,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
 
   private resetResizeObserver(): void {
-    if (this.axisTitleFrame !== undefined) {
-      this.resizeObserverDocument?.defaultView?.cancelAnimationFrame(this.axisTitleFrame);
-      this.axisTitleFrame = undefined;
+    if (this.measuredLabelFrame !== undefined) {
+      this.resizeObserverDocument?.defaultView?.cancelAnimationFrame(this.measuredLabelFrame);
+      this.measuredLabelFrame = undefined;
     }
-    this.axisTitleTargets.clear();
+    this.measuredLabelTargets.clear();
     this.resizeObserverGeneration += 1;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
@@ -1446,8 +1448,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (fitLabels) {
       this.fitAxisTitles();
       this.fitCategoryLabels();
+      this.fitBandLabels();
     }
-    this.syncAxisTitleTargets();
+    this.syncMeasuredLabelTargets();
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, this.preparedModel?.kind !== 'series', dataChanged);
   }
@@ -1505,12 +1508,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Write a whole candidate round before measuring it, so one tick cannot flush another's write. */
-  private fitCategoryBatch(items: { tick: SVGTextElement; extent: number }[]): number[] {
+  private fitCategoryBatch(
+    items: { tick: SVGTextElement; extent: number }[], bandLabels = false,
+  ): number[] {
     const candidates = items.map(({ tick, extent }) => {
       const text = Array.from(tick.childNodes).find(node => node.nodeType === 3) as Text | undefined;
       const source = tick.getAttribute('data-full-label') ?? '';
       const bounded = finiteRange(extent, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
-      tick.setAttribute('data-label-extent', String(bounded));
+      if (!bandLabels) tick.setAttribute('data-label-extent', String(bounded));
       if (text) text.data = source;
       return { tick, text, source, bounded, lower: 0, upper: source.length, middle: 0, overflow: false };
     });
@@ -1534,14 +1539,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       if (item.overflow) {
         const last = item.source.charCodeAt(item.lower - 1);
         if (last >= 0xd800 && last <= 0xdbff) item.lower--;
-        item.text.data = item.source.length ? `${item.source.slice(0, item.lower)}…` : '';
+        const prefix = bandLabels
+          ? categoryBandLabelPrefix(item.source, item.lower, this.effectiveLocale)
+          : item.source.slice(0, item.lower);
+        item.text.data = item.source.length ? `${prefix}…` : '';
       }
     }
     const widths = candidates.map(item => item.tick.getComputedTextLength());
     candidates.forEach((item, index) => {
       if (!item.text) return;
       // No glyph can be painted when even the ellipsis exceeds the available lane.
-      if (item.overflow && widths[index]! > item.bounded) {
+      const tooNarrow = item.overflow && widths[index]! > item.bounded;
+      if (bandLabels) {
+        // Keep hidden text measurable so a smaller font can restore the label.
+        if (tooNarrow) item.tick.setAttribute('visibility', 'hidden');
+        else item.tick.removeAttribute('visibility');
+        return;
+      }
+      if (tooNarrow) {
         item.text.data = '';
         widths[index] = 0;
       }
@@ -1637,34 +1652,49 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.fitCategoryBatch(interiors);
   }
 
-  private syncAxisTitleTargets(): void {
+  private fitBandLabels(): void {
+    if (!this.isConnected || !this.svgEl?.getClientRects().length) return;
+    const labels = [...this.svgEl.querySelectorAll<SVGTextElement>('[part="category-band-label"]')].map(tick => {
+      const left = Number(tick.getAttribute('data-label-left'));
+      const right = Number(tick.getAttribute('data-label-right'));
+      return { tick, left, right, extent: right - left };
+    });
+    const widths = this.fitCategoryBatch(labels, true);
+    labels.forEach(({ tick, left, right }, index) => {
+      const center = Number(tick.getAttribute('data-band-center'));
+      tick.setAttribute('x', String(categoryBandLabelX(center, left, right, Math.min(widths[index]!, right - left))));
+    });
+  }
+
+  private syncMeasuredLabelTargets(): void {
     if (!this.resizeObserver || !this.svgEl) return;
-    const current = new Set(this.svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"]'));
-    for (const title of this.axisTitleTargets) {
+    const current = new Set(this.svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"], [part="category-band-label"]'));
+    for (const title of this.measuredLabelTargets) {
       if (!current.has(title)) this.resizeObserver.unobserve(title);
     }
     for (const title of current) {
-      if (!this.axisTitleTargets.has(title)) this.resizeObserver.observe(title);
+      if (!this.measuredLabelTargets.has(title)) this.resizeObserver.observe(title);
     }
-    this.axisTitleTargets = current;
+    this.measuredLabelTargets = current;
   }
 
-  private queueAxisTitleFit(): void {
+  private queueMeasuredLabelFit(): void {
     const document = this.resizeObserverDocument;
     const window = document?.defaultView;
-    if (!window || this.axisTitleFrame !== undefined) return;
+    if (!window || this.measuredLabelFrame !== undefined) return;
     const generation = this.resizeObserverGeneration;
     // Font changes can alter text geometry without resizing the SVG. Fit on the next frame so
-    // shortening an observed title cannot feed back into the current ResizeObserver delivery.
+    // shortening observed text cannot feed back into the current ResizeObserver delivery.
     const frame = window.requestAnimationFrame(() => {
       if (
-        this.axisTitleFrame !== frame || this.resizeObserverGeneration !== generation ||
+        this.measuredLabelFrame !== frame || this.resizeObserverGeneration !== generation ||
         !this.isConnected || this.ownerDocument !== document
       ) return;
-      this.axisTitleFrame = undefined;
+      this.measuredLabelFrame = undefined;
       this.fitAxisTitles();
+      this.fitBandLabels();
     });
-    this.axisTitleFrame = frame;
+    this.measuredLabelFrame = frame;
   }
 
   private colorFor(index: number, series: LyraLiteChartSeries): string {
@@ -3442,7 +3472,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       return [Math.max(plotX, Math.min(a, b) - half), Math.min(plotX + plotW, Math.max(a, b) + half)] as const;
     };
     const bandLayers = !bands.length || awaitingFitMeasurement ? nothing : renderCategoryBands(bands, categoryBounds,
-      this.descriptionId, plotY, plotH, stripHeight, tickSize,
+      this.descriptionId, plotX, plotW, plotY, plotH, stripHeight, tickSize, this.effectiveLocale,
       this.chartSync.enabled ? (event, start, end) => this.hoverBand(event, start, end) : undefined);
     const missingLayers = awaitingFitMeasurement ? nothing : [...recordSample.missing].map(index => {
       const [left, right] = categoryBounds(index, index);

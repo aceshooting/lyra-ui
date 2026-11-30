@@ -11,6 +11,17 @@ export { LyraEvent } from './internal/lyra-event.js';
 export type { LyraEventDetailOf, LyraEventOptions } from './internal/lyra-event.js';
 
 /**
+ * Class of every `lr-action` event; `event instanceof LyraActionEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraActionEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-action']>> {
+  static override readonly eventName = 'lr-action';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-action']>, options?: LyraEventOptions) {
+    super('lr-action', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-activate` event; `event instanceof LyraActivateEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -5118,6 +5129,17 @@ export class LyraVoteRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
   static override readonly eventName = 'lr-vote-request';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-vote-request']>, options?: LyraEventOptions) {
     super('lr-vote-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-week-select` event; `event instanceof LyraWeekSelectEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraWeekSelectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-week-select']>> {
+  static override readonly eventName = 'lr-week-select';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-week-select']>, options?: LyraEventOptions) {
+    super('lr-week-select', detail, options);
   }
 }
 

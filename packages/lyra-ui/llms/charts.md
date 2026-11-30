@@ -1036,7 +1036,10 @@ Style the stroke with `--lr-chart-category-band-edge-color` or `::part(category-
 The annotation uses `accessibleLabel` when supplied, otherwise `label`. This name appears
 on hover and in the readout for each mark inside the band during keyboard navigation or
 category synchronization. Overlapping bands contribute their names in array order.
-Set `labelVisible: false` to omit the printed text while keeping the annotation named.
+Visible labels can extend past the band into the plot. They shift inward at either plot edge
+and use an ellipsis if the full label is wider than the plot. Hover and assistive technology
+still get the full annotation name. Set `labelVisible: false` to omit the printed text
+while keeping the annotation named.
 
 `LyraLiteChartCategoryBand {
   readonly start: number | string;
