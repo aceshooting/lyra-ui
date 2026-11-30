@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 26 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-chart-pattern-step`
+- **Themeable via** 30 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -18,28 +18,35 @@
 ## `lr-lite-chart`
 
 Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
-`start`, `end` and a visible `label`. Endpoints accept zero-based indices or exact category keys
+`start`, `end` and a `label`. Endpoints accept zero-based indices or exact category keys
 (the first matching label for raw data, the category ID for prepared categories). Invalid or
 reversed ranges are skipped. Prepared numeric series have no category bands.
 Set `placement: 'strip'` to reserve a row above the marks or use the default `'behind'`.
 Set `pattern: 'diagonal'` for hatching or use the default `'solid'`. A CSS color or color token
-in `fill` overrides `--lr-chart-category-band-fill`. Use `accessibleLabel` to give a longer
-spoken description while keeping the visible label short.
+in `fill` overrides `--lr-chart-category-band-fill`. Set `edge` to `'solid'`, `'dashed'` or
+`'dotted'` to draw both boundaries. Set `fill: 'none'` to leave the interior unpainted.
+Style the stroke with `--lr-chart-category-band-edge-color` or `::part(category-band-edge)`.
+The annotation uses `accessibleLabel` when supplied, otherwise `label`. This name appears
+on hover and in the readout for each mark inside the band during keyboard navigation or
+category synchronization. Overlapping bands contribute their names in array order.
+Set `labelVisible: false` to omit the printed text while keeping the annotation named.
 
 `LyraLiteChartCategoryBand {
   readonly start: number | string;
   readonly end: number | string;
   readonly label: string;
   readonly accessibleLabel?: string;
+  readonly labelVisible?: boolean;
   readonly placement?: 'behind' | 'strip';
   readonly fill?: string;
   readonly pattern?: 'solid' | 'diagonal';
+  readonly edge?: 'none' | 'solid' | 'dashed' | 'dotted';
 }`
 
 ```js
 chart.categoryBands = [
   { start: 'April', end: 'June', label: 'Spring', placement: 'strip' },
-  { start: 3, end: 5, label: 'Survey period', pattern: 'diagonal', fill: 'var(--lr-color-brand)' },
+  { start: 3, end: 5, label: 'Counts collected by hand', labelVisible: false, edge: 'dashed', fill: 'none' },
 ];
 ```
 
@@ -59,12 +66,34 @@ the same plot width and value-axis gutter for vertical alignment.
 [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
 `sync-tooltip` parts use the shared crosshair and tooltip tokens described there.
 
-A dependency-free bar/line chart — plain SVG/DOM rendering, zero peer dependencies (unlike
-`lr-chart`, which wraps `chart.js`). For a project whose architecture forbids a charting
-dependency outright: covers grouped/stacked bars, multi-series lines, per-point click, and hover
-tooltips (native SVG `<title>` by default, positioned text tooltips in a sync group) — not a full `lr-chart` replacement (no
-zoom/pan, no pie/doughnut/radar/scatter/bubble types, no horizontal/dual-y-axis, no raw-config
-passthrough). Not a subclass of `LyraChart`.
+The SVG renderer supports grouped or stacked bars, multi-series lines, pies and doughnuts
+without a charting peer. Use `type="pie"` or `type="doughnut"` with one series. Each finite
+positive value occupies its share of the series total clockwise from twelve o'clock.
+The generated table includes the other categories and their finite source values, including
+zero and negative numbers. When the record budget samples categories, omitted slices leave
+their angular space empty. If the sampled endpoints and extrema would leave the plot empty,
+the largest positive category replaces the final sampled row in both the plot and the table.
+Multiple series keep the table available and show a localized
+rendering message. A series with no positive values shows the localized empty state.
+
+Supply `datasets[0].colors[index]` for a category color. A missing or invalid entry falls back to
+the series `color`, then to the chart palette at the original category index. Forced colors pair
+system colors with category textures. With `with-legend`, activating a category button focuses its
+slice. A slice supports `selectedIndices`, `pointText`, category synchronization and the same
+arrow-key navigation and activation events as a bar. Use the `center` slot for a label or value
+over the plot. For example:
+
+```html
+<lr-lite-chart type="doughnut" label="Requests by channel" with-legend data-table-toggle>
+  <strong slot="center">100 requests</strong>
+</lr-lite-chart>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+  const chart = document.querySelector('lr-lite-chart');
+  chart.labels = ['Web', 'Email', 'Phone'];
+  chart.datasets = [{ label: 'Requests', data: [45, 35, 20] }];
+</script>
+```
 
 Deliberate omissions, assessed and not implemented: `lr-chart`'s per-series `LyraChartSeries.stack`
 group and per-axis `stackedAxes` have no `lr-lite-chart` counterpart. `stacked` here is already
@@ -80,7 +109,7 @@ with separate title/body/footer regions for several datasets sharing a hovered c
 is no "every item in the tooltip" surface to hook a title or footer formatter onto.
 
 **Properties:**
-- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line'`
+- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
   layouts also sample to the measured allocation width; callbacks and events retain original
@@ -94,12 +123,16 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
   `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
-  readonly color?: string }`.
+  readonly color?: string; readonly colors?: readonly string[] }`.
+  For bars, `colors[index]` overrides `color` at the original category index. Omitted and invalid
+  entries use the series color. For example, `{ label: 'Visits', data: [12, 18],
+  color: 'teal', colors: ['coral'] }` draws the first bar coral and the second teal.
+  Line strokes, line points and series legend swatches use the series color.
   `color` accepts a valid CSS `color`, while invalid values,
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
   runtime entry whose required `data` member is not an array is dropped while valid siblings
   continue to render.
-- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons.
+- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons on Cartesian charts.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
 - `hiddenDatasets?: readonly number[]` controls visibility by original dataset index, including when
@@ -249,6 +282,16 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   and localized `noData` message. The category table also displays that message and preserves numeric
   zeros, including when `skipZero` hides their bars. Missing observations leave line paths broken
   and cannot activate a datum. Non-finite numeric values are skipped.
+- `missingCategories: readonly (number | string)[] = []` (property only) identifies whole
+  categories without observations in a bar or line chart. Use a zero-based source index, a raw
+  label (first exact match), or a prepared category ID. For raw data, any finite value in any
+  dataset, including zero or a value in a hidden series, keeps the category observed. For prepared
+  categories, `categoryCounts[index] === 0` distinguishes an empty aggregate from an observed zero.
+  Ordered numeric series ignore this setting. Each declared missing category in the displayed
+  sample gets one full-height `category-gap` in the category lane and one localized `noData` entry
+  spanning the table's value columns. Arrow navigation and synchronized tooltips can read the
+  placeholder. Clicking it or pressing Enter or Space emits no datum activation. A category gap
+  uses `--lr-lite-chart-gap-color` and replaces the individual series gap marks for that category.
 - `valueAxisGutter?: number | 'auto'` (attribute `value-axis-gutter`) — value-axis gutter width in
   CSS px. A finite number is authoritative (clamped to 0…1,000,000px as before). `'auto'` sizes the
   gutter from the exact value-tick strings rendered in that pass — `formatter` output first, then
@@ -322,7 +365,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
 `@aceshooting/lyra-ui/utilities/data-preparation.js`, or supply a compatible bounded descriptor.
-Ordered series support `line` and `bar`; category aggregates support `bar`. The shared descriptor
+Ordered series support `line` and `bar`; category aggregates support `bar`, `pie` and `doughnut`. The shared descriptor
 contract and validation limits are described under `lr-chart` above. Invalid, incompatible or
 over-budget input shows a localized visible message instead of reading legacy arrays or sampling
 again. `maxRecords` bounds entries across all series, and every line-gap separator costs an entry.
@@ -363,7 +406,7 @@ the existing point/datum events retain plotted-index meaning. Actions on the dis
 bound to its committed revision while a replacement is pending; obsolete detached marks cannot
 act on the new model.
 
-**Events:** `lr-datum-activate` — canonical family activation with `kind: 'bar'|'point'`,
+**Events:** `lr-datum-activate` — canonical family activation with `kind: 'bar'|'point'|'slice'`,
 `datasetIndex`, `index`, `label`, and `value`. `lr-point-activate` is emitted for the same pointer
 or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
@@ -405,19 +448,21 @@ keyword. Built-in mark summaries are complete localized templates and format val
 content reuses canonical input identity; arbitrary formatter callback results are not cached by a
 serialized content fingerprint. With `preparedData = null`, the shared sampling plan bounds marks, keyboard records and
 generated alternatives by `maxRecords`, retaining endpoints and bucket extrema within the available
-budget. Fit layouts also use allocation width. The value axis still spans admitted data; a finite
+budget. A pie or doughnut sample that misses every positive share replaces its last row with the
+largest share. Fit layouts also use allocation width. The value axis still spans admitted data; a finite
 sample cannot retain every extremum from arbitrarily many series, so pre-aggregate when every spike
 must be represented.
 
-**Slots:** `data-table` — optional consumer-provided complete, paginated, or virtualized accessible
-data alternative.
+**Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
+`center` places a label or value at the center of a pie or doughnut plot.
 
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
-text tooltip while `syncGroup` is active), `bar` and `point` (each carries
+text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
 `data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `line`, `gap-mark` (noninteractive missing-value marker), `category-band`,
-`category-band-fill`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
+mark), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`category-gap` (keyboard-readable category placeholder), `category-band`,
+`category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
 the series label, rendered only when `legendText` is set), `live-region` (the current mark
 announcement for keyboard users), `data-list` (a visually hidden sampled list of plotted data
@@ -426,9 +471,11 @@ points — single-series legacy/category input or any prepared ordered series), 
 (the generated semantic category×series table for multi-series legacy/category input), and
 `data-truncation` (the visible/announced sampling notice), and `limit` (the input-admission notice).
 
-**Screen-reader data alternative (legacy or prepared categories):** a single dataset renders the flat `data-list` (one `<li>` per
-plotted point, matching the roving-tabindex mark order). More than one dataset instead renders a
-`data-table` — a category-labelled `<caption>` (the shared localized `chartData` string), one
+**Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
+uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and
+doughnut charts use a table. A bar or line chart also uses a table when it has multiple series,
+uses per-series gap marks, or displays a declared missing category. The table has a localized
+`<caption>` (the shared `chartData` string), one
 `<th scope="col">` per series (plus a leading `chartCategory` corner header), and one
 `<th scope="row">` per category label with its per-series values in the body — so a screen-reader
 user hears the values grouped by series rather than one flattened N×M sequence.
@@ -436,7 +483,7 @@ Finite table cells use `tableCellFormatter` when supplied and otherwise use the 
 effective locale. A stacked multi-series bar chart with `tableTotals` adds a localized total
 column; null/non-finite inputs are skipped, while an all-missing category leaves the total cell
 blank instead of reporting a misleading zero. Built-in SVG marks, keyboard targets, and this data
-alternative share the same endpoint/extremum sample bounded by `maxRecords`. When
+alternative share the same sample bounded by `maxRecords`. When
 sampling occurs, a localized `data-truncation` notice is shown and announced; provide
 `slot="data-table"` for a complete paginated, virtualized, or application-owned alternative, which
 suppresses the generated sample; the notice then says only the plot is sampled.

@@ -563,10 +563,11 @@ export const PreparedOverview: Story = {
 export const CategoryBands: Story = {
   render: () => html`
     <lr-lite-chart label="Trail visits" .labels=${['April', 'May', 'June', 'July']}
-      .datasets=${[{ label: 'Visits', data: [8, 12, 19, 21] }]}
+      .datasets=${[{ label: 'Visits', data: [8, 12, 19, 21], color: 'teal', colors: ['coral'] }]}
       .categoryBands=${[
         { start: 'April', end: 'May', label: 'Spring', placement: 'strip' },
-        { start: 2, end: 3, label: 'Peak season', pattern: 'diagonal', fill: 'var(--lr-color-brand)' },
+        { start: 2, end: 3, label: 'Peak season', labelVisible: false, accessibleLabel: 'Peak season counts',
+          edge: 'dashed', fill: 'none' },
       ]}>
     </lr-lite-chart>
   `,
@@ -576,6 +577,16 @@ export const MissingMonthlyObservations: Story = {
   render: () => html`
     <lr-lite-chart null-style="gap-mark" with-data-table skip-zero
       .labels=${['January', 'February', 'March']}
-      .datasets=${[{ label: 'Observations', data: [5, null, 0] }]}>
+      .missingCategories=${['February']}
+      .datasets=${[{ label: 'Walkers', data: [5, null, 0] }, { label: 'Riders', data: [null, null, 3] }]}>
     </lr-lite-chart>`,
+};
+
+export const PartOfWhole: Story = {
+  render: () => html`<lr-lite-chart type="doughnut" label="Requests by channel" height="16rem"
+    with-legend data-table-toggle
+    .labels=${['Web', 'Email', 'Phone', 'Chat']}
+    .datasets=${[{ label: 'Requests', data: [42, 31, 18, 9], colors: ['var(--lr-color-brand)'] }]}>
+    <strong slot="center">100 requests</strong>
+  </lr-lite-chart>`,
 };

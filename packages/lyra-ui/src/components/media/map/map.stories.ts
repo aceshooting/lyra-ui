@@ -576,6 +576,7 @@ export const ThemedFillOpacity: Story = {
  */
 export const Markers: Story = {
   render: () => {
+    let map: LyraMap | undefined;
     const markers: LyraMapMarker[] = [
       { id: 'eiffel', lngLat: [2.2945, 48.8584], label: 'Eiffel Tower' },
       {
@@ -586,16 +587,19 @@ export const Markers: Story = {
       },
     ];
     return html`
+      <button @click=${() => map?.focusMarker('louvre')}>Focus the Louvre marker</button>
       <lr-map
+        ${ref(node => { map = node as LyraMap | undefined; })}
         style="height: 20rem"
         center="[2.3522, 48.8566]"
         zoom="12"
         .renderWorldCopies=${false}
         .markers=${markers}
+        selected-marker-id="eiffel"
         .mapStyle=${RASTER_STYLE}
-        @lr-map-marker-activate=${(
-          event: CustomEvent<LyraMapMarkerActivationDetail>,
-        ) => console.log('marker activate', event.detail)}
+        @lr-map-marker-activate=${(event: CustomEvent<LyraMapMarkerActivationDetail>) => {
+          (event.currentTarget as LyraMap).selectedMarkerId = event.detail.id ?? '';
+        }}
       ></lr-map>
     `;
   },

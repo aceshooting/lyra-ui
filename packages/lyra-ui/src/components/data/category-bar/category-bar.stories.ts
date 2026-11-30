@@ -43,6 +43,15 @@ export const RightToLeft: StoryObj = {
   </div>`,
 };
 
+export const NarrowRanges: StoryObj = {
+  render: () => html`<lr-category-bar
+    label="Credit score"
+    marker="80.5"
+    .values=${[80, ...Array<number>(20).fill(1)]}
+    style="inline-size: 320px; max-inline-size: 100%"
+  ></lr-category-bar>`,
+};
+
 /** A host-only `valueFormatter` supplies caller-owned text: hours shown as h:mm. */
 export const CustomValueFormatter: StoryObj = {
   render: () => html`<lr-category-bar

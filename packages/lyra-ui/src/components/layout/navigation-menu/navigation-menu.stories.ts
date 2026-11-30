@@ -197,3 +197,29 @@ export const CompactRow: Story = {
     </lr-navigation-menu>
   </div>`,
 };
+
+export const CoordinatedHeaderActions: Story = {
+  argTypes: { autoCompactActions: { control: 'radio', options: ['before-items', 'after-items'] } },
+  args: { autoCompactActions: 'before-items' },
+  parameters: {
+    docs: {
+      description: {
+        story: 'Resize the frame and change the order to choose which labels stay visible longer. Search library stays available beside the collapsed toggle.',
+      },
+    },
+  },
+  render: ({ autoCompactActions }) => html`
+    <style>
+      .coordinated-header-example lr-navigation-menu:state(actions-compact) .action-label { display: none; }
+    </style>
+    <div class="coordinated-header-example" style="inline-size: 32rem; max-inline-size: 100%; resize: horizontal; overflow: auto">
+      <lr-navigation-menu aria-label="Library" mobile-breakpoint="auto" auto-compact="icons"
+        auto-compact-actions=${autoCompactActions}>
+        <lr-navigation-menu-item href="#favorites"><span slot="start" aria-hidden="true">☆</span>Saved favorites</lr-navigation-menu-item>
+        <lr-navigation-menu-item href="#history"><span slot="start" aria-hidden="true">◷</span>Recent activity</lr-navigation-menu-item>
+        <a slot="actions" href="#search" aria-label="Search library" title="Search library">
+          <span aria-hidden="true">⌕</span><span class="action-label">Search library</span>
+        </a>
+      </lr-navigation-menu>
+    </div>`,
+};

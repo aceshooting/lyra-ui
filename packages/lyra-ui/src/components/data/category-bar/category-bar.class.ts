@@ -193,7 +193,11 @@ export class LyraCategoryBar extends LyraElement {
             (range) => html`<span
               part="range"
               data-index=${range.index}
-              style=${styleMap({ inlineSize: this.percent(range.width, total), '--_lr-category-bar-color': range.color })}
+              style=${styleMap({
+                insetInlineStart: this.percent(range.start, total),
+                insetInlineEnd: this.percent(total - range.end, total),
+                '--_lr-category-bar-color': range.color,
+              })}
             ></span>`,
           )}
         </div>

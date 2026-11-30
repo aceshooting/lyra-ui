@@ -28,18 +28,27 @@ export const styles = css`
   }
 
   [part='bar'] {
-    display: flex;
-    gap: var(--lr-border-width-thin);
+    position: relative;
     block-size: var(--lr-category-bar-size, var(--lr-size-0-5rem));
     overflow: hidden;
     border-radius: var(--lr-radius-pill);
   }
 
   [part='range'] {
-    display: block;
-    flex: 0 1 auto;
-    min-inline-size: 0;
+    position: absolute;
+    inset-block: 0;
     background: var(--_lr-category-bar-color);
+  }
+
+  /* Paint the divider within the following range. Its inset is on the shared scale, and
+     limiting the paint to a fraction of the range keeps narrow categories visible. */
+  [part='range'] + [part='range']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: min(var(--lr-border-width-thin), 25%);
+    background: var(--lr-color-surface);
   }
 
   [part='marker'] {
@@ -93,12 +102,14 @@ export const styles = css`
 
   @media (forced-colors: active) {
     [part='bar'] {
-      border: var(--lr-border-width-thin) solid CanvasText;
+      outline: var(--lr-border-width-thin) solid CanvasText;
     }
     [part='range'] {
       forced-color-adjust: none;
       background: Canvas;
-      border-inline-end: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part='range'] + [part='range']::before {
+      background: CanvasText;
     }
     [part='marker'] {
       forced-color-adjust: none;

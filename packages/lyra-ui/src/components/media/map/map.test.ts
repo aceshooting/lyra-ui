@@ -4567,20 +4567,14 @@ it("updates an existing marker's color when it changes", async function () {
 
   el.markers = [{ id: 'a', lngLat: [0, 0], color: '#ff0000' }];
   await el.updateComplete;
-  const instances = (
-    el as unknown as { _markerInstances: Map<string, { getElement(): HTMLElement }> }
-  )._markerInstances;
-  // Confirm the marker was actually constructed with the original color first,
-  // so the assertion below is verifying an in-place update rather than
-  // coincidentally matching a marker that was only ever created once.
-  expect([...instances.values()][0]!.getElement().innerHTML).to.include('ff0000');
+  const marker = el.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker')!;
+  const pin = marker.querySelector<SVGElement>('[fill="currentColor"]')!;
+  expect(getComputedStyle(pin).fill).to.equal('rgb(255, 0, 0)');
 
   el.markers = [{ id: 'a', lngLat: [0, 0], color: '#00ff00' }];
   await el.updateComplete;
-  const marker = [...instances.values()][0]!;
-  // maplibre-gl's default marker SVG carries the fill on its path -- assert the
-  // instance was told about the new color rather than left at construction-time red.
-  expect(marker.getElement().innerHTML).to.include('00ff00');
+  expect(marker.isConnected).to.equal(true);
+  expect(getComputedStyle(pin).fill).to.equal('rgb(0, 255, 0)');
 });
 
 it('rejects url paint servers from marker colors', async function () {
@@ -4666,7 +4660,7 @@ it('retains default-coloured markers while CSS follows the brand token', async (
   await el.updateComplete;
   expect(constructedOptions.map((options) => options?.color)).to.deep.equal([
     'currentColor',
-    'rgb(4, 5, 6)',
+    'currentColor',
   ]);
 
   el.setAttribute('data-lr-theme-scope', '');
@@ -4674,19 +4668,6 @@ it('retains default-coloured markers while CSS follows the brand token', async (
   const marker = el.shadowRoot!.querySelector('.maplibregl-marker')!;
   await waitUntil(() => getComputedStyle(marker).color === 'rgb(1, 2, 3)');
   expect(constructedOptions.length).to.equal(2);
-});
-
-it("leaves an explicit invalid marker color to maplibre-gl's own default, unlike an omitted color", async () => {
-  const el = (await fixture(
-    html`<lr-map engine="maplibre" data-lr-theme-scope style="--lr-color-brand: rgb(9, 8, 7)"></lr-map>`,
-  )) as LyraMap;
-  const constructedOptions = stubMarkerConstruction(el);
-
-  el.markers = [{ id: 'invalid', lngLat: [0, 0], color: 'not-a-color' }];
-  await el.updateComplete;
-
-  expect(constructedOptions).to.have.lengthOf(1);
-  expect(constructedOptions[0]).to.equal(undefined);
 });
 
 it('does not collide two id-less markers placed at the same coordinates', async function () {

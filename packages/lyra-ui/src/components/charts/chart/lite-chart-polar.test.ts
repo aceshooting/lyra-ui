@@ -1,0 +1,149 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
+import '../../lr-lite-chart.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
+
+const slices = (chart: LyraLiteChart) => [...chart.shadowRoot!.querySelectorAll<SVGPathElement>('[part="slice"]')];
+const series = [{ label: 'Share', data: [2, 0, null, -1, Infinity, 6], colors: ['tomato'] }];
+const labels = ['North', 'Zero', 'Missing', 'Negative', 'Infinite', 'South'];
+
+describe('lite-chart polar plots', () => {
+  it('paints category shares clockwise with a real doughnut hole, color key, center slot and full table', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="doughnut" with-legend with-data-table
+      .labels=${labels} .datasets=${series} .selectedIndices=${[5]}><span slot="center">8 items</span></lr-lite-chart>`);
+    await waitUntil(() => slices(el).length === 2);
+    const [north, south] = slices(el);
+    const root = el.shadowRoot!;
+    const box = root.querySelector('svg')!.viewBox.baseVal;
+    const center = new DOMPoint(box.width / 2, box.height / 2);
+    const radius = Math.min(box.width, box.height) / 2;
+    const sample = new DOMPoint(center.x + radius / 2, center.y - radius / 2);
+    expect(north!.isPointInFill(center)).to.equal(false);
+    expect(north!.isPointInFill(sample)).to.equal(true);
+    expect(south!.isPointInFill(sample)).to.equal(false);
+    expect(getComputedStyle(north!).fill).to.equal('rgb(255, 99, 71)');
+    expect(south!.getAttribute('fill')).to.include('--lr-chart-color-6');
+    expect(south!.getAttribute('aria-pressed')).to.equal('true');
+    expect(north!.querySelector('title')?.textContent).to.include('North');
+    expect(root.querySelector<HTMLSlotElement>('slot[name="center"]')?.assignedElements()[0]?.textContent).to.equal('8 items');
+    expect(root.querySelector('[part="legend"]')?.textContent).to.include('South');
+    expect(root.querySelector('tbody')?.rows.length).to.equal(6);
+    expect(root.querySelector('tbody')?.rows[1]?.cells[1]?.textContent?.trim()).to.equal('0');
+    expect(root.querySelector('tbody')?.rows[3]?.cells[1]?.textContent?.trim()).to.equal('-1');
+    expect(root.querySelectorAll('[part="axis-label"], [part="grid-line"]').length).to.equal(0);
+    await expect(el).to.be.accessible();
+    el.type = 'pie';
+    await el.updateComplete;
+    expect(slices(el)[0]!.isPointInFill(new DOMPoint(center.x + 1, center.y - 1))).to.equal(true);
+  });
+
+  it('handles extreme magnitudes, a full circle, and an empty or incompatible plot', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Share', data: [Number.MAX_VALUE, Number.MAX_VALUE] }]}></lr-lite-chart>`);
+    await waitUntil(() => slices(el).length === 2);
+    const [a, b] = slices(el);
+    expect(a!.getBBox().width).to.be.closeTo(b!.getBBox().width, 0.001);
+    el.datasets = [{ label: 'Share', data: [1, 1e-17] }];
+    await el.updateComplete;
+    expect(slices(el).map(slice => slice.getAttribute('data-index'))).to.deep.equal(['0', '1']);
+    el.datasets = [{ label: 'Share', data: [Number.MIN_VALUE] }];
+    await el.updateComplete;
+    expect(slices(el)[0]!.getBBox().width).to.be.closeTo(slices(el)[0]!.getBBox().height, 0.001);
+    el.strings = { noData: 'Nothing to plot' };
+    el.datasets = [{ label: 'Share', data: [0, -5, NaN] }];
+    await el.updateComplete;
+    expect(slices(el).length).to.equal(0);
+    expect(el.shadowRoot!.textContent).to.include('Nothing to plot');
+    el.datasets = [...series, ...series];
+    await el.updateComplete;
+    expect(slices(el).length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('tbody tr:first-child td').length).to.equal(2);
+    el.datasets = [];
+    await el.updateComplete;
+    expect(slices(el).length).to.equal(0);
+  });
+
+  it('retains a positive slice under a two-record budget and preserves sampled-out angular shares', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" max-records="2" .labels=${['A', 'B', 'C']}
+      .datasets=${[{ label: 'Part', data: [0, 10, 0] }]}></lr-lite-chart>`);
+    await waitUntil(() => slices(el).length === 1);
+    expect(slices(el)[0]!.getAttribute('data-index')).to.equal('1');
+    expect(el.shadowRoot!.querySelector('tbody')!.rows.length).to.equal(2);
+    el.datasets = [{ label: 'Part', data: [1, 98, 1] }];
+    await el.updateComplete;
+    const radius = el.shadowRoot!.querySelector('svg')!.viewBox.baseVal.height / 2;
+    expect(slices(el).length).to.equal(2);
+    expect(slices(el)[0]!.getBBox().width).to.be.lessThan(radius / 10);
+    expect(slices(el)[1]!.getBBox().width).to.be.lessThan(radius / 10);
+  });
+
+  it('keeps explicit category colors on the retained rows of a rolling window', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Share', data: [2, 3], color: 'green', colors: ['red', 'blue'] }]}></lr-lite-chart>`);
+    await waitUntil(() => slices(el).length === 2);
+    el.appendData('C', [1], 2);
+    await el.updateComplete;
+    expect(el.labels).to.deep.equal(['B', 'C']);
+    expect(slices(el).map(slice => getComputedStyle(slice).fill)).to.deep.equal(['rgb(0, 0, 255)', 'rgb(0, 128, 0)']);
+  });
+
+  it('roves by category in RTL and publishes the original source index on keyboard activation', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart dir="rtl" type="doughnut" .labels=${labels}
+      .datasets=${series} .pointText=${(label: string) => `Share of ${label}`}></lr-lite-chart>`);
+    await waitUntil(() => slices(el).length === 2);
+    await focusByKeyboard(slices(el)[0]!);
+    await sendKeys({ press: 'ArrowLeft' });
+    await waitUntil(() => el.shadowRoot!.activeElement === slices(el)[1]);
+    expect(slices(el)[1]!.getAttribute('aria-label')).to.equal('Share of South');
+    const details: unknown[] = [];
+    el.addEventListener('lr-datum-activate', event => details.push((event as CustomEvent).detail));
+    await sendKeys({ press: 'Enter' });
+    expect(details).to.deep.equal([{ kind: 'slice', datasetIndex: 0, index: 5, label: 'South', value: 6 }]);
+    el.type = 'bar';
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-index')).to.equal('5');
+    expect(el.shadowRoot!.querySelectorAll('[part="slice"], [part="center"]').length).to.equal(0);
+  });
+
+  it('uses prepared category identity, matches a Cartesian peer and textures slices in forced colors', async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = forcedColorsMatchMedia(previous);
+    try {
+      const host = await fixture(html`<div>
+        <lr-lite-chart type="pie" sync-group="parts" with-legend .preparedData=${{
+          kind: 'categories', revision: 'r2', aggregation: 'sum',
+          categories: [{ id: 'a', label: 'North' }, { id: 'b', label: 'South' }],
+          counts: { sourceCount: 2, validCount: 2, invalidCount: 0 }, categoryCounts: [1, 1],
+          series: [{ id: 'share', label: 'Share', values: [1, 2] }],
+        }}></lr-lite-chart>
+        <lr-lite-chart sync-group="parts" .labels=${['South']} .datasets=${[{ label: 'Peer', data: [9] }]}></lr-lite-chart>
+      </div>`);
+      const [pie, bar] = host.querySelectorAll<LyraLiteChart>('lr-lite-chart');
+      await waitUntil(() => slices(pie!).length === 2 && !!bar!.shadowRoot!.querySelector('[part="bar"]') &&
+        !slices(pie!)[0]!.querySelector('title'));
+      expect(pie!.shadowRoot!.querySelectorAll('pattern').length).to.equal(2);
+      expect(slices(pie!).every(slice => slice.getAttribute('fill')?.startsWith('url(#'))).to.equal(true);
+      const target = slices(pie!)[1]!;
+      target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      await waitUntil(() => bar!.shadowRoot!.querySelector('[part="sync-tooltip"]')?.textContent?.includes('Peer') === true);
+      const details: unknown[] = [];
+      pie!.addEventListener('lr-source-category-select', event => details.push((event as CustomEvent).detail));
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(details).to.deep.equal([{ revision: 'r2', categoryId: 'b', seriesId: 'share', value: 2, observationCount: 1 }]);
+      pie!.preparedData = null;
+      pie!.labels = ['South'];
+      pie!.datasets = [{ label: 'Parts', data: [1], color: 'gold', colors: ['red'] }];
+      await pie!.updateComplete;
+      const pattern = pie!.shadowRoot!.querySelector('pattern rect')!;
+      const swatch = pie!.shadowRoot!.querySelector('[part="legend-swatch"]')!;
+      expect(getComputedStyle(pattern).fill).to.equal(getComputedStyle(swatch).backgroundColor);
+      expect(getComputedStyle(swatch).backgroundColor).not.to.equal('rgb(255, 0, 0)');
+      bar!.shadowRoot!.querySelector('[part="bar"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      await waitUntil(() => pie!.shadowRoot!.querySelector('[part="sync-tooltip"]')?.textContent?.includes('Parts') === true);
+    } finally {
+      window.matchMedia = previous;
+    }
+  });
+});

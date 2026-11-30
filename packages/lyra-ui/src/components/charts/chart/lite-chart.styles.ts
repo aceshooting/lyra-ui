@@ -64,6 +64,14 @@ export const styles = css`
   [part='category-band'] {
     pointer-events: none;
   }
+  [part='category-band-fill'] {
+    pointer-events: all;
+  }
+  [part='category-band-edge'] {
+    fill: none;
+    stroke: var(--lr-chart-category-band-edge-color, var(--lr-color-text-quiet));
+    stroke-width: var(--lr-border-width-thin);
+  }
   [part='category-band-label'] {
     fill: var(--lr-color-text);
     font-size: var(--lr-chart-tick-font-size, var(--_lr-chart-tick-font-size));
@@ -95,7 +103,8 @@ export const styles = css`
   [part='axis-title'] {
     unicode-bidi: plaintext;
   }
-  [part='bar'] {
+  [part='bar'],
+  [part='slice'] {
     cursor: pointer;
   }
   [data-mark-hit-target] {
@@ -113,12 +122,14 @@ export const styles = css`
      inline 'color' beside its fill attribute -- CSS cannot read a fill presentation attribute. */
   :where(svg:not([data-forced-colors])) :where([part='bar']):hover,
   :where(svg:not([data-forced-colors])) :where([part='point']):hover,
+  :where(svg:not([data-forced-colors])) :where([part='slice']):hover,
   :where(svg:not([data-forced-colors])) :where(.mark-hit-group):hover [part='bar'],
   :where(svg:not([data-forced-colors])) :where(.mark-hit-group):hover [part='point'] {
     fill: ${hoverFill('currentColor')};
   }
   :where(svg:not([data-forced-colors])) :where([part='bar']):active,
   :where(svg:not([data-forced-colors])) :where([part='point']):active,
+  :where(svg:not([data-forced-colors])) :where([part='slice']):active,
   :where(svg:not([data-forced-colors])) :where(.mark-hit-group):active [part='bar'],
   :where(svg:not([data-forced-colors])) :where(.mark-hit-group):active [part='point'] {
     fill: ${activeFill('currentColor')};
@@ -127,6 +138,7 @@ export const styles = css`
      and press are an edge in a system colour instead. */
   :where(svg[data-forced-colors]) :where([part='bar']):hover,
   :where(svg[data-forced-colors]) :where([part='point']):hover,
+  :where(svg[data-forced-colors]) :where([part='slice']):hover,
   :where(svg[data-forced-colors]) :where(.mark-hit-group):hover [part='bar'],
   :where(svg[data-forced-colors]) :where(.mark-hit-group):hover [part='point'] {
     stroke: Highlight;
@@ -134,16 +146,19 @@ export const styles = css`
   }
   :where(svg[data-forced-colors]) :where([part='bar']):active,
   :where(svg[data-forced-colors]) :where([part='point']):active,
+  :where(svg[data-forced-colors]) :where([part='slice']):active,
   :where(svg[data-forced-colors]) :where(.mark-hit-group):active [part='bar'],
   :where(svg[data-forced-colors]) :where(.mark-hit-group):active [part='point'] {
     stroke: ButtonText;
     stroke-width: var(--lr-border-width-thick, var(--lr-border-width-medium));
   }
+  [part='slice'][data-selected],
   [part='bar'][data-selected],
   [part='point'][data-selected] {
     stroke: var(--lr-lite-chart-selected-outline-color, var(--lr-color-brand));
     stroke-width: var(--lr-lite-chart-selected-outline-width, var(--lr-border-width-medium));
   }
+  [part='slice']:focus-visible,
   [part='bar']:focus-visible,
   [part='point']:focus-visible {
     ${focusRing}
@@ -153,9 +168,17 @@ export const styles = css`
     stroke: var(--lr-focus-ring-color);
     stroke-width: var(--lr-focus-ring-width);
   }
+  /* no-pressed-state: this marker describes a missing category and has no activation action. */
+  [part='category-gap']:hover,
+  [part='category-gap']:focus-visible {
+    stroke: var(--lr-focus-ring-color);
+    stroke-width: var(--lr-focus-ring-width);
+  }
+  [part='category-gap'],
   [part='gap-mark'] {
     fill: var(--lr-lite-chart-gap-color, var(--lr-color-neutral-fill-quiet));
   }
+  :where(svg[data-forced-colors]) [part='category-gap'],
   :where(svg[data-forced-colors]) [part='gap-mark'] {
     fill: none;
     stroke: GrayText;
@@ -175,9 +198,22 @@ export const styles = css`
      swatch-picker.styles.ts's swatch-fill. */
   [part='bar'],
   [part='line'],
+  [part='slice'],
   [part='point'],
   pattern {
     forced-color-adjust: none;
+  }
+  foreignObject {
+    pointer-events: none;
+  }
+  [part='center'] {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    block-size: 100%;
+    text-align: center;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   [part='point'] {
     cursor: pointer;

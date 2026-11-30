@@ -47,6 +47,21 @@ export const styles = css`
     stroke-linecap: round;
     transition: stroke-dashoffset var(--lr-transition-base);
   }
+  .track-with-marks {
+    overflow: hidden;
+  }
+  [part='threshold'] {
+    stroke: var(--lr-color-text);
+    stroke-width: var(--lr-border-width-thin);
+  }
+  .target-outline {
+    stroke: var(--lr-color-surface);
+    stroke-width: calc(var(--lr-border-width-medium) + 2 * var(--lr-border-width-thin));
+  }
+  [part='target'] {
+    stroke: var(--lr-color-text);
+    stroke-width: var(--lr-border-width-medium);
+  }
   [part='value'] {
     font-size: var(--lr-size-1em);
     font-weight: var(--lr-font-weight-bold);
@@ -86,6 +101,15 @@ export const styles = css`
     [part='fill'] {
       forced-color-adjust: none;
       stroke: Highlight;
+    }
+    [part='threshold'],
+    [part='target'] {
+      forced-color-adjust: none;
+      stroke: CanvasText;
+    }
+    .target-outline {
+      forced-color-adjust: none;
+      stroke: Canvas;
     }
     [part='value'],
     [part='label'] {

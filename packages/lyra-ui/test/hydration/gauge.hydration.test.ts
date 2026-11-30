@@ -1,0 +1,28 @@
+import { html, ssrFixture } from '../wtr-ssr-fixture.js';
+import { expect } from '@open-wc/testing';
+import type { LyraGauge } from '../../src/components/lr-gauge.js';
+
+it('hydrates linear marks and recomputes the generated value text as the reading changes', async () => {
+  const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
+    value="14" target="17" target-kind="floor" show-thresholds
+    .thresholds=${[{ at: 10, variant: 'warning' }]}></lr-gauge>`);
+  expect(gauge.shadowRoot!.querySelectorAll('[part="threshold"]').length).to.equal(1);
+  expect(gauge.shadowRoot!.querySelectorAll('[part="target"]').length).to.equal(1);
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('14, Target: at least 17, Thresholds: 10');
+
+  gauge.value = 16;
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('16, Target: at least 17, Thresholds: 10');
+});
+
+it('keeps the authored value text and updates the generated description after hydration', async () => {
+  const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
+    value="14" aria-valuetext="14, Target: 17" target="17"></lr-gauge>`);
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('14, Target: 17');
+  expect(gauge.getAttribute('aria-description')).to.equal('Target: 17');
+
+  gauge.target = 18;
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-valuetext')).to.equal('14, Target: 17');
+  expect(gauge.getAttribute('aria-description')).to.equal('Target: 18');
+});

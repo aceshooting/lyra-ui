@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraCategoryBar } from './category-bar.class.js';
 import '../../lr-category-bar.js';
 
@@ -45,7 +45,11 @@ describe('<lr-category-bar>', () => {
     const base = part(el, 'base')!;
     expect(base.getAttribute('role')).to.equal('group');
     expect(base.getAttribute('aria-label')).to.equal('Credit score');
-    expect(parts(el, 'range').map((range) => range.style.inlineSize)).to.deep.equal(['40%', '30%', '30%']);
+    const width = part(el, 'bar')!.getBoundingClientRect().width;
+    const ranges = parts(el, 'range');
+    [0.4, 0.3, 0.3].forEach((fraction, index) => {
+      expect(ranges[index]!.getBoundingClientRect().width).to.be.closeTo(width * fraction, 0.05);
+    });
     expect(part(el, 'marker')!.style.insetInlineStart).to.equal('62%');
     expect(text(part(el, 'description'))).to.equal('Marker: 62, range 40 to 70');
     expect(el.shadowRoot!.querySelector('.graphic')!.getAttribute('aria-hidden')).to.equal('true');
@@ -127,6 +131,55 @@ describe('<lr-category-bar>', () => {
     const marker = part(el, 'marker')!.getBoundingClientRect();
     const center = marker.left + marker.width / 2;
     expect(Math.abs(center - (bar.right - bar.width * 0.25))).to.be.lessThan(2);
+  });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    for (const value of [80, 80.5]) {
+      it(`aligns the narrow range and marker at ${value} under ${dir}`, async () => {
+        const wrapper = await fixture<HTMLDivElement>(html`<div dir=${dir} style="inline-size: 320px">
+          <lr-category-bar .marker=${value} .values=${[80, 0, ...Array<number>(20).fill(1)]}></lr-category-bar>
+        </div>`);
+        const el = wrapper.querySelector('lr-category-bar')!;
+        await el.updateComplete;
+        const bar = part(el, 'bar')!.getBoundingClientRect();
+        const ranges = parts(el, 'range');
+        expect(ranges).to.have.lengthOf(21);
+        const inlineDistance = (x: number) => dir === 'rtl' ? bar.right - x : x - bar.left;
+        const marker = part(el, 'marker')!.getBoundingClientRect();
+        const center = inlineDistance(marker.left + marker.width / 2);
+        const narrow = ranges[1]!.getBoundingClientRect();
+        const start = inlineDistance(dir === 'rtl' ? narrow.right : narrow.left);
+        expect(start).to.be.closeTo(bar.width * 0.8, 0.1);
+        expect(narrow.width).to.be.closeTo(bar.width * 0.01, 0.1);
+        expect(center - start).to.be.closeTo(bar.width * ((value - 80) / 100), 0.1);
+        expect(text(part(el, 'description'))).to.equal(`Marker: ${value}, range 80 to 81`);
+        el.style.setProperty('--lr-border-width-thin', '8px');
+        el.style.setProperty('--lr-color-surface', 'rgb(1, 2, 3)');
+        const divider = getComputedStyle(ranges[1]!, '::before');
+        expect(divider.backgroundColor).to.equal('rgb(1, 2, 3)');
+        expect(Number.parseFloat(divider.width)).to.be.closeTo(narrow.width / 4, 0.05);
+        expect(ranges[1]!.getBoundingClientRect().left).to.equal(narrow.left);
+        expect(ranges[1]!.getBoundingClientRect().width).to.equal(narrow.width);
+      });
+    }
+  }
+
+  it('keeps the divider and marker aligned under forced colors', async () => {
+    await setForcedColors('active');
+    try {
+      const el = await fixture<LyraCategoryBar>(html`<lr-category-bar
+        marker="80" .values=${[80, 1, 19]} style="inline-size: 320px"
+      ></lr-category-bar>`);
+      const bar = part(el, 'bar')!;
+      const range = parts(el, 'range')[1]!;
+      const marker = part(el, 'marker')!.getBoundingClientRect();
+      expect(range.getBoundingClientRect().left).to.be.closeTo(marker.left + marker.width / 2, 0.05);
+      expect(getComputedStyle(bar).outlineStyle).to.equal('solid');
+      expect(getComputedStyle(range, '::before').backgroundColor).to.equal(getComputedStyle(bar).outlineColor);
+      expect(getComputedStyle(range, '::before').backgroundColor).to.not.equal(getComputedStyle(range).backgroundColor);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 
   it('keeps a usable size in a shrink-to-fit allocation and hides inner boundary values when narrow', async () => {

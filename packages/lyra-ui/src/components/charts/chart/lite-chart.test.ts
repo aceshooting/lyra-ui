@@ -113,7 +113,7 @@ describe('lite chart family-contract regressions', () => {
       .labels=${['A']}
       .datasets=${[{ label: 'S', data: [1] }]}
     ></lr-lite-chart>`);
-    (el as unknown as { type: string }).type = 'pie';
+    (el as unknown as { type: string }).type = 'radar';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="bar"]')).to.have.length(1);
     expect(el.shadowRoot!.querySelectorAll('[part="line"]')).to.have.length(0);

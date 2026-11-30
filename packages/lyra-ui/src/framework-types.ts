@@ -6836,8 +6836,11 @@ export interface LyraComponentTypeMap {
       | 'max'
       | 'min'
       | 'shape'
+      | 'showThresholds'
       | 'size'
       | 'strings'
+      | 'target'
+      | 'targetKind'
       | 'thresholds'
       | 'value'
       | 'valueText'
@@ -6855,6 +6858,8 @@ export interface LyraComponentTypeMap {
       | '--lr-gauge-track-color'
       | '--lr-gauge-warning-fill';
     attributeAliases: {
+      'show-thresholds'?: LyraGauge['showThresholds'];
+      'target-kind'?: LyraGauge['targetKind'];
       'value-text'?: LyraGauge['valueText'];
       'without-value'?: LyraGauge['withoutValue'];
     };
@@ -8565,6 +8570,7 @@ export interface LyraComponentTypeMap {
       | 'maxLabels'
       | 'maxRecords'
       | 'minBarHeight'
+      | 'missingCategories'
       | 'nullStyle'
       | 'pointText'
       | 'preparedData'
@@ -8596,7 +8602,8 @@ export interface LyraComponentTypeMap {
       | 'lr-point-activate'
       | 'lr-source-category-select'
       | 'lr-source-point-select';
-    cssNames:       | '--lr-chart-category-band-fill'
+    cssNames:       | '--lr-chart-category-band-edge-color'
+      | '--lr-chart-category-band-fill'
       | '--lr-chart-color-1'
       | '--lr-chart-color-2'
       | '--lr-chart-color-3'
@@ -8856,6 +8863,7 @@ export interface LyraComponentTypeMap {
       | 'refreshExpiredTiles'
       | 'renderWorldCopies'
       | 'scene'
+      | 'selectedMarkerId'
       | 'strings'
       | 'styleLayers'
       | 'styleOverrides'
@@ -9030,6 +9038,7 @@ export interface LyraComponentTypeMap {
       'playback-follow-zoom'?: LyraMap['playbackFollowZoom'];
       'playback-speed'?: LyraMap['playbackSpeed'];
       'refresh-expired-tiles'?: LyraMap['refreshExpiredTiles'];
+      'selected-marker-id'?: LyraMap['selectedMarkerId'];
     };
   };
   'lr-map-anchor': {
@@ -10149,6 +10158,7 @@ export interface LyraComponentTypeMap {
       LyraNavigationMenu,
       | 'accessibleLabel'
       | 'autoCompact'
+      | 'autoCompactActions'
       | 'distance'
       | 'expanded'
       | 'hideDelay'
@@ -10178,6 +10188,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraNavigationMenu['accessibleLabel'];
       'auto-compact'?: LyraNavigationMenu['autoCompact'];
+      'auto-compact-actions'?: LyraNavigationMenu['autoCompactActions'];
       'hide-delay'?: LyraNavigationMenu['hideDelay'];
       'mobile-breakpoint'?: LyraNavigationMenu['mobileBreakpoint'];
       'panel-anchor'?: LyraNavigationMenu['panelAnchor'];

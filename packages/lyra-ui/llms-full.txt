@@ -19863,8 +19863,7 @@ square when constrained by their container.
   untouched. An unsupported value normalizes to the omitted state and removes the attribute.
 - `label: string = ''`
 - `valueText?: string` (attribute `value-text` — overrides both the visible text and the host's
-  `aria-valuetext`; an empty string is treated the same as unset and falls back to the numeric
-  `value` while removing `aria-valuetext`)
+  default `aria-valuetext`; an empty string falls back to the numeric `value`)
 - `withoutValue: boolean = false` (attribute `without-value`, not reflected) — omits the decorative
   `part="value"` caption, the same way an empty `label` already omits `part="label"`.
   `aria-valuenow`/`aria-valuetext` and the host's accessible name are unaffected either way, since
@@ -19881,13 +19880,23 @@ square when constrained by their container.
   'warning'}, {at: 90, variant: 'danger'}]`) and a higher-is-better one like battery charge
   (`[{at: 0, variant: 'danger'}, {at: 20, variant: 'warning'}, {at: 50, variant: 'success'}]`) —
   only the authored pairs differ.
+- `showThresholds: boolean = false` (attribute `show-thresholds`) draws one tick at each distinct
+  in-range threshold on a linear gauge. Both endpoints are eligible. The fill color continues
+  to follow `thresholds` and the current `value`.
+- `target?: number` places a longer mark on a linear track at an optional reference value.
+  A blank, non-finite, or out-of-range target is omitted. The target and thresholds use the range
+  after normalizing reversed bounds. Both kinds of marks require a non-degenerate range.
+- `targetKind: GaugeTargetKind = 'neutral'` (attribute `target-kind`) describes the target as a
+  reference value (`'neutral'`), an inclusive lower limit (`'floor'`), or an inclusive upper
+  limit (`'ceiling'`). It affects the text for the mark.
 
 **Events:** none.
 
 **Slots:** none.
 
 **CSS parts:** `base` (the `<svg>`), `track`, `fill`, `value` (omitted while `without-value` is
-set), `label` (rendered only while `label` is non-empty)
+set), `label` (rendered only while `label` is non-empty), `threshold` (each threshold tick),
+`target` (the longer target mark).
 
 **Themeable custom properties:** `--lr-gauge-fill` (fill stroke; overrides `variant`/`thresholds`
 entirely and falls back to the effective variant's shared semantic token —
@@ -19911,6 +19920,17 @@ the neutral loud tier follows the brand in the default look),
   style="--lr-gauge-fill: var(--lr-color-success)"
 ></lr-gauge>
 <lr-gauge shape="linear" value="0.4" max="1" value-text="72°F"></lr-gauge>
+<lr-gauge id="days-off" shape="linear" label="Days off" value="14" max="24"
+  show-thresholds target="17" target-kind="floor"></lr-gauge>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-gauge.js';
+
+  document.querySelector('#days-off').thresholds = [
+    { at: 0, variant: 'danger' },
+    { at: 12, variant: 'warning' },
+    { at: 17, variant: 'success' },
+  ];
+</script>
 <!-- compact dashboard meter: a slim, captionless, thresholded row -->
 <lr-gauge
   shape="linear"
@@ -19951,10 +19971,15 @@ the neutral loud tier follows the brand in the default look),
 - The host defaults to `role="meter"` for a finite, non-degenerate range and `role="img"`
   otherwise. An authored host role remains authoritative across value updates; removing it restores
   the generated default.
-- setting `valueText` (e.g. `"72°F"`) also sets `aria-valuetext` on the host (in addition to
-  changing the visible SVG text), so a screen reader announces your formatted string instead of the
-  raw `aria-valuenow` number; the SVG `<text part="value">`/`<text part="label">` elements are
-  `aria-hidden="true"` so they're no longer separately exposed inside the same `role="meter"` host.
+- Visible reference marks are included in the native tooltip and the meter's localized
+  `aria-valuetext`. The `valueText` property supplies the visible caption and can replace the
+  generated value text. An authored `aria-valuetext` controls the spoken reading directly.
+  With either override or a reading that is unavailable, the marks are provided through the
+  default `aria-description`. The author can set `aria-description` or `aria-describedby`
+  to provide a custom description. The SVG and its captions are hidden from assistive technology.
+- The text for the marks can be customized through `.strings`. Use `gaugeTarget`,
+  `gaugeTargetFloor`, or `gaugeTargetCeiling` with `{target}`. Use `gaugeThresholds` with
+  `{thresholds}` for the localized list of visible threshold values.
 - `thresholds` recolors the fill from `value` alone — no reactive application-state wiring needed
   for the common success/warning/danger case. It never rewrites the `variant` property or its
   reflected attribute; the resolved color is tracked separately so a component reading back
@@ -19972,8 +19997,8 @@ the neutral loud tier follows the brand in the default look),
   attribute.
 - non-finite `value` text remains blank unless `valueText` supplies a truthful fallback; that
   fallback is included in the generated `role="img"` accessible name. Non-finite `min`/`max` use finite default domain
-  bounds; no `NaN`/`Infinity` value leaks into the SVG geometry or ARIA attributes, and a finite
-  value is clamped into the resolved domain before being announced.
+  bounds. The fill and `aria-valuenow` clamp to that domain. The numeric caption and the
+  generated text with reference marks use the actual finite reading.
 
 ---
 
@@ -25064,6 +25089,8 @@ nothing; the scale runs from 0 to the sum of `values`. Each range takes its colo
 `variants` entry (`--lr-color-<variant>-fill-loud`), otherwise from `--lr-color-chart-1` to
 `--lr-color-chart-8` by position. A `marker` outside the scale is pinned to the nearer end while its
 text keeps the real value; a marker on a boundary belongs to the range that starts there.
+The ranges and marker share the same proportional scale. Dividers are painted within the ranges,
+leaving their boundaries aligned even when many narrow ranges fit in the bar.
 
 The content is a `role="group"` named by `label` (a host `aria-label` wins; blank falls back to the
 localized generic chart name). Its visually hidden `description` text names the marker's range
@@ -32078,7 +32105,7 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
-  measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  measures the natural inline size of the items, slotted actions and intervening gaps in either layout,
   always as the bar layout draws it (without the `collapsed` custom state, so styles keyed on
   `:state(collapsed)`, such as icons shown only in the folded list, never hold the menu collapsed),
   in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
@@ -32093,7 +32120,14 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   labels. Use `labels` to hide adornments when a label is available. The menu measures the
   full and compact rows at their natural widths. Each stage yields when it overflows and returns
   when its width plus the expansion margin fits. Omission preserves the direct transition from
-  the full row to the toggle.
+  the full row to the toggle when action compaction is also unset.
+- `autoCompactActions?: LyraNavigationMenuAutoCompactActions` (attribute `auto-compact-actions`)
+  lets slotted actions use a compact presentation under `mobile-breakpoint="auto"`.
+  With `before-items`, action labels fold first and item labels or adornments fold next.
+  With `after-items`, items compact first. Set `auto-compact` to enable the item stage.
+  If the shortest row overflows, the toggle replaces the items and the actions stay compact.
+  On growth, each wider presentation returns when its measured width plus the expansion margin fits.
+  Omit `auto-compact-actions` to keep actions at their full size.
 - `expanded: boolean = false` (reflected) — whether the list shows in the collapsed layout. Kept
   while the bar layout is active and applied at the next collapse; reset to `false` (with
   `lr-toggle`, source `programmatic`) when the menu leaves the collapsed layout.
@@ -32135,16 +32169,33 @@ programmatic changes emit only the accepted event, after rendering. `user` cover
 collapsed list, and a link or plain-button activation that collapses it. Nested item `lr-toggle`
 events retain the item as their target; filter by target when listening for the menu's event.
 
-**Slots:** default — `lr-navigation-menu-item` children only; `toggle-icon` — replaces the hamburger
-glyph (inert, `aria-hidden`). Every default-slot child renders inside the `role="list"`, so a
-non-item child fails axe and draws a one-time development warning: keep header chrome such as a
-logo, search or actions *outside* the menu.
+The default slot accepts `lr-navigation-menu-item` children. Each renders inside the navigation
+list. The `toggle-icon` slot replaces the decorative hamburger glyph. Put persistent header
+controls in `slot="actions"`. They appear at the inline end, outside the list, and remain
+available when the toggle closes it. Controls stay in place through layout changes, retain
+focus and handle their own keys. At narrow widths the actions can wrap below the toggle.
+
+Use `:state(actions-compact)` to hide secondary text or adornments. Give each icon-only control
+a localized accessible name on its interactive element and supply its tooltip.
+
+```html
+<style>
+  lr-navigation-menu:state(actions-compact) .action-label { display: none; }
+</style>
+<lr-navigation-menu aria-label="Library" mobile-breakpoint="auto"
+  auto-compact="icons" auto-compact-actions="before-items">
+  <lr-navigation-menu-item href="#recent"><span slot="start" aria-hidden="true">◷</span>Recent activity</lr-navigation-menu-item>
+  <button slot="actions" type="button" aria-label="Search library" title="Search library">
+    <span aria-hidden="true">⌕</span><span class="action-label">Search library</span>
+  </button>
+</lr-navigation-menu>
+```
 
 **CSS parts:** `base` (the `nav`), `list`, `list-compact` (compact row only), `toggle`
-(collapsed layout only), `toggle-icon`, `toggle-label`, `indicator` (with `indicator`, bar
-layout only) and `indicator-arrow`.
+(collapsed layout only), `toggle-icon`, `toggle-label`, `actions`, `indicator` (with
+`indicator`, bar layout only) and `indicator-arrow`.
 
-**Custom states:** `collapsed` and `compact`.
+**Custom states:** `collapsed`, `compact` and `actions-compact`.
 
 **Custom properties:** `--lr-navigation-menu-gap` (default `var(--lr-space-xs)`, both layouts),
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),
@@ -40590,19 +40641,25 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   content, sanitize anything derived from user input first; prefer `label` (`Popup.setText()`,
   escaped) when the content is plain text. For marker/popup naming, visible text is extracted from
   trusted markup while `script`, `style`, `template`, `[hidden]`, and `aria-hidden="true"` subtrees
-  are excluded; an explicitly supplied `label` remains the more predictable accessible name. A
-  marker whose authored `color` changes for a persisting `id`
-  can't be recolored in place (no `Marker.setColor()`) and is torn down/reconstructed instead — see
-  gotchas. Entries with non-finite coordinates, latitude outside `[-90, 90]`, or a runtime
+  are excluded; an explicitly supplied `label` remains the more predictable accessible name. Entries with non-finite coordinates, latitude outside `[-90, 90]`, or a runtime
   non-string `label` are skipped without aborting valid siblings. `color` is used only when the
   browser accepts it as CSS `color`;
   declaration breaks and `url()` paint servers fall back to the default color. Without an authored
   color, markers follow `--lr-color-brand` through CSS `currentColor`; rethemes preserve marker and
-  popup identity, including an open popup. Explicit authored color changes still reconstruct markers.
+  popup identity, including an open popup. Updating an authored color also preserves the marker element.
   Every retained marker is a named `role="button"` tab stop, including one without a popup. Click,
   Enter, and Space emit the cancelable `lr-map-marker-activate`; Enter and Space cancel their
   keydown (no page scroll). A popup-bearing marker additionally exposes
   `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`.
+- `selectedMarkerId: string = ''` (attribute `selected-marker-id`) highlights the retained DOM
+  marker whose explicit ID matches the trimmed value and sets `aria-current="location"` on its
+  button. A blank or unmatched ID highlights nothing. The requested ID remains in effect if the
+  marker disappears and returns. Selection leaves focus, popups and the camera alone. To change
+  selection on activation, assign the event detail's `id` in your `lr-map-marker-activate` handler.
+- `focusMarker(id: string): boolean` focuses the rendered DOM marker with that explicit ID
+  without changing selection, scrolling, opening a popup or moving the camera. It returns true
+  when the marker owns focus, and false for an unknown, blank, removed or unfocusable target.
+  Await `updateComplete` after updating an initialized map's marker data before requesting focus.
 - `dataLayers: readonly LyraMapDataLayer[] = []` (attribute: false) accepts GeoJSON, vector,
   raster, image and canvas entries. The external-source forms are described under
   **Readiness and declarative resources** above. The GeoJSON form is
@@ -41900,10 +41957,6 @@ undefined`, or changing `choropleth.sourceId` to a different value, now calls `r
 - Ancestor theme-attribute and custom-property changes repaint the already-applied choropleth and
   data-layer colors/opacities in place. This does not recreate MapLibre sources/layers, replace the
   style, or reset the current viewport.
-- a marker whose authored `color` changes for a persisting `id` is torn down and reconstructed (maplibre-gl's
-  `Marker` has no `setColor()`) rather than mutated in place — this also closes any popup the user
-  currently has open on that marker (a fresh, closed `Popup` is built for the new instance); an
-  accepted side effect of the reconstruction fallback, not a bug.
 - Clicking does not select or highlight a feature automatically. Use `setFeatureState()` with
   feature-state-aware paint for application-owned selection, or assign `anchorLngLat` and slotted
   anchor content to show feature details. Marker popups remain available through `unsafeHtml`/`label`.
@@ -46770,7 +46823,7 @@ The synchronization controller loads on first eligible group use. A lite chart k
 SVG titles until that controller attaches.
 
 Synchronization supports vertical categorical bar and line charts, including multiple series and
-stacking. Core raw `config` uses its effective type, datasets, index axis and x scale: horizontal,
+stacking. Lite pie and doughnut charts also synchronize by category. Core raw `config` uses its effective type, datasets, index axis and x scale: horizontal,
 continuous/time x scales and other chart types do not participate. Match keys are exact unformatted,
 nonempty category labels from each chart's own admitted/effective data. Category order may differ;
 `xLabel`, axis formatting, source values and pixel coordinates do not determine matches. Duplicate
@@ -47783,28 +47836,35 @@ announced. In particular, unavailable data labels do not remove generated table 
 ## `lr-lite-chart`
 
 Use the property-only `categoryBands` array for inclusive category annotations. Give each entry
-`start`, `end` and a visible `label`. Endpoints accept zero-based indices or exact category keys
+`start`, `end` and a `label`. Endpoints accept zero-based indices or exact category keys
 (the first matching label for raw data, the category ID for prepared categories). Invalid or
 reversed ranges are skipped. Prepared numeric series have no category bands.
 Set `placement: 'strip'` to reserve a row above the marks or use the default `'behind'`.
 Set `pattern: 'diagonal'` for hatching or use the default `'solid'`. A CSS color or color token
-in `fill` overrides `--lr-chart-category-band-fill`. Use `accessibleLabel` to give a longer
-spoken description while keeping the visible label short.
+in `fill` overrides `--lr-chart-category-band-fill`. Set `edge` to `'solid'`, `'dashed'` or
+`'dotted'` to draw both boundaries. Set `fill: 'none'` to leave the interior unpainted.
+Style the stroke with `--lr-chart-category-band-edge-color` or `::part(category-band-edge)`.
+The annotation uses `accessibleLabel` when supplied, otherwise `label`. This name appears
+on hover and in the readout for each mark inside the band during keyboard navigation or
+category synchronization. Overlapping bands contribute their names in array order.
+Set `labelVisible: false` to omit the printed text while keeping the annotation named.
 
 `LyraLiteChartCategoryBand {
   readonly start: number | string;
   readonly end: number | string;
   readonly label: string;
   readonly accessibleLabel?: string;
+  readonly labelVisible?: boolean;
   readonly placement?: 'behind' | 'strip';
   readonly fill?: string;
   readonly pattern?: 'solid' | 'diagonal';
+  readonly edge?: 'none' | 'solid' | 'dashed' | 'dotted';
 }`
 
 ```js
 chart.categoryBands = [
   { start: 'April', end: 'June', label: 'Spring', placement: 'strip' },
-  { start: 3, end: 5, label: 'Survey period', pattern: 'diagonal', fill: 'var(--lr-color-brand)' },
+  { start: 3, end: 5, label: 'Counts collected by hand', labelVisible: false, edge: 'dashed', fill: 'none' },
 ];
 ```
 
@@ -47824,12 +47884,34 @@ the same plot width and value-axis gutter for vertical alignment.
 [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Its DOM `sync-crosshair` and
 `sync-tooltip` parts use the shared crosshair and tooltip tokens described there.
 
-A dependency-free bar/line chart — plain SVG/DOM rendering, zero peer dependencies (unlike
-`lr-chart`, which wraps `chart.js`). For a project whose architecture forbids a charting
-dependency outright: covers grouped/stacked bars, multi-series lines, per-point click, and hover
-tooltips (native SVG `<title>` by default, positioned text tooltips in a sync group) — not a full `lr-chart` replacement (no
-zoom/pan, no pie/doughnut/radar/scatter/bubble types, no horizontal/dual-y-axis, no raw-config
-passthrough). Not a subclass of `LyraChart`.
+The SVG renderer supports grouped or stacked bars, multi-series lines, pies and doughnuts
+without a charting peer. Use `type="pie"` or `type="doughnut"` with one series. Each finite
+positive value occupies its share of the series total clockwise from twelve o'clock.
+The generated table includes the other categories and their finite source values, including
+zero and negative numbers. When the record budget samples categories, omitted slices leave
+their angular space empty. If the sampled endpoints and extrema would leave the plot empty,
+the largest positive category replaces the final sampled row in both the plot and the table.
+Multiple series keep the table available and show a localized
+rendering message. A series with no positive values shows the localized empty state.
+
+Supply `datasets[0].colors[index]` for a category color. A missing or invalid entry falls back to
+the series `color`, then to the chart palette at the original category index. Forced colors pair
+system colors with category textures. With `with-legend`, activating a category button focuses its
+slice. A slice supports `selectedIndices`, `pointText`, category synchronization and the same
+arrow-key navigation and activation events as a bar. Use the `center` slot for a label or value
+over the plot. For example:
+
+```html
+<lr-lite-chart type="doughnut" label="Requests by channel" with-legend data-table-toggle>
+  <strong slot="center">100 requests</strong>
+</lr-lite-chart>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+  const chart = document.querySelector('lr-lite-chart');
+  chart.labels = ['Web', 'Email', 'Phone'];
+  chart.datasets = [{ label: 'Requests', data: [45, 35, 20] }];
+</script>
+```
 
 Deliberate omissions, assessed and not implemented: `lr-chart`'s per-series `LyraChartSeries.stack`
 group and per-axis `stackedAxes` have no `lr-lite-chart` counterpart. `stacked` here is already
@@ -47845,7 +47927,7 @@ with separate title/body/footer regions for several datasets sharing a hovered c
 is no "every item in the tooltip" surface to hook a title or footer formatter onto.
 
 **Properties:**
-- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line'`
+- `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
   layouts also sample to the measured allocation width; callbacks and events retain original
@@ -47859,12 +47941,16 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
   `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
-  readonly color?: string }`.
+  readonly color?: string; readonly colors?: readonly string[] }`.
+  For bars, `colors[index]` overrides `color` at the original category index. Omitted and invalid
+  entries use the series color. For example, `{ label: 'Visits', data: [12, 18],
+  color: 'teal', colors: ['coral'] }` draws the first bar coral and the second teal.
+  Line strokes, line points and series legend swatches use the series color.
   `color` accepts a valid CSS `color`, while invalid values,
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
   runtime entry whose required `data` member is not an array is dropped while valid siblings
   continue to render.
-- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons.
+- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons on Cartesian charts.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
 - `hiddenDatasets?: readonly number[]` controls visibility by original dataset index, including when
@@ -48014,6 +48100,16 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   and localized `noData` message. The category table also displays that message and preserves numeric
   zeros, including when `skipZero` hides their bars. Missing observations leave line paths broken
   and cannot activate a datum. Non-finite numeric values are skipped.
+- `missingCategories: readonly (number | string)[] = []` (property only) identifies whole
+  categories without observations in a bar or line chart. Use a zero-based source index, a raw
+  label (first exact match), or a prepared category ID. For raw data, any finite value in any
+  dataset, including zero or a value in a hidden series, keeps the category observed. For prepared
+  categories, `categoryCounts[index] === 0` distinguishes an empty aggregate from an observed zero.
+  Ordered numeric series ignore this setting. Each declared missing category in the displayed
+  sample gets one full-height `category-gap` in the category lane and one localized `noData` entry
+  spanning the table's value columns. Arrow navigation and synchronized tooltips can read the
+  placeholder. Clicking it or pressing Enter or Space emits no datum activation. A category gap
+  uses `--lr-lite-chart-gap-color` and replaces the individual series gap marks for that category.
 - `valueAxisGutter?: number | 'auto'` (attribute `value-axis-gutter`) — value-axis gutter width in
   CSS px. A finite number is authoritative (clamped to 0…1,000,000px as before). `'auto'` sizes the
   gutter from the exact value-tick strings rendered in that pass — `formatter` output first, then
@@ -48087,7 +48183,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
 `@aceshooting/lyra-ui/utilities/data-preparation.js`, or supply a compatible bounded descriptor.
-Ordered series support `line` and `bar`; category aggregates support `bar`. The shared descriptor
+Ordered series support `line` and `bar`; category aggregates support `bar`, `pie` and `doughnut`. The shared descriptor
 contract and validation limits are described under `lr-chart` above. Invalid, incompatible or
 over-budget input shows a localized visible message instead of reading legacy arrays or sampling
 again. `maxRecords` bounds entries across all series, and every line-gap separator costs an entry.
@@ -48128,7 +48224,7 @@ the existing point/datum events retain plotted-index meaning. Actions on the dis
 bound to its committed revision while a replacement is pending; obsolete detached marks cannot
 act on the new model.
 
-**Events:** `lr-datum-activate` — canonical family activation with `kind: 'bar'|'point'`,
+**Events:** `lr-datum-activate` — canonical family activation with `kind: 'bar'|'point'|'slice'`,
 `datasetIndex`, `index`, `label`, and `value`. `lr-point-activate` is emitted for the same pointer
 or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
@@ -48170,19 +48266,21 @@ keyword. Built-in mark summaries are complete localized templates and format val
 content reuses canonical input identity; arbitrary formatter callback results are not cached by a
 serialized content fingerprint. With `preparedData = null`, the shared sampling plan bounds marks, keyboard records and
 generated alternatives by `maxRecords`, retaining endpoints and bucket extrema within the available
-budget. Fit layouts also use allocation width. The value axis still spans admitted data; a finite
+budget. A pie or doughnut sample that misses every positive share replaces its last row with the
+largest share. Fit layouts also use allocation width. The value axis still spans admitted data; a finite
 sample cannot retain every extremum from arbitrarily many series, so pre-aggregate when every spike
 must be represented.
 
-**Slots:** `data-table` — optional consumer-provided complete, paginated, or virtualized accessible
-data alternative.
+**Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
+`center` places a label or value at the center of a pie or doughnut plot.
 
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
-text tooltip while `syncGroup` is active), `bar` and `point` (each carries
+text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
 `data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `line`, `gap-mark` (noninteractive missing-value marker), `category-band`,
-`category-band-fill`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
+mark), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`category-gap` (keyboard-readable category placeholder), `category-band`,
+`category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
 the series label, rendered only when `legendText` is set), `live-region` (the current mark
 announcement for keyboard users), `data-list` (a visually hidden sampled list of plotted data
@@ -48191,9 +48289,11 @@ points — single-series legacy/category input or any prepared ordered series), 
 (the generated semantic category×series table for multi-series legacy/category input), and
 `data-truncation` (the visible/announced sampling notice), and `limit` (the input-admission notice).
 
-**Screen-reader data alternative (legacy or prepared categories):** a single dataset renders the flat `data-list` (one `<li>` per
-plotted point, matching the roving-tabindex mark order). More than one dataset instead renders a
-`data-table` — a category-labelled `<caption>` (the shared localized `chartData` string), one
+**Screen-reader data alternative (legacy or prepared categories):** a single bar or line series
+uses a flat `data-list` by default, with one `<li>` per plotted mark in keyboard order. Pie and
+doughnut charts use a table. A bar or line chart also uses a table when it has multiple series,
+uses per-series gap marks, or displays a declared missing category. The table has a localized
+`<caption>` (the shared `chartData` string), one
 `<th scope="col">` per series (plus a leading `chartCategory` corner header), and one
 `<th scope="row">` per category label with its per-series values in the body — so a screen-reader
 user hears the values grouped by series rather than one flattened N×M sequence.
@@ -48201,7 +48301,7 @@ Finite table cells use `tableCellFormatter` when supplied and otherwise use the 
 effective locale. A stacked multi-series bar chart with `tableTotals` adds a localized total
 column; null/non-finite inputs are skipped, while an all-missing category leaves the total cell
 blank instead of reporting a misleading zero. Built-in SVG marks, keyboard targets, and this data
-alternative share the same endpoint/extremum sample bounded by `maxRecords`. When
+alternative share the same sample bounded by `maxRecords`. When
 sampling occurs, a localized `data-truncation` notice is shown and announced; provide
 `slot="data-table"` for a complete paginated, virtualized, or application-owned alternative, which
 suppresses the generated sample; the notice then says only the plot is sampled.

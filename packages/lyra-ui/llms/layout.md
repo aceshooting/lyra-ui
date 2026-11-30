@@ -6965,7 +6965,7 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   `<=` comparison and name as `lr-page`). Unlike `lr-page` and `lr-app-rail` there is no default:
   unset or unresolvable means the menu never collapses and its row wraps instead. The value `auto`
   instead collapses whenever the items no longer fit on one row in the menu's content box: the menu
-  measures the row's natural inline size (each item at its own width plus the gap) in either layout,
+  measures the natural inline size of the items, slotted actions and intervening gaps in either layout,
   always as the bar layout draws it (without the `collapsed` custom state, so styles keyed on
   `:state(collapsed)`, such as icons shown only in the folded list, never hold the menu collapsed),
   in the same layout pixels as its content box (so an ancestor CSS `zoom` or transform never shifts
@@ -6980,7 +6980,14 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   labels. Use `labels` to hide adornments when a label is available. The menu measures the
   full and compact rows at their natural widths. Each stage yields when it overflows and returns
   when its width plus the expansion margin fits. Omission preserves the direct transition from
-  the full row to the toggle.
+  the full row to the toggle when action compaction is also unset.
+- `autoCompactActions?: LyraNavigationMenuAutoCompactActions` (attribute `auto-compact-actions`)
+  lets slotted actions use a compact presentation under `mobile-breakpoint="auto"`.
+  With `before-items`, action labels fold first and item labels or adornments fold next.
+  With `after-items`, items compact first. Set `auto-compact` to enable the item stage.
+  If the shortest row overflows, the toggle replaces the items and the actions stay compact.
+  On growth, each wider presentation returns when its measured width plus the expansion margin fits.
+  Omit `auto-compact-actions` to keep actions at their full size.
 - `expanded: boolean = false` (reflected) — whether the list shows in the collapsed layout. Kept
   while the bar layout is active and applied at the next collapse; reset to `false` (with
   `lr-toggle`, source `programmatic`) when the menu leaves the collapsed layout.
@@ -7022,16 +7029,33 @@ programmatic changes emit only the accepted event, after rendering. `user` cover
 collapsed list, and a link or plain-button activation that collapses it. Nested item `lr-toggle`
 events retain the item as their target; filter by target when listening for the menu's event.
 
-**Slots:** default — `lr-navigation-menu-item` children only; `toggle-icon` — replaces the hamburger
-glyph (inert, `aria-hidden`). Every default-slot child renders inside the `role="list"`, so a
-non-item child fails axe and draws a one-time development warning: keep header chrome such as a
-logo, search or actions *outside* the menu.
+The default slot accepts `lr-navigation-menu-item` children. Each renders inside the navigation
+list. The `toggle-icon` slot replaces the decorative hamburger glyph. Put persistent header
+controls in `slot="actions"`. They appear at the inline end, outside the list, and remain
+available when the toggle closes it. Controls stay in place through layout changes, retain
+focus and handle their own keys. At narrow widths the actions can wrap below the toggle.
+
+Use `:state(actions-compact)` to hide secondary text or adornments. Give each icon-only control
+a localized accessible name on its interactive element and supply its tooltip.
+
+```html
+<style>
+  lr-navigation-menu:state(actions-compact) .action-label { display: none; }
+</style>
+<lr-navigation-menu aria-label="Library" mobile-breakpoint="auto"
+  auto-compact="icons" auto-compact-actions="before-items">
+  <lr-navigation-menu-item href="#recent"><span slot="start" aria-hidden="true">◷</span>Recent activity</lr-navigation-menu-item>
+  <button slot="actions" type="button" aria-label="Search library" title="Search library">
+    <span aria-hidden="true">⌕</span><span class="action-label">Search library</span>
+  </button>
+</lr-navigation-menu>
+```
 
 **CSS parts:** `base` (the `nav`), `list`, `list-compact` (compact row only), `toggle`
-(collapsed layout only), `toggle-icon`, `toggle-label`, `indicator` (with `indicator`, bar
-layout only) and `indicator-arrow`.
+(collapsed layout only), `toggle-icon`, `toggle-label`, `actions`, `indicator` (with
+`indicator`, bar layout only) and `indicator-arrow`.
 
-**Custom states:** `collapsed` and `compact`.
+**Custom states:** `collapsed`, `compact` and `actions-compact`.
 
 **Custom properties:** `--lr-navigation-menu-gap` (default `var(--lr-space-xs)`, both layouts),
 `--lr-navigation-menu-indicator-size` (default `var(--lr-size-0-375rem)`),

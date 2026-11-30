@@ -20,7 +20,47 @@ export const styles = css`
     min-inline-size: 0;
   }
 
+  [part='base']:where([data-actions]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'items actions';
+    align-items: center;
+    column-gap: var(--lr-navigation-menu-gap, var(--lr-space-xs));
+  }
+  [part='base']:where([data-actions][data-collapsed]) {
+    display: flex;
+    flex-flow: row wrap;
+  }
+  [part='base']:where([data-actions][data-collapsed]) > [part~='list'] {
+    order: 1;
+    flex: none;
+    inline-size: 100%;
+  }
+  [part='actions'] {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    justify-self: end;
+    margin-inline-start: auto;
+    gap: var(--lr-navigation-menu-gap, var(--lr-space-xs));
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  [part='actions'][hidden] { display: none; }
+  [part='actions'][data-measure] {
+    position: absolute;
+    grid-area: auto;
+    /* Read the inter-group gap as a used length against the full inline allocation. */
+    inset-inline-start: var(--lr-navigation-menu-gap, var(--lr-space-xs));
+    inline-size: max-content;
+    max-inline-size: none;
+    flex-wrap: nowrap;
+  }
+
   [part~='list'] {
+    grid-area: items;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

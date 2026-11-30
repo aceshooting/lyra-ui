@@ -249,6 +249,9 @@ export const styles = css`
     box-sizing: border-box;
     will-change: transform;
   }
+  .maplibregl-marker > svg {
+    color: var(--_marker-color, inherit);
+  }
   /* Interactive markers get role="button"/tabindex in configureMarkerInteraction() -- filter
      (not transform, which MapLibre owns inline for positioning) and outline keep the hover/focus
      affordance from fighting the marker's own placement. */
@@ -257,11 +260,21 @@ export const styles = css`
   }
   /* A halo, not brightness(): multiplying every channel leaves a pure black or white marker
      unchanged, while a drop-shadow follows any marker silhouette in any colour. */
+  .maplibregl-marker:where([aria-current='location']),
   .maplibregl-marker[role='button']:hover {
     filter: drop-shadow(0 0 var(--lr-size-2px) var(--lr-map-marker-hover-halo-color, var(--lr-color-brand)));
   }
   .maplibregl-marker[role='button']:active {
     filter: drop-shadow(0 0 calc(2 * var(--lr-size-2px)) var(--lr-map-marker-hover-halo-color, var(--lr-color-brand)));
+  }
+  .maplibregl-marker:where([aria-current='location'])::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--lr-size-2px));
+    border: var(--lr-size-2px) solid var(--lr-color-brand);
+    border-radius: var(--lr-radius-pill);
+    box-shadow: 0 0 0 var(--lr-size-2px) var(--lr-color-surface);
+    pointer-events: none;
   }
   .maplibregl-marker[role='button']:focus-visible {
     ${focusRingShorthandInward}
@@ -1160,6 +1173,10 @@ export const styles = css`
   ${glassSurface('[part="legend"]', css`var(--lr-map-legend-bg, var(--lr-color-surface))`, css`var(--lr-map-legend-bg, var(--lr-color-surface))`, true)}
 
   @media (forced-colors: active) {
+    .maplibregl-marker:where([aria-current='location'])::after {
+      border-color: Highlight;
+      box-shadow: none;
+    }
     .maplibregl-ctrl-attrib-button {
       color: ButtonText;
     }

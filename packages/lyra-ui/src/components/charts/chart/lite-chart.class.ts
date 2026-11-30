@@ -1,4 +1,5 @@
-import { renderCategoryBands, resolveCategoryBands, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
+import { polarBoundaries, polarSampleRows, polarSector } from './lite-chart-polar.js';
+import { categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 export type { LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 import { emitPreparedSourceSelection, legendVisibilityDetail, normalizeHiddenDatasets, proposeLegendToggle, type LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { tag } from '../../../internal/prefix.js';
@@ -83,20 +84,20 @@ import type {
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const markKeys = ['hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
-const syncKeys = ['hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
+const markKeys = ['missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
+const syncKeys = ['missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
 const nonGeometryKeys = new Set<PropertyKey>(['selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecords', 'stacked']);
-const liteTableKeys = new Set<PropertyKey>(['hiddenDatasets',
+const liteTableKeys = new Set<PropertyKey>(['missingCategories', 'categoryBands', 'hiddenDatasets',
       'preparedData', 'preparedView', 'labels', 'datasets', 'type', 'stacked', 'tableTotals', 'formatter', 'tableCellFormatter',
       'pointText', 'skipZero', 'nullStyle', 'maxRecords', 'plotWidth', 'layout', 'locale', 'lang', 'dir', 'strings',
       'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
     ]);
-const liteActivationKeys = new Set<PropertyKey>(['hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
+const liteActivationKeys = new Set<PropertyKey>(['missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 export type LyraLiteChartNullStyle = 'skip' | 'gap-mark';
 
@@ -108,7 +109,7 @@ export interface LyraLiteChartSeries {
   /** A CSS color. Invalid values and `url()` paint servers fall back to the semantic categorical
    *  color keyed by dataset index. */
   readonly color?: string;
-  /** Optional bar colors in category order. Missing colors use the series color. */
+  /** Bar or slice colors in category order. Unspecified slices use the series color or the category palette. */
   readonly colors?: readonly string[];
 }
 
@@ -124,13 +125,13 @@ function normalizeLiteChartSeries(value: unknown): readonly LyraLiteChartSeries[
   }
 }
 
-export type LyraLiteChartType = 'bar' | 'line';
+export type LyraLiteChartType = 'bar' | 'line' | 'pie' | 'doughnut';
 
 /** Position of categorical line points along the plot's horizontal axis. */
 export type LyraLiteChartCategoryAlignment = 'band' | 'edge';
 
 function normalizeLiteChartType(value: unknown): LyraLiteChartType {
-  return value === 'line' || value === 'bar' ? value : 'bar';
+  return value === 'line' || value === 'pie' || value === 'doughnut' ? value : 'bar';
 }
 
 /** `type="bar"` only: `'linear'` (default) maps a bar's value to height via the standard
@@ -354,7 +355,7 @@ interface InteractiveMark {
   datasetIndex: number;
   index: number;
   label: string;
-  value: number;
+  value: number | null;
 }
 
 interface FormattedValueAxisTick {
@@ -375,7 +376,7 @@ export interface LyraLiteChartEventMap {
   'lr-source-point-select': CustomEvent<LyraChartSourcePointSelectDetail>;
   'lr-source-category-select': CustomEvent<LyraChartSourceCategorySelectDetail>;
   'lr-datum-activate': CustomEvent<
-    LyraChartDatumActivateDetail<'bar' | 'point', number | null>
+    LyraChartDatumActivateDetail<'bar' | 'point' | 'slice', number | null>
   >;
   /** A bar/point was activated by pointer or keyboard. */
   'lr-point-activate': CustomEvent<{
@@ -386,14 +387,9 @@ export interface LyraLiteChartEventMap {
   }>;
 }
 /**
- * `<lr-lite-chart>` — a dependency-free bar/line chart, plain SVG/DOM
- * rendering with zero peer dependencies (unlike `lr-chart`, which wraps
- * `chart.js`). For a project whose architecture forbids a charting
- * dependency outright, this covers the common bar/line case: grouped or
- * stacked bars, multi-series lines, per-point click, and hover tooltips
- * (native SVG `<title>` by default; positioned text tooltip with `sync-group`) — not a full `lr-chart`
- * replacement (no zoom/pan, no pie/doughnut/radar/scatter/bubble types, no
- * horizontal/dual-y-axis, no raw-config passthrough).
+ * `<lr-lite-chart>` renders grouped or stacked bars, multi-series lines, and single-series
+ * pie or doughnut charts in SVG with zero peer dependencies. Marks support pointer and keyboard
+ * activation, native titles and positioned tooltips in a sync group.
  *
  * Because this renders real DOM (not canvas), it reuses `lr-chart`'s
  * `--lr-chart-*` theme tokens directly via CSS `var()` — no
@@ -463,10 +459,10 @@ export interface LyraLiteChartEventMap {
  * seriesId, categoryId, value and observationCount.
  * @event lr-legend-visibility-change-request - Cancelable legend proposal with datasetIndex, visible, and the complete hiddenDatasets snapshot.
  * @event lr-legend-visibility-change - An accepted user toggle committed that visibility snapshot. Programmatic writes are silent.
- * @event lr-datum-activate - Fired when a bar/point is activated. The
+ * @event lr-datum-activate - Fired when a bar, point or slice is activated. The
  *   normalized detail includes `kind`, `datasetIndex`, `index`, `label`, and
  *   `value` across the chart family.
- * @event lr-point-activate - Fired when a bar/point is activated (click, or
+ * @event lr-point-activate - Fired when a bar, point or slice is activated (click, or
  *   Enter/Space while focused). `detail: { datasetIndex: number, index:
  *   number, label: string | undefined, value: number | null }` — same shape
  *   as `lr-chart`'s `lr-point-activate`.
@@ -474,6 +470,8 @@ export interface LyraLiteChartEventMap {
  * @csspart description - Accessible chart summary; also the visible prepared-input loading/error message.
  * @csspart category-band - One accessible category annotation.
  * @csspart category-band-fill - The annotation rectangle.
+ * @csspart category-band-edge - The start and end boundaries of an outlined category range.
+ * @cssprop [--lr-chart-category-band-edge-color=var(--lr-color-text-quiet)] - Category boundary stroke.
  * @csspart category-band-label - The annotation's visible label.
  * @cssprop [--lr-chart-category-band-fill=var(--lr-color-brand-quiet)] - Default annotation color.
  * @csspart grid-line - Each horizontal gridline.
@@ -483,16 +481,19 @@ export interface LyraLiteChartEventMap {
  *   when its category index is in `selectedIndices`. While `forced-colors: active` matches, its fill
  *   is a per-series SVG texture instead of a flat color, so series that collapse onto the same
  *   system color stay distinguishable.
+ * @csspart slice - One keyboard-accessible pie or doughnut sector.
+ * @csspart center - Content over the center of a pie or doughnut.
+ * @slot center - Optional center label or value for pie and doughnut charts.
  * @csspart line - Each series' stroked line path (type="line"). While `forced-colors: active`
  *   matches, it carries a per-series `stroke-dasharray` for the same reason.
  * @csspart point - Each series' per-point keyboard target (type="line"). Carries
  *   `data-selected` and explicit `aria-pressed` state.
  * @csspart legend - The legend row, when `withLegend` is set.
- * @csspart legend-item - Each series visibility button.
+ * @csspart legend-item - A series visibility button on Cartesian charts or a category button that focuses a slice.
  * @csspart legend-item-hidden - A legend button for a hidden series.
  * @csspart legend-swatch - Each legend entry's color swatch. While `forced-colors: active`
  *   matches, it carries a `data-encoding` attribute selecting the CSS texture that matches its
- *   series' plotted encoding.
+ *   series or slice encoding.
  * @csspart legend-text - Extra per-item text after the series label, rendered only when `legendText` is set.
  * @csspart live-region - The current mark announcement for keyboard users.
  * @csspart data-list - A visually hidden sampled list of plotted data points (single-series only).
@@ -509,9 +510,7 @@ export interface LyraLiteChartEventMap {
  *   `dataTableToggle` disclosure button; defaults to the chart family's shared
  *   `--lr-chart-data-table-toggle-active-bg`, then a mix of the hover background with the shared
  *   active mix partner.
- * @csspart data-table - A visually hidden sampled category×series data table, rendered instead of
- *   `data-list` when there is more than one dataset so a screen-reader user hears series grouping
- *   rather than one flattened N×M sequence.
+ * @csspart data-table - Container for the accessible data alternative. Pie and doughnut always use a category table.
  * @csspart table - The generated semantic table inside the `data-table` container.
  * @csspart limit - Explanation shown when admission retains only part of the supplied input.
  * @csspart data-truncation - Explanation shown when built-in marks/data alternatives sample
@@ -556,6 +555,7 @@ export interface LyraLiteChartEventMap {
  *   a tile stays `--lr-border-width-thin`, so a larger step spaces the stripes further apart.
  *   Shared verbatim with `<lr-chart>` and `<lr-box-plot>`.
  * @csspart sync-crosshair - Decorative category crosshair shown while a sync group is active.
+ * @csspart category-gap - One full-height placeholder for an explicitly missing category.
  * @csspart gap-mark - Noninteractive full-height placeholder for a missing chart value.
  * @cssprop [--lr-lite-chart-gap-color=var(--lr-color-neutral-fill-quiet)] - Fill color of a missing-value placeholder.
  * @csspart sync-tooltip - Noninteractive text tooltip showing this chart's matched category values.
@@ -579,6 +579,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     chartPointCoordinates: LYRA_DEFAULT_chartPointCoordinates,
     chartPreparedSummary: LYRA_DEFAULT_chartPreparedSummary,
     chartPreparedUnavailable: LYRA_DEFAULT_chartPreparedUnavailable,
+    chartRenderUnavailable: LYRA_DEFAULT_chartRenderUnavailable,
     chartSeriesLabel: LYRA_DEFAULT_chartSeriesLabel,
     chartSummary: LYRA_DEFAULT_chartSummary,
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
@@ -604,18 +605,19 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'labels',
     'categoryBands',
+    'missingCategories',
     'hiddenDatasets',
     'selectedIndices',
   ]);
 
   static override styles = [LyraElement.styles, specialistTokens, styles, srOnly, bidiStyles];
 
-  /** Rendering type: `bar` (default) or `line`; any other value falls back to `bar`. */
+  /** Rendering type. Pie and doughnut use one categorical series. Unknown values fall back to bar. */
   @property({ converter: { fromAttribute: (value) => normalizeLiteChartType(value) } })
   type: LyraLiteChartType = 'bar';
   /**
    * Property-only immutable whole-source summary. Takes precedence over labels and datasets.
-   * Series require line/bar; categories require bar.
+   * Series require line/bar. Categories support bar, pie and doughnut.
    * All render entries (including gap separators) must fit aggregate maxRecords, with two slots
    * reserved for an isolated exact-point overlay. Rectangular table cells stay at most 1,000;
    * semantic samples plus the overlay stay at most 9,000. Four samples without gaps need at
@@ -638,7 +640,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private announcedPreparedInvalid = false;
   private preparedBaseModel?: PreparedChartModel;
   private preparedModel?: PreparedChartModel;
-  private preparedEffective?: { model: PreparedChartModel; datasets: readonly LyraLiteChartSeries[] };
+  private preparedEffective?: { model: PreparedChartModel; datasets: readonly LyraLiteChartSeries[]; missing: ReadonlySet<number> };
   private readonly preparedRequests = new SourceRequestController(this, {
     channels: ['point'] as const, onReset: () => { this.preparedPending = false; }, deferDisconnect: true,
   });
@@ -651,6 +653,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.preparedRequestFailed = false;
     this.preparedBaseModel = this.preparedModel = undefined;
     this.preparedEffective = undefined;
+    this.polarScale = undefined;
     const input = this.preparedData;
     this.preparedActive = input !== null;
     try {
@@ -716,9 +719,16 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const model = this.preparedModel;
     if (!model) return [];
     if (this.preparedEffective?.model === model) return this.preparedEffective.datasets;
+    // Empty aggregates still carry numeric values in the prepared protocol. Exclude explicitly
+    // missing categories from every display surface, including the axis domain and legend totals.
+    const missing = model.kind === 'categories' && this.effectiveType === 'bar' && this.missingCategories?.length
+      ? resolveMissingCategories(this.missingCategories, model.categoryIds, model.categoryIds.map((_, index) => index),
+          index => model.categoryCounts[index] === 0)
+      : new Set<number>();
     const datasets = model.series.map(series => Object.freeze({ label: series.label,
-      data: model.kind === 'series' ? Object.freeze(series.samples.map(point => point?.y ?? null)) : series.values }));
-    this.preparedEffective = { model, datasets };
+      data: model.kind === 'series' ? Object.freeze(series.samples.map(point => point?.y ?? null))
+        : missing.size ? Object.freeze(series.values.map((value, index) => missing.has(index) ? null : value)) : series.values }));
+    this.preparedEffective = { model, datasets, missing };
     return datasets;
   }
   private get displayLabels(): readonly string[] {
@@ -759,10 +769,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return [this.description, ...domains, summary].filter(Boolean).join(this.localize('chartSummarySeparator'));
   }
 
-  /** Inclusive category ranges with a visible label and optional accessible label, fill and pattern.
+  /** Inclusive category ranges with a label, optional accessibleLabel, fill, pattern and edge.
+   * Set labelVisible to false to keep just the accessible name and tooltip context.
    * The default placement paints behind the marks. Strip placement reserves one row above them.
-   * Only categorical data supports bands. Invalid ranges are omitted. */
+   * Bands apply to bar charts and categorical line charts. Invalid ranges are omitted. */
   @property({ attribute: false }) categoryBands: readonly LyraLiteChartCategoryBand[] = [];
+
+  /** Explicit missing categories in bar and line charts. Each sampled category draws one
+   * placeholder and one localized table entry. Use a zero-based index, first exact raw label,
+   * or prepared category ID. Raw categories with a finite value and prepared categories with
+   * observations keep their data. Ordered numeric series have no categories. */
+  @property({ attribute: false }) missingCategories: readonly (number | string)[] = [];
 
   /** Category labels for the x axis, aligned by index with each series' `data`. Property-only; assign a new array after changes. */
   @property({ attribute: false }) labels: readonly string[] = [];
@@ -788,6 +805,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const previous = this._datasets;
     const bounded = boundChartSeriesValues(value);
     this.datasetsTruncated = bounded !== undefined;
+    this.polarScale = undefined;
     this._datasets = normalizeLiteChartSeries(snapshotPublicCollection(
       bounded ?? value,
       this.ownerDocument?.defaultView,
@@ -1077,6 +1095,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.renderRoot?.querySelector(`[data-mark-index="${index}"]`)?.setAttribute('tabindex', '0');
   }
 
+  private bandRanges: ReturnType<typeof resolveCategoryBands> = [];
   private syncPlot = { y: 0, height: 0 };
   private syncCategoryPositions = new Map<number, number>();
 
@@ -1134,7 +1153,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         for (let i = 0; i < retained - 1; i++) data[i] = start + i < series.data.length ? series.data[start + i]! : null;
         // Only the appended payload crosses the ownership boundary; retained values are already owned.
         data[retained - 1] = snapshotPublicCollection(values[index] ?? null, this.ownerDocument?.defaultView) as number | null;
-        return Object.freeze({ ...series, data: Object.freeze(data) });
+        const colors = start && Array.isArray(series.colors) ? Object.freeze(series.colors.slice(start)) : series.colors;
+        return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: Object.freeze(data) });
       }));
       this.datasetsSources.isRebind('datasets', this._datasets, previous);
       this.datasetsTruncated = false;
@@ -1171,12 +1191,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       }));
       return csvLines([header, ...rows], options);
     }
+    const canonicalCategories = this.preparedModel?.kind === 'categories' ? this.preparedModel.series : undefined;
     const rows = Array.from({ length: this.recordCount() }, (_, index) => {
       const label = this.displayLabels[index] ?? '';
       return csvRow([
         label,
         ...this.displayDatasets.map((series, datasetIndex) => {
-          const value = series.data[index];
+          const value = canonicalCategories ? canonicalCategories[datasetIndex]!.values[index] : series.data[index];
           return typeof value === 'number' && Number.isFinite(value)
             ? callerFormatterCell(this.formatter, {
                 value,
@@ -1367,16 +1388,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const marksChanged = this.preparedChanged || markKeys.some(name => changed.has(name));
     if (!marksChanged) return;
     const active = shadowFocusTarget(this) ?? null;
-    const hadFocusedMark = active?.matches('[part="bar"], [part="point"]') ?? false;
+    const hadFocusedMark = active?.hasAttribute('data-mark-index') ?? false;
     const priorPosition = Number(active?.getAttribute('data-mark-index') ?? this.activeMarkIndex);
     const datasetAttribute = active?.getAttribute('data-dataset-index');
     const indexAttribute = active?.getAttribute('data-index');
-    const datasetIndex = Number(datasetAttribute);
+    const datasetIndex = datasetAttribute == null ? -1 : Number(datasetAttribute);
     const index = Number(indexAttribute);
     const marks = this.interactiveMarks();
     const sameIdentity =
-      datasetAttribute !== null && datasetAttribute !== undefined &&
-      indexAttribute !== null && indexAttribute !== undefined
+      hadFocusedMark && indexAttribute !== null && indexAttribute !== undefined
         ? marks.findIndex(
             (mark) => mark.datasetIndex === datasetIndex && mark.index === index,
           )
@@ -1412,10 +1432,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     if (this.refocusMarkAfterUpdate) {
       this.refocusMarkAfterUpdate = false;
-      const marks = this.renderRoot.querySelectorAll<SVGGraphicsElement>(
-        '[part="bar"], [part="point"]',
-      );
-      marks[this.normalizedMarkIndex()]?.focus();
+      this.renderRoot.querySelector<SVGGraphicsElement>(`[data-mark-index="${this.normalizedMarkIndex()}"]`)?.focus();
     }
     if (this.refocusChartAfterUpdate) {
       this.refocusChartAfterUpdate = false;
@@ -1668,6 +1685,22 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    */
   private forcedColorsMemo?: boolean;
 
+  private get polar(): boolean {
+    return this.effectiveType === 'pie' || this.effectiveType === 'doughnut';
+  }
+
+  private polarScale?: { series: LyraLiteChartSeries; boundaries: number[] };
+
+  private sliceBoundaries(series: LyraLiteChartSeries): number[] {
+    if (this.polarScale?.series !== series) this.polarScale = { series, boundaries: polarBoundaries(series.data) };
+    return this.polarScale.boundaries;
+  }
+
+  private sliceColor(index: number, series: LyraLiteChartSeries): string {
+    return this.forcedColors() ? DEFAULT_PALETTE[index % DEFAULT_PALETTE.length]!
+      : sanitizeCssColor(series.colors?.[index]) ?? this.colorFor(index, series);
+  }
+
   private forcedColors(): boolean {
     // Optional-chained: this is reached from render(), which @lit-labs/ssr runs server-side where
     // the element shim has no `ownerDocument` -- a bare property access throws there.
@@ -1699,20 +1732,21 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /**
-   * One `<pattern>` per series, painted only while forced colors are active. Each tile lays the
+   * One `<pattern>` per series or slice, painted only while forced colors are active. Each tile lays the
    * series' own (system) color down first, then strokes the encoding's texture in the surface
    * color, mirroring `createForcedColorPattern()`'s canvas tiles shape for shape.
    */
   private renderForcedColorPatterns() {
-    // Only bars consume a pattern fill; a line's own dash carries the encoding, and a 4px point
-    // is too small to read one, so anything else would emit defs nothing references.
-    if (this.effectiveType !== 'bar' || !this.forcedColors()) return nothing;
+    // Filled bars and sectors use a texture. Line series use a stroke dash.
+    if (this.effectiveType === 'line' || !this.forcedColors()) return nothing;
+    const polar = this.polar;
+    const indexes = polar ? this.interactiveMarks().map(mark => mark.index) : this.recordSample().seriesIndexes;
     const size = 8;
     const half = size / 2;
     const texture = 'var(--lr-color-surface)';
     return svg`<defs>
-      ${this.recordSample().seriesIndexes.map((index) => {
-        const series = this.displayDatasets[index]!;
+      ${indexes.map((index) => {
+        const series = this.displayDatasets[polar ? 0 : index]!;
         const encoding = forcedColorEncoding(index).name;
         const shapes = (() => {
           switch (encoding) {
@@ -1750,7 +1784,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           height=${size}
           patternUnits="userSpaceOnUse"
         >
-          <rect width=${size} height=${size} fill=${this.colorFor(index, series)}></rect>
+          <rect width=${size} height=${size} fill=${polar ? this.sliceColor(index, series) : this.colorFor(index, series)}></rect>
           ${shapes}
         </pattern>`;
       })}
@@ -1825,7 +1859,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const limit = normalizeChartRecordLimit(this.maxRecords);
     const width = this.layout === 'scroll' ? undefined : this.plotWidth || undefined;
     const visibility = this.seriesVisibility();
-    if (memo?.labels === this.displayLabels && memo.visibility === visibility && memo.limit === limit && memo.width === width) return memo.value;
+    const polar = this.polar;
+    const missingCategories = polar ? undefined : this.missingCategories;
+    if (memo?.labels === this.displayLabels && memo.missingCategories === missingCategories && memo.polar === polar && memo.visibility === visibility && memo.limit === limit && memo.width === width) return memo.value;
     const rowCount = this.recordCount();
     const seriesCount = visibility.indexes.length;
     const sample = this.preparedActive
@@ -1833,14 +1869,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       : sampleChartTableIndexes(rowCount, seriesCount, {
           maxRecords: limit, width, valueAt: (row, series) => visibility.visible[series]?.data[row],
         });
+    const rowIndexes = polar && seriesCount === 1 && this.displayDatasets.length === 1 && sample.rowIndexes.length < rowCount
+      ? polarSampleRows(sample.rowIndexes, this.sliceBoundaries(this.displayDatasets[0]!)) : sample.rowIndexes;
     const seriesIndexes = this.preparedActive || !visibility.hidden.size ? sample.seriesIndexes
       : sample.seriesIndexes.map(index => visibility.indexes[index]!);
     // Keep the full-series legend reachable even when the visual sample contains no marks.
     const legendIndexes = !visibility.hidden.size ? seriesIndexes : this.preparedActive
       ? this.displayDatasets.map((_, index) => index)
       : sampleChartTableIndexes(rowCount, this.displayDatasets.length, { maxRecords: limit, width }).seriesIndexes;
-    const value = { rowCount, seriesCount, rowIndexes: sample.rowIndexes, seriesIndexes, legendIndexes };
-    this.recordSampleMemo = { labels: this.displayLabels, visibility, limit, width, value };
+    const missing = this.preparedEffective?.missing ?? resolveMissingCategories(
+      missingCategories ?? [], this.displayLabels, sample.rowIndexes,
+      index => !this.displayDatasets.some(series => Number.isFinite(series.data[index])),
+    );
+    const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
+    this.recordSampleMemo = { labels: this.displayLabels, visibility, limit, width, missingCategories, polar, value };
     return value;
   }
 
@@ -1849,7 +1891,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     width: number | undefined;
     labels: readonly string[];
     visibility: ReturnType<LyraLiteChart['seriesVisibility']>;
-    value: { rowCount: number; seriesCount: number; legendIndexes: readonly number[] } & ReturnType<typeof sampleChartTableIndexes>;
+    polar: boolean;
+    missingCategories: readonly (number | string)[] | undefined;
+    value: { missing: ReadonlySet<number>; rowCount: number; seriesCount: number; legendIndexes: readonly number[] } & ReturnType<typeof sampleChartTableIndexes>;
   };
 
   private marksMemo?: {
@@ -1889,8 +1933,22 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (memo?.sample === sample && memo.type === this.effectiveType && memo.skipZero === this.skipZero)
       return memo.value;
     const marks: InteractiveMark[] = [];
-    if (this.effectiveType === 'bar') {
+    if (this.polar) {
+      const series = this.displayDatasets[0];
+      if (series && this.displayDatasets.length === 1 && sample.seriesIndexes.length) {
+        for (const index of sample.rowIndexes) {
+          const value = series.data[index];
+          if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+            marks.push({ datasetIndex: 0, index, label: this.datumLabel(0, index), value });
+          }
+        }
+      }
+    } else if (this.effectiveType === 'bar') {
       for (const index of sample.rowIndexes) {
+        if (sample.missing.has(index)) {
+          marks.push({ datasetIndex: -1, index, label: this.displayLabels[index] ?? '', value: null });
+          continue;
+        }
         for (const datasetIndex of sample.seriesIndexes) {
           const value = this.displayDatasets[datasetIndex]?.data[index];
           if (value == null || !Number.isFinite(value) || (this.skipZero && value === 0)) continue;
@@ -1898,15 +1956,18 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         }
       }
     } else {
-      sample.seriesIndexes.forEach((datasetIndex) => {
+      for (const datasetIndex of sample.seriesIndexes.length ? sample.seriesIndexes : [-1]) {
         const series = this.displayDatasets[datasetIndex];
-        if (!series) return;
         sample.rowIndexes.forEach((index) => {
-          const value = series.data[index];
+          if (sample.missing.has(index) && (datasetIndex === sample.seriesIndexes[0] || !series)) {
+            marks.push({ datasetIndex: -1, index, label: this.displayLabels[index] ?? '', value: null });
+            return;
+          }
+          const value = series?.data[index];
           if (value == null || !Number.isFinite(value)) return;
           marks.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value });
         });
-      });
+      }
     }
     this.marksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, value: marks };
     return marks;
@@ -1946,6 +2007,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   ): IsolatableMessage | undefined {
     const mark = marks[index];
     if (!mark) return undefined;
+    if (mark.value === null) return {
+      format: values => this.localize('liteChartCustomMarkSummary', undefined, values),
+      values: { content: this.categoryGapText(mark.index),
+        index: getNumberFormat(this.effectiveLocale).format(index + 1),
+        total: getNumberFormat(this.effectiveLocale).format(marks.length) },
+      isolated: ['content'],
+    };
     const series = normalizeLabel(this.displayDatasets[mark.datasetIndex]?.label) ?? this.localize('chartSeriesLabel');
     const custom = callerFormatterText(this.formatter, {
       value: mark.value,
@@ -2026,6 +2094,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.preparedDirty = true;
       this.preparedRequests?.refresh();
     }
+    if (args[0] === 'missingCategories') this.preparedEffective = undefined;
     this.forcedColorsMemo = undefined;
     // Moving the active mark does not change table contents. Explicit refreshes still
     // rebuild rows when a formatter captures state outside its arguments.
@@ -2048,6 +2117,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.dataTableRows = recordSample.rowIndexes.map(
       (index) => {
         const label = normalizeLabel(this.displayLabels[index]) ?? '';
+        if (recordSample.missing.has(index)) {
+          const columns = recordSample.seriesIndexes.length + Number(showTableTotals);
+          return html`<tr><th scope="row">${isolateHtml(columns
+            ? label || tableNumberFormat.format(index + 1) : this.categoryGapText(index), direction)}</th>
+            ${columns ? html`<td colspan=${columns}>${this.localize('noData')}</td>` : nothing}</tr>`;
+        }
         return html`<tr>
         <th scope="row">${isolateHtml(
           label || getNumberFormat(this.effectiveLocale).format(index + 1),
@@ -2140,7 +2215,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // each roving-tabindex move is its own discrete, user-driven navigation
     // event (not a streaming firehose), so it must land immediately rather
     // than waiting out (or getting coalesced by) the throttle.
-    this.liveRegion?.announce(this.markAnnouncement(index, marks), { force: true });
+    this.liveRegion?.announce(this.withBandContext(this.markAnnouncement(index, marks), marks[index]!.index), { force: true });
   }
 
   private focusMark(index: number): void {
@@ -2148,8 +2223,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!marks[index]) return;
     this.activeMarkIndex = index;
     void this.updateComplete.then(() => {
-      const markEls = Array.from(this.renderRoot.querySelectorAll('[part="bar"], [part="point"]')) as HTMLElement[];
-      const mark = markEls[index];
+      const mark = this.renderRoot.querySelector<SVGGraphicsElement>(`[data-mark-index="${index}"]`);
       if (!mark) return;
       if (shadowFocusTarget(this) === mark) this.onMarkFocus(index);
       else mark.focus();
@@ -2314,7 +2388,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const label = this.datumLabel(datasetIndex, index);
     const value = this.displayDatasets[datasetIndex]?.data[index] ?? null;
     this.emit('lr-datum-activate', {
-      kind: this.effectiveType === 'bar' ? 'bar' : 'point',
+      kind: this.polar ? 'slice' : this.effectiveType === 'bar' ? 'bar' : 'point',
       datasetIndex,
       index,
       label,
@@ -2382,12 +2456,53 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     });
   }
 
+  private categoryGapText(index: number): string {
+    const label = normalizeLabel(this.displayLabels[index]) ?? getNumberFormat(this.effectiveLocale).format(index + 1);
+    return [label, this.localize('noData')].join(this.localize('chartSummarySeparator'));
+  }
+
+  private bandContext(index: number): string[] {
+    return this.bandRanges.filter(range => range.start <= index && index <= range.end)
+      .map(range => categoryBandName(range.band));
+  }
+
+  private withBandContext(text: string, index: number): string {
+    return this.bandRanges.length ? [text, ...this.bandContext(index)].join(this.localize('chartSummarySeparator')) : text;
+  }
+
   private renderGap(datasetIndex: number, index: number, x: number, y: number, width: number, height: number) {
-    const text = this.gapLabel(datasetIndex, index);
+    const text = this.withBandContext(this.gapLabel(datasetIndex, index), index);
     return svg`<rect part="gap-mark" x=${x} y=${y} width=${width} height=${height}
       role="img" aria-label=${text} data-dataset-index=${datasetIndex} data-index=${index}
       @pointermove=${() => this.chartSync.publish(this.datumLabel(datasetIndex, index), index)}
       >${this.chartSync.enabled ? nothing : nativeSvgTitle(text)}</rect>`;
+  }
+
+  private renderCategoryGap(index: number, left: number, right: number, y: number, height: number) {
+    const text = this.withBandContext(this.categoryGapText(index), index);
+    const markIndex = this.markIndexMap().get(`-1:${index}`)!;
+    return svg`<rect part="category-gap" x=${left} y=${y} width=${Math.max(0, right - left)} height=${height}
+      role="img" aria-label=${text} data-mark-index=${markIndex} data-index=${index}
+      tabindex=${markIndex === this.normalizedMarkIndex() ? '0' : '-1'}
+      @pointermove=${() => this.chartSync.publish(this.displayLabels[index] ?? '', index)}
+      @focus=${() => this.onMarkFocus(markIndex)}
+      @keydown=${(event: KeyboardEvent) => this.onPointKeyDown(event, -1, index, markIndex)}
+      >${this.chartSync.enabled ? nothing : nativeSvgTitle(text)}</rect>`;
+  }
+
+  private hoverBand(event: PointerEvent, start: number, end: number): void {
+    if (!this.chartSync.enabled) return;
+    const matrix = this.svgEl?.getScreenCTM();
+    if (!matrix?.a) return;
+    const x = (event.clientX - matrix.e) / matrix.a;
+    let distance = Infinity;
+    let nearest: number | undefined;
+    for (const [index, position] of this.syncCategoryPositions) {
+      if (index < start || index > end) continue;
+      const delta = Math.abs(position - x);
+      if (delta < distance) { distance = delta; nearest = index; }
+    }
+    if (nearest !== undefined) this.chartSync.publish(this.displayLabels[nearest] ?? '', nearest);
   }
 
   private publishSyncMark(mark: InteractiveMark): void {
@@ -2410,13 +2525,21 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         if (this.displayLabels[candidate] === label && (index === undefined || candidate < index)) index = candidate;
       }
     }
+    if (sourceIndex === undefined && this.bandRanges.length) {
+      for (const candidate of this.syncCategoryPositions.keys()) {
+        if ((index === undefined || candidate < index) && this.displayLabels[candidate] === label &&
+          this.bandRanges.some(range => range.start <= candidate && candidate <= range.end)) index = candidate;
+      }
+    }
     if (index === undefined || this.displayLabels[index] !== label) return undefined;
-    const matched = marks.filter((mark) => mark.index === index);
+    const matched = marks.filter((mark): mark is InteractiveMark & { value: number } =>
+      mark.index === index && mark.value !== null);
+    const context = this.bandContext(index);
+    const categoryGap = this.svgEl.querySelector<SVGRectElement>(`[part="category-gap"][data-index="${index}"]`);
     const gaps = Array.from(gapMarks).filter(gap => Number(gap.dataset['index']) === index);
-    if (!matched.length && !gaps.length) return undefined;
-    const target = gaps[0] ?? this.svgEl.querySelector<SVGGraphicsElement>(
+    const target = categoryGap ?? gaps[0] ?? (matched.length ? this.svgEl.querySelector<SVGGraphicsElement>(
       `[data-dataset-index="${matched[0]!.datasetIndex}"][data-index="${index}"]`,
-    );
+    ) : context.length && this.syncCategoryPositions.has(index) ? this.svgEl : undefined);
     const container = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     if (!target || !container || !target.getClientRects().length) return undefined;
     const bounds = container.getBoundingClientRect();
@@ -2430,6 +2553,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         });
     });
     for (const gap of gaps) rows.push(this.gapLabel(Number(gap.dataset['datasetIndex']), index));
+    if (categoryGap) rows.push(this.localize('noData'));
+    rows.push(...context);
     return {
       container,
       x: matrix.a * (this.syncCategoryPositions.get(index) ?? 0) + matrix.e - bounds.left + container.scrollLeft,
@@ -2446,7 +2571,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
       this.onMarkFocus(markIndex);
-      this.emitPoint(datasetIndex, index);
+      if (datasetIndex >= 0) this.emitPoint(datasetIndex, index);
       return;
     }
     const marks = this.interactiveMarks();
@@ -2517,7 +2642,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     lo: number,
     hi: number,
     barOrigins: ReadonlyMap<number, number>,
-    recordSample: { readonly rowIndexes: readonly number[]; readonly seriesIndexes: readonly number[] },
+    recordSample: ReturnType<LyraLiteChart['recordSample']>,
     selectedIndices: ReadonlySet<number>,
   ) {
     const prepared = this.preparedModel;
@@ -2582,6 +2707,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const gaps: TemplateResult[] = [];
     const bars: TemplateResult[] = [];
     for (const i of recordSample.rowIndexes) {
+      if (recordSample.missing.has(i)) continue;
       // The pre-resolved origin preserves the normal slot fallback while ensuring a public
       // callback runs only once per category and never leaks non-finite coordinates.
       const origin = barOrigins.get(i) ?? plotX + i * slot;
@@ -2723,7 +2849,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             label,
             value: formatChartValue(v, this.effectiveLocale, numberFormat),
           });
-        const titleText = barText;
+        const titleText = this.withBandContext(barText, i);
         const w = clampSvgLength(Math.max(0, barW));
         let h = clampSvgLength(Math.max(0, y2 - y1));
         // A nonzero value's segment can round to sub-pixel and become
@@ -2831,7 +2957,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     plotH: number,
     lo: number,
     hi: number,
-    recordSample: { readonly rowIndexes: readonly number[]; readonly seriesIndexes: readonly number[] },
+    recordSample: ReturnType<LyraLiteChart['recordSample']>,
     selectedIndices: ReadonlySet<number>,
     categoryX: (index: number) => number,
     categoryPitch: number,
@@ -2896,7 +3022,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       });
       const dots = recordSample.rowIndexes.map((i) => {
         const v = s.data[i];
-        if (v === null && this.displaysGaps(s) && (prepared?.kind !== 'series' || prepared.series[di]?.samples[i])) {
+        if (!recordSample.missing.has(i) && v === null && this.displaysGaps(s) && (prepared?.kind !== 'series' || prepared.series[di]?.samples[i])) {
           const width = Math.min(categoryPitch, plotW, 8);
           const x = Math.max(plotX, Math.min(plotX + plotW - width, xFor(i, di) - width / 2));
           gaps.push(this.renderGap(di, i, x, plotY, width, plotH));
@@ -2911,7 +3037,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             label,
             value: formatChartValue(v, this.effectiveLocale, numberFormat),
           });
-        const titleText = barText;
+        const titleText = this.withBandContext(barText, i);
         const markIndex = markIndexes.get(`${di}:${i}`)!;
         const selected = selectedIndices.has(i);
         return svg`
@@ -3058,19 +3184,64 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return `${label.slice(0, maxCharacters - 1)}…`;
   }
 
-  private renderChart(): TemplateResult {
-    const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
+  private renderPolarPlot(width: number, height: number) {
+    const cx = width / 2, cy = height / 2;
+    const outer = Math.min(cx, cy) * 0.96;
+    const inner = this.effectiveType === 'doughnut' ? outer * 0.58 : 0;
+    const marks = this.interactiveMarks();
+    this.syncCategoryPositions.clear();
+    this.bandRanges = [];
+    this.syncPlot = { y: cy - outer, height: 2 * outer };
+    if (!marks.length) {
+      return svg`<text part="axis-label" x=${cx} y=${cy} text-anchor="middle"
+        dominant-baseline="central">${this.localize(this.displayDatasets.length > 1 ? 'chartRenderUnavailable' : 'noData')}</text>`;
+    }
+    const series = this.displayDatasets[0]!;
+    const bounds = this.sliceBoundaries(series);
+    const prepared = this.preparedModel;
+    const type = this.effectiveType;
+    const current = () => this.effectiveType === type && series === this.displayDatasets[0] && prepared === this.preparedModel;
+    const active = this.normalizedMarkIndex(marks);
+    const selected = new Set(this.selectedIndices);
+    const halfCaption = (inner || outer / 2) / Math.SQRT2;
+    return svg`${marks.map((mark, ordinal) => {
+      const { index, label, value } = mark;
+      const sector = polarSector(bounds[index]!, bounds[index + 1]!, cx, cy, outer, inner);
+      if (this.syncGroup) this.syncCategoryPositions.set(index, sector.x);
+      const color = this.sliceColor(index, series);
+      const text = this.resolvePointText(label, value!, 0, index) ?? this.localize('liteChartBarLabel', undefined, {
+        series: normalizeLabel(series.label) ?? this.localize('chartSeriesLabel'),
+        label, value: formatChartValue(value!, this.effectiveLocale),
+      });
+      return svg`<path part="slice" d=${sector.d}
+        fill=${this.forcedColors() ? `url(#${this.forcedColorPatternId}-${index})` : color}
+        style=${styleMap({ color })} role="button" aria-label=${text} aria-pressed=${String(selected.has(index))}
+        ?data-selected=${selected.has(index)} tabindex=${ordinal === active ? '0' : '-1'}
+        data-dataset-index="0" data-index=${index} data-mark-index=${ordinal}
+        @click=${() => { if (current()) this.emitPoint(0, index); }}
+        @pointermove=${() => this.publishSyncMark(mark)} @focus=${() => this.onMarkFocus(ordinal)}
+        @keydown=${(event: KeyboardEvent) => { if (current()) this.onPointKeyDown(event, 0, index, ordinal); }}
+      >${this.chartSync.enabled ? nothing : nativeSvgTitle(text)}</path>`;
+    })}
+    <foreignObject x=${cx - halfCaption} y=${cy - halfCaption} width=${halfCaption * 2} height=${halfCaption * 2}>
+      <div part="center"><slot name="center"></slot></div>
+    </foreignObject>`;
+  }
+
+  private renderSliceLegend(marks: readonly InteractiveMark[]) {
+    const series = this.displayDatasets[0];
+    if (!series) return nothing;
+    return marks.map(({ index, label }, ordinal) => html`<button type="button" part="legend-item" @click=${() => this.focusMark(ordinal)}>
+      <span part="legend-swatch" aria-hidden="true" data-encoding=${this.legendEncoding(index)}
+        style=${styleMap({ backgroundColor: this.sliceColor(index, series) })}></span>
+      ${label || getNumberFormat(this.effectiveLocale).format(index + 1)}
+    </button>`);
+  }
+
+  private renderCartesianPlot(measuredWidth: number, h: number, awaitingFitMeasurement: boolean) {
     const n = this.recordCount();
     const recordSample = this.recordSample();
     const scrollCount = recordSample.rowIndexes.length;
-    const awaitingFitMeasurement = this.awaitingFitMeasurement();
-    const h = finiteRange(this.plotHeight || 200, 200, 0, MAX_SCROLL_CONTENT_WIDTH);
-    const measuredWidth = finiteRange(
-      this.plotWidth || 400,
-      400,
-      0,
-      MAX_SCROLL_CONTENT_WIDTH,
-    );
     const { lo, hi, ticks } = this.domain();
     // Resolve each formatter exactly once per rendered tick and share that output with automatic
     // gutter sizing and the SVG text. A stateful formatter therefore cannot size one string and
@@ -3094,7 +3265,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const syncedCategories = typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     const bandCentered = this.effectiveType === 'bar' || (this.preparedModel?.kind !== 'series' &&
       (this.categoryAlignment === 'band' || (this.categoryAlignment !== 'edge' && syncedCategories)));
-    const bands = this.preparedModel?.kind === 'series' ? [] : resolveCategoryBands(
+    const bands = this.bandRanges = this.preparedModel?.kind === 'series' ? [] : resolveCategoryBands(
       this.categoryBands, this.preparedModel?.categoryIds ?? this.displayLabels, n,
       bandCentered && (this.layout === 'scroll' || (this.effectiveType === 'bar' && this.barX)) ? recordSample.rowIndexes : undefined,
     );
@@ -3264,13 +3435,57 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       >${displayLabel}</text>`;
     });
 
-    // A blank series label never reaches the name (" and Sales"); all blank uses the fallback.
-    const bandLayers = !bands.length || awaitingFitMeasurement ? nothing : renderCategoryBands(bands, (start, end) => {
+    const categoryBounds = (start: number, end: number) => {
       const half = categoryPitch / 2;
       const a = categoryLabelX(start);
       const b = categoryLabelX(end);
-      return [Math.max(plotX, Math.min(a, b) - half), Math.min(plotX + plotW, Math.max(a, b) + half)];
-    }, this.descriptionId, plotY, plotH, stripHeight, tickSize);
+      return [Math.max(plotX, Math.min(a, b) - half), Math.min(plotX + plotW, Math.max(a, b) + half)] as const;
+    };
+    const bandLayers = !bands.length || awaitingFitMeasurement ? nothing : renderCategoryBands(bands, categoryBounds,
+      this.descriptionId, plotY, plotH, stripHeight, tickSize,
+      this.chartSync.enabled ? (event, start, end) => this.hoverBand(event, start, end) : undefined);
+    const missingLayers = awaitingFitMeasurement ? nothing : [...recordSample.missing].map(index => {
+      const [left, right] = categoryBounds(index, index);
+      return this.renderCategoryGap(index, left, right, plotY, plotH);
+    });
+    return { width: w, content: svg`
+          ${bandLayers}
+          ${missingLayers}
+          ${grid}
+          ${categoryLabels}
+          ${marks}
+          ${!awaitingFitMeasurement && this.yLabel
+            ? svg`<text
+                part="axis-title"
+                aria-label=${this.yLabel}
+                data-title-extent=${plotH}
+                x=${rtl ? w - 12 : 12}
+                y=${plotY + plotH / 2}
+                text-anchor="middle"
+                transform="rotate(${rtl ? 90 : -90}, ${rtl ? w - 12 : 12}, ${plotY + plotH / 2})"
+              >${this.yLabel}</text>`
+            : nothing}
+          ${!awaitingFitMeasurement && this.xLabel
+            ? svg`<text part="axis-title" aria-label=${this.xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${this.xLabel}</text>`
+            : nothing}
+    ` };
+  }
+
+  private renderChart(): TemplateResult {
+    const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
+    const recordSample = this.recordSample();
+    const awaitingFitMeasurement = this.awaitingFitMeasurement();
+    const h = finiteRange(this.plotHeight || 200, 200, 0, MAX_SCROLL_CONTENT_WIDTH);
+    const measuredWidth = finiteRange(
+      this.plotWidth || 400,
+      400,
+      0,
+      MAX_SCROLL_CONTENT_WIDTH,
+    );
+    const plot = this.polar
+      ? { width: measuredWidth, content: awaitingFitMeasurement ? nothing : this.renderPolarPlot(measuredWidth, h) }
+      : this.renderCartesianPlot(measuredWidth, h, awaitingFitMeasurement);
+    // A blank series label never reaches the name.
     const datasetLabels = recordSample.seriesIndexes
       .map((datasetIndex) => normalizeLabel(this.displayDatasets[datasetIndex]!.label))
       .filter((label): label is string => label !== undefined);
@@ -3297,32 +3512,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       >
         <svg
           ?data-forced-colors=${this.forcedColors()}
-          viewBox="0 0 ${w} ${h}"
-          style=${styleMap(this.layout === 'scroll' ? { 'inline-size': `${w}px` } : {})}
+          viewBox="0 0 ${plot.width} ${h}"
+          style=${styleMap(!this.polar && this.layout === 'scroll' ? { 'inline-size': `${plot.width}px` } : {})}
           role="group"
           aria-label=${chartLabel}
           aria-describedby=${this.preparedDescription() ? this.descriptionId : nothing}
           tabindex=${!awaitingFitMeasurement && marksForA11y.length ? '-1' : '0'}
         >
           ${this.renderForcedColorPatterns()}
-          ${bandLayers}
-          ${grid}
-          ${categoryLabels}
-          ${marks}
-          ${!awaitingFitMeasurement && this.yLabel
-            ? svg`<text
-                part="axis-title"
-                aria-label=${this.yLabel}
-                data-title-extent=${plotH}
-                x=${rtl ? w - 12 : 12}
-                y=${plotY + plotH / 2}
-                text-anchor="middle"
-                transform="rotate(${rtl ? 90 : -90}, ${rtl ? w - 12 : 12}, ${plotY + plotH / 2})"
-              >${this.yLabel}</text>`
-            : nothing}
-          ${!awaitingFitMeasurement && this.xLabel
-            ? svg`<text part="axis-title" aria-label=${this.xLabel} data-title-extent=${plotW} x=${plotX + plotW / 2} y=${plotY + plotH + padBottom - Math.max(2, titleSize * 0.35)} text-anchor="middle">${this.xLabel}</text>`
-            : nothing}
+          ${plot.content}
         </svg>
         <lr-live-region part="live-region"></lr-live-region>
         ${this.preparedDescription()
@@ -3352,7 +3550,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         >
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
           ${hasCustomDataTable ? nothing : this.preparedModel?.kind !== 'series' &&
-              (this.displayDatasets.length > 1 || this.displayDatasets.some(series => this.displaysGaps(series)))
+              (this.polar || recordSample.missing.size > 0 || this.displayDatasets.length > 1 || this.displayDatasets.some(series => this.displaysGaps(series)))
           ? html`<table part="table" class=${this.dataTableVisible ? nothing : 'sr-only'}>
               <caption>${this.localize('chartData')}</caption>
               <thead>
@@ -3382,7 +3580,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         </div>
         ${this.withLegend
           ? html`<div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
-              ${recordSample.legendIndexes.map(
+              ${this.polar ? this.renderSliceLegend(marksForA11y) : recordSample.legendIndexes.map(
                 (i) => {
                   const s = this.displayDatasets[i]!;
                   const visible = !this.seriesVisibility().hidden.has(i);

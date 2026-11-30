@@ -1149,19 +1149,25 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   content, sanitize anything derived from user input first; prefer `label` (`Popup.setText()`,
   escaped) when the content is plain text. For marker/popup naming, visible text is extracted from
   trusted markup while `script`, `style`, `template`, `[hidden]`, and `aria-hidden="true"` subtrees
-  are excluded; an explicitly supplied `label` remains the more predictable accessible name. A
-  marker whose authored `color` changes for a persisting `id`
-  can't be recolored in place (no `Marker.setColor()`) and is torn down/reconstructed instead — see
-  gotchas. Entries with non-finite coordinates, latitude outside `[-90, 90]`, or a runtime
+  are excluded; an explicitly supplied `label` remains the more predictable accessible name. Entries with non-finite coordinates, latitude outside `[-90, 90]`, or a runtime
   non-string `label` are skipped without aborting valid siblings. `color` is used only when the
   browser accepts it as CSS `color`;
   declaration breaks and `url()` paint servers fall back to the default color. Without an authored
   color, markers follow `--lr-color-brand` through CSS `currentColor`; rethemes preserve marker and
-  popup identity, including an open popup. Explicit authored color changes still reconstruct markers.
+  popup identity, including an open popup. Updating an authored color also preserves the marker element.
   Every retained marker is a named `role="button"` tab stop, including one without a popup. Click,
   Enter, and Space emit the cancelable `lr-map-marker-activate`; Enter and Space cancel their
   keydown (no page scroll). A popup-bearing marker additionally exposes
   `aria-haspopup="dialog"`, `aria-controls`, and explicit `aria-expanded`.
+- `selectedMarkerId: string = ''` (attribute `selected-marker-id`) highlights the retained DOM
+  marker whose explicit ID matches the trimmed value and sets `aria-current="location"` on its
+  button. A blank or unmatched ID highlights nothing. The requested ID remains in effect if the
+  marker disappears and returns. Selection leaves focus, popups and the camera alone. To change
+  selection on activation, assign the event detail's `id` in your `lr-map-marker-activate` handler.
+- `focusMarker(id: string): boolean` focuses the rendered DOM marker with that explicit ID
+  without changing selection, scrolling, opening a popup or moving the camera. It returns true
+  when the marker owns focus, and false for an unknown, blank, removed or unfocusable target.
+  Await `updateComplete` after updating an initialized map's marker data before requesting focus.
 - `dataLayers: readonly LyraMapDataLayer[] = []` (attribute: false) accepts GeoJSON, vector,
   raster, image and canvas entries. The external-source forms are described under
   **Readiness and declarative resources** above. The GeoJSON form is
@@ -2459,10 +2465,6 @@ undefined`, or changing `choropleth.sourceId` to a different value, now calls `r
 - Ancestor theme-attribute and custom-property changes repaint the already-applied choropleth and
   data-layer colors/opacities in place. This does not recreate MapLibre sources/layers, replace the
   style, or reset the current viewport.
-- a marker whose authored `color` changes for a persisting `id` is torn down and reconstructed (maplibre-gl's
-  `Marker` has no `setColor()`) rather than mutated in place — this also closes any popup the user
-  currently has open on that marker (a fresh, closed `Popup` is built for the new instance); an
-  accepted side effect of the reconstruction fallback, not a bug.
 - Clicking does not select or highlight a feature automatically. Use `setFeatureState()` with
   feature-state-aware paint for application-owned selection, or assign `anchorLngLat` and slotted
   anchor content to show feature details. Marker popups remain available through `unsafeHtml`/`label`.

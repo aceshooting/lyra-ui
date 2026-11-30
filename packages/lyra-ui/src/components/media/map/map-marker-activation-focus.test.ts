@@ -3,6 +3,7 @@ import '../../lr-input.js';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { sendKeys, sendMouse } from '@web/test-runner-commands';
 import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -127,6 +128,70 @@ describe('lr-map marker activation and popup focus', () => {
     else Reflect.deleteProperty(window, 'IntersectionObserver');
   });
 
+  it('keeps explicit marker selection independent from focus, activation and data refresh', async () => {
+    const h = await mount();
+    const engine = h.element.map as unknown as PopupMap;
+    const center = { ...engine.getCenter() };
+    const zoom = engine.getZoom();
+    const other = { id: 'other', lngLat: [4, 5] as const };
+    h.element.dir = 'rtl';
+    h.element.markers = [...h.element.markers, other, { lngLat: [6, 7] }];
+    await h.element.updateComplete;
+    expect(h.marker.hasAttribute('aria-current')).to.equal(false);
+    await focusByKeyboard(h.input);
+    h.element.setAttribute('selected-marker-id', ' station ');
+    await h.element.updateComplete;
+    expect(h.marker.getAttribute('aria-current')).to.equal('location');
+    expect(getComputedStyle(h.marker, '::after').borderTopStyle).to.equal('solid');
+    expect(active() === h.input).to.equal(true);
+    expect(h.element.focusMarker(' other ')).to.equal(true);
+    const otherElement = active();
+    expect(otherElement === h.marker).to.equal(false);
+    expect(h.marker.getAttribute('aria-current')).to.equal('location');
+    h.element.markers = [other, { id: 'station', lngLat: [2, 3], color: 'red', label: 'New station' }];
+    await h.element.updateComplete;
+    expect(h.marker.isConnected).to.equal(true);
+    expect(h.marker.getAttribute('aria-label')).to.equal('New station');
+    expect(h.marker.getAttribute('aria-current')).to.equal('location');
+    expect(active() === otherElement).to.equal(true);
+    h.marker.style.display = 'none';
+    for (const id of ['', 'missing', 'station']) expect(h.element.focusMarker(id)).to.equal(false);
+    expect(active() === otherElement).to.equal(true);
+    h.element.selectedMarkerId = 'other';
+    await h.element.updateComplete;
+    expect(h.marker.hasAttribute('aria-current')).to.equal(false);
+    expect(otherElement?.getAttribute('aria-current')).to.equal('location');
+    h.element.markers = [];
+    await h.element.updateComplete;
+    expect(h.element.focusMarker('other')).to.equal(false);
+    h.element.markers = [other];
+    await h.element.updateComplete;
+    expect(h.element.shadowRoot!.querySelector('[aria-current="location"]') !== null).to.equal(true);
+    h.element.selectedMarkerId = '';
+    await h.element.updateComplete;
+    expect(h.element.shadowRoot!.querySelector('[aria-current="location"]') === null).to.equal(true);
+    expect(h.events.length).to.equal(0);
+    expect(h.popup() === null).to.equal(true);
+    expect(engine.getCenter()).to.deep.equal(center);
+    expect(engine.getZoom()).to.equal(zoom);
+  });
+
+  it('keeps the selection ring visible in forced colors without moving focus', async () => {
+    const h = await mount();
+    await focusByKeyboard(h.input);
+    await setForcedColors('active');
+    try {
+      h.element.selectedMarkerId = 'station';
+      await h.element.updateComplete;
+      const ring = getComputedStyle(h.marker, '::after');
+      expect(ring.borderTopStyle).to.equal('solid');
+      expect(parseFloat(ring.borderTopWidth)).to.be.greaterThan(0);
+      expect(active() === h.input).to.equal(true);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
   it('opens the popup and focuses it after an unprevented keyboard activation', async () => {
     const h = await mount();
     await focusByKeyboard(h.marker);
@@ -225,6 +290,32 @@ describe('lr-map marker activation on the real engine', () => {
     setWorkerUrl(new URL('/__lyra-map-worker__/worker.mjs', location.origin).href);
   });
   afterEach(() => { fixtureCleanup(); setWorkerUrl(previousWorkerUrl); });
+
+  for (const engine of ['maplibre', 'modular'] as const) {
+    it(`preserves the ${engine} pin and its paint precedence through color changes`, async function () {
+      requireWebgl2.call(this);
+      const wrapper = await fixture<HTMLDivElement>(html`<div>
+        <style>.test-pin-paint::part(marker) { color: rgb(1, 2, 3) !important; }</style>
+        <lr-map class="test-pin-paint" .engine=${engine} .mapStyle=${LYRA_MAP_EMPTY_STYLE}></lr-map>
+      </div>`);
+      const el = wrapper.querySelector<LyraMap>('lr-map')!;
+      await waitUntil(() => el.map != null, 'map never initialized', { timeout: 4000 });
+      (el.map as unknown as { fire(type: string): void }).fire('load');
+      el.markers = [{ id: 'a', lngLat: [0, 0] }];
+      await el.updateComplete;
+      const marker = el.shadowRoot!.querySelector<HTMLElement>('.maplibregl-marker')!;
+      const pin = marker.querySelector<SVGElement>('[fill="currentColor"]')!;
+      for (const [color, expected] of [
+        [undefined, 'rgb(1, 2, 3)'], ['invalid-color', 'rgb(63, 177, 206)'],
+        ['currentColor', 'rgb(1, 2, 3)'], ['red', 'rgb(255, 0, 0)'], [undefined, 'rgb(1, 2, 3)'],
+      ] as const) {
+        el.markers = [{ id: 'a', lngLat: [0, 0], color }];
+        await el.updateComplete;
+        expect(pin.isConnected).to.equal(true);
+        expect(getComputedStyle(pin).fill).to.equal(expected);
+      }
+    });
+  }
 
   for (const engine of ['maplibre', 'modular'] as const) it(`honors cancel and host focus moves on ${engine}`, async function () {
     requireWebgl2.call(this);

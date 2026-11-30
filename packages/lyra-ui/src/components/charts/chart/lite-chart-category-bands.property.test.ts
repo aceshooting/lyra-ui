@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { resolveCategoryBands } from './lite-chart-category-bands.js';
+import { resolveCategoryBands, resolveMissingCategories } from './lite-chart-category-bands.js';
 
 it('resolves inclusive key and index ranges against the displayed source rows', () => {
   const key = fc.integer({ min: 0, max: 40 });
@@ -13,5 +13,16 @@ it('resolves inclusive key and index ranges against the displayed source rows', 
     expect(resolveCategoryBands([band], keys, keys.length, sample)).to.deep.equal(
       inside.length ? [{ band, start: inside[0], end: inside.at(-1) }] : [],
     );
+  }), propertyRuns());
+});
+
+it('retains only declared eligible categories in the displayed sample and uses the first matching key', () => {
+  const key = fc.integer({ min: 0, max: 19 });
+  fc.assert(fc.property(fc.array(key), fc.array(key), fc.uniqueArray(key), (labels, declarations, sample) => {
+    const keys = labels.map(String);
+    const missing = declarations.map((index, position) => position % 2 ? index : String(index));
+    const expected = sample.filter(index => index % 3 === 0 && missing.some(input =>
+      typeof input === 'number' ? input === index : keys.indexOf(input) === index));
+    expect([...resolveMissingCategories(missing, keys, sample, index => index % 3 === 0)]).to.deep.equal(expected);
   }), propertyRuns());
 });

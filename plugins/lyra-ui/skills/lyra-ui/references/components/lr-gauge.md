@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 5 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -43,8 +43,7 @@ square when constrained by their container.
   untouched. An unsupported value normalizes to the omitted state and removes the attribute.
 - `label: string = ''`
 - `valueText?: string` (attribute `value-text` — overrides both the visible text and the host's
-  `aria-valuetext`; an empty string is treated the same as unset and falls back to the numeric
-  `value` while removing `aria-valuetext`)
+  default `aria-valuetext`; an empty string falls back to the numeric `value`)
 - `withoutValue: boolean = false` (attribute `without-value`, not reflected) — omits the decorative
   `part="value"` caption, the same way an empty `label` already omits `part="label"`.
   `aria-valuenow`/`aria-valuetext` and the host's accessible name are unaffected either way, since
@@ -61,13 +60,23 @@ square when constrained by their container.
   'warning'}, {at: 90, variant: 'danger'}]`) and a higher-is-better one like battery charge
   (`[{at: 0, variant: 'danger'}, {at: 20, variant: 'warning'}, {at: 50, variant: 'success'}]`) —
   only the authored pairs differ.
+- `showThresholds: boolean = false` (attribute `show-thresholds`) draws one tick at each distinct
+  in-range threshold on a linear gauge. Both endpoints are eligible. The fill color continues
+  to follow `thresholds` and the current `value`.
+- `target?: number` places a longer mark on a linear track at an optional reference value.
+  A blank, non-finite, or out-of-range target is omitted. The target and thresholds use the range
+  after normalizing reversed bounds. Both kinds of marks require a non-degenerate range.
+- `targetKind: GaugeTargetKind = 'neutral'` (attribute `target-kind`) describes the target as a
+  reference value (`'neutral'`), an inclusive lower limit (`'floor'`), or an inclusive upper
+  limit (`'ceiling'`). It affects the text for the mark.
 
 **Events:** none.
 
 **Slots:** none.
 
 **CSS parts:** `base` (the `<svg>`), `track`, `fill`, `value` (omitted while `without-value` is
-set), `label` (rendered only while `label` is non-empty)
+set), `label` (rendered only while `label` is non-empty), `threshold` (each threshold tick),
+`target` (the longer target mark).
 
 **Themeable custom properties:** `--lr-gauge-fill` (fill stroke; overrides `variant`/`thresholds`
 entirely and falls back to the effective variant's shared semantic token —
@@ -91,6 +100,17 @@ the neutral loud tier follows the brand in the default look),
   style="--lr-gauge-fill: var(--lr-color-success)"
 ></lr-gauge>
 <lr-gauge shape="linear" value="0.4" max="1" value-text="72°F"></lr-gauge>
+<lr-gauge id="days-off" shape="linear" label="Days off" value="14" max="24"
+  show-thresholds target="17" target-kind="floor"></lr-gauge>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-gauge.js';
+
+  document.querySelector('#days-off').thresholds = [
+    { at: 0, variant: 'danger' },
+    { at: 12, variant: 'warning' },
+    { at: 17, variant: 'success' },
+  ];
+</script>
 <!-- compact dashboard meter: a slim, captionless, thresholded row -->
 <lr-gauge
   shape="linear"
@@ -131,10 +151,15 @@ the neutral loud tier follows the brand in the default look),
 - The host defaults to `role="meter"` for a finite, non-degenerate range and `role="img"`
   otherwise. An authored host role remains authoritative across value updates; removing it restores
   the generated default.
-- setting `valueText` (e.g. `"72°F"`) also sets `aria-valuetext` on the host (in addition to
-  changing the visible SVG text), so a screen reader announces your formatted string instead of the
-  raw `aria-valuenow` number; the SVG `<text part="value">`/`<text part="label">` elements are
-  `aria-hidden="true"` so they're no longer separately exposed inside the same `role="meter"` host.
+- Visible reference marks are included in the native tooltip and the meter's localized
+  `aria-valuetext`. The `valueText` property supplies the visible caption and can replace the
+  generated value text. An authored `aria-valuetext` controls the spoken reading directly.
+  With either override or a reading that is unavailable, the marks are provided through the
+  default `aria-description`. The author can set `aria-description` or `aria-describedby`
+  to provide a custom description. The SVG and its captions are hidden from assistive technology.
+- The text for the marks can be customized through `.strings`. Use `gaugeTarget`,
+  `gaugeTargetFloor`, or `gaugeTargetCeiling` with `{target}`. Use `gaugeThresholds` with
+  `{thresholds}` for the localized list of visible threshold values.
 - `thresholds` recolors the fill from `value` alone — no reactive application-state wiring needed
   for the common success/warning/danger case. It never rewrites the `variant` property or its
   reflected attribute; the resolved color is tracked separately so a component reading back
@@ -152,7 +177,7 @@ the neutral loud tier follows the brand in the default look),
   attribute.
 - non-finite `value` text remains blank unless `valueText` supplies a truthful fallback; that
   fallback is included in the generated `role="img"` accessible name. Non-finite `min`/`max` use finite default domain
-  bounds; no `NaN`/`Infinity` value leaks into the SVG geometry or ARIA attributes, and a finite
-  value is clamped into the resolved domain before being announced.
+  bounds. The fill and `aria-valuenow` clamp to that domain. The numeric caption and the
+  generated text with reference marks use the actual finite reading.
 
 ---

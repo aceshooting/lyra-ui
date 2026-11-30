@@ -1106,6 +1106,8 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
  *  lightbox.class.ts's `MAX_LIGHTBOX_IMAGES` and image-viewer.class.ts's
  *  `IMAGE_VIEWER_HIGHLIGHT_LIMIT`. */
 const MAX_MAP_MARKERS = 2_000;
+/** MarkerOptions.color's documented default in both renderers, retained for invalid authored paint. */
+const MAPLIBRE_DEFAULT_MARKER_COLOR = '#3fb1ce';
 
 export interface LyraMapMarker {
   /** Optional explicit business identity. Explicit IDs are trimmed and must be nonempty; the
@@ -3971,6 +3973,24 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * separate. At most the first 2,000 entries are inspected; use dataLayers with cluster for
    * larger collections. markersTruncated reports an omitted suffix. */
   @property({ attribute: false }) markers: readonly LyraMapMarker[] = [];
+  /** Explicit marker ID to highlight as the current location. Whitespace is trimmed for lookup.
+   * Empty or absent IDs highlight nothing. Selection is independent of focus, popup and camera. */
+  @property({ attribute: 'selected-marker-id' }) selectedMarkerId = '';
+
+  /** Focus a rendered marker by explicit ID without selecting it, opening a popup or moving the
+   * camera. Returns true only when the marker owns focus. Await updateComplete after changing markers. */
+  focusMarker(id: string): boolean {
+    const element = this.markerElementById(id);
+    if (!this.isConnected || !element?.isConnected) return false;
+    element.focus({ preventScroll: true });
+    return activeElementIn(this.shadowRoot) === element;
+  }
+
+  private markerElementById(id: unknown): HTMLElement | undefined {
+    const normalized = typeof id === 'string' ? id.trim() : '';
+    return normalized ? this._markerInstances.get(`id:${normalized}`)?.getElement?.() : undefined;
+  }
+
   /** Whether authored marker entries exceed the 2,000-entry inspection ceiling. */
   get markersTruncated(): boolean {
     const descriptor = getOwnDataDescriptor(this.markers, 'length');
@@ -4471,14 +4491,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private observedPeerContainer?: HTMLElement;
   private mapResizeObserver?: ResizeObserver;
   private observedMapContainer?: HTMLElement;
-  // The installed maplibre-gl's `Marker` class has no `setColor()` (verified
-  // against its shipped `.d.ts` -- `color` is only ever consumed by the
-  // constructor), so an id-matched marker whose `color` changes can't be
-  // mutated in place; it has to be torn down and reconstructed instead. This
-  // tracks the color each currently-live marker instance was last
-  // constructed with, keyed the same as `_markerInstances`, so `applyMarkers`
-  // can detect that mismatch without re-deriving it from the DOM.
-  private _markerColors = new Map<string, string | undefined>();
   /** The canonical marker each live instance last rendered, keyed like `_markerInstances`. */
   private _markerSources = new Map<string, CanonicalMapMarker>();
   // Bumped on every connectedCallback and captured by value in its
@@ -6225,7 +6237,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       marker.remove();
     }
     this._markerInstances.clear();
-    this._markerColors.clear();
     this._markerLabels.clear();
     this._markerPopupIds.clear();
     this._markerSources.clear();
@@ -6905,6 +6916,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (changed.has('hash') || changed.has('hashFormat')) { this.syncHash(); this.applyHash(); }
     if (this._map && (this.anchorSyncRequested || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'dir', 'strings', 'lang', 'locale'].some(name => changed.has(name)))) { this.anchorSyncRequested = false; this.syncAnchor(); }
     if (changed.has('markers') && this._map) this.applyMarkers();
+    if (changed.has('selectedMarkerId')) {
+      this.markerElementById(changed.get('selectedMarkerId'))?.removeAttribute('aria-current');
+      this.markerElementById(this.selectedMarkerId)?.setAttribute('aria-current', 'location');
+    }
     if (changed.has('anchorAvoid') || changed.has('anchorAvoidSides')) this.syncAnchorAvoidance();
     else if ((changed.has('dir') || changed.has('anchorAvoidGap')) && this.anchorAvoidance) this.anchorAvoidance.refresh();
     if (changed.has('controlsAvoid')) this.syncControlsAvoidance();
@@ -9264,37 +9279,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         key = `coordinate:${coordKey}#${occurrence}`;
       }
       visible.add(key);
-      let existing = this._markerInstances.get(key);
-      // An explicit, invalid color (or a `url()` paint server) still falls through to
-      // maplibre-gl's own hardcoded default -- documented on `LyraMapMarker.color` -- but an
-      // omitted color inherits the brand token through CSS, preserving marker and popup identity
-      // when the theme changes.
-      const markerColor =
-        sanitizeCssColor(m.color) ??
-        (m.color === undefined ? 'currentColor' : undefined);
+      const existing = this._markerInstances.get(key);
       const previous = this._markerSources.get(key);
       this._markerSources.set(key, m);
-      const sameColor = this._markerColors.get(key) === markerColor;
       const sameContent = previous !== undefined && previous.label === m.label &&
         Object.is(previous.unsafeHtml, m.unsafeHtml);
-      if (existing && sameColor && sameContent && previous.lngLat[0] === lngLat[0] &&
+      if (existing && previous?.color === m.color && sameContent && previous.lngLat[0] === lngLat[0] &&
         previous.lngLat[1] === lngLat[1]) continue;
-      if (existing && !sameColor) {
-        // `color` is baked into the marker's SVG at construction time with
-        // no way to mutate it afterwards -- fall through to the "no existing
-        // marker" branch below to reconstruct it instead. Note: this closes
-        // any popup the user currently has open on this marker (a fresh,
-        // closed Popup is built for the new instance) -- an accepted, narrow
-        // side effect of the reconstruction fallback, not a bug.
-        const existingElement = existing.getElement?.();
-        if (existingElement) this.markerActivationDetails.delete(existingElement);
-        existing.remove();
-        this._markerInstances.delete(key);
-        this._markerColors.delete(key);
-        existing = undefined;
-      }
       if (!existing) {
-        const marker = new mod.Marker(markerColor ? { color: markerColor } : undefined).setLngLat(mapLngLat);
+        const marker = new mod.Marker({ color: 'currentColor' }).setLngLat(mapLngLat);
         if (m.unsafeHtml || m.label) {
           const popup = setPopupContent(new mod.Popup({ offset: 12 }), m);
           marker.setPopup(popup);
@@ -9303,7 +9296,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         marker.addTo(map);
         this.gateMarkerPopupToggle(marker);
         this._markerInstances.set(key, marker);
-        this._markerColors.set(key, markerColor);
       } else {
         existing.setLngLat(mapLngLat);
         const popup = existing.getPopup();
@@ -9323,6 +9315,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         ?.getElement?.();
       if (markerElement) {
         addPartToken(markerElement, 'marker');
+        // The peer SVG inherits the marker's themed color unless its own paint was supplied.
+        const paint = m.color === undefined ? '' : sanitizeCssColor(m.color) ?? MAPLIBRE_DEFAULT_MARKER_COLOR;
+        markerElement.style.setProperty('--_marker-color', paint);
+        if (id !== undefined && typeof this.selectedMarkerId === 'string' && id === this.selectedMarkerId.trim()) {
+          markerElement.setAttribute('aria-current', 'location');
+        }
         const currentMarker = this._markerInstances.get(key);
         this.configureMarkerInteraction(markerElement, {
           id,
@@ -9346,7 +9344,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         if (markerElement) this.markerActivationDetails.delete(markerElement);
         marker.remove();
         this._markerInstances.delete(key);
-        this._markerColors.delete(key);
         this._markerLabels.delete(key);
         this._markerPopupIds.delete(key);
         this._markerSources.delete(key);

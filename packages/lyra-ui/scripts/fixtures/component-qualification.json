@@ -5366,8 +5366,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -5869,8 +5872,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -6939,8 +6945,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -8939,7 +8948,7 @@
           "evidence": [
             {
               "file": "src/components/data/category-bar/category-bar.test.ts",
-              "test": "keeps a usable size in a shrink-to-fit allocation and hides inner boundary values when narrow",
+              "test": "aligns the narrow range and marker at ${value} under ${dir}",
               "kind": "320px allocation test signal"
             }
           ]
@@ -9580,8 +9589,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -20446,8 +20458,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -26635,6 +26650,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/data/gauge/gauge-markers.test.ts",
+              "test": "announces neutral, minimum, and maximum targets without changing the numeric reading or caption",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/gauge/gauge.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -26672,8 +26693,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/gauge/gauge-remediation-b09.test.ts",
-              "line": 28,
+              "file": "src/components/data/gauge/gauge-markers.test.ts",
+              "test": "positions and translates both marks along a compact right-to-left track",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -26795,6 +26816,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/gauge/gauge-markers.test.ts",
           "src/components/data/gauge/gauge-remediation-b09.test.ts",
           "src/components/data/gauge/gauge-remediation.test.ts",
           "src/components/data/gauge/gauge-single-label.test.ts",
@@ -29243,8 +29265,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -33253,8 +33278,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -33319,6 +33347,12 @@
             {
               "file": "src/components/charts/chart/lite-chart-axis-label.test.ts",
               "test": "stays accessible with a populated chart and blanked ticks",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-polar.test.ts",
+              "test": "paints category shares clockwise with a real doughnut hole, color key, center slot and full table",
               "target": "el",
               "state": "populated"
             },
@@ -33628,8 +33662,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -39566,6 +39603,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
+              "test": "keeps slotted actions expanded without an action order and respects native disabling",
+              "target": "menu",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/navigation-menu/navigation-menu-auto.test.ts",
               "test": "measures the ${mode} compact row before collapsing and restores it with hysteresis",
               "target": "menu",
@@ -39597,8 +39640,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/navigation-menu/navigation-menu-interactions.test.ts",
-              "test": "keeps focus on the trigger when its panel closes before ArrowDown can enter it",
+              "file": "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
+              "test": "measures actions ${order} through shrink and growth in ${dir}",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -39625,8 +39668,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/navigation-menu/navigation-menu-allocation.test.ts",
-              "test": "measures content allocation when ResizeObserver is unavailable in ${direction}",
+              "file": "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
+              "line": 11,
               "kind": "320px allocation test signal"
             }
           ]
@@ -39742,6 +39785,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-allocation.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-auto.test.ts",
           "src/components/layout/navigation-menu/navigation-menu-interactions.test.ts",
@@ -43435,8 +43479,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -43744,8 +43791,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -46582,8 +46632,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
@@ -51252,8 +51305,11 @@
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-legend-position.test.ts",
           "src/components/charts/chart/lite-chart-legend-visibility.test.ts",
+          "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-polar.property.test.ts",
+          "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",

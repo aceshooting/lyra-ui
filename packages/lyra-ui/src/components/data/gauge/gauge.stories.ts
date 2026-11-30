@@ -23,6 +23,42 @@ export const Linear: Story = {
   `,
 };
 
+export const LinearReferenceMarks: Story = {
+  name: 'Linear threshold ticks and targets',
+  render: () => html`
+    <div style="display: grid; gap: 1rem">
+      <lr-gauge
+        shape="linear"
+        label="Days off"
+        value="14"
+        max="24"
+        show-thresholds
+        target="17"
+        target-kind="floor"
+        .thresholds=${[
+          { at: 0, variant: 'danger' },
+          { at: 12, variant: 'warning' },
+          { at: 17, variant: 'success' },
+        ]}
+      ></lr-gauge>
+      <lr-gauge
+        dir="rtl"
+        shape="linear"
+        label="Hours"
+        value="44"
+        max="60"
+        show-thresholds
+        target="48"
+        target-kind="ceiling"
+        .thresholds=${[
+          { at: 40, variant: 'warning' },
+          { at: 50, variant: 'danger' },
+        ]}
+      ></lr-gauge>
+    </div>
+  `,
+};
+
 export const Ring: Story = {
   render: () => html`
     <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap">

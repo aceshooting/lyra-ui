@@ -23,6 +23,8 @@ nothing; the scale runs from 0 to the sum of `values`. Each range takes its colo
 `variants` entry (`--lr-color-<variant>-fill-loud`), otherwise from `--lr-color-chart-1` to
 `--lr-color-chart-8` by position. A `marker` outside the scale is pinned to the nearer end while its
 text keeps the real value; a marker on a boundary belongs to the range that starts there.
+The ranges and marker share the same proportional scale. Dividers are painted within the ranges,
+leaving their boundaries aligned even when many narrow ranges fit in the bar.
 
 The content is a `role="group"` named by `label` (a host `aria-label` wins; blank falls back to the
 localized generic chart name). Its visually hidden `description` text names the marker's range

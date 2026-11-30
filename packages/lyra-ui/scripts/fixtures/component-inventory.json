@@ -72985,6 +72985,16 @@
             "default": "radial"
           },
           {
+            "name": "show-thresholds",
+            "property": "showThresholds",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "size",
             "property": "size",
             "type": "LyraSize | undefined",
@@ -72992,6 +73002,25 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "target",
+            "property": "target",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "target-kind",
+            "property": "targetKind",
+            "type": "GaugeTargetKind",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "neutral"
           },
           {
             "name": "value",
@@ -73085,6 +73114,16 @@
             "default": "radial"
           },
           {
+            "name": "showThresholds",
+            "attribute": "show-thresholds",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "size",
             "attribute": "size",
             "type": "LyraSize | undefined",
@@ -73092,6 +73131,25 @@
             "reflects": true,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "target",
+            "attribute": "target",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "targetKind",
+            "attribute": "target-kind",
+            "type": "GaugeTargetKind",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "neutral"
           },
           {
             "name": "thresholds",
@@ -73156,6 +73214,14 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "target",
+            "deprecated": null
+          },
+          {
+            "name": "threshold",
             "deprecated": null
           },
           {
@@ -92077,6 +92143,16 @@
             "hasDefault": false
           },
           {
+            "name": "missingCategories",
+            "attribute": null,
+            "type": "readonly (number | string)[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "nullStyle",
             "attribute": "null-style",
             "type": "LyraLiteChartNullStyle",
@@ -92285,6 +92361,10 @@
         ],
         "slots": [
           {
+            "name": "center",
+            "deprecated": null
+          },
+          {
             "name": "data-table",
             "deprecated": null
           }
@@ -92292,7 +92372,7 @@
         "events": [
           {
             "name": "lr-datum-activate",
-            "type": "CustomEvent< LyraChartDatumActivateDetail<'bar' | 'point', number | null> >",
+            "type": "CustomEvent< LyraChartDatumActivateDetail<'bar' | 'point' | 'slice', number | null> >",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -92349,11 +92429,23 @@
             "deprecated": null
           },
           {
+            "name": "category-band-edge",
+            "deprecated": null
+          },
+          {
             "name": "category-band-fill",
             "deprecated": null
           },
           {
             "name": "category-band-label",
+            "deprecated": null
+          },
+          {
+            "name": "category-gap",
+            "deprecated": null
+          },
+          {
+            "name": "center",
             "deprecated": null
           },
           {
@@ -92421,6 +92513,10 @@
             "deprecated": null
           },
           {
+            "name": "slice",
+            "deprecated": null
+          },
+          {
             "name": "sync-crosshair",
             "deprecated": null
           },
@@ -92434,6 +92530,12 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-chart-category-band-edge-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
           {
             "name": "--lr-chart-category-band-fill",
             "deprecated": null,
@@ -94540,6 +94642,16 @@
             "default": true
           },
           {
+            "name": "selected-marker-id",
+            "property": "selectedMarkerId",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "zoom",
             "property": "zoom",
             "type": "number",
@@ -95189,6 +95301,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "selectedMarkerId",
+            "attribute": "selected-marker-id",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "styleLayers",
@@ -96560,6 +96682,22 @@
             "overloads": [
               {
                 "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "focusMarker",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "id",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "boolean"
               }
             ]
@@ -108847,6 +108985,15 @@
             "hasDefault": false
           },
           {
+            "name": "auto-compact-actions",
+            "property": "autoCompactActions",
+            "type": "LyraNavigationMenuAutoCompactActions | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "distance",
             "property": "distance",
             "type": "number",
@@ -108976,6 +109123,15 @@
             "hasDefault": false
           },
           {
+            "name": "autoCompactActions",
+            "attribute": "auto-compact-actions",
+            "type": "LyraNavigationMenuAutoCompactActions | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "collapsed",
             "attribute": null,
             "type": "boolean",
@@ -109099,6 +109255,10 @@
             "deprecated": null
           },
           {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
             "name": "toggle-icon",
             "deprecated": null
           }
@@ -109119,6 +109279,10 @@
           }
         ],
         "parts": [
+          {
+            "name": "actions",
+            "deprecated": null
+          },
           {
             "name": "base",
             "deprecated": null
@@ -109205,6 +109369,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "actions-compact",
+            "deprecated": null
+          },
           {
             "name": "collapsed",
             "deprecated": null
