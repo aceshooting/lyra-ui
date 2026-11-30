@@ -1,5 +1,5 @@
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
-import { editorImageGeometry, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
+import { editorImageGeometry, getEditorContext, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
 import { clamp } from '../../../internal/numbers.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 
@@ -156,7 +156,7 @@ export class EditorCropInteraction {
     const { width, height } = editorImageGeometry(image.naturalWidth, image.naturalHeight, fullFrame, edge);
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const context = canvas.getContext('2d');
+    const context = getEditorContext(canvas);
     if (!context) throw new Error('Image canvas is unavailable');
     context.clearRect(0, 0, width, height);
     context.drawImage(drag.surface, 0, 0, width, height);
@@ -165,7 +165,7 @@ export class EditorCropInteraction {
   draw(): void {
     const canvas = this.canvas;
     if (!canvas || !this.options) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = getEditorContext(canvas);
     if (!ctx) return;
     const box = editorBitmapBox(canvas);
     // A bitmap assignment may itself resize an intrinsically sized canvas. This draw already

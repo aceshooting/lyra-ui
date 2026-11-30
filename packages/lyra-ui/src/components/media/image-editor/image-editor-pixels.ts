@@ -96,6 +96,12 @@ const quarterTurns = [
   [0, -1, 1, 0],
 ] as const;
 
+/** A neutral or split preview can become a pixel-adjustment target on its next draw.
+ * Browsers select the context attributes on first acquisition. */
+export function getEditorContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  return canvas.getContext('2d', { willReadFrequently: true });
+}
+
 export function renderEditorImage(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
@@ -110,7 +116,7 @@ export function renderEditorImage(
   const geometry = editorImageGeometry(sourceWidth, sourceHeight, settings, maxEdge);
   canvas.width = geometry.width;
   canvas.height = geometry.height;
-  const context = canvas.getContext('2d');
+  const context = getEditorContext(canvas);
   if (!context) throw new Error('Image canvas is unavailable');
 
   drawEditorImage(context, image, settings, geometry);
@@ -174,7 +180,7 @@ export function renderEditorComparison(
   const { width, height } = scratch;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const context = canvas.getContext('2d');
+  const context = getEditorContext(canvas);
   if (!context) throw new Error('Image canvas is unavailable');
 
   const ratio = finiteRange(position, 50, 0, 100) / 100;

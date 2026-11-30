@@ -129,3 +129,47 @@ it('keeps the preview bound and aligns the neutral and edited sides after a tran
   expect(pixel(comparison, 0)).to.deep.equal(pixel(neutral, 0));
   expect(pixel(comparison, comparison.width - 1)).to.deep.equal(pixel(scratch, comparison.width - 1));
 });
+
+it('requests readback on the first split and neutral draws before later color adjustments', async () => {
+  const image = new Image();
+  image.src = source();
+  await image.decode();
+  const stage = document.createElement('canvas');
+  const comparison = document.createElement('canvas');
+  const neutral = defaultEditorSettings();
+  const edited = { ...neutral, adjustments: { ...neutral.adjustments, exposure: -100 } };
+  const nativeContext = HTMLCanvasElement.prototype.getContext;
+  const firstHints = new Map<HTMLCanvasElement, boolean>();
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, options?: CanvasRenderingContext2DSettings) {
+    if (id === '2d' && !firstHints.has(this)) firstHints.set(this, options?.willReadFrequently === true);
+    return nativeContext.call(this, id as '2d', options);
+  } as typeof nativeContext;
+  try {
+    renderEditorComparison(stage, comparison, image, neutral, 1024, 50, false);
+    renderEditorComparison(stage, comparison, image, edited, 1024, 50, false);
+    expect(pixel(comparison, 2)).to.deep.equal([60, 25, 15, 255]);
+    // The same display surface can leave split comparison and become the adjusted image.
+    renderEditorImage(stage, image, edited);
+    expect(pixel(stage, 2)).to.deep.equal([60, 25, 15, 255]);
+    expect([firstHints.get(stage), firstHints.get(comparison)]).to.deep.equal([true, true]);
+  } finally {
+    HTMLCanvasElement.prototype.getContext = nativeContext;
+  }
+});
+
+it('keeps an existing external 2D context and its alpha settings when adjusting a preview', async () => {
+  const canvas = document.createElement('canvas');
+  const originalContext = canvas.getContext('2d', { alpha: false })!;
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor .previewCanvas=${canvas} .src=${source()}></lr-image-editor>`);
+  await waitUntil(() => canvas.width === 12);
+  editor.editState = { ...editor.editState, adjustments: { ...editor.editState.adjustments, exposure: -100 } };
+  await waitUntil(() => originalContext.getImageData(2, 2, 1, 1).data[0] === 60);
+  expect(canvas.getContext('2d') === originalContext).to.equal(true);
+  const reference = document.createElement('canvas');
+  const referenceContext = reference.getContext('2d', { alpha: false })!;
+  reference.width = canvas.width;
+  reference.height = canvas.height;
+  referenceContext.clearRect(0, 0, 1, 1);
+  originalContext.clearRect(0, 0, 1, 1);
+  expect([...originalContext.getImageData(0, 0, 1, 1).data]).to.deep.equal([...referenceContext.getImageData(0, 0, 1, 1).data]);
+});
