@@ -7,3 +7,5 @@
 `lr-tab-group.focusTab()` now returns `false` when the browser cannot focus the tab or its overflow trigger. A failed focus request preserves selection and the roving tab stop, so callers can focus a fallback control.
 
 Tracking the first compact layout and verifying native tab focus add 32–144 gzip bytes to seven bundles. Their size budgets advance to the next 64-byte boundary. The updated runtime, declarations and guides bring the unpacked UI package estimate to 26,518,874 bytes.
+
+The generated editor metadata for these fixes brings the IDE archive measured by CI to 2,016,630 bytes. Its compressed-size budget advances by 64 bytes to 2,016,640.
