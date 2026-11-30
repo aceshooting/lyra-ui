@@ -2524,7 +2524,7 @@
     "mammoth": "^1.13.0",
     "maplibre-gl": "^6.20.0",
     "marked": "^18.3.0",
-    "oxc-parser": "^0.160.0",
+    "oxc-parser": "^0.161.0",
     "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.5.438",
     "pixelmatch": "^8.0.0",

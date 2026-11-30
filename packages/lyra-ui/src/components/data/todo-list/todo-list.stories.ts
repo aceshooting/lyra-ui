@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-todo-list.js';
 
-export default { title: 'Data Display/Todo List', component: 'lr-todo-list', tags: ['autodocs'] } satisfies Meta;
+const meta: Meta = { title: 'Data Display/Todo List', component: 'lr-todo-list', tags: ['autodocs'] };
+export default meta;
 
 const items = [
   { text: 'Read the weekly brief', severity: 'info', href: '#brief' },

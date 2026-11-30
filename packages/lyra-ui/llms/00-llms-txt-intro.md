@@ -9,7 +9,7 @@
 ## Which file to read
 
 - [llms/index.md](./llms/index.md) lists the component count, every tag, its import path, and
-  what it does. Start here to pick a component.
+  what it does.
 - [llms/components/&lt;tag&gt;.md](./llms/components/): the full API of one component (properties,
   events, slots, CSS parts, custom properties, snippet, gotchas), derived from the tag name with no
   search: `llms/components/lr-table.md`.
