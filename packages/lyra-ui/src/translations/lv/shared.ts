@@ -86,6 +86,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Neizdevās ielādēt grafa skatu.',
   graphSourceRecordMissing: 'Šis grafa ieraksts nav pieejams.',
   notInCatalog: 'nav katalogā',
+  chartCategory: 'Kategorija',
   chartTotal: 'Kopā',
   chartLegend: 'Diagrammas apzīmējumi',
   resetZoom: 'Atiestatīt tālummaiņu',

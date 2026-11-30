@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'ไม่สามารถโหลดมุมมองกราฟได้',
   graphSourceRecordMissing: 'ระเบียนกราฟนี้ไม่พร้อมใช้งาน',
   notInCatalog: 'ไม่มีในแค็ตตาล็อก',
+  chartCategory: 'หมวดหมู่',
   chartTotal: 'ทั้งหมด',
   chartLegend: 'คำอธิบายสัญลักษณ์แผนภูมิ',
   resetZoom: 'รีเซ็ตการซูม',

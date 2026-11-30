@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Graafivaadet ei õnnestunud laadida.',
   graphSourceRecordMissing: 'See graafi kirje pole saadaval.',
   notInCatalog: 'kataloogis puudub',
+  chartCategory: 'Kategooria',
   chartTotal: 'Kokku',
   chartLegend: 'Diagrammi legend',
   resetZoom: 'Lähtesta suurendus',

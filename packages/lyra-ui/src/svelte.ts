@@ -618,6 +618,8 @@ export type LyraTimeInputSvelteProps = LyraSvelteElementProps<'lr-time-input'>;
 
 export type LyraTimeRangeSvelteProps = LyraSvelteElementProps<'lr-time-range'>;
 
+export type LyraTimeStripSvelteProps = LyraSvelteElementProps<'lr-time-strip'>;
+
 export type LyraTimeZonePickerSvelteProps = LyraSvelteElementProps<'lr-time-zone-picker'>;
 
 export type LyraTimelineSvelteProps = LyraSvelteElementProps<'lr-timeline'>;
@@ -984,6 +986,7 @@ export interface LyraSvelteElements {
   'lr-thread-list': LyraThreadListSvelteProps;
   'lr-time-input': LyraTimeInputSvelteProps;
   'lr-time-range': LyraTimeRangeSvelteProps;
+  'lr-time-strip': LyraTimeStripSvelteProps;
   'lr-time-zone-picker': LyraTimeZonePickerSvelteProps;
   'lr-timeline': LyraTimelineSvelteProps;
   'lr-timeline-item': LyraTimelineItemSvelteProps;
@@ -1314,6 +1317,7 @@ export interface LyraElementTagNameMap {
   'lr-thread-list': LyraComponentTypeMap['lr-thread-list']['element'];
   'lr-time-input': LyraComponentTypeMap['lr-time-input']['element'];
   'lr-time-range': LyraComponentTypeMap['lr-time-range']['element'];
+  'lr-time-strip': LyraComponentTypeMap['lr-time-strip']['element'];
   'lr-time-zone-picker': LyraComponentTypeMap['lr-time-zone-picker']['element'];
   'lr-timeline': LyraComponentTypeMap['lr-timeline']['element'];
   'lr-timeline-item': LyraComponentTypeMap['lr-timeline-item']['element'];

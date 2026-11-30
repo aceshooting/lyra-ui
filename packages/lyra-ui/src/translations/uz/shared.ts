@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Graf koʻrinishini yuklab boʻlmadi.',
   graphSourceRecordMissing: 'Bu graf yozuvi mavjud emas.',
   notInCatalog: 'katalogda yoʻq',
+  chartCategory: 'Turkum',
   chartTotal: 'Jami',
   chartLegend: 'Diagrammaning shartli belgilari',
   resetZoom: 'Masshtabni tiklash',

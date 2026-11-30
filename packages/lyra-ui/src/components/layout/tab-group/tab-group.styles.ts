@@ -229,6 +229,7 @@ export const styles = css`
   [part="tab"] {
     position: relative;
     appearance: none;
+    text-decoration: none;
     background: none;
     border: none;
     /* Sits over the tablist's own border-block-end so the selected accent underline replaces it

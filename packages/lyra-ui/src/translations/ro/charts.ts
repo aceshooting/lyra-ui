@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} eșantioane valide în distribuția completă; {belowCount} sub și {aboveCount} peste limitele intervalelor afișate; {invalidCount} eșantioane nevalide.',
   histogramDistributionRange: 'Intervalul observat al eșantionului: de la {min} la {max}.',
-  chartCategory: 'Categorie',
   chartAxisTotal: 'Total {axis}',
   chartPrimaryAxis: 'Axa principală',
   chartSecondaryAxis: 'Axa secundară',

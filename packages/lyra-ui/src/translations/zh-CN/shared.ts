@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: '无法加载图视图。',
   graphSourceRecordMissing: '此图记录不可用。',
   notInCatalog: '不在目录中',
+  chartCategory: '类别',
   chartTotal: '合计',
   chartLegend: '图表图例',
   resetZoom: '重置缩放',

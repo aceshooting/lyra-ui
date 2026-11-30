@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Изгледът на графа не можа да се зареди.',
   graphSourceRecordMissing: 'Този запис на графа не е наличен.',
   notInCatalog: 'не е в каталога',
+  chartCategory: 'Категория',
   chartTotal: 'Общо',
   chartLegend: 'Легенда на диаграмата',
   resetZoom: 'Нулирай мащаба',

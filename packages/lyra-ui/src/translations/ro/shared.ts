@@ -86,6 +86,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Vizualizarea grafului nu a putut fi încărcată.',
   graphSourceRecordMissing: 'Această înregistrare a grafului nu este disponibilă.',
   notInCatalog: 'absent din catalog',
+  chartCategory: 'Categorie',
   chartTotal: 'Total',
   chartLegend: 'Legenda graficului',
   resetZoom: 'Resetează zoom-ul',

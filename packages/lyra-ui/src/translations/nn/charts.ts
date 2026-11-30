@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} gyldige målingar i heile fordelinga; {belowCount} under og {aboveCount} over dei viste intervalla; {invalidCount} ugyldige målingar.',
   histogramDistributionRange: 'Observert utvalsspenn: {min} til {max}.',
-  chartCategory: 'Kategori',
   chartAxisTotal: '{axis} totalt',
   chartPrimaryAxis: 'Primærakse',
   chartSecondaryAxis: 'Sekundærakse',

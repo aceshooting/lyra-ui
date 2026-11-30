@@ -271,6 +271,7 @@
     "./components/data/sparkline/sparkline.class.js": "./dist/components/data/sparkline/sparkline.class.js",
     "./components/data/stat/stat.class.js": "./dist/components/data/stat/stat.class.js",
     "./components/data/table/table.class.js": "./dist/components/data/table/table.class.js",
+    "./components/data/time-strip/time-strip.class.js": "./dist/components/data/time-strip/time-strip.class.js",
     "./components/data/timeline/timeline-item.class.js": "./dist/components/data/timeline/timeline-item.class.js",
     "./components/data/timeline/timeline.class.js": "./dist/components/data/timeline/timeline.class.js",
     "./components/data/todo-list/todo-list.class.js": "./dist/components/data/todo-list/todo-list.class.js",
@@ -1520,6 +1521,10 @@
       "types": "./dist/components/lr-time-range.d.ts",
       "default": "./dist/components/lr-time-range.js"
     },
+    "./components/lr-time-strip.js": {
+      "types": "./dist/components/lr-time-strip.d.ts",
+      "default": "./dist/components/lr-time-strip.js"
+    },
     "./components/lr-time-zone-picker.js": {
       "types": "./dist/components/lr-time-zone-picker.d.ts",
       "default": "./dist/components/lr-time-zone-picker.js"
@@ -2523,7 +2528,7 @@
     "libphonenumber-js": "^1.13.17",
     "mammoth": "^1.13.0",
     "maplibre-gl": "^6.20.0",
-    "marked": "^18.3.0",
+    "marked": "^18.4.0",
     "oxc-parser": "^0.161.0",
     "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.5.438",

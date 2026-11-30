@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Çizge görünümü yüklenemedi.',
   graphSourceRecordMissing: 'Bu çizge kaydı kullanılamıyor.',
   notInCatalog: 'katalogda yok',
+  chartCategory: 'Kategori',
   chartTotal: 'Toplam',
   chartLegend: 'Grafik göstergesi',
   resetZoom: 'Yakınlaştırmayı sıfırla',

@@ -242,6 +242,13 @@ export type {
   LyraSequenceRangeSummary,
 } from './components/data/sequence-strip/sequence-strip.class.js';
 export type {
+  TimeStripEdge,
+  TimeStripKind,
+  TimeStripSegment,
+  TimeStripStyle,
+  TimeStripTick,
+} from './components/data/time-strip/time-strip.class.js';
+export type {
   EmojiPickerItem,
   EmojiPickerGroup,
   LyraEmojiPickerEventMap,
@@ -443,6 +450,7 @@ export type {
   TableRowAttributeValue,
   TableGroupFooter,
   TableStackHeader,
+  TableStackLayout,
   TableStackMode,
 } from './components/data/table/table.class.js';
 export type {
@@ -2236,6 +2244,7 @@ export type {
 export type {
   LyraBarListEventMap,
   LyraBarListItem,
+  LyraBarListHintMode,
   LyraBarListSort,
   LyraBarListValueFormatter,
 } from './components/data/bar-list/bar-list.class.js';

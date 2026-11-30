@@ -611,6 +611,8 @@ export type LyraTimeInputVueProps = LyraVueCustomElement<'lr-time-input'>;
 
 export type LyraTimeRangeVueProps = LyraVueCustomElement<'lr-time-range'>;
 
+export type LyraTimeStripVueProps = LyraVueCustomElement<'lr-time-strip'>;
+
 export type LyraTimeZonePickerVueProps = LyraVueCustomElement<'lr-time-zone-picker'>;
 
 export type LyraTimelineVueProps = LyraVueCustomElement<'lr-timeline'>;
@@ -977,6 +979,7 @@ export interface LyraVueGlobalComponents {
   'lr-thread-list': LyraThreadListVueProps;
   'lr-time-input': LyraTimeInputVueProps;
   'lr-time-range': LyraTimeRangeVueProps;
+  'lr-time-strip': LyraTimeStripVueProps;
   'lr-time-zone-picker': LyraTimeZonePickerVueProps;
   'lr-timeline': LyraTimelineVueProps;
   'lr-timeline-item': LyraTimelineItemVueProps;

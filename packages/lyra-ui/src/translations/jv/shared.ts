@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Tampilan graf ora bisa dimuat.',
   graphSourceRecordMissing: 'Cathetan graf iki ora kasedhiya.',
   notInCatalog: 'ora ana ing katalog',
+  chartCategory: 'Kategori',
   chartTotal: 'Gunggung',
   chartLegend: 'Legenda grafik',
   resetZoom: 'Balekake ukuran zoom',

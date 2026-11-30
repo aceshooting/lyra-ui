@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Δεν ήταν δυνατή η φόρτωση της προβολής του γράφου.',
   graphSourceRecordMissing: 'Αυτή η εγγραφή του γράφου δεν είναι διαθέσιμη.',
   notInCatalog: 'δεν υπάρχει στον κατάλογο',
+  chartCategory: 'Κατηγορία',
   chartTotal: 'Σύνολο',
   chartLegend: 'Υπόμνημα γραφήματος',
   resetZoom: 'Επαναφορά μεγέθυνσης',

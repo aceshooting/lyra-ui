@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Di graph view no fit load.',
   graphSourceRecordMissing: 'Dis graph record no dey available.',
   notInCatalog: 'e no dey for catalog',
+  chartCategory: 'Kind',
   chartTotal: 'All together',
   chartLegend: 'Key for di chart',
   resetZoom: 'Reset di zoom',

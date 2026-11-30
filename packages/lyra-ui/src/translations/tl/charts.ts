@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} wastong sample sa buong distribusyon; {belowCount} na mas mababa at {aboveCount} na mas mataas sa mga hangganan ng ipinapakitang pagitan; {invalidCount} hindi wastong sample.',
   histogramDistributionRange: 'Naobserbahang saklaw ng sample: {min} hanggang {max}.',
-  chartCategory: 'Kategorya',
   chartAxisTotal: 'Kabuuan ng {axis}',
   chartPrimaryAxis: 'Pangunahing axis',
   chartSecondaryAxis: 'Pangalawang axis',

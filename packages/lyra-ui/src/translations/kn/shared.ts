@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'ಗ್ರಾಫ್ ನೋಟವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   graphSourceRecordMissing: 'ಈ ಗ್ರಾಫ್ ದಾಖಲೆ ಲಭ್ಯವಿಲ್ಲ.',
   notInCatalog: 'ಪಟ್ಟಿಯಲ್ಲಿ ಇಲ್ಲ',
+  chartCategory: 'ವರ್ಗ',
   chartTotal: 'ಒಟ್ಟು',
   chartLegend: 'ಚಾರ್ಟ್‌ನ ಲೆಜೆಂಡ್',
   resetZoom: 'ಜೂಮ್ ಮರುಹೊಂದಿಸಿ',

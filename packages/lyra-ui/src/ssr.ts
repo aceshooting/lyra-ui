@@ -530,6 +530,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-thread-list',
   'lr-time-input',
   'lr-time-range',
+  'lr-time-strip',
   'lr-time-zone-picker',
   'lr-timeline',
   'lr-timeline-item',

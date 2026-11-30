@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'A kò lè ṣàkójọ ìwòye gráfù.',
   graphSourceRecordMissing: 'Àkọsílẹ̀ gráfù yìí kò sí.',
   notInCatalog: 'kò sí nínú kátálọ́ọ̀gù',
+  chartCategory: 'Ẹ̀ka',
   chartTotal: 'Àpapọ̀',
   chartLegend: 'Àlàyé àwọn àmì àwòrán ìṣirò',
   resetZoom: 'Tún ìfẹ̀ ṣe',

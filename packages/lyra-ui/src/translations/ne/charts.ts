@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'सम्पूर्ण वितरणमा {validCount} मान्य नमुनाहरू; देखाइएका अन्तरालभन्दा तल {belowCount} र माथि {aboveCount}; {invalidCount} अमान्य नमुनाहरू।',
   histogramDistributionRange: 'अवलोकन गरिएको नमुना दायरा: {min} देखि {max} सम्म।',
-  chartCategory: 'श्रेणी',
   chartAxisTotal: '{axis} को कुल',
   chartPrimaryAxis: 'प्राथमिक अक्ष',
   chartSecondaryAxis: 'द्वितीयक अक्ष',

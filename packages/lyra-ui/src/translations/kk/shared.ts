@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Граф көрінісін жүктеу мүмкін болмады.',
   graphSourceRecordMissing: 'Бұл граф жазбасы қолжетімсіз.',
   notInCatalog: 'каталогта жоқ',
+  chartCategory: 'Санат',
   chartTotal: 'Барлығы',
   chartLegend: 'Диаграмманың шартты белгілері',
   resetZoom: 'Масштабты қалпына келтіру',

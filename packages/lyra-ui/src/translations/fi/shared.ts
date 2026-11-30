@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Graafinäkymää ei voitu ladata.',
   graphSourceRecordMissing: 'Tämä graafin tietue ei ole saatavilla.',
   notInCatalog: 'ei luettelossa',
+  chartCategory: 'Luokka',
   chartTotal: 'Yhteensä',
   chartLegend: 'Kaavion selite',
   resetZoom: 'Palauta zoomaus',

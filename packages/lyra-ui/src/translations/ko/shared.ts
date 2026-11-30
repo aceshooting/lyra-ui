@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: '그래프 보기를 불러올 수 없습니다.',
   graphSourceRecordMissing: '이 그래프 레코드를 사용할 수 없습니다.',
   notInCatalog: '카탈로그에 없음',
+  chartCategory: '카테고리',
   chartTotal: '합계',
   chartLegend: '차트 범례',
   resetZoom: '확대축소 초기화',

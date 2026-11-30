@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'ସମ୍ପୂର୍ଣ୍ଣ ବିତରଣରେ {validCount}ଟି ବୈଧ ନମୁନା; ଦେଖାଯାଇଥିବା ଅନ୍ତରାଳଗୁଡ଼ିକର ସୀମା ତଳେ {belowCount}ଟି ଓ ଉପରେ {aboveCount}ଟି; {invalidCount}ଟି ଅବୈଧ ନମୁନା।',
   histogramDistributionRange: 'ପର୍ଯ୍ୟବେକ୍ଷିତ ନମୁନା ପରିସର: {min}ରୁ {max}।',
-  chartCategory: 'ଶ୍ରେଣୀ',
   chartAxisTotal: '{axis} ମୋଟ',
   chartPrimaryAxis: 'ମୁଖ୍ୟ ଅକ୍ଷ',
   chartSecondaryAxis: 'ଦ୍ୱିତୀୟ ଅକ୍ଷ',

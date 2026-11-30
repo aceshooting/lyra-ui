@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: 'oke {count}',
   },
+  timeStripSummary: 'Akụkụ: {count}. Ahịrị ọnụọgụ: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'Mmalite',
+  timeStripEnd: 'Njedebe',
+  timeStripEdge: 'Oghere e tinyere akara',
   noColumns: 'Ahazighị kọlụm ọ bụla',
   dataGridColumnMenu: 'Nhọrọ maka {label}',
   dataGridPinStart: 'Tụnye {label} na mbido',

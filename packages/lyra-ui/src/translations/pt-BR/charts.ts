@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} amostras válidas na distribuição completa; {belowCount} abaixo e {aboveCount} acima dos intervalos exibidos; {invalidCount} amostras inválidas.',
   histogramDistributionRange: 'Intervalo observado da amostra: {min} a {max}.',
-  chartCategory: 'Categoria',
   chartAxisTotal: 'Total de {axis}',
   chartPrimaryAxis: 'Eixo primário',
   chartSecondaryAxis: 'Eixo secundário',

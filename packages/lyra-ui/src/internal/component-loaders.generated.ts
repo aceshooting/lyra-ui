@@ -293,6 +293,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-thread-list': () => import('../components/conversation/thread-list/thread-list.class.js').then((module) => module.LyraThreadList),
   'lr-time-input': () => import('../components/forms/input/time-input.class.js').then((module) => module.LyraTimeInput),
   'lr-time-range': () => import('../components/forms/time-range/time-range.class.js').then((module) => module.LyraTimeRange),
+  'lr-time-strip': () => import('../components/data/time-strip/time-strip.class.js').then((module) => module.LyraTimeStrip),
   'lr-time-zone-picker': () => import('../components/forms/time-zone-picker/time-zone-picker.class.js').then((module) => module.LyraTimeZonePicker),
   'lr-timeline': () => import('../components/data/timeline/timeline.class.js').then((module) => module.LyraTimeline),
   'lr-timeline-item': () => import('../components/data/timeline/timeline-item.class.js').then((module) => module.LyraTimelineItem),

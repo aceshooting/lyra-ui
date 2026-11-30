@@ -85,6 +85,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Não foi possível carregar a vista do grafo.',
   graphSourceRecordMissing: 'Este registo do grafo não está disponível.',
   notInCatalog: 'fora do catálogo',
+  chartCategory: 'Categoria',
   chartTotal: 'Total',
   chartLegend: 'Legenda do gráfico',
   resetZoom: 'Repor o zoom',

@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} kampjuni validi fid-distribuzzjoni sħiħa; {belowCount} taħt u {aboveCount} fuq il-kontenituri murija; {invalidCount} kampjuni invalidi.',
   histogramDistributionRange: 'Firxa tal-kampjuni osservati: minn {min} sa {max}.',
-  chartCategory: 'Kategorija',
   chartAxisTotal: 'Total ta’ {axis}',
   chartPrimaryAxis: 'Assi primarju',
   chartSecondaryAxis: 'Assi sekondarju',

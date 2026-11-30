@@ -817,6 +817,23 @@ function staticValueImportClosure(entry) {
   return reachable;
 }
 
+test('lr-bar-list keeps opt-in tooltips out of its static module graph', () => {
+  const reachable = staticValueImportClosure(path.join(packageDir, 'src/components/lr-bar-list.ts'));
+  const tooltipModules = [
+    'src/components/data/bar-list/bar-list-hints.ts',
+    'src/components/lr-tooltip.ts',
+    'src/components/overlays/overlay/tooltip.class.ts',
+    'src/internal/aria-controls.ts',
+    'src/internal/focus-navigation.ts',
+    'src/internal/positioner.ts',
+  ];
+  assert.deepEqual(
+    tooltipModules.filter((file) => reachable.has(path.join(packageDir, file))),
+    [],
+    'the default disclosure route must defer tooltip and positioning code',
+  );
+});
+
 test('lr-map keeps every on-demand feature runtime out of its static module graph', () => {
   const mapDir = path.join(packageDir, 'src', 'components', 'media', 'map');
   const internalDir = path.join(packageDir, 'src', 'internal');

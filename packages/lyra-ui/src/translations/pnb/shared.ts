@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'گراف دا منظر لوڈ نئیں ہو سکیا۔',
   graphSourceRecordMissing: 'ایہ گراف ریکارڈ دستیاب نئیں۔',
   notInCatalog: 'فہرست وچ موجود نئیں',
+  chartCategory: 'زمرہ',
   chartTotal: 'کل',
   chartLegend: 'چارٹ دیاں نشانیاں دی وضاحت',
   resetZoom: 'زوم مڑ بحال کرو',

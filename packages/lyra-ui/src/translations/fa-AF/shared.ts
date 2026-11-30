@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'نمای گراف بارگذاری نشد.',
   graphSourceRecordMissing: 'این ریکارد گراف در دسترس نیست.',
   notInCatalog: 'در فهرست نیست',
+  chartCategory: 'دسته‌بندی',
   chartTotal: 'مجموع',
   chartLegend: 'کلید نمودار',
   resetZoom: 'بازنشانی بزرگ‌نمایی',

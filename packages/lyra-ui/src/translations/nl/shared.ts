@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'De graafweergave kon niet worden geladen.',
   graphSourceRecordMissing: 'Dit graafrecord is niet beschikbaar.',
   notInCatalog: 'niet in de catalogus',
+  chartCategory: 'Categorie',
   chartTotal: 'Totaal',
   chartLegend: 'Grafieklegenda',
   resetZoom: 'Zoom herstellen',

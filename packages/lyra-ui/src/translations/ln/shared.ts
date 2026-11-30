@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Ekokaki te kozwa vue ya graphe.',
   graphSourceRecordMissing: 'Enregistrement oyo ya graphe ezali te.',
   notInCatalog: 'ezali na molɔngɔ te',
+  chartCategory: 'Catégorie',
   chartTotal: 'Motango mobimba',
   chartLegend: 'Légende ya graphique',
   resetZoom: 'Zongisa bonene na ndenge ya liboso',

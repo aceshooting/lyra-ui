@@ -119,6 +119,7 @@ import type { LyraSequenceStrip, LyraSequenceStripEventMap } from './components/
 import type { LyraSparkline } from './components/data/sparkline/sparkline.class.js';
 import type { LyraStat } from './components/data/stat/stat.class.js';
 import type { LyraTable, LyraTableEventMap } from './components/data/table/table.class.js';
+import type { LyraTimeStrip } from './components/data/time-strip/time-strip.class.js';
 import type { LyraTimelineItem } from './components/data/timeline/timeline-item.class.js';
 import type { LyraTimeline, LyraTimelineEventMap } from './components/data/timeline/timeline.class.js';
 import type { LyraTodoList, LyraTodoListEventMap } from './components/data/todo-list/todo-list.class.js';
@@ -1607,6 +1608,7 @@ export interface LyraComponentTypeMap {
     element: LyraBarList;
     properties: LyraElementProperties<
       LyraBarList,
+      | 'hintMode'
       | 'items'
       | 'label'
       | 'locale'
@@ -1622,8 +1624,14 @@ export interface LyraComponentTypeMap {
     eventNames:       | 'lr-row-activate'
       | 'lr-selection-change';
     cssNames:       | '--lr-bar-list-bar-color'
-      | '--lr-bar-list-bar-size';
-    attributeAliases: {};
+      | '--lr-bar-list-bar-size'
+      | '--lr-overlay-border'
+      | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-anchored'
+      | '--lr-overlay-surface';
+    attributeAliases: {
+      'hint-mode'?: LyraBarList['hintMode'];
+    };
   };
   'lr-box-plot': {
     element: LyraBoxPlot;
@@ -14533,6 +14541,7 @@ export interface LyraComponentTypeMap {
       | 'spellcheck'
       | 'stack'
       | 'stackHeader'
+      | 'stackLayout'
       | 'storageKey'
       | 'strings'
       | 'totalItems'
@@ -14670,6 +14679,7 @@ export interface LyraComponentTypeMap {
       'sort-key'?: LyraTable['sortKey'];
       'sort-mode'?: LyraTable['sortMode'];
       'stack-header'?: LyraTable['stackHeader'];
+      'stack-layout'?: LyraTable['stackLayout'];
       'storage-key'?: LyraTable['storageKey'];
       'total-items'?: LyraTable['totalItems'];
       'unknown-total'?: LyraTable['unknownTotal'];
@@ -15304,6 +15314,27 @@ export interface LyraComponentTypeMap {
       'end-label'?: LyraTimeRange['endLabel'];
       'start-label'?: LyraTimeRange['startLabel'];
     };
+  };
+  'lr-time-strip': {
+    element: LyraTimeStrip;
+    properties: LyraElementProperties<
+      LyraTimeStrip,
+      | 'edges'
+      | 'kinds'
+      | 'label'
+      | 'locale'
+      | 'max'
+      | 'min'
+      | 'segments'
+      | 'strings'
+      | 'summary'
+      | 'ticks',
+      {}
+    >;
+    events: {};
+    eventNames: never;
+    cssNames:       | '--lr-time-strip-height';
+    attributeAliases: {};
   };
   'lr-time-zone-picker': {
     element: LyraTimeZonePicker;

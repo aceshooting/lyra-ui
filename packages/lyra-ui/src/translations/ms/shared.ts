@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Paparan graf tidak dapat dimuatkan.',
   graphSourceRecordMissing: 'Rekod graf ini tidak tersedia.',
   notInCatalog: 'tiada dalam katalog',
+  chartCategory: 'Kategori',
   chartTotal: 'Jumlah',
   chartLegend: 'Petunjuk carta',
   resetZoom: 'Tetapkan semula zum',

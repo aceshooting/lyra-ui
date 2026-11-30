@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Témbong graf teu bisa dimuat.',
   graphSourceRecordMissing: 'Rékaman graf ieu teu sayaga.',
   notInCatalog: 'teu aya dina katalog',
+  chartCategory: 'Kategori',
   chartTotal: 'Jumlah',
   chartLegend: 'Pituduh lambang bagan',
   resetZoom: 'Reset zum',

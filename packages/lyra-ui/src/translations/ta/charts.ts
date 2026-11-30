@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'முழுப் பரவலில் {validCount} செல்லுபடியான மாதிரிகள்; காட்டப்படும் இடைவெளிகளின் வரம்புகளுக்குக் கீழே {belowCount}, மேலே {aboveCount}; {invalidCount} செல்லாத மாதிரிகள்.',
   histogramDistributionRange: 'காணப்பட்ட மாதிரி வரம்பு: {min} முதல் {max} வரை.',
-  chartCategory: 'வகை',
   chartAxisTotal: '{axis} மொத்தம்',
   chartPrimaryAxis: 'முதன்மை அச்சு',
   chartSecondaryAxis: 'துணை அச்சு',

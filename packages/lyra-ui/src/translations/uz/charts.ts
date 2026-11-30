@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'To‘liq taqsimotda {validCount} ta yaroqli namuna; ko‘rsatilgan oraliqlar chegaralaridan pastda {belowCount} ta va yuqorida {aboveCount} ta; {invalidCount} ta yaroqsiz namuna.',
   histogramDistributionRange: 'Kuzatilgan tanlanma oraligʻi: {min} dan {max} gacha.',
-  chartCategory: 'Turkum',
   chartAxisTotal: '{axis} jami',
   chartPrimaryAxis: 'Asosiy oʻq',
   chartSecondaryAxis: 'Ikkinchi oʻq',

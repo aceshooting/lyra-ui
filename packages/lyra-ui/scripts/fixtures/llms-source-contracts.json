@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "faededa4b9f23470d3a3",
+      "fingerprint": "040fc90c5c6432cc7050",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "8ade910405ae6fd7c2a6",
+      "fingerprint": "9e90bc08836670600949",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "c1cb198aafd6b3f4f96e",
+      "fingerprint": "9cb9ddcc82c14fe688fd",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "7a14269c313acb4a6d17",
+      "fingerprint": "a5b995278710cc0a112a",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "43644641b2a86cff3997",
+      "fingerprint": "076518acd77658d21d75",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15519,7 +15519,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "d59c5143c3b787078981",
+      "fingerprint": "21ed1f449db28134d645",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15653,7 +15653,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "708fa9861c9cb88585fb",
+      "fingerprint": "efcbb5110d94cf9019a0",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "7d9b291462a4654e65ab",
+      "fingerprint": "0998a8f941709f75a481",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "992647dc0a9646e30d13",
+      "fingerprint": "671d4648de22ae555e01",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16814,7 +16814,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "62d6888acd6fe5b217cb",
+      "fingerprint": "784248ae65d8f2c3e4c2",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "a78e093b884914c8994d",
+      "fingerprint": "cf184480d99449a7cd6d",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "2205e70a7bdd76b2a354",
+      "fingerprint": "8bf376c3fbd4deef16a6",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17248,7 +17248,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "164deb09b074ace175f2",
+      "fingerprint": "9435bc6c3f828e88acbe",
       "routes": [
         "src/localization.ts"
       ],
@@ -23128,7 +23128,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "530b683e32138e12485f",
+      "fingerprint": "3f45a8c82f0ea3be9e41",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23886,6 +23886,90 @@
         "kind": "component",
         "tag": "lr-todo-list",
         "declaration": "LyraTodoItem"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripEdge",
+      "kind": "interface",
+      "fingerprint": "12105b8c0838ce294ebc",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripEdge"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripSegment",
+      "kind": "interface",
+      "fingerprint": "d31407137aa675977ee4",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripSegment"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripTick",
+      "kind": "interface",
+      "fingerprint": "3db5f70d977f31ad186f",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripTick"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripKind",
+      "kind": "interface",
+      "fingerprint": "dbd6a9e03d8c1814f692",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripKind"
       }
     }
   ],

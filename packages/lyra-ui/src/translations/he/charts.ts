@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} דגימות תקינות בהתפלגות המלאה; {belowCount} מתחת ו-{aboveCount} מעל לטווחים המוצגים; {invalidCount} דגימות לא תקינות.',
   histogramDistributionRange: 'טווח הדגימות שנצפה: {min} עד {max}.',
-  chartCategory: 'קטגוריה',
   chartAxisTotal: 'סך הכול בציר {axis}',
   chartPrimaryAxis: 'ציר ראשי',
   chartSecondaryAxis: 'ציר משני',

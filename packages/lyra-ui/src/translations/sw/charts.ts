@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Sampuli halali {validCount} katika usambazaji mzima; {belowCount} chini na {aboveCount} juu ya mipaka ya vipindi vilivyoonyeshwa; sampuli batili {invalidCount}.',
   histogramDistributionRange: 'Masafa ya sampuli yaliyoonekana: {min} hadi {max}.',
-  chartCategory: 'Kategoria',
   chartAxisTotal: 'Jumla ya {axis}',
   chartPrimaryAxis: 'Mhimili mkuu',
   chartSecondaryAxis: 'Mhimili wa pili',

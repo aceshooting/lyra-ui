@@ -290,6 +290,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-thread-list': ['lr-conversation-item', 'lr-empty', 'lr-live-region', 'lr-pagination', 'lr-thread-list', 'lr-virtual-list'],
   'lr-time-input': ['lr-time-input'],
   'lr-time-range': ['lr-time-range'],
+  'lr-time-strip': ['lr-time-strip'],
   'lr-time-zone-picker': ['lr-combobox', 'lr-empty', 'lr-option', 'lr-select', 'lr-time-zone-picker'],
   'lr-timeline': ['lr-relative-time', 'lr-timeline', 'lr-timeline-item'],
   'lr-timeline-item': ['lr-relative-time', 'lr-timeline-item'],

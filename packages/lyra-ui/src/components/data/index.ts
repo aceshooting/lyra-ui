@@ -25,6 +25,7 @@ export * from '../lr-sequence-strip.js';
 export * from '../lr-sparkline.js';
 export * from '../lr-stat.js';
 export * from '../lr-table.js';
+export * from '../lr-time-strip.js';
 export * from '../lr-timeline-item.js';
 export * from '../lr-timeline.js';
 export * from '../lr-todo-list.js';

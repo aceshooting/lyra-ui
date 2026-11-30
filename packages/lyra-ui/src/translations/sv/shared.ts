@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Grafvyn kunde inte läsas in.',
   graphSourceRecordMissing: 'Den här grafposten är inte tillgänglig.',
   notInCatalog: 'finns inte i katalogen',
+  chartCategory: 'Kategori',
   chartTotal: 'Totalt',
   chartLegend: 'Diagramförklaring',
   resetZoom: 'Återställ zoom',

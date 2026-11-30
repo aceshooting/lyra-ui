@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Derīgi paraugi visā sadalījumā: {validCount}; zem attēlotajiem intervāliem: {belowCount}, virs tiem: {aboveCount}; nederīgi paraugi: {invalidCount}.',
   histogramDistributionRange: 'Novēroto paraugu diapazons: no {min} līdz {max}.',
-  chartCategory: 'Kategorija',
   chartAxisTotal: '{axis}: kopā',
   chartPrimaryAxis: 'Primārā ass',
   chartSecondaryAxis: 'Sekundārā ass',

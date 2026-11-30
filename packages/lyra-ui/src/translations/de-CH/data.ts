@@ -7,6 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  timeStripSummary: 'Abschnitte: {count}. Achse: {min}–{max}.',
   queryBuilderOperatorGreaterThan: 'Grösser als',
   queryBuilderOperatorGreaterThanOrEqual: 'Grösser oder gleich',
 };

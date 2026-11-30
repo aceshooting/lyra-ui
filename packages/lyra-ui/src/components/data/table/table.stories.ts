@@ -1218,6 +1218,19 @@ export const StackedOnNarrowAllocations: Story = {
   </div>`,
 };
 
+const wrappedStackColumns: TableColumn<DemoRow>[] = [
+  { key: 'name', label: 'Name', stackSpan: 'full', rowHeader: true, cell: (r) => r.name },
+  { key: 'csv', label: 'CSV download', stackLabel: false, cell: (r) => html`<a download="score.csv" href=${'data:text/csv,' + r.score}>Download CSV</a>` },
+  { key: 'text', label: 'Text download', stackLabel: false, cell: (r) => html`<a download="score.txt" href=${'data:text/plain,' + r.score}>Download text</a>` },
+];
+
+export const StackedWithInlineActions: Story = {
+  render: () => html`<div style="inline-size: 320px">
+    <lr-table caption="Account scores" stack="auto" stack-layout="wrap" stack-header="hidden"
+      .columns=${wrappedStackColumns} .rows=${rows} .rowKey=${(r: DemoRow) => r.id}></lr-table>
+  </div>`,
+};
+
 const statusColumns: TableColumn<DemoRow>[] = [
   { key: 'name', label: 'Name', rowHeader: true, cell: (r) => r.name },
   { key: 'score', label: 'Score', sortable: true, align: 'end', cell: (r) => r.score },

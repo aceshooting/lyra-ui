@@ -276,6 +276,7 @@ import './components/lr-thinking-panel.js';
 import './components/lr-thread-list.js';
 import './components/lr-time-input.js';
 import './components/lr-time-range.js';
+import './components/lr-time-strip.js';
 import './components/lr-time-zone-picker.js';
 import './components/lr-timeline.js';
 import './components/lr-timeline-item.js';

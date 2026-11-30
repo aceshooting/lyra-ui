@@ -13,6 +13,15 @@
       "components/forms/checkbox/"
     ]
   },
+  "dist/components/lr-bar-list.js": {
+    "includedOptionalPeers": [],
+    "forbiddenInputs": [
+      "components/lr-tooltip.js",
+      "components/overlays/overlay/tooltip.class.js",
+      "internal/positioner.js",
+      "node_modules/@floating-ui/"
+    ]
+  },
   "dist/components/lr-code-block-core.js": {
     "includedOptionalPeers": [
       "shiki"

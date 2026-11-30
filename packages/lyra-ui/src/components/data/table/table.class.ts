@@ -46,14 +46,14 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import { ColumnResizePointerSession, columnResizeAriaValues, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from '../../../internal/column-resize.js';
 import { isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
-import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, frozenArray, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_HEADER, TABLE_PAGINATION_FORMAT, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
+import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, frozenArray, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_PAGINATION_FORMAT, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn, LYRA_DEFAULT_showAllColumns, LYRA_DEFAULT_showFewerColumns, LYRA_DEFAULT_tableAdditionalColumns, LYRA_DEFAULT_tableEditCell, LYRA_DEFAULT_tableEditCellInRow, LYRA_DEFAULT_tableFilterLabel, LYRA_DEFAULT_tableFilterPlaceholder, LYRA_DEFAULT_tableLoading, LYRA_DEFAULT_tableLoadingMore, LYRA_DEFAULT_tableRowLimit, LYRA_DEFAULT_tableRowTotal } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_details, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { TableLoadingAppearance, TableEdgeAlign, TableColumnEditTrigger, TableColumnEditOption, TableSelectionMode, TableExpansionMode, TableSortMode, TableSortIndicators, TableScrollMode, TableSortDirection, TableStackMode, TableStackHeader, TableRowAttributes, TableRowAttributeValue, TableGroupFooter, TableColumnWrap, TableSortRequestDetail, TableSortCommitDetail, TableSortDetail, TableColumn, LyraTableEventMap } from './table-support.js';
+export type { TableLoadingAppearance, TableEdgeAlign, TableColumnEditTrigger, TableColumnEditOption, TableSelectionMode, TableExpansionMode, TableSortMode, TableSortIndicators, TableScrollMode, TableSortDirection, TableStackMode, TableStackLayout, TableStackHeader, TableRowAttributes, TableRowAttributeValue, TableGroupFooter, TableColumnWrap, TableSortRequestDetail, TableSortCommitDetail, TableSortDetail, TableColumn, LyraTableEventMap } from './table-support.js';
 /** Bounded client projection used by a bare table. Pagination keeps every row reachable while
  * avoiding an unbounded row-by-column DOM allocation. */
 const DEFAULT_PAGE_SIZE = 100;
@@ -580,6 +580,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (old === normalized) return;
     this._stack = normalized;
     this.requestUpdate('stack', old);
+  }
+  private _stackLayout: TableStackLayout = 'lines';
+  /** How cells flow while stacked. The default `lines` gives each cell a line. With `wrap`,
+   *  adjacent cells share available space unless the column sets `stackSpan: 'full'`. */
+  @property({ attribute: 'stack-layout', reflect: true, converter: TABLE_STACK_LAYOUT })
+  get stackLayout(): TableStackLayout {
+    return this._stackLayout;
+  }
+  set stackLayout(next: TableStackLayout) {
+    const normalized = TABLE_STACK_LAYOUT.normalizeReflected(this, 'stackLayout', next);
+    const old = this._stackLayout;
+    if (normalized === old) return;
+    this._stackLayout = normalized;
+    this.requestUpdate('stackLayout', old);
   }
   private _stackHeader: TableStackHeader = 'visible';
   /** What the column header strip shows while rows are stacked (`stack` is `'always'`, or `'auto'`
@@ -3791,7 +3805,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                             const cellTitle = editing ? undefined : col.cellTitle?.(row);
                             // Bound flush to the cell: a cellStyle white-space that preserves breaks
                             // would otherwise paint the template's indentation as a blank line.
-                            const label = stacked ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
+                            const label = stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
                             const body = editing
                               ? this.renderCellEditor(row, col, token, alwaysOn, renderedEntries.length > 1 ? rowName : undefined)
                               : this.renderCellContent(col, row);
@@ -3804,6 +3818,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               scope="row"
                               data-row-header
                               data-col-key=${col.key}
+                              ?data-stack-full=${stacked && this._stackLayout === 'wrap' && col.stackSpan === 'full'}
                               data-align=${col.align ?? 'start'}
                               data-priority=${col.priority ?? nothing}
                               data-sticky=${stickyDirection(col.sticky) ?? nothing}
@@ -3820,6 +3835,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               part="cell"
                               role="gridcell"
                               data-col-key=${col.key}
+                              ?data-stack-full=${stacked && this._stackLayout === 'wrap' && col.stackSpan === 'full'}
                               data-align=${col.align ?? 'start'}
                               data-priority=${col.priority ?? nothing}
                               data-sticky=${stickyDirection(col.sticky) ?? nothing}

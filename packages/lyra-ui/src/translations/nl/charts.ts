@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} geldige meetwaarden in de volledige verdeling; {belowCount} onder en {aboveCount} boven de weergegeven klassen; {invalidCount} ongeldige meetwaarden.',
   histogramDistributionRange: 'Waargenomen steekproefbereik: {min} tot {max}.',
-  chartCategory: 'Categorie',
   chartAxisTotal: 'Totaal {axis}',
   chartPrimaryAxis: 'Primaire as',
   chartSecondaryAxis: 'Secundaire as',

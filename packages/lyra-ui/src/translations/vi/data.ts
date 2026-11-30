@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} khoảng',
   },
+  timeStripSummary: 'Đoạn: {count}. Trục: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'Bắt đầu',
+  timeStripEnd: 'Kết thúc',
+  timeStripEdge: 'Phạm vi được đánh dấu',
   noColumns: 'Chưa cấu hình cột nào',
   dataGridColumnMenu: 'Tùy chọn cho {label}',
   dataGridPinStart: 'Ghim {label} vào đầu',

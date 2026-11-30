@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'د ګراف لید پورته نه شو.',
   graphSourceRecordMissing: 'د ګراف دا ریکارډ شتون نه لري.',
   notInCatalog: 'په کتلاګ کې نشته',
+  chartCategory: 'ډول',
   chartTotal: 'ټولټال',
   chartLegend: 'د چارټ د نښو تشریح',
   resetZoom: 'لویوالی بېرته سمول',

@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Níorbh fhéidir amharc an ghraif a lódáil.',
   graphSourceRecordMissing: 'Níl an taifead graif seo ar fáil.',
   notInCatalog: 'níl sé sa chatalóg',
+  chartCategory: 'Catagóir',
   chartTotal: 'Iomlán',
   chartLegend: 'Eochair na cairte',
   resetZoom: 'Athshocraigh an zúmáil',

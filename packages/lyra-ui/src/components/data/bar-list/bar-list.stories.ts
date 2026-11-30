@@ -70,3 +70,12 @@ export const SelectableWithMarkers: StoryObj = {
         secondary: 'Two provisional responses' },
     ]}><em slot="secondary-postal">Two responses await confirmation.</em></lr-bar-list>`,
 };
+
+/** Label links can be activated independently of the row selection. */
+export const RichLabelsAndHintTooltips: StoryObj = {
+  render: () => html`<lr-bar-list label="Survey responses" selectable hint-mode="tooltip"
+    .items=${[
+      { key: 'online', label: 'Online', value: 42, hint: 'Responses submitted through the website.' },
+      { key: 'postal', label: 'Postal', value: 24 },
+    ]}><a slot="label-postal" href="#postal-responses">Postal responses</a></lr-bar-list>`,
+};

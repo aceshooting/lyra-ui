@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'گراف جو ڏيک لوڊ نه ٿي سگهيو.',
   graphSourceRecordMissing: 'گراف جو هي رڪارڊ دستياب ناهي.',
   notInCatalog: 'فهرست ۾ موجود ناهي',
+  chartCategory: 'زمرو',
   chartTotal: 'ڪل',
   chartLegend: 'چارٽ جي نشانين جي وضاحت',
   resetZoom: 'زوم بحال ڪريو',

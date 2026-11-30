@@ -10,11 +10,28 @@ it('serves selected rows, marker geometry, secondary text and hints, then hydrat
   const root = served.querySelector('lr-bar-list')!.shadowRoot!;
   expect(root.querySelector('button')?.getAttribute('aria-pressed')).to.equal('true');
   expect(root.querySelector<HTMLElement>('[part="marker"]')!.style.inlineSize).to.equal('20%');
-  expect(root.querySelector('slot')?.textContent).to.equal('Two provisional');
+  expect(root.querySelector('slot[name=secondary-alpha]')?.textContent).to.equal('Two provisional');
   expect(root.querySelector('details')?.textContent).to.include('Reviewed monthly');
   const list = await ssrFixture<LyraBarList>(template);
   list.shadowRoot!.querySelector('button')!.click();
   await list.updateComplete;
   expect(list.selected).to.equal('');
   expect(list.shadowRoot!.querySelector('button')?.getAttribute('aria-pressed')).to.equal('false');
+});
+
+it('serves a keyed label and tooltip hint and preserves independent controls after hydration', async () => {
+  const template = html`<lr-bar-list selectable hint-mode="tooltip" .items=${[
+    { key: 'alpha', label: 'Alpha', value: 10, hint: 'Reviewed monthly' },
+  ]}><button slot="label-alpha">First category</button></lr-bar-list>`;
+  const served = await ssrStaticDocument(template);
+  const root = served.querySelector('lr-bar-list')!.shadowRoot!;
+  expect(root.querySelector('slot[name=label-alpha]')?.textContent).to.equal('Alpha');
+  expect(root.querySelector('[role="tooltip"]')?.textContent).to.equal('Reviewed monthly');
+  const list = await ssrFixture<LyraBarList>(template);
+  const label = list.querySelector('button')!;
+  expect(label.assignedSlot?.name).to.equal('label-alpha');
+  label.click();
+  expect(list.selected).to.equal('');
+  list.shadowRoot!.querySelector('button')!.click();
+  expect(list.selected).to.equal('alpha');
 });

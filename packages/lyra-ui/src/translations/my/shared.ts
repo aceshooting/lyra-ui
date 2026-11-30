@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'ဂရပ်မြင်ကွင်းကို တင်၍မရပါ။',
   graphSourceRecordMissing: 'ဤဂရပ်မှတ်တမ်းကို မရရှိနိုင်ပါ။',
   notInCatalog: 'စာရင်းတွင် မရှိပါ',
+  chartCategory: 'အမျိုးအစား',
   chartTotal: 'စုစုပေါင်း',
   chartLegend: 'ဇယား သင်္ကေတညွှန်း',
   resetZoom: 'ချဲ့မှုကို ပြန်လည်သတ်မှတ်ရန်',

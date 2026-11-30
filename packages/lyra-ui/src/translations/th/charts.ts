@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'มีตัวอย่างที่ใช้ได้ {validCount} รายการในการแจกแจงทั้งหมด อยู่ต่ำกว่าและสูงกว่าขอบเขตช่วงที่แสดง {belowCount} และ {aboveCount} รายการตามลำดับ และมีตัวอย่างที่ใช้ไม่ได้ {invalidCount} รายการ',
   histogramDistributionRange: 'ช่วงตัวอย่างที่สังเกตได้: {min} ถึง {max}',
-  chartCategory: 'หมวดหมู่',
   chartAxisTotal: '{axis} ทั้งหมด',
   chartPrimaryAxis: 'แกนหลัก',
   chartSecondaryAxis: 'แกนรอง',

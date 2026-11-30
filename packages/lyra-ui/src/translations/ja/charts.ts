@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '分布全体の有効なサンプルは {validCount} 件です。表示中の階級より下は {belowCount} 件、上は {aboveCount} 件です。無効なサンプルは {invalidCount} 件です。',
   histogramDistributionRange: '観測されたサンプルの範囲：{min}～{max}。',
-  chartCategory: 'カテゴリ',
   chartAxisTotal: '{axis} の合計',
   chartPrimaryAxis: '主軸',
   chartSecondaryAxis: '第 2 軸',

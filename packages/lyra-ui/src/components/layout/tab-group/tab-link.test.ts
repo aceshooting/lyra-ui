@@ -1,11 +1,96 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraTabGroup } from '../../lr-tab-group.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 
 describe('link tabs', () => {
+  it('paints native link and button tabs alike across interaction states', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group activation="manual">
+      <lr-tab panel="start">Start</lr-tab>
+      <lr-tab panel="button">Action</lr-tab>
+      <lr-tab panel="link" href="#link">Action</lr-tab>
+    </lr-tab-group>`);
+    group.style.setProperty('--lr-tab-group-tab-font-size', '21px');
+    group.style.setProperty('--lr-transition-fast', '0s');
+    group.style.setProperty('--lr-tab-group-hover-color', 'rgb(7, 8, 9)');
+    group.style.setProperty('--lr-tab-group-active-color', 'rgb(4, 5, 6)');
+    group.style.setProperty('--lr-tab-group-active-bg', 'rgb(1, 2, 3)');
+    group.style.setProperty('--lr-tab-group-selected-color', 'rgb(10, 11, 12)');
+    group.style.setProperty('--lr-tab-group-indicator-color', 'rgb(13, 14, 15)');
+    group.addEventListener('lr-tab-group-select-request', event => event.preventDefault());
+
+    const control = (name: string) => group.shadowRoot!.querySelector<HTMLElement>(`[part="tab"][data-slot="${name}"]`)!;
+    const paint = (tab: HTMLElement) => {
+      const style = getComputedStyle(tab);
+      return {
+        decoration: style.textDecorationLine,
+        font: style.font,
+        color: style.color,
+        background: style.backgroundColor,
+        indicator: style.borderBlockEndColor,
+        outline: style.outline,
+        opacity: style.opacity,
+      };
+    };
+    const button = control('button');
+    const link = control('link');
+    expect(button.localName).to.equal('button');
+    expect(link.localName).to.equal('a');
+    expect(link.getAttribute('href')).to.equal('#link');
+    expect(getComputedStyle(link).fontSize).to.equal('21px');
+    expect(paint(link).decoration).to.equal('none');
+    expect(paint(link)).to.deep.equal(paint(button));
+
+    const restingColor = paint(button).color;
+    const interaction = async (tab: HTMLElement) => {
+      try {
+        await hoverUntilMatched(tab, 'The tab never received pointer hover');
+        await waitUntil(() => getComputedStyle(tab).color === 'rgb(7, 8, 9)');
+        const hovered = paint(tab);
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => getComputedStyle(tab).backgroundColor === 'rgb(1, 2, 3)');
+        await waitUntil(() => getComputedStyle(tab).color === 'rgb(4, 5, 6)');
+        const pressed = paint(tab);
+        await resetMouse();
+        await focusByKeyboard(tab);
+        expect(tab.matches(':focus-visible')).to.equal(true);
+        await waitUntil(() => getComputedStyle(tab).color === restingColor
+          && getComputedStyle(tab).backgroundColor === 'rgba(0, 0, 0, 0)');
+        const focused = paint(tab);
+        expect(focused.outline).to.include('solid');
+        tab.blur();
+        return { hovered, pressed, focused };
+      } finally {
+        await resetMouse();
+      }
+    };
+    expect(await interaction(link)).to.deep.equal(await interaction(button));
+
+    const selected = async (tab: HTMLElement, panel: string) => {
+      group.show(panel);
+      await group.updateComplete;
+      expect(tab.getAttribute('aria-selected')).to.equal('true');
+      await waitUntil(() => getComputedStyle(tab).color === 'rgb(10, 11, 12)');
+      expect(tab.querySelector('[part="active-tab-indicator"]') !== null).to.equal(true);
+      await waitUntil(() => getComputedStyle(tab).borderBlockEndColor === 'rgb(13, 14, 15)');
+      return paint(tab);
+    };
+    expect(await selected(link, 'link')).to.deep.equal(await selected(button, 'button'));
+
+    for (const tab of group.querySelectorAll('lr-tab[panel="button"], lr-tab[panel="link"]')) {
+      tab.setAttribute('disabled', '');
+    }
+    await waitUntil(() => control('link').getAttribute('aria-disabled') === 'true'
+      && control('button').getAttribute('aria-disabled') === 'true');
+    expect(control('link').hasAttribute('href')).to.equal(false);
+    expect(getComputedStyle(control('link')).pointerEvents).to.equal('none');
+    await waitUntil(() => getComputedStyle(control('button')).color === restingColor);
+    expect(paint(control('link'))).to.deep.equal(paint(control('button')));
+  });
+
   it('localizes the close affordance and keeps closing a link separate from activation', async () => {
     const group = await fixture<LyraTabGroup>(html`<lr-tab-group>
       <lr-tab panel="a">Local</lr-tab><lr-tab panel="b" href="#b" closable>Linked</lr-tab>

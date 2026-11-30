@@ -37,7 +37,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
 - **Form controls & inputs** — 36 tags in `components/forms/`
-- **Data display, dashboards & flow canvas** — 34 tags in `components/data/`
+- **Data display, dashboards & flow canvas** — 35 tags in `components/data/`
 - **Layout, navigation & structure** — 41 tags in `components/layout/`
 - **Overlays, status & feedback** — 23 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 24 tags in `components/utility/`
@@ -187,7 +187,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 312
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 313
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -6622,6 +6622,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewReactProps;
   'lr-tool-select-dialog': LyraToolSelectDialogReactProps;
   'lr-tool-timeline': LyraToolTimelineReactProps;
+  'lr-time-strip': LyraTimeStripReactProps;
   'lr-todo-list': LyraTodoListReactProps;
   'lr-tooltip': LyraTooltipReactProps;
   'lr-tour': LyraTourReactProps;
@@ -7080,6 +7081,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraComponentTypeMap['lr-tool-result-view']['element'];
   'lr-tool-select-dialog': LyraComponentTypeMap['lr-tool-select-dialog']['element'];
   'lr-tool-timeline': LyraComponentTypeMap['lr-tool-timeline']['element'];
+  'lr-time-strip': LyraComponentTypeMap['lr-time-strip']['element'];
   'lr-todo-list': LyraComponentTypeMap['lr-todo-list']['element'];
   'lr-tooltip': LyraComponentTypeMap['lr-tooltip']['element'];
   'lr-tour': LyraComponentTypeMap['lr-tour']['element'];
@@ -7409,6 +7411,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewSvelteProps;
   'lr-tool-select-dialog': LyraToolSelectDialogSvelteProps;
   'lr-tool-timeline': LyraToolTimelineSvelteProps;
+  'lr-time-strip': LyraTimeStripSvelteProps;
   'lr-todo-list': LyraTodoListSvelteProps;
   'lr-tooltip': LyraTooltipSvelteProps;
   'lr-tour': LyraTourSvelteProps;
@@ -7908,6 +7911,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-tool-result-view': LyraToolResultViewVueProps;
   'lr-tool-select-dialog': LyraToolSelectDialogVueProps;
   'lr-tool-timeline': LyraToolTimelineVueProps;
+  'lr-time-strip': LyraTimeStripVueProps;
   'lr-todo-list': LyraTodoListVueProps;
   'lr-tooltip': LyraTooltipVueProps;
   'lr-tour': LyraTourVueProps;
@@ -18643,11 +18647,9 @@ editOptions?: { value: string; label: string }[], footer?, cellStyle?, cellPart?
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
-  **`cell()` output renders inside the table's shadow root**, so class rules from the page or from
-  the component that owns the table never reach it (only inherited properties and custom
-  properties cross): ``cell: () => html`<span class="muted">…</span>` `` stays unstyled by the
-  owner's `.muted` rule. The table provides `.lr-visually-hidden` inside its shadow root for
-  screen-reader-only text. For an abbreviation, use
+  **`cell()` renders in the table's shadow root.** Inherited properties and custom properties
+  cross that boundary. Outer class rules cannot style cell templates. Use the table's
+  `.lr-visually-hidden` class for screen-reader-only text, for example
   ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
   Style cell content from outside with `::part()` instead —
   `cellPart(row) => string | undefined` wraps that column's resting content in a `display: block`
@@ -18655,14 +18657,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
   an open inline editor), and a `part` attribute written inside a `cell()` template is equally a
   part of the table. Prefix those names (`cell-…`) so they never collide with the table's own parts.
-  **Reserved part names:** every part listed under Parts below — `cell`, `cell-content`,
-  `cell-label`, `cell-link`, `cell-editor`, `row`, `header-cell`, `empty-*`, `error-*`,
-  `pagination-*` and the rest — is the table's own. A `cellPart` result reusing one (for example
-  `cell-label`, which then also matches every `::part(cell-label)` rule for the stacked caption)
-  still applies, but a development build warns once per colliding name. For text layout
-  (`white-space`, line clamping, `text-overflow`) prefer `cellPart` plus a `::part()` rule over
-  `cellStyle`: the wrapper holds only the value, while `cellStyle` lands on the whole `<td>`, which
-  in stacked mode also holds the `cell-label` caption:
+  **Reserved part names:** names under Parts belong to the table. Reusing one still applies
+  its `::part()` rules and warns once per colliding name in development. For text wrapping,
+  clamping or overflow, use `cellPart` and `::part()` to style only the value. `cellStyle` styles
+  the whole `<td>`, including its stacked `cell-label` caption:
 
   ```ts
   columns = [{ key: 'name', label: 'Name',
@@ -18823,24 +18821,22 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   or expansion events. Reassign controlled key collections after raising it to restore excluded keys.
   At the key cap, existing keys retain priority over a newly toggled key; selection and expansion
   events report the actual retained state.
-- `stack: 'never'|'auto'|'always' = 'never'` (reflected) — responsive card layout for phones.
-  `'always'` renders every body row as a stacked block whose cells each show their column label as a
-  visible `[part="cell-label"]` caption (`aria-hidden`, since the column header already names the
-  cell) before the value; `'auto'` stacks only while `[part="base"]` is narrower than
-  `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved live, so `em`/`rem`/`px`
-  all work — a custom property cannot drive a `@container` query, so the component measures it).
-  The grid/row/gridcell roles, sortable headers (wrapped into a strip above the cards), selection,
-  activation, editing, expansion and `href` links keep working; `sticky` columns stop pinning while
-  stacked. `--lr-table-stack-label-inline-size` (default `40%`) sets the caption's inline size. Unsupported
-  values normalize to `'never'`, which renders exactly the previous markup. While stacked, the
-  `caption` spans the cards' full width.
-- `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) — what the
-  column header strip shows while rows are stacked; no effect on the grid. `'visible'` keeps every
-  header wrapped into a strip above the cards. `'sortable'` keeps only the sortable headers, as a
-  compact sort strip (no strip at all when no column is sortable); `'hidden'` keeps none, since each
-  card's `cell-label` captions already name its values. A header left out of the strip is visually
-  hidden, not removed: it still names its column's cells for assistive technology, and it is shown
-  again while it holds keyboard focus. Unsupported values normalize to `'visible'`.
+- `stackLayout: 'lines'|'wrap' = 'lines'` (reflected as `stack-layout`) controls stacked cell flow.
+  In `wrap`, cells share lines in column order. Set `stackSpan: 'full'` for a whole line.
+  `'inline'` is the default. Set `stackLabel: false` to hide the caption and retain the header's
+  accessible name. Name action controls separately.
+- `stack: 'never'|'auto'|'always' = 'never'` (reflected) — responsive cards.
+  `'always'` stacks every row. Cells display a `cell-label` caption before the value by default,
+  hidden from assistive technology because the column header names the cell. `'auto'` stacks when
+  `base` is narrower than `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved
+  live in `em`, `rem` or `px`). Grid roles, sorting, selection, activation, editing, expansion and
+  cell links still work. Sticky columns stop pinning. `--lr-table-stack-label-inline-size`
+  (default `40%`) sets caption width. The table caption spans the cards. Invalid values use `'never'`
+  and preserve the grid markup.
+- `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) controls the
+  header strip above stacked cards. `'visible'` shows every header. `'sortable'` shows only sortable
+  headers and omits the strip when there are none. `'hidden'` hides all headers. Hidden headers name
+  cells and become visible on keyboard focus. Grid mode is unaffected. Invalid values use `'visible'`.
 
   ```html
   <lr-table caption="Accounts" stack="auto" stack-header="sortable"></lr-table>
@@ -25020,6 +25016,7 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 **Properties:**
 
 - `items: readonly LyraBarListItem[] = []` (property only)
+- `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip.
 - `selectable: boolean = false` enables native toggle buttons for uniquely keyed rows.
 - `selected: string = ''` is the selected key. The empty string means no selection.
 - `label: string = ''` (accessible name of the list)
@@ -25046,7 +25043,11 @@ Click, Enter, or Space selects a row. Activating the selected row clears selecti
 selection is silent. Missing, blank or repeated keys leave the corresponding rows static.
 Use a stable key distinct from the localized display label to preserve row identity after sorting.
 
-**Slots:** `secondary-<key>` accepts rich secondary content for that unique row key. Its fallback
+**Slots:** `label-<key>` accepts rich label content and falls back to the row's `label`. The row
+toggle takes its accessible name from the displayed label and formatted value. A slotted link
+or button keeps its own focus and activation. Give icon-only label content an accessible name.
+
+`secondary-<key>` accepts rich secondary content for that unique row key. Its fallback
 is the caller's `secondary` text. Secondary links and the separately focusable `hint` disclosure
 are outside the row button, so using either leaves selection alone.
 
@@ -25056,8 +25057,13 @@ are outside the row button, so using either leaves selection alone.
 default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block size, default
 `var(--lr-size-2rem)`). A `variant` row uses `--lr-color-<variant>-fill-quiet`.
 
-A valid CSS `color` overrides the row's variant. The label keeps a surface-colored backing
-over caller-defined colors. An invalid color falls back to the variant or default fill.
+The tooltip uses `--lr-overlay-surface` for its background, `--lr-overlay-border` for
+its border, `--lr-overlay-radius` for its corners, and `--lr-overlay-shadow-anchored`
+for its shadow.
+
+A valid CSS `color` overrides the row's variant. An invalid color falls back to the variant or
+default fill. Every label, including rich slotted content, uses the theme's text and surface
+colors over the bar. In forced-colors mode the label uses the system text and canvas colors.
 `markerValue` uses the same absolute units as the row's value. The logical end of the bar
 hatches the marked fraction of the row. When an explicit `max` caps a bar, that fraction
 is preserved within the visible bar. Negative and non-finite markers are
@@ -25263,6 +25269,77 @@ empty state is visible immediately. Supply a named `empty` slot to replace it. T
   ];
 </script>
 ```
+
+## `lr-time-strip`
+
+Use a numeric axis for a single row of intervals. Choose the units and origin for
+`min`, `max`, and all positions. For a day measured in elapsed minutes, set `max`
+from its actual duration, including daylight-saving changes. Gaps stay empty.
+Intervals intersecting the axis are clipped, and overlapping intervals share a row.
+The table reports visible endpoints. Assign new arrays when data changes.
+
+```html
+<lr-time-strip id="periods" min="0" max="120" label="Room use"></lr-time-strip>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-time-strip.js';
+  const strip = document.querySelector('#periods');
+  strip.kinds = [
+    { kind: 'occupied', label: 'Occupied', color: 'var(--lr-color-chart-1)' },
+    { kind: 'unobserved', label: 'Unobserved', height: 0.6, style: 'pattern' },
+  ];
+  strip.segments = [
+    { start: 5, end: 35, kind: 'occupied', label: 'Workshop' },
+    { start: 60, end: 100, kind: 'unobserved' },
+  ];
+  strip.edges = [{ start: 25, end: 35, label: '+10 min' }];
+  strip.ticks = [{ value: 0, label: '09:00' }, { value: 120, label: '11:00' }];
+</script>
+```
+
+Set `color` on a segment to override its kind's color. Each kind accepts a `height`
+fraction from 0 to 1 and a `style` of `solid`, `outline`, or `pattern`. Arrow keys
+inspect adjacent segments in the reading direction. Home and End inspect the first
+and last. Escape dismisses the tooltip. The legend counts visible segments. Set
+`summary` to supply a domain-specific summary in the caller's language.
+
+**CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`.
+`tooltip` shows the inspected segment. `edge` marks an interval and `tick` labels an
+axis position. `legend` and `summary` report visible segments, `table` exposes the
+alternative view, and `empty` displays the empty state.
+
+**Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
+to change the height of a full-size segment.
+
+- **`components-data-time-strip-time-strip-contracts`** — Interval, axis tick, and kind types.
+  Import the types from `@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js`.
+
+  `TimeStripEdge {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+  }`
+
+  `TimeStripSegment {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+    readonly kind: string;
+    readonly color?: string;
+  }`
+  The segment inherits `start`, `end`, and `label` from `TimeStripEdge`.
+
+  `TimeStripTick {
+    readonly value: number;
+    readonly label: string;
+  }`
+
+  `TimeStripKind {
+    readonly kind: string;
+    readonly label?: string;
+    readonly color?: string;
+    readonly height?: number;
+    readonly style?: TimeStripStyle;
+  }`
 
 # Layout, navigation & structure (`components/layout/`)
 

@@ -76,6 +76,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Enweghị ike ibunye nlele graf.',
   graphSourceRecordMissing: 'Ndekọ graf a adịghị.',
   notInCatalog: 'adịghị na katalọgụ',
+  chartCategory: 'Otu',
   chartTotal: 'Ngụkọta',
   chartLegend: 'Nkọwa akara eserese',
   resetZoom: 'Tọgharịa nlele',

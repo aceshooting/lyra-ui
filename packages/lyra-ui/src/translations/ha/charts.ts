@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Ingantattun samfurori {validCount} a dukkan rarrabawar; {belowCount} suna ƙasa da iyakar ƙasa ta rukunan tazara da aka nuna, kuma {aboveCount} suna sama da iyakar sama; samfurori marasa inganci {invalidCount}.',
   histogramDistributionRange: 'Zangon samfurorin da aka lura: {min} zuwa {max}.',
-  chartCategory: 'Rukuni',
   chartAxisTotal: 'Jimlar {axis}',
   chartPrimaryAxis: 'Babban layin ma’auni',
   chartSecondaryAxis: 'Layin ma’auni na biyu',

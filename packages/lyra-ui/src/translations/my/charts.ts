@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'ဖြန့်ဝေမှုတစ်ခုလုံးတွင် မှန်ကန်သော နမူနာ {validCount} ခုရှိသည်။ ပြသထားသော အပိုင်းအခြားများအောက်တွင် {belowCount} ခုနှင့် အထက်တွင် {aboveCount} ခုရှိသည်။ မမှန်ကန်သော နမူနာ {invalidCount} ခုရှိသည်။',
   histogramDistributionRange: 'တွေ့ရှိထားသော နမူနာအပိုင်းအခြား။ {min} မှ {max} အထိ။',
-  chartCategory: 'အမျိုးအစား',
   chartAxisTotal: '{axis} စုစုပေါင်း',
   chartPrimaryAxis: 'အဓိကဝင်ရိုး',
   chartSecondaryAxis: 'ဒုတိယဝင်ရိုး',

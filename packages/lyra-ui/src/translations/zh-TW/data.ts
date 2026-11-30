@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count}個區間',
   },
+  timeStripSummary: '區段：{count}。座標軸：{min}–{max}。',
+  timeStripSegment: '{label}，{start}–{end}',
+  timeStripStart: '開始',
+  timeStripEnd: '結束',
+  timeStripEdge: '標記範圍',
   noColumns: '未配置任何列',
   dataGridColumnMenu: '{label} 的選項',
   dataGridPinStart: '將 {label} 固定到開頭',

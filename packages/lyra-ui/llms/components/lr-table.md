@@ -59,11 +59,9 @@ editOptions?: { value: string; label: string }[], footer?, cellStyle?, cellPart?
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
-  **`cell()` output renders inside the table's shadow root**, so class rules from the page or from
-  the component that owns the table never reach it (only inherited properties and custom
-  properties cross): ``cell: () => html`<span class="muted">…</span>` `` stays unstyled by the
-  owner's `.muted` rule. The table provides `.lr-visually-hidden` inside its shadow root for
-  screen-reader-only text. For an abbreviation, use
+  **`cell()` renders in the table's shadow root.** Inherited properties and custom properties
+  cross that boundary. Outer class rules cannot style cell templates. Use the table's
+  `.lr-visually-hidden` class for screen-reader-only text, for example
   ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
   Style cell content from outside with `::part()` instead —
   `cellPart(row) => string | undefined` wraps that column's resting content in a `display: block`
@@ -71,14 +69,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
   an open inline editor), and a `part` attribute written inside a `cell()` template is equally a
   part of the table. Prefix those names (`cell-…`) so they never collide with the table's own parts.
-  **Reserved part names:** every part listed under Parts below — `cell`, `cell-content`,
-  `cell-label`, `cell-link`, `cell-editor`, `row`, `header-cell`, `empty-*`, `error-*`,
-  `pagination-*` and the rest — is the table's own. A `cellPart` result reusing one (for example
-  `cell-label`, which then also matches every `::part(cell-label)` rule for the stacked caption)
-  still applies, but a development build warns once per colliding name. For text layout
-  (`white-space`, line clamping, `text-overflow`) prefer `cellPart` plus a `::part()` rule over
-  `cellStyle`: the wrapper holds only the value, while `cellStyle` lands on the whole `<td>`, which
-  in stacked mode also holds the `cell-label` caption:
+  **Reserved part names:** names under Parts belong to the table. Reusing one still applies
+  its `::part()` rules and warns once per colliding name in development. For text wrapping,
+  clamping or overflow, use `cellPart` and `::part()` to style only the value. `cellStyle` styles
+  the whole `<td>`, including its stacked `cell-label` caption:
 
   ```ts
   columns = [{ key: 'name', label: 'Name',
@@ -239,24 +233,22 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   or expansion events. Reassign controlled key collections after raising it to restore excluded keys.
   At the key cap, existing keys retain priority over a newly toggled key; selection and expansion
   events report the actual retained state.
-- `stack: 'never'|'auto'|'always' = 'never'` (reflected) — responsive card layout for phones.
-  `'always'` renders every body row as a stacked block whose cells each show their column label as a
-  visible `[part="cell-label"]` caption (`aria-hidden`, since the column header already names the
-  cell) before the value; `'auto'` stacks only while `[part="base"]` is narrower than
-  `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved live, so `em`/`rem`/`px`
-  all work — a custom property cannot drive a `@container` query, so the component measures it).
-  The grid/row/gridcell roles, sortable headers (wrapped into a strip above the cards), selection,
-  activation, editing, expansion and `href` links keep working; `sticky` columns stop pinning while
-  stacked. `--lr-table-stack-label-inline-size` (default `40%`) sets the caption's inline size. Unsupported
-  values normalize to `'never'`, which renders exactly the previous markup. While stacked, the
-  `caption` spans the cards' full width.
-- `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) — what the
-  column header strip shows while rows are stacked; no effect on the grid. `'visible'` keeps every
-  header wrapped into a strip above the cards. `'sortable'` keeps only the sortable headers, as a
-  compact sort strip (no strip at all when no column is sortable); `'hidden'` keeps none, since each
-  card's `cell-label` captions already name its values. A header left out of the strip is visually
-  hidden, not removed: it still names its column's cells for assistive technology, and it is shown
-  again while it holds keyboard focus. Unsupported values normalize to `'visible'`.
+- `stackLayout: 'lines'|'wrap' = 'lines'` (reflected as `stack-layout`) controls stacked cell flow.
+  In `wrap`, cells share lines in column order. Set `stackSpan: 'full'` for a whole line.
+  `'inline'` is the default. Set `stackLabel: false` to hide the caption and retain the header's
+  accessible name. Name action controls separately.
+- `stack: 'never'|'auto'|'always' = 'never'` (reflected) — responsive cards.
+  `'always'` stacks every row. Cells display a `cell-label` caption before the value by default,
+  hidden from assistive technology because the column header names the cell. `'auto'` stacks when
+  `base` is narrower than `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved
+  live in `em`, `rem` or `px`). Grid roles, sorting, selection, activation, editing, expansion and
+  cell links still work. Sticky columns stop pinning. `--lr-table-stack-label-inline-size`
+  (default `40%`) sets caption width. The table caption spans the cards. Invalid values use `'never'`
+  and preserve the grid markup.
+- `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) controls the
+  header strip above stacked cards. `'visible'` shows every header. `'sortable'` shows only sortable
+  headers and omits the strip when there are none. `'hidden'` hides all headers. Hidden headers name
+  cells and become visible on keyboard focus. Grid mode is unaffected. Invalid values use `'visible'`.
 
   ```html
   <lr-table caption="Accounts" stack="auto" stack-header="sortable"></lr-table>

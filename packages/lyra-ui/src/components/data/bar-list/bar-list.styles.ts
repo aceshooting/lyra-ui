@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { focusRing } from '../../../internal/interactive-control.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
@@ -78,6 +79,50 @@ export const styles = css`
     white-space: nowrap;
   }
 
+  :where([part='row']:has([part='toggle'])) [part='label'] {
+    z-index: var(--lr-layer-content);
+    pointer-events: none;
+  }
+
+  [part='label'] ::slotted(*), [part='row'] [part='label']:where([data-tooltip]) {
+    pointer-events: auto;
+  }
+
+  [part='label']:where([data-tooltip]) {
+    justify-self: start;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
+  /* no-pressed-state: the label reveals a description on hover and focus without a press action. */
+  [part='label']:where([data-tooltip]):hover { text-decoration: underline dotted; }
+  [part='label']:focus-visible { ${focusRing} }
+
+  .hint-anchor {
+    position: relative;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    z-index: var(--lr-layer-content);
+  }
+  .hint-anchor:has(.hint-panel:not([hidden])) { z-index: var(--lr-layer-dropdown); }
+  .hint-anchor [part='label'] { display: block; }
+  .hint-panel {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 100%;
+    box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: min(100cqi, var(--lr-size-24rem));
+    overflow-wrap: anywhere;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    ${overlaySurface}
+    box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
+    color: var(--lr-color-text);
+    font-size: var(--lr-font-size-sm);
+  }
+
   [part='value'] {
     grid-row: 1;
     grid-column: 2;
@@ -88,7 +133,8 @@ export const styles = css`
     text-align: end;
   }
 
-  [part='label']:where([data-colored]) bdi {
+  [part='label'] bdi,
+  [part='label'] ::slotted(*) {
     color: var(--lr-color-text);
     background-color: var(--lr-color-surface);
   }
@@ -154,6 +200,10 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
+    [part='label'] bdi, [part='label'] ::slotted(*) {
+      color: CanvasText;
+      background-color: Canvas;
+    }
     [part='marker'] {
       color: CanvasText;
       forced-color-adjust: none;

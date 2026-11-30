@@ -86,6 +86,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'לא ניתן לטעון את תצוגת הגרף.',
   graphSourceRecordMissing: 'רשומת גרף זו אינה זמינה.',
   notInCatalog: 'לא בקטלוג',
+  chartCategory: 'קטגוריה',
   chartTotal: 'סך הכל',
   chartLegend: 'מקרא התרשים',
   resetZoom: 'אפס זום',

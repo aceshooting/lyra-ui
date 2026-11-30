@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} valid samples for di full distribution; {belowCount} below and {aboveCount} above di ranges wey dey show; {invalidCount} samples no valid.',
   histogramDistributionRange: 'Sample range wey dem observe: {min} to {max}.',
-  chartCategory: 'Kind',
   chartAxisTotal: '{axis}: all together',
   chartPrimaryAxis: 'Main axis',
   chartSecondaryAxis: 'Second axis',

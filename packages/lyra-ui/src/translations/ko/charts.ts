@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '전체 분포의 유효한 샘플은 {validCount}개입니다. 표시된 구간보다 아래에 {belowCount}개, 위에 {aboveCount}개가 있습니다. 유효하지 않은 샘플은 {invalidCount}개입니다.',
   histogramDistributionRange: '관측된 표본 범위: {min}~{max}.',
-  chartCategory: '카테고리',
   chartAxisTotal: '{axis} 합계',
   chartPrimaryAxis: '1차 Y 축',
   chartSecondaryAxis: '2차 축',

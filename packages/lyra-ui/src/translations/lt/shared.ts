@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Nepavyko įkelti grafo rodinio.',
   graphSourceRecordMissing: 'Šis grafo įrašas nepasiekiamas.',
   notInCatalog: 'nėra kataloge',
+  chartCategory: 'Kategorija',
   chartTotal: 'Iš viso',
   chartLegend: 'Diagramos legenda',
   resetZoom: 'Atkurti mastelį',

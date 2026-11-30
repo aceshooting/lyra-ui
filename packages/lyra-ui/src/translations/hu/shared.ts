@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'A gráfnézet betöltése nem sikerült.',
   graphSourceRecordMissing: 'Ez a gráfrekord nem érhető el.',
   notInCatalog: 'nincs a katalógusban',
+  chartCategory: 'Kategória',
   chartTotal: 'Összesen',
   chartLegend: 'A diagram jelmagyarázata',
   resetZoom: 'Nagyítás visszaállítása',

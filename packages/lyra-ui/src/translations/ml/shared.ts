@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'ഗ്രാഫ് കാഴ്ച ലോഡ് ചെയ്യാനായില്ല.',
   graphSourceRecordMissing: 'ഈ ഗ്രാഫ് രേഖ ലഭ്യമല്ല.',
   notInCatalog: 'കാറ്റലോഗിലില്ല',
+  chartCategory: 'വിഭാഗം',
   chartTotal: 'ആകെ',
   chartLegend: 'ചാർട്ടിന്റെ ലെജൻഡ്',
   resetZoom: 'സൂം പുനഃസജ്ജമാക്കുക',

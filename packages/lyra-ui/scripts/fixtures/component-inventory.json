@@ -14619,6 +14619,16 @@
       "surface": {
         "attributes": [
           {
+            "name": "hint-mode",
+            "property": "hintMode",
+            "type": "LyraBarListHintMode",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "disclosure"
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -14679,6 +14689,16 @@
           }
         ],
         "properties": [
+          {
+            "name": "hintMode",
+            "attribute": "hint-mode",
+            "type": "LyraBarListHintMode",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "disclosure"
+          },
           {
             "name": "items",
             "attribute": null,
@@ -14760,6 +14780,10 @@
         ],
         "slots": [
           {
+            "name": "label-<key>",
+            "deprecated": null
+          },
+          {
             "name": "secondary-<key>",
             "deprecated": null
           }
@@ -14840,6 +14864,30 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-2rem)"
+          },
+          {
+            "name": "--lr-overlay-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
+          },
+          {
+            "name": "--lr-overlay-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius-container)"
+          },
+          {
+            "name": "--lr-overlay-shadow-anchored",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-shadow-m)"
+          },
+          {
+            "name": "--lr-overlay-surface",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container-high)"
           }
         ],
         "cssStates": [],
@@ -157940,6 +157988,16 @@
             "default": "visible"
           },
           {
+            "name": "stack-layout",
+            "property": "stackLayout",
+            "type": "TableStackLayout",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "lines"
+          },
+          {
             "name": "storage-key",
             "property": "storageKey",
             "type": "string | undefined",
@@ -158649,6 +158707,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "visible"
+          },
+          {
+            "name": "stackLayout",
+            "attribute": "stack-layout",
+            "type": "TableStackLayout",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "lines"
           },
           {
             "name": "storageKey",
@@ -166834,6 +166902,251 @@
             "click",
             "focus"
           ]
+        }
+      }
+    },
+    {
+      "tag": "lr-time-strip",
+      "family": "data",
+      "classModule": "src/components/data/time-strip/time-strip.class.ts",
+      "registrationModule": "src/components/lr-time-strip.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "property": "max",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
+            "name": "min",
+            "property": "min",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "summary",
+            "property": "summary",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          }
+        ],
+        "properties": [
+          {
+            "name": "edges",
+            "attribute": null,
+            "type": "readonly TimeStripEdge[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "kinds",
+            "attribute": null,
+            "type": "readonly TimeStripKind[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "attribute": "max",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
+            "name": "min",
+            "attribute": "min",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "segments",
+            "attribute": null,
+            "type": "readonly TimeStripSegment[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "summary",
+            "attribute": "summary",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "ticks",
+            "attribute": null,
+            "type": "readonly TimeStripTick[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          }
+        ],
+        "slots": [],
+        "events": [],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "edge",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "legend",
+            "deprecated": null
+          },
+          {
+            "name": "segment",
+            "deprecated": null
+          },
+          {
+            "name": "summary",
+            "deprecated": null
+          },
+          {
+            "name": "table",
+            "deprecated": null
+          },
+          {
+            "name": "tick",
+            "deprecated": null
+          },
+          {
+            "name": "tooltip",
+            "deprecated": null
+          },
+          {
+            "name": "track",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-time-strip-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-1-5rem)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
         }
       }
     },

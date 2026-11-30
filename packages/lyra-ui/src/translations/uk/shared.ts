@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Не вдалося завантажити подання графа.',
   graphSourceRecordMissing: 'Цей запис графа недоступний.',
   notInCatalog: 'немає в каталозі',
+  chartCategory: 'Категорія',
   chartTotal: 'Усього',
   chartLegend: 'Легенда діаграми',
   resetZoom: 'Скинути масштаб',

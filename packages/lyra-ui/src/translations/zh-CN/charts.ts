@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '完整分布中有 {validCount} 个有效样本；{belowCount} 个低于所显示区间的下限，{aboveCount} 个高于其上限；{invalidCount} 个无效样本。',
   histogramDistributionRange: '观测样本范围：{min} 至 {max}。',
-  chartCategory: '类别',
   chartAxisTotal: '{axis}合计',
   chartPrimaryAxis: '主坐标轴',
   chartSecondaryAxis: '次坐标轴',

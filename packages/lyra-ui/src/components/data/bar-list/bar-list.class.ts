@@ -1,6 +1,6 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -10,6 +10,7 @@ import { chartValueFractionDigits } from '../../../internal/chart-number-format.
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import type { BarListHints } from './bar-list-hints.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
@@ -30,13 +31,13 @@ export interface LyraBarListItem {
   readonly value: number;
   /** Semantic fill for this row's bar. Omitted rows use the shared bar color. */
   readonly variant?: LyraVariant;
-  /** Unique stable identity for selection and the secondary slot. */
+  /** Unique stable identity for selection and keyed slots. */
   readonly key?: string;
   /** CSS color overriding the variant fill when valid. */
   readonly color?: string;
   /** Caller-authored secondary line, also used as the keyed slot fallback. */
   readonly secondary?: string;
-  /** Additional caller-authored text behind an independent disclosure. */
+  /** Additional caller-authored text for the disclosure or label tooltip. */
   readonly hint?: string;
   /** Absolute portion of the row value to hatch at its logical end. */
   readonly markerValue?: number;
@@ -44,6 +45,9 @@ export interface LyraBarListItem {
 
 /** Row ordering: largest first, smallest first, or the caller's own order. */
 export type LyraBarListSort = 'descending' | 'ascending' | 'none';
+
+/** Presentation for each row's hint text. */
+export type LyraBarListHintMode = 'disclosure' | 'tooltip';
 
 /** Formats a row value for display; receives the item's finite value. */
 export type LyraBarListValueFormatter = (value: number) => string;
@@ -141,6 +145,7 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @csspart bar - A row's decorative bar, drawn behind its label.
  * @csspart label - A row's name.
  * @csspart value - A row's formatted value.
+ * @slot label-<key> - Rich label for the row with that unique key; falls back to the row label and names the toggle.
  * @slot secondary-<key> - Rich secondary content for the row with that unique key; falls back to secondary text.
  * @event lr-row-activate - A user activated a keyed row. Detail contains its key.
  * @event lr-selection-change - The resulting selected key changed through user activation. An empty key clears selection.
@@ -153,6 +158,10 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @cssprop [--lr-bar-list-bar-color=var(--lr-color-brand-fill-quiet)] - Fill of every bar whose row
  *   has no `variant`.
  * @cssprop [--lr-bar-list-bar-size=var(--lr-size-2rem)] - Block size of each row's bar.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Background of the row hint tooltip.
+ * @cssprop [--lr-overlay-border=var(--lr-color-border-subtle)] - Border color of the row hint tooltip.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Corner radius of the row hint tooltip.
+ * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Shadow of the row hint tooltip.
  * @status experimental
  * @since 33.2.0
  */
@@ -191,6 +200,9 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   /** Enable native toggle buttons for rows with a nonblank, unique key. */
   @property({ type: Boolean, reflect: true }) selectable = false;
+
+  /** Present row hints in a disclosure (default) or in a hover- and keyboard-focus tooltip on the label. */
+  @property({ attribute: 'hint-mode' }) hintMode: LyraBarListHintMode = 'disclosure';
 
   /** Selected key, or an empty string for no selection. Programmatic writes emit no event. */
   @property({ reflect: true }) selected = '';
@@ -236,16 +248,64 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     this.emit('lr-selection-change', { selected });
   }
 
+  private hints?: BarListHints;
+  private loadingHints?: Promise<void>;
+  @state() private hintLoadFailed = false;
+
+  override disconnectedCallback(): void {
+    this.hints?.disconnect();
+    super.disconnectedCallback();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
+      this.hints?.disconnect();
+      return;
+    }
+    if (this.hints) this.hints.sync(this.renderRoot, false);
+    else if (!this.loadingHints && this.renderRoot.querySelector('.hint-anchor')) {
+      this.loadingHints = import('./bar-list-hints.js').then(({ BarListHints }) => {
+        this.hints = new BarListHints(this);
+        if (this.isConnected && this.hintMode === 'tooltip') this.hints.sync(this.renderRoot, true);
+      }, () => { this.hintLoadFailed = true; });
+    }
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.loadingHints;
+    return complete;
+  }
+
   private renderRow(row: ResolvedRow, scale: number): TemplateResult {
     const id = `row-${row.index}`;
     const value = row.value === null ? this.localize('noData') : this.formatValue(row.value);
     const marker = Math.min(row.markerValue, Math.max(0, row.value ?? 0));
+    const tooltipHint = this.hintMode === 'tooltip' && !this.hintLoadFailed && row.hint !== '';
+    const label = html`<span part="label" id=${id + '-label'}
+      aria-describedby=${tooltipHint ? id + '-hint' : nothing} ?data-tooltip=${tooltipHint}
+      tabindex=${tooltipHint ? '0' : nothing}>${row.key
+        ? html`<slot name=${'label-' + row.key}
+            @slotchange=${(event: Event) => this.hints?.syncSlot(event.currentTarget as HTMLSlotElement)}>${bdi(row.label)}</slot>` : bdi(row.label)}</span>`;
     return html`<li part="row">
       <span part="bar" aria-hidden="true" data-variant=${row.variant ?? nothing}
         style=${styleMap({ inlineSize: this.barLength(row.value, scale), '--_lr-bar-list-color': row.color })}>
         ${marker > 0 ? html`<span part="marker" style=${styleMap({ inlineSize: this.barLength(marker, row.value ?? 0) })}></span>` : nothing}
       </span>
-      <span part="label" id=${id + '-label'} ?data-colored=${row.color !== undefined}>${bdi(row.label)}</span>
+      ${tooltipHint ? html`<span class="hint-anchor"
+        @pointerenter=${(event: PointerEvent) => { if (event.pointerType !== 'touch') this.hints?.hover(event.currentTarget as HTMLElement, true); }}
+        @pointerleave=${(event: PointerEvent) => this.hints?.hover(event.currentTarget as HTMLElement, false)}
+        @focusin=${(event: FocusEvent) => this.hints?.focusIn(event.currentTarget as HTMLElement, event)}
+        @focusout=${() => this.hints?.blur()}>
+        ${label}
+        <span class="hint-panel" role="tooltip" id=${id + '-hint'} hidden>${bdi(row.hint)}</span>
+      </span>` : label}
       <span part="value" id=${id + '-value'}>${value}</span>
       ${this.selectable && row.key ? html`<button part="toggle" type="button"
         aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selected === row.key)}
@@ -255,7 +315,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
       })}</span>` : nothing}
       ${row.key || row.secondary ? html`<span part="secondary">${row.key
         ? html`<slot name=${'secondary-' + row.key}>${bdi(row.secondary)}</slot>` : bdi(row.secondary)}</span>` : nothing}
-      ${row.hint ? html`<details part="hint"><summary part="hint-trigger"
+      ${row.hint && !tooltipHint ? html`<details part="hint"><summary part="hint-trigger"
         aria-labelledby=${id + '-hint ' + id + '-label'}><span id=${id + '-hint'}>${this.localize('details')}</span></summary>
         ${bdi(row.hint)}</details>` : nothing}
     </li>`;

@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Koko jakaumassa on {validCount} kelvollista havaintoa; {belowCount} näytettyjen luokkavälien alapuolella ja {aboveCount} yläpuolella; {invalidCount} virheellistä havaintoa.',
   histogramDistributionRange: 'Havaittu näytealue: {min}–{max}.',
-  chartCategory: 'Luokka',
   chartAxisTotal: '{axis} yhteensä',
   chartPrimaryAxis: 'Ensisijainen akseli',
   chartSecondaryAxis: 'Toissijainen akseli',

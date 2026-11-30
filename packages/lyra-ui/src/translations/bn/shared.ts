@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'গ্রাফের দৃশ্য লোড করা যায়নি।',
   graphSourceRecordMissing: 'গ্রাফের এই রেকর্ড উপলব্ধ নেই।',
   notInCatalog: 'ক্যাটালগে নেই',
+  chartCategory: 'বিভাগ',
   chartTotal: 'মোট',
   chartLegend: 'চার্টের লেজেন্ড',
   resetZoom: 'জুম আগের অবস্থায় ফেরান',

@@ -291,6 +291,7 @@ export const AUTOLOADER_TAGS = [
   'lr-thread-list',
   'lr-time-input',
   'lr-time-range',
+  'lr-time-strip',
   'lr-time-zone-picker',
   'lr-timeline',
   'lr-timeline-item',

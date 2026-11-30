@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Zobrazenie grafu sa nepodarilo načítať.',
   graphSourceRecordMissing: 'Tento záznam grafu nie je k dispozícii.',
   notInCatalog: 'nie je v katalógu',
+  chartCategory: 'Kategória',
   chartTotal: 'Celkom',
   chartLegend: 'Legenda grafu',
   resetZoom: 'Obnoviť priblíženie',

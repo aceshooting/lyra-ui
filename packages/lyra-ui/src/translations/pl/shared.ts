@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Nie udało się wczytać widoku grafu.',
   graphSourceRecordMissing: 'Ten rekord grafu jest niedostępny.',
   notInCatalog: 'poza katalogiem',
+  chartCategory: 'Kategoria',
   chartTotal: 'Suma',
   chartLegend: 'Legenda wykresu',
   resetZoom: 'Przywróć powiększenie',

@@ -27,7 +27,6 @@ export const LYRA_DEFAULT_chartAnnotationsUnavailable: LyraMessage = 'Chart anno
 export const LYRA_DEFAULT_chartAxisTotal: LyraMessage = '{axis} total';
 export const LYRA_DEFAULT_chartBandRange: LyraMessage = '{lower} to {upper}';
 export const LYRA_DEFAULT_chartBubblePointCoordinates: LyraMessage = 'x {x}, y {y}, radius {radius}';
-export const LYRA_DEFAULT_chartCategory: LyraMessage = 'Category';
 export const LYRA_DEFAULT_chartDataLabelsUnavailable: LyraMessage = 'Data labels are unavailable, but the core chart remains available.';
 export const LYRA_DEFAULT_chartDataSampled: LyraMessage = 'The chart and its generated data table show a sample of up to 1,000 records. Provide a custom data table to access all chart data.';
 export const LYRA_DEFAULT_chartLabeledPoint: LyraMessage = '{label}: {coordinates}';

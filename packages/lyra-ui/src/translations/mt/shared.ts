@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Il-veduta tal-graff ma setgħetx titgħabba.',
   graphSourceRecordMissing: 'Dan ir-rekord tal-graff mhuwiex disponibbli.',
   notInCatalog: 'mhux fil-katalgu',
+  chartCategory: 'Kategorija',
   chartTotal: 'Total',
   chartLegend: 'Ċavetta taċ-ċart',
   resetZoom: 'Irrisettja ż-żum',

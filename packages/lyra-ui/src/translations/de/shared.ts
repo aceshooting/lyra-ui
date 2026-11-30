@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Die Graphansicht konnte nicht geladen werden.',
   graphSourceRecordMissing: 'Dieser Graphdatensatz ist nicht verfügbar.',
   notInCatalog: 'nicht im Katalog',
+  chartCategory: 'Kategorie',
   chartTotal: 'Gesamt',
   chartLegend: 'Diagrammlegende',
   resetZoom: 'Zoom zurücksetzen',

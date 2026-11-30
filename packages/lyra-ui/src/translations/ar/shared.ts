@@ -104,6 +104,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'تعذّر تحميل عرض الرسم البياني.',
   graphSourceRecordMissing: 'سجل الرسم البياني هذا غير متاح.',
   notInCatalog: 'غير موجود في الكتالوج',
+  chartCategory: 'الفئة',
   chartTotal: 'الإجمالي',
   chartLegend: 'مفتاح المخطط',
   resetZoom: 'إعادة تعيين التكبير',

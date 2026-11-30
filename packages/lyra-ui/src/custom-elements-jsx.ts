@@ -616,6 +616,8 @@ export type LyraTimeInputReactProps = LyraReactElementProps<'lr-time-input'>;
 
 export type LyraTimeRangeReactProps = LyraReactElementProps<'lr-time-range'>;
 
+export type LyraTimeStripReactProps = LyraReactElementProps<'lr-time-strip'>;
+
 export type LyraTimeZonePickerReactProps = LyraReactElementProps<'lr-time-zone-picker'>;
 
 export type LyraTimelineReactProps = LyraReactElementProps<'lr-timeline'>;
@@ -982,6 +984,7 @@ export interface LyraReactIntrinsicElements {
   'lr-thread-list': LyraThreadListReactProps;
   'lr-time-input': LyraTimeInputReactProps;
   'lr-time-range': LyraTimeRangeReactProps;
+  'lr-time-strip': LyraTimeStripReactProps;
   'lr-time-zone-picker': LyraTimeZonePickerReactProps;
   'lr-timeline': LyraTimelineReactProps;
   'lr-timeline-item': LyraTimelineItemReactProps;

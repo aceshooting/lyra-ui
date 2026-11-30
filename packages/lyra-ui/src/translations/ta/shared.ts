@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'வரைபடக் காட்சியை ஏற்ற முடியவில்லை.',
   graphSourceRecordMissing: 'இந்த வரைபடப் பதிவு கிடைக்கவில்லை.',
   notInCatalog: 'பட்டியலில் இல்லை',
+  chartCategory: 'வகை',
   chartTotal: 'மொத்தம்',
   chartLegend: 'விளக்கப்படக் குறியீட்டு விளக்கம்',
   resetZoom: 'பெரிதாக்கலை மீட்டமை',

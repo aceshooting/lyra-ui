@@ -1,6 +1,8 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { accessibleName } from '../../../../test/accessible-name.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraBarList } from './bar-list.class.js';
 import '../../lr-bar-list.js';
@@ -17,7 +19,7 @@ it('keeps ordinary rows non-interactive and gives validated row colors precedenc
   expect(getComputedStyle(root.querySelector('[part="bar"]')!).backgroundColor).to.equal('rgb(13, 47, 83)');
   const label = root.querySelector<HTMLElement>('[part="label"] bdi')!;
   const bounds = label.getBoundingClientRect();
-  const hits = root.elementsFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const hits = root.elementsFromPoint(Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2));
   expect(hits.indexOf(label)).to.be.at.least(0);
   expect(hits.indexOf(label)).to.be.lessThan(hits.indexOf(root.querySelector('[part="bar"]')!));
   expect(getComputedStyle(label).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
@@ -52,7 +54,7 @@ it('activates keyed rows from the keyboard, deselects, and isolates hint and ric
   await focusByKeyboard(summary);
   await sendKeys({ press: 'Enter' });
   expect(root.querySelector('details')!.open).to.equal(true);
-  expect(root.querySelector('slot')?.assignedElements()[0]?.textContent).to.equal('Read more');
+  expect(root.querySelector<HTMLSlotElement>('slot[name=secondary-a]')?.assignedElements()[0]?.textContent).to.equal('Read more');
   const link = el.querySelector('a')!;
   link.addEventListener('click', event => event.preventDefault(), { once: true });
   link.click();
@@ -98,6 +100,124 @@ it('hatches the absolute subportion from the logical end and clamps invalid or e
   try {
     expect(getComputedStyle(marker).backgroundImage).to.include('repeating-linear-gradient');
     expect(getComputedStyle(marker).borderInlineStartStyle).to.equal('solid');
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('allows pointer and keyboard activation of a rich label independently of selection', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable .items=${rows}>
+    <button slot="label-a">First category</button></lr-bar-list>`);
+  const root = el.shadowRoot!;
+  const label = el.querySelector('button')!;
+  expect(label.assignedSlot?.name).to.equal('label-a');
+  const toggle = root.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+  await expect(el).to.be.accessible();
+  expect(accessibleName(toggle)).to.equal('First category 10');
+  el.style.setProperty('--lr-color-surface', 'rgb(41, 52, 63)');
+  expect(getComputedStyle(label).backgroundColor).to.equal('rgb(41, 52, 63)');
+  let clicks = 0;
+  label.addEventListener('click', () => { clicks++; });
+  const bounds = label.getBoundingClientRect();
+  try {
+    await sendMouse({ type: 'click', position: [Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2)] });
+    await focusByKeyboard(label);
+    await sendKeys({ press: 'Enter' });
+    expect(clicks).to.equal(2);
+    expect(el.selected).to.equal('');
+    expect(root.querySelector('slot[name=label-b]')?.textContent).to.equal('Beta');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('shows a label hint on hover or keyboard focus in RTL and dismisses it with Escape', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list dir="rtl" selectable hint-mode="tooltip" .items=${rows}></lr-bar-list>`);
+  const root = el.shadowRoot!;
+  const label = root.querySelector<HTMLElement>('[part="label"]')!;
+  const tooltip = root.querySelector<HTMLElement>('[role="tooltip"]')!;
+  expect(root.querySelectorAll('details').length).to.equal(0);
+  expect(tooltip.textContent).to.equal(rows[0]!.hint);
+  try {
+    await hoverUntilMatched(label, 'hovered the label');
+    await waitUntil(() => !tooltip.hidden);
+    const bounds = tooltip.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2)] });
+    await waitUntil(() => tooltip.matches(':hover'));
+    expect(tooltip.hidden).to.equal(false);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => tooltip.hidden);
+    await resetMouse();
+    await focusByKeyboard(label);
+    await waitUntil(() => !tooltip.hidden);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => tooltip.hidden);
+    expect(el.selected).to.equal('');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('uses a slotted label control as the sole label tab stop and describes the control itself', async () => {
+  const scope = await fixture<HTMLDivElement>(html`<div><button>Before</button>
+    <lr-bar-list selectable hint-mode="tooltip" .items=${rows}>
+      <button slot="label-a">First category</button></lr-bar-list></div>`);
+  const el = scope.querySelector('lr-bar-list')!;
+  const control = el.querySelector('button')!;
+  const tooltip = el.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
+  await focusByKeyboard(scope.querySelector('button')!);
+  await sendKeys({ press: 'Tab' });
+  expect(document.activeElement === control).to.equal(true);
+  await waitUntil(() => !tooltip.hidden);
+  expect(control.ariaDescribedByElements?.map(element => element.textContent).join(' ')).to.include('Collected yesterday');
+  await sendKeys({ press: 'Enter' });
+  expect(el.selected).to.equal('');
+  await sendKeys({ press: 'Tab' });
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('toggle');
+  const staticLabel = document.createElement('em');
+  staticLabel.slot = control.slot;
+  staticLabel.textContent = 'First category';
+  control.replaceWith(staticLabel);
+  await focusByKeyboard(scope.querySelector('button')!);
+  await sendKeys({ press: 'Tab' });
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('label');
+});
+
+it('backs plain and slotted labels over every bar fill in static and selectable lists', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list sort="none" .items=${[
+    { label: 'Shared', value: 10 },
+    { key: 'rich', label: 'Rich', value: 9 },
+    { label: 'Semantic', value: 8, variant: 'warning' },
+    { label: 'Explicit', value: 7, color: 'ivory' },
+  ]}><em slot="label-rich">Rich label</em></lr-bar-list>`);
+  el.style.setProperty('--lr-color-surface', 'rgb(23, 24, 25)');
+  el.style.setProperty('--lr-color-text', 'rgb(245, 246, 247)');
+  const labels = () => [...el.shadowRoot!.querySelectorAll('[part="label"]')].map(label =>
+    label.querySelector('slot')?.assignedElements()[0] ?? label.querySelector('bdi')!);
+  for (const selectable of [false, true]) {
+    el.selectable = selectable;
+    await el.updateComplete;
+    for (const sharedFill of ['', 'ivory']) {
+      el.style.setProperty('--lr-bar-list-bar-color', sharedFill);
+      for (const label of labels()) {
+        const style = getComputedStyle(label);
+        expect(style.backgroundColor).to.equal('rgb(23, 24, 25)');
+        expect(style.color).to.equal('rgb(245, 246, 247)');
+      }
+    }
+  }
+  await setForcedColors('active');
+  try {
+    const system = document.createElement('span');
+    system.style.color = 'CanvasText';
+    system.style.backgroundColor = 'Canvas';
+    el.parentElement!.append(system);
+    const palette = getComputedStyle(system);
+    for (const label of labels()) {
+      const style = getComputedStyle(label);
+      expect(style.backgroundColor).to.equal(palette.backgroundColor);
+      expect(style.color).to.equal(palette.color);
+    }
   } finally {
     await setForcedColors('none');
   }

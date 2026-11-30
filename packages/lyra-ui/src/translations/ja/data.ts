@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} 区間',
   },
+  timeStripSummary: 'セグメント: {count}。軸: {min}～{max}。',
+  timeStripSegment: '{label}、{start}～{end}',
+  timeStripStart: '開始',
+  timeStripEnd: '終了',
+  timeStripEdge: 'マークされた範囲',
   noColumns: '列が設定されていません',
   dataGridColumnMenu: '{label} のオプション',
   dataGridPinStart: '{label} を先頭に固定',

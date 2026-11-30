@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Täisjaotuses on {validCount} kehtivat valimit; {belowCount} jääb kuvatud vahemikest allapoole ja {aboveCount} ülespoole; {invalidCount} kehtetut valimit.',
   histogramDistributionRange: 'Täheldatud valimivahemik: {min} kuni {max}.',
-  chartCategory: 'Kategooria',
   chartAxisTotal: '{axis} kokku',
   chartPrimaryAxis: 'Põhitelg',
   chartSecondaryAxis: 'Lisatelg',

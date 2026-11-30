@@ -325,6 +325,7 @@
     "category-bar": "data",
     "image-editor": "media",
     "transfer-manager": "utility",
-    "todo-list": "data"
+    "todo-list": "data",
+    "time-strip": "data"
   }
 }

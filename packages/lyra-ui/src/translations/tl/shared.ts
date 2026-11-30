@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Hindi ma-load ang view ng graph.',
   graphSourceRecordMissing: 'Hindi available ang rekord ng graph na ito.',
   notInCatalog: 'wala sa katalogo',
+  chartCategory: 'Kategorya',
   chartTotal: 'Kabuuan',
   chartLegend: 'Legend ng tsart',
   resetZoom: 'I-reset ang laki',

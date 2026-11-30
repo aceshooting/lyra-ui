@@ -238,6 +238,11 @@ export const LYRA_DEFAULT_tableRowLimit: LyraMessage = {
     other: 'Only the first {count} rows are shown.',
   };
 export const LYRA_DEFAULT_tableRowTotal: LyraMessage = 'Total';
+export const LYRA_DEFAULT_timeStripEdge: LyraMessage = 'Marked range';
+export const LYRA_DEFAULT_timeStripEnd: LyraMessage = 'End';
+export const LYRA_DEFAULT_timeStripSegment: LyraMessage = '{label}, {start}–{end}';
+export const LYRA_DEFAULT_timeStripStart: LyraMessage = 'Start';
+export const LYRA_DEFAULT_timeStripSummary: LyraMessage = 'Segments: {count}. Axis: {min}–{max}.';
 export const LYRA_DEFAULT_timeline: LyraMessage = 'Timeline';
 export const LYRA_DEFAULT_timelineClusterCount: LyraMessage = 'Show timeline events ({count})';
 export const LYRA_DEFAULT_timelineItemVariantBrand: LyraMessage = 'Highlighted';

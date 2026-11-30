@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: 'ààlà {count}',
   },
+  timeStripSummary: 'Àwọn abala: {count}. Àáké: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'Ìbẹ̀rẹ̀',
+  timeStripEnd: 'Òpin',
+  timeStripEdge: 'Ààlà tí a sàmì sí',
   noColumns: 'A kò ṣètò ọ̀wọ̀n kankan',
   dataGridColumnMenu: 'Àwọn àṣàyàn fún {label}',
   dataGridPinStart: 'So {label} mọ́ ìbẹ̀rẹ̀',

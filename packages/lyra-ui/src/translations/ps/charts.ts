@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'په بشپړ وېش کې {validCount} باوري نمونې؛ د ښودل شوو واټنونو له پولو ښکته {belowCount} او پورته {aboveCount}؛ {invalidCount} ناباوره نمونې.',
   histogramDistributionRange: 'د لیدل شوې نمونې لړۍ: له {min} څخه تر {max} پورې.',
-  chartCategory: 'ډول',
   chartAxisTotal: 'د {axis} ټولټال',
   chartPrimaryAxis: 'لومړنۍ محوره',
   chartSecondaryAxis: 'دویمه محوره',

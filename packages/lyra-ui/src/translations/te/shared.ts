@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'గ్రాఫ్ వీక్షణను లోడ్ చేయలేకపోయాము.',
   graphSourceRecordMissing: 'ఈ గ్రాఫ్ రికార్డు అందుబాటులో లేదు.',
   notInCatalog: 'జాబితాలో లేదు',
+  chartCategory: 'వర్గం',
   chartTotal: 'మొత్తం',
   chartLegend: 'చార్ట్ సూచిక',
   resetZoom: 'జూమ్‌ను మునుపటి స్థితికి మార్చండి',

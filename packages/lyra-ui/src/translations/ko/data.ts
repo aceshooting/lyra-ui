@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '범위 {count}개',
   },
+  timeStripSummary: '구간: {count}. 축: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: '시작',
+  timeStripEnd: '끝',
+  timeStripEdge: '표시된 범위',
   noColumns: '구성된 열 없음',
   dataGridColumnMenu: '{label} 옵션',
   dataGridPinStart: '시작 위치에 {label} 고정',

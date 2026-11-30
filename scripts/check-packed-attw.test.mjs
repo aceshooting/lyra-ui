@@ -22,7 +22,7 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 808, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 810, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   assert.ok(entrypoints.includes('./vite/theme-bootstrap.js'), 'the Node-only Vite plugin types are checked');
   assert.ok(entrypoints.includes('./package.json'));
@@ -34,6 +34,8 @@ test('checks every live typed export while preserving blocked retired routes', (
   assert.ok(entrypoints.includes('./components/utility/transfer-manager/transfer-manager.class.js'));
   assert.ok(entrypoints.includes('./components/lr-todo-list.js'));
   assert.ok(entrypoints.includes('./components/data/todo-list/todo-list.class.js'));
+  assert.ok(entrypoints.includes('./components/lr-time-strip.js'));
+  assert.ok(entrypoints.includes('./components/data/time-strip/time-strip.class.js'));
   assert.ok(entrypoints.includes('./components/lr-image-editor.js'));
   assert.ok(entrypoints.includes('./components/media/image-editor/image-editor.class.js'));
   assert.ok(entrypoints.includes('./components/lr-chart-3d.js'), 'the chart-3d registration is checked');

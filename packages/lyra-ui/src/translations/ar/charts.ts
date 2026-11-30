@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'عينات صالحة في التوزيع الكامل: {validCount}؛ منها {belowCount} أدنى من الفئات المعروضة و{aboveCount} أعلى منها؛ عينات غير صالحة: {invalidCount}.',
   histogramDistributionRange: 'نطاق العينات المرصود: من {min} إلى {max}.',
-  chartCategory: 'الفئة',
   chartAxisTotal: 'إجمالي {axis}',
   chartPrimaryAxis: 'المحور الأساسي',
   chartSecondaryAxis: 'المحور الثانوي',

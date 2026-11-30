@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'የግራፍ እይታውን መጫን አልተቻለም።',
   graphSourceRecordMissing: 'ይህ የግራፍ መዝገብ አይገኝም።',
   notInCatalog: 'በካታሎጉ ውስጥ የለም',
+  chartCategory: 'ምድብ',
   chartTotal: 'ጠቅላላ',
   chartLegend: 'የገበታ ምልክቶች ማብራሪያ',
   resetZoom: 'ማጉላቱን ዳግም አስጀምር',

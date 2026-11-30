@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Mwonekano wa grafu haukuweza kupakiwa.',
   graphSourceRecordMissing: 'Rekodi hii ya grafu haipatikani.',
   notInCatalog: 'hakipo kwenye orodha',
+  chartCategory: 'Kategoria',
   chartTotal: 'Jumla',
   chartLegend: 'Ufafanuzi wa alama za chati',
   resetZoom: 'Weka ukuzaji upya',

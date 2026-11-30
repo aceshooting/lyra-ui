@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} sampel valid ing kabeh distribusi; {belowCount} ing sangisore lan {aboveCount} ing ndhuwure interval sing ditampilake; {invalidCount} sampel ora valid.',
   histogramDistributionRange: 'Rentang sampel sing diamati: {min} nganti {max}.',
-  chartCategory: 'Kategori',
   chartAxisTotal: 'Gunggung {axis}',
   chartPrimaryAxis: 'Sumbu utama',
   chartSecondaryAxis: 'Sumbu kapindho',

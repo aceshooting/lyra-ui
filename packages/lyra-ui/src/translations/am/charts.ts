@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'በሙሉ ስርጭቱ ውስጥ {validCount} ትክክለኛ ናሙናዎች አሉ፤ {belowCount} ከሚታዩት ክፍሎች በታች እና {aboveCount} በላይ ናቸው፤ {invalidCount} ናሙናዎች ልክ አይደሉም።',
   histogramDistributionRange: 'የታዩ ናሙናዎች ክልል፦ ከ{min} እስከ {max}።',
-  chartCategory: 'ምድብ',
   chartAxisTotal: 'የ{axis} ጠቅላላ',
   chartPrimaryAxis: 'ዋና ዘንግ',
   chartSecondaryAxis: 'ሁለተኛ ዘንግ',

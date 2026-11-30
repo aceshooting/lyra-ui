@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} julat',
   },
+  timeStripSummary: 'Segmen: {count}. Paksi: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'Mula',
+  timeStripEnd: 'Tamat',
+  timeStripEdge: 'Julat yang ditandakan',
   noColumns: 'Tiada lajur dikonfigurasikan',
   dataGridColumnMenu: 'Pilihan untuk {label}',
   dataGridPinStart: 'Sematkan {label} pada permulaan',

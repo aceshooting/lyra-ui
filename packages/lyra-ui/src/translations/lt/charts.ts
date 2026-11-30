@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Galiojančių imčių visame skirstinyje: {validCount}; žemiau rodomų intervalų: {belowCount}, aukščiau: {aboveCount}; negaliojančių imčių: {invalidCount}.',
   histogramDistributionRange: 'Stebėtas imčių intervalas: nuo {min} iki {max}.',
-  chartCategory: 'Kategorija',
   chartAxisTotal: 'Iš viso: {axis}',
   chartPrimaryAxis: 'Pagrindinė ašis',
   chartSecondaryAxis: 'Antrinė ašis',

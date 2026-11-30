@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Толық үлестірімде {validCount} жарамды үлгі бар; көрсетілген аралықтардан төмен {belowCount}, жоғары {aboveCount}; жарамсыз үлгілер: {invalidCount}.',
   histogramDistributionRange: 'Бақыланған үлгілер ауқымы: {min}–{max}.',
-  chartCategory: 'Санат',
   chartAxisTotal: '{axis}: барлығы',
   chartPrimaryAxis: 'Негізгі ось',
   chartSecondaryAxis: 'Қосалқы ось',

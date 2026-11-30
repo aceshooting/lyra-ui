@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Ba a iya loda kallon graf ba.',
   graphSourceRecordMissing: 'Ba a samun wannan rikodin graf.',
   notInCatalog: 'ba ya cikin kundin',
+  chartCategory: 'Rukuni',
   chartTotal: 'Jimla',
   chartLegend: 'Bayanin alamomin jadawali',
   resetZoom: 'Mayar da girman kallo yadda yake',

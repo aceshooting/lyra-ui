@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Samplaí bailí sa dáileadh iomlán: {validCount}; faoi bhun na mboscaí taispeánta: {belowCount}; os a gcionn: {aboveCount}; samplaí neamhbhailí: {invalidCount}.',
   histogramDistributionRange: 'Raon na samplaí breathnaithe: {min} go {max}.',
-  chartCategory: 'Catagóir',
   chartAxisTotal: 'Iomlán {axis}',
   chartPrimaryAxis: 'Príomhais',
   chartSecondaryAxis: 'Ais thánaisteach',

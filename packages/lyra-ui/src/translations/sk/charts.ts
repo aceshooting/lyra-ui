@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Platné vzorky v celom rozdelení: {validCount}; pod zobrazenými intervalmi: {belowCount}, nad nimi: {aboveCount}; neplatné vzorky: {invalidCount}.',
   histogramDistributionRange: 'Pozorovaný rozsah vzoriek: {min} až {max}.',
-  chartCategory: 'Kategória',
   chartAxisTotal: '{axis} celkom',
   chartPrimaryAxis: 'Primárna os',
   chartSecondaryAxis: 'Sekundárna os',

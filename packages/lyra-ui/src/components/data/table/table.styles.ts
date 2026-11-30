@@ -848,6 +848,19 @@ export const styles = css`
     border-block-end: 0;
     text-align: start;
   }
+  :host([stack-layout='wrap']) [part='base'][data-stacked] [part='row'] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  :host([stack-layout='wrap']) [part='base'][data-stacked] [part='row'] > * {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  :host([stack-layout='wrap']) [part='base'][data-stacked] [data-stack-full] {
+    flex-basis: 100%;
+  }
   /* The caption takes a fixed share of the line and the value flows after it, so text and
      element content of any mix stay on one logical line. */
   [part='base'][data-stacked] [part='cell-label'] {

@@ -9,8 +9,8 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **327**
-- Exact same-test/same-instance populated or open axe evidence: **326**
+- Public tags: **328**
+- Exact same-test/same-instance populated or open axe evidence: **327**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
 - Visual-regression enrollment: **95** tags
@@ -351,6 +351,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-thread-list`](component-integration.md#lr-thread-list) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | N/A | source signal | not enrolled | not verified | measured |
 | [`lr-time-input`](component-integration.md#lr-time-input) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | unmeasured |
 | [`lr-time-range`](component-integration.md#lr-time-range) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
+| [`lr-time-strip`](component-integration.md#lr-time-strip) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-time-zone-picker`](component-integration.md#lr-time-zone-picker) | experimental | automated | not recorded | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | measured |
 | [`lr-timeline`](component-integration.md#lr-timeline) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | measured |
 | [`lr-timeline-item`](component-integration.md#lr-timeline-item) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | unmeasured |

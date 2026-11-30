@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: 'အပိုင်းအခြား {count} ခု',
   },
+  timeStripSummary: 'အပိုင်းများ: {count}။ ဝင်ရိုး: {min}–{max}။',
+  timeStripSegment: '{label}၊ {start}–{end}',
+  timeStripStart: 'အစ',
+  timeStripEnd: 'အဆုံး',
+  timeStripEdge: 'အမှတ်အသားပြုထားသော အပိုင်းအခြား',
   noColumns: 'ကော်လံများ မသတ်မှတ်ရသေးပါ',
   dataGridColumnMenu: '{label} အတွက် ရွေးချယ်စရာများ',
   dataGridPinStart: '{label} ကို အစတွင် ချိတ်ထားရန်',

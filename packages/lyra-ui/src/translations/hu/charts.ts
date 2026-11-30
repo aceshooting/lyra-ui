@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'A teljes eloszlásban {validCount} érvényes minta van; {belowCount} a megjelenített osztályközök alatt, {aboveCount} felettük; {invalidCount} érvénytelen minta.',
   histogramDistributionRange: 'A megfigyelt minták tartománya: {min}–{max}.',
-  chartCategory: 'Kategória',
   chartAxisTotal: 'Összesen ({axis})',
   chartPrimaryAxis: 'Elsődleges tengely',
   chartSecondaryAxis: 'Másodlagos tengely',

@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Amasampula asebenzayo angu-{validCount} ekusatshalalisweni okuphelele; angu-{belowCount} angaphansi nangu-{aboveCount} angaphezulu kwemikhawulo yezikhawu ezibonisiwe; amasampula angasebenzi angu-{invalidCount}.',
   histogramDistributionRange: 'Ibanga lesampula elibonwe: {min} kuya ku-{max}.',
-  chartCategory: 'Isigaba',
   chartAxisTotal: 'isamba se-{axis}',
   chartPrimaryAxis: 'I-eksisi eyinhloko',
   chartSecondaryAxis: 'I-eksisi yesibili',

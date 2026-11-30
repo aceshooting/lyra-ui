@@ -86,6 +86,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Prikaz grafa nije mogao da se učita.',
   graphSourceRecordMissing: 'Ovaj zapis grafa nije dostupan.',
   notInCatalog: 'nije u katalogu',
+  chartCategory: 'Kategorija',
   chartTotal: 'Ukupno',
   chartLegend: 'Legenda grafikona',
   resetZoom: 'Resetuj zum',

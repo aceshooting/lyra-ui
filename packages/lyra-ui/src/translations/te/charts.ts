@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'మొత్తం పంపిణీలో {validCount} చెల్లుబాటు అయ్యే నమూనాలు; చూపిన అంతరాల హద్దులకు దిగువన {belowCount}, ఎగువన {aboveCount}; {invalidCount} చెల్లని నమూనాలు.',
   histogramDistributionRange: 'గమనించిన నమూనా పరిధి: {min} నుండి {max} వరకు.',
-  chartCategory: 'వర్గం',
   chartAxisTotal: '{axis} మొత్తం',
   chartPrimaryAxis: 'ప్రధాన అక్షం',
   chartSecondaryAxis: 'ద్వితీయ అక్షం',

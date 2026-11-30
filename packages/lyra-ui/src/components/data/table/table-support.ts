@@ -306,6 +306,8 @@ export const TABLE_LAYOUT = literalSetConverter<'auto' | 'fixed'>(['auto', 'fixe
  *  `--lr-table-stack-breakpoint` allocation. */
 export type TableStackMode = 'never' | 'auto' | 'always';
 export const TABLE_STACK = literalSetConverter<TableStackMode>(['never', 'auto', 'always'], 'never');
+export type TableStackLayout = 'lines' | 'wrap';
+export const TABLE_STACK_LAYOUT = literalSetConverter<TableStackLayout>(['lines', 'wrap'], 'lines');
 /** What the column header strip shows while rows are stacked: `visible` keeps every header (the
  *  default), `sortable` keeps only the sortable headers as a compact sort strip, `hidden` keeps none.
  *  A header left out of the strip stays in the accessibility tree and is shown while it has focus. */
@@ -384,6 +386,10 @@ interface TableColumnCommon<T> {
    *  spaces as before. While rows are stacked a `'nowrap'` column wraps, since a card cannot
    *  scroll sideways. The cell carries `[data-wrap]`; unknown values are ignored. */
   wrap?: TableColumnWrap;
+  /** In a wrapped stacked row, reserve a full line or share it with adjoining cells (default). */
+  stackSpan?: 'full' | 'inline';
+  /** Show the visible caption while stacked (default true). Column headings keep their names. */
+  stackLabel?: boolean;
   /** This column's own initial sort direction the first time header activation makes it the active
    *  `sortKey` -- consulted before the element-level `defaultSortDir`, which remains the fallback
    *  when this is omitted. Lets a mixed text/numeric table give one column (e.g. a "last updated"

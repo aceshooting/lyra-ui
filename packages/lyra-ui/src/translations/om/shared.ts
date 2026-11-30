@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Mulʼata giraafii feʼuun hin dandaʼamne.',
   graphSourceRecordMissing: 'Galmeen giraafii kun hin jiru.',
   notInCatalog: 'galmee keessa hin jiru',
+  chartCategory: 'Ramaddii',
   chartTotal: 'Waliigala',
   chartLegend: 'Ibsa mallattoolee chaartii',
   resetZoom: 'Guddisuu deebisi',

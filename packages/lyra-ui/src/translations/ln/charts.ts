@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Ba échantillons {validCount} oyo ezali valide na distribution mobimba; {belowCount} na nse mpe {aboveCount} na likoló ya ba intervalles oyo emonisami; ba échantillons {invalidCount} oyo ezali valide te.',
   histogramDistributionRange: 'Intervalle ya ba échantillons oyo emonanaki: {min} kino {max}.',
-  chartCategory: 'Catégorie',
   chartAxisTotal: 'Total ya {axis}',
   chartPrimaryAxis: 'Axe principal',
   chartSecondaryAxis: 'Axe ya mibale',

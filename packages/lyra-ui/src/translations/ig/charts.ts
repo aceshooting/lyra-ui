@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Atụ ziri ezi {validCount} n’ime nkesa niile; {belowCount} dị n’okpuru na {aboveCount} dị n’elu ìgwè oke uru ndị egosiri; atụ na-ezighi ezi {invalidCount}.',
   histogramDistributionRange: 'Oke atụ ndị a hụrụ: {min} ruo {max}.',
-  chartCategory: 'Otu',
   chartAxisTotal: 'Ngụkọta {axis}',
   chartPrimaryAxis: 'Ahịrị axis nke mbụ',
   chartSecondaryAxis: 'Ahịrị axis nke abụọ',

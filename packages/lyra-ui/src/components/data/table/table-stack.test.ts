@@ -224,3 +224,40 @@ describe('lr-table stack', () => {
     expect(styled!.getBoundingClientRect().height).to.be.closeTo(plainCell!.getBoundingClientRect().height, 1);
   });
 });
+
+describe('wrapped stacked table cells', () => {
+  it('keeps the title on its own line and wraps actions in reading order', async () => {
+    for (const dir of ['ltr', 'rtl']) {
+      const el = await table('320px', 'always');
+      el.dir = dir;
+      expect(el.stackLayout).to.equal('lines');
+      let activated = false;
+      el.columns = [
+        { key: 'name', label: 'Name', rowHeader: true, stackSpan: 'full', cell: () => 'Account'.repeat(30) },
+        { key: 'open', label: 'Open account', stackLabel: false, stackSpan: 'inline', cell: () => html`<button @click=${() => { activated = true; }}>Open</button>` },
+        { key: 'save', label: 'Save account', stackLabel: false, cell: () => html`<button>Save</button>` },
+      ];
+      el.setAttribute('stack-layout', 'wrap');
+      await el.updateComplete;
+      const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+      const [title, open, save] = Array.from(row.querySelectorAll<HTMLElement>('[part="cell"]'));
+      const rect = (cell: HTMLElement) => cell.getBoundingClientRect();
+      expect(rect(title!).width).to.be.closeTo(rect(row).width, 2);
+      expect(rect(title!).bottom).to.be.at.most(rect(open!).top + 1);
+      expect(rect(open!).top).to.be.closeTo(rect(save!).top, 1);
+      expect(dir === 'ltr' ? rect(open!).left < rect(save!).left : rect(open!).left > rect(save!).left).to.equal(true);
+      expect(row.scrollWidth).to.be.at.most(row.clientWidth + 1);
+      expect(title!.getAttribute('scope')).to.equal('row');
+      expect(open!.querySelector('[part="cell-label"]') === null).to.equal(true);
+      expect(el.shadowRoot!.querySelector('[role="columnheader"][data-col-key="open"]')!.textContent).to.contain('Open account');
+      open!.querySelector('button')!.click();
+      expect(activated).to.equal(true);
+      await expect(el).to.be.accessible();
+      el.parentElement!.style.inlineSize = '95px';
+      expect(rect(save!).top).to.be.at.least(rect(open!).bottom - 1);
+      el.stack = 'never';
+      await el.updateComplete;
+      expect(getComputedStyle(row).display).to.equal('table-row');
+    }
+  });
+});

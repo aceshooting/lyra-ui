@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} rentang',
   },
+  timeStripSummary: 'Segmen: {count}. Sumbu: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'Wiwitan',
+  timeStripEnd: 'Pungkasan',
+  timeStripEdge: 'Rentang sing ditandhani',
   noColumns: 'Kolom durung diatur',
   dataGridColumnMenu: 'Pilihan kanggo {label}',
   dataGridPinStart: 'Sematake {label} ing wiwitan',

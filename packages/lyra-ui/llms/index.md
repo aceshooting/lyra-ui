@@ -2,7 +2,7 @@
 
 # Component index
 
-327 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+328 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -73,12 +73,12 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-unit-picker` · lr-unit-picker.js · `experimental` since `25.5.0` · ~123 KiB gzip — a form-associated measurement-unit identifier selector.
 - `lr-signature-pad` · lr-signature-pad.js · `experimental` since `26.0.0` · ~44 KiB gzip — a form control that captures a drawn signature with a pointer, touch or the keyboard, and submits it as a PNG data URL.
 
-## Data display, dashboards & flow canvas — `components/data/` (34)
+## Data display, dashboards & flow canvas — `components/data/` (35)
 
 - `lr-sparkline` · lr-sparkline.js · `stable` since `4.0.0` · ~33 KiB gzip — a zero-dependency inline SVG trend chart.
 - `lr-stat` · lr-stat.js · `stable` since `4.0.0` · ~38 KiB gzip — a KPI/stat card.
 - `lr-data-grid` · lr-data-grid.js · `experimental` since `4.0.0` · ~149 KiB gzip — a virtualized data grid for client or server data, with sorting, filtering, grouping, trees, paging, pinning, resizing, reordering...
-- `lr-table` · lr-table.js · `stable` since `4.0.0` · ~76 KiB gzip — a sort/select-aware data table.
+- `lr-table` · lr-table.js · `stable` since `4.0.0` · ~77 KiB gzip — a sort/select-aware data table.
 - `lr-pagination` · lr-pagination.js · `stable` since `4.0.0` · ~37 KiB gzip — controlled, server-friendly page navigation: a numbered page list with elided gaps, optional first/last controls, an optional item-range...
 - `lr-gauge` · lr-gauge.js · `stable` since `4.0.0` · ~29 KiB gzip — a radial, full-circle ring, or linear meter.
 - `lr-funnel` · lr-funnel.js · `experimental` since `12.0.0` · ~31 KiB gzip — a dependency-free conversion funnel: an ordered set of stages, each drawn as a bar whose length is that stage's share of the FIRST stage...
@@ -98,17 +98,18 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-timeline-item` · lr-timeline-item.js · `stable` since `4.0.0` · ~30 KiB gzip — one marker + title + optional timestamp + optional description row inside `<lr-timeline>`'s default slot.
 - `lr-file-tree` · lr-file-tree.js · `stable` since `4.0.0` · ~97 KiB gzip — a file-explorer preset over `<lr-tree>` + `<lr-file-icon>`: path-keyed nodes with git-status/diff-count badges, lazy directory loading...
 - `lr-env-list` · lr-env-list.js · `stable` since `4.0.0` · ~39 KiB gzip — masked key/value list for environment variables and secrets, with per-row reveal and copy.
-- `lr-document-library` · lr-document-library.js · `stable` since `4.1.0` · ~178 KiB gzip — a searchable, filterable inventory of documents with versions, tags, owners, freshness, and bulk selection.
+- `lr-document-library` · lr-document-library.js · `stable` since `4.1.0` · ~179 KiB gzip — a searchable, filterable inventory of documents with versions, tags, owners, freshness, and bulk selection.
 - `lr-graph-query-builder` · lr-graph-query-builder.js · `stable` since `4.1.0` · ~113 KiB gzip — an editor for a single typed relationship/path filter (`GraphQuery`) over a knowledge graph: start/end entity anchors, relationship-type...
 - `lr-condition-builder` · lr-condition-builder.js · `stable` since `9.0.0` · ~168 KiB gzip — a composable structured-condition builder for tabular/dashboard data: a flat list of field/operator/value condition rows combined with...
 - `lr-treemap` · lr-treemap.js · `experimental` since `32.0.0` · ~46 KiB gzip — A peer-free SVG treemap.
 - `lr-sankey` · lr-sankey.js · `experimental` since `32.0.0` · ~49 KiB gzip — A peer-free SVG Sankey chart for weighted flows across stages.
 - `lr-chord` · lr-chord.js · `experimental` since `32.0.0` · ~48 KiB gzip — A peer-free SVG chord chart for symmetric co-occurrence data.
 - `lr-choropleth` · lr-choropleth.js · `experimental` since `32.0.0` · ~47 KiB gzip — A peer-free SVG choropleth for caller-supplied GeoJSON or TopoJSON.
-- `lr-bar-list` · lr-bar-list.js · `experimental` since `33.2.0` · ~32 KiB gzip — a ranked list of horizontal bars rendered as plain DOM, each row carrying its real label over the bar and its formatted value at the...
+- `lr-bar-list` · lr-bar-list.js · `experimental` since `33.2.0` · ~45 KiB gzip — a ranked list of horizontal bars rendered as plain DOM, each row carrying its real label over the bar and its formatted value at the...
 - `lr-radial-bar` · lr-radial-bar.js · `experimental` since `33.2.0` · ~32 KiB gzip — concentric progress arcs, one ring per category, drawn as SVG from design tokens and read as a plain list.
 - `lr-category-bar` · lr-category-bar.js · `experimental` since `33.2.0` · ~32 KiB gzip — one horizontal bar split into consecutive threshold ranges, with an optional marker pointing at a value on the same scale.
 - `lr-todo-list` · lr-todo-list.js · `experimental` since `33.9.0` · ~41 KiB gzip — A disclosure listing actionable items in priority order, with completed items last.
+- `lr-time-strip` · lr-time-strip.js · `experimental` since `unreleased` · ~42 KiB gzip — Displays intervals on a continuous numeric axis.
 
 ## Layout, navigation & structure — `components/layout/` (41)
 
@@ -382,7 +383,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-entity-dossier` · lr-entity-dossier.js · `stable` since `4.1.0` · ~149 KiB gzip — a full entity detail surface: a persistent header (`lr-entity-card` plus an optional confidence `lr-stat`) above a `lr-tab-group` strip...
 - `lr-grounding-summary` · lr-grounding-summary.js · `stable` since `4.1.0` · ~77 KiB gzip — - the claim-level scorecard for one generated answer: supported/ unsupported claim counts, citation coverage, an optional confidence...
 - `lr-ingestion-queue` · lr-ingestion-queue.js · `stable` since `4.1.0` · ~83 KiB gzip — a controlled list of documents moving through an ingestion pipeline (upload → text extraction → chunking → embedding → indexing), each...
-- `lr-knowledge-base` · lr-knowledge-base.js · `stable` since `4.1.0` · ~156 KiB gzip — a source list for a retrieval knowledge base: sync status, indexing health, permissions, and per-row create/sync/pause/delete affordances.
+- `lr-knowledge-base` · lr-knowledge-base.js · `stable` since `4.1.0` · ~157 KiB gzip — a source list for a retrieval knowledge base: sync status, indexing health, permissions, and per-row create/sync/pause/delete affordances.
 - `lr-knowledge-graph-explorer` · lr-knowledge-graph-explorer.js · `stable` since `4.1.0` · ~225 KiB gzip — an orchestration-level surface for exploring a knowledge graph: the `lr-graph` canvas plus entity search, type filters, neighborhood...
 - `lr-memory-panel` · lr-memory-panel.js · `stable` since `4.1.0` · ~145 KiB gzip — an agent's working memory surface: short-term context and long-term memories, each item's confidence and (optional) grounding provenance...
 - `lr-retrieval-results` · lr-retrieval-results.js · `stable` since `4.1.0` · ~103 KiB gzip — the orchestration-level ranked-chunk-list surface: takes raw `RetrievalChunk[]` (the shared retrieval-and-grounding type from...
@@ -390,7 +391,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-retrieval-trace` · lr-retrieval-trace.js · `stable` since `4.1.0` · ~89 KiB gzip — a retrieval pipeline's stage timeline (query rewriting, embedding, retrieval, reranking, filtering), rendered through...
 - `lr-rag-answer` · lr-rag-answer.js · `stable` since `6.2.0` · ~143 KiB gzip — a controlled grounded-answer surface combining sanitized Markdown, citation badges, a grounding assessment, and source previews.
 - `lr-embedding-explorer` · lr-embedding-explorer.js · `stable` since `6.2.0` · ~58 KiB gzip — an accessible embedding projection viewer with a dependency-free builtin SVG renderer and an optional WebGL point renderer.
-- `lr-knowledge-base-admin` · lr-knowledge-base-admin.js · `stable` since `6.2.0` · ~183 KiB gzip — a responsive operations shell composing the existing controlled source inventory and ingestion queue into one tabbed knowledge-base view.
+- `lr-knowledge-base-admin` · lr-knowledge-base-admin.js · `stable` since `6.2.0` · ~184 KiB gzip — a responsive operations shell composing the existing controlled source inventory and ingestion queue into one tabbed knowledge-base view.
 - `lr-claim-evidence` · lr-claim-evidence.js · `stable` since `7.0.0` · ~69 KiB gzip — a controlled claim-by-claim grounding audit.
 - `lr-retrieval-compare` · lr-retrieval-compare.js · `stable` since `7.0.0` · ~46 KiB gzip — a side-by-side retrieval/reranking workbench that makes rank, overlap, and dense/sparse/rerank/final score changes inspectable.
 - `lr-rag-eval-dashboard` · lr-rag-eval-dashboard.js · `stable` since `7.0.0` · ~96 KiB gzip — a controlled RAG quality overview with current metric cards, per-metric trends, evaluation slices, and run history.

@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} mẫu hợp lệ trong toàn bộ phân phối; {belowCount} dưới và {aboveCount} trên giới hạn các khoảng được hiển thị; {invalidCount} mẫu không hợp lệ.',
   histogramDistributionRange: 'Khoảng mẫu quan sát được: từ {min} đến {max}.',
-  chartCategory: 'Danh mục',
   chartAxisTotal: 'Tổng {axis}',
   chartPrimaryAxis: 'Trục chính',
   chartSecondaryAxis: 'Trục phụ',

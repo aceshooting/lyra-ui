@@ -8,11 +8,9 @@
 
 ## Which file to read
 
-- [llms/index.md](./llms/index.md) lists the component count, every tag, its import path, and
-  what it does.
-- [llms/components/&lt;tag&gt;.md](./llms/components/): the full API of one component (properties,
-  events, slots, CSS parts, custom properties, snippet, gotchas), derived from the tag name with no
-  search: `llms/components/lr-table.md`.
+- [llms/index.md](./llms/index.md): component count, tags, imports, and descriptions.
+- [llms/components/&lt;tag&gt;.md](./llms/components/): component API and examples, for example
+  `llms/components/lr-table.md`.
 - [llms/shared.md](./llms/shared.md): library-wide behavior — status/deprecation, importing and the
   autoloader, events, forms, theming, localization/RTL, TypeScript/frameworks, SSR, utilities, the
   `@aceshooting/lyra-ui/ai` types, and testing.

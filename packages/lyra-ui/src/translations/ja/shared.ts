@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'グラフの表示を読み込めませんでした。',
   graphSourceRecordMissing: 'このグラフのレコードは利用できません。',
   notInCatalog: 'カタログにありません',
+  chartCategory: 'カテゴリ',
   chartTotal: '合計',
   chartLegend: 'チャートの凡例',
   resetZoom: 'ズームをリセット',

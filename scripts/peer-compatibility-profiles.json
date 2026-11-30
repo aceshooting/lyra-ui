@@ -23,7 +23,7 @@
     "dompurify": "3.5.0",
     "katex": "0.19.1",
     "mammoth": "1.13.0",
-    "marked": "18.3.0",
+    "marked": "18.4.0",
     "pdfjs-dist": "6.5.438"
   },
   "toolchain": {

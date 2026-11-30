@@ -67,8 +67,8 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 327,
-    "automatedAccessibility": 326,
+    "componentCount": 328,
+    "automatedAccessibility": 327,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 95,
@@ -5420,6 +5420,12 @@
             {
               "file": "src/components/data/bar-list/bar-list-interaction.test.ts",
               "test": "activates keyed rows from the keyboard, deselects, and isolates hint and rich content",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/bar-list/bar-list-interaction.test.ts",
+              "test": "allows pointer and keyboard activation of a rich label independently of selection",
               "target": "el",
               "state": "populated"
             },
@@ -58384,6 +58390,12 @@
             },
             {
               "file": "src/components/data/table/table-stack.test.ts",
+              "test": "keeps the title on its own line and wraps actions in reading order",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/table/table-stack.test.ts",
               "test": "spans the stacked caption across the cards",
               "target": "el",
               "state": "populated"
@@ -60501,6 +60513,190 @@
           "src/components/forms/time-range/time-range-remediation.test.ts",
           "src/components/forms/time-range/time-range-rendering-a11y.test.ts",
           "src/components/forms/time-range/time-range.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-time-strip",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "clips intervals to the domain and gives unusable ranges an accessible fallback",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "counts segments by kind, includes an accessible summary, and exposes a native data table",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "focuses each segment in chronological order, shows keyboard details, and dismisses with Escape",
+              "target": "strip",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "focuses each segment in chronological order, shows keyboard details, and dismisses with Escape",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "mirrors numeric geometry in RTL while retaining chronological DOM order",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "fits a 320px allocation and stays nonzero when asked to shrink-wrap",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/time-strip/time-strip-range.property.test.ts",
+          "src/components/data/time-strip/time-strip.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"

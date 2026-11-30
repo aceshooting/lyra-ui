@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'مڪمل ورڇ ۾ {validCount} صحيح نمونا؛ ڏيکاريل وقفن جي حدن کان هيٺ {belowCount} ۽ مٿي {aboveCount}؛ {invalidCount} غلط نمونا.',
   histogramDistributionRange: 'ڏٺل نموني جي حد: {min} کان {max} تائين.',
-  chartCategory: 'زمرو',
   chartAxisTotal: '{axis} جو ڪل',
   chartPrimaryAxis: 'بنيادي محور',
   chartSecondaryAxis: 'ثانوي محور',

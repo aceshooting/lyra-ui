@@ -74,6 +74,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Không thể tải chế độ xem đồ thị.',
   graphSourceRecordMissing: 'Bản ghi đồ thị này không khả dụng.',
   notInCatalog: 'không có trong danh mục',
+  chartCategory: 'Danh mục',
   chartTotal: 'Tổng',
   chartLegend: 'Chú giải biểu đồ',
   resetZoom: 'Đặt lại mức thu phóng',

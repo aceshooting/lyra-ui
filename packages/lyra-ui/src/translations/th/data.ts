@@ -23,6 +23,11 @@ const strings: LyraLocaleStrings = {
   sequenceStripRangeCount: {
     other: '{count} ช่วง',
   },
+  timeStripSummary: 'ส่วน: {count}. แกน: {min}–{max}.',
+  timeStripSegment: '{label}, {start}–{end}',
+  timeStripStart: 'เริ่มต้น',
+  timeStripEnd: 'สิ้นสุด',
+  timeStripEdge: 'ช่วงที่ทำเครื่องหมาย',
   noColumns: 'ยังไม่ได้กำหนดค่าคอลัมน์',
   dataGridColumnMenu: 'ตัวเลือกสำหรับ {label}',
   dataGridPinStart: 'ตรึง {label} ไว้ต้นรายการ',

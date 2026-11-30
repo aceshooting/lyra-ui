@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'Raabsa guutuu keessatti saamudota sirrii {validCount}; daangaawwan gareewwan agarsiifaman gaditti {belowCount} fi olitti {aboveCount}; saamudota sirrii hin taane {invalidCount}.',
   histogramDistributionRange: 'Daangaa saamudaa ilaalamee: {min} hanga {max}.',
-  chartCategory: 'Ramaddii',
   chartAxisTotal: 'Waliigala {axis}',
   chartPrimaryAxis: 'Sarbata jalqabaa',
   chartSecondaryAxis: 'Sarbata lammaffaa',

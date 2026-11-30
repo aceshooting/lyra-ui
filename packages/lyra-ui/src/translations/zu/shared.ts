@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Ukubuka kwegrafu akukwazanga ukulayishwa.',
   graphSourceRecordMissing: 'Leli rekhodi legrafu alitholakali.',
   notInCatalog: 'ayikho kukhathalogi',
+  chartCategory: 'Isigaba',
   chartTotal: 'Isamba',
   chartLegend: 'Ukhiye weshadi',
   resetZoom: 'Setha kabusha ukusondeza',

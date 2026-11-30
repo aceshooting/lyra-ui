@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: 'সম্পূর্ণ বণ্টনে {validCount}টি বৈধ নমুনা; দেখানো ব্যবধানগুলির নিচে {belowCount}টি এবং উপরে {aboveCount}টি; {invalidCount}টি অবৈধ নমুনা।',
   histogramDistributionRange: 'পর্যবেক্ষিত নমুনার পরিসর: {min} থেকে {max}।',
-  chartCategory: 'বিভাগ',
   chartAxisTotal: '{axis} মোট',
   chartPrimaryAxis: 'প্রধান অক্ষ',
   chartSecondaryAxis: 'গৌণ অক্ষ',

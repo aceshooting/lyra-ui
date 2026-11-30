@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'ગ્રાફનું દૃશ્ય લોડ કરી શકાયું નથી.',
   graphSourceRecordMissing: 'ગ્રાફનો આ રેકોર્ડ ઉપલબ્ધ નથી.',
   notInCatalog: 'સૂચિમાં નથી',
+  chartCategory: 'શ્રેણી',
   chartTotal: 'કુલ',
   chartLegend: 'ચાર્ટની સંજ્ઞા',
   resetZoom: 'ઝૂમ ફરીથી સેટ કરો',

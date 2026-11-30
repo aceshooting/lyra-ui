@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   graphSourceSceneError: 'Pogleda grafa ni bilo mogoče naložiti.',
   graphSourceRecordMissing: 'Ta zapis grafa ni na voljo.',
   notInCatalog: 'ni v katalogu',
+  chartCategory: 'Kategorija',
   chartTotal: 'Skupaj',
   chartLegend: 'Legenda grafikona',
   resetZoom: 'Ponastavi povečavo',

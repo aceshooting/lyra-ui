@@ -8,7 +8,6 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   histogramDistributionSummary: '{validCount} έγκυρα δείγματα σε ολόκληρη την κατανομή· {belowCount} κάτω και {aboveCount} πάνω από τα εμφανιζόμενα διαστήματα· {invalidCount} μη έγκυρα δείγματα.',
   histogramDistributionRange: 'Παρατηρημένο εύρος δειγμάτων: {min} έως {max}.',
-  chartCategory: 'Κατηγορία',
   chartAxisTotal: 'Σύνολο {axis}',
   chartPrimaryAxis: 'Κύριος άξονας',
   chartSecondaryAxis: 'Δευτερεύων άξονας',
