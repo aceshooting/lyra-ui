@@ -1,5 +1,47 @@
 # Changelog
 
+## 33.8.0
+
+### Minor Changes
+
+- 94ebcdc: Set `binEdges` on `lr-histogram` to keep intervals fixed as samples change, or use `categoryColors` to assign colors to named categories. The built-in renderer supports `rounded-bars`.
+
+  Tab groups in overflow-menu mode recalculate which tabs fit when tab padding, fonts, or projected content changes, even when the strip's width stays the same.
+
+  `lr-segmented` updates its scroll fade when segment padding changes at a fixed track width.
+
+  The histogram options and legend behavior bring the charts entry to 147,019 gzip bytes. The date input also uses the shared overflow observer. Its initial route measures 40,083 gzip bytes with a limit of 40,128 bytes.
+
+  The Chromium quick benchmark flagged timing differences in table and chart scenarios. In a reversed repeat, 1,000-point chart assignment took 66.9 → 79.7 ms at the median and 80.5 → 80.1 ms at p95, consistent with frame scheduling variation. The 10,000-row table assignment had a higher update tail (p95 5.7 → 7.8 ms). Outputs and deterministic work counts matched the published baseline.
+- 94ebcdc: `lr-image-editor` exposes the current edits through `editState`, emits `lr-change` when edits change, and supports `reset()`. Use `hasEdits()` to check for changes against the original or pass a saved edit snapshot as the baseline. Pass a separate source to `exportBlob()` to apply the same edits to a full-resolution original. Assign `undefined` to `previewCanvas` to return to the built-in preview, including in strict TypeScript projects.
+
+  Use `cropRatios` to choose the available aspect ratios, including free crop, and enable `crop-box` to move and resize the crop on the preview. The editor also supports a draggable before-and-after divider, compact controls, a configurable preview resolution, and hiding the built-in presets.
+
+  Set `cropBox` to false to compare a free crop while retaining its geometry for editing and export. Set it to true to resume editing, or assign undefined to restore automatic crop editing when Free is selected. The vignette inside the crop handles matches the exported crop.
+
+  Listen for `lr-load` to reveal an external preview after its first completed draw, and `lr-error` to offer recovery if the current preview fails. Crop handles follow the canvas when it becomes visible or changes size. Choose individual looks with `builtinPresets` and set `export-src` to use the full-resolution original from both the built-in export button and `exportBlob()`.
+
+  The editor controls and map playback features bring the media entry to 435,475 gzip bytes. With the chart, picker and localization updates included, the full registration bundle measures 1,607.6 KiB gzip. The affected component barrels, autoloaders and SSR entry were measured with the same build.
+
+  The installed core bundle keeps the editing helpers in its existing JavaScript files. The packages include updated editor metadata, crop instructions, and free-ratio labels.
+- 94ebcdc: Map playback preserves the full trail for tracks of up to 16,384 observations. Set `playbackPaint` to style the trail and moving head. Use `playbackFollowDuration` and `playbackFollowZoom` to control the follow camera. Read `playbackPlaying` for its current state and listen for `lr-map-playback-ended` when it reaches the final observation.
+
+  Use `playbackFollowMinZoom` to zoom in on the route while preserving a closer view. For routes with multiple observations at the same instant, pass `{ allowEqualTimestamps: true }` to `setPlaybackTrack()`. The trail keeps the vertices in input order, and seeking to that instant selects the last observation in the group.
+
+  Line data layers accept `opacityField` to look up opacity independently of the feature field used for color.
+
+  The installed MapLibre 6 bundle measures 2,667,200 uncompressed bytes with the new playback and line rendering options.
+
+### Patch Changes
+
+- c0290f0: Compact date pickers keep two-digit days on one line. Time pickers size their popup to the columns, and reopening reveals the selected hour, minute, second and day period without moving the surrounding page. Built-in histograms honor `legend-position`, including logical placement in right-to-left layouts.
+
+  Date and time picker shortcuts now respect canceled key events, input method composition and system shortcuts. In the time popup, these keys leave the focused option and wheel position intact.
+
+  When a histogram uses `categoryColors`, hiding a category through its legend now follows the category across filtering and reordering. A category that disappears and returns retains the user's choice. Assigning `hiddenDatasets` explicitly still selects series by index.
+
+  The transfer manager guide shows how to resume queued work without losing byte progress. The interface-composition skill covers separate keyboard controls for opening and selecting a virtualized result.
+
 ## 33.7.0
 
 ### Minor Changes

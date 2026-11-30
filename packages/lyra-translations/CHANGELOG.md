@@ -1,5 +1,9 @@
 # @aceshooting/lyra-translations
 
+## 33.8.0
+
+No changes in this release.
+
 ## 33.7.0
 
 No changes in this release.
