@@ -1,3 +1,5 @@
+import type { PropertyValues } from 'lit';
+import { LyraBarList } from '../src/components/data/bar-list/bar-list.class.js';
 import { LyraDateInput } from '../src/components/forms/date-picker/date-input.class.js';
 import { LyraDatePicker } from '../src/components/forms/date-picker/date-picker.class.js';
 import { LyraPhoneInput } from '../src/components/forms/phone-input/phone-input.class.js';
@@ -33,3 +35,10 @@ export const undefinedRegistry: Pick<LyraDocumentViewer, 'registry'> = { registr
 export const invalidRegistry: Pick<LyraDocumentViewer, 'registry'> = { registry: 42 };
 // @ts-expect-error Readonly remains a boolean property.
 export const invalidReadonly: Pick<LyraSlider, 'readonly'> = { readonly: 'yes' };
+
+// Subclasses may forward Lit updates for internal reactive state as well as public properties.
+export class ConfiguredBarList extends LyraBarList {
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+  }
+}

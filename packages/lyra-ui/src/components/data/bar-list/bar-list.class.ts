@@ -262,7 +262,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     if (this.hasUpdated) this.requestUpdate();
   }
 
-  protected override updated(changed: PropertyValues<this>): void {
+  protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
       this.hints?.disconnect();
