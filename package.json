@@ -94,7 +94,7 @@
     "knip": "^6.49.0",
     "lit": "^3.3.3",
     "maplibre-gl": "^6.20.0",
-    "oxlint": "1.95.0",
+    "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.65.1",
