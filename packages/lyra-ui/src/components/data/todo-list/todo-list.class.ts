@@ -55,7 +55,7 @@ function severityOf(item: LyraTodoItem): LyraTodoSeverity {
  * @csspart empty - The empty state.
  * @event lr-action - The user activated an application command. Detail contains the action and item.
  * @status experimental
- * @since unreleased
+ * @since 33.9.0
  */
 export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

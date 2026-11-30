@@ -108,7 +108,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-bar-list` · lr-bar-list.js · `experimental` since `33.2.0` · ~32 KiB gzip — a ranked list of horizontal bars rendered as plain DOM, each row carrying its real label over the bar and its formatted value at the...
 - `lr-radial-bar` · lr-radial-bar.js · `experimental` since `33.2.0` · ~32 KiB gzip — concentric progress arcs, one ring per category, drawn as SVG from design tokens and read as a plain list.
 - `lr-category-bar` · lr-category-bar.js · `experimental` since `33.2.0` · ~32 KiB gzip — one horizontal bar split into consecutive threshold ranges, with an optional marker pointing at a value on the same scale.
-- `lr-todo-list` · lr-todo-list.js · `experimental` since `unreleased` · ~41 KiB gzip — A disclosure listing actionable items in priority order, with completed items last.
+- `lr-todo-list` · lr-todo-list.js · `experimental` since `33.9.0` · ~41 KiB gzip — A disclosure listing actionable items in priority order, with completed items last.
 
 ## Layout, navigation & structure — `components/layout/` (41)
 

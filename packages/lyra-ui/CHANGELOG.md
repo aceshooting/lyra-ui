@@ -1,5 +1,52 @@
 # Changelog
 
+## 33.9.0
+
+### Minor Changes
+
+- ff70c10: Add category colors, optional keyed selection, rich secondary content, independent hints, and hatched subportions to `lr-bar-list`.
+
+  Compared with 33.8.1, the standalone bar list entry grows from 30,892 to 33,236 gzip bytes.
+- ff70c10: Add a `dayParts` callback to `lr-calendar` for styling individual month-view cells through CSS parts. The callback receives the local date and the same context as `dayContent`, including the ISO day key.
+- ff70c10: Add optional week-number buttons to the calendar month grid. Enable `show-week-numbers` and listen for `lr-week-select` to receive the inclusive start and end dates of the displayed week.
+- cd03276: `lr-lite-chart` supports SVG pie and doughnut charts without installing a charting peer. Use one series with a label and value for each slice. The chart exposes slice values in its data table and supports keyboard navigation and activation.
+
+  Use `missingCategories` to mark a missing category once across the plot. An observed zero remains a value. Category bands can hide their visible label while retaining an accessible name, draw boundaries with a configurable line style, and describe the active category. Use a series’ `colors` array to assign colors to individual bars or slices.
+
+  Compared with 33.8.1, the standalone Lite Chart entry grows from 76,828 to 79,896 gzip bytes. Importing all registrations adds 10,135 gzip bytes across this release. The four initial loader entry graphs change by at most nine gzip bytes.
+
+  Two quick Chromium comparisons with 33.8.1 produced matching results and work counters for all 15 workloads. Document-library filtering took 7.6–8.0 ms longer at p95 in the paint phase, and filtering 10,000 table rows took 1.9–4.7 ms longer at p95 in the settling phase. For the table filter, p95 total time through paint went from 30.9 to 47.2 ms in the first run and from 56.7 to 47.2 ms on repeat. Its median total stayed within 0.2 ms of the baseline in each run. The table and document-library renderer modules match 33.8.1 byte for byte. Their production entry graphs differ in two generated English string modules and drop two warning modules. The measurements leave the source of the phase differences unresolved.
+
+  Other threshold crossings occurred in one run each. They included table sort update and no-op timing, Chart.js assignment update and settling, and metadata updates for 1,000 select and combobox options. The separate A/B benchmark passed for button creation, data-grid assignment, and virtual-list assignment, with all three 95% intervals including zero.
+- 7c8268a: Add proportion mode to `lr-context-meter` for part-to-whole breakdowns. The bar or ring scales to the sum of its segments, displays the observed total with an optional unit, and exposes a group whose breakdown includes each category’s count and share.
+
+  The standalone context meter measures 39,258 gzip bytes. The data barrel measures 508,790 gzip bytes across the release. Context-meter composition also reaches the agent-tools and conversation barrels. The exceeded bundle ceilings round up to the next 64-byte boundary.
+
+  The release candidate’s UI archive measures 26,582,433 unpacked bytes (26,613,179 in the npm estimate). Regenerated editor metadata brings the IDE archive to 2,022,016 packed bytes.
+
+  Across this release, the installed core bundle measures 6,065,340 raw bytes across 11 files. The raw ceiling rounds up to 6,065,344 bytes.
+- 7c8268a: Add an `uncertain` state to `lr-gauge`. It hatches the filled stroke in all three shapes, keeps threshold colors, and includes a localized uncertainty message in the accessible reading.
+
+  The standalone gauge entry measures 30,170 gzip bytes with the target, threshold and uncertainty options. Its ceiling is 30,208 bytes. The localization entry measures 28,803 gzip bytes across the release.
+
+  With the new gauge, context meter, calendar and to-do list messages, the release candidate’s translations archive measures 2,088,915 packed bytes and 9,189,821 unpacked bytes.
+- ff70c10: Keep document text visible under default highlight and flash fills. Add independent inactive and active outline-width custom properties, and document the percentage coordinates used for rectangles and page regions.
+- ff70c10: Add SVG path data support to `lr-icon-button`. The nested icon applies its normal source precedence, sizing, and color inheritance.
+- cd03276: Linear gauges can show threshold ticks and a separate target. Set `targetKind` to `floor` or `ceiling` to describe a minimum or maximum to assistive technology. The target and thresholds follow the reading direction.
+
+  `lr-category-bar` draws its ranges and marker on the same scale, including in right-to-left layouts. Separators no longer shift the visible boundary away from the range announced for the marker.
+- ff70c10: Set `href` on `lr-tab` to give an enabled tab a native link destination, including in the overflow menu. The link retains tab selection and keyboard behavior and supports copying the URL and opening it in a new tab.
+- cd03276: `lr-navigation-menu` accepts header controls in an `actions` slot outside its navigation list. Choose whether actions compact before or after navigation items with `auto-compact-actions`. The menu measures the available space and exposes `:state(actions-compact)` for styling action labels.
+- ff70c10: Add width and whole-page fit modes and a compact icon toolbar to the PDF viewer.
+- cd03276: Highlight a marker by setting `lr-map.selectedMarkerId` to its ID. The selected marker exposes its current-location state to assistive technology. Call `focusMarker(id)` to move keyboard focus to a marker and check its return value for success. Selection, focus, and camera movement can be controlled independently. Updating a marker’s color retains its element and focus.
+- ff70c10: Add `lr-todo-list` for prioritized reminders, links and commands with a localized disclosure summary and completion state.
+
+  The standalone to-do list entry measures 42,483 gzip bytes.
+
+### Patch Changes
+
+- ff70c10: Keep category-band labels inside the plot at both edges. A label can extend beyond its band, and labels wider than the plot use an ellipsis while retaining the full annotation name.
+
 ## 33.8.1
 
 ### Patch Changes
