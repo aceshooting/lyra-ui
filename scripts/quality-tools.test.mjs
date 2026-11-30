@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-import { linkInputs, lycheeArgs } from './check-links.mjs';
+import { linkInputs, lycheeArgs, pendingDocsTag, snapshotDocsRemap } from './check-links.mjs';
 import { SHELL_SHEBANG, shellScripts } from './check-shell.mjs';
 import { trackedFindings } from './check-spelling.mjs';
 import { ZIZMOR_ARGS } from './check-workflow-security.mjs';
@@ -208,6 +209,57 @@ test('link inputs omit only the fragment already excluded for its package-root l
   assert.deepEqual(linkInputs(files), [files[0], files[2], files[3]]);
   assert.equal(files.length, 4, 'selection does not change the tracked input inventory');
   assert.ok(read('lychee.toml').includes("'^packages/lyra-ui/llms/00-llms-txt-intro\\.md$'"));
+});
+
+test('only unpublished current-version documentation uses the release commit for link checks', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'lyra-release-links-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = join(temp, 'repo');
+  const snapshot = join(temp, 'snapshot');
+  const pkg = join(root, 'packages/lyra-ui');
+  const metadata = join(pkg, 'scripts/fixtures/component-metadata');
+  const document = join(pkg, 'llms/guide.md');
+  await mkdir(join(pkg, 'llms'), { recursive: true });
+  await mkdir(metadata, { recursive: true });
+  await mkdir(snapshot);
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const commit = () => {
+    git('add', '.');
+    git('-c', 'user.name=Link Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'Prepare release');
+  };
+  const history = { current: { version: '1.2.3' }, taggedCurrent: null };
+  const writeHistory = () => writeFile(join(metadata, 'history.json'), JSON.stringify({ history }));
+  git('init', '-q');
+  await writeFile(join(pkg, 'package.json'), JSON.stringify({ version: '1.2.3' }));
+  await writeHistory();
+  await writeFile(document, '# Released heading\n');
+  commit();
+  const pending = pendingDocsTag(root, root);
+  assert.deepEqual(pending, { sha: git('rev-parse', 'HEAD'), tag: 'lyra-ui@1.2.3' });
+  assert.throws(() => pendingDocsTag(root, join(temp, 'missing-remote')));
+  await writeFile(document, '# Uncommitted heading\n');
+  const remap = snapshotDocsRemap(root, snapshot, pending);
+  const url = 'https://github.com/aceshooting/lyra-ui/blob/lyra-ui@1.2.3/packages/lyra-ui/llms/guide.md';
+  const pattern = new RegExp(remap.split(' ')[0], 'u');
+  assert.ok(pattern.test(url));
+  for (const other of [url.replace('1.2.3', '1.2.2'), url.replace('aceshooting/', 'other/'),
+    url.replace('/blob/', '/tree/'), url.replace('/llms/', '/src/')]) {
+    assert.equal(pattern.test(other), false);
+  }
+  const input = join(temp, 'links.md');
+  const lychee = await pinnedToolPath('lychee');
+  for (const [link, valid] of [[url + '#released-heading', true], [url + '#uncommitted-heading', false],
+    [url.replace('guide.md', 'missing.md'), false]]) {
+    await writeFile(input, '[Guide](' + link + ')\n');
+    const result = spawnSync(lychee, ['--offline', '--include-fragments=full', '--remap', remap, input], { encoding: 'utf8' });
+    assert.equal(result.status, valid ? 0 : 2, result.stdout + result.stderr);
+  }
+  git('-c', 'user.name=Link Test', '-c', 'user.email=test@example.test', 'tag', '-a', pending.tag, '-m', 'Release');
+  assert.equal(pendingDocsTag(root, root), undefined);
+  history.taggedCurrent = { version: '1.2.3' };
+  await writeHistory();
+  commit();
+  assert.equal(pendingDocsTag(root, join(temp, 'unused-remote')), undefined);
 });
 
 test('the tool wrappers pass the arguments the checks depend on', () => {
