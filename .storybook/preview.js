@@ -1,9 +1,7 @@
 // First, so a layered reset in the docs-authoring CSS cannot outrank Lyra's light-DOM layers.
 import './layer-order.css';
-import { setCustomElementsManifest } from '@storybook/web-components';
 import { LyraDocsContainer } from './docs-container.js';
 import { LyraDocsPage } from './docs-page.js';
-import { publicStorybookManifest } from './storybook-manifest.js';
 import { normalizeStoryPresentation, STORY_PRESENTATION_DEFAULTS } from './theme-contract.js';
 import { installDocsPreloadRecovery } from './docs-load-boundaries.js';
 import { setLyraStyle } from '../packages/lyra-ui/src/theme/theme.js';
@@ -38,11 +36,8 @@ import '../packages/lyra-ui/src/components/lr-map.js';
 import '../packages/lyra-ui/src/components/lr-graph.js';
 // Companion styles cover map-generated light DOM in documentation examples.
 import '@aceshooting/lyra-map/map.css';
-// Drives the autodocs prop/event/slot tables — regenerate via `pnpm --filter
-// @aceshooting/lyra-ui run manifest` whenever a component's public API changes.
-import customElements from '../packages/lyra-ui/custom-elements.json';
-
-setCustomElementsManifest(publicStorybookManifest(customElements));
+// The autodocs prop/event/slot tables come from Storybook's server docgen, which reads the
+// public projection main.js writes (framework.options.customElementsManifest).
 
 // deploy-docs.yml redeploys on every push to main, fully replacing storybook-static's
 // content-hashed chunks. A tab that's had the docs open across a redeploy can still hold a

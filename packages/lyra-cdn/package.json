@@ -73,6 +73,6 @@
     "@aceshooting/lyra-gen": "workspace:*",
     "@aceshooting/lyra-map": "workspace:*",
     "@aceshooting/lyra-ui": "workspace:*",
-    "playwright": "^1.65.1"
+    "playwright": "^1.65.2"
   }
 }

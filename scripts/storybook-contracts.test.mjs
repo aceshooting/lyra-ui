@@ -11,6 +11,7 @@ import {
   resolveStoryOwnerDocs,
   storyOwnerFromSource,
 } from './storybook-contracts.mjs';
+import { isAbortedStorybookServiceRequest } from './check-storybook.mjs';
 import { transformStoryTitle } from '../.storybook/story-title-plugin.js';
 import { createGroupedStoryIndexer } from '../.storybook/story-indexer.js';
 import { normalizeStoryPresentation, STORY_PRESENTATION_DEFAULTS } from '../.storybook/theme-contract.js';
@@ -213,4 +214,14 @@ test('keeps failed bundle diagnostics when the docs wrapper never mounts', async
       return true;
     },
   );
+});
+
+test('only navigation-aborted same-origin Storybook service payloads are exempt', () => {
+  const base = 'http://127.0.0.1:4000';
+  const request = (url, errorText) => ({ url: () => url, failure: () => ({ errorText }) });
+  assert.equal(isAbortedStorybookServiceRequest(request(`${base}/services/core/story-docs/checkbox.json`, 'net::ERR_ABORTED'), base), true);
+  assert.equal(isAbortedStorybookServiceRequest(request(`${base}/services/core/docgen/checkbox.json`, 'net::ERR_ABORTED'), base), true);
+  assert.equal(isAbortedStorybookServiceRequest(request(`${base}/services/core/docgen/checkbox.json`, 'net::ERR_FAILED'), base), false);
+  assert.equal(isAbortedStorybookServiceRequest(request(`${base}/assets/iframe.js`, 'net::ERR_ABORTED'), base), false);
+  assert.equal(isAbortedStorybookServiceRequest(request('https://example.com/services/core/docgen/x.json', 'net::ERR_ABORTED'), base), false);
 });

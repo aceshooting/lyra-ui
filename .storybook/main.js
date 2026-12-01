@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,8 +13,23 @@ import { sourcePackageExportsPlugin } from './source-package-exports.js';
 import { sourceShikiWasmPlugin } from './source-shiki-wasm.js';
 import { builderModulePreload, isDeferredLocaleModule } from './docs-load-boundaries.js';
 import { renderDocsManagerHead, resolveDocsPublicBase } from '../scripts/docs-public-base.mjs';
+import { publicStorybookManifest } from './storybook-manifest.js';
 
 const docsPublicBase = resolveDocsPublicBase(process.env.LYRA_DOCS_BASE_URL);
+
+// Storybook's server docgen drives the autodocs tables from a Custom Elements Manifest file. The
+// published manifest is compact (shared deprecation records, standard-resolvable inheritance), so
+// hand docgen the expanded public projection instead; regenerate it on every config load.
+const storybookManifestPath = fileURLToPath(
+  new URL('../node_modules/.cache/lyra-storybook/custom-elements.json', import.meta.url),
+);
+mkdirSync(join(storybookManifestPath, '..'), { recursive: true });
+writeFileSync(
+  storybookManifestPath,
+  JSON.stringify(publicStorybookManifest(
+    JSON.parse(readFileSync(new URL('../packages/lyra-ui/custom-elements.json', import.meta.url), 'utf8')),
+  )),
+);
 
 /** @type { import('@storybook/web-components-vite').StorybookConfig } */
 const config = {
@@ -48,7 +63,8 @@ const config = {
   },
   framework: {
     name: '@storybook/web-components-vite',
-    options: {},
+    // Relative to this config directory.
+    options: { customElementsManifest: '../node_modules/.cache/lyra-storybook/custom-elements.json' },
   },
   // Overrides the single <title> interpolated into the manager's template.ejs (otherwise
   // defaults to the nearest package.json's `name`, which is how this shipped as the literal

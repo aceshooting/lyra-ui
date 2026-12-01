@@ -190,6 +190,12 @@ async function waitForStory(page, baseUrl, id, viewport, theme = 'light', presen
   }
 }
 
+export function isAbortedStorybookServiceRequest(request, baseUrl) {
+  if (request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
+  const url = new URL(request.url());
+  return url.origin === new URL(baseUrl).origin && /^\/services\/core\/[a-z-]+\/[^/]+\.json$/u.test(url.pathname);
+}
+
 async function waitForDocs(page, baseUrl, id, theme = 'dark') {
   currentStoryId = `${id}/docs`;
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -572,6 +578,10 @@ async function main() {
     }
   });
   page.on('requestfailed', (request) => {
+    // Storybook 11's manager fetches static docgen/story-docs service payloads for the current
+    // component; navigating to the next page cancels the in-flight ones. A missing payload still
+    // fails through the HTTP status check below.
+    if (isAbortedStorybookServiceRequest(request, baseUrl)) return;
     browserErrors.push(
       `${currentStoryId}: request failed: ${request.url()} (${request.failure()?.errorText ?? 'unknown error'})`,
     );
