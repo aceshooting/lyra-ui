@@ -77,6 +77,8 @@ const strings: LyraLocaleStrings = {
   play: 'Leisti',
   playbackPosition: 'Atkūrimo padėtis',
   playbackStepPosition: 'Veiksmas {index} iš {total}',
+  playbackFirst: 'Pirmas elementas',
+  playbackLast: 'Paskutinis elementas',
   videoPlayerLabel: 'Vaizdo grotuvas',
   videoMute: 'Nutildyti',
   videoUnmute: 'Įjungti garsą',

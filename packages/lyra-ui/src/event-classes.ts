@@ -445,6 +445,17 @@ export class LyraCardActivateEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
 }
 
 /**
+ * Class of every `lr-category-activate` event; `event instanceof LyraCategoryActivateEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraCategoryActivateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-category-activate']>> {
+  static override readonly eventName = 'lr-category-activate';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-category-activate']>, options?: LyraEventOptions) {
+    super('lr-category-activate', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-cell-activate` event; `event instanceof LyraCellActivateEvent` is true for
  * the events components dispatch and narrows `detail`.
  */

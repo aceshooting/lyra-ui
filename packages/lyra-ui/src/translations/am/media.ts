@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'አጫውት',
   playbackPosition: 'የማጫወቻ ቦታ',
   playbackStepPosition: 'ከ{total} ደረጃዎች {index}ኛ',
+  playbackFirst: 'የመጀመሪያ ንጥል',
+  playbackLast: 'የመጨረሻ ንጥል',
   videoPlayerLabel: 'የቪዲዮ ማጫወቻ',
   videoMute: 'ድምጽ አጥፋ',
   videoUnmute: 'ድምጽ አብራ',

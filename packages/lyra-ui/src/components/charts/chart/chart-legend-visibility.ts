@@ -1,5 +1,8 @@
 import type { PreparedChartModel } from './chart-prepared-data.js';
 
+/** Caller-owned legend identity. Numbers must be finite and are distinct from their string forms. */
+export type LyraChartLegendKey = string | number;
+
 /** The complete proposed or committed legend visibility snapshot for a chart dataset. */
 export interface LyraChartLegendVisibilityChangeDetail {
   /** Zero-based dataset index operated by the legend button. */
@@ -8,6 +11,10 @@ export interface LyraChartLegendVisibilityChangeDetail {
   readonly visible: boolean;
   /** Canonical complete list of hidden zero-based dataset indexes. */
   readonly hiddenDatasets: readonly number[];
+  /** Stable target identity when the chart has a complete dataset key mapping. */
+  readonly datasetKey?: LyraChartLegendKey;
+  /** Complete keyed preference, including currently absent datasets. */
+  readonly hiddenDatasetKeys?: readonly LyraChartLegendKey[];
 }
 
 /** Complete category visibility proposal or committed snapshot for radial charts. */
@@ -18,6 +25,10 @@ export interface LyraChartDatumVisibilityChangeDetail {
   readonly visible: boolean;
   /** Complete canonical list of hidden source category indexes. */
   readonly hiddenDatums: readonly number[];
+  /** Stable target identity when the chart has a complete category key mapping. */
+  readonly datumKey?: LyraChartLegendKey;
+  /** Complete keyed preference, including currently absent categories. */
+  readonly hiddenDatumKeys?: readonly LyraChartLegendKey[];
 }
 
 /**
@@ -52,6 +63,15 @@ export function legendVisibilityDetail(
   };
 }
 
+/** Next source-index snapshot for an interaction with one dataset or category. */
+export function nextLegendToggle(index: number, hidden: readonly number[]) {
+  const visible = hidden.includes(index);
+  const nextHidden = visible
+    ? hidden.filter(candidate => candidate !== index)
+    : [...hidden, index].sort((left, right) => left - right);
+  return { visible, nextHidden };
+}
+
 /**
  * Computes the visibility a legend toggle would produce and asks the host to accept it. Returns
  * `undefined` when a listener vetoed it or `stale()` reports that the plot or its data changed
@@ -63,14 +83,9 @@ export function proposeLegendToggle(
   request: (detail: LyraChartLegendVisibilityChangeDetail) => { readonly defaultPrevented: boolean },
   stale: () => boolean,
 ): { visible: boolean; nextHidden: number[] } | undefined {
-  const wasHidden = hidden.includes(index);
-  const nextHidden = wasHidden
-    ? hidden.filter((candidate) => candidate !== index)
-    : [...hidden, index].sort((left, right) => left - right);
-  // A currently hidden series becomes visible; a currently visible one becomes hidden.
-  const visible = wasHidden;
-  const proposed = request(legendVisibilityDetail(index, visible, nextHidden));
-  return proposed.defaultPrevented || stale() ? undefined : { visible, nextHidden };
+  const toggle = nextLegendToggle(index, hidden);
+  const proposed = request(legendVisibilityDetail(index, toggle.visible, toggle.nextHidden));
+  return proposed.defaultPrevented || stale() ? undefined : toggle;
 }
 
 /**

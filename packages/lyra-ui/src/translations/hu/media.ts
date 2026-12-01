@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Lejátszás',
   playbackPosition: 'Lejátszási pozíció',
   playbackStepPosition: '{index}/{total}. lépés',
+  playbackFirst: 'Első elem',
+  playbackLast: 'Utolsó elem',
   videoPlayerLabel: 'Videolejátszó',
   videoMute: 'Némítás',
   videoUnmute: 'Némítás feloldása',

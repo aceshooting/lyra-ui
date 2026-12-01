@@ -77,6 +77,8 @@ const strings: LyraLocaleStrings = {
   play: 'Predvajaj',
   playbackPosition: 'Položaj predvajanja',
   playbackStepPosition: 'Korak {index} od {total}',
+  playbackFirst: 'Prvi element',
+  playbackLast: 'Zadnji element',
   videoPlayerLabel: 'Predvajalnik videoposnetkov',
   videoMute: 'Izklopi zvok',
   videoUnmute: 'Vklopi zvok',

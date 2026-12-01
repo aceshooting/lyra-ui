@@ -39,3 +39,21 @@ it('hydrates an ellipsized category-band label without losing its full name', as
   await chart.updateComplete;
   expect(chart.shadowRoot!.querySelector('[part="category-band-label"]')?.textContent).to.equal(name);
 });
+
+it('hydrates one named button per bar category and delivers activation to the owner', async () => {
+  const activations: unknown[] = [];
+  const template = html`<lr-lite-chart layout="scroll" bar-interaction="category" stacked
+    .labels=${['Morning', 'Evening']} .datasets=${[{ label: 'In', data: [1, 4] }, { label: 'Out', data: [2, 5] }]}
+    .selectedIndices=${[1]}></lr-lite-chart>`;
+  const server = await ssrStaticDocument(template);
+  const chart = await ssrFixture<LyraLiteChart>(template);
+  for (const root of [server.querySelector('lr-lite-chart')!.shadowRoot!, chart.shadowRoot!]) {
+    const buttons = [...root.querySelectorAll('svg [role="button"]')];
+    expect(buttons.map(button => button.getAttribute('aria-label'))).to.deep.equal(['Morning', 'Evening']);
+    expect(buttons.map(button => button.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true']);
+    expect(root.querySelectorAll('[part="bar"]').length).to.equal(4);
+  }
+  chart.addEventListener('lr-category-activate', e => { activations.push(e.detail); });
+  chart.shadowRoot!.querySelector('[part="bar"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(activations).to.deep.equal([{ index: 0, label: 'Morning' }]);
+});

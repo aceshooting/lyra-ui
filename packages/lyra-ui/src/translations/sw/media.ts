@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Cheza',
   playbackPosition: 'Nafasi ya uchezaji',
   playbackStepPosition: 'Hatua {index} kati ya {total}',
+  playbackFirst: 'Kipengee cha kwanza',
+  playbackLast: 'Kipengee cha mwisho',
   videoPlayerLabel: 'Kichezaji video',
   videoMute: 'Nyamazisha',
   videoUnmute: 'Washa sauti',

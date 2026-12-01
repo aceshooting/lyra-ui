@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import '../../../translations/fr.js';
 import '../../lr-date-input.js';
 import '../../lr-input.js';
 import type { LyraDateInputValidator } from './date-input.class.js';
@@ -23,6 +24,17 @@ type Story = StoryObj;
 export const Default: Story = {
   render: () => html`
     <lr-date-input label="Start date" with-clear style="max-width: 16rem"></lr-date-input>
+  `,
+};
+
+/** The calendar uses French labels with each of the three explicit input formats. */
+export const DateFormats: Story = {
+  render: () => html`
+    <div lang="fr" style="display: grid; gap: var(--lr-space-m); max-width: 20rem">
+      ${(['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'] as const).map((format) => html`
+        <lr-date-input label=${format} date-format=${format} value="2024-06-03"></lr-date-input>
+      `)}
+    </div>
   `,
 };
 

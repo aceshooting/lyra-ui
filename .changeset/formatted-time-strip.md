@@ -4,6 +4,6 @@
 
 Add position formatting, a secondary band lane, short segment labels and named point marks to `lr-time-strip`. Formatted positions appear in the axis, tooltip, accessible summary and table.
 
-Time-strip rendering adds 764 gzip bytes to the data bundle. Host control forwarding and forced-color span styles account for the measured growth in the other affected family bundles. `lr-agent-workspace` composes several of the updated controls and is the largest component bundle at 331,402 gzip bytes. Those changes also reach the registration bundles. The ten exceeded ceilings advance to the next 64-byte boundaries.
+Time-strip annotations and heatmap axis targets add rendering code to the data bundle. Category activation and keyed legend visibility grow the chart bundles. Editable date formats, fitted slider labels and playback transport controls increase the family bundles that compose them, and playback labels increase the localization bundle. These changes join the disclosure and span styling fixes in the registration bundles. Date formatting also brings the initial `lr-date-input` route to 40,670 marginal gzip bytes. Exceeded gzip ceilings advance to the next 64-byte boundaries.
 
-The added time-strip API and documented host methods bring the IDE archive to 2,025,993 packed bytes.
+Editor data for chart selection, keyed legends, date formats, playback controls, time-strip annotations, chart PNG snapshots and grouped map legends brings the IDE archive to 2,029,151 packed bytes.

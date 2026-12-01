@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Toista',
   playbackPosition: 'Toistokohta',
   playbackStepPosition: 'Vaihe {index}/{total}',
+  playbackFirst: 'Ensimmäinen kohde',
+  playbackLast: 'Viimeinen kohde',
   videoPlayerLabel: 'Videosoitin',
   videoMute: 'Mykistä',
   videoUnmute: 'Poista mykistys',

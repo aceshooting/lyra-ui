@@ -75,6 +75,8 @@ const strings: LyraLocaleStrings = {
   play: 'Reprodueix',
   playbackPosition: 'Posició de reproducció',
   playbackStepPosition: 'Pas {index} de {total}',
+  playbackFirst: 'Primer element',
+  playbackLast: 'Últim element',
   videoPlayerLabel: 'Reproductor de vídeo',
   videoMute: 'Silencia',
   videoUnmute: 'Activa el so',

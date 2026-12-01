@@ -44,6 +44,70 @@ describe('lr-slider marks', () => {
     }
   });
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`contains the endpoint labels and reserves their adjusted space before thinning (${dir})`, async () => {
+      const monthMarks = ['September 2025', 'October 2025', 'November 2025'].map((label, value) => ({ value, label }));
+      const wrapper = await fixture<HTMLDivElement>(html`
+        <div dir=${dir} style="display: grid; grid-template-columns: minmax(0, 1fr); inline-size: 240px; overflow: hidden; font-family: monospace; --lr-slider-mark-label-font-size: 12px; --lr-slider-mark-label-gap: 8px;">
+          <lr-slider aria-label="Date range" range min="0" max="2" min-value="0" max-value="2" .marks=${monthMarks}></lr-slider>
+        </div>
+      `);
+      const el = wrapper.querySelector('lr-slider') as LyraSlider;
+      await el.updateComplete;
+      const [start, middle, end] = parts(el, 'mark-label');
+      const bounds = wrapper.getBoundingClientRect();
+      for (const label of [start!, end!]) {
+        const box = label.getBoundingClientRect();
+        expect(box.left, `${label.textContent} clears the left edge`).to.be.at.least(bounds.left - 1);
+        expect(box.right, `${label.textContent} clears the right edge`).to.be.at.most(bounds.right + 1);
+        expect(getComputedStyle(label).visibility).to.equal('visible');
+      }
+      expect(middle!.part.contains('mark-label-thinned')).to.be.true;
+      const track = parts(el, 'track')[0]!.getBoundingClientRect();
+      const [firstTick, middleTick, lastTick] = parts(el, 'mark');
+      const [lowerThumb, upperThumb] = parts(el, 'thumb');
+      expect(centre(firstTick!)).to.be.closeTo(dir === 'ltr' ? track.left : track.right, 1);
+      expect(centre(middleTick!)).to.be.closeTo((track.left + track.right) / 2, 1);
+      expect(centre(lastTick!)).to.be.closeTo(dir === 'ltr' ? track.right : track.left, 1);
+      expect(centre(lowerThumb!)).to.be.closeTo(centre(firstTick!), 1);
+      expect(centre(upperThumb!)).to.be.closeTo(centre(lastTick!), 1);
+
+      wrapper.style.inlineSize = '400px';
+      await waitUntil(() => thinned(el) === 0, 'the middle label returns when its rendered box fits');
+      expect(centre(middle!)).to.be.closeTo(centre(middleTick!), 1);
+      const boxes = [start!, middle!, end!].map((label) => label.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      expect(boxes[1]!.left - boxes[0]!.right).to.be.at.least(8);
+      expect(boxes[2]!.left - boxes[1]!.right).to.be.at.least(8);
+    });
+  }
+
+  it('ellipsizes a label wider than its whole row and keeps the lower endpoint if both cannot fit', async () => {
+    const longLabel = 'An unusually long label that cannot fit on a single line at this width';
+    const { el } = await mount(80, 'ltr', [{ value: 0, label: longLabel }, { value: 24, label: 'End' }]);
+    const [start, end] = parts(el, 'mark-label');
+    const bounds = parts(el, 'base')[0]!.getBoundingClientRect();
+    expect(start!.getBoundingClientRect().left).to.be.closeTo(bounds.left, 1);
+    expect(start!.getBoundingClientRect().right).to.be.closeTo(bounds.right, 1);
+    expect(start!.scrollWidth).to.be.above(start!.clientWidth);
+    expect(getComputedStyle(start!).textOverflow).to.equal('ellipsis');
+    expect(getComputedStyle(start!).visibility).to.equal('visible');
+    expect(getComputedStyle(end!).visibility).to.equal('hidden');
+    expect(parts(el, 'mark')).to.have.length(2);
+  });
+
+  it('re-thins when label text grows while the track width stays fixed', async () => {
+    const { wrapper, el } = await mount(240, 'ltr', [
+      { value: 0, label: 'September 2025' },
+      { value: 12, label: 'October 2025' },
+      { value: 24, label: 'November 2025' },
+    ]);
+    wrapper.style.setProperty('--lr-slider-mark-label-font-size', '8px');
+    await waitUntil(() => thinned(el) === 0, 'all labels fit at the smaller font size');
+    wrapper.style.setProperty('--lr-slider-mark-label-font-size', '14px');
+    await waitUntil(() => thinned(el) === 1, 'the font size can make the middle label collide');
+    expect(parts(el, 'mark-label-thinned')[0]!.textContent).to.equal('October 2025');
+  });
+
   it('thins overlapping labels at 320px and restores them when the slider widens', async () => {
     const { wrapper, el } = await mount(320);
     const hidden = thinned(el);

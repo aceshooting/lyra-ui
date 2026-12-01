@@ -77,6 +77,8 @@ const strings: LyraLocaleStrings = {
   play: 'Přehrát',
   playbackPosition: 'Pozice přehrávání',
   playbackStepPosition: 'Krok {index} z {total}',
+  playbackFirst: 'První položka',
+  playbackLast: 'Poslední položka',
   videoPlayerLabel: 'Přehrávač videa',
   videoMute: 'Ztlumit',
   videoUnmute: 'Zrušit ztlumení',

@@ -1,4 +1,6 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ControlMapEngine } from '../../../../test/map-control-engine.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapLegendPlacement } from '../../lr-map.js';
@@ -477,9 +479,7 @@ describe('lr-map layout tokens', () => {
       el.style.setProperty('--lr-map-legend-max-inline-size', '320px');
     });
     expect(element.legendFlow).to.equal('row');
-    // The painted fragment: WebKit also reports an empty zero-height fragment for a row in a column box.
-    const rows = () => [...root.querySelectorAll('.legend-row')].map(row =>
-      [...row.getClientRects()].reduce((tallest, rect) => (rect.height > tallest.height ? rect : tallest)));
+    const rows = () => [...root.querySelectorAll('.legend-row')].map(row => row.getBoundingClientRect());
     const heading = query(root, '[part="legend-group-heading"]');
     element.legendFlow = 'column';
     await element.updateComplete;
@@ -501,6 +501,61 @@ describe('lr-map layout tokens', () => {
     await element.updateComplete;
     expect(element.legendFlow).to.equal('row');
   });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    it(`keeps each grouped legend icon and label inside its checkbox in ${direction}`, async () => {
+      const { element, root } = await mount(direction, el => {
+        el.style.inlineSize = '700px';
+        el.style.blockSize = '550px';
+        el.style.setProperty('--lr-map-legend-columns', '2');
+        el.style.setProperty('--lr-map-legend-group-columns', '2');
+        el.legendFlow = 'column';
+        el.legendInteractive = true;
+        el.legendControlRole = 'checkbox';
+        el.legend = Array.from({ length: 10 }, (_, index) => ({
+          label: `Stop ${index}`, value: String(index), color: '#06c', pattern: 'solid',
+          icon: { path: 'M2 2L22 12L2 22Z' }, group: 'Stops',
+        }));
+      });
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+      expect(buttons.length).to.equal(10);
+      for (const [width, flow] of [[700, 'column'], [320, 'column'], [320, 'row']] as const) {
+        element.style.inlineSize = `${width}px`;
+        element.legendFlow = flow;
+        await element.updateComplete;
+        const heading = query(root, '[part="legend-group-heading"]').getBoundingClientRect();
+        const boxes = buttons.map(button => button.getBoundingClientRect());
+        for (const [index, button] of buttons.entries()) {
+          const box = boxes[index]!;
+          expect(box.height, `checkbox ${index} at ${width}px in ${flow} flow`).to.be.at.least(parseFloat(getComputedStyle(button).minBlockSize));
+          expect(box.top).to.be.at.least(heading.bottom - 1);
+          expect(box.left).to.be.at.least(heading.left - 1);
+          expect(box.right).to.be.at.most(heading.right + 1);
+          for (const child of button.children) {
+            const item = child.getBoundingClientRect();
+            expect(item.left).to.be.at.least(box.left - 1);
+            expect(item.right).to.be.at.most(box.right + 1);
+            expect(item.top).to.be.at.least(box.top - 1);
+            expect(item.bottom).to.be.at.most(box.bottom + 1);
+          }
+        }
+        const secondColumn = flow === 'column' ? 5 : 1;
+        expect(Math.abs(boxes[0]!.top - boxes[secondColumn]!.top)).to.be.below(1);
+        expect((boxes[secondColumn]!.left - boxes[0]!.left) * (direction === 'rtl' ? -1 : 1)).to.be.above(0);
+      }
+      element.legendFlow = 'column';
+      await element.updateComplete;
+      for (const [index, button] of buttons.entries()) {
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const label = button.lastElementChild!.getBoundingClientRect();
+        await sendMouse({ type: 'click', position: [Math.round(label.left + label.width / 2), Math.round(label.top + label.height / 2)] });
+        expect(element.hiddenCategories).to.deep.equal([String(index)]);
+        await focusByKeyboard(button);
+        await sendKeys({ press: 'Space' });
+        expect(element.hiddenCategories).to.deep.equal([]);
+      }
+    });
+  }
 
   it('offsets the attribution control through --lr-map-attribution-margin', async () => {
     const { element, root } = await mount();

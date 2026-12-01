@@ -16,7 +16,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
   }
-  [part="base"]:where(.with-value) {
+  [part="base"]:where(.with-value, .with-transport) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     inline-size: 100%;
@@ -31,7 +31,7 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  :where(.with-value) [part="slider"] {
+  :where(.with-value, .with-transport) [part="slider"] {
     margin: 0;
     inline-size: 100%;
     min-inline-size: 0;
@@ -48,7 +48,20 @@ export const styles = css`
     text-align: var(--lr-sequence-playback-value-text-align, inherit);
     color: var(--lr-color-text);
   }
-  [part="play-button"] {
+  [part="transport"] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-2xs);
+  }
+  :where([part~="first-button"], [part~="previous-button"]) .icon,
+  :host(:dir(rtl)) :where([part~="last-button"], [part~="next-button"]) .icon {
+    transform: scaleX(-1);
+  }
+  :host(:dir(rtl)) :where([part~="first-button"], [part~="previous-button"]) .icon {
+    transform: none;
+  }
+  [part="play-button"], [part~="transport-button"] {
     /* Already exactly the shared floor (2.5rem/40px) through inline-size/block-size for this
        circular button's shape -- min-inline-size/min-block-size are added alongside at the same
        value, not swapped in, so the floor is explicit and resolves through the shared token like
@@ -73,10 +86,10 @@ export const styles = css`
   .icon {
     display: flex;
   }
-  [part="play-button"]:hover:where(:not(:disabled)) {
+  [part="play-button"]:hover:where(:not(:disabled)), [part~="transport-button"]:hover:where([aria-disabled="false"]) {
     border-color: var(--lr-sequence-playback-play-button-hover-border-color, var(--lr-color-brand));
   }
-  [part="play-button"]:active:where(:not(:disabled)) {
+  [part="play-button"]:active:where(:not(:disabled)), [part~="transport-button"]:active:where([aria-disabled="false"]) {
     border-color: var(
       --lr-sequence-playback-play-button-active-border-color,
       var(--lr-color-brand)
@@ -86,10 +99,10 @@ export const styles = css`
       ${activeFill('var(--lr-color-surface)')}
     );
   }
-  [part="play-button"]:disabled {
+  [part="play-button"]:disabled, [part~="transport-button"]:where([aria-disabled="true"]) {
     ${disabledControl}
   }
-  [part="play-button"]:focus-visible {
+  [part="play-button"]:focus-visible, [part~="transport-button"]:focus-visible {
     ${focusRingShorthand}
   }
   [part="slider"] {

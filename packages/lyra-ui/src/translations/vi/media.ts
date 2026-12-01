@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'Phát',
   playbackPosition: 'Vị trí phát',
   playbackStepPosition: 'Bước {index} trên {total}',
+  playbackFirst: 'Mục đầu tiên',
+  playbackLast: 'Mục cuối cùng',
   videoPlayerLabel: 'Trình phát video',
   videoMute: 'Tắt tiếng',
   videoUnmute: 'Bật tiếng',

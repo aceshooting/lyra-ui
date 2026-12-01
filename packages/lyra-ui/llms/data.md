@@ -2828,8 +2828,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   `dir="rtl"`, so the frozen gutter stays on the same physical side as the labels the canvas paints.
   Matrix mode only, like `matrixGeometry`: the property is read in calendar mode but has no effect
   there, since a calendar's axes are a different geometry (fixed weekday gutter, month band, and the
-  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) renders exactly what it always
-  did — one canvas, no scrollport, no extra elements — and an unsupported value normalizes to it.
+  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
+  scrolling bitmap, and an unsupported value normalizes to it.
   The union is re-exported from the package root as `LyraHeatmapStickyLabels`, so a typed consumer
   can annotate a variable or a framework prop with it. Everything positioned in canvas coordinates
   moves into the scrollport with the cells: `[part="tooltip"]` renders inside it, so it stays on
@@ -2880,6 +2880,11 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   ArrowUp/ArrowDown (rows) or ArrowLeft/ArrowRight (columns, physical like the grid, also under
   `dir="rtl"`) and Home/End rove between labels. Buttons are named by the label text, falling back
   to the localized default row/column name; `--lr-heatmap-axis-hover-bg` sets their hover fill.
+  The painted label band and the pitch between interactive labels both reserve the CSS-resolved
+  `--lr-icon-button-size`. With row controls only, the column pitch still fits the available width.
+  Column controls keep the entire matrix inside its own horizontal scrollport when their minimum
+  widths exceed the allocation. For a compact 24px pitch on fine pointers set
+  `--lr-icon-button-size-scope: 24px`; the shared coarse-pointer floor still applies.
   Frozen `stickyLabels` bands keep their buttons. `'none'`, calendar mode and single selection keep
   the canvas-only labels
 - `fill: boolean = false` (reflected) — fills a parent with a definite block size (a dialog body,
@@ -3146,12 +3151,11 @@ slot itself is absent from the shadow root, while `withoutLegend` is set. Availa
 this doc previously said "Slots: none" for several releases after that, which was a documentation
 gap rather than a behavior change — the slot has worked, unannounced, the whole time.
 
-**CSS parts:** `base`, `canvas`, `grid` (the scrollport wrapping the canvas while `stickyLabels`
-freezes an axis — absent entirely otherwise), `row-labels`/`col-labels` (the frozen label bands,
+**CSS parts:** `base`, `canvas`, `grid` (the matrix scrollport for axis controls, frozen labels,
+`fill` or `fitBlock`), `row-labels`/`col-labels` (the frozen label bands,
 rendered only for the axis `stickyLabels` names), `cells` (opt-in per-cell overlay), `cell` (one opt-in native cell
-button), `tooltip` (hover tooltip, positioned over the hovered cell — inside `[part="grid"]` while
-`stickyLabels` freezes an axis, so it scrolls with the cells, and a `[part="base"]` child
-otherwise),
+button), `tooltip` (hover tooltip, positioned over the hovered cell and scrolling with the
+content whenever `[part="grid"]` is present),
 `live-region` (visually-hidden, `aria-hidden` mirror of the keyboard-focused cell; the actual
 announcement uses the shared light-DOM polite sink), `projection-limit` (localized assistive
 disclosure when bounded canonicalization truncates input), `legend`, `legend-lo`, `legend-hi` (both omitted, along with the gradient
@@ -7416,6 +7420,9 @@ and last. Escape dismisses the tooltip. The legend counts visible segments. Set
 accessible names, summary endpoints and table cells. Choose the time zone, origin and unit
 in the callback. A formatter that throws or returns blank or non-string text falls back
 to the supplied tick label or the locale-formatted number. The interval count stays numeric.
+Tick labels use available space between adjacent positions and show an ellipsis when needed.
+The full text remains available in the tick's text content and native tooltip. When multiple
+ticks share a position, the first supplies the visible label.
 
 Set `shortLabel` to paint a compact annotation inside a segment. Its full text accompanies
 the segment name in the tooltip and table even when the interval is too narrow to show it.

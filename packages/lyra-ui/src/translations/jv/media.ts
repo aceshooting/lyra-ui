@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'Puter',
   playbackPosition: 'Posisi puter maneh',
   playbackStepPosition: 'Langkah {index} saka {total}',
+  playbackFirst: 'Item pisanan',
+  playbackLast: 'Item pungkasan',
   videoPlayerLabel: 'Pamuter video',
   videoMute: 'Bisukake',
   videoUnmute: 'Uripake swara',

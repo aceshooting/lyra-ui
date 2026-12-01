@@ -713,6 +713,8 @@ export type LyraMessageKey =
   | 'play'
   | 'playbackPosition'
   | 'playbackStepPosition'
+  | 'playbackFirst'
+  | 'playbackLast'
   | 'videoPlayerLabel'
   | 'videoMute'
   | 'videoUnmute'

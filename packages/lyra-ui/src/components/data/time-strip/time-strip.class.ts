@@ -81,7 +81,7 @@ export interface TimeStripKind {
  * @csspart mark - A named line across the primary track at an axis position.
  * @csspart tooltip - The detail for the hovered or keyboard-focused interval.
  * @csspart edge - An annotation below its interval.
- * @csspart tick - A labeled axis position.
+ * @csspart tick - A labeled axis position. Long labels use an ellipsis where ticks are crowded.
  * @csspart legend - Counts grouped by kind.
  * @csspart summary - The accessible summary sentence.
  * @csspart table - The alternative data table.
@@ -125,7 +125,7 @@ export class LyraTimeStrip extends LyraElement {
   @property({ attribute: false }) kinds: readonly TimeStripKind[] = [];
   /** Optional underlines spanning subranges, with caller-owned labels. */
   @property({ attribute: false }) edges: readonly TimeStripEdge[] = [];
-  /** Labeled positions on the numeric axis. */
+  /** Labeled positions on the numeric axis. Labels fit the available space between ticks. */
   @property({ attribute: false }) ticks: readonly TimeStripTick[] = [];
   /** Formats numeric positions in axis ticks, inspection text, the summary and the table. */
   @property({ attribute: false }) positionFormatter?: TimeStripPositionFormatter;
@@ -208,6 +208,36 @@ export class LyraTimeStrip extends LyraElement {
       }
     }
     return fallback ?? getNumberFormat(this.effectiveLocale).format(value);
+  }
+
+  private renderTicks(min: number, max: number): TemplateResult[] {
+    if (min >= max) return [];
+    const ticks = entries(this.ticks).flatMap((tick) => {
+      if (!Number.isFinite(tick?.value) || tick.value < min || tick.value > max) return [];
+      return [{ tick, fraction: timeStripFraction(tick.value, min, max) }];
+    });
+    const positions = [...new Set(ticks.map(({ fraction }) => fraction))].sort((a, b) => a - b);
+    const widths = new Map(positions.map((fraction, index) => {
+      // Neighboring labels meet at most at the midpoint. The end labels grow inward and
+      // interior labels stay centred on their ticks, so the shorter half limits their width.
+      const previous = positions[index - 1];
+      const next = positions[index + 1];
+      const before = previous === undefined ? fraction : (fraction - previous) / 2;
+      const after = next === undefined ? 1 - fraction : (next - fraction) / 2;
+      const width = fraction === 0 ? after : fraction === 1 ? before : 2 * Math.min(before, after);
+      return [fraction, width];
+    }));
+    const shown = new Set<number>();
+    return ticks.map(({ tick, fraction }) => {
+      const anchor = fraction === 0 ? 0 : fraction === 1 ? 1 : 0.5;
+      const width = shown.has(fraction) ? 0 : widths.get(fraction)!;
+      shown.add(fraction);
+      const label = this.formatPosition(tick.value, tick.label);
+      return html`<span part="tick" title=${label} style=${styleMap({
+        insetInlineStart: `${fraction * 100}%`, maxInlineSize: `${width * 100}%`,
+        '--_lr-time-strip-anchor': `${anchor * 100}%`,
+      })}>${label}</span>`;
+    });
   }
 
   override render(): TemplateResult {
@@ -307,14 +337,7 @@ export class LyraTimeStrip extends LyraElement {
             marginInlineStart: `${range.offset * 100}%`, inlineSize: `${range.width * 100}%`,
           })}>${edge.label}</div>` : nothing;
         })}
-        <div class="axis">${entries(this.ticks).map(tick => {
-          if (min >= max || !Number.isFinite(tick?.value) || tick.value < min || tick.value > max) return nothing;
-          const fraction = timeStripFraction(tick.value, min, max);
-          const anchor = fraction === 0 ? 0 : fraction === 1 ? 1 : 0.5;
-          return html`<span part="tick" style=${styleMap({ insetInlineStart: `${fraction * 100}%`,
-            maxInlineSize: anchor === 0.5 ? `${Math.min(fraction, 1 - fraction) * 200}%` : undefined,
-            '--_lr-time-strip-anchor': `${anchor * 100}%` })}>${this.formatPosition(tick.value, tick.label)}</span>`;
-        })}</div>
+        <div class="axis">${this.renderTicks(min, max)}</div>
         <ul part="legend">${[...kinds].map(([key, kind]) => html`<li>
           <span class="swatch" aria-hidden="true" data-style=${kind.style ?? 'solid'}
             style=${styleMap({ '--_lr-time-strip-paint': sanitizeCssColor(kind.color) ?? palette.get(key) })}></span>

@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Ijro etish',
   playbackPosition: 'Ijro holati',
   playbackStepPosition: '{total} tadan {index}-qadam',
+  playbackFirst: 'Birinchi element',
+  playbackLast: 'Oxirgi element',
   videoPlayerLabel: 'Video pleyer',
   videoMute: 'Ovozni oʻchirish',
   videoUnmute: 'Ovozni yoqish',

@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Sala',
   playbackPosition: 'Esika ya lecture',
   playbackStepPosition: 'Etape {index} kati na {total}',
+  playbackFirst: 'Eloko ya liboso',
+  playbackLast: 'Eloko ya nsuka',
   videoPlayerLabel: 'Lecteur ya vidéo',
   videoMute: 'Boma mongongo',
   videoUnmute: 'Fungola mongongo',

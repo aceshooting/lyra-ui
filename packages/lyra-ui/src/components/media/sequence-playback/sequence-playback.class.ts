@@ -1,12 +1,13 @@
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { classMap } from 'lit/directives/class-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { playIcon, pauseIcon } from '../../../internal/icons.js';
+import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount, finiteDuration, isSliderKey } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -16,9 +17,11 @@ import { registerSequencePlayback, type SequencePlaybackCommands, type SequenceP
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_play, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_playbackStepPosition } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_pause } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_play, LYRA_DEFAULT_playbackFirst, LYRA_DEFAULT_playbackLast, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_playbackStepPosition } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_next, LYRA_DEFAULT_pause, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+type TransportAction = 'first' | 'previous' | 'next' | 'last';
 
 const DEFAULT_INTERVAL_MS = 900;
 const MIN_INTERVAL_MS = 16; // ~one animation frame; prevents a near-zero-delay tick loop
@@ -62,6 +65,12 @@ export interface LyraSequencePlaybackEventMap {
  *   composed native event.
  * @csspart base - The playback controls wrapper.
  * @csspart play-button - The play/pause button; disabled resting paint is retained under hover and press.
+ * @csspart transport - The optional row of four frame navigation buttons.
+ * @csspart transport-button - A frame navigation button.
+ * @csspart first-button - The first-item button.
+ * @csspart previous-button - The previous-item button.
+ * @csspart next-button - The next-item button.
+ * @csspart last-button - The last-item button.
  * @csspart slider - The playback position slider.
  * @csspart value - Optional non-live position readout shown by `with-value`.
  * @cssprop [--lr-sequence-playback-icon-size=calc(var(--lr-icon-button-size) * 0.35)] - Font size of the
@@ -85,10 +94,14 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    next: LYRA_DEFAULT_next,
     pause: LYRA_DEFAULT_pause,
     play: LYRA_DEFAULT_play,
+    playbackFirst: LYRA_DEFAULT_playbackFirst,
+    playbackLast: LYRA_DEFAULT_playbackLast,
     playbackPosition: LYRA_DEFAULT_playbackPosition,
     playbackStepPosition: LYRA_DEFAULT_playbackStepPosition,
+    previous: LYRA_DEFAULT_previous,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -127,6 +140,14 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
 
   /** Show a non-live position readout below the slider. Hidden by default. */
   @property({ type: Boolean, attribute: 'with-value' }) withValue = false;
+
+  /** Show First, Previous, Next and Last buttons. Each manual transport action pauses and seeks. */
+  @property({ type: Boolean, attribute: 'with-transport' }) withTransport = false;
+
+  /** Transport starts before the first selection. With at least two items, First and Next select index zero.
+   *  With fewer than two items, all four transport buttons are unavailable.
+   *  Playback or a step clears this state. The scrubber keeps its normalized numeric index. */
+  @property({ type: Boolean, attribute: 'before-first', reflect: true }) beforeFirst = false;
 
   /** Stretches the control across its container, the slider taking the width the play button and
    *  readout leave. Off by default, so the control keeps its content width. Reflects as the
@@ -188,6 +209,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
         this.boundProjection = value;
         this.itemCount = value.count; this.currentIndex = value.index; this._playing = value.playing;
         this.toggleAttribute('playing', value.playing); this.requestUpdate();
+        if (value.playing || (!silent && (forceStep || previousIndex !== value.index))) this.beforeFirst = false;
         if (!silent && previousPlaying !== value.playing) this.emit(value.playing ? 'lr-play' : 'lr-pause');
         if (current() && !silent && (forceStep || previousIndex !== value.index)) this.emit('lr-sequence-step', { currentIndex: value.index });
       },
@@ -224,6 +246,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const restart = next && this.withoutLoop &&
       finiteCount(this.currentIndex, 0, this.maxIndex) === this.maxIndex;
     if (restart) this.currentIndex = 0;
+    if (next) this.beforeFirst = false;
     this._playing = next;
     this.toggleAttribute('playing', next);
     this.requestUpdate();
@@ -404,6 +427,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   private setIndex(i: number): void {
     this.indexRevision++;
     this.currentIndex = finiteCount(i, 0, this.maxIndex);
+    if (finiteCount(this.itemCount) > 0) this.beforeFirst = false;
     this.emit('lr-sequence-step', { currentIndex: this.currentIndex });
   }
 
@@ -510,11 +534,41 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     return { index, count, text };
   }
 
+  private transportTarget(action: TransportAction): number | undefined {
+    const count = finiteCount(this.itemCount);
+    if (count < 2) return undefined;
+    const last = count - 1;
+    const current = this.beforeFirst ? -1 : finiteCount(this.currentIndex, 0, last);
+    let target: number;
+    switch (action) {
+      case 'first': target = 0; break;
+      case 'previous': target = current - 1; break;
+      case 'next': target = current + 1; break;
+      case 'last': target = last; break;
+    }
+    return target < 0 || target > last || target === current ? undefined : target;
+  }
+
+  private renderTransportButton(action: TransportAction, label: string): TemplateResult {
+    const disabled = this.transportTarget(action) === undefined;
+    return html`<button part=${`transport-button ${action}-button`} type="button" aria-label=${label}
+      aria-disabled=${disabled ? 'true' : 'false'} tabindex=${disabled ? -1 : 0}
+      @focus=${this.onControlFocus} @blur=${this.onControlBlur}
+      @click=${() => {
+        // A second activation can arrive before the first index change has been rendered.
+        const target = this.transportTarget(action);
+        if (this.withTransport && target !== undefined) this.goTo(target);
+      }}>
+      <span class="icon" aria-hidden="true">${chevronIcon()}${action === 'first' || action === 'last'
+        ? chevronIcon() : nothing}</span>
+    </button>`;
+  }
+
   override render(): TemplateResult {
     const position = this.positionProjection();
     const disabled = position.count <= 1;
     return html`
-      <div part="base" class=${this.withValue ? 'with-value' : nothing}>
+      <div part="base" class=${classMap({ 'with-value': this.withValue, 'with-transport': this.withTransport })}>
         <button
           part="play-button"
           type="button"
@@ -543,6 +597,12 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
           @blur=${this.onControlBlur}
         />
         ${this.withValue ? html`<span part="value" aria-hidden="true">${position.text}</span>` : nothing}
+        ${this.withTransport ? html`<div part="transport">
+          ${this.renderTransportButton('first', this.localize('playbackFirst'))}
+          ${this.renderTransportButton('previous', this.localize('previous'))}
+          ${this.renderTransportButton('next', this.localize('next'))}
+          ${this.renderTransportButton('last', this.localize('playbackLast'))}
+        </div>` : nothing}
       </div>
     `;
   }

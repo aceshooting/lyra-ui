@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'پخش',
   playbackPosition: 'موقعیت پخش',
   playbackStepPosition: 'مرحلهٔ {index} از {total}',
+  playbackFirst: 'نخستین مورد',
+  playbackLast: 'آخرین مورد',
   videoPlayerLabel: 'پخش‌کنندهٔ ویدیو',
   videoMute: 'بی‌صداکردن',
   videoUnmute: 'فعال‌کردن صدا',

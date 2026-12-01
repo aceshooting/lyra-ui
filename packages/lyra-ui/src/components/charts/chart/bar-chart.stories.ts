@@ -76,3 +76,20 @@ export const DenseHistory: Story = {
       .config=${{ options: { datasets: { bar: { borderWidth: 0, borderRadius: 0 } } } }}></lr-bar-chart>
   `,
 };
+
+export const SnapshotWithLegend: Story = {
+  render: () => html`<section>
+    <lr-bar-chart stacked legend-position="bottom" legend-display="label"
+      .labels=${['Q1', 'Q2']} .datasets=${[
+        { label: 'Wholesale orders', data: [4, 7] }, { label: 'Retail orders', data: [8, 6] },
+        { label: 'Direct orders', data: [3, 5] },
+      ]}></lr-bar-chart>
+    <button type="button" @click=${async (event: Event) => {
+      const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
+      const preview = section.querySelector('img')!;
+      preview.src = await section.querySelector('lr-bar-chart')!.snapshotPng({ width: 320, height: 160, includeLegend: true });
+      preview.hidden = false;
+    }}>Preview PNG with legend</button>
+    <img hidden width="320" alt="Order totals and their series key">
+  </section>`,
+};

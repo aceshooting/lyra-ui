@@ -56,3 +56,21 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
     expect(el.hiddenDatasets).to.deep.equal([0]);
   });
 }
+
+for (const renderer of ['chartjs', 'builtin'] as const) {
+  it(`exposes the chart's keyed visibility contract through the ${renderer} histogram renderer`, async () => {
+    const el = await fixture<LyraHistogram>(html`<lr-histogram renderer=${renderer} without-animation
+      .datasetKeys=${['alpha', 'beta']} .hiddenDatasetKeys=${['beta']}
+      .samples=${samples('A', 'B')}></lr-histogram>`);
+    const items = () => (el.shadowRoot!.querySelector('lr-lite-chart')?.shadowRoot ?? el.shadowRoot!)
+      .querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]');
+    await waitUntil(() => items()[1]?.getAttribute('aria-pressed') === 'false' && (renderer === 'builtin' || !!el.chart));
+    const details: unknown[] = [];
+    el.addEventListener('lr-legend-visibility-change', event => details.push((event as CustomEvent).detail));
+    items()[0]!.click();
+    expect(details).to.deep.equal([{
+      datasetIndex: 0, visible: false, hiddenDatasets: [0, 1], datasetKey: 'alpha', hiddenDatasetKeys: ['beta', 'alpha'],
+    }]);
+    expect(el.hiddenDatasetKeys).to.deep.equal(['beta', 'alpha']);
+  });
+}

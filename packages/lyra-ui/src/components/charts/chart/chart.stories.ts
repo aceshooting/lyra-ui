@@ -89,6 +89,52 @@ export const ControlledLegendVisibility: Story = {
   },
 };
 
+export const RankedCategoryVisibility: Story = {
+  parameters: { docs: { description: { story:
+    'Hide a category, then reverse the order. The hidden slice follows its stable key across both rings.' } } },
+  render: () => {
+    const rows = [
+      { key: 'a', label: 'Hardware', current: 8, previous: 5 },
+      { key: 'b', label: 'Services', current: 6, previous: 7 },
+      { key: 'c', label: 'Licenses', current: 4, previous: 3 },
+    ];
+    const datasets = () => [
+      { label: 'Current', data: rows.map(row => row.current) },
+      { label: 'Previous', data: rows.map(row => row.previous) },
+    ];
+    return html`<div>
+      <button type="button" @click=${(event: Event) => {
+        const chart = (event.currentTarget as HTMLButtonElement).parentElement!.querySelector<LyraChart>(tag('chart'))!;
+        rows.reverse();
+        chart.datumKeys = rows.map(row => row.key);
+        chart.labels = rows.map(row => row.label);
+        chart.datasets = datasets();
+      }}>Reverse order</button>
+      <lr-chart type="doughnut" height="18rem" .datumKeys=${rows.map(row => row.key)}
+        .hiddenDatumKeys=${['c']} .labels=${rows.map(row => row.label)} .datasets=${datasets()}></lr-chart>
+    </div>`;
+  },
+};
+
+/** Capture a lazy chart from a control above the scroll viewport. */
+export const ExportBeforeScrolling: Story = {
+  render: () => html`<section>
+    <button type="button" @click=${async (event: Event) => {
+      const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
+      const chart = section.querySelector<LyraChart>(tag('chart'))!;
+      const preview = section.querySelector('img')!;
+      preview.src = await chart.snapshotPng({ width: 480, height: 180 });
+      preview.hidden = false;
+    }}>Preview PNG</button>
+    <img hidden width="480" height="180" alt="Exported quarterly orders chart">
+    <div style="max-block-size:12rem;overflow:auto">
+      <div style="block-size:16rem">Scroll to view the chart.</div>
+      <lr-chart without-legend .labels=${['Q1', 'Q2', 'Q3']}
+        .datasets=${[{ label: 'Orders', data: [25, 50, 35] }]}></lr-chart>
+    </div>
+  </section>`,
+};
+
 export const PreMountSeriesPalette: Story = {
   name: 'Pre-mount series palette',
   parameters: {

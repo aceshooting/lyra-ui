@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Αναπαραγωγή',
   playbackPosition: 'Θέση αναπαραγωγής',
   playbackStepPosition: 'Βήμα {index} από {total}',
+  playbackFirst: 'Πρώτο στοιχείο',
+  playbackLast: 'Τελευταίο στοιχείο',
   videoPlayerLabel: 'Αναπαραγωγή βίντεο',
   videoMute: 'Σίγαση',
   videoUnmute: 'Κατάργηση σίγασης',

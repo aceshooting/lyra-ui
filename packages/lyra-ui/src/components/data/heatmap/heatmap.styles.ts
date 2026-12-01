@@ -1,4 +1,4 @@
-import { activeFill, focusRingOffset, focusRingOutline, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingOffset, focusRingOffsetInset, focusRingOutline, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -211,6 +211,7 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     background: transparent;
     color: transparent;
+    font: inherit;
     cursor: pointer;
     pointer-events: auto;
     transition: var(--lr-transition-interactive);
@@ -237,7 +238,7 @@ export const styles = css`
   [part~="row-label"]:focus-visible,
   [part~="col-label"]:focus-visible {
     ${focusRingOutline('var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color))')}
-    ${focusRingOffset}
+    ${focusRingOffsetInset}
   }
   [part="cell"] {
     position: absolute;

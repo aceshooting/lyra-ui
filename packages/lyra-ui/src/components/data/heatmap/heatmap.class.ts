@@ -24,6 +24,7 @@ import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { getScratchCtx, resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -166,7 +167,7 @@ export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapDa
  * vertical scrolling, `'both'` pins both. The frozen band is repainted into its own layer from the
  * same `matrixGeometry` the cells were painted with in the same pass, so it tracks a
  * `row-label-width`/`col-label-height` `"auto"` re-resolution instead of hardcoding it. The default
- * `'none'` renders exactly what it always did: one canvas, no scrollport.
+ * `'none'` keeps the labels in the cell canvas.
  *
  * Everything positioned in canvas coordinates moves into that scrollport with the cells. The hover
  * tooltip renders inside it, so it stays on the cell it describes through a scroll instead of
@@ -246,8 +247,7 @@ export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapDa
  *   rendered, and the slot itself is absent, while `withoutLegend` is set.
  * @csspart base - The heatmap wrapper.
  * @csspart canvas - The heatmap canvas.
- * @csspart grid - The scrollport wrapping the canvas while `stickyLabels` freezes an axis or a
- *   matrix-mode `fill` or `fitBlock` heatmap scrolls inside its parent or its own ceiling; absent otherwise.
+ * @csspart grid - Scrollport for a matrix with interactive or frozen axis labels, fill, or fitBlock.
  * @csspart row-labels - The frozen row-label gutter, rendered while `stickyLabels` is `rows` or `both`.
  * @csspart col-labels - The frozen column-label band, rendered while `stickyLabels` is `cols` or `both`.
  * @csspart cells - The opt-in per-cell accessibility overlay.
@@ -519,7 +519,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * Freezes a matrix label band against the grid's own scrolling, instead of leaving it baked into
    * the scrolling bitmap. `'rows'` pins the row-label gutter so it survives horizontal scrolling,
    * `'cols'` pins the column-label band so it survives vertical scrolling, `'both'` pins both, and
-   * the default `'none'` renders one canvas, no scrollport, no extra elements.
+   * the default `'none'` keeps both label bands in the scrolling bitmap.
    *
    * Labels and cells share one bitmap, so a band cannot be `position: sticky` on its own; a tall
    * matrix therefore scrolled its column header away and left the columns unidentifiable. Setting
@@ -588,14 +588,18 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    *  painted. Only ever differs from the default while `rowLabelWidth="auto"`. */
   private resolvedRowLabelWidth = PAD_LEFT;
 
-  // `finiteNumber(value, fallback)` returns 0 when *both* are non-finite, so it must be handed a
-  // finite fallback -- passing NaN as the fallback to mean "unset" collapsed the gutter to 0 and
-  // repainted every matrix flush against its own row labels.
+  private axisTargetSize(axis: 'rows' | 'cols'): number {
+    const selection = this.effectiveAxisSelection;
+    return selection === axis || selection === 'both' ? this.accessibleTargetSizePx : 0;
+  }
+
+  private matrixLabelExtent(requested: number | 'auto' | undefined, measured: number, fallback: number, axis: 'rows' | 'cols'): number {
+    const size = requested === 'auto' ? measured : finiteNumber(requested ?? fallback, fallback);
+    return Math.max(size >= 0 ? size : fallback, this.axisTargetSize(axis));
+  }
+
   private get matrixPadLeft(): number {
-    if (this.rowLabelWidth === 'auto') return this.resolvedRowLabelWidth;
-    if (typeof this.rowLabelWidth !== 'number') return PAD_LEFT;
-    const resolved = finiteNumber(this.rowLabelWidth, PAD_LEFT);
-    return resolved >= 0 ? resolved : PAD_LEFT;
+    return this.matrixLabelExtent(this.rowLabelWidth, this.resolvedRowLabelWidth, PAD_LEFT, 'rows');
   }
 
   /**
@@ -728,10 +732,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private lastPaintedMatrixGeometry?: Readonly<LyraHeatmapMatrixGeometryChangeDetail>;
 
   private get matrixPadTop(): number {
-    if (this.colLabelHeight === 'auto') return this.resolvedColLabelHeight;
-    if (typeof this.colLabelHeight !== 'number') return PAD_TOP;
-    const resolved = finiteNumber(this.colLabelHeight, PAD_TOP);
-    return resolved >= 0 ? resolved : PAD_TOP;
+    return this.matrixLabelExtent(this.colLabelHeight, this.resolvedColLabelHeight, PAD_TOP, 'cols');
   }
 
   /** Tallest rotated column label plus inset, floored at the built-in band and capped so labels can
@@ -999,6 +1000,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * axis is selected and `"false"` otherwise. Each axis is one tab stop: ArrowUp/ArrowDown (rows) or
    * ArrowLeft/ArrowRight (columns, physical like the grid) and Home/End move between labels. The
    * buttons are named by the label text, falling back to the localized default row/column name.
+   * Each enabled axis reserves its CSS pointer target size in both its painted label band and the
+   * pitch between labels. A fitted matrix scrolls horizontally when the targets exceed its width.
    * Applies only in matrix mode with `multiple` set; `'none'` (the default) keeps the canvas labels
    * as they were. Frozen `stickyLabels` bands keep their buttons with them. Unsupported values
    * normalize to `'none'`.
@@ -1573,7 +1576,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   @state() private focusedCell: CellPos | null = null;
   /** Text mirrored in `[part="live-region"]`, refreshed on every focus move. */
   @state() private liveText = '';
-  @state() private accessibleTargetSizePx = DEFAULT_ACCESSIBLE_TARGET_SIZE_PX;
+  private accessibleTargetSizePx = DEFAULT_ACCESSIBLE_TARGET_SIZE_PX;
   private pendingAccessibleFocus: CellPos | 'base' | 'canvas' | undefined;
   private pendingAccessibleFocusOrigin: Element | undefined;
   private restoringAccessibleFocus = false;
@@ -2238,10 +2241,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         'selectedCell',
         'selectedCells',
         'multiple',
+        'axisSelection',
         'selectionPreview',
         'legendStops',
         'accessibleCells',
-        'accessibleTargetSizePx',
         'locale',
         // Toggling this replaces the canvas element (the frozen modes wrap it in a scrollport), so
         // the new, blank canvas needs a full repaint -- and the bands need their first one.
@@ -2323,8 +2326,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // theme. Its cache key intentionally uses the authored expressions, so a theme invalidation
     // must discard the previously computed canvas colors even though the property text is stable.
     this.cachedRamp = null;
-    const changed = this.refreshAccessibleTargetSize();
-    if (!changed) this.requestDraw();
+    this.refreshAccessibleTargetSize();
+    this.requestDraw();
   }
 
   /** The resolved theme tokens a draw reads, joined; unchanged means a theme signal repaints nothing. */
@@ -2352,19 +2355,17 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const signature = this.themeSignature();
     const resized = this.refreshAccessibleTargetSize();
     // A cellColor callback may return var() colours this signature cannot see.
-    if (signature === this.paintedTheme && !this.cellColor) return;
+    if (!resized && signature === this.paintedTheme && !this.cellColor) return;
     this.paintedTheme = signature;
     this.cachedRamp = null;
-    if (!resized) this.scheduleDraw();
+    this.scheduleDraw();
   }
 
-  private refreshAccessibleTargetSize(): boolean {
-    const raw =
-      this.ownerDocument.defaultView
-        ?.getComputedStyle(this)
-        .getPropertyValue('--lr-icon-button-size')
-        .trim() ?? '';
-    const resolved = resolveCssTokenLength(raw, { host: this });
+  private refreshAccessibleTargetSize(styles = this.ownerDocument.defaultView?.getComputedStyle(this)): boolean {
+    const raw = styles?.getPropertyValue('--lr-icon-button-size').trim() ?? '';
+    // Let CSS resolve other valid units, such as pt or ch, in the same font as the buttons.
+    const resolved = resolveCssTokenLength(raw, { host: this }) ??
+      resolveCssTokenLength(`calc(${raw})`, { host: this });
     const next =
       resolved !== undefined && Number.isFinite(resolved) && resolved > 0
         ? resolved
@@ -2468,7 +2469,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   private requestDraw(): void {
     this.drawDirty = true;
-    if (!this.isConnected) return;
+    if (!this.isConnected || !this.hasUpdated) return;
     if (this.canvasVisible) this.draw();
     else this.syncDeferredFitFrame(true);
   }
@@ -3012,6 +3013,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     } else {
       size = this.cellSize;
     }
+    size = Math.max(size, this.axisTargetSize('cols'));
     if (!this.accessibleCells) return size;
     const target = this.accessibleTargetSizePx;
     const custom = finiteNumber(this.cellGapX, 1) !== 1 || finiteNumber(this.cellGapY, 1) !== 1 ||
@@ -3028,9 +3030,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Vertical pitch shares the square default, but independently preserves accessible targets
    * when an explicit rowHeight is supplied. Keep the existing square accessibility path intact. */
   private matrixRowHeight(cellSize: number): number {
-    if (this.rowHeight === undefined) return cellSize;
-    const height = finiteRange(this.rowHeight, cellSize, 1);
-    if (!this.accessibleCells) return height;
+    const requested = this.rowHeight;
+    const height = Math.max(finiteRange(requested ?? cellSize, cellSize, 1), this.axisTargetSize('rows'));
+    if (!this.accessibleCells || requested === undefined) return height;
     const target = this.accessibleTargetSizePx;
     return Math.max(height, target + finiteRange(this.cellGapY, 1, 0, target));
   }
@@ -3468,6 +3470,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // token reader below -- see the token-reader block's rationale comment.
     const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
     if (!cs) return;
+    // A matrix can connect in a hidden panel before its inherited target size resolves.
+    if (this.effectiveAxisSelection !== 'none') this.refreshAccessibleTargetSize(cs);
     // Resolve the gutter before anything reads it: cell size, canvas size, cell geometry and
     // hit-testing all derive from it, so it has to settle first and then stay put for the frame.
     if (this.rowLabelWidth === 'auto') {
@@ -4294,6 +4298,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.releaseSelectionClick?.();
     this.releaseSelectionClick = undefined;
     if (!this.multiple) return;
+    // A frozen header can sit over a scrolled data cell. Its native click owns the selection.
+    if (isElementNode(event.target) && event.target.classList.contains('axis-target')) return;
     const current = this.selectionContext;
     if (!current?.()) return;
     const pos = this.selectionPointerPosition(event);
@@ -4412,13 +4418,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       consumeSuppressedClick(event, this.selectionClickKey);
   }
 
-  /** Whether render wraps the grid in the `[part="grid"]` scrollport: a frozen `stickyLabels` axis
-   *  needs one to stick to, and a matrix-mode `fill` or `fitBlock` heatmap scrolls inside it. */
+  /** The scrollport contains interactive label floors, anchors sticky bands and bounds fill layouts. */
   private get gridScrollportRendered(): boolean {
-    return this.effectiveStickyLabels !== 'none' || ((this.fill || this.fitBlock) && this.effectiveMode === 'matrix');
+    return this.effectiveStickyLabels !== 'none' || this.effectiveAxisSelection !== 'none' ||
+      ((this.fill || this.fitBlock) && this.effectiveMode === 'matrix');
   }
 
-  /** The `stickyLabels`, `fill` or `fitBlock` scrollport, or `null` in the default render, which has none. */
+  /** Current matrix scrollport, when rendered. */
   private get gridScrollport(): HTMLElement | null {
     return this.shadowRoot?.querySelector<HTMLElement>('[part="grid"]') ?? null;
   }

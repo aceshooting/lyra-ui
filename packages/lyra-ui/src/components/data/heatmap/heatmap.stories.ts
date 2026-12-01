@@ -824,13 +824,17 @@ export const FitBlockWithDividedLegend: Story = {
 /** Day-by-hour picker: clicking a weekday or an hour label toggles that whole row or column. */
 export const AxisLabelSelection: Story = {
   render: () => {
-    const rowLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-    const colLabels = Array.from({ length: 12 }, (_value, index) => `${index + 8}h`);
+    const rowLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const colLabels = Array.from({ length: 24 }, (_value, index) => `${index}h`);
     const values = rowLabels.map((_row, r) => colLabels.map((_col, c) => (r + c) % 5));
     return html`<lr-heatmap
       multiple
       axis-selection="both"
-      cell-size="28"
+      fit-to-width
+      row-label-width="42"
+      col-label-height="24"
+      col-label-interval="3"
+      style="max-inline-size: 39rem; --lr-icon-button-size-scope: 1.5rem"
       label="Availability"
       .data=${{ kind: 'matrix', rowLabels, colLabels, values }}
       @lr-selection-change=${(event: CustomEvent<{ selectedCells: readonly unknown[] }>) => {

@@ -163,6 +163,7 @@ export const styles = css`
   [part='point']:focus-visible {
     ${focusRing}
   }
+  :where([part='category-target']:focus-visible) [data-mark-hit-target],
   :where(.mark-hit-group):has([part='bar']:focus-visible, [part='point']:focus-visible)
     [data-mark-hit-target] {
     stroke: var(--lr-focus-ring-color);

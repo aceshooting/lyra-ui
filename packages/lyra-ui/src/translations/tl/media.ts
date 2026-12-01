@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'I-play',
   playbackPosition: 'Posisyon sa pag-playback',
   playbackStepPosition: 'Hakbang {index} sa {total}',
+  playbackFirst: 'Unang item',
+  playbackLast: 'Huling item',
   videoPlayerLabel: 'Player ng video',
   videoMute: 'I-mute',
   videoUnmute: 'I-unmute',

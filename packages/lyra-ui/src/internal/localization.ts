@@ -728,6 +728,8 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   play: 'Play',
   playbackPosition: 'Playback position',
   playbackStepPosition: 'Step {index} of {total}',
+  playbackFirst: 'First item',
+  playbackLast: 'Last item',
   videoPlayerLabel: 'Video player',
   videoMute: 'Mute',
   videoUnmute: 'Unmute',

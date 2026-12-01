@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'Ṣeré',
   playbackPosition: 'Ipò eré',
   playbackStepPosition: 'Ìgbésẹ̀ {index} nínú {total}',
+  playbackFirst: 'Ohun àkọ́kọ́',
+  playbackLast: 'Ohun tó kẹ́yìn',
   videoPlayerLabel: 'Olùṣeré fídíò',
   videoMute: 'Pa ohùn dákẹ́',
   videoUnmute: 'Jẹ́ kí ohùn ṣiṣẹ́',

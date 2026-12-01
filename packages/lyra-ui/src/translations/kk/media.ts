@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Ойнату',
   playbackPosition: 'Ойнату орны',
   playbackStepPosition: 'Қадам {index}, барлығы {total}',
+  playbackFirst: 'Бірінші элемент',
+  playbackLast: 'Соңғы элемент',
   videoPlayerLabel: 'Бейне ойнатқыш',
   videoMute: 'Дыбысын өшіру',
   videoUnmute: 'Дыбысын қосу',

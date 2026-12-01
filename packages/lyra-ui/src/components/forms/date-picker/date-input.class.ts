@@ -233,6 +233,12 @@ const APPEARANCE = literalSetConverter<LyraAppearance>(
   'outlined'
 );
 
+/** Editable date order and separators, independent of the calendar's language. */
+export type LyraDateInputFormat = 'auto' | 'YYYY-MM-DD' | 'MM/DD/YYYY' | 'DD/MM/YYYY';
+const DATE_FORMAT = literalSetConverter<LyraDateInputFormat>(
+  ['auto', 'YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'], 'auto'
+);
+
 const placements: ReadonlySet<string> = new Set([
   'top',
   'top-start',
@@ -379,11 +385,12 @@ const DATE_PICKER_EXPORT_PARTS = [
  * calendar keys) relabel the popup's navigation; the popup's `view` and `focused-date` stay
  * internal to each opening.
  * The ISO model is explicitly proleptic Gregorian for every locale. Display uses locale digits
- * and `Intl.DateTimeFormat.formatRange()`; parsing normalizes those digits and bidi marks so the
+ * and, by default, `Intl.DateTimeFormat.formatRange()`. Set `date-format` for a fixed entry order.
+ * Parsing normalizes locale digits and bidi marks so the
  * component's own Arabic/Persian presentation always round-trips to the same ISO value.
  *
  * This component uses a single text field; typing accepts ISO or a
- * locale-parseable date. Enter commits the typed text and then performs the implicit form
+ * date in the selected format (the locale format by default). Enter commits the typed text and then performs the implicit form
  * submission a native `<input>` would (see `internal/submit-on-enter.ts` — the internal input is
  * in a shadow root and has no form owner, so the platform can never do it here); the commit runs
  * first so the submitted value is the date the field visibly shows.
@@ -676,7 +683,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
-  /** Placeholder shown in the text input while it is empty. */
+  /** Placeholder shown in the empty text input. A nonempty placeholder overrides the explicit date-format hint. */
   @property() placeholder = '';
   /** Forwarded to the internal `<input>`'s own `spellcheck`. Defaults to `true`, matching the
    *  native element's own default. Uses {@link spellcheckConverter} rather than Lit's default
@@ -715,6 +722,18 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    *  forwarding without setting a JS property. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   @property() override locale = '';
+  private _dateFormat: LyraDateInputFormat = 'auto';
+  /** Editable date order and separators. `auto` follows the locale. The explicit patterns use
+   * locale digits and keep the calendar language and ISO form value. Unsupported values use `auto`.
+   * @default 'auto'
+   */
+  @property({ attribute: 'date-format', converter: DATE_FORMAT })
+  get dateFormat(): LyraDateInputFormat {
+    return this._dateFormat;
+  }
+  set dateFormat(next: LyraDateInputFormat) {
+    this._dateFormat = DATE_FORMAT.normalize(next);
+  }
   /** Number of months shown side by side, `1` or `2`. */
   @property({ converter: monthsConverter, reflect: true }) months: 1 | 2 = 1;
   /** First weekday column: `sun`..`sat`, or `auto` to follow the effective locale. */
@@ -1355,6 +1374,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   private displayDate(date: Date): string {
+    if (this.dateFormat !== 'auto') {
+      const twoDigits = { minimumIntegerDigits: 2, useGrouping: false };
+      const day = this.formatLocaleNumber(date.getDate(), twoDigits);
+      const month = this.formatLocaleNumber(date.getMonth() + 1, twoDigits);
+      const year = this.formatLocaleNumber(date.getFullYear(), { minimumIntegerDigits: 4, useGrouping: false });
+      if (this.dateFormat === 'YYYY-MM-DD') return `${year}-${month}-${day}`;
+      return this.dateFormat === 'MM/DD/YYYY' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`;
+    }
     return dateTimeFormat(this.effectiveLocale, {
       year: 'numeric',
       month: 'numeric',
@@ -1369,18 +1396,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const from = parseISO(parts[0]!);
     const to = parseISO(parts[1] ?? '');
     if (!from) return '';
-    const formatter = dateTimeFormat(this.effectiveLocale, {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    });
-    const fmt = (d: Date) => formatter.format(d);
-    if (this.mode !== 'range' || !to) return fmt(from);
-    try {
-      return formatter.formatRange(from, to);
-    } catch {
-      return `${fmt(from)} – ${fmt(to)}`;
+    if (this.mode !== 'range' || !to) return this.displayDate(from);
+    if (this.dateFormat === 'auto') {
+      const formatter = dateTimeFormat(this.effectiveLocale, { year: 'numeric', month: 'numeric', day: 'numeric' });
+      try {
+        return formatter.formatRange(from, to);
+      } catch {
+        // Use the full dates when a locale range formatter is unavailable.
+      }
     }
+    return `${this.displayDate(from)} – ${this.displayDate(to)}`;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1666,6 +1691,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     super.updated(changed);
     this.syncExternalDescription();
     if (
+      changed.has('dateFormat') ||
       changed.has('disabledDates') ||
       changed.has('disabledDaysOfWeek') ||
       changed.has('isDateDisabled') ||
@@ -1813,6 +1839,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         : this.parseSingleText(trimmed);
     if (parsed) {
       if (parsed !== this.value) this._appliedPreset = undefined;
+      // An ISO paste can denote the current value, so Lit may have no changed value to render.
+      if (this.dateFormat !== 'auto' && parsed === this.value && this.inputElement) {
+        const formatted = this.displayText;
+        if (this.inputElement.value !== formatted) this.inputElement.value = formatted;
+      }
       this.commitTypedValue(parsed);
       return true;
     }
@@ -1904,7 +1935,23 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return Number.isNaN(timestamp) ? null : new Date(timestamp);
   }
 
+  /** Input here already has ASCII digits. ISO remains valid under every explicit format. */
+  private parseExplicitDate(text: string): string | null {
+    if (isValidIsoDate(text)) return text;
+    if (this.dateFormat === 'YYYY-MM-DD') return null;
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (!match) return null;
+    const monthFirst = this.dateFormat === 'MM/DD/YYYY';
+    const month = match[monthFirst ? 1 : 2]!.padStart(2, '0');
+    const day = match[monthFirst ? 2 : 1]!.padStart(2, '0');
+    const iso = `${match[3]}-${month}-${day}`;
+    return isValidIsoDate(iso) ? iso : null;
+  }
+
   private parseSingleText(raw: string): string | null {
+    if (this.dateFormat !== 'auto') {
+      return this.parseExplicitDate(normalizeLocalizedDateText(raw, this.effectiveLocale));
+    }
     const parsed = this.parseOneDate(raw);
     return parsed ? formatISO(parsed) : null;
   }
@@ -1953,6 +2000,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       const to = parseISO(b!);
       if (!from || !to) return null;
       return from <= to ? raw : `${b}/${a}`;
+    }
+    if (this.dateFormat !== 'auto') {
+      const [start, end = start, ...extra] = raw.split(/[–—]|\s-\s/u, 3);
+      if (!start || !end || extra.length) return null;
+      const from = this.parseExplicitDate(start.trim());
+      const to = this.parseExplicitDate(end.trim());
+      if (!from || !to) return null;
+      return from <= to ? `${from}/${to}` : `${to}/${from}`;
     }
     const patterns = localeDatePatterns(this.effectiveLocale);
     let pair: [Date, Date] | null = null;
@@ -2216,7 +2271,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                     inputmode=${this.inputMode || nothing}
                     enterkeyhint=${this.enterKeyHint || nothing}
                     .value=${this.displayText}
-                    placeholder=${this.placeholder}
+                    ?data-explicit-format=${this.dateFormat !== 'auto'}
+                    placeholder=${this.placeholder || (this.dateFormat === 'auto' ? '' : this.mode === 'range'
+                      ? `${this.dateFormat} – ${this.dateFormat}` : this.dateFormat)}
                     ?required=${this.required}
                     ?disabled=${this.effectiveDisabled}
                     ?readonly=${this.readonly}

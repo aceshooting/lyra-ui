@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'Putar',
   playbackPosition: 'Posisi pemutaran',
   playbackStepPosition: 'Langkah {index} dari {total}',
+  playbackFirst: 'Item pertama',
+  playbackLast: 'Item terakhir',
   videoPlayerLabel: 'Pemutar video',
   videoMute: 'Bisukan',
   videoUnmute: 'Aktifkan suara',

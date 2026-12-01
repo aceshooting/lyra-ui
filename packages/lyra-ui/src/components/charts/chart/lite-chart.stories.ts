@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import type { LyraLiteChartSeries, LyraLiteChartTableCellFormatter } from '../../../lyra.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
+import type { LyraLiteChartCategoryActivateDetail, LyraLiteChartSeries, LyraLiteChartTableCellFormatter } from '../../../lyra.js';
 
 const meta: Meta = {
   title: 'Charts/LiteChart',
@@ -56,6 +57,18 @@ export const NarrowLongContent: Story = {
       </div>
     `;
   },
+};
+
+export const SelectCategory: Story = {
+  render: () => html`<lr-lite-chart label="Orders by quarter" stacked bar-interaction="category"
+    height="12rem" with-legend .labels=${['Q1', 'Q2', 'Q3', 'Q4']}
+    .datasets=${[{ label: 'Retail', data: [2, 54, 25, 30] }, { label: 'Wholesale', data: [1, 32, 15, 20] }]}
+    .categoryText=${(label: string) => `Orders for ${label}`}
+    @lr-category-activate=${(event: CustomEvent<LyraLiteChartCategoryActivateDetail>) => {
+      const chart = event.currentTarget as LyraLiteChart;
+      const index = event.detail.index;
+      chart.selectedIndices = chart.selectedIndices.includes(index) ? [] : [index];
+    }}></lr-lite-chart>`,
 };
 
 export const GroupedBars: Story = {

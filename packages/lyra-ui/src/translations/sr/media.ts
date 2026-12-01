@@ -75,6 +75,8 @@ const strings: LyraLocaleStrings = {
   play: 'Пусти',
   playbackPosition: 'Положај репродукције',
   playbackStepPosition: 'Корак {index} од {total}',
+  playbackFirst: 'Прва ставка',
+  playbackLast: 'Последња ставка',
   videoPlayerLabel: 'Видео плејер',
   videoMute: 'Искључи звук',
   videoUnmute: 'Укључи звук',

@@ -315,6 +315,7 @@ export type {
 } from './components/forms/date-picker/date-picker.class.js';
 export type {
   LyraDateInputFirstDayOfWeek,
+  LyraDateInputFormat,
   LyraDateInputObjectValidator,
   LyraDateInputObjectValidatorResult,
   LyraDateInputPlacement,
@@ -643,6 +644,8 @@ export type {
   LyraTestResultsEventMap,
 } from './components/agent-tools/test-results/test-results.class.js';
 export type {
+  LyraLiteChartBarInteraction,
+  LyraLiteChartCategoryActivateDetail,
   LyraLiteChartCategoryBand,
   LyraLiteChartSeries,
   LyraLiteChartType,
@@ -685,6 +688,7 @@ export type {
   LyraChartPreparedData,
   LyraChartScaleType,
   LyraChartSeries,
+  LyraChartSnapshotOptions,
   LyraChartSourceCategorySelectDetail,
   LyraChartSourcePointSelectDetail,
   LyraChartStatistic,
@@ -699,7 +703,11 @@ export type {
   LyraChartPreloadOptions,
   LyraChartPreloadResult,
 } from './components/charts/chart/chart-preload.js';
-export type { LyraChartLegendVisibilityChangeDetail, LyraChartDatumVisibilityChangeDetail } from './components/charts/chart/chart-legend-visibility.js';
+export type {
+  LyraChartDatumVisibilityChangeDetail,
+  LyraChartLegendKey,
+  LyraChartLegendVisibilityChangeDetail,
+} from './components/charts/chart/chart-legend-visibility.js';
 export type { LyraChartChromeLegendPosition } from './components/charts/chart/chart-chrome.js';
 export type {
   LyraBoxPlotSummary,

@@ -1758,7 +1758,7 @@ year.
 The ISO model is proleptic Gregorian in every locale and supports years `0000`–`9999`, including
 `0000`–`0099` without JavaScript's `Date` 1900 remap. Navigation anchors remain within that domain;
 moving past either boundary leaves a valid roving stop and does not change the selected value. Month/day names and visible day/week digits follow the effective locale while
-formatters explicitly select the Gregorian calendar. `lr-date-input` uses locale `formatRange()`
+formatters explicitly select the Gregorian calendar. By default, `lr-date-input` uses locale `formatRange()`
 for range presentation and normalizes locale digits plus bidi marks before parsing. Typed text is
 read against the locale's own numeric pattern (spaced separators such as Czech `7. 10. 2026`,
 suffixes such as Bulgarian `7.10.2026 г.`, year-first orders, and ranges whose shared fields are
@@ -1939,7 +1939,7 @@ zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-fo
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (44):**
+**Properties (45):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -1964,6 +1964,15 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `assumeInteractionOn: string[] = ['input']` (JS only)
 - `autocomplete: string = ''`
 - `dayContent?: LyraDatePickerDayContent` (JS only)
+- `dateFormat: LyraDateInputFormat = 'auto'` (attribute `date-format`) controls the text field's
+  date order and separators. Choose `DD/MM/YYYY`, `MM/DD/YYYY`, or `YYYY-MM-DD`. For example,
+  `<lr-date-input locale="fr" date-format="MM/DD/YYYY" value="2024-06-03">` displays
+  `06/03/2024`. Entry follows the selected order, with locale digits or ASCII. Slash formats also
+  accept single-digit days and months. Strict ISO dates and ISO ranges remain valid input. A range
+  displays both dates in full, separated by an en dash. An empty field shows the selected format
+  unless a nonempty `placeholder` supplies other guidance. Calendar controls follow the language.
+  The host value, events and form submission carry ISO dates. Removing the attribute, setting
+  `auto`, or supplying an unsupported value restores locale formatting.
 - `defaultValue: string = ''` (reset value; reflected through the `value` content attribute)
 - `disabled: boolean = false`
 - `disabledDates: string | string[] | Date[] = ''` and `disabledDaysOfWeek: string = ''`
@@ -5574,7 +5583,7 @@ checkbox and does not emit `lr-change`.
 **Label and readout.** The label uses the form-control label size, `var(--lr-font-size-md-sm)`, like `lr-input` and `lr-select`; set `--lr-form-control-label-font-size: 1em` on the slider to follow the surrounding font size instead. `label-placement="start"` (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)) puts the label in a column beside a horizontal track. `with-value` shows the **localized number** by default, even when a `valueFormatter` is set and even with `value-placement="label"`; the formatter feeds `aria-valuetext` and the tooltip only. Set `value-display="formatted"` to show the formatter's text in the readout. This is deliberate: a formatter written for assistive text (`"40 percent"`) would otherwise change the visible readout of every existing slider.
 
 Labelled `marks` render in the `marks` part: one `mark` per tick, a `mark-label` per label, and
-`mark-label-thinned` on a label hidden for overlapping its neighbour.
+`mark-label-thinned` on a label hidden to prevent overlap.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -5656,10 +5665,12 @@ single numeric string entry.
 - `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
-  are skipped. Labels hang below the track (beside it when vertical) and the control reserves their
-  line; labels that would overlap at the current width are thinned, measured after each render and
-  on resize, keeping the first of each crowded run (the thinned ones carry the extra
-  `mark-label-thinned` part and are hidden). Decorative (`aria-hidden`): give the same wording to
+  are skipped. The control reserves room for labels below the track, or beside it when vertical.
+  Horizontal labels shift inward as needed to fit the allocated track row, and labels wider than
+  the row use an ellipsis. Thinning uses the fitted label boxes and keeps both domain endpoint
+  labels if they fit together, or the lower endpoint if they don't. Vertical thinning starts at
+  the bottom. The control remeasures when marks or their size change; hidden labels carry the
+  `mark-label-thinned` part. Decorative (`aria-hidden`): give the same wording to
   `valueFormatter` so `aria-valuetext` carries it. Parts `marks`, `mark`, `mark-label`; tokens
   `--lr-slider-mark-bg` (default `var(--lr-slider-marker-bg)`), `--lr-slider-mark-label-font-size`
   (default `var(--lr-font-size-xs)`), `--lr-slider-mark-label-color` (default
@@ -5766,8 +5777,7 @@ the part name because `::part(tooltip)[data-visible]` is invalid CSS and never m
 `tooltip__arrow`. `value` is the opt-in readout; `label-row` contains the separate label and value
 nodes when `withValue` and `valuePlacement="label"` are enabled. `marks` is the container for
 `marks` (present only while at least one mark is in range), `mark` one tick, `mark-label` one
-visible label, and `mark-label-thinned` is added to a label hidden because it would overlap its
-neighbour.
+visible label, and `mark-label-thinned` is added to a label hidden to prevent overlap.
 
 **CSS custom states:** `disabled`, `dragging`, `focused`, `required`, `optional`, `valid`,
 `invalid`, `user-valid`, and `user-invalid`. A slider always has a finite numeric value, so

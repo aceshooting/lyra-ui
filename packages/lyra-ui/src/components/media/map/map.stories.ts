@@ -1217,15 +1217,15 @@ export const SectionedLegend: Story = {
 export const ColumnFlowLegend: Story = {
   render: () => html`<lr-map
     label="Column flow legend"
-    legend-flow="column"
+    legend-flow="column" legend-interactive legend-control-role="checkbox"
     style="--lr-map-legend-columns: 2"
     .mapStyle=${OFFLINE_RASTER_STYLE}
     .zoom=${13}
     .legend=${[
-      { color: storyColor('brand'), label: 'Bus', pattern: 'solid', group: 'Transit' },
-      { color: storyColor('success'), label: 'Ferry', pattern: 'solid', group: 'Transit' },
-      { color: storyColor('warning'), label: 'Metro', pattern: 'solid', group: 'Transit' },
-      { color: storyColor('danger'), label: 'Tram', pattern: 'solid', group: 'Transit' },
+      { color: storyColor('brand'), label: 'Bus', value: 'bus', icon: { path: 'M3 5H21V18H3Z' }, pattern: 'solid', group: 'Transit' },
+      { color: storyColor('success'), label: 'Ferry', value: 'ferry', pattern: 'solid', group: 'Transit' },
+      { color: storyColor('warning'), label: 'Metro', value: 'metro', pattern: 'solid', group: 'Transit' },
+      { color: storyColor('danger'), label: 'Tram', value: 'tram', pattern: 'solid', group: 'Transit' },
     ] satisfies LyraMapLegendEntry[]}
   ></lr-map>`,
 };

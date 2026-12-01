@@ -116,6 +116,12 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-date-input-font-size, var(--_lr-date-input-font-size));
   }
+  /* Keep the authored numeric order visible with Arabic-Indic digits and neutral separators. */
+  [part="input"]:where([data-explicit-format]:not(:placeholder-shown)) {
+    direction: ltr;
+    unicode-bidi: isolate-override;
+    text-align: match-parent;
+  }
   [part="form-control-input"],
   [part="segment"] {
     display: contents;

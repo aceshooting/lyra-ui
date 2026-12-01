@@ -3031,7 +3031,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -3042,7 +3077,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -8215,7 +8254,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -8226,7 +8300,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -23173,6 +23251,15 @@
             "default": false
           },
           {
+            "name": "datasetKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "datasets",
             "attribute": null,
             "type": "readonly LyraChartSeries[]",
@@ -23190,6 +23277,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "datumKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "description",
@@ -23231,9 +23327,27 @@
             "default": "280px"
           },
           {
+            "name": "hiddenDatasetKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "hiddenDatasets",
             "attribute": null,
             "type": "readonly number[] | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "hiddenDatumKeys",
+            "attribute": null,
+            "type": "readonly LyraChartLegendKey[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -30865,7 +30979,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -30876,7 +31025,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -48974,6 +49127,16 @@
             "default": null
           },
           {
+            "name": "date-format",
+            "property": "dateFormat",
+            "type": "LyraDateInputFormat",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "dialog-label",
             "property": "dialogLabel",
             "type": "string",
@@ -49503,6 +49666,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "dateFormat",
+            "attribute": "date-format",
+            "type": "LyraDateInputFormat",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
           },
           {
             "name": "dayContent",
@@ -52853,6 +53026,40 @@
         ],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "hide",
             "overloads": [
               {
@@ -52884,7 +53091,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -64735,7 +64946,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -64748,7 +64994,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -91914,6 +92164,16 @@
             "hasDefault": false
           },
           {
+            "name": "bar-interaction",
+            "property": "barInteraction",
+            "type": "LyraLiteChartBarInteraction",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "point"
+          },
+          {
             "name": "bar-slot-width",
             "property": "barSlotWidth",
             "type": "number | undefined",
@@ -92219,6 +92479,16 @@
             "hasDefault": false
           },
           {
+            "name": "barInteraction",
+            "attribute": "bar-interaction",
+            "type": "LyraLiteChartBarInteraction",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "point"
+          },
+          {
             "name": "barSlotWidth",
             "attribute": "bar-slot-width",
             "type": "number | undefined",
@@ -92264,6 +92534,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "categoryText",
+            "attribute": null,
+            "type": "(label: string, index: number) => string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "datasets",
@@ -92638,6 +92917,12 @@
         ],
         "events": [
           {
+            "name": "lr-category-activate",
+            "type": "CustomEvent<LyraLiteChartCategoryActivateDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-datum-activate",
             "type": "CustomEvent< LyraChartDatumActivateDetail<'bar' | 'point' | 'slice', number | null> >",
             "cancelable": "never",
@@ -92709,6 +92994,10 @@
           },
           {
             "name": "category-gap",
+            "deprecated": null
+          },
+          {
+            "name": "category-target",
             "deprecated": null
           },
           {
@@ -144290,6 +144579,16 @@
             "default": 900
           },
           {
+            "name": "before-first",
+            "property": "beforeFirst",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "current-index",
             "property": "currentIndex",
             "type": "number",
@@ -144350,6 +144649,16 @@
             "default": ""
           },
           {
+            "name": "with-transport",
+            "property": "withTransport",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "with-value",
             "property": "withValue",
             "type": "boolean",
@@ -144380,6 +144689,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 900
+          },
+          {
+            "name": "beforeFirst",
+            "attribute": "before-first",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "currentIndex",
@@ -144470,6 +144789,16 @@
             "default": false
           },
           {
+            "name": "withTransport",
+            "attribute": "with-transport",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withValue",
             "attribute": "with-value",
             "type": "boolean",
@@ -144532,11 +144861,35 @@
             "deprecated": null
           },
           {
+            "name": "first-button",
+            "deprecated": null
+          },
+          {
+            "name": "last-button",
+            "deprecated": null
+          },
+          {
+            "name": "next-button",
+            "deprecated": null
+          },
+          {
             "name": "play-button",
             "deprecated": null
           },
           {
+            "name": "previous-button",
+            "deprecated": null
+          },
+          {
             "name": "slider",
+            "deprecated": null
+          },
+          {
+            "name": "transport",
+            "deprecated": null
+          },
+          {
+            "name": "transport-button",
             "deprecated": null
           },
           {
@@ -148097,7 +148450,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -148108,7 +148496,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -160717,6 +161109,40 @@
         "cssStates": [],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "revealSourceKey",
             "overloads": [
               {
@@ -160743,7 +161169,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -163663,6 +164093,40 @@
         "cssStates": [],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "scrollToBottom",
             "overloads": [
               {
@@ -163682,7 +164146,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -166940,6 +167408,26 @@
       "surface": {
         "attributes": [
           {
+            "name": "band-label",
+            "property": "bandLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "band-placement",
+            "property": "bandPlacement",
+            "type": "TimeStripBandPlacement",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "bottom"
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -166992,6 +167480,36 @@
         ],
         "properties": [
           {
+            "name": "bandLabel",
+            "attribute": "band-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "bandPlacement",
+            "attribute": "band-placement",
+            "type": "TimeStripBandPlacement",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "bottom"
+          },
+          {
+            "name": "bands",
+            "attribute": null,
+            "type": "readonly TimeStripEdge[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "edges",
             "attribute": null,
             "type": "readonly TimeStripEdge[]",
@@ -167032,6 +167550,16 @@
             "default": ""
           },
           {
+            "name": "marks",
+            "attribute": null,
+            "type": "readonly TimeStripMark[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "max",
             "attribute": "max",
             "type": "number",
@@ -167050,6 +167578,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "positionFormatter",
+            "attribute": null,
+            "type": "TimeStripPositionFormatter | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "segments",
@@ -167086,6 +167623,14 @@
         "events": [],
         "parts": [
           {
+            "name": "band",
+            "deprecated": null
+          },
+          {
+            "name": "band-lane",
+            "deprecated": null
+          },
+          {
             "name": "base",
             "deprecated": null
           },
@@ -167102,7 +167647,15 @@
             "deprecated": null
           },
           {
+            "name": "mark",
+            "deprecated": null
+          },
+          {
             "name": "segment",
+            "deprecated": null
+          },
+          {
+            "name": "segment-label",
             "deprecated": null
           },
           {
@@ -167127,6 +167680,12 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-time-strip-band-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
           {
             "name": "--lr-time-strip-height",
             "deprecated": null,
@@ -173077,7 +173636,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -173090,7 +173684,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },

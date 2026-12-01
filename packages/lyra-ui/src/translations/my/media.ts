@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'ဖွင့်ရန်',
   playbackPosition: 'ဖွင့်နေသည့် အနေအထား',
   playbackStepPosition: 'အဆင့် {total} ခုအနက် {index} ခုမြောက်',
+  playbackFirst: 'ပထမအရာ',
+  playbackLast: 'နောက်ဆုံးအရာ',
   videoPlayerLabel: 'ဗီဒီယိုဖွင့်စက်',
   videoMute: 'အသံပိတ်ရန်',
   videoUnmute: 'အသံဖွင့်ရန်',

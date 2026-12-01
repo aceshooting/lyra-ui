@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: 'Kpọọ',
   playbackPosition: 'Ọnọdụ ịkpọgharị',
   playbackStepPosition: 'Nzọụkwụ {index} n’ime {total}',
+  playbackFirst: 'Ihe mbụ',
+  playbackLast: 'Ihe ikpeazụ',
   videoPlayerLabel: 'Ihe ọkpụkpọ vidio',
   videoMute: 'Mechie ụda',
   videoUnmute: 'Mepee ụda',

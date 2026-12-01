@@ -106,6 +106,46 @@ it('renders proportional edge marks and ticks with their caller-provided labels'
   expect(ticks[2]!.getBoundingClientRect().right).to.be.closeTo(axis.right, 1);
 });
 
+for (const dir of ['ltr', 'rtl'] as const) {
+  it(`fits adjacent tick text in a clipped strip without moving the ticks (${dir})`, async () => {
+    const ticks = [
+      { value: 2, label: 'November 2025' },
+      { value: 0, label: 'September 2025' },
+      { value: 1, label: 'October 2025' },
+    ];
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div dir=${dir} style="inline-size: 240px; overflow: hidden; font-family: monospace;">
+        <lr-time-strip min="0" max="2" .segments=${[{ start: 0, end: 2, kind: 'active' }]} .ticks=${ticks}></lr-time-strip>
+      </div>
+    `);
+    const strip = wrapper.querySelector<LyraTimeStrip>('lr-time-strip')!;
+    await strip.updateComplete;
+    const axis = part(strip, 'track').getBoundingClientRect();
+    const elements = allParts(strip, 'tick');
+    expect(elements.map((tick) => tick.textContent)).to.deep.equal(ticks.map(({ label }) => label));
+    const visibleText = elements.map((tick) => {
+      const range = document.createRange();
+      range.selectNodeContents(tick);
+      const text = range.getBoundingClientRect();
+      const clip = tick.getBoundingClientRect();
+      return { left: Math.max(clip.left, text.left), right: Math.min(clip.right, text.right) };
+    }).sort((a, b) => a.left - b.left);
+    expect(visibleText[1]!.left).to.be.at.least(visibleText[0]!.right - 1);
+    expect(visibleText[2]!.left).to.be.at.least(visibleText[1]!.right - 1);
+    expect(elements.map((tick) => tick.title)).to.deep.equal(ticks.map(({ label }) => label));
+    expect(elements.some((tick) => tick.scrollWidth > tick.clientWidth)).to.be.true;
+    for (const [index, tick] of elements.entries()) {
+      const box = tick.getBoundingClientRect();
+      const markOffset = parseFloat(getComputedStyle(tick, '::before').insetInlineStart);
+      const offset = axis.width * ticks[index]!.value / 2;
+      expect(dir === 'ltr' ? box.left + markOffset : box.right - markOffset)
+        .to.be.closeTo(dir === 'ltr' ? axis.left + offset : axis.right - offset, 2);
+    }
+    wrapper.style.inlineSize = '640px';
+    expect(elements.every((tick) => tick.scrollWidth <= tick.clientWidth)).to.be.true;
+  });
+}
+
 it('counts segments by kind, includes an accessible summary, and exposes a native data table', async () => {
   const strip = await fixture<LyraTimeStrip>(html`
     <lr-time-strip min="0" max="25" label="Equipment activity" .segments=${segments} .kinds=${kinds}></lr-time-strip>

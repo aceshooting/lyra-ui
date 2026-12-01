@@ -77,6 +77,8 @@ const strings: LyraLocaleStrings = {
   play: 'Воспроизвести',
   playbackPosition: 'Позиция воспроизведения',
   playbackStepPosition: 'Шаг {index} из {total}',
+  playbackFirst: 'Первый элемент',
+  playbackLast: 'Последний элемент',
   videoPlayerLabel: 'Видеоплеер',
   videoMute: 'Выключить звук',
   videoUnmute: 'Включить звук',

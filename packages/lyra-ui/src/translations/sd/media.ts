@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'هلايو',
   playbackPosition: 'هلڻ جي جاءِ',
   playbackStepPosition: '{total} مان قدم {index}',
+  playbackFirst: 'پهرين شيءِ',
+  playbackLast: 'آخري شيءِ',
   videoPlayerLabel: 'وڊيو پليئر',
   videoMute: 'آواز بند ڪريو',
   videoUnmute: 'آواز چالو ڪريو',

@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Dlala',
   playbackPosition: 'Indawo yokudlala',
   playbackStepPosition: 'Isinyathelo {index} kokungu-{total}',
+  playbackFirst: 'Into yokuqala',
+  playbackLast: 'Into yokugcina',
   videoPlayerLabel: 'Isidlali sevidiyo',
   videoMute: 'Thulisa',
   videoUnmute: 'Vula umsindo',

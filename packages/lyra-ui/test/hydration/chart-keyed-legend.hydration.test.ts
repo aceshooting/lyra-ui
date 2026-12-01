@@ -1,0 +1,19 @@
+import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
+import { expect, waitUntil } from '@open-wc/testing';
+import type { LyraChart } from '../../src/components/lr-chart.js';
+
+it('hydrates a keyed radial legend and reconciles reordered keys on the same host', async () => {
+  const view = html`<lr-chart type="doughnut" without-animation .labels=${['Total', 'Total']}
+    .datumKeys=${['a', 'b']} .hiddenDatumKeys=${['b']}
+    .datasets=${[{ label: 'Count', data: [3, 5] }]}></lr-chart>`;
+  const server = await ssrStaticDocument(view);
+  const el = await ssrFixture<LyraChart>(view);
+  const pressed = (root: ShadowRoot) => [...root.querySelectorAll('[part~="legend-item"]')]
+    .map(button => button.getAttribute('aria-pressed'));
+  expect(server.querySelector('lr-chart')!.shadowRoot!.querySelector('lr-skeleton') !== null).to.equal(true);
+  await waitUntil(() => !!el.chart);
+  expect(pressed(el.shadowRoot!)).to.deep.equal(['true', 'false']);
+  el.datumKeys = ['b', 'a'];
+  await el.updateComplete;
+  expect(pressed(el.shadowRoot!)).to.deep.equal(['false', 'true']);
+});

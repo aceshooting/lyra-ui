@@ -79,6 +79,8 @@ const strings: LyraLocaleStrings = {
   play: 'Ħaddem',
   playbackPosition: 'Pożizzjoni tar-riproduzzjoni',
   playbackStepPosition: 'Pass {index} minn {total}',
+  playbackFirst: 'L-ewwel element',
+  playbackLast: 'L-aħħar element',
   videoPlayerLabel: 'Plejer tal-vidjo',
   videoMute: 'Itfi l-ħoss',
   videoUnmute: 'Ixgħel il-ħoss',

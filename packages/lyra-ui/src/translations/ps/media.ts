@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'غږول',
   playbackPosition: 'د غږولو ځای',
   playbackStepPosition: 'له {total} څخه پړاو {index}',
+  playbackFirst: 'لومړی توکی',
+  playbackLast: 'وروستی توکی',
   videoPlayerLabel: 'ویډیو غږوونکی',
   videoMute: 'غلی کول',
   videoUnmute: 'غږ بېرته فعالول',

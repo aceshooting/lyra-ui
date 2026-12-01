@@ -238,6 +238,20 @@ canvas capability becomes available.
   non-integer, negative, and out-of-range indexes are discarded. The component writes the accepted
   legend-toggle snapshot back to this property so a host can persist it, and a programmatic write
   reconciles Chart.js and the DOM legend silently without emitting either legend-visibility event.
+- `datasetKeys` and `datumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  enable identity-based visibility for datasets and radial categories respectively. Supply one unique
+  string or finite number per entry in effective source order, before sampling. Numeric and string keys
+  are distinct. Translate or repeat display labels freely. Assign the reordered keys alongside new
+  chart data. Each complete mapping takes precedence over its corresponding index property. An
+  omitted, incomplete, duplicate, or invalid mapping selects the existing index contract for that axis.
+- `hiddenDatasetKeys` and `hiddenDatumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  control visibility with the corresponding key mapping. An unset or empty preference shows every
+  item in keyed mode. Assignments reconcile silently. Accepted toggles write a unique key list back
+  to the corresponding property, retaining hidden identities which have left the current source.
+  When an identity returns it remains hidden. Both the cancelable proposal and the accepted event
+  include the target `datasetKey` or `datumKey` and the complete `hiddenDatasetKeys` or `hiddenDatumKeys`
+  preference alongside the current source indexes. Each event snapshot is frozen. The key list
+  holds up to 10,000 identities. At capacity, hiding a new item retires the oldest absent key.
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — the legend shows by
   default; set this to hide it. Renders a wrapping DOM legend (when shown) whose keyboard-operable
   buttons toggle dataset visibility. The DOM surface preserves long public labels that a canvas legend
@@ -662,6 +676,23 @@ ancestor's `class`/`style`/`data-theme`/`data-color-scheme` attribute mutates, a
 change. A consumer rarely needs to call it by hand; it remains public as the
 escape hatch for theme changes those signals can't observe. Canvas redraw remains visibility-gated;
 when a DOM legend is present its computed swatch colors are refreshed too.
+`snapshotPng(options?: LyraChartSnapshotOptions): Promise<string>` renders the current data, legend
+visibility and theme to a PNG data URL. Use it for an export action before a connected chart first
+enters the viewport. It waits for the renderer and draws on a separate canvas, preserving page focus,
+scroll position and the live chart. The returned image contains the plot and axes by default.
+Supply `width` or `height` in integer pixels to override the corresponding allocated plot dimension.
+For a chart with no layout allocation (for example inside a hidden panel), supply both.
+An export supports up to 16,384 pixels per side and 16,777,216 total pixels.
+`InvalidStateError` indicates a disconnected chart, unavailable data, or a missing allocated dimension.
+`NotSupportedError` indicates a missing canvas renderer, including the histogram's built-in SVG mode.
+Invalid explicit dimensions reject with `RangeError`; canvas or encoding errors reject the promise.
+The Chart.js chart subclasses and `lr-box-plot` support the same method.
+
+Pass `{ includeLegend: true }` to append the rendered legend below the plot. The key uses the
+formatted dataset or slice labels, current swatches, text color and direction. Hidden entries
+keep their strikethrough. Rows wrap to the exported plot width and increase the total PNG
+height. A chart with its legend disabled exports only the plot. The size limits include the key.
+
 `exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
 Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
@@ -794,8 +825,8 @@ entry and package root; the component entry also re-exports `LyraPreparedSeriesD
 **Events:** Category toggles use a separate pair, `lr-datum-visibility-change-request` (cancelable proposal) and
 `lr-datum-visibility-change` (accepted noncancelable commit), carrying
 `LyraChartDatumVisibilityChangeDetail { index: number, visible: boolean, hiddenDatums: readonly number[] }`.
-Both details and their
-complete, sorted index snapshots are frozen. `index` is the source category index, including when
+With a complete `datumKeys` mapping the same events also include `datumKey` and `hiddenDatumKeys`.
+Both details and their complete, sorted index snapshots are frozen. `index` is the source category index, including when
 the displayed data is sampled; it applies across all rings. Programmatic assignments emit neither
 pair. `preventDefault()` leaves both controlled state and the chart unchanged.
 
@@ -1345,10 +1376,26 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   signed-total compression and proportional allocation, with linear gridlines.
 - `withoutValueAxis: boolean = false` (attribute `without-value-axis`) — suppresses gridlines and
   value-axis tick labels; x-axis category labels remain.
+- `barInteraction: LyraLiteChartBarInteraction = 'point'` (attribute `bar-interaction`) switches
+  categorical bar charts between per-point activation and one button per category. Set
+  `bar-interaction="category"` for a full-plot-height target across each rendered bar group.
+  Its horizontal origin, width and gaps follow the same `barX`, `barSlotWidth` and `barGapRatio`
+  as the bars. Grouped and stacked bars keep their colors, individual titles and table values.
+  Arrow keys move between categories and Home/End reach the first/last. Enter, Space or a click
+  anywhere in a category target emits one `lr-category-activate` with `{ index, label }`.
+  The index identifies the original row of a sampled chart or the plotted category in prepared
+  data. Use it to update `selectedIndices` in the owner. Point-specific events belong to point
+  mode. Categories without a rendered bar have no button, including all-zero categories when
+  `skipZero` is set. Explicit missing-category placeholders remain available for navigation.
+  Ordered numeric series, lines and polar charts retain their individual mark interactions.
+- `categoryText?: (label: string, index: number) => string` (property only) supplies a category
+  button's accessible name and its lane tooltip. The fallback uses the original category label
+  or a localized one-based position for an unlabeled row. The event always carries the original label.
 - `selectedIndices: readonly number[] = []` (attribute: false) — names **source category indices**,
   not positions in the sampled SVG output. Finite integer entries whose source rows are represented
   in the bounded rendered sample select matching bars and line points, which receive
-  `data-selected` and explicit `aria-pressed="true"`; all other marks render `aria-pressed="false"`.
+  `data-selected`. Interactive marks expose an explicit `aria-pressed` state. In category mode,
+  the enclosing `::part(category-target)` button owns that state.
   For a multi-series chart, a selected source category selects the matching rendered mark in every
   dataset. Empty is the default. For prepared input, these remain plotted indexes (including
   separator offsets), not original source indexes; use `revealSourcePoint()` for source lookup.
@@ -1410,7 +1457,7 @@ bounded overview and one current refinement/overlay. Pending work exposes busy/l
 invalid replies retain the completed view and show a localized failure. Revealing does not select
 or activate a point. There is no zoom API on this component.
 
-**Events:** Prepared activation additionally emits noncancelable `lr-source-point-select` with
+**Events:** Prepared point activation additionally emits noncancelable `lr-source-point-select` with
 `LyraChartSourcePointSelectDetail { revision, seriesId, sourceIndex, point: { x, y } }`, or
 noncancelable `lr-source-category-select` with
 `LyraChartSourceCategorySelectDetail { revision, seriesId, categoryId, value, observationCount }`.
@@ -1425,6 +1472,8 @@ or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
+- `lr-category-activate` reports a categorical bar activation in category mode. Its
+  `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
   `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
   and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
@@ -1472,8 +1521,8 @@ must be represented.
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
-`data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`data-selected` when its category index is in `selectedIndices`), `category-target` (the named
+button surrounding a bar group in category mode, with explicit pressed state), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
 `category-gap` (keyboard-readable category placeholder), `category-band`,
 `category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
@@ -1992,7 +2041,9 @@ their structural parameter and result types are available through the function's
   `slot="data-table"` follows this same disclosure state. Unset, nothing renders.
 
 **Methods:** `exportData('csv'|'png', options?)` returns spreadsheet-safe summary rows or the current canvas
-PNG data URL. `refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
+PNG data URL. `await snapshotPng({ width: 800, height: 400 })` captures the current box plot
+even before it has entered the viewport. Omit the dimensions to use the allocated plot size.
+`refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
 change. Canvas work remains connected/visible-gated, while a rendered DOM legend also refreshes
 its computed color swatches.
 
@@ -2437,16 +2488,21 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-chart-legend-visibility-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartLegendKey = string | number`
   `LyraChartLegendVisibilityChangeDetail {
     readonly datasetIndex: number;
     readonly visible: boolean;
     readonly hiddenDatasets: readonly number[];
+    readonly datasetKey?: LyraChartLegendKey;
+    readonly hiddenDatasetKeys?: readonly LyraChartLegendKey[];
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartDatumVisibilityChangeDetail {
     readonly index: number;
     readonly visible: boolean;
     readonly hiddenDatums: readonly number[];
+    readonly datumKey?: LyraChartLegendKey;
+    readonly hiddenDatumKeys?: readonly LyraChartLegendKey[];
   }`
   `LyraChartLegendMode = 'dataset' | 'datum'`
   `LyraChartLegendDisplay = 'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`
@@ -2496,6 +2552,11 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartSnapshotOptions {
+    readonly width?: number | undefined;
+    readonly height?: number | undefined;
+    readonly includeLegend?: boolean | undefined;
+  }`
   `LyraChartAnnotation {
     readonly axis?: LyraChartIndexAxis;
     readonly value?: number;
@@ -2689,6 +2750,11 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
+  `LyraLiteChartBarInteraction = 'point' | 'category'`
+  `LyraLiteChartCategoryActivateDetail {
+    readonly index: number;
+    readonly label: string;
+  }`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;
     readonly label: string;

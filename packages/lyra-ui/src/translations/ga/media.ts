@@ -79,6 +79,8 @@ const strings: LyraLocaleStrings = {
   play: 'Seinn',
   playbackPosition: 'Ionad athsheinnte',
   playbackStepPosition: 'Céim {index} as {total}',
+  playbackFirst: 'An chéad mhír',
+  playbackLast: 'An mhír dheireanach',
   videoPlayerLabel: 'Seinnteoir físe',
   videoMute: 'Balbhaigh',
   videoUnmute: 'Díbhalbhaigh',

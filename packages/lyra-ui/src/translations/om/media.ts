@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Taphachiisi',
   playbackPosition: 'Iddoo taphannaa',
   playbackStepPosition: 'Tarkaanfii {index} keessaa {total}',
+  playbackFirst: 'Wanta jalqabaa',
+  playbackLast: 'Wanta dhumaa',
   videoPlayerLabel: 'Taphachiisaa viidiyoo',
   videoMute: 'Callisi',
   videoUnmute: 'Callisa keessaa baasi',

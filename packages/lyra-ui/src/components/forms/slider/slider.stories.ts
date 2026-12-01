@@ -416,6 +416,20 @@ export const LabelledMarks: Story = {
   `,
 };
 
+/** Endpoint labels stay inside a clipped grid cell while the ticks follow the full track. */
+export const CompactMonthMarks: Story = {
+  render: () => {
+    const labels = ['September 2025', 'October 2025', 'November 2025'];
+    return html`
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); inline-size: var(--lr-size-15rem, 15rem); max-inline-size: 100%; overflow: hidden;">
+        <lr-slider aria-label="Date range" range min="0" max="2" min-value="0" max-value="2"
+          .marks=${labels.map((label, value) => ({ value, label }))}
+          .valueFormatter=${(value: number) => labels[value]}></lr-slider>
+      </div>
+    `;
+  },
+};
+
 /** The label sits in an inline-start column beside a horizontal track, like the other fields. */
 export const LabelPlacementStart: Story = {
   render: () => html`<lr-slider label="Volume" hint="Master level" label-placement="start" with-value value="40" style="max-inline-size: 36rem"></lr-slider>`,

@@ -696,24 +696,20 @@ export const styles = css`
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  /* legendFlow='column': rows fill each of --lr-map-legend-columns top to bottom (multi-column
-     layout, so a grid's row-major placement no longer applies), and a group heading spans every
-     column above its rows. Margins stand in for the grid gaps a block flow does not have. */
-  :host([legend-flow='column']) .legend-list:not([hidden]) {
+  /* Each list balances its own columns. The group heading stays in normal flow above the
+     list, so its box and the buttons below it never cross a column spanner. */
+  :host([legend-flow='column']) .legend-list:not([role='list']) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
+  }
+  :host([legend-flow='column']) :is(.legend-list[role='list']:not([hidden]), .legend-section-list) {
     display: block;
     columns: var(--lr-map-legend-columns, 1);
     column-gap: var(--lr-map-legend-gap, var(--lr-space-xs));
   }
-  :host([legend-flow='column']) :is(.legend-group, .legend-section-list) {
-    display: block;
-  }
   :host([legend-flow='column']) .legend-row {
     break-inside: avoid;
     margin-block-end: var(--lr-map-legend-row-gap, var(--lr-map-legend-gap, var(--lr-space-xs)));
-  }
-  :host([legend-flow='column']) [part='legend-group-heading'] {
-    column-span: all;
-    margin-block-end: var(--lr-map-legend-gap, var(--lr-space-xs));
   }
   /* The opt-in interactive legend row. A native button, so Enter/Space are the platform's own
      activation and no roving tabindex is involved. Every declaration is logical, so the row keeps

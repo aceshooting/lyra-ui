@@ -208,8 +208,8 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  * @csspart mark - One tick from `marks`.
  * @csspart mark-label - The visible label of a labelled mark. Decorative (`aria-hidden`): the
  *   handle's `aria-valuetext` already conveys the value.
- * @csspart mark-label-thinned - Also carried by a mark label hidden because it would overlap the
- *   previous visible label at the current width.
+ * @csspart mark-label-thinned - Also carried by a mark label hidden to prevent overlap with a
+ *   visible label.
  * @csspart thumb - A draggable handle (`role="slider"`). Present on every handle, including
  *   both range handles.
  * @csspart thumb-min - The lower handle in `range` mode (also carries `thumb`).
@@ -254,7 +254,7 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  * @cssprop [--lr-slider-mark-label-font-size=var(--lr-font-size-xs)] - Mark label font size.
  * @cssprop [--lr-slider-mark-label-color=var(--lr-color-text-quiet)] - Mark label color.
  * @cssprop [--lr-slider-mark-label-gap=var(--lr-space-xs)] - Minimum space between two visible
- *   mark labels; a label closer than this to the previous one is thinned.
+ *   mark labels.
  * @cssprop [--lr-slider-thumb-bg=var(--lr-color-brand)] - Resting thumb background.
  * @cssprop [--lr-slider-thumb-border-color=var(--lr-color-surface)] - Resting thumb border.
  * @cssprop [--lr-slider-thumb-border-width=var(--lr-border-width-medium)] - Thumb border width.
@@ -716,15 +716,17 @@ export class LyraSlider extends LyraSliderBase {
 
   /**
    * Ticks at arbitrary positions, each optionally labelled (hours, years, thresholds). Positions are
-   * logical, so the scale mirrors under RTL with the track. Labels that would overlap at the
-   * current width are thinned (measured after each render and on resize), keeping the first of
-   * each crowded run. Labels are decorative; use `valueFormatter` so `aria-valuetext` carries the
-   * same wording. Independent of `with-markers`, which draws the unlabelled `step` grid.
+   * logical, so the scale mirrors under RTL with the track. Horizontal labels shift inward as
+   * needed to fit the allocated track row, and labels wider than the row use an ellipsis. Labels
+   * are thinned using their fitted positions, giving priority to the domain endpoints on a
+   * horizontal scale. Labels are decorative; use `valueFormatter` so `aria-valuetext` carries
+   * the same wording. Independent of `with-markers`, which draws the unlabelled `step` grid.
    * @default []
    */
   @property({ attribute: false }) marks: readonly LyraSliderMark[] = [];
 
-  private observedMarks?: Element;
+  private observedMarks?: HTMLElement;
+  private observedMarkLabels: HTMLElement[] = [];
   private readonly markObserver = new OwnedResizeObserver(this, () => this.thinMarkLabels());
 
   /** Whether to show a live value bubble beside each focused or dragged handle. */
@@ -822,7 +824,7 @@ export class LyraSlider extends LyraSliderBase {
     if (this.hasUpdated) {
       this.syncExternalDescription();
       // disconnectedCallback() released the marks observer; a moved slider re-arms it here.
-      this.thinMarkLabels();
+      this.syncMarkLabels();
     }
     // Attribute reactions are not ordered consistently across engines while
     // a custom element upgrades. In WebKit the reflected `value` default can
@@ -878,8 +880,8 @@ export class LyraSlider extends LyraSliderBase {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncExternalDescription();
-    // Label geometry only moves with these; a resize re-measures through the observer.
-    if (['marks', 'min', 'max', 'orientation', 'size'].some((key) => changed.has(key))) this.thinMarkLabels();
+    // The observer also watches the labels themselves, since typography can change at a fixed width.
+    if (['marks', 'min', 'max', 'orientation', 'size'].some((key) => changed.has(key))) this.syncMarkLabels();
     if (changed.has('readonly')) this.syncValidityStates();
     if (!changed.has('range')) return;
     const transfer = this.rangeFocusTransfer;
@@ -943,6 +945,7 @@ export class LyraSlider extends LyraSliderBase {
     this.cancelAutofocusFrame();
     this.markObserver.clear();
     this.observedMarks = undefined;
+    this.observedMarkLabels = [];
   }
 
   override adoptedCallback(): void {
@@ -1580,33 +1583,46 @@ export class LyraSlider extends LyraSliderBase {
     return positions.sort((a, b) => a.percent - b.percent);
   }
 
-  /** Hides each mark label that would overlap the previous visible one along the axis. */
-  private thinMarkLabels(): void {
+  private syncMarkLabels(): void {
     const container = this.renderRoot.querySelector<HTMLElement>('[part="marks"]');
     const labels = container ? [...container.querySelectorAll<HTMLElement>('[part~="mark-label"]')] : [];
-    if (!container || labels.length === 0) {
-      if (this.observedMarks) this.markObserver.clear();
-      this.observedMarks = undefined;
-      return;
-    }
-    if (this.observedMarks !== container) {
+    const observed = labels.length > 0 ? container ?? undefined : undefined;
+    if (this.observedMarks !== observed || labels.length !== this.observedMarkLabels.length ||
+        labels.some((label, index) => label !== this.observedMarkLabels[index])) {
       this.markObserver.clear();
-      this.markObserver.observe(container);
-      this.observedMarks = container;
+      this.observedMarks = observed;
+      this.observedMarkLabels = labels;
+      if (observed) {
+        this.markObserver.observe(observed);
+        for (const label of labels) this.markObserver.observe(label);
+      }
     }
+    this.thinMarkLabels();
+  }
+
+  /** Reserves the horizontal domain endpoints when they fit, then thins using the fitted boxes. */
+  private thinMarkLabels(): void {
+    const container = this.observedMarks;
+    if (!container) return;
     const vertical = this.orientation === 'vertical';
-    const gap = finiteNumber(parseFloat(getComputedStyle(container).columnGap), 0);
-    for (const label of labels) label.part.remove('mark-label-thinned');
-    // Walk along the visual axis: left to right, or bottom-up on a vertical scale.
-    const boxes = labels.map((label) => {
+    const style = container.ownerDocument.defaultView?.getComputedStyle(container);
+    const gap = finiteNumber(parseFloat(style?.columnGap ?? ''), 0);
+    const rtl = style?.direction === 'rtl';
+    const boxes = this.observedMarkLabels.map((label) => {
       const rect = label.getBoundingClientRect();
-      return vertical ? { label, start: -rect.bottom, end: -rect.top } : { label, start: rect.left, end: rect.right };
+      if (vertical) return { label, start: -rect.bottom, end: -rect.top };
+      return rtl ? { label, start: -rect.right, end: -rect.left } : { label, start: rect.left, end: rect.right };
     });
+    const first = vertical ? undefined : boxes.find(({ label }) => label.getAttribute('data-mark-endpoint') === 'start');
+    const end = vertical ? undefined : boxes.find(({ label }) => label.getAttribute('data-mark-endpoint') === 'end');
+    let edge = first?.end ?? Number.NEGATIVE_INFINITY;
+    const last = end && end.start >= edge + gap ? end : undefined;
     boxes.sort((a, b) => a.start - b.start);
-    let edge = Number.NEGATIVE_INFINITY;
-    for (const { label, start, end } of boxes) {
-      if (start < edge + gap) label.part.add('mark-label-thinned');
-      else edge = end;
+    for (const box of boxes) {
+      const reserved = box === first || box === last;
+      const hidden = !reserved && (box.start < edge + gap || (last !== undefined && box.end + gap > last.start));
+      box.label.part.toggle('mark-label-thinned', hidden);
+      if (!hidden && !reserved) edge = box.end;
     }
   }
 
@@ -1751,7 +1767,8 @@ export class LyraSlider extends LyraSliderBase {
                 ${marks.map(
                   ({ percent, label }) => html`<span part="mark" style=${styleMap(this.offsetStyle(percent))}></span>${label === undefined
                     ? nothing
-                    : html`<span part="mark-label" style=${styleMap(this.offsetStyle(percent))}>${label}</span>`}`,
+                    : html`<span part="mark-label" data-mark-endpoint=${percent === 0 ? 'start' : percent === 100 ? 'end' : nothing}
+                        style=${styleMap({ ...this.offsetStyle(percent), '--_lr-slider-mark-ratio': percent / 100 })}>${label}</span>`}`,
                 )}
               </div>`
             : nothing}

@@ -71,6 +71,8 @@ const strings: LyraLocaleStrings = {
   play: '播放',
   playbackPosition: '播放位置',
   playbackStepPosition: '第{index}步，共{total}步',
+  playbackFirst: '第一个项目',
+  playbackLast: '最后一个项目',
   videoPlayerLabel: '视频播放器',
   videoMute: '静音',
   videoUnmute: '取消静音',

@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Oynat',
   playbackPosition: 'Oynatma konumu',
   playbackStepPosition: '{total} adımdan {index}. adım',
+  playbackFirst: 'İlk öğe',
+  playbackLast: 'Son öğe',
   videoPlayerLabel: 'Video oynatıcı',
   videoMute: 'Sesi kapat',
   videoUnmute: 'Sesi aç',

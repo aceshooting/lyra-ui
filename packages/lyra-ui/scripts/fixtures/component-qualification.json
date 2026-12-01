@@ -245,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 482,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -462,7 +462,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 482,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -691,7 +691,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 495,
+              "line": 509,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5237,7 +5237,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5309,6 +5309,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -5326,6 +5328,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -5361,6 +5365,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -5760,7 +5765,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5832,6 +5837,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -5849,6 +5856,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -5884,6 +5893,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -6833,7 +6843,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6905,6 +6915,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -6922,6 +6934,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -6957,6 +6971,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -9483,7 +9498,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -9563,6 +9578,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -9580,6 +9597,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -9615,6 +9634,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -17850,8 +17870,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
-              "test": "fits localized two-digit dates in a narrow standalone RTL picker with week numbers",
+              "file": "src/components/forms/date-picker/date-input-format.test.ts",
+              "test": "round-trips localized digits and a four-digit year below 100",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -17965,6 +17985,7 @@
           "src/components/forms/date-picker/date-input-action-color.test.ts",
           "src/components/forms/date-picker/date-input-closed-layout.test.ts",
           "src/components/forms/date-picker/date-input-form-lifecycle.test.ts",
+          "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
@@ -18082,8 +18103,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
-              "test": "fits localized two-digit dates in a narrow standalone RTL picker with week numbers",
+              "file": "src/components/forms/date-picker/date-input-format.test.ts",
+              "test": "round-trips localized digits and a four-digit year below 100",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -18197,6 +18218,7 @@
           "src/components/forms/date-picker/date-input-action-color.test.ts",
           "src/components/forms/date-picker/date-input-closed-layout.test.ts",
           "src/components/forms/date-picker/date-input-form-lifecycle.test.ts",
+          "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
@@ -18387,7 +18409,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 482,
+              "line": 501,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20373,7 +20395,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20445,6 +20467,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -20462,6 +20486,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -20497,6 +20523,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -28626,6 +28653,7 @@
           "src/components/data/heatmap/calendar-grid.test.ts",
           "src/components/data/heatmap/heatmap-allocation-interaction.test.ts",
           "src/components/data/heatmap/heatmap-axis-selection.test.ts",
+          "src/components/data/heatmap/heatmap-axis-target-geometry.test.ts",
           "src/components/data/heatmap/heatmap-calendar-spacing.test.ts",
           "src/components/data/heatmap/heatmap-canvas-selection.test.ts",
           "src/components/data/heatmap/heatmap-coverage-boundaries.test.ts",
@@ -29180,7 +29208,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29252,6 +29280,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -29269,6 +29299,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -29304,6 +29336,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -33200,7 +33233,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33272,6 +33305,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -33289,6 +33324,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -33324,6 +33361,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -33404,6 +33442,12 @@
             {
               "file": "src/components/charts/chart/lite-chart-category-bands.test.ts",
               "test": "keeps first and last category labels intact inside the plot in ${dir}",
+              "target": "chart",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/charts/chart/lite-chart-category-interaction.test.ts",
+              "test": "activates a whole nonempty bar lane by pointer and keyboard in ${dir}",
               "target": "chart",
               "state": "populated"
             },
@@ -33590,7 +33634,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33662,6 +33706,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -33679,6 +33725,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -33714,6 +33762,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -43400,7 +43449,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43479,6 +43528,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -43496,6 +43547,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -43531,6 +43584,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -43719,7 +43773,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43791,6 +43845,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -43808,6 +43864,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -43843,6 +43901,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -46560,7 +46619,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46632,6 +46691,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -46649,6 +46710,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -46684,6 +46747,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -51233,7 +51297,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart/box-plot.class.ts",
-              "line": 522,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51305,6 +51369,8 @@
           "src/components/charts/chart/chart-input-projection.test.ts",
           "src/components/charts/chart/chart-interaction-contracts.test.ts",
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
+          "src/components/charts/chart/chart-keyed-legend.test.ts",
+          "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -51322,6 +51388,8 @@
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
+          "src/components/charts/chart/chart-snapshot-legend.test.ts",
+          "src/components/charts/chart/chart-snapshot.test.ts",
           "src/components/charts/chart/chart-spatial-data.test.ts",
           "src/components/charts/chart/chart-spatial-loading.test.ts",
           "src/components/charts/chart/chart-spatial-model.property.test.ts",
@@ -51357,6 +51425,7 @@
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
+          "src/components/charts/chart/lite-chart-category-interaction.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
@@ -52314,6 +52383,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/media/sequence-playback/sequence-playback-transport.test.ts",
+              "test": "keeps only the primary button and range by default and adds four named frame controls on opt-in",
+              "target": "player",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/sequence-playback/sequence-playback.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -52431,7 +52506,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 231,
+              "line": 254,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52470,6 +52545,7 @@
           "src/components/media/sequence-playback/sequence-playback-full-width.test.ts",
           "src/components/media/sequence-playback/sequence-playback-position.test.ts",
           "src/components/media/sequence-playback/sequence-playback-remediation.test.ts",
+          "src/components/media/sequence-playback/sequence-playback-transport.test.ts",
           "src/components/media/sequence-playback/sequence-playback-w13-value-tokens.test.ts",
           "src/components/media/sequence-playback/sequence-playback.test.ts"
         ],
@@ -53255,7 +53331,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 890,
+              "line": 892,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60562,6 +60638,12 @@
             {
               "file": "src/components/data/time-strip/time-strip.test.ts",
               "test": "focuses each segment in chronological order, shows keyboard details, and dismisses with Escape",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "places named point marks across an RTL track and includes them in the table even without segments",
               "target": "strip",
               "state": "populated"
             }

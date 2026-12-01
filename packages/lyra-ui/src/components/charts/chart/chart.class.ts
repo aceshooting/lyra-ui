@@ -54,6 +54,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { ChartSnapshotController, renderChartPng, type LyraChartSnapshotOptions } from './chart-snapshot.js';
+export type { LyraChartSnapshotOptions } from './chart-snapshot.js';
 import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasRenderer, hostWindow, syncChartHeight } from './chart-surface-shared.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
@@ -96,14 +98,15 @@ import {
   type ForcedColorEncodingName,
 } from './chart-forced-colors.js';
 import {
-  legendVisibilityDetail,
-  proposeLegendToggle,
+  type LyraChartLegendKey,
+  nextLegendToggle,
   emitPreparedSourceSelection as emitSourceSelection,
   normalizeHiddenDatasets,
   type LyraChartLegendVisibilityChangeDetail,
   type LyraChartDatumVisibilityChangeDetail,
 } from './chart-legend-visibility.js';
-export type { LyraChartLegendVisibilityChangeDetail, LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
+import { KeyedLegendVisibility } from './chart-keyed-visibility.js';
+export type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail, LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { sampleChartTableIndexes, normalizeChartRecordLimit } from './chart-table-sampling.js';
 import {
   canvasSentence,
@@ -158,7 +161,7 @@ let spatialTools: typeof import('./chart-spatial-data.js') | undefined;
 
 const chartContentKeys = new Set<PropertyKey>([
   'preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'type',
-  'maxRecords', 'samplingWidth', 'labels', 'datasets', 'hiddenDatasets', 'grid',
+  'maxRecords', 'samplingWidth', 'labels', 'datasets', 'hiddenDatasets', 'datasetKeys', 'hiddenDatasetKeys', 'grid',
   'axes', 'size', 'indexAxis', 'legendPosition', 'min', 'max',
   'scaleType', 'annotations', 'plugins', 'autoLegendPosition', 'valueFormatter', 'formatter',
   'tooltipTitleFormatter', 'tooltipFooterFormatter', 'area', 'height', 'xLabel', 'yLabel',
@@ -778,12 +781,14 @@ function isDenseChartSize(size: LyraSize): boolean {
  *   points its `value` is the same `LyraChartPoint`, including a safe primitive `id` when present.
  * @event lr-legend-visibility-change-request - Cancelable proposal emitted before a DOM legend
  *   toggle changes state. `detail` contains the target `datasetIndex`, its proposed `visible`
- *   value, and the complete canonical proposed `hiddenDatasets` snapshot. This request is the
+ *   value, and the complete canonical proposed `hiddenDatasets` snapshot. With datasetKeys it also
+ *   carries `datasetKey` and `hiddenDatasetKeys` (including absent keys). This request is the
  *   sole veto point for the gesture.
  * @event lr-legend-visibility-change - Emitted after an accepted DOM legend toggle commits the
  *   same detail. Programmatic `hiddenDatasets` changes reconcile without either event.
  * @event lr-datum-visibility-change-request - Cancelable category visibility proposal in datum
  *   legend mode. `detail: { index: number, visible: boolean, hiddenDatums: readonly number[] }`.
+ *   With datumKeys the proposal also carries `datumKey` and `hiddenDatumKeys` (including absent keys).
  *   Source category indexes apply to every dataset/ring. The complete detail is frozen. This
  *   request is the sole veto point for the gesture.
  * @event lr-datum-visibility-change - Emitted after an accepted category toggle commits the same
@@ -995,6 +1000,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'annotations',
     'hiddenDatasets',
+    'datasetKeys',
+    'datumKeys',
+    'hiddenDatasetKeys',
+    'hiddenDatumKeys',
   ]);
 
   static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles];
@@ -1354,7 +1363,23 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return value;
   }
 
-  private canonicalHiddenDatasets(): readonly number[] | undefined {
+  private readonly datasetVisibilityByKey = new KeyedLegendVisibility();
+  private readonly datumVisibilityByKey = new KeyedLegendVisibility();
+
+  private keyedDatasets() {
+    if (this.datasetKeys === undefined) return undefined;
+    return this.datasetVisibilityByKey.resolve(this.datasetKeys, this.hiddenDatasetKeys, this.effectiveData().datasets.length);
+  }
+
+  private hiddenDatumIndexes(count: number): readonly number[] {
+    return this.datumVisibilityByKey.resolve(this.datumKeys, this.hiddenDatumKeys, count)?.indexes ??
+      normalizeHiddenDatasets(this.hiddenDatums, count) ?? [];
+  }
+
+  /** @internal Current source indexes for either legend contract. */
+  protected canonicalHiddenDatasets(): readonly number[] | undefined {
+    const keyed = this.keyedDatasets();
+    if (keyed) return keyed.indexes;
     const source = this.hiddenDatasets;
     if (this.hiddenDatasetsSnapshot && Object.is(this.hiddenDatasetsSnapshot.source, source))
       return this.hiddenDatasetsSnapshot.value;
@@ -1389,6 +1414,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * indexes are ignored when state is applied or emitted.
    */
   @property({ attribute: false }) hiddenDatasets?: readonly number[];
+  /** Stable identities aligned with every effective source dataset. A complete unique mapping enables keyed legend visibility. */
+  @property({ attribute: false }) datasetKeys?: readonly LyraChartLegendKey[];
+  /** Stable identities aligned with every source category across all radial rings. A complete unique mapping enables keyed category visibility. */
+  @property({ attribute: false }) datumKeys?: readonly LyraChartLegendKey[];
+  /** Hidden dataset identities when datasetKeys is active. Absent identities are retained across data replacement. */
+  @property({ attribute: false }) hiddenDatasetKeys?: readonly LyraChartLegendKey[];
+  /** Hidden category identities when datumKeys is active. Absent identities are retained across data replacement. */
+  @property({ attribute: false }) hiddenDatumKeys?: readonly LyraChartLegendKey[];
+
   private _hiddenDatums: readonly number[] = Object.freeze([]);
   /**
    * Controlled hidden source category indexes for pie/doughnut/polar-area charts, shared by all
@@ -1854,9 +1888,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   /** Applies the public controlled state to the live Chart.js metadata after any data replacement. */
-  private applyDatasetVisibility(): boolean {
-    if (!this.chart) return false;
-    const chart = this.chart;
+  private applyDatasetVisibility(chart = this.chart): boolean {
+    if (!chart) return false;
     const sourceDatasetCount = this.effectiveData().datasets.length;
     const datasetCount = this.visualDatasetSourceIndexes?.length ?? sourceDatasetCount;
     const controlled = normalizeHiddenDatasets(
@@ -1895,17 +1928,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   /** Reconcile through Chart.js's public category visibility API after data/index remapping. */
-  private applyDatumVisibility(): boolean {
-    if (!this.chart || !this.isSliceChart()) return false;
+  private applyDatumVisibility(chart = this.chart): boolean {
+    if (!chart || !this.isSliceChart()) return false;
     const sample = this.dataTableSample();
     const rows = this.visualRowSourceIndexes;
-    const hidden = new Set(normalizeHiddenDatasets(this.hiddenDatums, sample.rowCount));
+    const hidden = new Set(this.hiddenDatumIndexes(sample.rowCount));
     let changed = false;
     for (let index = 0; index < (rows?.length ?? sample.rowCount); index++) {
       const visible = !hidden.has(rows?.[index] ?? index);
       try {
-        if (this.chart.getDataVisibility?.(index) === !visible) {
-          this.chart.toggleDataVisibility?.(index);
+        if (chart.getDataVisibility?.(index) === !visible) {
+          chart.toggleDataVisibility?.(index);
           changed = true;
         }
       } catch {
@@ -2160,6 +2193,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @state() private loadFailed = false;
   private canvasUnavailable = false;
   private rendererReady?: Promise<void>;
+  private dataLabelsReady?: Promise<void>;
+  private annotationReady?: Promise<void>;
 
   // Overridable instance field (not a direct `loadChartJs()` call site) purely so tests can
   // inject a stubbed loader before the element ever connects -- matches map/docx-viewer's own
@@ -2420,6 +2455,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.snapshots.disconnect();
     this.detached.schedule();
   }
 
@@ -2574,7 +2610,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       return;
     }
     this.annotationFeatureState = 'loading';
-    void this.loadAnnotationFeature().then((result) => {
+    this.annotationReady = this.loadAnnotationFeature().then((result) => {
       if (generation !== this.annotationLoadGeneration || !this.isConnected || !this.needsAnnotations) {
         return;
       }
@@ -2629,7 +2665,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       return;
     }
     this.dataLabelsFeatureState = 'loading';
-    void this.loadDataLabelsFeature().then((result) => {
+    this.dataLabelsReady = this.loadDataLabelsFeature().then((result) => {
       if (generation !== this.dataLabelsLoadGeneration || !this.isConnected || !this.needsDataLabels) {
         return;
       }
@@ -2712,7 +2748,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!this.isConnected) return;
     let canvasChanges = changed;
     if (
-      changed.has('hiddenDatasets') && appliedVisibility !== undefined &&
+      (changed.has('hiddenDatasets') || changed.has('hiddenDatasetKeys')) && appliedVisibility !== undefined &&
       appliedVisibility.chart === this.chart &&
       appliedVisibility.hidden === this.canonicalHiddenDatasets()
     ) {
@@ -2720,10 +2756,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       // other pending input, including subclass inputs, for the normal content gate.
       canvasChanges = new Map(changed);
       canvasChanges.delete('hiddenDatasets');
+      canvasChanges.delete('hiddenDatasetKeys');
     }
     const contentChanged = this.preparedChanged || this.chartContentChanged(canvasChanges);
     this.preparedChanged = false;
-    const syncDataChanged = contentChanged || changed.has('hiddenDatasets') || changed.has('hiddenDatums');
+    const categoryVisibilityChanged = changed.has('hiddenDatums') || changed.has('datumKeys') || changed.has('hiddenDatumKeys');
+    const syncDataChanged = contentChanged || changed.has('hiddenDatasets') || changed.has('hiddenDatasetKeys') || categoryVisibilityChanged;
     this.chartSync.update(this.syncGroup, typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && this.syncCompatible(), syncDataChanged);
     const wasMounting = this.isMounting;
     this.isMounting = false;
@@ -2817,7 +2855,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!contentChanged && !contextChanged) {
       // Legend presentation does not replace canvas data. Reconcile a controlled category change
       // once; an accepted native legend click has already applied the same visibility snapshot.
-      if (changed.has('hiddenDatums') && this.visible) {
+      if (categoryVisibilityChanged && this.visible) {
         this.withCanvasRenderer(() => { if (this.applyDatumVisibility()) this.chart?.update('none'); });
       }
       return;
@@ -4535,7 +4573,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const radius = binding.chart?.type === 'bubble' && binding.chart.radiusDomain;
     return [summary, ...(radius ? [this.localize('chartSpatialRadiusDomain', undefined, { min: f(radius.min), max: f(radius.max) })] : []), this.localize('chartSpatialDensityLegend')].join(this.localize('chartSummarySeparator'));
   }
-  private buildSpatialConfig(): RuntimeChartConfiguration {
+  private buildSpatialConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration {
     const { spatialCoordinate, spatialOriginal, spatialPaintRadius } = spatialTools!;
     const binding = this.spatial.binding, view = this.spatial.view;
     const series = binding?.chart?.series ?? [], groups = this.spatialSeriesPoints(true), bins = this.spatial.result?.bins ?? [];
@@ -4545,7 +4583,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const datasets = series.map((entry, index) => ({ label: entry.label, borderColor: color(index), backgroundColor: color(index),
       borderWidth: groups[index]!.map(point => point.id === this.selectedPointId ? 3 : 1),
       data: groups[index]!.map(point => ({ x: spatialCoordinate(point.x, view!.minX, view!.maxX), y: spatialCoordinate(point.y, view!.minY, view!.maxY),
-        ...(type === 'bubble' ? { r: spatialPaintRadius(point.radius!, this.canvasEl?.clientWidth ?? 0, this.canvasEl?.clientHeight ?? 0) } : {}) })),
+        ...(type === 'bubble' ? { r: spatialPaintRadius(point.radius!, snapshotCanvas?.width ?? this.canvasEl?.clientWidth ?? 0, snapshotCanvas?.height ?? this.canvasEl?.clientHeight ?? 0) } : {}) })),
     }));
     const toPixel = (chart: RuntimeChart, x: number, y: number) => {
       const area = chart.chartArea!;
@@ -4644,8 +4682,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return merged;
   }
 
-  private buildConfig(): RuntimeChartConfiguration {
-    if (this.spatialActive) return this.buildSpatialConfig();
+  private buildConfig(snapshotCanvas?: HTMLCanvasElement): RuntimeChartConfiguration {
+    if (this.spatialActive) return this.buildSpatialConfig(snapshotCanvas);
     this.forcedColorPatterns = new Map();
     const theme = this.themeColors();
     // Resolve the effective type up front: `config.type` (if set) overrides
@@ -5026,6 +5064,50 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (preserveZoom || !this.zoomed) return;
     this.zoomed = false;
     if (announceZoomReset) this.emit('lr-zoom', { zoomed: false });
+  }
+
+  private readonly snapshots = new ChartSnapshotController();
+
+  /** Renders the current plot and theme to a PNG data URL without scrolling or changing the live canvas.
+   * Omitted dimensions use the allocated plot size. Rejects for an unavailable renderer, missing
+   * dimensions or a failed draw. Requires a connected Chart.js-backed element. */
+  snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    return this.snapshots.capture(this, options, async () => {
+      await this.updateComplete;
+      if (!this.usesChartJs) return undefined;
+      await this.rendererReady;
+      await this.updateComplete;
+      if (this.spatialImport) { await this.spatialImport; await this.updateComplete; }
+      if (this.spatialActive && this.spatial.loading) await new Promise<void>(resolve => this.spatialWaiters.add(resolve));
+      await Promise.all([this.needsAnnotations && this.annotationReady, this.needsDataLabels && this.dataLabelsReady]);
+      await this.updateComplete;
+      if (this.preparedInvalid || this.spatialActive && (this.spatial.loading || this.spatial.error)) {
+        throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
+      }
+      return this.usesChartJs && !this.loadFailed ? this.chartJsModule : undefined;
+    }, (module, canvas, encode) => {
+      this.canvasTokens.clear();
+      // The canvas callbacks use these mappings for sampled and scaled values. Keep the live
+      // chart's own mappings if its offscreen data has changed since its last draw.
+      const rows = this.visualRowSourceIndexes;
+      const series = this.visualDatasetSourceIndexes;
+      const scaled = this.scaledSliceDatasets;
+      this.scaledSliceDatasets = new Set();
+      try {
+        const config = this.buildConfig(canvas);
+        this.scaleExtremeSlices(config);
+        const { afterLayout: _liveArea, ...paint } = this.chartAreaPlugin;
+        config.plugins = [...projectChartPlugins(config.plugins), paint];
+        return renderChartPng(module, canvas, config, encode, chart => {
+          if (this.canonicalHiddenDatasets() !== undefined) this.applyDatasetVisibility(chart);
+          this.applyDatumVisibility(chart);
+        });
+      } finally {
+        this.visualRowSourceIndexes = rows;
+        this.visualDatasetSourceIndexes = series;
+        this.scaledSliceDatasets = scaled;
+      }
+    });
   }
 
   /**
@@ -5457,6 +5539,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       if (key === 'viewport') this.spatial.configure(this.viewport, normalizeChartRecordLimit(this.maxRecords));
       if (key === 'selectedPointId') this.spatial.setSelected(this.selectedPointId);
     }
+    if (key === 'datasetKeys' || key === 'datumKeys' || key === 'hiddenDatasetKeys' || key === 'hiddenDatumKeys' ||
+        key === 'hiddenDatums' || key === 'hiddenDatasets') this.legendDataGeneration = {};
     if (key === undefined) this.descriptionMemo = this.legendMemo = undefined;
     if (key === undefined || chartTableKeys.has(key)) {
       this.legendDataGeneration = {};
@@ -5646,23 +5730,31 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.hiddenDatasets = hidden;
   }
 
+  /** @internal Adds stable identities to an index-based proposal for a dataset renderer. */
+  protected datasetVisibilityProposal(detail: LyraChartLegendVisibilityChangeDetail): LyraChartLegendVisibilityChangeDetail {
+    const keyed = this.keyedDatasets()?.toggle(detail.datasetIndex, detail.visible);
+    return keyed ? { ...detail, datasetKey: keyed.key, hiddenDatasetKeys: keyed.hidden } : detail;
+  }
+
+  /** @internal Writes an accepted preference to the active visibility contract. */
+  protected commitDatasetVisibility(detail: LyraChartLegendVisibilityChangeDetail): void {
+    if (detail.hiddenDatasetKeys !== undefined) this.hiddenDatasetKeys = detail.hiddenDatasetKeys;
+    else this.commitLegendVisibility(detail.hiddenDatasets);
+  }
+
   private toggleDataset(datasetIndex: number): void {
     const chart = this.chart;
     const generation = this.legendDataGeneration;
     if (!chart) return;
     const datasetCount = this.effectiveData().datasets.length;
     if (datasetIndex < 0 || datasetIndex >= datasetCount) return;
-    const toggle = proposeLegendToggle(
-      datasetIndex,
-      this.effectiveHiddenDatasetIndexes(),
-      (detail) => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
-      () => !this.isConnected || this.chart !== chart || generation !== this.legendDataGeneration,
-    );
-    if (!toggle) return;
-    const { visible, nextHidden } = toggle;
+    const { visible, nextHidden } = nextLegendToggle(datasetIndex, this.effectiveHiddenDatasetIndexes());
+    const detail = this.datasetVisibilityProposal({ datasetIndex, visible, hiddenDatasets: nextHidden });
+    const proposed = this.emit('lr-legend-visibility-change-request', detail, { cancelable: true });
+    if (proposed.defaultPrevented || !this.isConnected || this.chart !== chart || generation !== this.legendDataGeneration) return;
     // Materialize the full effective snapshot, including any configured-hidden peers, so an
     // accepted user choice survives Chart.js reconstruction and can be persisted by a host.
-    this.commitLegendVisibility(nextHidden);
+    this.commitDatasetVisibility(detail);
     const appliedVisibility = { chart, hidden: this.canonicalHiddenDatasets() };
     this.withCanvasRenderer(() => {
       this.applyDatasetVisibility();
@@ -5670,10 +5762,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }, () => {
       this.appliedLegendVisibility = appliedVisibility;
       this.requestUpdate('canvasPresentation', null);
-      this.emit(
-        'lr-legend-visibility-change',
-        legendVisibilityDetail(datasetIndex, visible, nextHidden)
-      );
+      this.emit('lr-legend-visibility-change', detail);
     });
   }
 
@@ -5683,13 +5772,16 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!chart || !this.isSliceChart()) return;
     const count = this.dataTableSample().rowCount;
     if (index < 0 || index >= count) return;
-    const hidden = normalizeHiddenDatasets(this.hiddenDatums, count) ?? [];
-    const visible = hidden.includes(index);
-    const next = visible ? hidden.filter((item) => item !== index) : [...hidden, index].sort((a, b) => a - b);
-    const detail: LyraChartDatumVisibilityChangeDetail = { index, visible, hiddenDatums: next };
+    const { visible, nextHidden } = nextLegendToggle(index, this.hiddenDatumIndexes(count));
+    const keyed = this.datumVisibilityByKey.resolve(this.datumKeys, this.hiddenDatumKeys, count)?.toggle(index, visible);
+    const detail: LyraChartDatumVisibilityChangeDetail = {
+      index, visible, hiddenDatums: nextHidden,
+      ...(keyed && { datumKey: keyed.key, hiddenDatumKeys: keyed.hidden }),
+    };
     const proposed = this.emit('lr-datum-visibility-change-request', detail, { cancelable: true });
     if (proposed.defaultPrevented || !this.isConnected || this.chart !== chart || generation !== this.legendDataGeneration) return;
-    this.hiddenDatums = next;
+    if (keyed) this.hiddenDatumKeys = keyed.hidden;
+    else this.hiddenDatums = nextHidden;
     this.withCanvasRenderer(() => {
       this.applyDatumVisibility();
       chart.update('none');
@@ -5711,7 +5803,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       index < 6 ? this.canvasTokens.styleColor(`--fill-color-${index + 1}`, fallback) : fallback,
     );
     const forcedColors = forcedColorsActive(this.ownerWindow);
-    const hiddenDatums = new Set(normalizeHiddenDatasets(this.hiddenDatums, sample.rowCount));
+    const hiddenDatums = new Set(this.hiddenDatumIndexes(sample.rowCount));
     const needValues = !this.spatialActive && this.legendDisplay !== 'label' &&
       (this.legendDisplay === 'value' || this.legendDisplay === 'percentage' ||
         this.legendDisplay === 'value-percentage' || this.formatter || this.valueFormatter);

@@ -75,6 +75,8 @@ const strings: LyraLocaleStrings = {
   play: 'Redă',
   playbackPosition: 'Poziția redării',
   playbackStepPosition: 'Pasul {index} din {total}',
+  playbackFirst: 'Primul element',
+  playbackLast: 'Ultimul element',
   videoPlayerLabel: 'Player video',
   videoMute: 'Dezactivează sunetul',
   videoUnmute: 'Activează sunetul',

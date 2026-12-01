@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Kunna',
   playbackPosition: 'Matsayin kunnawa',
   playbackStepPosition: 'Mataki {index} cikin {total}',
+  playbackFirst: 'Abu na farko',
+  playbackLast: 'Abu na ƙarshe',
   videoPlayerLabel: 'Mai kunna bidiyo',
   videoMute: 'Kashe sauti',
   videoUnmute: 'Kunna sauti',

@@ -73,6 +73,8 @@ const strings: LyraLocaleStrings = {
   play: 'Abspielen',
   playbackPosition: 'Wiedergabeposition',
   playbackStepPosition: 'Schritt {index} von {total}',
+  playbackFirst: 'Erstes Element',
+  playbackLast: 'Letztes Element',
   videoPlayerLabel: 'Videoplayer',
   videoMute: 'Stummschalten',
   videoUnmute: 'Stummschaltung aufheben',

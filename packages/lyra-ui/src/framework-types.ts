@@ -1473,13 +1473,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -1826,13 +1830,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -2394,13 +2402,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -4633,6 +4645,7 @@ export interface LyraComponentTypeMap {
       | 'clearable'
       | 'clearLabel'
       | 'customError'
+      | 'dateFormat'
       | 'dayContent'
       | 'defaultValue'
       | 'dialogLabel'
@@ -4755,6 +4768,7 @@ export interface LyraComponentTypeMap {
       'aria-label'?: LyraDateInput['accessibleLabel'];
       'clear-label'?: LyraDateInput['clearLabel'];
       'custom-error'?: LyraDateInput['customError'];
+      'date-format'?: LyraDateInput['dateFormat'];
       'dialog-label'?: LyraDateInput['dialogLabel'];
       'disable-future'?: LyraDateInput['disableFuture'];
       'disable-past'?: LyraDateInput['disablePast'];
@@ -5369,13 +5383,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -7360,13 +7378,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'distribution'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -8436,13 +8458,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -8573,11 +8599,13 @@ export interface LyraComponentTypeMap {
       LyraLiteChart,
       | 'axisLabelText'
       | 'barGapRatio'
+      | 'barInteraction'
       | 'barSlotWidth'
       | 'barWidth'
       | 'barX'
       | 'categoryAlignment'
       | 'categoryBands'
+      | 'categoryText'
       | 'datasets'
       | 'dataTableToggle'
       | 'description'
@@ -8619,7 +8647,8 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraLiteChartEventMap;
-    eventNames:       | 'lr-datum-activate'
+    eventNames:       | 'lr-category-activate'
+      | 'lr-datum-activate'
       | 'lr-legend-visibility-change'
       | 'lr-legend-visibility-change-request'
       | 'lr-point-activate'
@@ -8670,6 +8699,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraAttributeValue<string | null>;
       'bar-gap-ratio'?: LyraLiteChart['barGapRatio'];
+      'bar-interaction'?: LyraLiteChart['barInteraction'];
       'bar-slot-width'?: LyraLiteChart['barSlotWidth'];
       'bar-width'?: LyraLiteChart['barWidth'];
       'category-alignment'?: LyraLiteChart['categoryAlignment'];
@@ -11129,13 +11159,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -11271,13 +11305,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -11945,13 +11983,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -12878,13 +12920,17 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'datasetKeys'
       | 'datasets'
       | 'dataTableToggle'
+      | 'datumKeys'
       | 'description'
       | 'formatter'
       | 'grid'
       | 'height'
+      | 'hiddenDatasetKeys'
       | 'hiddenDatasets'
+      | 'hiddenDatumKeys'
       | 'hiddenDatums'
       | 'indexAxis'
       | 'label'
@@ -13280,6 +13326,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraSequencePlayback,
       | 'autoplayInterval'
+      | 'beforeFirst'
       | 'currentIndex'
       | 'fullWidth'
       | 'hidden'
@@ -13289,6 +13336,7 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'valueFormatter'
       | 'withoutLoop'
+      | 'withTransport'
       | 'withValue',
       {}
     >;
@@ -13309,10 +13357,12 @@ export interface LyraComponentTypeMap {
       | '--lr-sequence-playback-value-text-align';
     attributeAliases: {
       'autoplay-interval'?: LyraSequencePlayback['autoplayInterval'];
+      'before-first'?: LyraSequencePlayback['beforeFirst'];
       'current-index'?: LyraSequencePlayback['currentIndex'];
       'full-width'?: LyraSequencePlayback['fullWidth'];
       'interval-ms'?: LyraSequencePlayback['intervalMs'];
       'item-count'?: LyraSequencePlayback['itemCount'];
+      'with-transport'?: LyraSequencePlayback['withTransport'];
       'with-value'?: LyraSequencePlayback['withValue'];
       'without-loop'?: LyraSequencePlayback['withoutLoop'];
     };
@@ -15319,12 +15369,17 @@ export interface LyraComponentTypeMap {
     element: LyraTimeStrip;
     properties: LyraElementProperties<
       LyraTimeStrip,
+      | 'bandLabel'
+      | 'bandPlacement'
+      | 'bands'
       | 'edges'
       | 'kinds'
       | 'label'
       | 'locale'
+      | 'marks'
       | 'max'
       | 'min'
+      | 'positionFormatter'
       | 'segments'
       | 'strings'
       | 'summary'
@@ -15333,8 +15388,12 @@ export interface LyraComponentTypeMap {
     >;
     events: {};
     eventNames: never;
-    cssNames:       | '--lr-time-strip-height';
-    attributeAliases: {};
+    cssNames:       | '--lr-time-strip-band-color'
+      | '--lr-time-strip-height';
+    attributeAliases: {
+      'band-label'?: LyraTimeStrip['bandLabel'];
+      'band-placement'?: LyraTimeStrip['bandPlacement'];
+    };
   };
   'lr-time-zone-picker': {
     element: LyraTimeZonePicker;

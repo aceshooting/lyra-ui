@@ -75,6 +75,8 @@ const strings: LyraLocaleStrings = {
   play: 'הפעל',
   playbackPosition: 'מיקום ההשמעה',
   playbackStepPosition: 'שלב {index} מתוך {total}',
+  playbackFirst: 'הפריט הראשון',
+  playbackLast: 'הפריט האחרון',
   videoPlayerLabel: 'נגן וידיאו',
   videoMute: 'השתק',
   videoUnmute: 'בטל השתקה',

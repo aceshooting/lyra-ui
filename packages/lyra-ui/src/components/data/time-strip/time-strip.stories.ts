@@ -78,6 +78,18 @@ export const NarrowRightToLeft: Story = {
   `,
 };
 
+export const CrowdedTicks: Story = {
+  render: () => html`
+    <div style="inline-size: var(--lr-size-15rem, 15rem); max-inline-size: 100%; overflow: hidden;">
+      <lr-time-strip min="0" max="100" label="Equipment service"
+        .segments=${[{ start: 5, end: 70, kind: 'active' }]}
+        .ticks=${[{ value: 0, label: 'Service began' }, { value: 45, label: 'Scheduled inspection' },
+          { value: 58, label: 'Inspection completed' }, { value: 100, label: 'Service ended' }]}
+      ></lr-time-strip>
+    </div>
+  `,
+};
+
 export const Empty: Story = {
   render: () => html`<lr-time-strip label="Equipment activity"></lr-time-strip>`,
 };

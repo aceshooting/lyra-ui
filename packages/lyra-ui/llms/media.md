@@ -283,6 +283,15 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   Its plain text supplies the range's `aria-valuetext` and the optional visible readout. Nullish,
   nonstring, or thrown results use the localized ordinal; an explicit empty string remains empty.
   Mutating playback inside the callback discards its result without immediately retrying it.
+- `withTransport: boolean = false` (attribute `with-transport`) — adds First, Previous, Next and Last
+  buttons below the scrubber. Each activation seeks with `goTo()`, pauses playback and reports the
+  selected index through `lr-sequence-step`. Buttons at their boundary are unavailable and skipped
+  when tabbing. A button already focused keeps focus as the sequence changes or reaches an endpoint.
+- `beforeFirst: boolean = false` (attribute `before-first`, reflected) — use for an overview before
+  a frame has been selected. With at least two items, First and Next select index zero, Last selects
+  the final frame, and Previous is unavailable. With fewer than two items, all four buttons are unavailable. Playback or a selection clears this flag. The scrubber still has
+  a valid numeric position. For a controlled overview, bind `beforeFirst` to the absence of a
+  selection and use `lr-sequence-step` to update that selection.
 - `withValue: boolean = false` (attribute `with-value`) — show a non-live position readout below
   the range. Hidden by default; it duplicates the range's text and is `aria-hidden`.
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across its
@@ -319,7 +328,10 @@ composed, preserving `relatedTarget`).
 slot keeps the built-in glyph. Assigned content renders in an inert, `aria-hidden` layer inside the
 play/pause button, so do not use either slot for a second interactive control.
 
-**CSS parts:** `base`, `play-button`, `slider`, `value` (the optional readout)
+**CSS parts:** `base`, `play-button`, `slider`, `value` (the optional readout), `transport`
+(the optional frame controls). Each frame control exposes `transport-button` plus its specific
+`first-button`, `previous-button`, `next-button` or `last-button` part. Customize their accessible
+names through the `playbackFirst`, `previous`, `next` and `playbackLast` locale keys respectively.
 
 The `slider` carries supplemental localized `aria-valuetext` — `Step {index} of {total}` (key
 `playbackStepPosition`, both numbers formatted with the component's effective locale). Browsers may
@@ -356,6 +368,14 @@ dimming at `itemCount <= 1`), `--lr-focus-ring-*`.
     renderFrame(event.detail.currentIndex);
   });
 </script>
+```
+
+For discrete frame selection, enable the transport row. Directional glyphs mirror in RTL. All four
+buttons use the bound source clock's seek contract when a clock is attached.
+
+```html
+<lr-sequence-playback aria-label="Animation frames" with-transport before-first
+  item-count="12" with-value></lr-sequence-playback>
 ```
 
 For caller-owned frame labels, use a property binding (not an attribute):
@@ -1493,7 +1513,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
 - `legendFlow: LyraMapLegendFlow = 'row'` (attribute `legend-flow`, reflected) — `'row' | 'column'`,
   the order legend rows fill `--lr-map-legend-columns`. `'row'` places them across each row of an
   equal-column grid; `'column'` fills each column top to bottom before the next, so a sorted key
-  reads down, and each group heading spans every column above its own rows. In `'column'` flow
+  reads down. Each group heading spans the full width above its own columns. Interactive rows keep
+  the label and swatch inside one toggle in either flow. In `'column'` flow
   `--lr-map-legend-group-columns` does not apply; unsupported values normalize to `'row'`.
 - `legendClearance: LyraMapLegendClearance = 'row'` (attribute `legend-clearance`, reflected) — which
   native control corners the legend clears. `'row'` lifts it above the tallest corner of the top and

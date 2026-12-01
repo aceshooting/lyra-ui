@@ -75,6 +75,8 @@ const strings: LyraLocaleStrings = {
   play: 'Atskaņot',
   playbackPosition: 'Atskaņošanas pozīcija',
   playbackStepPosition: 'Solis {index} no {total}',
+  playbackFirst: 'Pirmais vienums',
+  playbackLast: 'Pēdējais vienums',
   videoPlayerLabel: 'Video atskaņotājs',
   videoMute: 'Izslēgt skaņu',
   videoUnmute: 'Ieslēgt skaņu',

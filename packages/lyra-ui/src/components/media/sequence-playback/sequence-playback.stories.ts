@@ -109,6 +109,13 @@ export const FormattedPosition: Story = {
   },
 };
 
+export const FrameTransport: Story = {
+  render: () => html`
+    <lr-sequence-playback aria-label="Animation frames" with-transport before-first with-value
+      item-count="6" interval-ms="600" without-loop></lr-sequence-playback>
+  `,
+};
+
 export const SingleFrame: Story = {
   render: () => html`<lr-sequence-playback item-count="1"></lr-sequence-playback>`,
 };

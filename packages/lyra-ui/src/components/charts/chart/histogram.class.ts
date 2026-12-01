@@ -268,7 +268,7 @@ export class LyraHistogram extends LyraChart {
       .withoutZeroBaseline=${this.withoutZeroBaseline} .scale=${this.scaleType === 'logarithmic' ? 'logarithmic' : 'linear'}
       .maxRecords=${this.maxRecords} .stacked=${this.axisStacked('y')} .withLegend=${!this.withoutLegend}
       .legendPosition=${placement === 'inline-start' ? 'start' : placement === 'inline-end' ? 'end' : placement}
-      .hiddenDatasets=${this.hiddenDatasets}
+      .hiddenDatasets=${this.canonicalHiddenDatasets()}
       @lr-legend-visibility-change-request=${this.onBuiltinLegendRequest}
       @lr-legend-visibility-change=${this.onBuiltinLegendChange}
       .withDataTable=${this.withDataTable} .dataTableToggle=${this.dataTableToggle}
@@ -280,13 +280,22 @@ export class LyraHistogram extends LyraChart {
     event.stopPropagation();
     const previous = this.hiddenDatasets;
     const datasets = this.datasets;
-    const proposal = this.emit('lr-legend-visibility-change-request', event.detail, { cancelable: true });
+    const keys = this.datasetKeys;
+    const hiddenKeys = this.hiddenDatasetKeys;
+    const detail = this.datasetVisibilityProposal(event.detail);
+    const proposal = this.emit('lr-legend-visibility-change-request', detail, { cancelable: true });
     if (proposal.defaultPrevented || this.hiddenDatasets !== previous || this.datasets !== datasets ||
+        this.datasetKeys !== keys || this.hiddenDatasetKeys !== hiddenKeys ||
         this.usesChartJs || !this.isConnected) event.preventDefault();
   };
 
   private readonly onBuiltinLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    this.commitLegendVisibility(event.detail.hiddenDatasets);
+    const detail = this.datasetVisibilityProposal(event.detail);
+    this.commitDatasetVisibility(detail);
+    if (detail.hiddenDatasetKeys !== undefined) {
+      event.stopPropagation();
+      this.emit('lr-legend-visibility-change', detail);
+    }
   };
 
   private categoryVisibility?: { labels: Set<string>; snapshot: readonly number[] | undefined };

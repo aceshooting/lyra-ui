@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { Chart } from 'chart.js';
 import type { LyraBoxPlot } from '../../lr-box-plot.js';
 import '../../lr-box-plot.js';
+import { preloadCharts } from './chart-preload.js';
 
 const point = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
 const runtime = (element: LyraBoxPlot): Chart | undefined => (element as unknown as { chart?: Chart }).chart;
@@ -11,6 +12,7 @@ const click = (chart: Chart): void => {
 const hit = (): ReturnType<Chart['getElementsAtEventForMode']> => [{ datasetIndex: 0, index: 0 }] as ReturnType<Chart['getElementsAtEventForMode']>;
 
 async function mount(): Promise<LyraBoxPlot> {
+  await preloadCharts({ boxPlot: true });
   const element = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['North']}
     .datasets=${[{ label: 'Sales', data: [point] }]}></lr-box-plot>`);
   await waitUntil(() => runtime(element) !== undefined);

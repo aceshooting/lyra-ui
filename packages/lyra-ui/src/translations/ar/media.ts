@@ -81,6 +81,8 @@ const strings: LyraLocaleStrings = {
   play: 'تشغيل',
   playbackPosition: 'موضع التشغيل',
   playbackStepPosition: 'الخطوة {index} من {total}',
+  playbackFirst: 'العنصر الأول',
+  playbackLast: 'العنصر الأخير',
   videoPlayerLabel: 'مشغل الفيديو',
   videoMute: 'كتم الصوت',
   videoUnmute: 'إلغاء كتم الصوت',

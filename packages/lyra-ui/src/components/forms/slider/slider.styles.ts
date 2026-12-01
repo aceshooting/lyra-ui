@@ -25,9 +25,10 @@ export const styles = css`
     max-inline-size: 100%;
   }
   [part~="base"] {
+    --_lr-slider-base-inline-size: calc(var(--lr-size-4rem) + var(--_lr-slider-inline-reserve));
     position: relative;
     flex: 1 1 auto;
-    inline-size: calc(var(--lr-size-4rem) + var(--_lr-slider-inline-reserve));
+    inline-size: var(--_lr-slider-base-inline-size);
     min-inline-size: 0;
     block-size: var(--lr-slider-row-size, var(--_lr-slider-row-size));
   }
@@ -40,11 +41,12 @@ export const styles = css`
     --_lr-slider-thumb-inline: var(--thumb-width, var(--thumb-size, var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))));
     --_lr-slider-thumb-block: var(--thumb-height, var(--thumb-size, var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))));
     --_lr-slider-inline-reserve: max(var(--_lr-slider-hit-size), var(--_lr-slider-thumb-inline));
+    --_lr-slider-axis-half-reserve: calc(var(--_lr-slider-inline-reserve) / 2);
   }
   .track-axis {
     position: absolute;
     inset-block: 0;
-    inset-inline: min(50%, calc(var(--_lr-slider-inline-reserve) / 2));
+    inset-inline: min(50%, var(--_lr-slider-axis-half-reserve));
   }
   [part="track"] {
     position: absolute;
@@ -140,7 +142,6 @@ export const styles = css`
   [part~="mark-label"] {
     position: absolute;
     inset-block-start: calc(100% + var(--lr-space-2xs));
-    transform: translateX(-50%);
     color: var(--lr-slider-mark-label-color, var(--lr-color-text-quiet));
     font-size: var(--lr-slider-mark-label-font-size, var(--lr-font-size-xs));
     line-height: var(--lr-line-height-normal);
@@ -155,11 +156,35 @@ export const styles = css`
         var(--lr-space-2xs)
     );
   }
+  :host(:not([orientation="vertical"])) [part~="base"][data-mark-labels] {
+    container-type: inline-size;
+    contain-intrinsic-inline-size: var(--_lr-slider-base-inline-size);
+  }
+  :host(:not([orientation="vertical"])) [part~="mark-label"] {
+    /* The tick's logical position measured from the base edge, including the track inset.
+       Clamp the centred label's translation so both edges stay within that base. */
+    --_lr-slider-label-inset: min(50cqi, var(--_lr-slider-axis-half-reserve));
+    --_lr-slider-label-anchor: calc(
+      var(--_lr-slider-label-inset) +
+        (100cqi - 2 * var(--_lr-slider-label-inset)) * var(--_lr-slider-mark-ratio)
+    );
+    --_lr-slider-label-shift: clamp(
+      calc(-1 * var(--_lr-slider-label-anchor)),
+      -50%,
+      calc(100cqi - var(--_lr-slider-label-anchor) - 100%)
+    );
+    box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: 100cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translateX(var(--_lr-slider-label-shift));
+  }
   :host(:dir(rtl)) [part="mark"] {
     transform: translate(50%, -50%);
   }
-  :host(:dir(rtl)) [part~="mark-label"] {
-    transform: translateX(50%);
+  :host(:dir(rtl):not([orientation="vertical"])) [part~="mark-label"] {
+    transform: translateX(calc(-1 * var(--_lr-slider-label-shift)));
   }
   [part~="thumb"] {
     position: absolute;

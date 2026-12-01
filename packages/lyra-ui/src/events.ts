@@ -602,6 +602,12 @@ export type LyraCancelEvent =
 export type LyraCardActivateEvent = LyraCardEventMap['lr-card-activate'];
 
 /**
+ * `lr-category-activate` — dispatched by `<lr-lite-chart>`; detail
+ * `LyraLiteChartEventMap['lr-category-activate']`.
+ */
+export type LyraCategoryActivateEvent = LyraLiteChartEventMap['lr-category-activate'];
+
+/**
  * `lr-cell-activate` — dispatched by `<lr-heatmap>`; detail
  * `LyraHeatmapEventMap['lr-cell-activate']`.
  */
@@ -4101,6 +4107,7 @@ export interface LyraGlobalEventMap {
   'lr-camera-request': LyraCameraRequestEvent;
   'lr-cancel': LyraCancelEvent;
   'lr-card-activate': LyraCardActivateEvent;
+  'lr-category-activate': LyraCategoryActivateEvent;
   'lr-cell-activate': LyraCellActivateEvent;
   'lr-cell-click': LyraCellClickEvent;
   'lr-cell-contextmenu': LyraCellContextmenuEvent;

@@ -10,6 +10,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { ChartSnapshotController, renderChartPng, type LyraChartSnapshotOptions } from './chart-snapshot.js';
+export type { LyraChartSnapshotOptions } from './chart-snapshot.js';
 import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasRenderer, hostWindow, syncChartHeight } from './chart-surface-shared.js';
 import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { loadBoxPlotPlugin, type BoxPlotModule } from './box-plot-loader.js';
@@ -463,6 +465,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   private stopAnnotationRegistrationWatch?: () => void;
   private chartJsModule?: ChartJsModule;
   private loadGeneration = 0;
+  private rendererReady?: Promise<void>;
   private descriptionId = nextId('box-plot-description');
   private lastDrawnDirection?: 'ltr' | 'rtl';
   private lastDrawnLocale?: string;
@@ -482,7 +485,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.visible = !this.ownerWindow?.IntersectionObserver;
     this.reducedMotionWatch.arm();
     const generation = ++this.loadGeneration;
-    void loadBoxPlotPlugin().then((boxMod) => this.onBoxPlotPluginLoaded(boxMod, generation));
+    this.rendererReady = loadBoxPlotPlugin().then((boxMod) => this.onBoxPlotPluginLoaded(boxMod, generation));
     const IntersectionObserverCtor = this.ownerWindow?.IntersectionObserver;
     if (IntersectionObserverCtor) {
       const ownerWindow = this.ownerWindow;
@@ -549,6 +552,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.snapshots.disconnect();
     this.detached.schedule();
   }
 
@@ -584,21 +588,20 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   /** Synchronizes the public controlled visibility snapshot with Chart.js after data replacement. */
-  private applyDatasetVisibility(): boolean {
-    if (!this.chart) return false;
-    const datasetCount = this.chart.data.datasets?.length ?? 0;
+  private applyDatasetVisibility(chart: Pick<BoxPlotChartRuntime, 'getDatasetMeta' | 'setDatasetVisibility'> | undefined = this.chart, datasetCount = this.chart?.data.datasets?.length ?? 0): boolean {
+    if (!chart) return false;
     const sourceSeriesIndexes = this.dataTableSample().seriesIndexes;
     const controlled = normalizeHiddenDatasets(this.hiddenDatasets, this.datasets.length);
     if (controlled === undefined) {
       for (let index = 0; index < datasetCount; index++) {
-        const metadata = this.chart.getDatasetMeta?.(index);
+        const metadata = chart.getDatasetMeta?.(index);
         if (metadata) metadata.hidden = null;
       }
       return datasetCount > 0;
     }
     const hidden = new Set(controlled);
     for (let index = 0; index < datasetCount; index++) {
-      this.chart.setDatasetVisibility(index, !hidden.has(sourceSeriesIndexes[index] ?? index));
+      chart.setDatasetVisibility(index, !hidden.has(sourceSeriesIndexes[index] ?? index));
     }
     return datasetCount > 0;
   }
@@ -968,6 +971,24 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return callerFormatterText(this.formatter, { value, surface, ...metadata }) ??
       (legacyContext ? callerFormatterText(this.valueFormatter, value, legacyContext) : undefined) ??
       formatChartValue(value, this.effectiveLocale);
+  }
+
+  private readonly snapshots = new ChartSnapshotController();
+
+  /** Renders the current box plot and theme to a PNG data URL on a detached canvas.
+   * Omitted dimensions use the allocated plot size. Requires a connected element and its canvas peers. */
+  snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    return this.snapshots.capture(this, options, async () => {
+      await this.rendererReady;
+      await this.updateComplete;
+      return this.loadFailed ? undefined : this.chartJsModule;
+    }, (module, canvas, encode) => {
+      this.canvasTokens.clear();
+      const config = { ...this.buildConfig(), plugins: [this.tooltipIsolationPlugin] };
+      return renderChartPng(module, canvas, config, encode, chart => {
+        if (this.hiddenDatasets !== undefined) this.applyDatasetVisibility(chart, config.data.datasets.length);
+      });
+    });
   }
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL.
