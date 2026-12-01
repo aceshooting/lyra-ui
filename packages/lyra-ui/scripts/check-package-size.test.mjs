@@ -575,7 +575,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_263,
+    3_271,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -585,12 +585,12 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_270,
+    3_278,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 26_744_256],
+    [9_999_999, 26_820_736],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -619,8 +619,16 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/components/lr-time-strip.d.ts',
     'dist/components/lr-time-strip.js',
     'llms/components/lr-time-strip.md',
+    'dist/components/forms/period-picker/period-picker-value.d.ts',
+    'dist/components/forms/period-picker/period-picker-value.js',
+    'dist/components/forms/period-picker/period-picker.class.d.ts',
+    'dist/components/forms/period-picker/period-picker.class.js',
+    'dist/components/forms/period-picker/period-picker.styles.js',
+    'dist/components/lr-period-picker.d.ts',
+    'dist/components/lr-period-picker.js',
+    'llms/components/lr-period-picker.md',
   ];
-  for (const fileCount of [3_263, 3_270, 3_271]) {
+  for (const fileCount of [3_271, 3_278, 3_279]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -633,7 +641,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_271 ? ['fileCount 3,271 exceeds hard budget 3,270'] : [],
+      fileCount === 3_279 ? ['fileCount 3,279 exceeds hard budget 3,278'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -653,12 +661,12 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.packedBytes, 1_077_120);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_416_512);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 694);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_095_616);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 9_207_296);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_102_016);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 9_240_896);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_121);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_030_336, 10_890_304],
+    [2_037_952, 10_890_304],
   );
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));

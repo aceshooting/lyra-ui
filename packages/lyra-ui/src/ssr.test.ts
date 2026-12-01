@@ -77,7 +77,7 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const values = Object.values(LYRA_SSR_STATIC_SAFETY);
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
-    expect(staticSafeCount).to.equal(255);
+    expect(staticSafeCount).to.equal(256);
     expect(hydrationRequiredCount).to.equal(55);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
   });
@@ -145,6 +145,11 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
   it('classifies the proportional time strip and its native data disclosure as static-safe', () => {
     expect(getLyraSsrMode('lr-time-strip')).to.equal('render-and-hydrate');
     expect(getLyraSsrStaticSafety('lr-time-strip')).to.equal('static-safe');
+  });
+
+  it('classifies the period picker as static-safe server-rendered navigation', () => {
+    expect(getLyraSsrMode('lr-period-picker')).to.equal('render-and-hydrate');
+    expect(getLyraSsrStaticSafety('lr-period-picker')).to.equal('static-safe');
   });
 
   it('classifies a canvas-painted chart as hydration-required', () => {

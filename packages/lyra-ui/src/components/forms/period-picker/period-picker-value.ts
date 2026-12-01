@@ -227,12 +227,3 @@ export function shiftPeriod(period: LyraPeriod | null, steps: number, firstDayOf
     }
   }
 }
-
-/** The period of `granularity` containing an ISO day, or `null` for an invalid day or `all`. */
-export function periodContaining(
-  granularity: LyraPeriodGranularity,
-  day: string,
-  firstDayOfWeek = 0,
-): LyraPeriod | null {
-  return granularity === 'all' ? null : parsePeriodValue(`${granularity}:${day}`, firstDayOfWeek);
-}
