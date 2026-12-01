@@ -205,7 +205,7 @@ overrides:
   qs@<6.16.0: 6.16.1
   source-map-js@<1.2.2: 1.2.2
   '@stryker-mutator/core@10.1.1>minimatch': 11.0.3
-  '@stryker-mutator/tap-runner@10.1.1>glob': 14.0.3
+  '@stryker-mutator/tap-runner@10.1.1>glob': 14.0.6
 
 packageExtensionsChecksum: sha256-5oBc91IK/iCH5Cm2kcVJI6T1cvRJRDwspF1YwatD2FM=
 
@@ -4953,8 +4953,8 @@ packages:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
     engines: {node: '>= 6'}
 
-  glob@14.0.3:
-    resolution: {integrity: sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow==}
+  glob@14.0.6:
+    resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
   global-directory@4.0.1:
@@ -9284,7 +9284,7 @@ snapshots:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/core': 10.1.1(@types/node@22.20.7)
       '@stryker-mutator/util': 10.1.1
-      glob: 14.0.3
+      glob: 14.0.6
       tap-parser: 17.0.0
       tslib: 2.8.1
 
@@ -10963,7 +10963,7 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@14.0.3:
+  glob@14.0.6:
     dependencies:
       minimatch: 11.0.9
       minipass: 7.1.3

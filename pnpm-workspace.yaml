@@ -84,7 +84,7 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4. Its core and tap runner use only the named minimatch/Minimatch and glob
   # exports, which the fixed majors keep. Drop these when Stryker adopts the fixed releases.
   '@stryker-mutator/core@10.1.1>minimatch': 11.0.3
-  '@stryker-mutator/tap-runner@10.1.1>glob': 14.0.3
+  '@stryker-mutator/tap-runner@10.1.1>glob': 14.0.6
 minimumReleaseAgeExclude:
   - '@aceshooting/lyra-flags@0.1.0'
   - '@secretlint/config-creator@13.0.4 || 13.0.6 || 13.0.7 || 13.1.0 || 14.0.1 || 14.1.0'
