@@ -69,7 +69,8 @@ adding a panel never restates its siblings. Reassigning `.bindingState` replaces
 not replay an old value over newer edits. A node's `reads` shows owned state in another node's
 property (slider value driving a gauge) without a new revision, and `liveReads` shows host-published
 `.liveData` (streamed metrics) the same way. `dashboardCatalog()`/`liveDashboardCatalog` add reviewed
-live-dashboard roles (gauge, sparkline, progress, funnel, tabs, timeline, series-chart, treemap,
+live-dashboard roles (a titled `panel` card readers can maximize and restore, its maximize and
+collapse controls set only by `dashboardCatalog(base, { panel })`; gauge, sparkline, progress, funnel, tabs, timeline, series-chart, treemap,
 sankey, heatmap, data-grid, time-range, filter-bar and more); `mapCatalog(base, { mapStyle })` adds a
 marker map over a host-owned basemap. `lr-gen-ready` reports renderer/child
 update settlement, not remote-data completion, and its `changes` lists added/changed/removed node
