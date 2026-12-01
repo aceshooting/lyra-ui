@@ -7,7 +7,10 @@ export type SequenceTimeBindingErrorCode = 'unsupported-control' | 'inactive-con
 export class SequenceTimeBindingError extends Error {
   constructor(readonly code: SequenceTimeBindingErrorCode, message: string = code) { super(message); this.name = 'SequenceTimeBindingError'; }
 }
-/** Bind a registered sequence control to shared epoch time without registering any elements. */
+/** Bind a registered sequence control to shared epoch time without registering any elements.
+ *  The control tracks the clock's position continuously; a control in time mode (a positive
+ *  `durationMs`) shows the clock range as its timeline, and its seeks and rate choices are passed
+ *  through to `clock.seek()` and `clock.setRate()`. */
 export function bindSequencePlayback(control: HTMLElement, clock: SimulationClock, index: TimeIndex, options: SequenceTimeBindingOptions = {}): () => void {
   const fail = (code: SequenceTimeBindingErrorCode): never => { throw new SequenceTimeBindingError(code); };
   let signal: AbortSignal | undefined;
@@ -44,7 +47,11 @@ export function bindSequencePlayback(control: HTMLElement, clock: SimulationCloc
     if (action) action.delivered = true;
     force ||= pendingManual?.forceStep ?? false;
     pendingManual = undefined;
-    owner.project({ count: index.length, index: index.locate(snapshot.instant)?.lowerIndex ?? 0, playing: index.length > 1 && snapshot.mode === 'replay' && snapshot.playing }, force, initializing);
+    const [start, end] = snapshot.range;
+    owner.project({
+      count: index.length, index: index.locate(snapshot.instant)?.lowerIndex ?? 0, playing: index.length > 1 && snapshot.mode === 'replay' && snapshot.playing,
+      timeMs: snapshot.instant - start, durationMs: end - start, rate: snapshot.rate, seeked: snapshot.reason === 'seek',
+    }, force, initializing);
   };
   const command = (operation: () => void, forceStep = false): void => {
     if (!active) return;
@@ -77,6 +84,11 @@ export function bindSequencePlayback(control: HTMLElement, clock: SimulationCloc
       next: () => { const next = selected() + 1; if (next < index.length) command(() => clock.stepTo(index.instantAt(next)), true); },
       previous: () => { const previous = selected() - 1; if (previous >= 0) command(() => clock.stepTo(index.instantAt(previous)), true); },
       goTo: value => { if (index.length) command(() => clock.seek(index.instantAt(normalized(value))), true); },
+      seek: value => {
+        const [start, end] = clock.snapshot.range;
+        command(() => clock.seek(Math.max(start, Math.min(end, start + (Number.isFinite(value) ? value : 0)))));
+      },
+      setRate: value => { if (Number.isFinite(value) && value > 0) command(() => clock.setRate(value)); },
     }, release);
     project(clock.snapshot);
     initializing = false;

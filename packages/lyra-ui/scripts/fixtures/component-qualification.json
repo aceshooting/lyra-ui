@@ -52607,6 +52607,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/media/sequence-playback/sequence-playback-time.test.ts",
+              "test": "offers rate choices, emits lr-sequence-rate on change, and inserts an off-list rate",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/sequence-playback/sequence-playback-time.test.ts",
+              "test": "renders a localized elapsed/total readout shared with the slider value text",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/sequence-playback/sequence-playback-transport.test.ts",
               "test": "keeps only the primary button and range by default and adds four named frame controls on opt-in",
               "target": "player",
@@ -52730,7 +52742,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 254,
+              "line": 362,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52769,6 +52781,7 @@
           "src/components/media/sequence-playback/sequence-playback-full-width.test.ts",
           "src/components/media/sequence-playback/sequence-playback-position.test.ts",
           "src/components/media/sequence-playback/sequence-playback-remediation.test.ts",
+          "src/components/media/sequence-playback/sequence-playback-time.test.ts",
           "src/components/media/sequence-playback/sequence-playback-transport.test.ts",
           "src/components/media/sequence-playback/sequence-playback-w13-value-tokens.test.ts",
           "src/components/media/sequence-playback/sequence-playback.test.ts"

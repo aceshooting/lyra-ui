@@ -2319,6 +2319,8 @@ export type { LyraModelSelectEventMap } from './components/conversation/model-se
 export type { LyraModelSettingsPanelEventMap } from './components/conversation/model-settings-panel/model-settings-panel.class.js';
 export type {
   LyraSequencePlaybackEventMap,
+  LyraSequencePlaybackRateDetail,
+  LyraSequencePlaybackSeekDetail,
   LyraSequencePlaybackStepDetail,
   SequencePlaybackValueFormatter,
 } from './components/media/sequence-playback/sequence-playback.class.js';

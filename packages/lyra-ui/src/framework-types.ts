@@ -13373,14 +13373,20 @@ export interface LyraComponentTypeMap {
       | 'autoplayInterval'
       | 'beforeFirst'
       | 'currentIndex'
+      | 'currentTimeMs'
+      | 'durationMs'
       | 'fullWidth'
       | 'hidden'
       | 'intervalMs'
       | 'itemCount'
       | 'locale'
+      | 'playbackRate'
+      | 'rates'
+      | 'seekStepMs'
       | 'strings'
       | 'valueFormatter'
       | 'withoutLoop'
+      | 'withRate'
       | 'withTransport'
       | 'withValue',
       {}
@@ -13390,11 +13396,15 @@ export interface LyraComponentTypeMap {
       | 'focus'
       | 'lr-pause'
       | 'lr-play'
+      | 'lr-sequence-rate'
+      | 'lr-sequence-seek'
       | 'lr-sequence-step';
     cssNames:       | '--lr-sequence-playback-icon-size'
       | '--lr-sequence-playback-play-button-active-bg'
       | '--lr-sequence-playback-play-button-active-border-color'
       | '--lr-sequence-playback-play-button-hover-border-color'
+      | '--lr-sequence-playback-rate-active-bg'
+      | '--lr-sequence-playback-rate-hover-bg'
       | '--lr-sequence-playback-value-font-family'
       | '--lr-sequence-playback-value-font-size'
       | '--lr-sequence-playback-value-font-weight'
@@ -13404,9 +13414,14 @@ export interface LyraComponentTypeMap {
       'autoplay-interval'?: LyraSequencePlayback['autoplayInterval'];
       'before-first'?: LyraSequencePlayback['beforeFirst'];
       'current-index'?: LyraSequencePlayback['currentIndex'];
+      'current-time-ms'?: LyraSequencePlayback['currentTimeMs'];
+      'duration-ms'?: LyraSequencePlayback['durationMs'];
       'full-width'?: LyraSequencePlayback['fullWidth'];
       'interval-ms'?: LyraSequencePlayback['intervalMs'];
       'item-count'?: LyraSequencePlayback['itemCount'];
+      'playback-rate'?: LyraSequencePlayback['playbackRate'];
+      'seek-step-ms'?: LyraSequencePlayback['seekStepMs'];
+      'with-rate'?: LyraSequencePlayback['withRate'];
       'with-transport'?: LyraSequencePlayback['withTransport'];
       'with-value'?: LyraSequencePlayback['withValue'];
       'without-loop'?: LyraSequencePlayback['withoutLoop'];

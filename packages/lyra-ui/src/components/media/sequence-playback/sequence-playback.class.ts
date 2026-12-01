@@ -9,7 +9,9 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { finiteCount, finiteDuration, isSliderKey } from '../../../internal/numbers.js';
+import { finiteCount, finiteDuration, finiteRange, isSliderKey, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
+import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
+import { MAX_NATIVE_PLAYBACK_RATE, MIN_NATIVE_PLAYBACK_RATE } from '../../../internal/media-controller.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { styles } from './sequence-playback.styles.js';
@@ -17,7 +19,7 @@ import { registerSequencePlayback, type SequencePlaybackCommands, type SequenceP
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_play, LYRA_DEFAULT_playbackFirst, LYRA_DEFAULT_playbackLast, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_playbackStepPosition } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_play, LYRA_DEFAULT_playbackFirst, LYRA_DEFAULT_playbackLast, LYRA_DEFAULT_playbackPosition, LYRA_DEFAULT_playbackStepPosition } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_next, LYRA_DEFAULT_pause, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -33,6 +35,26 @@ function warnInvalidInterval(): void {
   devWarnOnce(INVALID_INTERVAL_WARNING_KEY, INVALID_INTERVAL_WARNING);
 }
 
+/** Timer cadence of continuous time-mode playback (about one animation frame). */
+const TIME_FRAME_MS = 16;
+const DEFAULT_SEEK_STEP_MS = 5000;
+/** The largest epoch-millisecond span a `Date` can represent. */
+const MAX_TIME_MS = 8.64e15;
+const MAX_RATES = 32;
+const DEFAULT_RATES: readonly number[] = Object.freeze([0.5, 1, 1.5, 2]);
+
+/** Snapshots a caller rate list: finite rates inside the native media range, deduplicated and
+ *  bounded. A non-array falls back to the default choices. */
+function normalizeRates(value: unknown): readonly number[] {
+  if (!Array.isArray(value)) return DEFAULT_RATES;
+  const result: number[] = [];
+  for (const candidate of (value as unknown[]).slice(0, MAX_RATES)) {
+    if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= MIN_NATIVE_PLAYBACK_RATE &&
+      candidate <= MAX_NATIVE_PLAYBACK_RATE && !result.includes(candidate)) result.push(candidate);
+  }
+  return Object.freeze(result);
+}
+
 /** Formats a zero-based sequence index as caller-owned plain text. */
 export type SequencePlaybackValueFormatter = (currentIndex: number) => string | null | undefined;
 
@@ -40,10 +62,22 @@ export interface LyraSequencePlaybackStepDetail {
   currentIndex: number;
 }
 
+export interface LyraSequencePlaybackSeekDetail {
+  /** The new position, in milliseconds from the start of the timeline. */
+  timeMs: number;
+}
+
+export interface LyraSequencePlaybackRateDetail {
+  /** The new playback-rate multiplier. */
+  rate: number;
+}
+
 export interface LyraSequencePlaybackEventMap {
   'lr-play': CustomEvent<null>;
   'lr-pause': CustomEvent<null>;
   'lr-sequence-step': CustomEvent<LyraSequencePlaybackStepDetail>;
+  'lr-sequence-seek': CustomEvent<LyraSequencePlaybackSeekDetail>;
+  'lr-sequence-rate': CustomEvent<LyraSequencePlaybackRateDetail>;
   blur: FocusEvent;
   focus: FocusEvent;
 }
@@ -52,6 +86,12 @@ export interface LyraSequencePlaybackEventMap {
  * interval (play/pause), the common building block behind ad-hoc
  * play-timers in time-series dashboards.
  *
+ * A positive `duration-ms` opts into time mode: the slider scrubs a continuous `current-time-ms`
+ * position, playback advances it in real time scaled by `playback-rate`, and a localized
+ * elapsed/total readout (the `time` part) also supplies the slider's value text. With items, the
+ * current index follows the position, each item owning an equal share of the duration.
+ * `with-rate` adds a playback-rate choice in either mode.
+ *
  * @customElement lr-sequence-playback
  * @slot play-icon - Decorative play glyph shown while paused; rendered inert and `aria-hidden` inside the
  *   play/pause button, so it must not be a second interactive control. The built-in glyph is the fallback.
@@ -59,6 +99,11 @@ export interface LyraSequencePlaybackEventMap {
  * @event lr-play - Fired when playback starts.
  * @event lr-pause - Fired when playback stops (including auto-pause).
  * @event lr-sequence-step - `detail: { currentIndex }`, fired on every tick and manual step.
+ * @event lr-sequence-seek - `detail: { timeMs }`, fired in time mode when the position jumps: a seek
+ *   from the slider, keyboard, `seek()` or a step method, or a loop wrap. Continuous advance during
+ *   playback does not fire it; read `currentTimeMs` instead.
+ * @event lr-sequence-rate - `detail: { rate }`, fired when the rate choice, or a bound clock,
+ *   changes the playback rate. Assigning `playbackRate` does not fire it.
  * @event {FocusEvent} blur - Relayed once from an internal playback control as a bubbling,
  *   composed native event.
  * @event {FocusEvent} focus - Relayed once from an internal playback control as a bubbling,
@@ -73,6 +118,8 @@ export interface LyraSequencePlaybackEventMap {
  * @csspart last-button - The last-item button.
  * @csspart slider - The playback position slider.
  * @csspart value - Optional non-live position readout shown by `with-value`.
+ * @csspart time - The non-live elapsed/total readout shown in time mode.
+ * @csspart rate - The playback-rate `<select>` shown by `with-rate`.
  * @cssprop [--lr-sequence-playback-icon-size=calc(var(--lr-icon-button-size) * 0.35)] - Font size of the
  *   play/pause glyph, derived from the shared icon-button hit-target size.
  * @cssprop [--lr-sequence-playback-value-font-family=inherit] - Font family of the `value` readout.
@@ -80,6 +127,10 @@ export interface LyraSequencePlaybackEventMap {
  * @cssprop [--lr-sequence-playback-value-font-weight=inherit] - Font weight of the `value` readout.
  * @cssprop [--lr-sequence-playback-value-min-width=0] - Minimum inline size of the `value` readout; reserve room so a changing number does not shift the slider.
  * @cssprop [--lr-sequence-playback-value-text-align=inherit] - Text alignment of the `value` readout.
+ * @cssprop [--lr-sequence-playback-rate-hover-bg=var(--lr-color-brand-quiet)] - Background of the
+ *   hovered `rate` select; the pressed state mixes from it unless its own token is set.
+ * @cssprop [--lr-sequence-playback-rate-active-bg=color-mix(in oklab, var(--lr-sequence-playback-rate-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ *   Background of the pressed `rate` select.
  * @cssprop [--lr-sequence-playback-play-button-hover-border-color=var(--lr-color-brand)] - Hovered
  *   play/pause button border color; read as an inline fallback so an ancestor value inherits.
  * @cssprop --lr-sequence-playback-play-button-active-bg - Pressed play/pause button background. Defaults
@@ -94,6 +145,9 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    avPlayerPlaybackRate: LYRA_DEFAULT_avPlayerPlaybackRate,
+    avPlayerPosition: LYRA_DEFAULT_avPlayerPosition,
+    avPlayerRateOption: LYRA_DEFAULT_avPlayerRateOption,
     next: LYRA_DEFAULT_next,
     pause: LYRA_DEFAULT_pause,
     play: LYRA_DEFAULT_play,
@@ -154,6 +208,51 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
    *  `full-width` attribute. */
   @property({ type: Boolean, attribute: 'full-width', reflect: true }) fullWidth = false;
 
+  /** Timeline length in milliseconds. A positive value opts into time mode; `0` (the default) keeps
+   *  index stepping. While a source clock is bound, the clock's range supplies the length and a
+   *  positive value only selects time mode. */
+  @property({ converter: blankNumberConverter(0), attribute: 'duration-ms' }) durationMs = 0;
+
+  /** Time-mode position in milliseconds, clamped to `[0, durationMs]` and advanced continuously while
+   *  playing. With items, the current index follows it. Ignored in index mode. */
+  @property({ converter: blankNumberConverter(0), attribute: 'current-time-ms' }) currentTimeMs = 0;
+
+  /** Time-mode keyboard seek step in milliseconds for the arrow keys; Page Up and Page Down move by
+   *  the larger of three steps and a tenth of the duration. */
+  @property({ converter: blankNumberConverter(DEFAULT_SEEK_STEP_MS), attribute: 'seek-step-ms' }) seekStepMs = DEFAULT_SEEK_STEP_MS;
+
+  private _playbackRate = 1;
+
+  /** Playback-rate multiplier, clamped to `[0.0625, 16]`; a nonfinite value resets to `1`. Time mode
+   *  advances `rate` milliseconds per real millisecond; index mode divides the tick interval by it.
+   *  A bound source clock's rate overrides it. */
+  @property({ converter: blankNumberConverter(1), attribute: 'playback-rate', noAccessor: true })
+  get playbackRate(): number {
+    return this._playbackRate;
+  }
+  set playbackRate(value: number) {
+    const old = this._playbackRate;
+    this._playbackRate = finiteRange(value, 1, MIN_NATIVE_PLAYBACK_RATE, MAX_NATIVE_PLAYBACK_RATE);
+    this.requestUpdate('playbackRate', old);
+  }
+
+  /** Show a playback-rate choice (the `rate` part) offering `rates`. */
+  @property({ type: Boolean, attribute: 'with-rate' }) withRate = false;
+
+  private _rates: readonly number[] = DEFAULT_RATES;
+
+  /** Rates offered by the `rate` choice; snapshotted, deduplicated, limited to `[0.0625, 16]` and to
+   *  32 entries. An off-list current rate is inserted in order. */
+  @property({ attribute: false, noAccessor: true })
+  get rates(): readonly number[] {
+    return this._rates;
+  }
+  set rates(value: readonly number[]) {
+    const old = this._rates;
+    this._rates = normalizeRates(value);
+    this.requestUpdate('rates', old);
+  }
+
   /**
    * Re-declared as a Lit reactive property (shadowing the inherited plain
    * `HTMLElement.hidden` IDL property) so that setting `el.hidden = true` —
@@ -178,6 +277,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   private bindingGeneration = 0;
   private boundProjection?: SequencePlaybackProjection;
   private silentRestoration = false;
+  private lastAdvanceAt?: number;
 
   constructor() {
     super();
@@ -194,7 +294,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   private attachBinding(commands: SequencePlaybackCommands, released: () => void): SequencePlaybackOwner {
-    const count = this.itemCount, index = this.currentIndex;
+    const count = this.itemCount, index = this.currentIndex, time = this.currentTimeMs, rate = this.playbackRate;
     const generation = ++this.bindingGeneration;
     this.playbackGeneration++;
     this.clearTimer(); this._playing = false; this.toggleAttribute('playing', false);
@@ -205,13 +305,16 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       current,
       project: (value, forceStep = false, silent = false) => {
         if (!current()) return;
-        const previousIndex = this.currentIndex, previousPlaying = this._playing;
+        const previousIndex = this.currentIndex, previousPlaying = this._playing, previousRate = this.playbackRate;
         this.boundProjection = value;
         this.itemCount = value.count; this.currentIndex = value.index; this._playing = value.playing;
+        this.currentTimeMs = value.timeMs; this.playbackRate = value.rate;
         this.toggleAttribute('playing', value.playing); this.requestUpdate();
         if (value.playing || (!silent && (forceStep || previousIndex !== value.index))) this.beforeFirst = false;
         if (!silent && previousPlaying !== value.playing) this.emit(value.playing ? 'lr-play' : 'lr-pause');
         if (current() && !silent && (forceStep || previousIndex !== value.index)) this.emit('lr-sequence-step', { currentIndex: value.index });
+        if (current() && !silent && value.seeked && this.timeDurationMs > 0) this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
+        if (current() && !silent && previousRate !== this.playbackRate) this.emit('lr-sequence-rate', { rate: this.playbackRate });
       },
       release: () => {
         if (!current()) return;
@@ -220,6 +323,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
         this.clearTimer(); this._playing = false; this.toggleAttribute('playing', false);
         this.silentRestoration = true;
         this.itemCount = finiteCount(count); this.currentIndex = finiteCount(index, 0, Math.max(0, finiteCount(count) - 1));
+        this.currentTimeMs = time; this.playbackRate = rate;
         this.requestUpdate();
       },
     };
@@ -238,14 +342,18 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   private setPlaying(next: boolean): void {
-    if (next === this._playing || (next && finiteCount(this.itemCount) <= 1)) return;
+    if (next === this._playing || (next && !this.canPlay)) return;
     const generation = ++this.playbackGeneration;
     const document = this.ownerDocument;
     const connected = this.isConnected;
     const count = finiteCount(this.itemCount);
-    const restart = next && this.withoutLoop &&
+    const duration = this.timeDurationMs;
+    const restartTime = next && this.withoutLoop && duration > 0 &&
+      finiteRange(this.currentTimeMs, 0, 0, duration) >= duration;
+    const restart = next && this.withoutLoop && duration <= 0 &&
       finiteCount(this.currentIndex, 0, this.maxIndex) === this.maxIndex;
     if (restart) this.currentIndex = 0;
+    this.lastAdvanceAt = undefined;
     if (next) this.beforeFirst = false;
     this._playing = next;
     this.toggleAttribute('playing', next);
@@ -253,13 +361,14 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     if (next) {
       const current = (): boolean => generation === this.playbackGeneration && this._playing &&
         !this.boundCommands && this.ownerDocument === document && this.isConnected === connected &&
-        finiteCount(this.itemCount) > 1;
+        this.canPlay;
       const resetRevision = this.indexRevision;
       this.emit('lr-play');
       if (!current()) return;
       if (restart && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) === count) {
         this.emit('lr-sequence-step', { currentIndex: 0 });
       }
+      if (restartTime && current()) this.setTime(0, true);
       if (current()) this.scheduleTick();
     } else {
       this.clearTimer();
@@ -272,6 +381,40 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
    * literal "NaN" into the rendered slider's `max` attribute). */
   private get maxIndex(): number {
     return Math.max(0, finiteCount(this.itemCount) - 1);
+  }
+
+  /** The time-mode timeline length, or `0` in index mode. */
+  private get timeDurationMs(): number {
+    const authored = finiteRange(this.durationMs, 0, 0, MAX_TIME_MS);
+    if (authored <= 0) return 0;
+    return this.boundCommands && this.boundProjection
+      ? finiteRange(this.boundProjection.durationMs, 0, 0, MAX_TIME_MS)
+      : authored;
+  }
+
+  private get canPlay(): boolean {
+    return this.timeDurationMs > 0 || finiteCount(this.itemCount) > 1;
+  }
+
+  /** The item that owns `timeMs`: each item covers an equal share of the duration. */
+  private indexAtTime(timeMs: number, duration: number): number {
+    const count = finiteCount(this.itemCount);
+    if (count < 1 || duration <= 0) return 0;
+    return Math.min(count - 1, Math.floor((timeMs * count) / duration + 1e-9));
+  }
+
+  private timeAtIndex(index: number, duration: number): number {
+    const count = finiteCount(this.itemCount);
+    return count < 1 ? 0 : (finiteCount(index, 0, count - 1) * duration) / count;
+  }
+
+  /** Moves the standalone time-mode position, stepping the derived index when it changes. */
+  private setTime(timeMs: number, jumped: boolean): void {
+    const duration = this.timeDurationMs;
+    this.currentTimeMs = finiteRange(timeMs, 0, 0, duration);
+    const index = this.indexAtTime(this.currentTimeMs, duration);
+    if (finiteCount(this.itemCount) > 0 && index !== this.currentIndex) this.setIndex(index);
+    if (jumped) this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
   }
 
   /** A same-task DOM move keeps playback running; a genuine disconnect pauses or releases the binding. */
@@ -301,6 +444,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     if (this.boundCommands && changed.has('hidden') && this.hidden) this.releaseBinding?.();
     if (this.boundCommands && this.boundProjection) {
       this.itemCount = this.boundProjection.count; this.currentIndex = this.boundProjection.index;
+      this.currentTimeMs = this.boundProjection.timeMs; this.playbackRate = this.boundProjection.rate;
       return;
     }
     if (this.silentRestoration) { this.silentRestoration = false; return; }
@@ -316,6 +460,16 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const currentIndex = finiteCount(this.currentIndex);
     if (itemCount !== this.itemCount) this.itemCount = itemCount;
     if (currentIndex !== this.currentIndex) this.currentIndex = currentIndex;
+    const duration = this.timeDurationMs;
+    const time = finiteRange(this.currentTimeMs, 0, 0, duration > 0 ? duration : MAX_TIME_MS);
+    if (time !== this.currentTimeMs) this.currentTimeMs = time;
+    if (duration > 0) {
+      // Time mode: the position owns the index, so a direct index or count change follows it silently.
+      const index = this.indexAtTime(time, duration);
+      if (index !== this.currentIndex) this.currentIndex = index;
+      return;
+    }
+    if (changed.has('durationMs') && this.itemCount <= 1) this.pause();
     if (changed.has('currentIndex') && !changed.has('itemCount') && currentIndex > this.maxIndex) {
       this.currentIndex = this.maxIndex;
     }
@@ -360,10 +514,15 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   // `interval-ms` live takes effect on the very next step instead of only
   // after a pause/play cycle.
   private scheduleTick(): void {
-    const authoredDelay: number | null = this.intervalMs;
-    const rawDelay = authoredDelay ?? DEFAULT_INTERVAL_MS;
-    const delay = finiteDuration(rawDelay, MIN_INTERVAL_MS, MIN_INTERVAL_MS);
-    if (delay !== rawDelay) warnInvalidInterval();
+    const timeMode = this.timeDurationMs > 0;
+    let delay = TIME_FRAME_MS;
+    if (!timeMode) {
+      const authoredDelay: number | null = this.intervalMs;
+      const rawDelay = authoredDelay ?? DEFAULT_INTERVAL_MS;
+      const interval = finiteDuration(rawDelay, MIN_INTERVAL_MS, MIN_INTERVAL_MS);
+      if (interval !== rawDelay) warnInvalidInterval();
+      delay = Math.min(MAX_TIMEOUT_MS, Math.max(MIN_INTERVAL_MS, interval / this.playbackRate));
+    }
     // Self-identifying: a synchronous pause()+play() (or a synchronous
     // play() from a 'lr-pause'/'lr-sequence-step' listener) invoked while this
     // callback is running schedules its own new timer and overwrites
@@ -373,11 +532,12 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     // untracked chain that pause()/disconnectedCallback() can never reach.
     const timerWindow = this.ownerDocument.defaultView;
     if (!timerWindow) return;
+    if (timeMode) this.lastAdvanceAt ??= timerWindow.performance.now();
     const id = timerWindow.setTimeout(() => {
       if (this.timer !== id || this.timerWindow !== timerWindow) return;
       // A hidden document advances nothing; playback stays on its frame until the page is visible.
       if (this.ownerDocument.visibilityState === 'hidden') { this.resumeWhenVisible(id); return; }
-      this.tick();
+      this.tick(timerWindow);
       if (this.playing && this.timer === id && this.timerWindow === timerWindow) {
         this.scheduleTick();
       }
@@ -394,6 +554,8 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const onVisibility = (): void => {
       if (doc.visibilityState === 'hidden') return;
       this.releaseVisibilityResume?.();
+      // Hidden time does not advance the time-mode position.
+      this.lastAdvanceAt = undefined;
       if (this.timer === id && this._playing && !this.boundCommands) this.scheduleTick();
     };
     doc.addEventListener('visibilitychange', onVisibility);
@@ -410,7 +572,9 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     this.timerWindow = undefined;
   }
 
-  private tick(): void {
+  private tick(timerWindow: Window): void {
+    const duration = this.timeDurationMs;
+    if (duration > 0) { this.tickTime(timerWindow, duration); return; }
     const itemCount = finiteCount(this.itemCount);
     const next = finiteCount(this.currentIndex) + 1;
     if (next >= itemCount) {
@@ -424,6 +588,18 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     }
   }
 
+  private tickTime(timerWindow: Window, duration: number): void {
+    const now = timerWindow.performance.now();
+    const elapsed = Math.max(0, now - (this.lastAdvanceAt ?? now));
+    this.lastAdvanceAt = now;
+    const next = finiteRange(this.currentTimeMs, 0, 0, duration) + elapsed * this.playbackRate;
+    if (next < duration) this.setTime(next, false);
+    else if (this.withoutLoop) {
+      this.setTime(duration, false);
+      this.pause();
+    } else this.setTime(next % duration, true);
+  }
+
   private setIndex(i: number): void {
     this.indexRevision++;
     this.currentIndex = finiteCount(i, 0, this.maxIndex);
@@ -431,25 +607,54 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     this.emit('lr-sequence-step', { currentIndex: this.currentIndex });
   }
 
-  /** Advance one step, preserving playing/paused state; no-op at the final item. */
+  /** Advance one step, preserving playing/paused state; no-op at the final item. In time mode the
+   *  position moves to the start of the next item. */
   next(): void {
     if (this.boundCommands) { this.boundCommands.next(); return; }
     const currentIndex = finiteCount(this.currentIndex);
-    if (currentIndex + 1 < finiteCount(this.itemCount)) this.setIndex(currentIndex + 1);
+    if (currentIndex + 1 < finiteCount(this.itemCount)) this.stepTo(currentIndex + 1);
   }
 
-  /** Go back one step, preserving playing/paused state; no-op at the first item. */
+  /** Go back one step, preserving playing/paused state; no-op at the first item. In time mode the
+   *  position moves to the start of the previous item. */
   previous(): void {
     if (this.boundCommands) { this.boundCommands.previous(); return; }
     const currentIndex = finiteCount(this.currentIndex);
-    if (currentIndex > 0) this.setIndex(currentIndex - 1);
+    if (currentIndex > 0) this.stepTo(currentIndex - 1);
   }
 
-  /** Jump to an explicit current index, pausing playback. */
+  /** Jump to an explicit current index, pausing playback. In time mode the position moves to the
+   *  start of that item. */
   goTo(currentIndex: number): void {
     if (this.boundCommands) { this.boundCommands.goTo(currentIndex); return; }
     this.pause();
-    this.setIndex(finiteCount(currentIndex, 0, this.maxIndex));
+    this.stepTo(finiteCount(currentIndex, 0, this.maxIndex));
+  }
+
+  /** In time mode, jump to a position in milliseconds, pausing playback; a no-op in index mode. */
+  seek(timeMs: number): void {
+    const duration = this.timeDurationMs;
+    if (duration <= 0) return;
+    const target = finiteRange(timeMs, 0, 0, duration);
+    if (this.boundCommands) { this.boundCommands.seek(target); return; }
+    this.pause();
+    this.setTime(target, true);
+  }
+
+  private stepTo(index: number): void {
+    const duration = this.timeDurationMs;
+    if (duration <= 0) { this.setIndex(index); return; }
+    this.currentTimeMs = this.timeAtIndex(index, duration);
+    this.setIndex(index);
+    this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
+  }
+
+  private changeRate(value: number): void {
+    const rate = finiteRange(value, this.playbackRate, MIN_NATIVE_PLAYBACK_RATE, MAX_NATIVE_PLAYBACK_RATE);
+    if (this.boundCommands) { this.boundCommands.setRate(rate); return; }
+    if (rate === this.playbackRate) return;
+    this.playbackRate = rate;
+    this.emit('lr-sequence-rate', { rate });
   }
 
   /** Focus the primary play/pause control. */
@@ -492,11 +697,59 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       if (isSliderKey(event.key)) preserveRangeKeyboardShortcut(event);
       return;
     }
+    if (this.timeDurationMs > 0) {
+      const target = this.keyboardTimeTarget(event.key);
+      if (target === undefined) return;
+      event.preventDefault();
+      this.seek(target);
+      return;
+    }
     const delta = this.keyboardStepDelta(event.key);
     if (delta === undefined) return;
     event.preventDefault();
     this.goTo(finiteCount(this.currentIndex, 0, this.maxIndex) + delta);
   };
+
+  // Time mode owns every slider key so the step stays `seekStepMs` in each engine (`step="any"`
+  // leaves native arrow steps engine-defined); Left and Right keep the RTL swap above.
+  private keyboardTimeTarget(key: string): number | undefined {
+    const duration = this.timeDurationMs;
+    const current = finiteRange(this.currentTimeMs, 0, 0, duration);
+    const step = finiteRange(this.seekStepMs, DEFAULT_SEEK_STEP_MS, 1, MAX_TIME_MS);
+    const page = Math.max(step * 3, duration / 10);
+    const direction = this.keyboardStepDelta(key);
+    if (direction !== undefined) return current + direction * step;
+    switch (key) {
+      case 'ArrowUp': return current + step;
+      case 'ArrowDown': return current - step;
+      case 'PageUp': return current + page;
+      case 'PageDown': return current - page;
+      case 'Home': return 0;
+      case 'End': return duration;
+      default: return undefined;
+    }
+  }
+
+  private timeText(duration: number): string {
+    const locale = this.effectiveLocale;
+    return this.localize('avPlayerPosition', undefined, {
+      current: formatMediaTime(finiteRange(this.currentTimeMs, 0, 0, duration) / 1000, locale),
+      duration: formatMediaTime(duration / 1000, locale),
+    });
+  }
+
+  private renderRate(): TemplateResult {
+    const current = this.playbackRate;
+    return html`<span class="rate-wrapper">
+      <select part="rate" aria-label=${this.localize('avPlayerPlaybackRate')}
+        @change=${(event: Event) => this.changeRate(Number((event.target as HTMLSelectElement).value))}
+        @focus=${this.onControlFocus} @blur=${this.onControlBlur}>
+        ${withCurrentRate(this.rates, current).map(rate => html`<option value=${String(rate)} ?selected=${rate === current} .selected=${rate === current}
+          >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option>`)}
+      </select>
+      <span class="rate-chevron" aria-hidden="true">${chevronIcon()}</span>
+    </span>`;
+  }
 
   private positionProjection(): { index: number; count: number; text: string } {
     const formatter = this.valueFormatter;
@@ -572,14 +825,19 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
 
   override render(): TemplateResult {
     const position = this.positionProjection();
-    const disabled = position.count <= 1;
+    const duration = this.timeDurationMs;
+    const timeMode = duration > 0;
+    const disabled = !timeMode && position.count <= 1;
+    const timeText = timeMode ? this.timeText(duration) : '';
     return html`
-      <div part="base" class=${classMap({ 'with-value': this.withValue, 'with-transport': this.withTransport })}>
+      <div part="base" class=${classMap({
+        'with-value': this.withValue, 'with-transport': this.withTransport, 'with-time': timeMode, 'with-rate': this.withRate,
+      })}>
         <button
           part="play-button"
           type="button"
           aria-label=${this.playing ? this.localize('pause') : this.localize('play')}
-          ?disabled=${disabled}
+          ?disabled=${!this.canPlay}
           @click=${() => this.toggle()}
           @focus=${this.onControlFocus}
           @blur=${this.onControlBlur}
@@ -591,18 +849,26 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
         <input
           part="slider"
           type="range"
-          min="1"
-          max=${Math.max(1, position.count)}
-          .value=${String(position.index + 1)}
+          min=${timeMode ? '0' : '1'}
+          max=${timeMode ? String(duration) : Math.max(1, position.count)}
+          step=${timeMode ? 'any' : nothing}
+          .value=${timeMode ? String(finiteRange(this.currentTimeMs, 0, 0, duration)) : String(position.index + 1)}
           aria-label=${this.localize('playbackPosition')}
-          aria-valuetext=${position.text}
+          aria-valuetext=${timeMode ? timeText : position.text}
           ?disabled=${disabled}
-          @input=${(e: Event) => this.goTo(Number((e.target as HTMLInputElement).value) - 1)}
+          @input=${(e: Event) => {
+            const value = Number((e.target as HTMLInputElement).value);
+            if (timeMode) this.seek(value); else this.goTo(value - 1);
+          }}
           @keydown=${this.onSliderKeyDown}
           @focus=${this.onControlFocus}
           @blur=${this.onControlBlur}
         />
         ${this.withValue ? html`<span part="value" aria-hidden="true">${position.text}</span>` : nothing}
+        ${timeMode || this.withRate ? html`<div class="meta">
+          ${timeMode ? html`<span part="time" aria-hidden="true">${timeText}</span>` : nothing}
+          ${this.withRate ? this.renderRate() : nothing}
+        </div>` : nothing}
         ${this.withTransport ? html`<div part="transport">
           ${this.renderTransportButton('first', this.localize('playbackFirst'))}
           ${this.renderTransportButton('previous', this.localize('previous'))}

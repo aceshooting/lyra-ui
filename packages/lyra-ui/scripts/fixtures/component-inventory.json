@@ -145241,6 +145241,26 @@
             "default": 0
           },
           {
+            "name": "current-time-ms",
+            "property": "currentTimeMs",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "duration-ms",
+            "property": "durationMs",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "full-width",
             "property": "fullWidth",
             "type": "boolean",
@@ -145289,6 +145309,36 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "playback-rate",
+            "property": "playbackRate",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
+          },
+          {
+            "name": "seek-step-ms",
+            "property": "seekStepMs",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 5000
+          },
+          {
+            "name": "with-rate",
+            "property": "withRate",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "with-transport",
@@ -145353,6 +145403,26 @@
             "default": 0
           },
           {
+            "name": "currentTimeMs",
+            "attribute": "current-time-ms",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "durationMs",
+            "attribute": "duration-ms",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "fullWidth",
             "attribute": "full-width",
             "type": "boolean",
@@ -145403,6 +145473,16 @@
             "default": ""
           },
           {
+            "name": "playbackRate",
+            "attribute": "playback-rate",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
+          },
+          {
             "name": "playing",
             "attribute": null,
             "type": "boolean",
@@ -145410,6 +145490,25 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "rates",
+            "attribute": null,
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "seekStepMs",
+            "attribute": "seek-step-ms",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 5000
           },
           {
             "name": "valueFormatter",
@@ -145423,6 +145522,16 @@
           {
             "name": "withoutLoop",
             "attribute": "without-loop",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withRate",
+            "attribute": "with-rate",
             "type": "boolean",
             "readonly": false,
             "reflects": false,
@@ -145491,6 +145600,18 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-sequence-rate",
+            "type": "CustomEvent<LyraSequencePlaybackRateDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-sequence-seek",
+            "type": "CustomEvent<LyraSequencePlaybackSeekDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-sequence-step",
             "type": "CustomEvent<LyraSequencePlaybackStepDetail>",
             "cancelable": "never",
@@ -145523,7 +145644,15 @@
             "deprecated": null
           },
           {
+            "name": "rate",
+            "deprecated": null
+          },
+          {
             "name": "slider",
+            "deprecated": null
+          },
+          {
+            "name": "time",
             "deprecated": null
           },
           {
@@ -145562,6 +145691,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-sequence-playback-rate-active-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in oklab, var(--lr-sequence-playback-rate-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+          },
+          {
+            "name": "--lr-sequence-playback-rate-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
           },
           {
             "name": "--lr-sequence-playback-value-font-family",
@@ -145678,6 +145819,22 @@
             "overloads": [
               {
                 "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "seek",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "timeMs",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
                 "returnType": "void"
               }
             ]

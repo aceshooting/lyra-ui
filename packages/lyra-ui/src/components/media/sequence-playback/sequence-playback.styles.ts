@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -16,7 +16,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-s);
   }
-  [part="base"]:where(.with-value, .with-transport) {
+  [part="base"]:where(.with-value, .with-transport, .with-time, .with-rate) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     inline-size: 100%;
@@ -31,7 +31,7 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  :where(.with-value, .with-transport) [part="slider"] {
+  :where(.with-value, .with-transport, .with-time, .with-rate) [part="slider"] {
     margin: 0;
     inline-size: 100%;
     min-inline-size: 0;
@@ -47,6 +47,81 @@ export const styles = css`
     font-weight: var(--lr-sequence-playback-value-font-weight, inherit);
     text-align: var(--lr-sequence-playback-value-text-align, inherit);
     color: var(--lr-color-text);
+  }
+  .meta {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  [part="time"] {
+    font-size: var(--lr-font-size-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--lr-color-text);
+    /* Clock digits read left to right in every direction, matching native media controls. */
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .rate-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  [part="rate"] {
+    min-inline-size: min(100%, var(--lr-icon-button-size));
+    min-block-size: var(--lr-icon-button-size);
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    appearance: none;
+    padding-inline: var(--lr-space-s) var(--lr-space-l);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    font: inherit;
+    font-size: var(--lr-font-size-sm);
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+    ${interactiveTransition}
+  }
+  [part="rate"] option {
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+  }
+  [part="rate"]:hover {
+    background: var(--lr-sequence-playback-rate-hover-bg, var(--lr-color-brand-quiet));
+  }
+  [part="rate"]:active {
+    background: var(
+      --lr-sequence-playback-rate-active-bg,
+      ${activeFill('var(--lr-sequence-playback-rate-hover-bg, var(--lr-color-brand-quiet))')}
+    );
+  }
+  [part="rate"]:focus-visible {
+    ${focusRingShorthand}
+  }
+  .rate-chevron {
+    position: absolute;
+    inset-inline-end: var(--lr-space-xs);
+    display: inline-flex;
+    color: var(--lr-color-text-quiet);
+    line-height: var(--lr-line-height-none);
+    pointer-events: none;
+  }
+  .rate-chevron svg {
+    transform: rotate(90deg);
+  }
+  @media (forced-colors: active) {
+    [part="rate"]:hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+    }
   }
   [part="transport"] {
     grid-column: 1 / -1;

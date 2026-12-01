@@ -3281,6 +3281,18 @@ export type LyraSendNowEvent =
   | LyraPromptQueueEventMap['lr-send-now'];
 
 /**
+ * `lr-sequence-rate` — dispatched by `<lr-sequence-playback>`; detail
+ * `LyraSequencePlaybackEventMap['lr-sequence-rate']`.
+ */
+export type LyraSequenceRateEvent = LyraSequencePlaybackEventMap['lr-sequence-rate'];
+
+/**
+ * `lr-sequence-seek` — dispatched by `<lr-sequence-playback>`; detail
+ * `LyraSequencePlaybackEventMap['lr-sequence-seek']`.
+ */
+export type LyraSequenceSeekEvent = LyraSequencePlaybackEventMap['lr-sequence-seek'];
+
+/**
  * `lr-sequence-step` — dispatched by `<lr-sequence-playback>`; detail
  * `LyraSequencePlaybackEventMap['lr-sequence-step']`.
  */
@@ -4445,6 +4457,8 @@ export interface LyraGlobalEventMap {
   'lr-selection-change-request': LyraSelectionChangeRequestEvent;
   'lr-selection-delete': LyraSelectionDeleteEvent;
   'lr-send-now': LyraSendNowEvent;
+  'lr-sequence-rate': LyraSequenceRateEvent;
+  'lr-sequence-seek': LyraSequenceSeekEvent;
   'lr-sequence-step': LyraSequenceStepEvent;
   'lr-show': LyraShowEvent;
   'lr-skip': LyraSkipEvent;

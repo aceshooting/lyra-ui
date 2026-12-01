@@ -39878,6 +39878,18 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   container, the range taking the spare width; off by default, so it keeps its content width.
 - `hidden: boolean = false` (reflected; re-declared over the native IDL property so Lit's
   change-tracking sees it and auto-pauses on `hidden = true`)
+- `durationMs: number = 0` (attribute `duration-ms`) — a positive value opts into **time mode**;
+  `0` keeps index stepping unchanged. See "Time mode" below.
+- `currentTimeMs: number = 0` (attribute `current-time-ms`) — the time-mode position, clamped to
+  `[0, durationMs]`; ignored in index mode.
+- `seekStepMs: number = 5000` (attribute `seek-step-ms`) — the time-mode arrow-key seek step.
+- `playbackRate: number = 1` (attribute `playback-rate`) — rate multiplier clamped to `[0.0625, 16]`;
+  a nonfinite value resets to `1`. Time mode advances `rate` ms per real ms; index mode divides the
+  tick interval by it.
+- `withRate: boolean = false` (attribute `with-rate`) — shows a playback-rate `<select>` (part
+  `rate`) in either mode.
+- `rates: readonly number[] = [0.5, 1, 1.5, 2]` (property-only) — the offered rates; snapshotted,
+  deduplicated, limited to `[0.0625, 16]` and 32 entries. An off-list current rate is inserted in order.
 
 **Methods:**
 
@@ -39891,6 +39903,8 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   respective endpoint. They do not pause active playback.
 - `goTo(currentIndex)` pauses, clamps the requested index, and emits a manual step even when the
   index is unchanged. Use `goTo(index); play()` for an explicit seek-and-resume.
+- `seek(timeMs)` — time mode only (a no-op in index mode): pauses, clamps, moves the position and
+  emits `lr-sequence-seek`.
 - `focus(options?)`, `blur()`, and `click()` forward to the play button.
 
 When bound, these commands delegate to the source clock; its restart and loop semantics take
@@ -39899,10 +39913,15 @@ precedence over the standalone rules.
 **Events:** `lr-play`, `lr-pause` (no detail), `lr-sequence-step`
 (`detail: LyraSequencePlaybackStepDetail { currentIndex }`, fired on every tick and manual step);
 internal `focus`/`blur` are relayed exactly once as owner-realm native `FocusEvent`s (bubbling and
-composed, preserving `relatedTarget`).
+composed, preserving `relatedTarget`). `lr-sequence-seek` (`detail: LyraSequencePlaybackSeekDetail
+{ timeMs }`) fires in time mode when the position jumps — slider, keyboard, `seek()`, a step method
+or a loop wrap — but not during continuous advance (read `currentTimeMs`). `lr-sequence-rate`
+(`detail: LyraSequencePlaybackRateDetail { rate }`) fires when the rate choice or a bound clock
+changes the rate; assigning `playbackRate` does not fire it. Neither is cancelable.
 
-**Class and event types:** `LyraSequencePlayback`, `LyraSequencePlaybackEventMap`, and
-`LyraSequencePlaybackStepDetail`, plus the `SequencePlaybackValueFormatter` callback type.
+**Class and event types:** `LyraSequencePlayback`, `LyraSequencePlaybackEventMap`,
+`LyraSequencePlaybackStepDetail`, `LyraSequencePlaybackSeekDetail` and
+`LyraSequencePlaybackRateDetail`, plus the `SequencePlaybackValueFormatter` callback type.
 
 **Slots:** `play-icon`, `pause-icon` — decorative glyphs for the paused and playing states; an empty
 slot keeps the built-in glyph. Assigned content renders in an inert, `aria-hidden` layer inside the
@@ -39912,6 +39931,8 @@ play/pause button, so do not use either slot for a second interactive control.
 (the optional frame controls). Each frame control exposes `transport-button` plus its specific
 `first-button`, `previous-button`, `next-button` or `last-button` part. Customize their accessible
 names through the `playbackFirst`, `previous`, `next` and `playbackLast` locale keys respectively.
+`time` is the time-mode elapsed/total readout and `rate` the `with-rate` `<select>` (named by
+`avPlayerPlaybackRate`, options by `avPlayerRateOption`; it keeps the icon-button hit area).
 
 The `slider` carries supplemental localized `aria-valuetext` — `Step {index} of {total}` (key
 `playbackStepPosition`, both numbers formatted with the component's effective locale). Browsers may
@@ -39922,7 +39943,24 @@ date, or state instead; enable `with-value` when sighted users also need that te
 called at most once per render and both presentations share its result. The visible text wraps at narrow
 allocations and is not a live region, avoiding unsolicited announcements on every timer tick.
 
-**Themeable custom properties:** the `with-value` readout takes `--lr-sequence-playback-value-font-family`
+**Time mode.** A positive `duration-ms` makes the slider scrub a continuous position
+(`min=0`, `max=durationMs`, `value=currentTimeMs`). Playback advances it in real time scaled by
+`playbackRate` (about every 16 ms; `intervalMs` is unused), wrapping to zero or, with
+`without-loop`, stopping at the end; playback needs no items. With `itemCount > 0` each item owns an
+equal share of the duration: `currentIndex` follows the position (emitting `lr-sequence-step` when
+it changes), and `goTo()`/`next()`/`previous()`/transport move to an item's start. The `time` part
+shows `{current} of {duration}` (key `avPlayerPosition`, `m:ss` or `h:mm:ss` digits in the
+effective locale) and the same text is the slider's `aria-valuetext`. Arrow keys seek by
+`seekStepMs` (Left/Right swap under RTL), Page Up/Down by the larger of three steps and a tenth of
+the duration, Home/End to the ends; each keyboard seek pauses.
+
+```html
+<lr-sequence-playback duration-ms="90000" item-count="6" with-rate></lr-sequence-playback>
+```
+
+**Themeable custom properties:** `--lr-sequence-playback-rate-hover-bg` (default
+`var(--lr-color-brand-quiet)`) and `--lr-sequence-playback-rate-active-bg` (default mixes from the
+hover background) paint the `rate` select's hover and press. The `with-value` readout takes `--lr-sequence-playback-value-font-family`
 (default `inherit`), `--lr-sequence-playback-value-font-size` (default `var(--lr-font-size-sm)`), `--lr-sequence-playback-value-font-weight` (default `inherit`),
 `--lr-sequence-playback-value-min-width` (default `0`; reserve room so a changing number does not shift the slider) and `--lr-sequence-playback-value-text-align`
 (default `inherit`). `--lr-sequence-playback-icon-size` (default
@@ -40014,6 +40052,11 @@ release(); unsubscribe(); clock.dispose();
 ```
 
 The bound slider remains sample-index based; irregular sample durations come from the shared clock.
+A bound control in time mode (any positive `duration-ms`) instead scrubs the clock range: the range
+span is its duration, `currentTimeMs` tracks the clock instant continuously, slider and keyboard
+seeks call `clock.seek()`, and `lr-sequence-seek` fires for every clock seek. In both modes
+`playbackRate` follows the clock rate (firing `lr-sequence-rate`) and the rate choice calls
+`clock.setRate()`. Release restores the standalone time and rate.
 `itemCount` and `currentIndex` report the displayed count and lower sample index. The binding owns
 those values: direct property/attribute writes do not seek shared time. `intervalMs` and
 `withoutLoop` remain dormant while bound. Playback is forward-only and stops at the clock range end.
@@ -46707,6 +46750,14 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 - **`components-media-sequence-playback-sequence-playback-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/media/sequence-playback/sequence-playback.class.js`.
+  `LyraSequencePlaybackRateDetail {
+    rate: number;
+  }`
+  Import: `@aceshooting/lyra-ui/components/media/sequence-playback/sequence-playback.class.js`.
+  `LyraSequencePlaybackSeekDetail {
+    timeMs: number;
+  }`
   Import: `@aceshooting/lyra-ui/components/media/sequence-playback/sequence-playback.class.js`.
   `LyraSequencePlaybackStepDetail {
     currentIndex: number;

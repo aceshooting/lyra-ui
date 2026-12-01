@@ -116,6 +116,14 @@ export const FrameTransport: Story = {
   `,
 };
 
+/** A positive `duration-ms` switches to time mode: the slider scrubs a continuous position, the
+ * `time` part shows elapsed/total, and `with-rate` offers playback speeds. Each of the six items owns
+ * an equal share of the 90-second timeline. */
+export const TimeMode: Story = {
+  render: () => html`<lr-sequence-playback full-width duration-ms="90000" item-count="6" with-rate
+    with-transport></lr-sequence-playback>`,
+};
+
 export const SingleFrame: Story = {
   render: () => html`<lr-sequence-playback item-count="1"></lr-sequence-playback>`,
 };

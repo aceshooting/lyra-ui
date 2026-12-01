@@ -4149,6 +4149,28 @@ export class LyraSendNowEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEven
 }
 
 /**
+ * Class of every `lr-sequence-rate` event; `event instanceof LyraSequenceRateEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraSequenceRateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-sequence-rate']>> {
+  static override readonly eventName = 'lr-sequence-rate';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-sequence-rate']>, options?: LyraEventOptions) {
+    super('lr-sequence-rate', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-sequence-seek` event; `event instanceof LyraSequenceSeekEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraSequenceSeekEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-sequence-seek']>> {
+  static override readonly eventName = 'lr-sequence-seek';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-sequence-seek']>, options?: LyraEventOptions) {
+    super('lr-sequence-seek', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-sequence-step` event; `event instanceof LyraSequenceStepEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
