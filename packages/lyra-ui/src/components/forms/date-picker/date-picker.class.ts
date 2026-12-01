@@ -12,6 +12,7 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
@@ -65,8 +66,8 @@ import {
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface DateRange {
@@ -77,6 +78,15 @@ export interface DateRange {
 interface ViewPeriod {
   start: Date;
   end: Date;
+}
+
+/** Per-render week-granularity facts shared by every day cell. */
+interface WeekRenderContext {
+  readonly week: boolean;
+  /** The selected start day, which holds the roving stop without a focused date. */
+  readonly anchor: Date | null;
+  /** The weeks a hover would select. */
+  readonly preview: ViewPeriod | null;
 }
 
 // A decade is the widest selectable period; ten 366-day years safely bounds the scan.
@@ -131,9 +141,55 @@ const viewConverter: ComplexAttributeConverter<LyraDatePickerView> = {
   toAttribute: normalizeView,
 };
 
+/** What one pick selects: a day, the week containing a day, a month, or a year. */
+export type LyraDatePickerGranularity = 'day' | 'week' | 'month' | 'year';
+
+function normalizeGranularity(value: unknown): LyraDatePickerGranularity {
+  return value === 'week' || value === 'month' || value === 'year' ? value : 'day';
+}
+
+const granularityConverter: ComplexAttributeConverter<LyraDatePickerGranularity> = {
+  fromAttribute: normalizeGranularity,
+  toAttribute: normalizeGranularity,
+};
+
+/** How the days-view header shows the month and year. */
+export type LyraDatePickerCaptionLayout = 'label' | 'dropdown' | 'dropdown-months' | 'dropdown-years';
+
+function normalizeCaptionLayout(value: unknown): LyraDatePickerCaptionLayout {
+  return value === 'dropdown' || value === 'dropdown-months' || value === 'dropdown-years' ? value : 'label';
+}
+
+const captionLayoutConverter: ComplexAttributeConverter<LyraDatePickerCaptionLayout> = {
+  fromAttribute: normalizeCaptionLayout,
+  toAttribute: normalizeCaptionLayout,
+};
+
+/** Years listed on each side of the shown year when `min`/`max` leave the year select open. */
+const CAPTION_YEAR_WINDOW = 100;
+
+const VIEW_ORDER: readonly LyraDatePickerView[] = ['days', 'months', 'years', 'decades'];
+
+/** The finest view a granularity can show: picking in it commits instead of drilling down. */
+function granularityView(granularity: LyraDatePickerGranularity): LyraDatePickerView {
+  return granularity === 'year' ? 'years' : granularity === 'month' ? 'months' : 'days';
+}
+
+/** Reads an ISO `YYYY` or `YYYY-MM` period as its first day. */
+function parseCoarsePeriod(text: string): Date | null {
+  const match = /^(\d{4})(?:-(\d{2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const month = match[2] === undefined ? 1 : Number.parseInt(match[2], 10);
+  if (month < 1 || month > 12) return null;
+  return localDate(Number.parseInt(match[1]!, 10), month - 1, 1);
+}
+
 /** Detail of `lr-change-request`. */
 export interface LyraDatePickerChangeRequestDetail {
-  /** The ISO value the pick proposes (`YYYY-MM-DD`, or `YYYY-MM-DD/YYYY-MM-DD` for a range). */
+  /**
+   * The ISO value the pick proposes: `YYYY-MM-DD` (day), `YYYY-MM-DD/YYYY-MM-DD` (day range, or the
+   * first and last day of the picked week or weeks), `YYYY-MM` (month) or `YYYY` (year).
+   */
   readonly value: string;
   /** The ISO value the picker holds while the request dispatches. */
   readonly previousValue: string;
@@ -243,6 +299,13 @@ function canonicalDateRangePresets(
  * or a date range. Mirrors the core `<wa-date-picker>` API under `lr-`.
  *
  * Value is ISO 8601: `YYYY-MM-DD` (single) or `YYYY-MM-DD/YYYY-MM-DD` (range).
+ *
+ * `granularity` (a Lyra extension) changes what one pick selects. `week` keeps the days view and
+ * commits the whole week containing the activated day (or week number) as
+ * `YYYY-MM-DD/YYYY-MM-DD`, the first and last day of the effective `first-day-of-week` week; in
+ * range mode two picks span from the first week to the last. `month` opens on the months view and
+ * commits `YYYY-MM`; `year` opens on the years view and commits `YYYY`. Month and year
+ * granularity always select one period, so `mode="range"` does not apply to them.
  * Calendar arithmetic and formatting are explicitly proleptic Gregorian, including ISO years
  * 0000–0099; visible day/week digits still follow the effective locale's numbering system.
  *
@@ -254,17 +317,23 @@ function canonicalDateRangePresets(
  *
  * Month, year, and decade selection views retain one enabled roving Tab stop. Arrow keys follow
  * their visual four-column grid (mirroring horizontally under RTL), Home and End move to the
- * first and last enabled periods, and Enter or Space drills into the focused period.
+ * first and last enabled periods, and Enter or Space drills into the focused period, or commits it
+ * when the view matches a `month` or `year` granularity.
  * A period is enabled only when it contains a date selectable under the current bounds,
  * past/future, date-list, weekday, predicate, and pending-range constraints.
+ *
+ * The days-view title button shows a decorative caret and is described as opening the month and
+ * year choice. `caption-layout` (a Lyra extension) can replace it with native month and year
+ * selects that move the visible month without changing the value.
  *
  * An authored host aria-label names an enclosing group while each grid retains its own period
  * name. Live constraints repair roving state without moving unrelated focus. Day and period
  * navigation stay within the supported ISO years 0000–9999.
  *
  * @customElement lr-date-picker
- * @event lr-change-request - A user pick (a day click or Enter/Space on a day, or a
- *   quick-range preset button) is about to write `value`; `detail: { value, previousValue }`
+ * @event lr-change-request - A user pick (a day click or Enter/Space on a day, a week number
+ *   click, a month or year pick under that granularity, or a quick-range preset button) is about
+ *   to write `value`; `detail: { value, previousValue }`
  *   carries the proposed ISO value while `value` still holds the current one. In range mode the
  *   first click of a new range proposes the lone start date. Cancelable: calling
  *   `preventDefault()` keeps the current value and `appliedPreset`, and none of
@@ -291,7 +360,10 @@ function canonicalDateRangePresets(
  * @csspart header - The month header.
  * @csspart nav - The navigation controls.
  * @csspart title - The month title.
- * @csspart month-label - The interactive month label.
+ * @csspart month-label - The month title text; with a single-select `caption-layout`, the text
+ *   of the part that has no select.
+ * @csspart month-select - The month select of a `dropdown` or `dropdown-months` caption layout.
+ * @csspart year-select - The year select of a `dropdown` or `dropdown-years` caption layout.
  * @csspart previous - The previous-month button.
  * @csspart next - The next-month button.
  * @csspart weekdays - The weekday header row.
@@ -384,6 +456,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    datePickerTitleDescription: LYRA_DEFAULT_datePickerTitleDescription,
+    knownDateMonth: LYRA_DEFAULT_knownDateMonth,
+    knownDateYear: LYRA_DEFAULT_knownDateYear,
     next: LYRA_DEFAULT_next,
     nextMonth: LYRA_DEFAULT_nextMonth,
     previous: LYRA_DEFAULT_previous,
@@ -403,7 +478,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   // the built-in commit runs; the guard records that it wrote at all.
   private readonly selectGuard = new VetoWriteGuard();
   private _value = '';
-  /** ISO value: `YYYY-MM-DD` or `YYYY-MM-DD/YYYY-MM-DD`. */
+  /** ISO value: `YYYY-MM-DD` or `YYYY-MM-DD/YYYY-MM-DD`; `YYYY-MM` or `YYYY` under a `month` or
+   * `year` granularity, which also accept a full date and read it as the period containing it. */
   @property({ reflect: true })
   get value(): string {
     return this._value;
@@ -415,7 +491,27 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this._value = next;
     this.requestUpdate('value', old);
   }
-  /** Selection mode: `single` date or `range` of two dates; any other value becomes `single`. */
+  /**
+   * What one pick selects: `day` (the default), `week` (the whole week containing the picked day,
+   * starting on the effective first day of the week), `month` or `year`. `month` and `year` open
+   * on their own selection view and commit instead of drilling down; finer views are unavailable.
+   * Unknown values become `day`.
+   */
+  @property({ converter: granularityConverter })
+  granularity: LyraDatePickerGranularity = 'day';
+  /**
+   * Days-view header layout. `label` (the default) shows the month title, which opens the months
+   * view. `dropdown` replaces it with a month select and a year select; `dropdown-months` and
+   * `dropdown-years` show only one select next to the other part as text. The selects move the
+   * view, never the value, and appear on the first visible month only. Years run from `min` to
+   * `max`, within 100 years either side of the shown year. Months and years with no selectable
+   * day are disabled. Month and year granularity never show the days view, so this has no effect
+   * there. Unknown values become `label`.
+   */
+  @property({ attribute: 'caption-layout', converter: captionLayoutConverter })
+  captionLayout: LyraDatePickerCaptionLayout = 'label';
+  /** Selection mode: `single` date or `range` of two dates; any other value becomes `single`.
+   * Applies to `day` and `week` granularity; a month or year pick is always single. */
   @property({ converter: modeConverter, reflect: true }) mode: CalendarMode =
     'single';
   /** Earliest selectable date as ISO `YYYY-MM-DD`; earlier dates are disabled. Empty means no lower bound. */
@@ -601,6 +697,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     nextId('date-picker-title'),
     nextId('date-picker-title'),
   ];
+  private readonly titleDescriptionId = nextId('date-picker-title-description');
   // Set right before `commit()` assigns `value`, so `willUpdate` can tell its
   // own write apart from an external assignment. Internal commits already
   // know the right date is on-screen (it's the cell the user just clicked, or
@@ -657,8 +754,13 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     );
   }
 
+  private get effectiveGranularity(): LyraDatePickerGranularity {
+    return normalizeGranularity(this.granularity);
+  }
+
   private get effectiveMode(): CalendarMode {
-    return normalizeCalendarMode(this.mode);
+    const granularity = this.effectiveGranularity;
+    return granularity === 'month' || granularity === 'year' ? 'single' : normalizeCalendarMode(this.mode);
   }
 
   private get visibleMonths(): 1 | 2 {
@@ -670,12 +772,22 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   private get effectiveView(): LyraDatePickerView {
-    return normalizeView(this.view);
+    const view = normalizeView(this.view);
+    const floor = granularityView(this.effectiveGranularity);
+    return VIEW_ORDER.indexOf(view) < VIEW_ORDER.indexOf(floor) ? floor : view;
   }
 
-  /** Parsed range view of `value`. Writes share `valueAsRange` normalization and stay silent. */
+  /** Parsed range view of `value`. Under a `month` or `year` granularity `from` is the first day
+   * of the selected period and `to` is `null`. Writes share `valueAsRange` normalization and stay
+   * silent. */
   get selection(): DateRange {
     const parts = (this.value ?? '').split('/');
+    const granularity = this.effectiveGranularity;
+    if (granularity === 'month' || granularity === 'year') {
+      const text = parts[0] ?? '';
+      const date = parseISO(text) ?? parseCoarsePeriod(text);
+      return { from: date && this.viewPeriodStart(date, granularity === 'year' ? 'years' : 'days'), to: null };
+    }
     return { from: parseISO(parts[0] ?? ''), to: parseISO(parts[1] ?? '') };
   }
 
@@ -683,7 +795,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this.valueAsRange = next;
   }
 
-  /** Date view of a single-mode value. Writes serialize to local ISO and are silent. */
+  /** Date view of a single-mode value (the first day of a week, month or year). Writes serialize
+   * to local ISO in the current granularity and are silent. */
   get valueAsDate(): Date | null {
     return this.effectiveMode === 'single' ? this.selection.from : null;
   }
@@ -694,7 +807,12 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       this.value = '';
       return;
     }
-    this.value = formatISO(date);
+    if (this.effectiveGranularity === 'week') {
+      const start = this.weekStart(date);
+      this.value = this.serialize(start, this.weekEnd(start));
+      return;
+    }
+    this.value = this.serialize(date, null);
   }
 
   /** Same as `valueAsDate`: the value at local midnight. */
@@ -759,6 +877,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // willUpdate() layered under this class must still run.
     this.viewPeriodAvailabilityCache.clear();
+    this.syncGranularityView(changed);
     const activeElement = shadowFocusTarget(this);
     const activeViewStart = activeElement?.matches('[part~="view-item"]')
       ? parseISO(activeElement.getAttribute('data-view-start') ?? '')
@@ -796,6 +915,55 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         this.viewFocusPending = true;
       }
     }
+  }
+
+  /** Keeps `view` readback on a view the granularity can show, and returns a picker leaving a
+   * month or year granularity to the days view. Day granularity never rewrites `view`. */
+  private syncGranularityView(changed: PropertyValues): void {
+    if (!changed.has('granularity') && !changed.has('view')) return;
+    const granularity = this.effectiveGranularity;
+    if (granularity === 'month' || granularity === 'year') {
+      const view = this.effectiveView;
+      if (this.view !== view) this.view = view;
+      return;
+    }
+    const previous = changed.has('granularity')
+      ? normalizeGranularity(changed.get('granularity'))
+      : granularity;
+    if (previous !== granularity && this.view === granularityView(previous)) this.view = 'days';
+  }
+
+  /** First day of the week containing `date`, under the effective first day of the week. */
+  private weekStart(date: Date): Date {
+    const offset = (date.getDay() - this.fdow + 7) % 7;
+    return clampDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() - offset), localDate(0), null);
+  }
+
+  /** Last day of the week containing `date`. */
+  private weekEnd(date: Date): Date {
+    const start = this.weekStart(date);
+    return clampDate(localDate(start.getFullYear(), start.getMonth(), start.getDate() + 6), null, localDate(9999, 11, 31));
+  }
+
+  /** The whole weeks a week-granularity selection covers. */
+  private weekSpan(selection: DateRange): DateRange {
+    const { from, to } = selection;
+    return from ? { from: this.weekStart(from), to: this.weekEnd(to ?? from) } : { from: null, to: null };
+  }
+
+  /** The weeks a hover would select: the hovered row, or the pending start week through it. */
+  private weekPreviewSpan(selection: DateRange): ViewPeriod | null {
+    if (!this.rangePreview) return null;
+    let start = this.weekStart(this.rangePreview);
+    let end = this.weekEnd(this.rangePreview);
+    const { from, to } = selection;
+    if (this.effectiveMode === 'range' && from && !to) {
+      const pendingStart = this.weekStart(from);
+      const pendingEnd = this.weekEnd(from);
+      if (pendingStart < start) start = pendingStart;
+      if (pendingEnd > end) end = pendingEnd;
+    }
+    return { start, end };
   }
 
   private get fdow(): number {
@@ -839,7 +1007,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     } catch {
       // A consumer predicate is advisory. A thrown predicate must not make the calendar unusable.
     }
-    if (pendingRange && this.effectiveMode === 'range') {
+    if (pendingRange && this.effectiveMode === 'range' && this.effectiveGranularity === 'day') {
       const { from, to } = this.selection;
       if (from && !to && !isSameDay(from, d)) {
         const length = inclusiveDayCount(from, d);
@@ -976,6 +1144,10 @@ const active = shadowFocusTarget(this);
 
   private serialize(from: Date | null, to: Date | null): string {
     if (!from) return '';
+    const granularity = this.effectiveGranularity;
+    if (granularity === 'year') return formatISO(from).slice(0, 4);
+    if (granularity === 'month') return formatISO(from).slice(0, 7);
+    if (granularity === 'week') return to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
     return this.effectiveMode === 'range' && to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
   }
 
@@ -1015,6 +1187,10 @@ const active = shadowFocusTarget(this);
     const max = parseISO(this.max);
     const today = this.resolvedToday();
     if (this.isDisabled(date, min, max, today)) return;
+    if (this.effectiveGranularity === 'week') {
+      this.selectWeek(date);
+      return;
+    }
     const pending = this.selection;
     if (this.effectiveMode === 'range' && pending.from && !pending.to &&
       !this.admitsRange(pending.from, date, min, max, today)) return;
@@ -1035,6 +1211,49 @@ const active = shadowFocusTarget(this);
     } else {
       this.requestCommit(date, null, true, forgetPreset);
     }
+  }
+
+  /** Commits the week containing an enabled day; in range mode, a first pick proposes the start
+   * week's first day and a second pick spans both weeks. */
+  private selectWeek(date: Date): void {
+    const forgetPreset = (): void => { this._appliedPreset = undefined; };
+    this.setFocusedDate(date);
+    const start = this.weekStart(date);
+    const end = this.weekEnd(date);
+    if (this.effectiveMode !== 'range') {
+      this.requestCommit(start, end, true, forgetPreset);
+      return;
+    }
+    const { from, to } = this.selection;
+    if (!from || to) {
+      this.requestCommit(start, null, false, forgetPreset);
+      return;
+    }
+    const pendingStart = this.weekStart(from);
+    const pendingEnd = this.weekEnd(from);
+    this.requestCommit(
+      pendingStart < start ? pendingStart : start,
+      pendingEnd > end ? pendingEnd : end,
+      true,
+      forgetPreset
+    );
+  }
+
+  /** A week-number click picks its row through the row's first enabled day. */
+  private selectWeekRow(week: readonly Date[]): void {
+    if (this.effectiveGranularity !== 'week' || this.readonly) return;
+    const min = parseISO(this.min);
+    const max = parseISO(this.max);
+    const today = this.resolvedToday();
+    const day = week.find((date) => !this.isDisabled(date, min, max, today));
+    if (day) this.selectDate(day);
+  }
+
+  /** Commits a month or year from its selection view. */
+  private selectPeriod(start: Date): void {
+    if (this.readonly) return;
+    this.setFocusedViewStart(start);
+    this.requestCommit(start, null, true, () => { this._appliedPreset = undefined; });
   }
 
   /** Clear the selection (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
@@ -1454,7 +1673,10 @@ const active = shadowFocusTarget(this);
     // updated() layered under this class must still run.
     if (this.announcePage) {
       this.announcePage = false;
-      const titles = Array.from(this.renderRoot.querySelectorAll('[part="month-label"]'), label => label.textContent.trim());
+      const titles = Array.from(
+        this.renderRoot.querySelectorAll('[part="title"] > [part="month-label"], .caption-title'),
+        label => label.textContent.trim()
+      );
       this.pageAnnouncements.announcePolite(getListFormat(this.effectiveLocale).format(titles));
     }
     const focusedDate = this.focusedDateValue;
@@ -1503,7 +1725,8 @@ const active = shadowFocusTarget(this);
     today: Date,
     rowHasVisibleDay: boolean,
     fallbackFocusDate: Date | null,
-    dayLabelFmt: Intl.DateTimeFormat
+    dayLabelFmt: Intl.DateTimeFormat,
+    weekContext: WeekRenderContext
   ): TemplateResult {
     const outside = date.getMonth() !== shownMonth;
     // Outside-month days are empty placeholders by default (matches WA), keeping the
@@ -1520,19 +1743,25 @@ const active = shadowFocusTarget(this);
         aria-hidden=${rowHasVisibleDay ? 'true' : nothing}
       ></span>`;
     }
+    // Week granularity renders the selected weeks as a range; `selection` is then that span.
+    const week = weekContext.week;
     const { from, to } = selection;
     const disabled = this.isDisabled(date, min, max, today);
     const isToday = isSameDay(date, today);
     const isStart = from && isSameDay(date, from);
     const isEnd = to && isSameDay(date, to);
-    const selected =
-      this.effectiveMode === 'single' ? isStart : isStart || isEnd;
-    const inRange =
-      this.effectiveMode === 'range' && from && to && date > from && date < to;
+    const rangeLike = week || this.effectiveMode === 'range';
+    const selected = rangeLike ? isStart || isEnd : isStart;
+    const inRange = rangeLike && from && to && date > from && date < to;
+    const inSpan = week && from !== null && to !== null && date >= from && date <= to;
     let inRangePreview = false;
-    // Only a pending range start previews, so other hovers skip a re-render.
-    const previews = this.effectiveMode === 'range' && Boolean(from) && !to;
-    if (previews && from && this.rangePreview) {
+    // Only a pending range start (or any week-granularity hover) previews, so other hovers skip a
+    // re-render.
+    const previews = week || (this.effectiveMode === 'range' && Boolean(from) && !to);
+    if (week) {
+      const preview = weekContext.preview;
+      inRangePreview = preview !== null && date >= preview.start && date <= preview.end && !inSpan;
+    } else if (previews && from && this.rangePreview) {
       const start = this.rangePreview < from ? this.rangePreview : from;
       const end = this.rangePreview < from ? from : this.rangePreview;
       inRangePreview = date >= start && date <= end && !isSameDay(date, from);
@@ -1555,13 +1784,14 @@ const active = shadowFocusTarget(this);
     // than the 1st), which would land the sole tabindex="0" cell on a button
     // that can never actually receive focus.
     const focusedDate = this.focusedDateValue;
+    const anchor = week ? weekContext.anchor : from;
     const focused = outsideDuplicate
       ? false
       : focusedDate != null
       ? isSameDay(date, focusedDate)
-      : isStart && !disabled
+      : anchor && isSameDay(date, anchor) && !disabled
       ? true
-      : !from &&
+      : !anchor &&
         fallbackFocusDate != null &&
         isSameDay(date, fallbackFocusDate);
 
@@ -1571,7 +1801,7 @@ const active = shadowFocusTarget(this);
     if (outside) parts.push('day-outside');
     if (isToday) parts.push('day-today');
     if (selected) parts.push('day-selected');
-    if (isStart && this.effectiveMode === 'range')
+    if (isStart && rangeLike)
       parts.push('day-range-start');
     if (isEnd) parts.push('day-range-end');
     if (inRange) parts.push('day-range-inner');
@@ -1602,7 +1832,7 @@ const active = shadowFocusTarget(this);
       role="gridcell"
       data-date=${iso}
       aria-current=${isToday && !outsideDuplicate ? 'date' : nothing}
-      aria-selected=${selected ? 'true' : 'false'}
+      aria-selected=${selected || inSpan ? 'true' : 'false'}
       aria-label=${customContent ? nothing : fullDate}
       tabindex=${focused ? '0' : '-1'}
       ?disabled=${disabled}
@@ -1632,7 +1862,8 @@ const active = shadowFocusTarget(this);
     fdow: number,
     labels: string[],
     fallbackFocusDate: Date | null,
-    dayLabelFmt: Intl.DateTimeFormat
+    dayLabelFmt: Intl.DateTimeFormat,
+    weekContext: WeekRenderContext
   ): TemplateResult {
     const base = addMonths(this.viewDate, offset);
     const year = base.getFullYear();
@@ -1669,16 +1900,7 @@ const active = shadowFocusTarget(this);
                   >
                 </button>`
               : html`<span></span>`}
-            <button
-              part="title"
-              id=${titleId}
-              type="button"
-              ?disabled=${this.disabled}
-              @click=${this.advanceView}
-              ><span part="month-label"
-                >${monthTitle(year, month, this.effectiveLocale)}</span
-              ></button
-            >
+            ${this.renderCaption(isFirst, year, month, titleId)}
             ${isLast
               ? html`<button
                   part="next"
@@ -1705,6 +1927,14 @@ const active = shadowFocusTarget(this);
                 ${matrix.map(
                   (week) =>
                     html`<span part="weeknumber"
+                      ?data-selectable=${weekContext.week}
+                      @click=${() => this.selectWeekRow(week)}
+                      @pointerenter=${() => {
+                        if (weekContext.week) this.rangePreview = week[0]!;
+                      }}
+                      @pointerleave=${() => {
+                        if (this.rangePreview) this.rangePreview = null;
+                      }}
                       >${getNumberFormat(this.effectiveLocale).format(
                         weekNumber(week[0]!)
                       )}</span
@@ -1734,7 +1964,8 @@ const active = shadowFocusTarget(this);
                     today,
                     rowHasVisibleDay,
                     fallbackFocusDate,
-                    dayLabelFmt
+                    dayLabelFmt,
+                    weekContext
                   )
                 )}
               </div>`;
@@ -1743,6 +1974,79 @@ const active = shadowFocusTarget(this);
         </div>
       </div>
     </div>`;
+  }
+
+  /** The days-view title: the zoom-out button, or the month/year selects on the first month. */
+  private renderCaption(isFirst: boolean, year: number, month: number, titleId: string | undefined): TemplateResult {
+    const layout = normalizeCaptionLayout(this.captionLayout);
+    const title = monthTitle(year, month, this.effectiveLocale);
+    if (layout === 'label' || !isFirst) {
+      return html`<button
+        part="title"
+        id=${titleId ?? nothing}
+        type="button"
+        aria-describedby=${this.titleDescriptionId}
+        ?disabled=${this.disabled}
+        @click=${this.advanceView}
+        ><span part="month-label">${title}</span><span class="caret" aria-hidden="true"></span></button
+      >`;
+    }
+    const monthFormat = dateTimeFormat(this.effectiveLocale, { month: 'long' });
+    const yearFormat = dateTimeFormat(this.effectiveLocale, { year: 'numeric' });
+    const shown = localDate(year, month, 1);
+    const months = layout === 'dropdown-years'
+      ? html`<span part="month-label" aria-hidden="true">${monthFormat.format(shown)}</span>`
+      : html`<select
+          part="month-select"
+          aria-label=${this.localize('knownDateMonth')}
+          ?disabled=${this.disabled}
+          @change=${(event: Event) => this.moveCaption(event, false)}
+        >
+          ${Array.from({ length: 12 }, (_, index) => {
+            const start = localDate(year, index, 1);
+            return html`<option
+              value=${index}
+              .selected=${live(index === month)}
+              ?disabled=${index !== month && this.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
+            >${monthFormat.format(start)}</option>`;
+          })}
+        </select>`;
+    let years = html`<span part="month-label" aria-hidden="true">${yearFormat.format(shown)}</span>`;
+    if (layout !== 'dropdown-months') {
+      const min = parseISO(this.min);
+      const max = parseISO(this.max);
+      const first = Math.min(year, Math.max(min?.getFullYear() ?? 0, year - CAPTION_YEAR_WINDOW, 0));
+      const last = Math.max(year, Math.min(max?.getFullYear() ?? 9999, year + CAPTION_YEAR_WINDOW, 9999));
+      years = html`<select
+        part="year-select"
+        aria-label=${this.localize('knownDateYear')}
+        ?disabled=${this.disabled}
+        @change=${(event: Event) => this.moveCaption(event, true)}
+      >
+        ${Array.from({ length: last - first + 1 }, (_, index) => {
+          const value = first + index;
+          const start = localDate(value, 0, 1);
+          return html`<option
+            value=${value}
+            .selected=${live(value === year)}
+            ?disabled=${value !== year && this.viewPeriodDisabled(start, localDate(value, 11, 31))}
+          >${yearFormat.format(start)}</option>`;
+        })}
+      </select>`;
+    }
+    return html`<div class="caption">
+      <span class="sr-only caption-title" id=${titleId ?? nothing}>${title}</span>${months}${years}
+    </div>`;
+  }
+
+  /** A caption select moves the visible month; the value never changes. */
+  private moveCaption(event: Event, year: boolean): void {
+    const picked = Number.parseInt((event.target as HTMLSelectElement).value, 10);
+    if (!Number.isInteger(picked)) return;
+    const current = this.viewDate;
+    this.viewDate = this.clampViewAnchor(
+      year ? localDate(picked, current.getMonth(), 1) : localDate(current.getFullYear(), picked, 1)
+    );
   }
 
   /** Returns whether a selection period contains at least one selectable day. */
@@ -1755,8 +2059,11 @@ const active = shadowFocusTarget(this);
     const min = parseISO(this.min);
     const max = parseISO(this.max);
     const today = this.resolvedToday();
-    const first = min && min > start ? min : start;
-    const last = max && max < end ? max : end;
+    let first = min && min > start ? min : start;
+    let last = max && max < end ? max : end;
+    // Past/future limits bound the scan too, so a long run of unavailable periods stays cheap.
+    if (this.disablePast && today > first) first = today;
+    if (this.disableFuture && today < last) last = today;
     if (first > last) {
       this.viewPeriodAvailabilityCache.set(key, false);
       return false;
@@ -1834,7 +2141,10 @@ const active = shadowFocusTarget(this);
     const end = localDate(start.getFullYear(), start.getMonth() + span, 0);
     if (this.viewPeriodDisabled(start, end)) return;
     this.viewDate = localDate(date.getFullYear(), date.getMonth(), 1);
-    if (this.effectiveView === 'months') {
+    const granularity = this.effectiveGranularity;
+    if ((granularity === 'month' || granularity === 'year') && this.effectiveView === granularityView(granularity)) {
+      this.selectPeriod(start);
+    } else if (this.effectiveView === 'months') {
       this.setView('days', date);
       const firstEnabled = this.firstEnabledDate(
         parseISO(this.min),
@@ -1967,7 +2277,8 @@ const active = shadowFocusTarget(this);
   /** The quick-range row. Range mode only -- see `presets`. */
   private renderPresets(): TemplateResult | typeof nothing {
     const presets = canonicalDateRangePresets(this.presets);
-    if (this.effectiveMode !== 'range' || presets.length === 0) return nothing;
+    if (this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day' || presets.length === 0)
+      return nothing;
     return html`<div part="presets">
       ${presets.map((preset) => {
         const resolved = this.resolvePresetRange(preset);
@@ -2036,20 +2347,28 @@ const active = shadowFocusTarget(this);
       this.focusedDateValue || selection.from
         ? null
         : this.firstEnabledDate(min, max, today);
+    const week = this.effectiveGranularity === 'week';
+    const weekContext: WeekRenderContext = {
+      week,
+      anchor: selection.from,
+      preview: week ? this.weekPreviewSpan(selection) : null,
+    };
+    const shown = week ? this.weekSpan(selection) : selection;
     const monthEls: TemplateResult[] = [];
     if (this.effectiveView === 'days') {
       for (let i = 0; i < this.visibleMonths; i++) {
         monthEls.push(
           this.renderMonth(
             i,
-            selection,
+            shown,
             min,
             max,
             today,
             fdow,
             labels,
             fallbackFocusDate,
-            dayLabelFmt
+            dayLabelFmt,
+            weekContext
           )
         );
       }
@@ -2062,6 +2381,9 @@ const active = shadowFocusTarget(this);
           : this.renderView(today)}
         <div part="footer"><slot name="footer"></slot></div>
       </div>
+      ${this.effectiveView === 'days'
+        ? html`<span id=${this.titleDescriptionId} hidden>${this.localize('datePickerTitleDescription')}</span>`
+        : nothing}
     </div>`;
   }
 }

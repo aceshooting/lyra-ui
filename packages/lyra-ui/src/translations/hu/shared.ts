@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Adjon meg érvényes dátumot.',
   documentPreviewEmpty: 'Nincs megjeleníthető tartalom ({type}).',
   documentPreviewTypeImage: 'kép',
+  knownDateMonth: 'Hónap',
+  knownDateYear: 'Év',
   download: 'Letöltés',
   progress: 'Előrehaladás',
   details: 'Részletek',

@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: '다른 항목 보기',
   exportButtonLabel: '내보내기',
   knownDateDay: '일',
-  knownDateMonth: '월',
-  knownDateYear: '연도',
   exportFormatMenuLabel: '{label} 형식',
   exportFailed: '내보내기 실패',
   mentionSuggestions: '제안',

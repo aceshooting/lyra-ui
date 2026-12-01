@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Yhdistelmäruutu',
   previousMonth: 'Edellinen kuukausi',
   nextMonth: 'Seuraava kuukausi',
+  datePickerTitleDescription: 'Valitse kuukausi ja vuosi',
   chooseDate: 'Valitse päivämäärä',
   dateInputPastDisabled: 'Päivämäärä ei voi olla menneisyydessä.',
   dateInputFutureDisabled: 'Päivämäärä ei voi olla tulevaisuudessa.',

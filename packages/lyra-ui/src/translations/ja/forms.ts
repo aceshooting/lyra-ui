@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'コンボボックス',
   previousMonth: '前の月',
   nextMonth: '次の月',
+  datePickerTitleDescription: '月と年を選択',
   chooseDate: '日付を選択',
   dateInputPastDisabled: '過去の日付は指定できません。',
   dateInputFutureDisabled: '未来の日付は指定できません。',

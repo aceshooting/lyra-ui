@@ -38,6 +38,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kombinované pole',
   previousMonth: 'Predchádzajúci mesiac',
   nextMonth: 'Ďalší mesiac',
+  datePickerTitleDescription: 'Vyberte mesiac a rok',
   chooseDate: 'Vybrať dátum',
   dateInputPastDisabled: 'Dátum nemôže byť v minulosti.',
   dateInputFutureDisabled: 'Dátum nemôže byť v budúcnosti.',

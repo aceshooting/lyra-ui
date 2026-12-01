@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Ibhokisi lokukhetha',
   previousMonth: 'Inyanga edlule',
   nextMonth: 'Inyanga ezayo',
+  datePickerTitleDescription: 'Khetha inyanga nonyaka',
   chooseDate: 'Khetha usuku',
   dateInputPastDisabled: 'Usuku alunakuba olwedlule.',
   dateInputFutureDisabled: 'Usuku alunakuba oluzayo.',

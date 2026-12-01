@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Maglagay ng wastong petsa.',
   documentPreviewEmpty: 'Walang {type} na maipapakita.',
   documentPreviewTypeImage: 'larawan',
+  knownDateMonth: 'Buwan',
+  knownDateYear: 'Taon',
   download: 'I-download',
   progress: 'Pag-usad',
   details: 'Mga detalye',

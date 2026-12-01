@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Birleşik giriş kutusu',
   previousMonth: 'Önceki ay',
   nextMonth: 'Sonraki ay',
+  datePickerTitleDescription: 'Ay ve yıl seçin',
   chooseDate: 'Tarih seçin',
   dateInputPastDisabled: 'Geçmiş bir tarih seçilemez.',
   dateInputFutureDisabled: 'Gelecekteki bir tarih seçilemez.',

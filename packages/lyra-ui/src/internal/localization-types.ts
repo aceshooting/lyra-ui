@@ -592,6 +592,7 @@ export type LyraMessageKey =
   | 'rename'
   | 'previousMonth'
   | 'nextMonth'
+  | 'datePickerTitleDescription'
   | 'chooseDate'
   | 'date'
   | 'dateInputMinMessage'

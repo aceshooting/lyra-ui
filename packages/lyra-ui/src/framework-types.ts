@@ -4802,6 +4802,7 @@ export interface LyraComponentTypeMap {
     element: LyraDatePicker;
     properties: LyraElementProperties<
       LyraDatePicker,
+      | 'captionLayout'
       | 'dayContent'
       | 'disabled'
       | 'disabledDates'
@@ -4811,6 +4812,7 @@ export interface LyraComponentTypeMap {
       | 'firstDayOfWeek'
       | 'focusedDate'
       | 'frame'
+      | 'granularity'
       | 'isDateDisabled'
       | 'locale'
       | 'max'
@@ -4886,6 +4888,7 @@ export interface LyraComponentTypeMap {
       | '--lr-date-picker-view-selected-color'
       | '--lr-date-picker-view-today-outline';
     attributeAliases: {
+      'caption-layout'?: LyraDatePicker['captionLayout'];
       'disable-future'?: LyraDatePicker['disableFuture'];
       'disable-past'?: LyraDatePicker['disablePast'];
       'disabled-dates'?: LyraDatePicker['disabledDates'];

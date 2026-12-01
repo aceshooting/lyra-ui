@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Skriv inn ein gyldig dato.',
   documentPreviewEmpty: 'Ingen {type} å vise.',
   documentPreviewTypeImage: 'bilete',
+  knownDateMonth: 'Månad',
+  knownDateYear: 'År',
   download: 'Last ned',
   progress: 'Framdrift',
   details: 'Detaljar',

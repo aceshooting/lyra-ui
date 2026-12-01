@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Fi òmíràn hàn',
   exportButtonLabel: 'Ṣe ìkójáde',
   knownDateDay: 'Ọjọ́',
-  knownDateMonth: 'Oṣù',
-  knownDateYear: 'Ọdún',
   exportFormatMenuLabel: 'Ọ̀nà {label}',
   exportFailed: 'Ìkójáde kò ṣàṣeyọrí',
   mentionSuggestions: 'Àwọn àbá',

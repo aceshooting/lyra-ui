@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'အခြားတစ်ခု ပြပါ',
   exportButtonLabel: 'ထုတ်ယူရန်',
   knownDateDay: 'နေ့',
-  knownDateMonth: 'လ',
-  knownDateYear: 'နှစ်',
   exportFormatMenuLabel: '{label} ပုံစံ',
   exportFailed: 'ထုတ်ယူ၍ မရပါ',
   mentionSuggestions: 'အကြံပြုချက်များ',

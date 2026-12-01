@@ -124,6 +124,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Įveskite tinkamą datą.',
   documentPreviewEmpty: 'Nėra ką rodyti ({type}).',
   documentPreviewTypeImage: 'vaizdas',
+  knownDateMonth: 'Mėnuo',
+  knownDateYear: 'Metai',
   download: 'Atsisiųsti',
   progress: 'Eiga',
   details: 'Išsami informacija',

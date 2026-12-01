@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Kan biraa agarsiisi',
   exportButtonLabel: 'Ala baasi',
   knownDateDay: 'Guyyaa',
-  knownDateMonth: 'Ji\'a',
-  knownDateYear: 'Waggaa',
   exportFormatMenuLabel: 'Bifa {label}',
   exportFailed: 'Ala baasuun hin milkoofne',
   mentionSuggestions: 'Yaada dhiyaate',

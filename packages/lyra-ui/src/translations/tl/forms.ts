@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kahon ng pagpipilian',
   previousMonth: 'Nakaraang buwan',
   nextMonth: 'Susunod na buwan',
+  datePickerTitleDescription: 'Pumili ng buwan at taon',
   chooseDate: 'Pumili ng petsa',
   dateInputPastDisabled: 'Hindi maaaring nakaraan ang petsa.',
   dateInputFutureDisabled: 'Hindi maaaring nasa hinaharap ang petsa.',

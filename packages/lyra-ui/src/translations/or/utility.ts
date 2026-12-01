@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'ଅନ୍ୟଟି ଦେଖାନ୍ତୁ',
   exportButtonLabel: 'ରପ୍ତାନି କରନ୍ତୁ',
   knownDateDay: 'ଦିନ',
-  knownDateMonth: 'ମାସ',
-  knownDateYear: 'ବର୍ଷ',
   exportFormatMenuLabel: '{label} ଫର୍ମାଟ୍',
   exportFailed: 'ରପ୍ତାନି କରିହେଲା ନାହିଁ',
   mentionSuggestions: 'ପରାମର୍ଶ',

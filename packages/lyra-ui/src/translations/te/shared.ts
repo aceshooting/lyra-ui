@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'చెల్లుబాటు అయ్యే తేదీని నమోదు చేయండి.',
   documentPreviewEmpty: 'చూపించడానికి {type} ఏదీ లేదు.',
   documentPreviewTypeImage: 'చిత్రం',
+  knownDateMonth: 'నెల',
+  knownDateYear: 'సంవత్సరం',
   download: 'డౌన్‌లోడ్ చేయండి',
   progress: 'పురోగతి',
   details: 'వివరాలు',

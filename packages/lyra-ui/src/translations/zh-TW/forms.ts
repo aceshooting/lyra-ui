@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: '組合框',
   previousMonth: '上個月',
   nextMonth: '下個月',
+  datePickerTitleDescription: '選擇月份和年份',
   chooseDate: '選擇日期',
   dateInputPastDisabled: '日期不能是過去的日期。',
   dateInputFutureDisabled: '日期不能是將來的日期。',

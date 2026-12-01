@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Faka usuku olusebenzayo.',
   documentPreviewEmpty: 'Ayikho i-{type} ezoboniswa.',
   documentPreviewTypeImage: 'isithombe',
+  knownDateMonth: 'Inyanga',
+  knownDateYear: 'Unyaka',
   download: 'Landa',
   progress: 'Inqubekelaphambili',
   details: 'Imininingwane',

@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Tanlov maydoni',
   previousMonth: 'Oldingi oy',
   nextMonth: 'Keyingi oy',
+  datePickerTitleDescription: 'Oy va yilni tanlang',
   chooseDate: 'Sanani tanlash',
   dateInputPastDisabled: 'Sana oʻtmishda boʻlishi mumkin emas.',
   dateInputFutureDisabled: 'Sana kelajakda boʻlishi mumkin emas.',

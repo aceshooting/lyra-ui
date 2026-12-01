@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'మరొకటి చూపించు',
   exportButtonLabel: 'ఎగుమతి చేయండి',
   knownDateDay: 'రోజు',
-  knownDateMonth: 'నెల',
-  knownDateYear: 'సంవత్సరం',
   exportFormatMenuLabel: '{label} ఫార్మాట్',
   exportFailed: 'ఎగుమతి చేయడం విఫలమైంది',
   mentionSuggestions: 'సూచనలు',

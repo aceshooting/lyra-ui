@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kotak kombo',
   previousMonth: 'Bulan sebelumnya',
   nextMonth: 'Bulan berikutnya',
+  datePickerTitleDescription: 'Pilih bulan dan tahun',
   chooseDate: 'Pilih tanggal',
   dateInputPastDisabled: 'Tanggal tidak boleh berada di masa lalu.',
   dateInputFutureDisabled: 'Tanggal tidak boleh berada di masa depan.',

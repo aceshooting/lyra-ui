@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'சரியான தேதியை உள்ளிடவும்.',
   documentPreviewEmpty: 'காட்டுவதற்கு {type} இல்லை.',
   documentPreviewTypeImage: 'படம்',
+  knownDateMonth: 'மாதம்',
+  knownDateYear: 'ஆண்டு',
   download: 'பதிவிறக்கு',
   progress: 'முன்னேற்றம்',
   details: 'விவரங்கள்',

@@ -38,6 +38,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Поле с автодополнением',
   previousMonth: 'Предыдущий месяц',
   nextMonth: 'Следующий месяц',
+  datePickerTitleDescription: 'Выбрать месяц и год',
   chooseDate: 'Выбрать дату',
   dateInputPastDisabled: 'Дата не может быть в прошлом.',
   dateInputFutureDisabled: 'Дата не может быть в будущем.',

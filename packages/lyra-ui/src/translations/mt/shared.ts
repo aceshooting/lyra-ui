@@ -130,6 +130,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Daħħal data valida.',
   documentPreviewEmpty: 'Ebda {type} x’turi.',
   documentPreviewTypeImage: 'stampa',
+  knownDateMonth: 'Xahar',
+  knownDateYear: 'Sena',
   download: 'Niżżel',
   progress: 'Avvanz',
   details: 'Dettalji',

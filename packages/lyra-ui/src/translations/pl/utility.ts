@@ -51,8 +51,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Pokaż inny',
   exportButtonLabel: 'Eksportuj',
   knownDateDay: 'Dzień',
-  knownDateMonth: 'Miesiąc',
-  knownDateYear: 'Rok',
   exportFormatMenuLabel: 'Format {label}',
   exportFailed: 'Nie udało się wyeksportować',
   mentionSuggestions: 'Sugestie',

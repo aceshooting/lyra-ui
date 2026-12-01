@@ -118,6 +118,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Ievadiet derīgu datumu.',
   documentPreviewEmpty: 'Nav ko attēlot ({type}).',
   documentPreviewTypeImage: 'attēls',
+  knownDateMonth: 'Mēnesis',
+  knownDateYear: 'Gads',
   download: 'Lejupielādēt',
   progress: 'Norise',
   details: 'Detalizēta informācija',

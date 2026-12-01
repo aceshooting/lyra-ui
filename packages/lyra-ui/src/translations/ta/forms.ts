@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'தேர்வுப் பெட்டி',
   previousMonth: 'முந்தைய மாதம்',
   nextMonth: 'அடுத்த மாதம்',
+  datePickerTitleDescription: 'மாதம் மற்றும் ஆண்டைத் தேர்ந்தெடுக்கவும்',
   chooseDate: 'தேதியைத் தேர்ந்தெடு',
   dateInputPastDisabled: 'கடந்தகாலத் தேதியைத் தேர்ந்தெடுக்க முடியாது.',
   dateInputFutureDisabled: 'எதிர்காலத் தேதியைத் தேர்ந்தெடுக்க முடியாது.',

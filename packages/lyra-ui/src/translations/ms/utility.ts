@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Tunjuk yang lain',
   exportButtonLabel: 'Eksport',
   knownDateDay: 'Hari',
-  knownDateMonth: 'Bulan',
-  knownDateYear: 'Tahun',
   exportFormatMenuLabel: 'Format {label}',
   exportFailed: 'Eksport gagal',
   mentionSuggestions: 'Cadangan',

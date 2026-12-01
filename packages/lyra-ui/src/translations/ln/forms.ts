@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Pona ya ndenge mibale',
   previousMonth: 'Sanza eleki',
   nextMonth: 'Sanza ekoya',
+  datePickerTitleDescription: 'Pona sanza mpe mbula',
   chooseDate: 'Pona mokolo',
   dateInputPastDisabled: 'Mokolo ekoki kozala ya kala te.',
   dateInputFutureDisabled: 'Mokolo ekoki kozala ya lobi te.',

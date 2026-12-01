@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kaxxa kombinata',
   previousMonth: 'Ix-xahar ta’ qabel',
   nextMonth: 'Ix-xahar li jmiss',
+  datePickerTitleDescription: 'Agħżel ix-xahar u s-sena',
   chooseDate: 'Agħżel data',
   dateInputPastDisabled: 'Id-data ma tistax tkun fil-passat.',
   dateInputFutureDisabled: 'Id-data ma tistax tkun fil-futur.',

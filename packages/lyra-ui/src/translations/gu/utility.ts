@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'બીજું બતાવો',
   exportButtonLabel: 'નિકાસ કરો',
   knownDateDay: 'દિવસ',
-  knownDateMonth: 'મહિનો',
-  knownDateYear: 'વર્ષ',
   exportFormatMenuLabel: '{label} ફૉર્મેટ',
   exportFailed: 'નિકાસ કરી શકાઈ નહીં',
   mentionSuggestions: 'સૂચનો',

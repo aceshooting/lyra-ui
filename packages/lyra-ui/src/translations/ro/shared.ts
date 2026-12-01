@@ -118,6 +118,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Introdu o dată validă.',
   documentPreviewEmpty: 'Niciun conținut de tip {type} de afișat.',
   documentPreviewTypeImage: 'imagine',
+  knownDateMonth: 'Lună',
+  knownDateYear: 'An',
   download: 'Descarcă',
   progress: 'Progres',
   details: 'Detalii',

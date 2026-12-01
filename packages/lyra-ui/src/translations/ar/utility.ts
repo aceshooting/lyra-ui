@@ -57,8 +57,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'عرض آخر',
   exportButtonLabel: 'تصدير',
   knownDateDay: 'اليوم',
-  knownDateMonth: 'الشهر',
-  knownDateYear: 'السنة',
   exportFormatMenuLabel: 'تنسيق {label}',
   exportFailed: 'تعذر التصدير',
   mentionSuggestions: 'اقتراحات',

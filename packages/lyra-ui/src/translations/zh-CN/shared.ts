@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: '请输入有效的日期。',
   documentPreviewEmpty: '没有可显示的{type}。',
   documentPreviewTypeImage: '图片',
+  knownDateMonth: '月',
+  knownDateYear: '年',
   download: '下载',
   progress: '进度',
   details: '详情',

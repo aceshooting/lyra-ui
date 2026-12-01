@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Igbe nhọrọ',
   previousMonth: 'Ọnwa gara aga',
   nextMonth: 'Ọnwa na-abịa',
+  datePickerTitleDescription: 'Họrọ ọnwa na afọ',
   chooseDate: 'Họrọ ụbọchị',
   dateInputPastDisabled: 'Ụbọchị agaghị abụ nke gara aga.',
   dateInputFutureDisabled: 'Ụbọchị agaghị abụ nke ga-abịa n’ihu.',

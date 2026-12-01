@@ -124,6 +124,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Zadejte platné datum.',
   documentPreviewEmpty: 'Žádný obsah typu {type} k zobrazení.',
   documentPreviewTypeImage: 'obrázek',
+  knownDateMonth: 'Měsíc',
+  knownDateYear: 'Rok',
   download: 'Stáhnout',
   progress: 'Průběh',
   details: 'Podrobnosti',

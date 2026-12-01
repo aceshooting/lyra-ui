@@ -15,13 +15,13 @@ const requiredItem = <T>(items: ArrayLike<T>, index: number, description: string
   return item;
 };
 
-expectLocaleFallback('fa-IR', ['nextMonth', 'previousMonth']);
+expectLocaleFallback('fa-IR', ['datePickerTitleDescription', 'nextMonth', 'previousMonth']);
 
-expectLocaleFallback('fr', ['nextMonth', 'previousMonth']);
+expectLocaleFallback('fr', ['datePickerTitleDescription', 'nextMonth', 'previousMonth']);
 
-expectLocaleFallback('fr-FR', ['nextMonth', 'previousMonth']);
+expectLocaleFallback('fr-FR', ['datePickerTitleDescription', 'nextMonth', 'previousMonth']);
 
-expectLocaleFallback('not-a-locale', ['nextMonth', 'previousMonth']);
+expectLocaleFallback('not-a-locale', ['datePickerTitleDescription', 'nextMonth', 'previousMonth']);
 
 function dispatchGridKey(el: LyraDatePicker, key: string): void {
   const grid = el.shadowRoot!.querySelector('[part="grid"]') as HTMLElement;

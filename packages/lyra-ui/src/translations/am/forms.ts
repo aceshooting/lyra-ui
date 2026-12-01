@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'ጥምር ሳጥን',
   previousMonth: 'ቀዳሚ ወር',
   nextMonth: 'ቀጣይ ወር',
+  datePickerTitleDescription: 'ወር እና ዓመት ይምረጡ',
   chooseDate: 'ቀን ይምረጡ',
   dateInputPastDisabled: 'ቀኑ ባለፈው ጊዜ ውስጥ መሆን አይችልም።',
   dateInputFutureDisabled: 'ቀኑ ወደፊት መሆን አይችልም።',

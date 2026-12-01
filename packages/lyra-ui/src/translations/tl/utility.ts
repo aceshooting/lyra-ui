@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Magpakita ng iba',
   exportButtonLabel: 'I-export',
   knownDateDay: 'Araw',
-  knownDateMonth: 'Buwan',
-  knownDateYear: 'Taon',
   exportFormatMenuLabel: 'Format na {label}',
   exportFailed: 'Hindi na-export',
   mentionSuggestions: 'Mga mungkahi',

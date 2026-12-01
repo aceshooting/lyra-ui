@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Hiện mục khác',
   exportButtonLabel: 'Xuất',
   knownDateDay: 'Ngày',
-  knownDateMonth: 'Tháng',
-  knownDateYear: 'Năm',
   exportFormatMenuLabel: 'Định dạng {label}',
   exportFailed: 'Không thể xuất dữ liệu',
   mentionSuggestions: 'Đề xuất',

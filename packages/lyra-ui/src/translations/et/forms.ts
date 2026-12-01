@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Liitboks',
   previousMonth: 'Eelmine kuu',
   nextMonth: 'Järgmine kuu',
+  datePickerTitleDescription: 'Vali kuu ja aasta',
   chooseDate: 'Vali kuupäev',
   dateInputPastDisabled: 'Kuupäev ei saa olla minevikus.',
   dateInputFutureDisabled: 'Kuupäev ei saa olla tulevikus.',

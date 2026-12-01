@@ -18,7 +18,7 @@ const LOCALES = [
 
 // English chrome is the intended fallback (`tl` and `pnb` canonicalize to `fil` and `lah`).
 for (const locale of [...LOCALES, 'fil', 'lah']) {
-  expectLocaleFallback(locale, ['chooseDate', 'date', 'dateInputInvalid', 'nextMonth', 'openCalendar', 'previousMonth']);
+  expectLocaleFallback(locale, ['chooseDate', 'date', 'dateInputInvalid', 'datePickerTitleDescription', 'nextMonth', 'openCalendar', 'previousMonth']);
 }
 
 interface Outcome {

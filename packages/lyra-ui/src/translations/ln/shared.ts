@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Koma mokolo oyo ezali malamu.',
   documentPreviewEmpty: 'Ezali na {type} te ya kolakisa.',
   documentPreviewTypeImage: 'elilingi',
+  knownDateMonth: 'Sanza',
+  knownDateYear: 'Mobu',
   download: 'Zwá na aparɛyi',
   progress: 'Progrès',
   details: 'Makambo ya sikisiki',

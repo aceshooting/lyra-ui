@@ -595,6 +595,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   rename: 'Rename {title}',
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
+  datePickerTitleDescription: 'Choose month and year',
   chooseDate: 'Choose date',
   date: 'Date',
   dateInputMinMessage: 'Date must be on or after {min}.',

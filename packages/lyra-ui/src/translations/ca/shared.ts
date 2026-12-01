@@ -118,6 +118,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Introduïu una data vàlida.',
   documentPreviewEmpty: 'No hi ha cap {type} per mostrar.',
   documentPreviewTypeImage: 'imatge',
+  knownDateMonth: 'Mes',
+  knownDateYear: 'Any',
   download: 'Baixa',
   progress: 'Progrés',
   details: 'Detalls',

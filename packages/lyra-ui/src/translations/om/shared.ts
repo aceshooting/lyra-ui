@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Guyyaa sirrii galchi.',
   documentPreviewEmpty: '{type} agarsiisuuf hin jiru.',
   documentPreviewTypeImage: 'suuraa',
+  knownDateMonth: 'Ji\'a',
+  knownDateYear: 'Waggaa',
   download: 'Buusi',
   progress: 'Guddina',
   details: 'Bal\'ina',

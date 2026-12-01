@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kisanduku cha chaguo',
   previousMonth: 'Mwezi uliopita',
   nextMonth: 'Mwezi ujao',
+  datePickerTitleDescription: 'Chagua mwezi na mwaka',
   chooseDate: 'Chagua tarehe',
   dateInputPastDisabled: 'Tarehe haiwezi kuwa ya zamani.',
   dateInputFutureDisabled: 'Tarehe haiwezi kuwa ya baadaye.',

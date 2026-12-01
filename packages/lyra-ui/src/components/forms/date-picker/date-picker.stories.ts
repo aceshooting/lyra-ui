@@ -353,3 +353,52 @@ export const SupportedYearBoundaries: Story = {
     <lr-date-picker aria-label="Latest supported year" value="9999-12-31"></lr-date-picker>
   `,
 };
+
+export const Granularity: Story = {
+  name: "Week, month and year selection",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "`granularity` changes what one pick selects, for a dashboard period filter. `week` highlights the hovered row and commits the whole week as `YYYY-MM-DD/YYYY-MM-DD` (a week number picks its row too); `month` opens on the months view and commits `YYYY-MM`; `year` opens on the years view and commits `YYYY`. Months and years with no selectable day under `min`/`max` render disabled.",
+      },
+    },
+  },
+  render: () => html`
+    <div style="display:flex; flex-wrap:wrap; gap:var(--lr-space-l); align-items:start;">
+      <lr-date-picker
+        granularity="week"
+        first-day-of-week="mon"
+        with-week-numbers
+        value="2026-07-13/2026-07-19"
+      ></lr-date-picker>
+      <lr-date-picker
+        granularity="month"
+        min="2026-03-10"
+        max="2026-10-20"
+        value="2026-07"
+      ></lr-date-picker>
+      <lr-date-picker granularity="year" value="2026"></lr-date-picker>
+    </div>
+  `,
+};
+
+export const CaptionLayouts: Story = {
+  name: "Month and year dropdowns",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "`caption-layout` swaps the days-view title for native month and year selects that move the view without changing the value. `dropdown` shows both; `dropdown-months` and `dropdown-years` show one select next to the other part as text. Years run from `min` to `max` (within 100 years of the shown year), and months or years with no selectable day are disabled. The default `label` layout keeps the title button, which shows a caret and opens the months view.",
+      },
+    },
+  },
+  render: () => html`
+    <div style="display:flex; flex-wrap:wrap; gap:var(--lr-space-l); align-items:start;">
+      <lr-date-picker caption-layout="dropdown" min="2020-03-15" max="2030-10-20" value="2026-07-15"></lr-date-picker>
+      <lr-date-picker caption-layout="dropdown-months" mode="range" months="2" value="2026-07-10/2026-08-05"></lr-date-picker>
+      <lr-date-picker caption-layout="dropdown-years" value="2026-07-15"></lr-date-picker>
+      <lr-date-picker value="2026-07-15"></lr-date-picker>
+    </div>
+  `,
+};

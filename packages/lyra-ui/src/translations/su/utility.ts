@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Témbongkeun anu séjén',
   exportButtonLabel: 'Ékspor',
   knownDateDay: 'Poé',
-  knownDateMonth: 'Bulan',
-  knownDateYear: 'Taun',
   exportFormatMenuLabel: 'Format {label}',
   exportFailed: 'Teu tiasa ngékspor',
   mentionSuggestions: 'Saran',

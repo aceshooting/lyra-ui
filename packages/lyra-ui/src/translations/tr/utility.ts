@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Başka birini göster',
   exportButtonLabel: 'Dışa aktar',
   knownDateDay: 'Gün',
-  knownDateMonth: 'Ay',
-  knownDateYear: 'Yıl',
   exportFormatMenuLabel: '{label} biçimi',
   exportFailed: 'Dışa aktarma başarısız oldu',
   mentionSuggestions: 'Öneriler',

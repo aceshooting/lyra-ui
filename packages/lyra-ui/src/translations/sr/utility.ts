@@ -48,8 +48,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Прикажи друго',
   exportButtonLabel: 'Извези',
   knownDateDay: 'Дан',
-  knownDateMonth: 'Месец',
-  knownDateYear: 'Година',
   exportFormatMenuLabel: 'Формат за {label}',
   exportFailed: 'Извоз није успео',
   mentionSuggestions: 'Предлози',

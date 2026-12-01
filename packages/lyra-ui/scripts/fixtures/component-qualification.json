@@ -17994,7 +17994,9 @@
           "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-input-top-layer.test.ts",
           "src/components/forms/date-picker/date-input.test.ts",
+          "src/components/forms/date-picker/date-picker-caption.test.ts",
           "src/components/forms/date-picker/date-picker-frame.test.ts",
+          "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
           "src/components/forms/date-picker/date-picker-remediation.test.ts",
@@ -18038,8 +18040,38 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/date-picker/date-picker-caption.test.ts",
+              "test": "keeps the label title by default, with a decorative caret and a localized description",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-caption.test.ts",
+              "test": "moves the view, never the value, from month and year selects",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-caption.test.ts",
+              "test": "uses locale month names and year numerals, also under RTL",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/date-picker/date-picker-frame.test.ts",
               "test": "a plain picker passes axe",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-granularity.test.ts",
+              "test": "passes axe on each granularity with a selection shown",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-granularity.test.ts",
+              "test": "passes axe on each granularity with a selection shown",
               "target": "el",
               "state": "populated"
             },
@@ -18227,7 +18259,9 @@
           "src/components/forms/date-picker/date-input-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-input-top-layer.test.ts",
           "src/components/forms/date-picker/date-input.test.ts",
+          "src/components/forms/date-picker/date-picker-caption.test.ts",
           "src/components/forms/date-picker/date-picker-frame.test.ts",
+          "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
           "src/components/forms/date-picker/date-picker-remediation.test.ts",

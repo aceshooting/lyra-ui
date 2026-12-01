@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Bonisa okunye',
   exportButtonLabel: 'Khipha',
   knownDateDay: 'Usuku',
-  knownDateMonth: 'Inyanga',
-  knownDateYear: 'Unyaka',
   exportFormatMenuLabel: 'Ifomethi ye-{label}',
   exportFailed: 'Ukukhipha kuhlulekile',
   mentionSuggestions: 'Iziphakamiso',

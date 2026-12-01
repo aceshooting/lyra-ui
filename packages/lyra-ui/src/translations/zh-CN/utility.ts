@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: '显示其他项目',
   exportButtonLabel: '导出',
   knownDateDay: '日',
-  knownDateMonth: '月',
-  knownDateYear: '年',
   exportFormatMenuLabel: '{label}格式',
   exportFailed: '导出失败',
   mentionSuggestions: '建议',

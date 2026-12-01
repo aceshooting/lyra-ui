@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'ಇನ್ನೊಂದನ್ನು ತೋರಿಸಿ',
   exportButtonLabel: 'ರಫ್ತು ಮಾಡಿ',
   knownDateDay: 'ದಿನ',
-  knownDateMonth: 'ತಿಂಗಳು',
-  knownDateYear: 'ವರ್ಷ',
   exportFormatMenuLabel: '{label} ಸ್ವರೂಪ',
   exportFailed: 'ರಫ್ತು ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
   mentionSuggestions: 'ಸಲಹೆಗಳು',

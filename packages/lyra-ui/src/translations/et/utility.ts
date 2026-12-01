@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Näita teist',
   exportButtonLabel: 'Ekspordi',
   knownDateDay: 'Päev',
-  knownDateMonth: 'Kuu',
-  knownDateYear: 'Aasta',
   exportFormatMenuLabel: '{label} vorming',
   exportFailed: 'Eksportimine ebaõnnestus',
   mentionSuggestions: 'Soovitused',

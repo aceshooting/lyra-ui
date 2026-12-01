@@ -51,8 +51,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Pokaži drugega',
   exportButtonLabel: 'Izvozi',
   knownDateDay: 'Dan',
-  knownDateMonth: 'Mesec',
-  knownDateYear: 'Leto',
   exportFormatMenuLabel: 'Oblika zapisa: {label}',
   exportFailed: 'Izvoz ni uspel',
   mentionSuggestions: 'Predlogi',

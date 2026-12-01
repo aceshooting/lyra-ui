@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: '別の項目を表示',
   exportButtonLabel: 'エクスポート',
   knownDateDay: '日',
-  knownDateMonth: '月',
-  knownDateYear: '年',
   exportFormatMenuLabel: '{label} の形式',
   exportFailed: 'エクスポートに失敗しました',
   mentionSuggestions: '候補',

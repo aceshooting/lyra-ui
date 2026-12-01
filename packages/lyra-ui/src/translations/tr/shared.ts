@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Geçerli bir tarih girin.',
   documentPreviewEmpty: 'Görüntülenecek {type} yok.',
   documentPreviewTypeImage: 'görsel',
+  knownDateMonth: 'Ay',
+  knownDateYear: 'Yıl',
   download: 'İndir',
   progress: 'İlerleme',
   details: 'Ayrıntılar',

@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Masukkan tarikh yang sah.',
   documentPreviewEmpty: 'Tiada {type} untuk dipaparkan.',
   documentPreviewTypeImage: 'imej',
+  knownDateMonth: 'Bulan',
+  knownDateYear: 'Tahun',
   download: 'Muat turun',
   progress: 'Kemajuan',
   details: 'Butiran',

@@ -136,6 +136,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'أدخل تاريخًا صالحًا.',
   documentPreviewEmpty: 'لا يوجد {type} لعرضه.',
   documentPreviewTypeImage: 'صورة',
+  knownDateMonth: 'الشهر',
+  knownDateYear: 'السنة',
   download: 'تنزيل',
   progress: 'التقدّم',
   details: 'التفاصيل',

@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'اختیاری فہرست',
   previousMonth: 'پچھلا مہینہ',
   nextMonth: 'اگلا مہینہ',
+  datePickerTitleDescription: 'مہینہ تے سال چنو',
   chooseDate: 'تاریخ چنو',
   dateInputPastDisabled: 'تاریخ پچھلے وقت دی نئیں ہو سکدی۔',
   dateInputFutureDisabled: 'تاریخ اگلے وقت دی نئیں ہو سکدی۔',

@@ -10259,9 +10259,48 @@ bad input.
 Inline month-grid calendar, not form-associated (used standalone or embedded inside
 `lr-date-input`'s popover).
 
-**Properties (28):**
+**Properties (30):**
 
+- `captionLayout: LyraDatePickerCaptionLayout = 'label'` (`'label'|'dropdown'|'dropdown-months'|
+  'dropdown-years'`; attribute `caption-layout`, not reflected; unknown values become `label`) — a
+  Lyra extension for the days-view header. `label` keeps the title button, which opens the months
+  view; it shows a decorative caret and is described by the localized `datePickerTitleDescription`
+  ("Choose month and year"). `dropdown` replaces the title with a native month select
+  (`[part="month-select"]`, named by `knownDateMonth`, "Month") and year select
+  (`[part="year-select"]`, named by `knownDateYear`, "Year"); `dropdown-months` and `dropdown-years`
+  show only that select, with the other part as `[part="month-label"]` text. The previous and next
+  buttons stay. A select moves the visible month and never the value or selection, like the
+  previous/next buttons, so it emits no value or `lr-view-change` event. Month names and year
+  numerals follow the effective locale. Years run from `min`'s year to `max`'s year, limited to 100
+  years either side of the shown year (201 years when unbounded); months and years with no
+  selectable day are disabled. With `months="2"` only the first month gets the selects. The grid
+  keeps its full month-and-year name. `granularity="month"` and `"year"` never show the days view,
+  so the layout has no effect there.
 - `dayContent` (JS only): `LyraDatePickerDayContent | undefined`
+- `granularity: LyraDatePickerGranularity = 'day'` (`'day'|'week'|'month'|'year'`; attribute
+  `granularity`, not reflected; unknown values become `day`) — a Lyra extension choosing what one
+  pick selects, for a dashboard period filter (Yearly / Monthly / Weekly / Daily):
+  - `day` — unchanged behavior.
+  - `week` — the days view; activating any day, or clicking its week number, selects the whole
+    week of the effective `first-day-of-week` as `YYYY-MM-DD/YYYY-MM-DD` (first and last day;
+    locale weeks, not ISO weeks). The week renders as a range, and hovering a day or week number
+    previews its row. A week is selectable when at least one of its days is; the value always
+    names the full week. In `mode="range"` the first pick proposes the start week's first day and
+    the second spans from the earlier week's first day to the later week's last day.
+  - `month` — opens on the months view (title still opens years, which drill down to months);
+    activating a month commits `YYYY-MM` without drilling down.
+  - `year` — opens on the years view (title opens decades); activating a year commits `YYYY`.
+
+  `month` and `year` always select one period: `mode="range"` does not apply to them (the `range`
+  custom state is off), and `view` reads back the coarsest view the granularity allows. A full
+  `YYYY-MM-DD` value is accepted and read as the period containing it; `selection.from` and
+  `valueAsDate` are the period's first day, and `valueAsDate` writes serialize in the current
+  granularity. A month or year renders disabled when it contains no selectable day. Removing a
+  month or year granularity returns the picker to the days view. `presets`, `minRange` and
+  `maxRange` apply to `day` granularity only. Every granularity commits through the cancelable
+  `lr-change-request`, and its views keep the keyboard model below (Enter/Space commits a month or
+  year instead of drilling down). `lr-date-input` does not take `granularity`; its field and form
+  value stay day-based.
 - `presets: LyraDateRangePreset[] = []` (JS only, new in 11.0.0) —
   `LyraDateRangePreset { label: string; start?: string; end?: string; id?: string }`, where
   `start`/`end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned
@@ -10367,8 +10406,8 @@ buttons announce the displayed month or period titles. The cell for today, or fo
 containing today, carries `aria-current="date"` independently of the selection.
 
 **Events:** `lr-change-request` (`detail: { value, previousValue }`) is the one
-cancelable event: it is dispatched before a day pick (click, Enter or Space) or a preset button
-writes `value`, while `value` still holds the current ISO value; in range mode the first click of a
+cancelable event: it is dispatched before a day pick (click, Enter or Space), a week-number click, a
+month or year pick under that `granularity`, or a preset button writes `value`, while `value` still holds the current ISO value; in range mode the first click of a
 new range proposes the lone start date. `preventDefault()` keeps `value` and `appliedPreset` and
 suppresses `input`/`lr-input`/`change`/`lr-change`; a listener may instead resolve the request by
 assigning `value` itself, which also suppresses the built-in commit. `clear()` and programmatic
@@ -10389,11 +10428,11 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (37):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (39):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
-`months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
+`month-select` and `year-select` (the `caption-layout` selects), `months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
 `presets` (the quick-range row), `preset-button` (one quick-range button; carries `data-active`
 while its range is the current value),
 `view-item-disabled`, `view-item-selected`, `view-item-today`, `view-row`, `weekday`, `weekdays`,

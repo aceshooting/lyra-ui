@@ -42,6 +42,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'مربع تحرير وسرد',
   previousMonth: 'الشهر السابق',
   nextMonth: 'الشهر التالي',
+  datePickerTitleDescription: 'اختر الشهر والسنة',
   chooseDate: 'اختيار التاريخ',
   dateInputPastDisabled: 'لا يمكن أن يكون التاريخ في الماضي.',
   dateInputFutureDisabled: 'لا يمكن أن يكون التاريخ في المستقبل.',

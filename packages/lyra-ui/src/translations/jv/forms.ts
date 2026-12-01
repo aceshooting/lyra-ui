@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Pilihan gabungan',
   previousMonth: 'Sasi sadurunge',
   nextMonth: 'Sasi sabanjure',
+  datePickerTitleDescription: 'Pilih sasi lan taun',
   chooseDate: 'Pilih tanggal',
   dateInputPastDisabled: 'Tanggal ora kena sadurunge saiki.',
   dateInputFutureDisabled: 'Tanggal ora kena ngluwihi saiki.',

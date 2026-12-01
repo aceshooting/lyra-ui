@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'سمه نېټه دننه کړئ.',
   documentPreviewEmpty: 'د ښودلو لپاره {type} نشته.',
   documentPreviewTypeImage: 'انځور',
+  knownDateMonth: 'میاشت',
+  knownDateYear: 'کال',
   download: 'ښکته کول',
   progress: 'پرمختګ',
   details: 'توضیحات',

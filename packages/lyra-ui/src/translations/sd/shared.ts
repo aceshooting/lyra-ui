@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'صحيح تاريخ داخل ڪريو.',
   documentPreviewEmpty: 'ڏيکارڻ لاءِ ڪو به {type} ناهي.',
   documentPreviewTypeImage: 'تصوير',
+  knownDateMonth: 'مهينو',
+  knownDateYear: 'سال',
   download: 'ڊائون لوڊ ڪريو',
   progress: 'اڳڀرائي',
   details: 'تفصيل',

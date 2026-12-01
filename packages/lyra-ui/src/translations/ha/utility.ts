@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Nuna wani',
   exportButtonLabel: 'Fitarwa',
   knownDateDay: 'Rana',
-  knownDateMonth: 'Wata',
-  knownDateYear: 'Shekara',
   exportFormatMenuLabel: 'Tsarin {label}',
   exportFailed: 'An kasa fitarwa',
   mentionSuggestions: 'Shawarwari',

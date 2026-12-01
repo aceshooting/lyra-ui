@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'اختياري فهرست',
   previousMonth: 'اڳوڻو مهينو',
   nextMonth: 'ايندڙ مهينو',
+  datePickerTitleDescription: 'مهينو ۽ سال چونڊيو',
   chooseDate: 'تاريخ چونڊيو',
   dateInputPastDisabled: 'تاريخ گذريل وقت جي نه ٿي سگهي.',
   dateInputFutureDisabled: 'تاريخ ايندڙ وقت جي نه ٿي سگهي.',

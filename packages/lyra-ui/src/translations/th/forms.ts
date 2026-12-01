@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'ช่องเลือกแบบพิมพ์ค้นหา',
   previousMonth: 'เดือนก่อนหน้า',
   nextMonth: 'เดือนถัดไป',
+  datePickerTitleDescription: 'เลือกเดือนและปี',
   chooseDate: 'เลือกวันที่',
   dateInputPastDisabled: 'วันที่ต้องไม่เป็นอดีต',
   dateInputFutureDisabled: 'วันที่ต้องไม่เป็นอนาคต',

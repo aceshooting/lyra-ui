@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Жарамды күнді енгізіңіз.',
   documentPreviewEmpty: 'Көрсетілетін {type} жоқ.',
   documentPreviewTypeImage: 'сурет',
+  knownDateMonth: 'Ай',
+  knownDateYear: 'Жыл',
   download: 'Жүктеп алу',
   progress: 'Орындалу барысы',
   details: 'Толығырақ',

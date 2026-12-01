@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Másik megjelenítése',
   exportButtonLabel: 'Exportálás',
   knownDateDay: 'Nap',
-  knownDateMonth: 'Hónap',
-  knownDateYear: 'Év',
   exportFormatMenuLabel: 'Formátum: {label}',
   exportFailed: 'Az exportálás sikertelen',
   mentionSuggestions: 'Javaslatok',

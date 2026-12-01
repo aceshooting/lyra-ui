@@ -130,6 +130,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Cuir isteach dáta bailí.',
   documentPreviewEmpty: 'Níl aon rud le taispeáint ({type}).',
   documentPreviewTypeImage: 'íomhá',
+  knownDateMonth: 'Mí',
+  knownDateYear: 'Bliain',
   download: 'Íoslódáil',
   progress: 'Dul chun cinn',
   details: 'Sonraí',

@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Hộp chọn',
   previousMonth: 'Tháng trước',
   nextMonth: 'Tháng sau',
+  datePickerTitleDescription: 'Chọn tháng và năm',
   chooseDate: 'Chọn ngày',
   dateInputPastDisabled: 'Ngày không được ở quá khứ.',
   dateInputFutureDisabled: 'Ngày không được ở tương lai.',

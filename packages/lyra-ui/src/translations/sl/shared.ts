@@ -124,6 +124,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Vnesite veljaven datum.',
   documentPreviewEmpty: 'Ni vsebine za prikaz ({type}).',
   documentPreviewTypeImage: 'slika',
+  knownDateMonth: 'Mesec',
+  knownDateYear: 'Leto',
   download: 'Prenesi',
   progress: 'Napredek',
   details: 'Podrobnosti',

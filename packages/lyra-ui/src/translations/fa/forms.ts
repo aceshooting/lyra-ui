@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'کادر ترکیبی',
   previousMonth: 'ماه قبل',
   nextMonth: 'ماه بعد',
+  datePickerTitleDescription: 'ماه و سال را انتخاب کنید',
   chooseDate: 'تاریخ را انتخاب کنید',
   dateInputPastDisabled: 'تاریخ نمی‌تواند در گذشته باشد.',
   dateInputFutureDisabled: 'تاریخ نمی‌تواند در آینده باشد.',

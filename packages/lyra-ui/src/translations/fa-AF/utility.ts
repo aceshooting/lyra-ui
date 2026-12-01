@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'نمایش مورد دیگر',
   exportButtonLabel: 'برون‌بری',
   knownDateDay: 'روز',
-  knownDateMonth: 'ماه',
-  knownDateYear: 'سال',
   exportFormatMenuLabel: 'قالب {label}',
   exportFailed: 'برون‌بری انجام نشد',
   mentionSuggestions: 'پیشنهادها',

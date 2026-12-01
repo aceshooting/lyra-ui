@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Anna kelvollinen päivämäärä.',
   documentPreviewEmpty: 'Ei näytettävää sisältöä ({type}).',
   documentPreviewTypeImage: 'kuva',
+  knownDateMonth: 'Kuukausi',
+  knownDateYear: 'Vuosi',
   download: 'Lataa',
   progress: 'Edistyminen',
   details: 'Tiedot',

@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Lebokake tanggal sing bener.',
   documentPreviewEmpty: 'Ora ana {type} sing bisa ditampilake.',
   documentPreviewTypeImage: 'gambar',
+  knownDateMonth: 'Sasi',
+  knownDateYear: 'Taun',
   download: 'Undhuh',
   progress: 'Kemajuan',
   details: 'Rincian',

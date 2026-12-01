@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Gosi nke ọzọ',
   exportButtonLabel: 'Bupụ',
   knownDateDay: 'Ụbọchị',
-  knownDateMonth: 'Ọnwa',
-  knownDateYear: 'Afọ',
   exportFormatMenuLabel: 'Ụdị {label}',
   exportFailed: 'Enweghị ike ibupụ',
   mentionSuggestions: 'Ndụmọdụ',

@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Show anoda one',
   exportButtonLabel: 'Export am',
   knownDateDay: 'Day',
-  knownDateMonth: 'Month',
-  knownDateYear: 'Year',
   exportFormatMenuLabel: 'Format for {label}',
   exportFailed: 'We no fit export am',
   mentionSuggestions: 'Things e suggest',

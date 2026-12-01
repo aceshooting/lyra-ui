@@ -51,8 +51,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Rodyti kitą',
   exportButtonLabel: 'Eksportuoti',
   knownDateDay: 'Diena',
-  knownDateMonth: 'Mėnuo',
-  knownDateYear: 'Metai',
   exportFormatMenuLabel: '{label} formatas',
   exportFailed: 'Nepavyko eksportuoti',
   mentionSuggestions: 'Pasiūlymai',

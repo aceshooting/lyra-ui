@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Akwatin zaɓi',
   previousMonth: 'Watan da ya gabata',
   nextMonth: 'Wata mai zuwa',
+  datePickerTitleDescription: 'Zaɓi wata da shekara',
   chooseDate: 'Zaɓi kwanan wata',
   dateInputPastDisabled: 'Kwanan wata ba zai iya zama a baya ba.',
   dateInputFutureDisabled: 'Kwanan wata ba zai iya zama a nan gaba ba.',

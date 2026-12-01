@@ -30,6 +30,7 @@ export const LYRA_DEFAULT_countryPickerLabel: LyraMessage = 'Country';
 export const LYRA_DEFAULT_currencyPickerLabel: LyraMessage = 'Currency';
 export const LYRA_DEFAULT_dateInputFutureDisabled: LyraMessage = 'Date cannot be in the future.';
 export const LYRA_DEFAULT_dateInputPastDisabled: LyraMessage = 'Date cannot be in the past.';
+export const LYRA_DEFAULT_datePickerTitleDescription: LyraMessage = 'Choose month and year';
 export const LYRA_DEFAULT_emojiPickerEmpty: LyraMessage = 'No emoji found';
 export const LYRA_DEFAULT_emojiPickerGridLabel: LyraMessage = 'Emoji';
 export const LYRA_DEFAULT_emojiPickerGroupActivities: LyraMessage = 'Activities';

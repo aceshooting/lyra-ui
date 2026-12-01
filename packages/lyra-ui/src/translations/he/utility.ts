@@ -48,8 +48,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'הצג אחר',
   exportButtonLabel: 'ייצוא',
   knownDateDay: 'יום',
-  knownDateMonth: 'חודש',
-  knownDateYear: 'שנה',
   exportFormatMenuLabel: 'פורמט {label}',
   exportFailed: 'הייצוא נכשל',
   mentionSuggestions: 'הצעות',

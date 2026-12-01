@@ -36,6 +36,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kombinētais lodziņš',
   previousMonth: 'Iepriekšējais mēnesis',
   nextMonth: 'Nākamais mēnesis',
+  datePickerTitleDescription: 'Izvēlieties mēnesi un gadu',
   chooseDate: 'Izvēlēties datumu',
   dateInputPastDisabled: 'Datums nevar būt pagātnē.',
   dateInputFutureDisabled: 'Datums nevar būt nākotnē.',

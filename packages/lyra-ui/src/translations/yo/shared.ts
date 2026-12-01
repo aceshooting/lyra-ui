@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Tẹ ọjọ́ tó bófin mu sí i.',
   documentPreviewEmpty: 'Kò sí {type} láti fi hàn.',
   documentPreviewTypeImage: 'àwòrán',
+  knownDateMonth: 'Oṣù',
+  knownDateYear: 'Ọdún',
   download: 'Ṣe ìgbàsílẹ̀',
   progress: 'Ìlọsíwájú',
   details: 'Àlàyé',

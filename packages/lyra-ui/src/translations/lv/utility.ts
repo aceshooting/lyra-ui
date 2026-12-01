@@ -48,8 +48,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Rādīt citu',
   exportButtonLabel: 'Eksportēt',
   knownDateDay: 'Diena',
-  knownDateMonth: 'Mēnesis',
-  knownDateYear: 'Gads',
   exportFormatMenuLabel: '{label} formāts',
   exportFailed: 'Eksportēšana neizdevās',
   mentionSuggestions: 'Ieteikumi',

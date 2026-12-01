@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Въведете валидна дата.',
   documentPreviewEmpty: 'Няма {type} за показване.',
   documentPreviewTypeImage: 'изображение',
+  knownDateMonth: 'Месец',
+  knownDateYear: 'Година',
   download: 'Изтегли',
   progress: 'Напредък',
   details: 'Подробности',

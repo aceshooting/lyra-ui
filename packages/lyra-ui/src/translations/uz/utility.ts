@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Boshqasini koʻrsatish',
   exportButtonLabel: 'Eksport qilish',
   knownDateDay: 'Kun',
-  knownDateMonth: 'Oy',
-  knownDateYear: 'Yil',
   exportFormatMenuLabel: '{label} formati',
   exportFailed: 'Eksport qilib boʻlmadi',
   mentionSuggestions: 'Takliflar',

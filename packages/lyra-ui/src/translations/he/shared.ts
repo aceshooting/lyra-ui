@@ -118,6 +118,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'הזן תאריך חוקי.',
   documentPreviewEmpty: 'אין {type} לתצוגה.',
   documentPreviewTypeImage: 'תמונה',
+  knownDateMonth: 'חודש',
+  knownDateYear: 'שנה',
   download: 'הורד',
   progress: 'התקדמות',
   details: 'פרטים',

@@ -145,6 +145,56 @@ export const styles = css`
   :where([part="title"]):focus-visible {
     ${focusRing}
   }
+  /* The zoom-out affordance: a decorative down caret after the title. */
+  [part="title"] .caret {
+    display: inline-block;
+    inline-size: var(--lr-size-0-375rem);
+    block-size: var(--lr-size-0-375rem);
+    margin-inline-start: var(--lr-space-xs);
+    margin-block-end: var(--lr-size-0-1875rem);
+    vertical-align: middle;
+    border-inline-end: var(--lr-border-width-medium) solid currentColor;
+    border-block-end: var(--lr-border-width-medium) solid currentColor;
+    transform: rotate(45deg);
+  }
+  .caption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  [part="month-select"],
+  [part="year-select"] {
+    min-block-size: var(--lr-icon-button-size);
+    max-inline-size: 100%;
+    padding-inline: var(--lr-space-xs);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    background: var(--lr-date-picker-bg, var(--lr-color-surface));
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: var(--lr-font-weight-semibold);
+    ${interactiveTransition}
+  }
+  :where([part="month-select"], [part="year-select"]):hover:not(:disabled) {
+    background: var(--lr-date-picker-nav-hover-bg, var(--lr-color-brand-quiet));
+  }
+  :where([part="month-select"], [part="year-select"]):active:not(:disabled) {
+    background: var(
+      --lr-date-picker-nav-active-bg,
+      ${activeFill('var(--lr-date-picker-nav-hover-bg, var(--lr-color-brand-quiet))')}
+    );
+  }
+  :where([part="month-select"], [part="year-select"]):disabled {
+    cursor: not-allowed;
+    opacity: var(--lr-date-picker-disabled-opacity, var(--lr-opacity-disabled));
+  }
+  :where([part="month-select"], [part="year-select"]):focus-visible {
+    ${focusRing}
+  }
   [part="previous"],
   [part="next"] {
     display: inline-flex;
@@ -250,6 +300,18 @@ export const styles = css`
     block-size: var(--lr-date-picker-cell-size, var(--_lr-cell-size));
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
+  }
+  /* Week granularity: a week number picks its row (pointer shortcut; keyboard picks any day). */
+  [part="weeknumber"][data-selectable] {
+    cursor: pointer;
+    border-radius: var(--lr-date-picker-radius, var(--_lr-date-picker-radius));
+    ${interactiveTransition}
+  }
+  /* no-pressed-state: a pointer-only shortcut outside the accessibility tree; the press commits
+     the row, whose day cells then paint the selected state. */
+  [part="weeknumber"][data-selectable]:hover {
+    background: var(--lr-date-picker-day-hover-bg, var(--lr-color-brand-quiet));
+    color: var(--lr-color-text);
   }
   [part="week"] {
     display: contents;

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Bosca teaglama',
   previousMonth: 'An mhí roimhe seo',
   nextMonth: 'An chéad mhí eile',
+  datePickerTitleDescription: 'Roghnaigh mí agus bliain',
   chooseDate: 'Roghnaigh dáta',
   dateInputPastDisabled: 'Ní féidir leis an dáta a bheith san am atá caite.',
   dateInputFutureDisabled: 'Ní féidir leis an dáta a bheith san am atá le teacht.',

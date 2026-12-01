@@ -124,6 +124,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Введіть коректну дату.',
   documentPreviewEmpty: 'Немає вмісту типу {type} для перегляду.',
   documentPreviewTypeImage: 'зображення',
+  knownDateMonth: 'Місяць',
+  knownDateYear: 'Рік',
   download: 'Завантажити',
   progress: 'Виконання',
   details: 'Докладніше',

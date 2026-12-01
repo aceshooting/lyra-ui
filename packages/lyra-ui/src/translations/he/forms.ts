@@ -36,6 +36,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'תיבה משולבת',
   previousMonth: 'החודש הקודם',
   nextMonth: 'החודש הבא',
+  datePickerTitleDescription: 'בחירת חודש ושנה',
   chooseDate: 'בחר תאריך',
   dateInputPastDisabled: 'התאריך לא יכול להיות בעבר.',
   dateInputFutureDisabled: 'התאריך לא יכול להיות בעתיד.',

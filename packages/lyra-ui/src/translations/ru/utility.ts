@@ -51,8 +51,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Показать другой',
   exportButtonLabel: 'Экспорт',
   knownDateDay: 'День',
-  knownDateMonth: 'Месяц',
-  knownDateYear: 'Год',
   exportFormatMenuLabel: 'Формат: {label}',
   exportFailed: 'Не удалось выполнить экспорт',
   mentionSuggestions: 'Подсказки',

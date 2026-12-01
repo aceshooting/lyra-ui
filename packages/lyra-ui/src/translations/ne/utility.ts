@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'अर्को देखाउनुहोस्',
   exportButtonLabel: 'निर्यात गर्नुहोस्',
   knownDateDay: 'दिन',
-  knownDateMonth: 'महिना',
-  knownDateYear: 'वर्ष',
   exportFormatMenuLabel: '{label} ढाँचा',
   exportFailed: 'निर्यात गर्न सकिएन',
   mentionSuggestions: 'सुझावहरू',

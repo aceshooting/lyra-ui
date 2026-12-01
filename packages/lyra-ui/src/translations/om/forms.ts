@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Saanduqa filannoo',
   previousMonth: 'Ji\'a darbe',
   nextMonth: 'Ji\'a itti aanu',
+  datePickerTitleDescription: 'Ji\'aa fi waggaa filadhu',
   chooseDate: 'Guyyaa filadhu',
   dateInputPastDisabled: 'Guyyaa darbe filachuun hin danda\'amu.',
   dateInputFutureDisabled: 'Guyyaa fuulduraa filachuun hin danda\'amu.',

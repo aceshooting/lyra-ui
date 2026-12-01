@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Shigar da ingantaccen kwanan wata.',
   documentPreviewEmpty: 'Babu {type} da za a nuna.',
   documentPreviewTypeImage: 'hoto',
+  knownDateMonth: 'Wata',
+  knownDateYear: 'Shekara',
   download: 'Sauke',
   progress: 'Ci gaba',
   details: 'Cikakkun bayanai',

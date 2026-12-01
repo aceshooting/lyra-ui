@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Σύνθετο πλαίσιο',
   previousMonth: 'Προηγούμενος μήνας',
   nextMonth: 'Επόμενος μήνας',
+  datePickerTitleDescription: 'Επιλογή μήνα και έτους',
   chooseDate: 'Επιλογή ημερομηνίας',
   dateInputPastDisabled: 'Η ημερομηνία δεν μπορεί να είναι στο παρελθόν.',
   dateInputFutureDisabled: 'Η ημερομηνία δεν μπορεί να είναι στο μέλλον.',

@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kombinationsfeld',
   previousMonth: 'Voriger Monat',
   nextMonth: 'Nächster Monat',
+  datePickerTitleDescription: 'Monat und Jahr auswählen',
   chooseDate: 'Datum auswählen',
   dateInputPastDisabled: 'Das Datum darf nicht in der Vergangenheit liegen.',
   dateInputFutureDisabled: 'Das Datum darf nicht in der Zukunft liegen.',

@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Hãy nhập ngày hợp lệ.',
   documentPreviewEmpty: 'Không có {type} để hiển thị.',
   documentPreviewTypeImage: 'hình ảnh',
+  knownDateMonth: 'Tháng',
+  knownDateYear: 'Năm',
   download: 'Tải xuống',
   progress: 'Tiến độ',
   details: 'Chi tiết',

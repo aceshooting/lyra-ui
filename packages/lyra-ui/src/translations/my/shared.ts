@@ -106,6 +106,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'မှန်ကန်သော ရက်စွဲကို ထည့်ပါ။',
   documentPreviewEmpty: 'ပြရန် {type} မရှိပါ။',
   documentPreviewTypeImage: 'ပုံ',
+  knownDateMonth: 'လ',
+  knownDateYear: 'နှစ်',
   download: 'ဒေါင်းလုဒ်လုပ်ရန်',
   progress: 'တိုးတက်မှု',
   details: 'အသေးစိတ်',

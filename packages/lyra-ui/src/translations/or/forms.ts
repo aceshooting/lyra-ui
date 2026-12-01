@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'କମ୍ବୋବକ୍ସ',
   previousMonth: 'ପୂର୍ବ ମାସ',
   nextMonth: 'ପରବର୍ତ୍ତୀ ମାସ',
+  datePickerTitleDescription: 'ମାସ ଏବଂ ବର୍ଷ ବାଛନ୍ତୁ',
   chooseDate: 'ତାରିଖ ଚୟନ କରନ୍ତୁ',
   dateInputPastDisabled: 'ତାରିଖ ଅତୀତର ହୋଇପାରିବ ନାହିଁ।',
   dateInputFutureDisabled: 'ତାରିଖ ଭବିଷ୍ୟତର ହୋଇପାରିବ ନାହିଁ।',

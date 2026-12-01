@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Weka tarehe halali.',
   documentPreviewEmpty: 'Hakuna {type} ya kuonyesha.',
   documentPreviewTypeImage: 'picha',
+  knownDateMonth: 'Mwezi',
+  knownDateYear: 'Mwaka',
   download: 'Pakua',
   progress: 'Maendeleo',
   details: 'Maelezo',

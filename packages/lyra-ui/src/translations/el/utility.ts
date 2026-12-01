@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Εμφάνιση άλλου',
   exportButtonLabel: 'Εξαγωγή',
   knownDateDay: 'Ημέρα',
-  knownDateMonth: 'Μήνας',
-  knownDateYear: 'Έτος',
   exportFormatMenuLabel: 'Μορφή {label}',
   exportFailed: 'Η εξαγωγή απέτυχε',
   mentionSuggestions: 'Προτάσεις',

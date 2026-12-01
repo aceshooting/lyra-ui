@@ -108,6 +108,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Tinye ụbọchị ziri ezi.',
   documentPreviewEmpty: 'Enweghị {type} a ga-egosi.',
   documentPreviewTypeImage: 'onyonyo',
+  knownDateMonth: 'Ọnwa',
+  knownDateYear: 'Afọ',
   download: 'Budata',
   progress: 'Ọganihu',
   details: 'Nkọwa',

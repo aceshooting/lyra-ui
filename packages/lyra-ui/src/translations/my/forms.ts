@@ -28,6 +28,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'ပေါင်းစပ်ရွေးချယ်မှု',
   previousMonth: 'ယခင်လ',
   nextMonth: 'နောက်လ',
+  datePickerTitleDescription: 'လနှင့် နှစ်ကို ရွေးပါ',
   chooseDate: 'ရက်စွဲ ရွေးရန်',
   dateInputPastDisabled: 'အတိတ်ရက်စွဲ မဖြစ်ရပါ။',
   dateInputFutureDisabled: 'အနာဂတ်ရက်စွဲ မဖြစ်ရပါ။',

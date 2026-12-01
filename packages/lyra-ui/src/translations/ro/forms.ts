@@ -36,6 +36,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Casetă combinată',
   previousMonth: 'Luna precedentă',
   nextMonth: 'Luna următoare',
+  datePickerTitleDescription: 'Alegeți luna și anul',
   chooseDate: 'Alege o dată',
   dateInputPastDisabled: 'Data nu poate fi în trecut.',
   dateInputFutureDisabled: 'Data nu poate fi în viitor.',

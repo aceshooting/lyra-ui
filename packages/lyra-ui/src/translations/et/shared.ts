@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Sisestage kehtiv kuupäev.',
   documentPreviewEmpty: 'Kuvatav sisu puudub ({type}).',
   documentPreviewTypeImage: 'pilt',
+  knownDateMonth: 'Kuu',
+  knownDateYear: 'Aasta',
   download: 'Laadi alla',
   progress: 'Edenemine',
   details: 'Üksikasjad',

@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'ሌላ አሳይ',
   exportButtonLabel: 'ላክ',
   knownDateDay: 'ቀን',
-  knownDateMonth: 'ወር',
-  knownDateYear: 'ዓመት',
   exportFormatMenuLabel: 'የ{label} ቅርጸት',
   exportFailed: 'መላክ አልተሳካም',
   mentionSuggestions: 'ጥቆማዎች',

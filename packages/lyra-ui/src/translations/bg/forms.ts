@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Комбинирано поле',
   previousMonth: 'Предишен месец',
   nextMonth: 'Следващ месец',
+  datePickerTitleDescription: 'Изберете месец и година',
   chooseDate: 'Изберете дата',
   dateInputPastDisabled: 'Датата не може да е в миналото.',
   dateInputFutureDisabled: 'Датата не може да е в бъдещето.',

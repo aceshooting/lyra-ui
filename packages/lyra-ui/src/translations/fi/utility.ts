@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Näytä toinen',
   exportButtonLabel: 'Vie',
   knownDateDay: 'Päivä',
-  knownDateMonth: 'Kuukausi',
-  knownDateYear: 'Vuosi',
   exportFormatMenuLabel: 'Muoto: {label}',
   exportFailed: 'Vienti epäonnistui',
   mentionSuggestions: 'Ehdotukset',

@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'د ګډ لټون انتخاب',
   previousMonth: 'تېره میاشت',
   nextMonth: 'راتلونکې میاشت',
+  datePickerTitleDescription: 'میاشت او کال وټاکئ',
   chooseDate: 'نېټه غوره کړئ',
   dateInputPastDisabled: 'نېټه باید تېره نه وي.',
   dateInputFutureDisabled: 'نېټه باید راتلونکې نه وي.',

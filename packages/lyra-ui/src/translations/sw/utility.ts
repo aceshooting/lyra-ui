@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Onyesha nyingine',
   exportButtonLabel: 'Hamisha',
   knownDateDay: 'Siku',
-  knownDateMonth: 'Mwezi',
-  knownDateYear: 'Mwaka',
   exportFormatMenuLabel: 'Muundo wa {label}',
   exportFailed: 'Uhamishaji umeshindwa',
   mentionSuggestions: 'Mapendekezo',

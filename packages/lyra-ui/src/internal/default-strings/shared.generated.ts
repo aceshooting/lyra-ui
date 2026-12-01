@@ -89,6 +89,8 @@ export const LYRA_DEFAULT_items: LyraMessage = {
     other: 'items',
   };
 export const LYRA_DEFAULT_jumpToLatest: LyraMessage = 'Jump to latest';
+export const LYRA_DEFAULT_knownDateMonth: LyraMessage = 'Month';
+export const LYRA_DEFAULT_knownDateYear: LyraMessage = 'Year';
 export const LYRA_DEFAULT_largeDataInvalid: LyraMessage = 'The data cannot be displayed because {column} is invalid.';
 export const LYRA_DEFAULT_largeDataLimit: LyraMessage = 'The data cannot be displayed because it exceeds the limit of {limit}.';
 export const LYRA_DEFAULT_legendTypeHidden: LyraMessage = '{label} hidden';

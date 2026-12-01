@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'മറ്റൊന്ന് കാണിക്കുക',
   exportButtonLabel: 'എക്സ്പോർട്ട് ചെയ്യുക',
   knownDateDay: 'ദിവസം',
-  knownDateMonth: 'മാസം',
-  knownDateYear: 'വർഷം',
   exportFormatMenuLabel: '{label} ഫോർമാറ്റ്',
   exportFailed: 'എക്സ്പോർട്ട് ചെയ്യാനായില്ല',
   mentionSuggestions: 'നിർദ്ദേശങ്ങൾ',

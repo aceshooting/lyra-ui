@@ -51381,6 +51381,16 @@
       "surface": {
         "attributes": [
           {
+            "name": "caption-layout",
+            "property": "captionLayout",
+            "type": "LyraDatePickerCaptionLayout",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "label"
+          },
+          {
             "name": "disable-future",
             "property": "disableFuture",
             "type": "boolean",
@@ -51459,6 +51469,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "card"
+          },
+          {
+            "name": "granularity",
+            "property": "granularity",
+            "type": "LyraDatePickerGranularity",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "day"
           },
           {
             "name": "locale",
@@ -51652,6 +51672,16 @@
             "hasDefault": false
           },
           {
+            "name": "captionLayout",
+            "attribute": "caption-layout",
+            "type": "LyraDatePickerCaptionLayout",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "label"
+          },
+          {
             "name": "dayContent",
             "attribute": null,
             "type": "LyraDatePickerDayContent | undefined",
@@ -51739,6 +51769,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "card"
+          },
+          {
+            "name": "granularity",
+            "attribute": "granularity",
+            "type": "LyraDatePickerGranularity",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "day"
           },
           {
             "name": "isDateDisabled",
@@ -52138,6 +52178,10 @@
             "deprecated": null
           },
           {
+            "name": "month-select",
+            "deprecated": null
+          },
+          {
             "name": "months",
             "deprecated": null
           },
@@ -52211,6 +52255,10 @@
           },
           {
             "name": "weeknumbers",
+            "deprecated": null
+          },
+          {
+            "name": "year-select",
             "deprecated": null
           }
         ],

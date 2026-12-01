@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Kombinált lista',
   previousMonth: 'Előző hónap',
   nextMonth: 'Következő hónap',
+  datePickerTitleDescription: 'Hónap és év kiválasztása',
   chooseDate: 'Dátum kiválasztása',
   dateInputPastDisabled: 'A dátum nem lehet a múltban.',
   dateInputFutureDisabled: 'A dátum nem lehet a jövőben.',

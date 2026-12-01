@@ -42,8 +42,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Tampilake liyane',
   exportButtonLabel: 'Ekspor',
   knownDateDay: 'Dina',
-  knownDateMonth: 'Sasi',
-  knownDateYear: 'Taun',
   exportFormatMenuLabel: 'Format {label}',
   exportFailed: 'Ora bisa ngekspor',
   mentionSuggestions: 'Saran',

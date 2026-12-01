@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'Құрама өріс',
   previousMonth: 'Алдыңғы ай',
   nextMonth: 'Келесі ай',
+  datePickerTitleDescription: 'Ай мен жылды таңдаңыз',
   chooseDate: 'Күнді таңдау',
   dateInputPastDisabled: 'Күн өткен уақытта болмауы керек.',
   dateInputFutureDisabled: 'Күн болашақта болмауы керек.',

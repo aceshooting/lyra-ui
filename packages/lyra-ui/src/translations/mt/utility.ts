@@ -54,8 +54,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Uri ieħor',
   exportButtonLabel: 'Esporta',
   knownDateDay: 'Jum',
-  knownDateMonth: 'Xahar',
-  knownDateYear: 'Sena',
   exportFormatMenuLabel: 'Format {label}',
   exportFailed: 'L-esportazzjoni falliet',
   mentionSuggestions: 'Suġġerimenti',

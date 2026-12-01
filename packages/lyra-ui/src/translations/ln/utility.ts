@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Emonisa mosusu',
   exportButtonLabel: 'Exporter',
   knownDateDay: 'Mokolo',
-  knownDateMonth: 'Sanza',
-  knownDateYear: 'Mobu',
   exportFormatMenuLabel: 'Format ya {label}',
   exportFailed: 'Koexporter elongi te',
   mentionSuggestions: 'Ba suggestion',

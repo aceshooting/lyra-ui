@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'కాంబోబాక్స్',
   previousMonth: 'మునుపటి నెల',
   nextMonth: 'తదుపరి నెల',
+  datePickerTitleDescription: 'నెల మరియు సంవత్సరాన్ని ఎంచుకోండి',
   chooseDate: 'తేదీని ఎంచుకోండి',
   dateInputPastDisabled: 'గతంలోని తేదీని ఎంచుకోలేరు.',
   dateInputFutureDisabled: 'భవిష్యత్తులోని తేదీని ఎంచుకోలేరు.',

@@ -54,8 +54,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'Taispeáin ceann eile',
   exportButtonLabel: 'Easpórtáil',
   knownDateDay: 'Lá',
-  knownDateMonth: 'Mí',
-  knownDateYear: 'Bliain',
   exportFormatMenuLabel: 'Formáid {label}',
   exportFailed: 'Theip ar an easpórtáil',
   mentionSuggestions: 'Moltaí',

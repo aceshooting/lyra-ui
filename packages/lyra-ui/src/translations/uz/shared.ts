@@ -112,6 +112,8 @@ const strings: LyraLocaleStrings = {
   dateInputInvalid: 'Yaroqli sanani kiriting.',
   documentPreviewEmpty: 'Koʻrsatish uchun {type} yoʻq.',
   documentPreviewTypeImage: 'rasm',
+  knownDateMonth: 'Oy',
+  knownDateYear: 'Yil',
   download: 'Yuklab olish',
   progress: 'Jarayon',
   details: 'Tafsilotlar',

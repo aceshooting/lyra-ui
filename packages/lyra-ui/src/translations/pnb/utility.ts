@@ -45,8 +45,6 @@ const strings: LyraLocaleStrings = {
   randomContentNext: 'ہور وکھاؤ',
   exportButtonLabel: 'برآمد کرو',
   knownDateDay: 'دن',
-  knownDateMonth: 'مہینہ',
-  knownDateYear: 'سال',
   exportFormatMenuLabel: '{label} فارمیٹ',
   exportFailed: 'برآمد کرن وچ ناکامی',
   mentionSuggestions: 'تجاویز',

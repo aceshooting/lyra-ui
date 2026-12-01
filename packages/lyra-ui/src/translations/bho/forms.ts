@@ -34,6 +34,7 @@ const strings: LyraLocaleStrings = {
   comboboxLabel: 'मिश्रित चयन',
   previousMonth: 'पिछला महीना',
   nextMonth: 'अगिला महीना',
+  datePickerTitleDescription: 'महीना आ साल चुनीं',
   chooseDate: 'तारीख चुनीं',
   dateInputPastDisabled: 'तारीख बीतल समय में ना हो सके।',
   dateInputFutureDisabled: 'तारीख आगे के समय में ना हो सके।',
