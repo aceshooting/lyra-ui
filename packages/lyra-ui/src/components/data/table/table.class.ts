@@ -839,7 +839,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Marks server pagination as indeterminate -- the caller has no total item count, only whether
    *  one more page exists (`hasNext`). Forwarded to the nested `<lr-pagination>` as its own
    *  indeterminate mode (a `total="-1"` sentinel; see that component's docs), which then renders
-   *  previous/next only, with no numbered page list and no item-range summary. A dedicated boolean
+   *  previous/next around a page-number field, with no numbered page list, no `/ totalPages`
+   *  readout and no item-range summary. A dedicated boolean
    *  rather than a second magic `totalItems` value: `totalItems="-1"` already means "derive from
    *  the currently matching rows", and stacking a different meaning onto another negative number
    *  would be exactly the kind of easy-to-mistake sentinel this library avoids elsewhere. Ignored

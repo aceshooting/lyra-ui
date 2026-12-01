@@ -419,7 +419,7 @@ changing borrowed row content or callback-dependent external state in place.
 - `page: number = 0` (`page`, reflected) — zero-based.
 - `pageCount: number` (read-only, JS-only).
 - `paginationFormat: 'standard' | 'compact' = 'standard'` (`pagination-format`) selects the numbered pager or page field. Set `paginationWithSummary` (`pagination-with-summary`) to show the item range in `page-summary`. Grouped client pages count top-level groups.
-- `unknownTotal: boolean = false` (`unknown-total`) enables an open-ended server pager. Set `hasNext` (`has-next`, defaults to true) to false at the final page.
+- `unknownTotal: boolean = false` (`unknown-total`) enables an open-ended server pager: previous/next around a page-number field, with no page count or summary. Set `hasNext` (`has-next`, defaults to true) to false at the final page.
 - `pageSize: number = 20` (`page-size`).
 - `pageSizeOptions: readonly number[] = [10, 20, 50, 100]` (JS-only). A finite current `pageSize`
   absent from this list is still inserted into the selector, keeping visible and IDL state aligned.
@@ -1071,7 +1071,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   mode slices rows and updates `page`; server mode leaves `page` controlled and bounds the supplied
   page to `pageSize`
 - `unknownTotal: boolean = false` (attribute `unknown-total`, reflected) — server pagination with
-  no total, only `hasNext`: the pager's indeterminate mode (previous/next only). Ignored outside
+  no total, only `hasNext`: the pager's indeterminate mode (previous/next around a page-number
+  field; no numbered page list, `/ totalPages` readout or item-range summary). Ignored outside
   `paginationMode: 'server'`
 - `hasNext: boolean = true` (attribute `has-next`, reflected) — whether another page exists;
   read only with `unknownTotal`

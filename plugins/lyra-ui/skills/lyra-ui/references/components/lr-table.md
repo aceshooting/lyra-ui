@@ -382,7 +382,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   mode slices rows and updates `page`; server mode leaves `page` controlled and bounds the supplied
   page to `pageSize`
 - `unknownTotal: boolean = false` (attribute `unknown-total`, reflected) — server pagination with
-  no total, only `hasNext`: the pager's indeterminate mode (previous/next only). Ignored outside
+  no total, only `hasNext`: the pager's indeterminate mode (previous/next around a page-number
+  field; no numbered page list, `/ totalPages` readout or item-range summary). Ignored outside
   `paginationMode: 'server'`
 - `hasNext: boolean = true` (attribute `has-next`, reflected) — whether another page exists;
   read only with `unknownTotal`
