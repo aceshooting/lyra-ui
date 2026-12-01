@@ -308,8 +308,8 @@ and present localized application recovery text to users.
 
 ## Live dashboards
 
-`dashboardCatalog()` and the `liveDashboardCatalog` preset add reviewed dashboard roles (gauges,
-sparklines, progress, funnels, tabs, timelines, series charts, treemaps, sankeys, heatmaps, data grids,
+`dashboardCatalog()` and the `liveDashboardCatalog` preset add reviewed dashboard roles (titled
+`panel` cards that readers can maximize and restore, gauges, sparklines, progress, funnels, tabs, timelines, series charts, treemaps, sankeys, heatmaps, data grids,
 time ranges, filter bars, value formatting, callouts, tags, statistics charts and more); the full
 overlay is a reviewed pool, so prompt with a preset or a `subsetCatalog()` of it. `mapCatalog(base,
 { mapStyle, regions? })` adds markers and choropleth regions over a host-owned basemap, and

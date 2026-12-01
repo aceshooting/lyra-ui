@@ -5,8 +5,9 @@ import type { LyraGenCatalogPresetName } from './catalogs/presets.js';
 export { catalogPresetNames, catalogPresetRoles } from './catalogs/presets.js';
 export type { LyraGenCatalogPresetName } from './catalogs/presets.js';
 import { answerBlockComponents } from './catalogs/blocks.js';
-import { dashboardComponents } from './catalogs/dashboard.js';
-export { dashboardRoleNames } from './catalogs/dashboard.js';
+import { dashboardComponents, type LyraGenDashboardPanelOptions } from './catalogs/dashboard.js';
+export { dashboardPanelRole, dashboardRoleNames } from './catalogs/dashboard.js';
+export type { LyraGenDashboardPanelOptions } from './catalogs/dashboard.js';
 import { mapComponents, type LyraGenMapOptions } from './catalogs/geo.js';
 import { mediaComponents, type LyraGenMediaOptions } from './catalogs/answers-media.js';
 import { mcpAppActions, mcpAppComponents, type LyraGenMcpAppOptions } from './catalogs/mcp.js';
@@ -84,15 +85,22 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
 }
 
 /**
- * Opt-in overlay adding the reviewed live-dashboard roles: metrics (`gauge`, `sparkline`,
+ * Opt-in overlay adding the reviewed live-dashboard roles: a titled `panel` card (`lr-widget`) whose
+ * maximize toggle is on and collapse toggle off unless `options.panel` says otherwise, metrics (`gauge`, `sparkline`,
  * `progress-bar`, `progress-ring`, `budget-meter`, `number-ticker`, `funnel`, `poll-status`),
  * structure (`tabs` with `tab` and `tab-panel`, `details`, `timeline` with `timeline-item`) and
  * charts (`series-chart`, `treemap`, `sankey`, `word-cloud`). The result has id
  * `<base id>+dashboard` and the base version; the base catalog is not modified. Throws a `TypeError`
  * when the base already defines one of the added roles.
  */
-export function dashboardCatalog(base: LyraGenCatalog = initialCatalog): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...dashboardComponents(base) } });
+export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options: LyraGenDashboardOptions = {}): LyraGenCatalog {
+  return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...dashboardComponents(base, options) } });
+}
+
+/** Host policy for `dashboardCatalog()`. */
+export interface LyraGenDashboardOptions {
+  /** Controls every generated `panel` card: maximize (default on) and collapse (default off). */
+  readonly panel?: LyraGenDashboardPanelOptions;
 }
 
 /**
@@ -101,7 +109,7 @@ export function dashboardCatalog(base: LyraGenCatalog = initialCatalog): LyraGen
  * one, or `subsetCatalog()` it to the roles a request needs.
  */
 export const liveDashboardRoles: readonly string[] = Object.freeze([
-  'stack', 'row', 'text', 'heading', 'card', 'badge', 'alert', 'empty', 'skeleton', 'stat', 'table', 'chart', 'slider', 'switch', 'select', 'option',
+  'stack', 'row', 'text', 'heading', 'card', 'panel', 'badge', 'alert', 'empty', 'skeleton', 'stat', 'table', 'chart', 'slider', 'switch', 'select', 'option',
   'gauge', 'sparkline', 'progress-bar', 'progress-ring', 'budget-meter', 'number-ticker', 'funnel', 'poll-status',
   'tabs', 'tab', 'tab-panel', 'details', 'series-chart', 'heatmap', 'data-grid', 'time-range', 'filter-bar',
   'format-number', 'relative-time', 'callout', 'tag',

@@ -16,6 +16,7 @@ const overlayRoles = Object.keys(overlay.components).filter(role => !Object.hasO
 
 /** Authored independently of the reviewed examples; every overlay role needs one (checked below). */
 const scenarios: Readonly<Record<string, LyraGenNode>> = {
+  panel: { id: 'subject', type: 'panel', props: { label: 'Disk usage', sublabel: 'All volumes' }, children: [{ id: 'panel-text', type: 'text', text: '86% used across 4 volumes.' }] },
   gauge: { id: 'subject', type: 'gauge', props: { label: 'Disk usage', value: 86, min: 0, max: 100, valueText: '86%', thresholds: [{ at: 0, variant: 'success' }, { at: 70, variant: 'warning' }, { at: 85, variant: 'danger' }] } },
   sparkline: { id: 'subject', type: 'sparkline', props: { label: 'Error rate this week', values: [3, 2, 4, 1, 0, 2, 1], mark: 'bar', trend: 'negative' } },
   'progress-bar': { id: 'subject', type: 'progress-bar', props: { label: 'Backfill progress', value: 65, max: 100, withValue: true, variant: 'brand' } },
@@ -121,6 +122,27 @@ describe('dashboard overlay rendered qualification', () => {
         await expect(host).to.be.accessible();
       }
     } finally { await setReducedMotion('no-preference'); }
+  });
+
+  it('maximizes a generated panel card and restores it in place under host policy', async () => {
+    const root: LyraGenNode = { id: 'root', type: 'stack', children: [
+      { id: 'subject', type: 'panel', props: { label: 'Disk usage' }, children: [{ id: 'panel-text', type: 'text', text: '86% used.' }] },
+    ] };
+    const { host, subject } = await mount(root, liveDashboardCatalog);
+    const panel = subject as UpdatingElement & { expandable: boolean; collapsible: boolean; fullscreen: boolean };
+    expect([panel.expandable, panel.collapsible, panel.fullscreen]).to.deep.equal([true, false, false]);
+    const toggle = () => panel.shadowRoot!.querySelector<HTMLButtonElement>('[part~="fullscreen-button"]');
+    expect(toggle() !== null).to.equal(true);
+    toggle()!.click();
+    await waitUntil(() => panel.fullscreen, 'The panel maximizes from its toggle');
+    await panel.updateComplete;
+    await expect(host).to.be.accessible();
+    toggle()!.click();
+    await waitUntil(() => !panel.fullscreen, 'The panel restores from the same toggle');
+    expect(panel.parentNode === subject.parentNode && host.shadowRoot!.contains(panel)).to.equal(true);
+    const locked = dashboardCatalog(initialCatalog, { panel: { expandable: false, collapsible: true } });
+    const { subject: plain } = await mount({ id: 'subject', type: 'panel', props: { label: 'Disk usage' } }, locked);
+    expect([Reflect.get(plain, 'expandable'), Reflect.get(plain, 'collapsible')]).to.deep.equal([false, true]);
   });
 
   it('drives a gauge and a progress bar live from one slider through reads', async () => {

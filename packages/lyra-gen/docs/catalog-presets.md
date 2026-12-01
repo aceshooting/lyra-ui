@@ -164,10 +164,17 @@ dashboards. Every role renders from plain bounded JSON; formatters, callbacks, c
 and row hooks stay host-owned and unreachable from generated content. It throws a `TypeError` when the
 base already defines one of the added roles.
 
+`panel` is the titled dashboard card (`lr-widget`): generated content supplies only `label`, an
+optional `sublabel` and its children. Every panel gets a maximize toggle that opens it fullscreen and
+restores it in place (Escape and the backdrop also restore it); the collapse toggle is off. Both are
+host policy: `dashboardCatalog(base, { panel: { expandable, collapsible } })` changes them for every
+panel, and generated content can neither set them nor see them in the prompt. `dashboardPanelRole()`
+returns the same role for a host-assembled catalog.
+
 | Group | Roles |
 | --- | --- |
 | Metrics and status | `gauge` (up to 8 `thresholds`), `sparkline` (1-500 `values`), `progress-bar`, `progress-ring`, `budget-meter`, `number-ticker`, `funnel` (1-12 `stages`, optional `comparison`), `poll-status` |
-| Structure | `tabs` with `tab` (slot `nav`, `panel`) and `tab-panel` (`name`), `details`, `timeline` with `timeline-item` (ISO `timestamp`) |
+| Structure | `panel` (titled card, maximize on by default), `tabs` with `tab` (slot `nav`, `panel`) and `tab-panel` (`name`), `details`, `timeline` with `timeline-item` (ISO `timestamp`) |
 | Charts | `series-chart` (`lr-chart`: up to 8 series over 200 categories, stacked, area, horizontal, pie, radar or a second axis), `treemap` (three levels), `sankey` (50 nodes, 200 links), `word-cloud` (200 words) |
 | Data and controls | `heatmap` (matrix up to 50 by 50), `data-grid` (16 columns `c0`-`c15`, 500 rows, client-side only), `time-range` (binds `start`/`end`), `filter-bar` (up to 12 select filters, binds `value`) |
 | Values and status | `format-number`, `format-date`, `relative-time`, `format-bytes` (raw values, reader-locale formatting), `callout`, `tag`, `chip`, read-only `rating`, `kbd`, `divider`, `avatar`, `avatar-group` (initials only; images are never generated) |
@@ -177,7 +184,7 @@ base already defines one of the added roles.
 | Structure and statistics | `accordion` with `accordion-item`, read-only `tree` (three levels), `box-plot`, `histogram` (2000 values), `scatter-chart` (1000 points per series) |
 
 `liveDashboardCatalog` (id `lyra-reviewed+dashboard/live`) narrows the overlay to
-`liveDashboardRoles`: the common layout roles, `stat`, `table`, `chart`, the `slider`, `switch` and
+`liveDashboardRoles`: the common layout roles, `panel`, `stat`, `table`, `chart`, the `slider`, `switch` and
 `select` controls and the dashboard metrics, structure, chart and control roles plus number and
 relative-time formatting, callouts and tags, with no actions. The full overlay is larger than one
 prompt budget; select a preset or `subsetCatalog()` it per request. Controls drive other panels without a

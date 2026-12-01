@@ -83,6 +83,7 @@
         "dashboardPageWindow": "dashboard.d.ts#dashboardPageWindow",
         "DashboardPageWindow": "dashboard.d.ts#DashboardPageWindow",
         "DashboardPanel": "dashboard.d.ts#DashboardPanel",
+        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
         "DashboardPublicComponent": "export.d.ts#DashboardPublicComponent",
         "DashboardQueryContext": "live-data.d.ts#DashboardQueryContext",
         "DashboardQueryDefinition": "live-data.d.ts#DashboardQueryDefinition",
@@ -206,6 +207,8 @@
         "LyraGenCondition": "types.d.ts#LyraGenCondition",
         "LyraGenConditionOperator": "types.d.ts#LyraGenConditionOperator",
         "LyraGenConversionOptions": "converters.d.ts#LyraGenConversionOptions",
+        "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenDataQuery": "types.d.ts#LyraGenDataQuery",
         "LyraGenDataReference": "types.d.ts#LyraGenDataReference",
         "LyraGenDiagnostic": "types.d.ts#LyraGenDiagnostic",
@@ -533,6 +536,7 @@
         "chatCatalog": "catalog.d.ts#chatCatalog",
         "createCatalog": "catalog.d.ts#createCatalog",
         "dashboardCatalog": "catalog.d.ts#dashboardCatalog",
+        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
         "dashboardRoleNames": "catalogs/dashboard.d.ts#dashboardRoleNames",
         "dataCatalog": "catalog.d.ts#dataCatalog",
         "formsCatalog": "catalog.d.ts#formsCatalog",
@@ -540,6 +544,8 @@
         "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
         "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
+        "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenMapOptions": "catalogs/geo.d.ts#LyraGenMapOptions",
         "LyraGenMapRegions": "catalogs/geo.d.ts#LyraGenMapRegions",
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
@@ -930,6 +936,7 @@
         "dashboardPageWindow": "dashboard.d.ts#dashboardPageWindow",
         "DashboardPageWindow": "dashboard.d.ts#DashboardPageWindow",
         "DashboardPanel": "dashboard.d.ts#DashboardPanel",
+        "dashboardPanelRole": "catalogs/dashboard.d.ts#dashboardPanelRole",
         "DashboardPublicComponent": "export.d.ts#DashboardPublicComponent",
         "DashboardQueryContext": "live-data.d.ts#DashboardQueryContext",
         "DashboardQueryDefinition": "live-data.d.ts#DashboardQueryDefinition",
@@ -1053,6 +1060,8 @@
         "LyraGenCondition": "types.d.ts#LyraGenCondition",
         "LyraGenConditionOperator": "types.d.ts#LyraGenConditionOperator",
         "LyraGenConversionOptions": "converters.d.ts#LyraGenConversionOptions",
+        "LyraGenDashboardOptions": "catalog.d.ts#LyraGenDashboardOptions",
+        "LyraGenDashboardPanelOptions": "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions",
         "LyraGenDataQuery": "types.d.ts#LyraGenDataQuery",
         "LyraGenDataReference": "types.d.ts#LyraGenDataReference",
         "LyraGenDiagnostic": "types.d.ts#LyraGenDiagnostic",
@@ -2096,7 +2105,7 @@
       "profile": "supported"
     },
     "catalog.d.ts#dashboardCatalog": {
-      "hash": "a1dac70a6540b99b8f0b305d1aaa37278b545a036011aee4053233f8eededbf6",
+      "hash": "35be8f717b5c045ef1bf2c59a8deda7d03fe1359c4b0bf228480b078d6c58cb3",
       "profile": "supported"
     },
     "catalog.d.ts#dataCatalog": {
@@ -2108,7 +2117,7 @@
       "profile": "supported"
     },
     "catalog.d.ts#global": {
-      "hash": "52415910c1a16d5f6e0d3c93cdc06a07e48a2e5c734dc39d4a921b338a72b9c8",
+      "hash": "3556977a8d48b0e0e02664a076baffc0073f60138f4b1cc46698c2b0e6176702",
       "profile": "supported"
     },
     "catalog.d.ts#initialCatalog": {
@@ -2121,6 +2130,10 @@
     },
     "catalog.d.ts#liveDashboardRoles": {
       "hash": "a162fd39ed2f08ef41dba3af618bbbff6b32b7790c4223fb96cd4a552a152437",
+      "profile": "supported"
+    },
+    "catalog.d.ts#LyraGenDashboardOptions": {
+      "hash": "3c791411c7c80714838f40f8aa711c88bbd5ae8ca9b436589c394fd2463e8eb1",
       "profile": "supported"
     },
     "catalog.d.ts#mapCatalog": {
@@ -2155,12 +2168,20 @@
       "hash": "808f6b16db35a76c3f459e83b36fc8bab0c4005bd0292c1bf21db7e15b11a3aa",
       "profile": "supported"
     },
+    "catalogs/dashboard.d.ts#dashboardPanelRole": {
+      "hash": "3308db0b03f4d897b99e2ba92bba716fa09a8295fb31d65928264f36b5eb0a7f",
+      "profile": "supported"
+    },
     "catalogs/dashboard.d.ts#dashboardRoleNames": {
       "hash": "2e3b1059b63c3b346c4276b2d1826739ad50824ad69465ee61f049b117f08542",
       "profile": "supported"
     },
     "catalogs/dashboard.d.ts#global": {
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "catalogs/dashboard.d.ts#LyraGenDashboardPanelOptions": {
+      "hash": "2e0eaead8020fa63fd99c08f90e9bedfcfcbbd2351acc1d8c828c556a92dcffb",
       "profile": "supported"
     },
     "catalogs/geo.d.ts#global": {

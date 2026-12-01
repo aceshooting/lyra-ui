@@ -96,3 +96,24 @@ test('map choropleth colours only host-declared regions from generated values', 
   assert.throws(() => map.prepareProperties!({ label: 'Sales', choropleth: { values: { east: 1 } } }), /declared regions/u);
   assert.equal(Object.hasOwn(mapCatalog(initialCatalog, { mapStyle: 'https://tiles.example.com/style.json' }).components['map']!.properties, 'choropleth'), false);
 });
+
+test('panel cards keep their maximize and collapse controls under host policy', () => {
+  const overlay = dashboardCatalog();
+  const panel = overlay.components['panel']!;
+  assert.equal(panel.tag, 'lr-widget');
+  assert.deepEqual(Object.keys(panel.properties).sort(), ['label', 'sublabel']);
+  assert.deepEqual(panel.prepareProperties!({ label: 'Revenue' }), { label: 'Revenue', expandable: true, collapsible: false });
+  const checked = (catalog: LyraGenCatalog, props: Record<string, unknown>) => validateView(view(catalog, { id: 'p', type: 'panel', props, children: [{ id: 't', type: 'text', text: 'Body' }] } as LyraGenNode), catalog).ok;
+  assert.equal(checked(overlay, { label: 'Revenue' }), true);
+  assert.equal(checked(overlay, {}), false, 'a panel needs its title');
+  assert.equal(checked(overlay, { label: 'Revenue', expandable: false }), false, 'generated content cannot remove maximize');
+  assert.equal(checked(overlay, { label: 'Revenue', collapsible: true }), false, 'generated content cannot add collapse');
+  const custom = dashboardCatalog(initialCatalog, { panel: { expandable: false, collapsible: true } }).components['panel']!;
+  assert.deepEqual(custom.prepareProperties!({ label: 'Revenue', expandable: true }), { label: 'Revenue', expandable: false, collapsible: true });
+  assert.equal(dashboardCatalog().components['panel'], panel, 'the default overlay shares one reviewed definition');
+  assert.ok(liveDashboardRoles.includes('panel'));
+  const only = createCatalog({ id: 'panel-only', version: '1', components: { panel, text: initialCatalog.components['text']! } });
+  const prompt = buildCatalogPrompt(only);
+  assert.ok(prompt.includes('panel'));
+  assert.equal(/expandable|collapsible/u.test(prompt), false, 'host controls stay out of the prompt');
+});

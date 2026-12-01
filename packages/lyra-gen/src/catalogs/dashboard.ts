@@ -93,6 +93,32 @@ const treemapRoot = object({ id: identity, label, value: number, children: array
 const series = object({ label, data: array(nullableNumber, 200), fill: boolean, axis: choice('y', 'y2'), stack: string(64) }, ['label', 'data']);
 const loadChart = () => import('@aceshooting/lyra-ui/components/lr-chart.js');
 
+/** Host-owned controls of the `panel` role; generated content can never set or remove them. */
+export interface LyraGenDashboardPanelOptions {
+  /** Show the maximize toggle that opens the card fullscreen and restores it. Defaults to `true`. */
+  readonly expandable?: boolean;
+  /** Show the collapse toggle that folds the card to its title bar. Defaults to `false`. */
+  readonly collapsible?: boolean;
+}
+
+/** The titled dashboard card. Its maximize and collapse controls are host policy, assigned by the trusted adapter. */
+export function dashboardPanelRole(options: LyraGenDashboardPanelOptions = {}): LyraGenComponent {
+  const controls = Object.freeze({ expandable: options.expandable ?? true, collapsible: options.collapsible ?? false });
+  return {
+    tag: 'lr-widget',
+    properties: { label, sublabel: label },
+    required: ['label'],
+    accessibleName: { required: true, properties: ['label'] },
+    children: true,
+    hostProperties: ['expandable', 'collapsible'],
+    prepareProperties: props => ({ ...props, ...controls }),
+    useWhen: 'Frame one dashboard visual or a small group of them as a titled card; the host decides whether readers can maximize or collapse it.',
+    examples: [{ id: 'revenue-panel', type: 'panel', props: { label: 'Revenue', sublabel: 'Last 30 days' }, children: [{ id: 'revenue-text', type: 'text', text: 'Revenue grew 4% over the previous period.' }] }],
+    load: () => import('@aceshooting/lyra-ui/components/lr-widget.js'),
+    documentation: documentation('lr-widget'),
+  };
+}
+
 /** Structure and richer charts. Nesting is explicit: tabs and panels only inside `tabs`, items only inside `timeline`. */
 const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   tabs: {
@@ -266,13 +292,13 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
 };
 
-const roles: Readonly<Record<string, LyraGenComponent>> = { ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles };
+const roles: Readonly<Record<string, LyraGenComponent>> = { panel: dashboardPanelRole(), ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles };
 
 /** Roles added by the dashboard overlay, in a stable order. */
 export const dashboardRoleNames: readonly string[] = Object.freeze(Object.keys(roles));
 
 /** Overlay role definitions; throws when the base already defines one of them. */
-export function dashboardComponents(base: LyraGenCatalog): Readonly<Record<string, LyraGenComponent>> {
+export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions } = {}): Readonly<Record<string, LyraGenComponent>> {
   for (const role of dashboardRoleNames) if (Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
-  return roles;
+  return options.panel ? { ...roles, panel: dashboardPanelRole(options.panel) } : roles;
 }
