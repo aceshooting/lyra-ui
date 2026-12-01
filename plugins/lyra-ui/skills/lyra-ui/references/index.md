@@ -126,7 +126,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-step` · lr-step.js · `experimental` since `32.1.0` · ~29 KiB gzip — one stage inside a child-driven `<lr-stepper>`: its position marker, label, optional description and completion status.
 - `lr-tab-panel` · lr-tab-panel.js · `stable` since `8.0.0` · ~24 KiB gzip — the content revealed by the `<lr-tab>` whose `panel` matches this element's `name`.
 - `lr-control-group` · lr-control-group.js · `stable` since `4.0.0` · ~28 KiB gzip — a responsive layout primitive for a row of mixed form controls and action buttons (e.g.
-- `lr-reorder-list` · lr-reorder-list.js · `stable` since `6.0.0` · ~47 KiB gzip — a generic vertical list of `<lr-reorder-item>` rows, reorderable via per-row move-up/move-down buttons (always available) or...
+- `lr-reorder-list` · lr-reorder-list.js · `stable` since `6.0.0` · ~48 KiB gzip — a generic vertical list of `<lr-reorder-item>` rows, reorderable via per-row move-up/move-down buttons (always available) or...
 - `lr-reorder-item` · lr-reorder-item.js · `stable` since `6.0.0` · ~37 KiB gzip — one row inside `<lr-reorder-list>`.
 - `lr-segmented` · lr-segmented.js · `stable` since `4.0.0` · ~36 KiB gzip — a single-select button row with the WAI-ARIA APG `radiogroup` contract built in: `role="radiogroup"`/`role="radio"`, roving tabindex...
 - `lr-virtual-list` · lr-virtual-list.js · `stable` since `4.0.0` · ~46 KiB gzip — a generic windowed/virtualized list host.
@@ -212,7 +212,7 @@ and optional peers are excluded, so a second component usually costs much less t
 ## Media, files & maps — `components/media/` (25)
 
 - `lr-flag` · lr-flag.js · `stable` since `4.0.0` · ~35 KiB gzip — a country/language flag.
-- `lr-sequence-playback` · lr-sequence-playback.js · `stable` since `9.0.0` · ~30 KiB gzip — steps a current index through `[0, itemCount)` on a fixed interval (play/pause), the common building block behind ad-hoc play-timers in...
+- `lr-sequence-playback` · lr-sequence-playback.js · `stable` since `9.0.0` · ~32 KiB gzip — steps a current index through `[0, itemCount)` on a fixed interval (play/pause), the common building block behind ad-hoc play-timers in...
 - `lr-map` · lr-map.js · `stable` since `4.0.0` · ~226 KiB gzip — a modular MapLibre-compatible wrapper with a declarative legend, choropleth GeoJSON layer, markers, and additive `dataLayers` GeoJSON...
 - `lr-map-anchor` · lr-map-anchor.js · `experimental` since `30.1.0` · ~27 KiB gzip — rich, interactive content anchored to a coordinate of its `<lr-map>`.
 - `lr-drop-zone` · lr-drop-zone.js · `experimental` since `16.0.0` · ~36 KiB gzip — - a drag-and-drop region wrapper with no file input of its own.
@@ -235,7 +235,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-av-player` · lr-av-player.js · `stable` since `4.0.0` · ~83 KiB gzip — audio/video player built on a native `<audio>`/`<video>` element, plus a cue transcript synced to `currentTime`, `time-range`...
 - `lr-video` · lr-video.js · `experimental` since `8.0.0` · ~66 KiB gzip — a native, inline video player with three custom-control presets, selectable captions, fullscreen and picture-in-picture capability gates...
 - `lr-video-playlist` · lr-video-playlist.js · `experimental` since `8.0.0` · ~72 KiB gzip — a direct-child `<lr-video>` playlist with a navigable current-item list.
-- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~38 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
+- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~46 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
 
 ## Charts — `components/charts/` (13)
 

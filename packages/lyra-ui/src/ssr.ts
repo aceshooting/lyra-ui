@@ -388,6 +388,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-drop-zone',
   'lr-dropdown',
   'lr-dropdown-item',
+  'lr-element-picker',
   'lr-embedding-explorer',
   'lr-emoji-picker',
   'lr-empty',
