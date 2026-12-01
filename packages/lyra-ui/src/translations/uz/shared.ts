@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Rad etildi',
   statusIncomplete: 'Tugallanmagan',
   restore: 'Tiklash',
+  calendarWeekLabel: '{number}-hafta, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'Nomsiz fayl',
   chartTrendIncreasing: 'oʻsuvchi',

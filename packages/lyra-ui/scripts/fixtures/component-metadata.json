@@ -61,6 +61,7 @@
       "lr-help",
       "lr-image-editor",
       "lr-number-ticker",
+      "lr-period-picker",
       "lr-radial-bar",
       "lr-sankey",
       "lr-step",
@@ -42255,7 +42256,7 @@
     "current": {
       "version": "33.11.0",
       "sourceCommit": null,
-      "manifestSha256": "63660ecd546441ff63d8edce8667c2843c31bed338391e4d6db0230bc4a01cbe",
+      "manifestSha256": "8ab536984e7407fc1e6f22253a907889a0f5d0241591920b9f47b5682edf050f",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -42460,6 +42461,7 @@
         "lr-pan-zoom",
         "lr-path-strip",
         "lr-pdf-viewer",
+        "lr-period-picker",
         "lr-permission-grant",
         "lr-permission-rules",
         "lr-phone-input",

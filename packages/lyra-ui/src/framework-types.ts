@@ -146,6 +146,7 @@ import type { LyraNumberInput, LyraNumberInputEventMap } from './components/form
 import type { LyraTimeInput, LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
 import type { LyraLocalePicker, LyraLocalePickerEventMap } from './components/forms/locale-picker/locale-picker.class.js';
 import type { LyraOtpInput, LyraOtpInputEventMap } from './components/forms/otp-input/otp-input.class.js';
+import type { LyraPeriodPicker, LyraPeriodPickerEventMap } from './components/forms/period-picker/period-picker.class.js';
 import type { LyraPhoneInput, LyraPhoneInputEventMap } from './components/forms/phone-input/phone-input.class.js';
 import type { LyraRadioButton } from './components/forms/radio/radio-button.class.js';
 import type { LyraRadioGroup, LyraRadioGroupEventMap } from './components/forms/radio/radio-group.class.js';
@@ -10995,6 +10996,43 @@ export interface LyraComponentTypeMap {
       'active-highlight-id'?: LyraPdfViewer['activeHighlightId'];
       'max-height'?: LyraPdfViewer['maxHeight'];
       'worker-src'?: LyraPdfViewer['workerSrc'];
+    };
+  };
+  'lr-period-picker': {
+    element: LyraPeriodPicker;
+    properties: LyraElementProperties<
+      LyraPeriodPicker,
+      | 'disabled'
+      | 'firstDayOfWeek'
+      | 'formatLabel'
+      | 'granularities'
+      | 'locale'
+      | 'max'
+      | 'min'
+      | 'period'
+      | 'strings'
+      | 'toDate'
+      | 'today'
+      | 'value'
+      | 'withWeekNumbers',
+      {}
+    >;
+    events: LyraPeriodPickerEventMap;
+    eventNames:       | 'lr-change'
+      | 'lr-change-request';
+    cssNames:       | '--lr-overlay-border'
+      | '--lr-overlay-radius'
+      | '--lr-overlay-surface'
+      | '--lr-period-picker-gap'
+      | '--lr-period-picker-hover-bg'
+      | '--lr-period-picker-pressed-bg'
+      | '--lr-period-picker-pressed-color'
+      | '--lr-period-picker-radius'
+      | '--lr-period-picker-trigger-min-inline-size';
+    attributeAliases: {
+      'first-day-of-week'?: LyraPeriodPicker['firstDayOfWeek'];
+      'to-date'?: LyraPeriodPicker['toDate'];
+      'with-week-numbers'?: LyraPeriodPicker['withWeekNumbers'];
     };
   };
   'lr-permission-grant': {

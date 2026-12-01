@@ -2,7 +2,7 @@
 
 # Component index
 
-328 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+329 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -34,7 +34,7 @@ Optional peers: `llms/peers.md`. Safe `wa-*`/`sl-*` migration: `llms/migration.m
 by itself, rounded to whole KiB. The shared Lit and Lyra layers are counted again in every entry
 and optional peers are excluded, so a second component usually costs much less than its number.
 
-## Form controls & inputs — `components/forms/` (36)
+## Form controls & inputs — `components/forms/` (37)
 
 - `lr-combobox` · lr-combobox.js · `stable` since `4.0.0` · ~100 KiB gzip — a filterable single/multi select that combines a text input with a listbox.
 - `lr-option` · lr-option.js · `stable` since `4.0.0` · ~34 KiB gzip — a selectable option for `<lr-combobox>` and `<lr-select>`.
@@ -72,6 +72,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-time-zone-picker` · lr-time-zone-picker.js · `experimental` since `25.5.0` · ~123 KiB gzip — a form-associated time-zone identifier selector.
 - `lr-unit-picker` · lr-unit-picker.js · `experimental` since `25.5.0` · ~123 KiB gzip — a form-associated measurement-unit identifier selector.
 - `lr-signature-pad` · lr-signature-pad.js · `experimental` since `26.0.0` · ~44 KiB gzip — a form control that captures a drawn signature with a pointer, touch or the keyboard, and submits it as a PNG data URL.
+- `lr-period-picker` · lr-period-picker.js · `experimental` since `unreleased` · ~74 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
 
 ## Data display, dashboards & flow canvas — `components/data/` (35)
 

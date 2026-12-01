@@ -106,6 +106,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Odmowa',
   statusIncomplete: 'Nieukończone',
   restore: 'Przywróć',
+  calendarWeekLabel: 'Tydzień {number}, {range}',
   fileTypeAudio: 'Dźwięk',
   attachmentUntitledFile: 'Plik bez tytułu',
   chartTrendIncreasing: 'rosnący',

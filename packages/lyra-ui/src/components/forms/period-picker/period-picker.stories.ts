@@ -1,0 +1,62 @@
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { html } from 'lit';
+import '../../lr-period-picker.js';
+import type { LyraPeriodLabelFormatter } from '../../lr-period-picker.js';
+
+const meta: Meta = {
+  title: 'Forms & Inputs/Period Picker',
+  component: 'lr-period-picker',
+  tags: ['autodocs'],
+};
+
+export default meta;
+type Story = StoryObj;
+
+export const Default: Story = {
+  render: () => html`<lr-period-picker value="month:2026-11"></lr-period-picker>`,
+};
+
+export const Bounded: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`min` and `max` disable the steps and picker periods outside the data; All time resolves to the same bounds.',
+      },
+    },
+  },
+  render: () =>
+    html`<lr-period-picker value="month:2026-11" min="2025-03-15" max="2026-12-31"></lr-period-picker>`,
+};
+
+export const WeekToDate: Story = {
+  render: () => html`<lr-period-picker
+    value="week:2026-11-30"
+    first-day-of-week="mon"
+    with-week-numbers
+    to-date
+    today="2026-12-02"
+  ></lr-period-picker>`,
+};
+
+export const SubsetAndCustomRange: Story = {
+  render: () =>
+    html`<lr-period-picker granularities="month custom all" value="custom:2026-01-05/2026-03-01"></lr-period-picker>`,
+};
+
+const quarterLabel: LyraPeriodLabelFormatter = (period, defaultLabel) =>
+  period.granularity === 'month' ? `${defaultLabel} (Q${Math.ceil(Number(period.start?.slice(5, 7)) / 3)})` : defaultLabel;
+
+export const FormattedLabel: Story = {
+  render: () => html`<lr-period-picker value="month:2026-11" .formatLabel=${quarterLabel}></lr-period-picker>`,
+};
+
+export const RightToLeft: Story = {
+  render: () => html`<div dir="rtl" lang="ar"><lr-period-picker value="month:2026-11"></lr-period-picker></div>`,
+};
+
+export const Narrow: Story = {
+  render: () => html`<div style="inline-size: 320px">
+    <lr-period-picker value="custom:2026-01-05/2026-03-01"></lr-period-picker>
+  </div>`,
+};

@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Estetty',
   statusIncomplete: 'Keskeneräinen',
   restore: 'Palauta',
+  calendarWeekLabel: 'Viikko {number}, {range}',
   fileTypeAudio: 'Ääni',
   attachmentUntitledFile: 'Nimetön tiedosto',
   chartTrendIncreasing: 'nouseva',

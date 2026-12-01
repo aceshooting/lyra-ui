@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalenda',
   calendarEmpty: 'Enweghị ihe omume n’ọnwa a.',
   calendarEventsOverflow: '+{n} ọzọ',
-  calendarWeekLabel: 'Izu nke {number}, {range}',
   todoListEmpty: 'Emechaala ọrụ niile',
   todoListInfo: 'Ozi',
   todoListNormal: 'Nkịtị',

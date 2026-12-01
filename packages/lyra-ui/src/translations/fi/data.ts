@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalenteri',
   calendarEmpty: 'Ei tapahtumia tässä kuussa.',
   calendarEventsOverflow: '+{n} muuta',
-  calendarWeekLabel: 'Viikko {number}, {range}',
   todoListEmpty: 'Kaikki tehty',
   todoListInfo: 'Tietoa',
   todoListNormal: 'Tavallinen',

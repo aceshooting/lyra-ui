@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Elutasítva',
   statusIncomplete: 'Befejezetlen',
   restore: 'Visszaállítás',
+  calendarWeekLabel: '{number}. hét, {range}',
   fileTypeAudio: 'Hang',
   attachmentUntitledFile: 'Névtelen fájl',
   chartTrendIncreasing: 'növekvő',

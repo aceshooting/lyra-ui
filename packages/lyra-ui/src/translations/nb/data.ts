@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalender',
   calendarEmpty: 'Ingen hendelser denne måneden.',
   calendarEventsOverflow: '+{n} til',
-  calendarWeekLabel: 'Uke {number}, {range}',
   todoListEmpty: 'Alt er gjort',
   todoListInfo: 'Info',
   todoListNormal: 'Normal',

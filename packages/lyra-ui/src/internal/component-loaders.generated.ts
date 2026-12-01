@@ -207,6 +207,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-pan-zoom': () => import('../components/media/pan-zoom/pan-zoom.class.js').then((module) => module.LyraPanZoom),
   'lr-path-strip': () => import('../components/retrieval/path-strip/path-strip.class.js').then((module) => module.LyraPathStrip),
   'lr-pdf-viewer': () => import('../components/viewers/pdf-viewer/pdf-viewer.class.js').then((module) => module.LyraPdfViewer),
+  'lr-period-picker': () => import('../components/forms/period-picker/period-picker.class.js').then((module) => module.LyraPeriodPicker),
   'lr-permission-grant': () => import('../components/agent-tools/permission-grant/permission-grant.class.js').then((module) => module.LyraPermissionGrant),
   'lr-permission-rules': () => import('../components/agent-tools/permission-rules/permission-rules.class.js').then((module) => module.LyraPermissionRules),
   'lr-phone-input': () => import('../components/forms/phone-input/phone-input.class.js').then((module) => module.LyraPhoneInput),

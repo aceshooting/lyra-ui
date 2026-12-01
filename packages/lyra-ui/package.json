@@ -302,6 +302,7 @@
     "./components/forms/input/time-input.class.js": "./dist/components/forms/input/time-input.class.js",
     "./components/forms/locale-picker/locale-picker.class.js": "./dist/components/forms/locale-picker/locale-picker.class.js",
     "./components/forms/otp-input/otp-input.class.js": "./dist/components/forms/otp-input/otp-input.class.js",
+    "./components/forms/period-picker/period-picker.class.js": "./dist/components/forms/period-picker/period-picker.class.js",
     "./components/forms/phone-input/phone-input.class.js": "./dist/components/forms/phone-input/phone-input.class.js",
     "./components/forms/radio/radio-button.class.js": "./dist/components/forms/radio/radio-button.class.js",
     "./components/forms/radio/radio-group.class.js": "./dist/components/forms/radio/radio-group.class.js",
@@ -1176,6 +1177,10 @@
     "./components/lr-pdf-viewer.js": {
       "types": "./dist/components/lr-pdf-viewer.d.ts",
       "default": "./dist/components/lr-pdf-viewer.js"
+    },
+    "./components/lr-period-picker.js": {
+      "types": "./dist/components/lr-period-picker.d.ts",
+      "default": "./dist/components/lr-period-picker.js"
     },
     "./components/lr-permission-grant.js": {
       "types": "./dist/components/lr-permission-grant.d.ts",

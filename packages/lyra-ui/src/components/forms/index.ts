@@ -15,6 +15,7 @@ export * from '../lr-icon-button.js';
 export * from '../lr-input.js';
 export * from '../lr-native-time-input.js';
 export * from '../lr-number-input.js';
+export * from '../lr-period-picker.js';
 export * from '../lr-time-input.js';
 export * from '../lr-locale-picker.js';
 export * from '../lr-otp-input.js';

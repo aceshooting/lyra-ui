@@ -105,7 +105,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'التقويم',
   calendarEmpty: 'لا توجد أحداث هذا الشهر.',
   calendarEventsOverflow: '+{n} أخرى',
-  calendarWeekLabel: 'الأسبوع {number}، {range}',
   todoListEmpty: 'لا مهام متبقية',
   todoListInfo: 'معلومات',
   todoListNormal: 'عادي',

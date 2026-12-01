@@ -95,7 +95,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalendář',
   calendarEmpty: 'V tomto měsíci nejsou žádné události.',
   calendarEventsOverflow: '+{n} další',
-  calendarWeekLabel: 'Týden {number}, {range}',
   todoListEmpty: 'Vše hotovo',
   todoListInfo: 'Informace',
   todoListNormal: 'Běžné',

@@ -6,6 +6,7 @@ export const LYRA_DEFAULT_anchorJumped: LyraMessage = 'Jumped to highlighted pas
 export const LYRA_DEFAULT_anchorJumpedToPage: LyraMessage = 'Jumped to page {page}.';
 export const LYRA_DEFAULT_anchorNotFound: LyraMessage = 'Passage not found in this document.';
 export const LYRA_DEFAULT_attachmentUntitledFile: LyraMessage = 'Untitled file';
+export const LYRA_DEFAULT_calendarWeekLabel: LyraMessage = 'Week {number}, {range}';
 export const LYRA_DEFAULT_cancel: LyraMessage = 'Cancel';
 export const LYRA_DEFAULT_catalogPickerInputLimit: LyraMessage = 'Some catalog entries were omitted because an input limit was reached.';
 export const LYRA_DEFAULT_chart: LyraMessage = 'Chart';

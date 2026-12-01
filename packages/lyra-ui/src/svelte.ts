@@ -446,6 +446,8 @@ export type LyraPathStripSvelteProps = LyraSvelteElementProps<'lr-path-strip'>;
 
 export type LyraPdfViewerSvelteProps = LyraSvelteElementProps<'lr-pdf-viewer'>;
 
+export type LyraPeriodPickerSvelteProps = LyraSvelteElementProps<'lr-period-picker'>;
+
 export type LyraPermissionGrantSvelteProps = LyraSvelteElementProps<'lr-permission-grant'>;
 
 export type LyraPermissionRulesSvelteProps = LyraSvelteElementProps<'lr-permission-rules'>;
@@ -900,6 +902,7 @@ export interface LyraSvelteElements {
   'lr-pan-zoom': LyraPanZoomSvelteProps;
   'lr-path-strip': LyraPathStripSvelteProps;
   'lr-pdf-viewer': LyraPdfViewerSvelteProps;
+  'lr-period-picker': LyraPeriodPickerSvelteProps;
   'lr-permission-grant': LyraPermissionGrantSvelteProps;
   'lr-permission-rules': LyraPermissionRulesSvelteProps;
   'lr-phone-input': LyraPhoneInputSvelteProps;
@@ -1231,6 +1234,7 @@ export interface LyraElementTagNameMap {
   'lr-pan-zoom': LyraComponentTypeMap['lr-pan-zoom']['element'];
   'lr-path-strip': LyraComponentTypeMap['lr-path-strip']['element'];
   'lr-pdf-viewer': LyraComponentTypeMap['lr-pdf-viewer']['element'];
+  'lr-period-picker': LyraComponentTypeMap['lr-period-picker']['element'];
   'lr-permission-grant': LyraComponentTypeMap['lr-permission-grant']['element'];
   'lr-permission-rules': LyraComponentTypeMap['lr-permission-rules']['element'];
   'lr-phone-input': LyraComponentTypeMap['lr-phone-input']['element'];

@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Calendrier',
   calendarEmpty: 'Makambo ezali te na sanza oyo.',
   calendarEventsOverflow: '+{n} mosusu',
-  calendarWeekLabel: 'Pɔsɔ ya {number}, {range}',
   todoListEmpty: 'Misala nyonso esili',
   todoListInfo: 'Nsango',
   todoListNormal: 'Ya momesano',

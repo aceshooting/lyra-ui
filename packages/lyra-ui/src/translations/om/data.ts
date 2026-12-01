@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalandarii',
   calendarEmpty: 'Ji\'a kana keessatti taatee hin jiru.',
   calendarEventsOverflow: '+{n} dabalataa',
-  calendarWeekLabel: 'Torban {number}, {range}',
   todoListEmpty: 'Hojiin hundi xumurameera',
   todoListInfo: 'Odeeffannoo',
   todoListNormal: 'Idilee',

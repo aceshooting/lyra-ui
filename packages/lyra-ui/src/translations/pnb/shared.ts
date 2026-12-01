@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'رد',
   statusIncomplete: 'ادھورا',
   restore: 'بحال کرو',
+  calendarWeekLabel: 'ہفتہ {number}، {range}',
   fileTypeAudio: 'آڈیو',
   attachmentUntitledFile: 'بے ناں فائل',
   chartTrendIncreasing: 'ودھدا ہویا',

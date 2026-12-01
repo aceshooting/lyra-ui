@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Ikhalenda',
   calendarEmpty: 'Akukho micimbi kule nyanga.',
   calendarEventsOverflow: '+{n} ngaphezulu',
-  calendarWeekLabel: 'Iviki {number}, {range}',
   todoListEmpty: 'Yonke imisebenzi isiqediwe',
   todoListInfo: 'Ulwazi',
   todoListNormal: 'Okuvamile',

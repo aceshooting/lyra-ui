@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'ተከልክሏል',
   statusIncomplete: 'ያልተጠናቀቀ',
   restore: 'መልስ',
+  calendarWeekLabel: 'ሳምንት {number}፣ {range}',
   fileTypeAudio: 'ድምጽ',
   attachmentUntitledFile: 'ርዕስ የሌለው ፋይል',
   chartTrendIncreasing: 'እየጨመረ',

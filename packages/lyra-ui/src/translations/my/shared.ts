@@ -88,6 +88,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'ငြင်းပယ်ခံရသည်',
   statusIncomplete: 'မပြီးဆုံးပါ',
   restore: 'ပြန်လည်ရယူရန်',
+  calendarWeekLabel: 'ရက်သတ္တပတ် {number}၊ {range}',
   fileTypeAudio: 'အသံ',
   attachmentUntitledFile: 'ခေါင်းစဉ်မရှိသော ဖိုင်',
   chartTrendIncreasing: 'တိုးလာနေသည်',

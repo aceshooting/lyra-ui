@@ -53,3 +53,15 @@ export function isValidIsoDate(s: string): boolean {
 export function formatIsoDate(y: number, m: number, d: number): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
+
+/**
+ * ISO 8601 week number (1-53) of a calendar day: the week, Monday to Sunday, containing that
+ * year's first Thursday is week 1. A calendar row is numbered by its first day.
+ */
+export function isoWeekNumber(y: number, m: number, d: number): number {
+  const date = utcDate(y, m - 1, d);
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const yearStart = utcDate(date.getUTCFullYear(), 0, 1);
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}

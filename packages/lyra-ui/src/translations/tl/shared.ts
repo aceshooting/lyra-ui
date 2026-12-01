@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Tinanggihan',
   statusIncomplete: 'Hindi kumpleto',
   restore: 'Ibalik',
+  calendarWeekLabel: 'Linggo {number}, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'File na walang pamagat',
   chartTrendIncreasing: 'tumataas',

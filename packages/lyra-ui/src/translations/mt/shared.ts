@@ -112,6 +112,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Miċħud',
   statusIncomplete: 'Mhux komplut',
   restore: 'Irrestawra',
+  calendarWeekLabel: 'Ġimgħa {number}, {range}',
   fileTypeAudio: 'Awdjo',
   attachmentUntitledFile: 'Fajl bla titlu',
   chartTrendIncreasing: 'qed tiżdied',

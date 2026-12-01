@@ -1,7 +1,9 @@
 {
   "family": "forms",
   "assignments": {
-    "new-component-experimental": [],
+    "new-component-experimental": [
+      "lr-period-picker"
+    ],
     "published-stable": [
       "lr-button",
       "lr-checkbox",

@@ -88,6 +88,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Ditolak',
   statusIncomplete: 'Durung rampung',
   restore: 'Pulihake',
+  calendarWeekLabel: 'Minggu kaping {number}, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'Berkas tanpa irah-irahan',
   chartTrendIncreasing: 'mundhak',

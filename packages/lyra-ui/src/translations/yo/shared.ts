@@ -88,6 +88,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'A kọ̀ ọ́',
   statusIncomplete: 'Kò pé',
   restore: 'Mú padà',
+  calendarWeekLabel: 'Ọ̀sẹ̀ {number}, {range}',
   fileTypeAudio: 'Ohùn',
   attachmentUntitledFile: 'Fáìlì tí kò ní àkọlé',
   chartTrendIncreasing: 'Ń pọ̀ sí i',

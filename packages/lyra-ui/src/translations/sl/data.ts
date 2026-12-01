@@ -95,7 +95,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Koledar',
   calendarEmpty: 'Ta mesec ni dogodkov.',
   calendarEventsOverflow: '+{n} več',
-  calendarWeekLabel: '{number}. teden, {range}',
   todoListEmpty: 'Vse je opravljeno',
   todoListInfo: 'Informacije',
   todoListNormal: 'Običajno',

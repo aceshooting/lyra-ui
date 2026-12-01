@@ -119044,6 +119044,520 @@
       }
     },
     {
+      "tag": "lr-period-picker",
+      "family": "forms",
+      "classModule": "src/components/forms/period-picker/period-picker.class.ts",
+      "registrationModule": "src/components/lr-period-picker.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-date-picker"
+        ],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "disabled",
+            "property": "disabled",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "first-day-of-week",
+            "property": "firstDayOfWeek",
+            "type": "LyraDatePickerFirstDayOfWeek",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "granularities",
+            "property": "granularities",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "all year month week day custom"
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "property": "max",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "min",
+            "property": "min",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "to-date",
+            "property": "toDate",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "today",
+            "property": "today",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "value",
+            "property": "value",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "with-week-numbers",
+            "property": "withWeekNumbers",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "disabled",
+            "attribute": "disabled",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "firstDayOfWeek",
+            "attribute": "first-day-of-week",
+            "type": "LyraDatePickerFirstDayOfWeek",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "formatLabel",
+            "attribute": null,
+            "type": "LyraPeriodLabelFormatter | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "granularities",
+            "attribute": "granularities",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "all year month week day custom"
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "attribute": "max",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "min",
+            "attribute": "min",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "period",
+            "attribute": null,
+            "type": "LyraPeriod | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "toDate",
+            "attribute": "to-date",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "today",
+            "attribute": "today",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "value",
+            "attribute": "value",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "withWeekNumbers",
+            "attribute": "with-week-numbers",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-change",
+            "type": "CustomEvent<LyraPeriodPickerChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-change-request",
+            "type": "CustomEvent<LyraPeriodPickerChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "apply",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "caret",
+            "deprecated": null
+          },
+          {
+            "name": "date-picker",
+            "deprecated": null
+          },
+          {
+            "name": "granularities",
+            "deprecated": null
+          },
+          {
+            "name": "granularity",
+            "deprecated": null
+          },
+          {
+            "name": "granularity-pressed",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "next",
+            "deprecated": null
+          },
+          {
+            "name": "next-icon",
+            "deprecated": null
+          },
+          {
+            "name": "panel",
+            "deprecated": null
+          },
+          {
+            "name": "popup",
+            "deprecated": null
+          },
+          {
+            "name": "previous",
+            "deprecated": null
+          },
+          {
+            "name": "previous-icon",
+            "deprecated": null
+          },
+          {
+            "name": "trigger",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-overlay-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-overlay-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius-container)"
+          },
+          {
+            "name": "--lr-overlay-surface",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container-high)"
+          },
+          {
+            "name": "--lr-period-picker-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-2xs)"
+          },
+          {
+            "name": "--lr-period-picker-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-period-picker-pressed-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-period-picker-pressed-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-period-picker-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
+          },
+          {
+            "name": "--lr-period-picker-trigger-min-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-8rem)"
+          }
+        ],
+        "cssStates": [
+          {
+            "name": "open",
+            "deprecated": null
+          }
+        ],
+        "methods": [
+          {
+            "name": "step",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "direction",
+                    "type": "-1 | 1",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [
+          {
+            "module": "src/components/forms/period-picker/period-picker.class.ts",
+            "name": "formatPeriodValue",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "period",
+                    "type": "LyraPeriod | null",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "string"
+              }
+            ]
+          },
+          {
+            "module": "src/components/forms/period-picker/period-picker.class.ts",
+            "name": "LYRA_PERIOD_GRANULARITIES",
+            "kind": "variable",
+            "type": "readonly LyraPeriodGranularity[]",
+            "readonly": false,
+            "deprecated": null
+          },
+          {
+            "module": "src/components/forms/period-picker/period-picker.class.ts",
+            "name": "parsePeriodValue",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "text",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "firstDayOfWeek",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": 0
+                  }
+                ],
+                "returnType": "LyraPeriod | null"
+              }
+            ]
+          },
+          {
+            "module": "src/components/forms/period-picker/period-picker.class.ts",
+            "name": "shiftPeriod",
+            "kind": "function",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "period",
+                    "type": "LyraPeriod | null",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "steps",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "firstDayOfWeek",
+                    "type": "unknown",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": 0
+                  }
+                ],
+                "returnType": "LyraPeriod | null"
+              }
+            ]
+          }
+        ],
+        "form": {
+          "associated": false,
+          "properties": [
+            "disabled",
+            "value"
+          ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
       "tag": "lr-permission-grant",
       "family": "agent-tools",
       "classModule": "src/components/agent-tools/permission-grant/permission-grant.class.ts",

@@ -90,7 +90,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'לוח שנה',
   calendarEmpty: 'אין אירועים החודש.',
   calendarEventsOverflow: 'עוד {n}',
-  calendarWeekLabel: 'שבוע {number}, {range}',
   todoListEmpty: 'כל המשימות הושלמו',
   todoListInfo: 'מידע',
   todoListNormal: 'רגיל',

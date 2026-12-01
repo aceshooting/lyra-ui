@@ -7,7 +7,6 @@ export const LYRA_DEFAULT_calendarInputLimit: LyraMessage = 'Showing {count} of 
 export const LYRA_DEFAULT_calendarLabel: LyraMessage = 'Calendar';
 export const LYRA_DEFAULT_calendarNextMonth: LyraMessage = 'Next month';
 export const LYRA_DEFAULT_calendarPreviousMonth: LyraMessage = 'Previous month';
-export const LYRA_DEFAULT_calendarWeekLabel: LyraMessage = 'Week {number}, {range}';
 export const LYRA_DEFAULT_categoryBarMarker: LyraMessage = 'Marker: {value}, range {start} to {end}';
 export const LYRA_DEFAULT_categoryBarRange: LyraMessage = '{start} to {end}';
 export const LYRA_DEFAULT_chartTableName: LyraMessage = 'Name';

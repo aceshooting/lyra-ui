@@ -205,6 +205,7 @@ import '../components/lr-pagination.js';
 import '../components/lr-pan-zoom.js';
 import '../components/lr-path-strip.js';
 import '../components/lr-pdf-viewer.js';
+import '../components/lr-period-picker.js';
 import '../components/lr-permission-grant.js';
 import '../components/lr-permission-rules.js';
 import '../components/lr-phone-input.js';

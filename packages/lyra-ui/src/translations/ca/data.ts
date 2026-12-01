@@ -90,7 +90,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Calendari',
   calendarEmpty: 'No hi ha esdeveniments aquest mes.',
   calendarEventsOverflow: '+{n} més',
-  calendarWeekLabel: 'Setmana {number}, {range}',
   todoListEmpty: 'Tot al dia',
   todoListInfo: 'Informació',
   todoListNormal: 'Normal',

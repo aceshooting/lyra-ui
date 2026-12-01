@@ -100,7 +100,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalendarju',
   calendarEmpty: 'L-ebda avveniment dan ix-xahar.',
   calendarEventsOverflow: '+{n} oħra',
-  calendarWeekLabel: 'Ġimgħa {number}, {range}',
   todoListEmpty: 'Il-kompiti kollha lesti',
   todoListInfo: 'Informazzjoni',
   todoListNormal: 'Normali',

@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Ημερολόγιο',
   calendarEmpty: 'Δεν υπάρχουν συμβάντα αυτόν τον μήνα.',
   calendarEventsOverflow: '+{n} ακόμη',
-  calendarWeekLabel: 'Εβδομάδα {number}, {range}',
   todoListEmpty: 'Δεν εκκρεμούν εργασίες',
   todoListInfo: 'Πληροφορίες',
   todoListNormal: 'Κανονικό',

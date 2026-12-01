@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: '달력',
   calendarEmpty: '이번 달에는 일정이 없습니다.',
   calendarEventsOverflow: '+ {n} 더 보기',
-  calendarWeekLabel: '{number}주차, {range}',
   todoListEmpty: '모든 작업 완료',
   todoListInfo: '정보',
   todoListNormal: '보통',

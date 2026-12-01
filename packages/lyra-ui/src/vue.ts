@@ -439,6 +439,8 @@ export type LyraPathStripVueProps = LyraVueCustomElement<'lr-path-strip'>;
 
 export type LyraPdfViewerVueProps = LyraVueCustomElement<'lr-pdf-viewer'>;
 
+export type LyraPeriodPickerVueProps = LyraVueCustomElement<'lr-period-picker'>;
+
 export type LyraPermissionGrantVueProps = LyraVueCustomElement<'lr-permission-grant'>;
 
 export type LyraPermissionRulesVueProps = LyraVueCustomElement<'lr-permission-rules'>;
@@ -893,6 +895,7 @@ export interface LyraVueGlobalComponents {
   'lr-pan-zoom': LyraPanZoomVueProps;
   'lr-path-strip': LyraPathStripVueProps;
   'lr-pdf-viewer': LyraPdfViewerVueProps;
+  'lr-period-picker': LyraPeriodPickerVueProps;
   'lr-permission-grant': LyraPermissionGrantVueProps;
   'lr-permission-rules': LyraPermissionRulesVueProps;
   'lr-phone-input': LyraPhoneInputVueProps;

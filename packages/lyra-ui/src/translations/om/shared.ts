@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Dhoorkame',
   statusIncomplete: 'Hin xumuramne',
   restore: 'Deebisi',
+  calendarWeekLabel: 'Torban {number}, {range}',
   fileTypeAudio: 'Sagalee',
   attachmentUntitledFile: 'Faayila maqaa hin qabne',
   chartTrendIncreasing: 'dabalaa jira',

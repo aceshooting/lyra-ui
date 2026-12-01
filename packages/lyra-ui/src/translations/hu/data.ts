@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Naptár',
   calendarEmpty: 'Ebben a hónapban nincsenek események.',
   calendarEventsOverflow: '+{n} további',
-  calendarWeekLabel: '{number}. hét, {range}',
   todoListEmpty: 'Minden feladat kész',
   todoListInfo: 'Információ',
   todoListNormal: 'Normál',

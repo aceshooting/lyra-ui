@@ -9,8 +9,8 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **328**
-- Exact same-test/same-instance populated or open axe evidence: **327**
+- Public tags: **329**
+- Exact same-test/same-instance populated or open axe evidence: **328**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
 - Visual-regression enrollment: **95** tags
@@ -265,6 +265,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-pan-zoom`](component-integration.md#lr-pan-zoom) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | complete | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-path-strip`](component-integration.md#lr-path-strip) | stable | automated | source signal | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-pdf-viewer`](component-integration.md#lr-pdf-viewer) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | source signal | source signal | not enrolled | not verified | unmeasured |
+| [`lr-period-picker`](component-integration.md#lr-period-picker) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-permission-grant`](component-integration.md#lr-permission-grant) | experimental | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-permission-rules`](component-integration.md#lr-permission-rules) | experimental | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-phone-input`](component-integration.md#lr-phone-input) | stable | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | N/A | N/A | not enrolled | not verified | unmeasured |

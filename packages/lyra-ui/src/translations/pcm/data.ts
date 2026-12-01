@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Calendar',
   calendarEmpty: 'No event dis month.',
   calendarEventsOverflow: '+{n} still dey',
-  calendarWeekLabel: 'Week {number}, {range}',
   todoListEmpty: 'All di work don finish',
   todoListInfo: 'Info',
   todoListNormal: 'Normal',

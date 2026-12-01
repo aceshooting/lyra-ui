@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalanda',
   calendarEmpty: 'Babu abubuwan da suka faru a wannan watan.',
   calendarEventsOverflow: '+{n} ƙari',
-  calendarWeekLabel: 'Mako na {number}, {range}',
   todoListEmpty: 'An gama duk ayyuka',
   todoListInfo: 'Bayani',
   todoListNormal: 'Na yau da kullum',

@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalender',
   calendarEmpty: 'Sel kuul sündmusi pole.',
   calendarEventsOverflow: '+{n} veel',
-  calendarWeekLabel: 'Nädal {number}, {range}',
   todoListEmpty: 'Kõik on tehtud',
   todoListInfo: 'Teave',
   todoListNormal: 'Tavaline',

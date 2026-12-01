@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'An hana',
   statusIncomplete: 'Bai cika ba',
   restore: 'Mayar',
+  calendarWeekLabel: 'Mako na {number}, {range}',
   fileTypeAudio: 'Sauti',
   attachmentUntitledFile: 'Fayil marar suna',
   chartTrendIncreasing: 'ƙaruwa',

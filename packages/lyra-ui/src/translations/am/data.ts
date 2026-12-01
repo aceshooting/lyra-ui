@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'ቀን መቁጠሪያ',
   calendarEmpty: 'በዚህ ወር ምንም ክስተቶች የሉም።',
   calendarEventsOverflow: '+{n} ተጨማሪ',
-  calendarWeekLabel: 'ሳምንት {number}፣ {range}',
   todoListEmpty: 'ሁሉም ተጠናቋል',
   todoListInfo: 'መረጃ',
   todoListNormal: 'መደበኛ',

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalénder',
   calendarEmpty: 'Teu aya acara bulan ieu.',
   calendarEventsOverflow: '+{n} deui',
-  calendarWeekLabel: 'Minggu ka-{number}, {range}',
   todoListEmpty: 'Sakabéh pancén geus réngsé',
   todoListInfo: 'Inpormasi',
   todoListNormal: 'Biasa',

@@ -106,6 +106,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Zamietnuté',
   statusIncomplete: 'Nedokončené',
   restore: 'Obnoviť',
+  calendarWeekLabel: 'Týždeň {number}, {range}',
   fileTypeAudio: 'Zvuk',
   attachmentUntitledFile: 'Súbor bez názvu',
   chartTrendIncreasing: 'rastúci',

@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Abgelehnt',
   statusIncomplete: 'Unvollständig',
   restore: 'Wiederherstellen',
+  calendarWeekLabel: 'Woche {number}, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'Unbenannte Datei',
   chartTrendIncreasing: 'steigend',

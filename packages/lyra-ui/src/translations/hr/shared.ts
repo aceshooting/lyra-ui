@@ -100,6 +100,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Odbijeno',
   statusIncomplete: 'Nedovršeno',
   restore: 'Vrati',
+  calendarWeekLabel: '{number}. tjedan, {range}',
   fileTypeAudio: 'Zvuk',
   attachmentUntitledFile: 'Datoteka bez naziva',
   chartTrendIncreasing: 'rastući',

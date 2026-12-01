@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: '日历',
   calendarEmpty: '本月没有事件。',
   calendarEventsOverflow: '+{n}项',
-  calendarWeekLabel: '第{number}周，{range}',
   todoListEmpty: '所有任务均已完成',
   todoListInfo: '信息',
   todoListNormal: '普通',

@@ -80,7 +80,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Lịch',
   calendarEmpty: 'Tháng này không có sự kiện.',
   calendarEventsOverflow: 'Còn {n} mục',
-  calendarWeekLabel: 'Tuần {number}, {range}',
   todoListEmpty: 'Đã hoàn thành mọi việc',
   todoListInfo: 'Thông tin',
   todoListNormal: 'Bình thường',

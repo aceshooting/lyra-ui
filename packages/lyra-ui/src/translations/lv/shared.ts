@@ -100,6 +100,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Noraidīts',
   statusIncomplete: 'Nepabeigts',
   restore: 'Atjaunot',
+  calendarWeekLabel: '{number}. nedēļa, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'Nenosaukts fails',
   chartTrendIncreasing: 'augoša',

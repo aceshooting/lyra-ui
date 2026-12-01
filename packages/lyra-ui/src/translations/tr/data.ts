@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Takvim',
   calendarEmpty: 'Bu ay etkinlik yok.',
   calendarEventsOverflow: '+{n} tane daha',
-  calendarWeekLabel: '{number}. hafta, {range}',
   todoListEmpty: 'Tüm görevler tamamlandı',
   todoListInfo: 'Bilgi',
   todoListNormal: 'Normal',

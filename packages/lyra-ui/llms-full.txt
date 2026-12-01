@@ -36,7 +36,7 @@ sibling's file for the shared prose. Either way it costs a few hundred tokens in
 whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
-- **Form controls & inputs** — 36 tags in `components/forms/`
+- **Form controls & inputs** — 37 tags in `components/forms/`
 - **Data display, dashboards & flow canvas** — 35 tags in `components/data/`
 - **Layout, navigation & structure** — 41 tags in `components/layout/`
 - **Overlays, status & feedback** — 23 tags in `components/overlays/`
@@ -17943,6 +17943,119 @@ Further custom properties:
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+
+## `lr-period-picker`
+
+A dashboard period navigator, `‹ November 2026 ›`: previous and next buttons around a trigger that
+names the current reporting period. The trigger opens a dialog with the granularity list on its
+start side (All time, Yearly, Monthly, Weekly, Daily, Custom range) and, beside it, an
+`lr-date-picker` matching the pressed granularity: a year grid, a month grid with year paging, a
+week-selecting day grid, a day grid, or a range calendar with an Apply button. The date picker
+registers the first time the dialog opens. Not form-associated: like `lr-date-picker` it navigates
+a reporting period rather than filling a labelled field, so it has no label/hint/error chrome and
+emits only `lr-change-request`/`lr-change`; persist `value` and restore it by assignment.
+
+**Value string** — `value` (reflected) holds one compact, unambiguous period:
+
+| Form | Example | Period |
+|---|---|---|
+| `all` | `all` | everything; `period` resolves its ends to `min`/`max` (or `null`) |
+| `year:YYYY` | `year:2026` | 2026-01-01 to 2026-12-31 |
+| `month:YYYY-MM` | `month:2026-11` | 2026-11-01 to 2026-11-30 |
+| `week:YYYY-MM-DD` | `week:2026-11-23` | the week starting that day under the effective `first-day-of-week` |
+| `day:YYYY-MM-DD` | `day:2026-11-30` | that day |
+| `custom:YYYY-MM-DD/YYYY-MM-DD` | `custom:2026-01-05/2026-03-01` | the inclusive range |
+
+Parsing is lenient: the prefix's case and surrounding whitespace are ignored, `yearly`, `monthly`,
+`weekly`, `daily` and `range` are accepted as prefixes, a coarser prefix reads the period containing
+a finer date (`year:2026-11-05`), a week reads the week containing any of its days, reversed custom
+endpoints are swapped, and a bare `2026`, `2026-11`, `2026-11-30` or `a/b` infers its granularity.
+Anything else (impossible dates included) means no period: the trigger shows "Select period" and
+stepping is unavailable. Commits always write the canonical form.
+
+**Properties:**
+
+- `value: string = ''` (reflected) — the period string above; programmatic writes are silent
+- `period: LyraPeriod | null` (attribute: false) — the resolved `{ granularity, start, end }` with
+  inclusive ISO days: `all` takes `min`/`max` (or `null` for an open end) and `to-date` clamps the
+  end. Assigning an object normalizes it through the same parser and writes `value` silently
+- `granularities: string = 'all year month week day custom'` — the offered granularities, in order,
+  space- or comma-separated; unknown tokens are ignored and an empty list offers all six
+- `min: string = ''`, `max: string = ''` (reflected) — ISO day bounds passed to the date picker (out
+  of range years, months and days are disabled); previous is unavailable once the previous period
+  would end before `min`, next once the next period would start after `max`
+- `toDate: boolean = false` (attribute `to-date`, reflected) — "to date" periods: a period
+  containing today (or `max`, when earlier) ends there, `all` ends there, and stepping and picking
+  stop there
+- `today: string = ''` (reflected) — ISO day overriding what counts as today
+- `firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto'` (attribute `first-day-of-week`, reflected)
+  — `sun`..`sat` or `auto` (the effective locale's first day); decides week periods
+- `withWeekNumbers: boolean = false` (attribute `with-week-numbers`, reflected) — shows ISO week
+  numbers beside the weekly picker
+- `disabled: boolean = false` (reflected) — disables the steps and the trigger and closes the dialog
+- `formatLabel?: LyraPeriodLabelFormatter` (attribute: false) — `(period, defaultLabel) => string`;
+  replaces the trigger text and the step announcement
+
+The built-in label formats through `Intl` in the effective locale: `2026`, `November 2026`,
+`Week 48, 23–29 Nov 2026` (the ISO week number of the week's first day, as the date picker numbers
+its rows, through the shared `calendarWeekLabel` message), `Mon 30 Nov 2026`, a formatted range for
+a custom period, and "All time".
+
+**Interaction:** one pick commits and closes for year, month, week and day; All time commits on
+press; a custom range commits on Apply. Previous and next move the period by its own length (a
+custom range by its length in days) and are unavailable for `all`. Each step is announced politely.
+The dialog focuses the pressed granularity on open; Escape and an outside press close it and return
+focus to the trigger. The step chevrons mirror under RTL through their wrapping parts.
+
+**Methods:** `step(direction: -1 | 1): boolean` — steps as the buttons do (request, change,
+announcement); `false` when the step is unavailable or was vetoed.
+
+**Events:**
+
+- `lr-change-request` (cancelable) — `detail: { value, period, previousValue, previousPeriod }` for a
+  step or a pick, while `value` still holds the current period. `preventDefault()` keeps it and
+  suppresses `lr-change`; a listener may instead answer by assigning `value` itself
+- `lr-change` — the same detail after `value` changed
+
+**Helpers:** `parsePeriodValue(text, firstDayOfWeek?)`, `formatPeriodValue(period)` and
+`shiftPeriod(period, steps, firstDayOfWeek?)` are pure and exported for persistence and server code
+(`firstDayOfWeek` is 0 = Sunday … 6 = Saturday). `LYRA_PERIOD_GRANULARITIES` lists the six
+granularities in menu order.
+
+**CSS parts:** `base` (the `role="group"`, named by a host `aria-label`, else "Period"), `previous`,
+`next`, `previous-icon`, `next-icon`, `trigger`, `label`, `caret`, `popup` (the `role="dialog"`),
+`granularities`, `granularity`, `granularity-pressed`, `panel`, `date-picker`, `apply`.
+
+**CSS custom properties:**
+
+- `--lr-period-picker-gap` (default `var(--lr-space-2xs)`): gap between the buttons
+- `--lr-period-picker-radius` (default `var(--lr-radius)`): corner radius of every button
+- `--lr-period-picker-hover-bg` (default `var(--lr-color-brand-quiet)`): hover background of every
+  button; unset, the pressed granularity mixes its hover from its own fill
+- `--lr-period-picker-pressed-bg` (default `var(--lr-color-brand-quiet)`): pressed granularity fill
+- `--lr-period-picker-pressed-color` (default `var(--lr-color-brand)`): pressed granularity text
+- `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`: the shared floating-surface
+  fill (default `var(--lr-color-surface-container-high)`), edge (default `var(--lr-color-border)`,
+  the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
+- `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
+  minimum inline size; below a 20rem container the trigger shrinks to fit
+
+**Custom states:** `open` while the dialog is open.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-period-picker.js';
+</script>
+
+<lr-period-picker value="month:2026-11" min="2024-01-01" to-date></lr-period-picker>
+<script type="module">
+  const picker = document.querySelector('lr-period-picker');
+  picker.addEventListener('lr-change', (event) => {
+    const { start, end } = event.detail.period ?? {};
+    loadDashboard(start, end);
+  });
+</script>
+```
 
 # Data display, dashboards & flow canvas (`components/data/`)
 

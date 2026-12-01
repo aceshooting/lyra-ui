@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'नाकारले',
   statusIncomplete: 'अपूर्ण',
   restore: 'पुनर्संचयित करा',
+  calendarWeekLabel: 'आठवडा {number}, {range}',
   fileTypeAudio: 'ऑडिओ',
   attachmentUntitledFile: 'शीर्षक नसलेली फाइल',
   chartTrendIncreasing: 'वाढती',

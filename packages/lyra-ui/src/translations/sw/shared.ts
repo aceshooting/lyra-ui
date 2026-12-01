@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Imekataliwa',
   statusIncomplete: 'Haijakamilika',
   restore: 'Rejesha',
+  calendarWeekLabel: 'Wiki ya {number}, {range}',
   fileTypeAudio: 'Sauti',
   attachmentUntitledFile: 'Faili lisilo na jina',
   chartTrendIncreasing: 'inaongezeka',

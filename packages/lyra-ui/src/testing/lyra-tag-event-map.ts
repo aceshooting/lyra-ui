@@ -121,6 +121,7 @@ import type { LyraNumberInputEventMap } from '../components/forms/input/number-i
 import type { LyraTimeInputEventMap } from '../components/forms/input/time-input.class.js';
 import type { LyraLocalePickerEventMap } from '../components/forms/locale-picker/locale-picker.class.js';
 import type { LyraOtpInputEventMap } from '../components/forms/otp-input/otp-input.class.js';
+import type { LyraPeriodPickerEventMap } from '../components/forms/period-picker/period-picker.class.js';
 import type { LyraPhoneInputEventMap } from '../components/forms/phone-input/phone-input.class.js';
 import type { LyraRadioGroupEventMap } from '../components/forms/radio/radio-group.class.js';
 import type { LyraRadioEventMap } from '../components/forms/radio/radio.class.js';
@@ -454,6 +455,7 @@ export interface LyraTagEventTypes {
   'lr-pan-zoom': LyraPanZoomEventMap;
   'lr-path-strip': LyraPathStripEventMap;
   'lr-pdf-viewer': LyraPdfViewerEventMap;
+  'lr-period-picker': LyraPeriodPickerEventMap;
   'lr-permission-grant': LyraPermissionGrantEventMap;
   'lr-permission-rules': LyraPermissionRulesEventMap;
   'lr-phone-input': LyraPhoneInputEventMap;
@@ -646,6 +648,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-otp-input': { 'lr-complete': true, 'lr-invalid': true },
   'lr-page': { 'lr-nav-toggle-request': true },
   'lr-pagination': { 'lr-before-page-change': true, 'lr-before-page-size-change': true },
+  'lr-period-picker': { 'lr-change-request': true },
   'lr-permission-rules': { 'lr-permission-rule-change-request': true },
   'lr-phone-input': { 'lr-invalid': true },
   'lr-pie-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },

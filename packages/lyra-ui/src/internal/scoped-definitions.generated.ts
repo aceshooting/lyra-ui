@@ -204,6 +204,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-pan-zoom': ['lr-pan-zoom'],
   'lr-path-strip': ['lr-path-strip', 'lr-scroller'],
   'lr-pdf-viewer': ['lr-highlight-layer', 'lr-pdf-viewer', 'lr-virtual-list'],
+  'lr-period-picker': ['lr-date-picker', 'lr-period-picker'],
   'lr-permission-grant': ['lr-button', 'lr-permission-grant'],
   'lr-permission-rules': ['lr-permission-rules'],
   'lr-phone-input': ['lr-flag', 'lr-phone-input', 'lr-skeleton'],

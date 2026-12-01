@@ -100,7 +100,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Féilire',
   calendarEmpty: 'Níl aon imeachtaí an mhí seo.',
   calendarEventsOverflow: '+{n} eile',
-  calendarWeekLabel: 'Seachtain {number}, {range}',
   todoListEmpty: 'Tá gach rud déanta',
   todoListInfo: 'Eolas',
   todoListNormal: 'Gnáth',

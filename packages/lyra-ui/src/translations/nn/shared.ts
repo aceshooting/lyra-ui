@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Avvist',
   statusIncomplete: 'Ufullført',
   restore: 'Gjenopprett',
+  calendarWeekLabel: 'Veke {number}, {range}',
   fileTypeAudio: 'Lyd',
   attachmentUntitledFile: 'Fil utan namn',
   chartTrendIncreasing: 'stigande',

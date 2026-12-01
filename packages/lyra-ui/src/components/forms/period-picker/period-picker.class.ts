@@ -1,0 +1,604 @@
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property, state } from 'lit/decorators.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { chevronIcon } from '../../../internal/icons.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { isValidIsoDate, isoWeekNumber } from '../../../internal/calendar-date.js';
+import { dateTimeFormat, parseISO, resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { deferredPlaceReady, type DeferredOperationHandle } from '../../../internal/anchored-overlay-runtime.js';
+import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
+import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import {
+  activateNonmodalOverlay,
+  composedContains,
+  deepActiveElement,
+  type OverlayHandle,
+} from '../../../internal/nonmodal-overlay-manager.js';
+import { DocumentPointerListener } from '../../../internal/document-pointer.js';
+import { outsidePressHandler } from '../../../internal/popup-controller.js';
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { setCustomState } from '../../../internal/custom-states.js';
+import { requestThenCommit } from '../../../internal/request-commit.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import type { LyraDatePickerFirstDayOfWeek, LyraDatePickerGranularity } from '../date-picker/date-picker.class.js';
+import { styles } from './period-picker.styles.js';
+import {
+  LYRA_PERIOD_GRANULARITIES,
+  formatPeriodValue,
+  normalizePeriod,
+  parsePeriodValue,
+  shiftPeriod,
+  type LyraPeriod,
+  type LyraPeriodGranularity,
+} from './period-picker-value.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_periodPickerAllTime, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_periodPickerCustom, LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerLabel, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerNext, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerPrevious, LYRA_DEFAULT_periodPickerWeek, LYRA_DEFAULT_periodPickerYear } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_calendarWeekLabel } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+export {
+  LYRA_PERIOD_GRANULARITIES,
+  formatPeriodValue,
+  parsePeriodValue,
+  shiftPeriod,
+  type LyraPeriod,
+  type LyraPeriodGranularity,
+} from './period-picker-value.js';
+
+/** Builds the trigger text for a period; return a string to replace the built-in label. */
+export type LyraPeriodLabelFormatter = (period: LyraPeriod, defaultLabel: string) => string;
+
+/** Detail of `lr-change-request` and `lr-change`. */
+export interface LyraPeriodPickerChangeDetail {
+  /** The period string proposed (or committed), for example `month:2026-11`. */
+  readonly value: string;
+  /** The resolved period `value` names: open `all` bounds filled from `min`/`max`, `to-date` applied. */
+  readonly period: LyraPeriod | null;
+  /** The period string held before the change. */
+  readonly previousValue: string;
+  /** The resolved period held before the change. */
+  readonly previousPeriod: LyraPeriod | null;
+}
+
+export interface LyraPeriodPickerEventMap {
+  'lr-change-request': CustomEvent<LyraPeriodPickerChangeDetail>;
+  'lr-change': CustomEvent<LyraPeriodPickerChangeDetail>;
+}
+
+type PickerGranularity = Exclude<LyraPeriodGranularity, 'all'>;
+
+const LABEL_KEYS = {
+  all: 'periodPickerAllTime',
+  year: 'periodPickerYear',
+  month: 'periodPickerMonth',
+  week: 'periodPickerWeek',
+  day: 'periodPickerDay',
+  custom: 'periodPickerCustom',
+} as const;
+
+function parseGranularities(value: unknown): LyraPeriodGranularity[] {
+  const list: LyraPeriodGranularity[] = [];
+  for (const token of String(value ?? '').toLowerCase().split(/[\s,]+/)) {
+    const granularity = LYRA_PERIOD_GRANULARITIES.find((candidate) => candidate === token);
+    if (granularity && !list.includes(granularity)) list.push(granularity);
+  }
+  return list.length > 0 ? list : [...LYRA_PERIOD_GRANULARITIES];
+}
+
+/**
+ * `<lr-period-picker>` — a dashboard period navigator: previous and next buttons around a trigger
+ * that names the current period (`‹ November 2026 ›`). The trigger opens a dialog listing period
+ * granularities (All time, Yearly, Monthly, Weekly, Daily, Custom range) beside an
+ * `<lr-date-picker>` matching the chosen one: a year grid, a month grid, a week-selecting day
+ * grid, a day grid, or a range calendar with an Apply button for a custom range.
+ *
+ * `value` is a compact period string: `all`, `year:2026`, `month:2026-11`, `week:2026-11-23` (the
+ * week's first day under the effective `first-day-of-week`), `day:2026-11-30` or
+ * `custom:2026-01-05/2026-03-01`. Parsing is lenient (prefix case and whitespace are ignored,
+ * `yearly`/`monthly`/`weekly`/`daily`/`range` are accepted, a coarser prefix reads the period
+ * containing a finer date, a bare `2026`, `2026-11`, `2026-11-30` or `a/b` infers its granularity);
+ * anything unreadable means no period. `period` is the same value as an object
+ * `{ granularity, start, end }` with inclusive ISO days, where `all` resolves its ends to
+ * `min`/`max` (or `null` when unbounded) and `to-date` clamps the end. Commits always write the
+ * canonical string. The pure `parsePeriodValue()`, `formatPeriodValue()` and `shiftPeriod()`
+ * helpers are exported for persistence and server code.
+ *
+ * Picking a year, month, week or day commits and closes; All time commits on press; a custom range
+ * commits on Apply. The previous and next buttons move the period by its own length (a custom
+ * range by its length in days), are unavailable for `all`, and stop at `min`/`max`. Each step is
+ * announced politely. Escape and an outside press close the dialog and return focus to the
+ * trigger; opening focuses the pressed granularity.
+ *
+ * Not form-associated: like `<lr-date-picker>` it is a navigator for a dashboard's reporting
+ * period, not a labelled field, so it has no label/hint/error chrome and dispatches only the
+ * library's `lr-change-request`/`lr-change` pair. Persist `value` and restore it by assignment.
+ *
+ * The date picker registers the first time the dialog opens. An authored host `aria-label` names
+ * the control group and the dialog.
+ *
+ * @customElement lr-period-picker
+ * @event lr-change-request - A step or a pick is about to change `value`; `detail` is
+ *   `{ value, period, previousValue, previousPeriod }` with the proposed period. Cancelable:
+ *   `preventDefault()` keeps the current value and suppresses `lr-change`; a listener may instead
+ *   resolve the request by assigning `value` itself. Programmatic writes request nothing.
+ * @event lr-change - `value` changed through a step or a pick; same detail shape.
+ * @csspart base - The control group around the three buttons.
+ * @csspart previous - The previous-period button.
+ * @csspart next - The next-period button.
+ * @csspart previous-icon - The wrapper of the previous chevron; mirrored under RTL.
+ * @csspart next-icon - The wrapper of the next chevron; mirrored under RTL.
+ * @csspart trigger - The button naming the period and opening the dialog.
+ * @csspart label - The period text inside the trigger.
+ * @csspart caret - The disclosure chevron inside the trigger.
+ * @csspart popup - The positioned dialog.
+ * @csspart granularities - The granularity list on the dialog's start side.
+ * @csspart granularity - One granularity button.
+ * @csspart granularity-pressed - The granularity button whose picker is shown.
+ * @csspart panel - The picker side of the dialog.
+ * @csspart date-picker - The composed `<lr-date-picker>`.
+ * @csspart apply - The Apply button of a custom range.
+ * @cssprop [--lr-period-picker-gap=var(--lr-space-2xs)] - Gap between the buttons.
+ * @cssprop [--lr-period-picker-radius=var(--lr-radius)] - Corner radius of every button.
+ * @cssprop [--lr-period-picker-hover-bg=var(--lr-color-brand-quiet)] - Hover background of every
+ *   button; unset, a pressed granularity mixes its hover from its own fill.
+ * @cssprop [--lr-period-picker-pressed-bg=var(--lr-color-brand-quiet)] - Background of the pressed
+ *   granularity.
+ * @cssprop [--lr-period-picker-pressed-color=var(--lr-color-brand)] - Text color of the pressed
+ *   granularity.
+ * @cssprop [--lr-period-picker-trigger-min-inline-size=var(--lr-size-8rem)] - Minimum inline size of
+ *   the trigger in a roomy allocation; narrow containers shrink it.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared floating-surface
+ *   fill of the dialog.
+ * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared floating-surface edge color of the
+ *   dialog.
+ * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared floating-surface corner radius
+ *   of the dialog.
+ * @cssstate open - Matches while the dialog is open.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    calendarWeekLabel: LYRA_DEFAULT_calendarWeekLabel,
+    periodPickerAllTime: LYRA_DEFAULT_periodPickerAllTime,
+    periodPickerApply: LYRA_DEFAULT_periodPickerApply,
+    periodPickerCustom: LYRA_DEFAULT_periodPickerCustom,
+    periodPickerDay: LYRA_DEFAULT_periodPickerDay,
+    periodPickerLabel: LYRA_DEFAULT_periodPickerLabel,
+    periodPickerMonth: LYRA_DEFAULT_periodPickerMonth,
+    periodPickerNext: LYRA_DEFAULT_periodPickerNext,
+    periodPickerPlaceholder: LYRA_DEFAULT_periodPickerPlaceholder,
+    periodPickerPrevious: LYRA_DEFAULT_periodPickerPrevious,
+    periodPickerWeek: LYRA_DEFAULT_periodPickerWeek,
+    periodPickerYear: LYRA_DEFAULT_periodPickerYear,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [LyraElement.styles, styles];
+
+  private readonly valueGuard = new VetoWriteGuard();
+  private _value = '';
+  /**
+   * The period string: `all`, `year:YYYY`, `month:YYYY-MM`, `week:YYYY-MM-DD`, `day:YYYY-MM-DD` or
+   * `custom:YYYY-MM-DD/YYYY-MM-DD`. Empty, or anything unreadable, means no period.
+   */
+  @property({ reflect: true })
+  get value(): string {
+    return this._value;
+  }
+  set value(next: string) {
+    // Unconditional, including an unchanged value: the guard records that a write happened.
+    markVetoGuardWrite(this.valueGuard);
+    const old = this._value;
+    this._value = typeof next === 'string' ? next : '';
+    this.requestUpdate('value', old);
+  }
+
+  /**
+   * The granularities the dialog offers, in order: a space- or comma-separated subset of `all`,
+   * `year`, `month`, `week`, `day` and `custom`. Unknown tokens are ignored; an empty list offers
+   * every granularity.
+   */
+  @property() granularities = 'all year month week day custom';
+  /** Earliest selectable day as ISO `YYYY-MM-DD`; also the start of `all` and the stop for previous. */
+  @property({ reflect: true }) min = '';
+  /** Latest selectable day as ISO `YYYY-MM-DD`; also the end of `all` and the stop for next. */
+  @property({ reflect: true }) max = '';
+  /**
+   * Clamps the end of a period containing today (or `max`, when earlier) to that day, and stops
+   * stepping and picking there: "month to date", "year to date".
+   */
+  @property({ type: Boolean, attribute: 'to-date', reflect: true }) toDate = false;
+  /** ISO day that overrides what counts as today; empty uses the system date. */
+  @property({ reflect: true }) today = '';
+  /** First day of a week: `sun`..`sat`, or `auto` to follow the effective locale. */
+  @property({ attribute: 'first-day-of-week', reflect: true })
+  firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
+  /** Shows ISO week numbers beside the weekly picker's day grid. */
+  @property({ type: Boolean, attribute: 'with-week-numbers', reflect: true }) withWeekNumbers = false;
+  /** Disables stepping and the dialog. */
+  @property({ type: Boolean, reflect: true }) disabled = false;
+  /** Replaces the trigger text: called with the resolved period and the built-in label. */
+  @property({ attribute: false }) formatLabel?: LyraPeriodLabelFormatter;
+
+  @state() private open = false;
+  @state() private draftGranularity: LyraPeriodGranularity = 'month';
+  @state() private customDraft = '';
+
+  private readonly popupId = nextId('period-picker-popup');
+  private readonly internals = attachInternalsSafely(this);
+  private readonly announcer = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly pointer = new DocumentPointerListener(
+    this,
+    outsidePressHandler(this, {
+      overlay: () => this.overlayHandle,
+      dismiss: () => this.close(false),
+    }),
+  );
+  private overlayHandle?: OverlayHandle;
+  private placement?: DeferredOperationHandle;
+  private restoreFocusOnClose = false;
+
+  /** The resolved period `value` names, or `null`. Assigning normalizes and writes `value` silently. */
+  get period(): LyraPeriod | null {
+    return this.resolvePeriod(this.parse(this.value));
+  }
+  set period(next: LyraPeriod | null) {
+    this.value = formatPeriodValue(normalizePeriod(next, this.firstDay));
+  }
+
+  private get firstDay(): number {
+    return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
+  }
+
+  private get offered(): LyraPeriodGranularity[] {
+    return parseGranularities(this.granularities);
+  }
+
+  private parse(value: string): LyraPeriod | null {
+    return parsePeriodValue(value, this.firstDay);
+  }
+
+  private isoBound(value: string): string | null {
+    return isValidIsoDate(value) ? value : null;
+  }
+
+  private get todayIso(): string {
+    if (isValidIsoDate(this.today)) return this.today;
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  /** The latest day a period may reach: `max`, further limited to today under `to-date`. */
+  private get effectiveMax(): string | null {
+    const max = this.isoBound(this.max);
+    if (!this.toDate) return max;
+    const today = this.todayIso;
+    return max && max < today ? max : today;
+  }
+
+  private resolvePeriod(period: LyraPeriod | null): LyraPeriod | null {
+    if (!period) return null;
+    const limit = this.toDate ? this.effectiveMax : null;
+    if (period.granularity === 'all') {
+      return Object.freeze({ granularity: 'all', start: this.isoBound(this.min), end: limit ?? this.isoBound(this.max) });
+    }
+    if (limit && period.start && period.end && period.start <= limit && limit < period.end) {
+      return Object.freeze({ ...period, end: limit });
+    }
+    return period;
+  }
+
+  private stepTarget(direction: -1 | 1): LyraPeriod | null {
+    if (this.disabled) return null;
+    const next = shiftPeriod(this.parse(this.value), direction, this.firstDay);
+    if (!next?.start || !next.end) return null;
+    const min = this.isoBound(this.min);
+    const max = this.effectiveMax;
+    if (direction < 0 && min && next.end < min) return null;
+    if (direction > 0 && max && next.start > max) return null;
+    return next;
+  }
+
+  /** Moves the period by its own length; `false` when the step is unavailable or was vetoed. */
+  step(direction: -1 | 1): boolean {
+    const next = this.stepTarget(direction < 0 ? -1 : 1);
+    if (!next) return false;
+    const before = this.value;
+    this.request(next);
+    if (this.value === before) return false;
+    this.announcer.announcePolite(this.labelFor(this.period));
+    return true;
+  }
+
+  /** Emits the request for `next` and commits it unless a listener vetoed or answered it. */
+  private request(next: LyraPeriod): boolean {
+    const value = formatPeriodValue(next);
+    if (value === this.value) return true;
+    const detail: LyraPeriodPickerChangeDetail = Object.freeze({
+      value,
+      period: this.resolvePeriod(next),
+      previousValue: this.value,
+      previousPeriod: this.period,
+    });
+    requestThenCommit({
+      requestDetail: detail,
+      emitRequest: (proposed, init: { cancelable: true }) => this.emit('lr-change-request', proposed, init),
+      guard: this.valueGuard,
+      commit: () => {
+        this.value = value;
+        this.emit('lr-change', detail);
+      },
+    });
+    // A listener that answered the request by writing `value` settled it as surely as the commit.
+    return this.valueGuard.touched || this.value === value;
+  }
+
+  private labelFor(period: LyraPeriod | null): string {
+    if (!period) return this.localize('periodPickerPlaceholder');
+    const label = this.defaultLabel(period);
+    const custom = this.formatLabel?.(period, label);
+    return typeof custom === 'string' ? custom : label;
+  }
+
+  private defaultLabel(period: LyraPeriod): string {
+    if (period.granularity === 'all' || !period.start || !period.end) return this.localize('periodPickerAllTime');
+    const locale = this.effectiveLocale;
+    const start = parseISO(period.start)!;
+    const end = parseISO(period.end)!;
+    switch (period.granularity) {
+      case 'year':
+        return dateTimeFormat(locale, { year: 'numeric' }).format(start);
+      case 'month':
+        return dateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(start);
+      case 'day':
+        return dateTimeFormat(locale, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }).format(start);
+      case 'week':
+        return this.localize('calendarWeekLabel', undefined, {
+          number: getNumberFormat(locale).format(isoWeekNumber(start.getFullYear(), start.getMonth() + 1, start.getDate())),
+          range: this.rangeText(start, end),
+        });
+      default:
+        return this.rangeText(start, end);
+    }
+  }
+
+  private rangeText(start: Date, end: Date): string {
+    const format = dateTimeFormat(this.effectiveLocale, { year: 'numeric', month: 'short', day: 'numeric' });
+    try {
+      return format.formatRange(start, end);
+    } catch {
+      return `${format.format(start)} – ${format.format(end)}`;
+    }
+  }
+
+  private get triggerElement(): HTMLButtonElement | null {
+    return this.renderRoot.querySelector<HTMLButtonElement>('[part~="trigger"]');
+  }
+
+  private get popupElement(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('[part~="popup"]');
+  }
+
+  private toggle(): void {
+    if (this.open) {
+      this.close(true);
+      return;
+    }
+    if (this.disabled) return;
+    const current = this.parse(this.value);
+    const offered = this.offered;
+    this.draftGranularity =
+      current && offered.includes(current.granularity)
+        ? current.granularity
+        : offered.find((granularity) => granularity !== 'all') ?? offered[0]!;
+    this.customDraft = current?.granularity !== 'all' && current?.start ? `${current.start}/${current.end}` : '';
+    this.open = true;
+  }
+
+  private close(restoreFocus: boolean): void {
+    if (!this.open) return;
+    this.restoreFocusOnClose ||= restoreFocus;
+    this.open = false;
+  }
+
+  private choose(granularity: LyraPeriodGranularity): void {
+    if (granularity !== 'all') {
+      this.draftGranularity = granularity;
+      return;
+    }
+    if (this.request(this.parse('all')!)) this.close(true);
+  }
+
+  private onPickerRequest = (event: CustomEvent<{ value: string }>): void => {
+    event.stopPropagation();
+    if (this.draftGranularity === 'custom') {
+      // The range calendar keeps its own pending pick; Apply commits it.
+      this.customDraft = event.detail.value;
+      return;
+    }
+    event.preventDefault();
+    const next = this.parse(`${this.draftGranularity}:${event.detail.value}`);
+    if (next && this.request(next)) this.close(true);
+  };
+
+  private apply(): void {
+    const next = this.parse(`custom:${this.customDraft}`);
+    if (next && this.request(next)) this.close(true);
+  }
+
+  /** The composed date picker's own value and navigation events stay inside this control. */
+  private stopPickerEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.disabled && this.open) this.open = false;
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.open) void loadLazyChildren('period-picker', this.renderRoot);
+    if (!changed.has('open')) return;
+    setCustomState(this.internals, 'open', this.open);
+    if (this.open) this.attachPopup();
+    else if (changed.get('open') === true) this.detachPopup(this.restoreFocusOnClose);
+    this.restoreFocusOnClose = false;
+  }
+
+  private attachPopup(): void {
+    const trigger = this.triggerElement;
+    const popup = this.popupElement;
+    if (!trigger || !popup || !this.isConnected) return;
+    this.pointer.bind();
+    const placement = deferredPlaceReady(trigger, popup, {
+      placement: rtlAwarePlacement('bottom-start', this),
+      offset: 4,
+      strategy: resolveEffectivePositioningStrategy(this, undefined, 'fixed'),
+    });
+    this.placement = placement;
+    this.overlayHandle = activateNonmodalOverlay({
+      host: this,
+      panel: () => this.popupElement,
+      restoreFocusTo: () => this.triggerElement,
+      preferredInitialFocus: () =>
+        this.renderRoot.querySelector<HTMLElement>('[part~="granularity-pressed"]'),
+      onEscape: () => this.close(true),
+      onBackdrop: () => this.close(false),
+    });
+    void placement.ready.then((positioned) => {
+      if (positioned && this.placement === placement && this.open) this.overlayHandle?.focusInitial();
+    });
+  }
+
+  private detachPopup(restoreFocus: boolean): void {
+    this.pointer.unbind();
+    this.placement?.();
+    this.placement = undefined;
+    // The popup has already left the tree, so focus inside it has fallen to the body; an outside
+    // press restores focus only when nothing else took it.
+    const active = deepActiveElement(this.ownerDocument);
+    const focusLost = active === null || active === this.ownerDocument.body || composedContains(this, active);
+    this.overlayHandle?.deactivate({ restoreFocus: restoreFocus || focusLost });
+    this.overlayHandle = undefined;
+  }
+
+  override disconnectedCallback(): void {
+    this.pointer.unbind();
+    this.placement?.();
+    this.placement = undefined;
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.overlayHandle = undefined;
+    this.restoreFocusOnClose = false;
+    this.open = false;
+    super.disconnectedCallback();
+  }
+
+  override render(): TemplateResult {
+    const current = this.parse(this.value);
+    const label = this.labelFor(this.resolvePeriod(current));
+    const name = hostAriaLabel(this) ?? this.localize('periodPickerLabel');
+    const previousDisabled = !this.stepTarget(-1);
+    const nextDisabled = !this.stepTarget(1);
+    return html`<div part="base" role="group" aria-label=${name}>
+      <button
+        part="previous"
+        type="button"
+        aria-label=${this.localize('periodPickerPrevious')}
+        ?disabled=${previousDisabled}
+        @click=${() => this.step(-1)}
+      ><span part="previous-icon" aria-hidden="true">${chevronIcon()}</span></button>
+      <button
+        part="trigger"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded=${this.open ? 'true' : 'false'}
+        aria-controls=${this.open ? this.popupId : nothing}
+        ?disabled=${this.disabled}
+        @click=${this.toggle}
+      ><span part="label">${label}</span><span part="caret" aria-hidden="true">${chevronIcon()}</span></button>
+      <button
+        part="next"
+        type="button"
+        aria-label=${this.localize('periodPickerNext')}
+        ?disabled=${nextDisabled}
+        @click=${() => this.step(1)}
+      ><span part="next-icon" aria-hidden="true">${chevronIcon()}</span></button>
+      ${this.open ? this.renderPopup(name) : nothing}
+    </div>`;
+  }
+
+  private renderPopup(name: string): TemplateResult {
+    const draft = this.draftGranularity;
+    return html`<div part="popup" id=${this.popupId} role="dialog" aria-label=${name}>
+      <div part="granularities">
+        ${this.offered.map((granularity) => {
+          const pressed = granularity === draft;
+          return html`<button
+            part=${pressed ? 'granularity granularity-pressed' : 'granularity'}
+            type="button"
+            aria-pressed=${pressed ? 'true' : 'false'}
+            data-granularity=${granularity}
+            @click=${() => this.choose(granularity)}
+          >${this.localize(LABEL_KEYS[granularity])}</button>`;
+        })}
+      </div>
+      ${draft === 'all' ? nothing : this.renderPanel(draft)}
+    </div>`;
+  }
+
+  private renderPanel(draft: PickerGranularity): TemplateResult {
+    const current = this.parse(this.value);
+    const custom = draft === 'custom';
+    const pickerGranularity: LyraDatePickerGranularity = custom ? 'day' : draft;
+    let pickerValue = '';
+    if (custom) pickerValue = this.customDraft;
+    else if (current?.granularity === draft && current.start && current.end) {
+      pickerValue = draft === 'year' ? current.start.slice(0, 4) : draft === 'month' ? current.start.slice(0, 7) : draft === 'week' ? `${current.start}/${current.end}` : current.start;
+    }
+    const complete = custom && this.parse(`custom:${this.customDraft}`) !== null && this.customDraft.includes('/');
+    return html`<div part="panel">
+      <lr-date-picker
+        part="date-picker"
+        frame="plain"
+        granularity=${pickerGranularity}
+        mode=${custom ? 'range' : 'single'}
+        .value=${pickerValue}
+        focused-date=${pickerValue ? nothing : current?.start ?? nothing}
+        min=${this.min || nothing}
+        max=${this.effectiveMax ?? nothing}
+        today=${this.today || nothing}
+        locale=${this.effectiveLocale}
+        first-day-of-week=${this.firstDayOfWeek}
+        ?with-week-numbers=${this.withWeekNumbers && draft === 'week'}
+        .strings=${this.strings}
+        @lr-change-request=${this.onPickerRequest}
+        @lr-input=${this.stopPickerEvent}
+        @lr-change=${this.stopPickerEvent}
+        @input=${this.stopPickerEvent}
+        @change=${this.stopPickerEvent}
+        @lr-focus-day=${this.stopPickerEvent}
+        @lr-view-change=${this.stopPickerEvent}
+        @lr-clear=${this.stopPickerEvent}
+      ></lr-date-picker>
+      ${custom
+        ? html`<button part="apply" type="button" ?disabled=${!complete} @click=${this.apply}
+            >${this.localize('periodPickerApply')}</button>`
+        : nothing}
+    </div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-period-picker': LyraPeriodPicker;
+  }
+}

@@ -85,7 +85,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalendaryo',
   calendarEmpty: 'Walang kaganapan ngayong buwan.',
   calendarEventsOverflow: '+{n} pa',
-  calendarWeekLabel: 'Linggo {number}, {range}',
   todoListEmpty: 'Tapos na ang lahat ng gawain',
   todoListInfo: 'Impormasyon',
   todoListNormal: 'Karaniwan',

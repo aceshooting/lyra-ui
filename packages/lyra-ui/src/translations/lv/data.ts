@@ -90,7 +90,6 @@ const strings: LyraLocaleStrings = {
   calendarLabel: 'Kalendārs',
   calendarEmpty: 'Šomēnes nav notikumu.',
   calendarEventsOverflow: '+{n} vēl',
-  calendarWeekLabel: '{number}. nedēļa, {range}',
   todoListEmpty: 'Visi uzdevumi pabeigti',
   todoListInfo: 'Informācija',
   todoListNormal: 'Parasta',

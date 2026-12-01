@@ -444,6 +444,8 @@ export type LyraPathStripReactProps = LyraReactElementProps<'lr-path-strip'>;
 
 export type LyraPdfViewerReactProps = LyraReactElementProps<'lr-pdf-viewer'>;
 
+export type LyraPeriodPickerReactProps = LyraReactElementProps<'lr-period-picker'>;
+
 export type LyraPermissionGrantReactProps = LyraReactElementProps<'lr-permission-grant'>;
 
 export type LyraPermissionRulesReactProps = LyraReactElementProps<'lr-permission-rules'>;
@@ -898,6 +900,7 @@ export interface LyraReactIntrinsicElements {
   'lr-pan-zoom': LyraPanZoomReactProps;
   'lr-path-strip': LyraPathStripReactProps;
   'lr-pdf-viewer': LyraPdfViewerReactProps;
+  'lr-period-picker': LyraPeriodPickerReactProps;
   'lr-permission-grant': LyraPermissionGrantReactProps;
   'lr-permission-rules': LyraPermissionRulesReactProps;
   'lr-phone-input': LyraPhoneInputReactProps;

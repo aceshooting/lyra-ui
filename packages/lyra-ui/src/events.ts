@@ -113,6 +113,7 @@ import type { LyraInputEventMap } from './components/forms/input/input-shared.js
 import type { LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
 import type { LyraLocalePickerEventMap } from './components/forms/locale-picker/locale-picker.class.js';
 import type { LyraOtpInputEventMap } from './components/forms/otp-input/otp-input.class.js';
+import type { LyraPeriodPickerEventMap } from './components/forms/period-picker/period-picker.class.js';
 import type { LyraPhoneInputEventMap } from './components/forms/phone-input/phone-input.class.js';
 import type { LyraRadioGroupEventMap } from './components/forms/radio/radio-group.class.js';
 import type { LyraRadioEventMap } from './components/forms/radio/radio.class.js';
@@ -643,19 +644,19 @@ export type LyraCellMoveEvent = LyraDashboardGridEventMap['lr-cell-move'];
 export type LyraCellResizeEvent = LyraDashboardGridEventMap['lr-cell-resize'];
 
 /**
- * `lr-change` — dispatched by 50 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
+ * `lr-change` — dispatched by 51 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
  * `<lr-checkbox>`, `<lr-chip-group>`, `<lr-code-editor>`, `<lr-color-picker>`, `<lr-combobox>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`, `<lr-date-picker>`,
  * `<lr-emoji-picker>`, `<lr-file-input>`, `<lr-graph-query-builder>`, `<lr-image-comparer>`,
  * `<lr-image-editor>`, `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`,
  * `<lr-model-settings-panel>`, `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`,
- * `<lr-phone-input>`, `<lr-prompt-input>`, `<lr-prompt-studio>`, `<lr-radio-button>`,
- * `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`, `<lr-rubric-form>`, `<lr-segmented>`,
- * `<lr-select>`, `<lr-signature-pad>`, `<lr-slider>`, `<lr-style-panel>`, `<lr-swatch-picker>`,
- * `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`, `<lr-time-zone-picker>`,
- * `<lr-toggle-group>`, `<lr-toggle>`, `<lr-token-input>`, `<lr-tool-param-form>`,
- * `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 44, e.g.
- * `LyraCatalogPickerEventMap['lr-change']`.
+ * `<lr-period-picker>`, `<lr-phone-input>`, `<lr-prompt-input>`, `<lr-prompt-studio>`,
+ * `<lr-radio-button>`, `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`, `<lr-rubric-form>`,
+ * `<lr-segmented>`, `<lr-select>`, `<lr-signature-pad>`, `<lr-slider>`, `<lr-style-panel>`,
+ * `<lr-swatch-picker>`, `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`,
+ * `<lr-time-zone-picker>`, `<lr-toggle-group>`, `<lr-toggle>`, `<lr-token-input>`,
+ * `<lr-tool-param-form>`, `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`;
+ * detail union of 45, e.g. `LyraCatalogPickerEventMap['lr-change']`.
  */
 export type LyraChangeEvent =
   | LyraCatalogPickerEventMap['lr-change']
@@ -679,6 +680,7 @@ export type LyraChangeEvent =
   | LyraModelSelectEventMap['lr-change']
   | LyraModelSettingsPanelEventMap['lr-change']
   | LyraOtpInputEventMap['lr-change']
+  | LyraPeriodPickerEventMap['lr-change']
   | LyraPhoneInputEventMap['lr-change']
   | LyraPromptInputEventMap['lr-change']
   | LyraPromptStudioEventMap['lr-change']
@@ -710,11 +712,11 @@ export type LyraChangeEvent =
 export type LyraChangeDecisionRequestEvent = LyraChangeReviewEventMap['lr-change-decision-request'];
 
 /**
- * `lr-change-request` — dispatched by 17 components: `<lr-color-picker>`, `<lr-combobox>`,
+ * `lr-change-request` — dispatched by 18 components: `<lr-color-picker>`, `<lr-combobox>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-picker>`, `<lr-locale-picker>`,
- * `<lr-model-select>`, `<lr-prompt-studio>`, `<lr-radio-group>`, `<lr-rating>`, `<lr-segmented>`,
- * `<lr-select>`, `<lr-swatch-picker>`, `<lr-time-zone-picker>`, `<lr-tool-select-dialog>`,
- * `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 14, e.g.
+ * `<lr-model-select>`, `<lr-period-picker>`, `<lr-prompt-studio>`, `<lr-radio-group>`,
+ * `<lr-rating>`, `<lr-segmented>`, `<lr-select>`, `<lr-swatch-picker>`, `<lr-time-zone-picker>`,
+ * `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 15, e.g.
  * `LyraCatalogPickerEventMap['lr-change-request']`.
  */
 export type LyraChangeRequestEvent =
@@ -724,6 +726,7 @@ export type LyraChangeRequestEvent =
   | LyraDatePickerEventMap['lr-change-request']
   | LyraLocalePickerEventMap['lr-change-request']
   | LyraModelSelectEventMap['lr-change-request']
+  | LyraPeriodPickerEventMap['lr-change-request']
   | LyraPromptStudioEventMap['lr-change-request']
   | LyraRadioGroupEventMap['lr-change-request']
   | LyraRatingEventMap['lr-change-request']

@@ -90,6 +90,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Ajụla',
   statusIncomplete: 'Emechaghị',
   restore: 'Weghachite',
+  calendarWeekLabel: 'Izu nke {number}, {range}',
   fileTypeAudio: 'Ọdịyo',
   attachmentUntitledFile: 'Faịlụ enweghị aha',
   chartTrendIncreasing: 'na-abawanye',

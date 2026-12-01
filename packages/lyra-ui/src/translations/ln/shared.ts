@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'Eboyi',
   statusIncomplete: 'Esili te',
   restore: 'Zongisa',
+  calendarWeekLabel: 'Pɔsɔ ya {number}, {range}',
   fileTypeAudio: 'Audio',
   attachmentUntitledFile: 'Fichier ezangi titre',
   chartTrendIncreasing: 'Emati',

@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: 'অনুমতি দেওয়া হয়নি',
   statusIncomplete: 'অসম্পূর্ণ',
   restore: 'পুনরুদ্ধার করুন',
+  calendarWeekLabel: 'সপ্তাহ {number}, {range}',
   fileTypeAudio: 'অডিও',
   attachmentUntitledFile: 'নামহীন ফাইল',
   chartTrendIncreasing: 'ঊর্ধ্বমুখী',

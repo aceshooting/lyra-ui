@@ -88,6 +88,7 @@ const strings: LyraLocaleStrings = {
   statusDenied: '거부',
   statusIncomplete: '미완료',
   restore: '복원',
+  calendarWeekLabel: '{number}주차, {range}',
   fileTypeAudio: '오디오',
   attachmentUntitledFile: '제목 없는 파일',
   chartTrendIncreasing: '증가 중',

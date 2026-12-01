@@ -196,6 +196,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-pan-zoom',
   'lr-path-strip',
   'lr-pdf-viewer',
+  'lr-period-picker',
   'lr-permission-grant',
   'lr-permission-rules',
   'lr-phone-input',
