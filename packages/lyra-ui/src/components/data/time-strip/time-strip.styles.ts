@@ -46,16 +46,43 @@ export const styles = css`
   }
   [part='track'] {
     position: relative;
-    block-size: var(--lr-time-strip-height, var(--lr-size-1-5rem));
+    block-size: calc(var(--lr-time-strip-height, var(--lr-size-1-5rem)) * var(--_lr-time-strip-lanes));
   }
   [part='segment'], .swatch {
     color: var(--_lr-time-strip-paint);
     background-color: currentColor;
     box-sizing: border-box;
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) var(--_lr-time-strip-edge, transparent);
+  }
+  :is([part='segment'], .swatch):where([data-hatch]) {
+    --_lr-time-strip-hatch-ink: var(--_lr-time-strip-hatch, var(--lr-color-text, CanvasText));
+    /* Keep the stripe geometry available before the document theme loads. */
+    --_lr-time-strip-hatch-stroke: var(--lr-border-width-thin, 1px);
+    background-image: repeating-linear-gradient(-45deg,
+      var(--_lr-time-strip-hatch-ink) 0 var(--_lr-time-strip-hatch-stroke),
+      transparent var(--_lr-time-strip-hatch-stroke) var(--lr-space-2xs, 0.125rem));
   }
   [part='segment'] {
     position: absolute;
     inset-block-end: 0;
+  }
+  [part='annotation'] {
+    position: absolute;
+    inset-block: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  [part='annotation'] > span {
+    max-inline-size: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--lr-color-text);
+    background-color: var(--lr-color-surface);
+    font-size: var(--lr-font-size-xs);
+    line-height: var(--lr-line-height-compact);
   }
   [part='segment-label'] {
     display: block;
@@ -99,8 +126,7 @@ export const styles = css`
     block-size: var(--lr-space-2xs);
     border-inline-start: var(--lr-border-width-thin) solid currentColor;
   }
-  [part='tick'] {
-    padding-block-start: var(--lr-space-2xs);
+  [part='tick'], [part='mark-label'] {
     position: absolute;
     max-inline-size: 100%;
     overflow: hidden;
@@ -109,7 +135,14 @@ export const styles = css`
     transform: translateX(calc(0% - var(--_lr-time-strip-anchor)));
     font-size: var(--lr-font-size-xs);
   }
-  :host(:dir(rtl)) [part='tick'] { transform: translateX(var(--_lr-time-strip-anchor)); }
+  [part='tick'] { padding-block-start: var(--lr-space-2xs); }
+  :host(:dir(rtl)) :is([part='tick'], [part='mark-label']) { transform: translateX(var(--_lr-time-strip-anchor)); }
+  .mark-label-row {
+    position: relative;
+    font-size: var(--lr-font-size-xs);
+    line-height: var(--lr-line-height-compact);
+    min-block-size: 1lh;
+  }
   [part='legend'] {
     display: flex;
     flex-wrap: wrap;
@@ -123,6 +156,7 @@ export const styles = css`
     inline-size: var(--lr-size-0-625rem);
     block-size: var(--lr-size-0-625rem);
   }
+  .legend-variant { margin-inline-start: var(--lr-space-xs); }
   summary { cursor: pointer; min-block-size: var(--lr-icon-button-size); }
   summary:hover, summary:focus-visible { text-decoration: underline; }
   details { min-inline-size: 0; overflow-x: auto; }
@@ -142,7 +176,9 @@ export const styles = css`
     [part='segment'], .swatch {
       forced-color-adjust: none;
       color: CanvasText;
+      box-shadow: none;
     }
+    :is([part='segment'], .swatch):where([data-hatch]) { --_lr-time-strip-hatch-ink: Canvas; }
     [part='segment-label'] { color: CanvasText; background-color: Canvas; }
     [part='band'], .band-swatch { forced-color-adjust: none; background-color: CanvasText; }
     [part='mark'] { forced-color-adjust: none; border-inline-color: CanvasText Canvas; }

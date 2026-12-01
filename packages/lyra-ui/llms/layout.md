@@ -4837,6 +4837,12 @@ while open; changes made while closed remain quiet, and the notice appears on th
 - `open: boolean = false` (reflected) — after the initial silent render, property and attribute
   writes use the same synchronous cancelable transaction as `openPalette()`/`close()`; a veto
   restores reflection and prevents query/active-row opening side effects
+- `query: string = ''` — current search text. Set it before opening to prefill the input or while
+  open to update the results. An accepted close clears it. Typing and the clear button emit a
+  bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent.
+- `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
+  in their original order regardless of the query. Listen for `lr-query-change` and assign
+  `commands` when ranked results arrive. An empty array shows the empty state.
 - `commands: readonly LyraCommand[] = []` (attribute: false) — `{ commandId, label, description?, group?,
 shortcut?, keywords?: readonly string[], disabled?, icon?, onSelect? }`. The sequence is copied,
   bounded, and frozen while each command object's identity is retained for `onSelect`; create and

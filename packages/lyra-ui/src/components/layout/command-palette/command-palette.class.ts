@@ -191,6 +191,7 @@ export interface LyraCommandPaletteCloseDetail {
 
 export interface LyraCommandPaletteEventMap {
   'lr-select': CustomEvent<Readonly<{ command: LyraCommand }>>;
+  'lr-query-change': CustomEvent<Readonly<{ query: string }>>;
   'lr-show': CustomEvent<null>;
   'lr-hide': CustomEvent<LyraCommandPaletteCloseDetail>;
   'lr-close-request': CustomEvent<LyraCommandPaletteCloseDetail>;
@@ -215,6 +216,7 @@ export interface LyraCommandPaletteEventMap {
  * the host re-shows only after the close.
  *
  * @customElement lr-command-palette
+ * @event lr-query-change - User input or clearing changed the search text. Detail is `{ query }`.
  * @event lr-select - A command was chosen; detail is `{ command }`.
  * @event lr-show - Emitted before the palette opens. Cancelable: `preventDefault()` keeps it
  * closed.
@@ -304,6 +306,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-select',
+    'lr-query-change',
   ]);
   private _open = false;
   /** Whether `lr-after-show` has fired for the current open, so only a real close reports `lr-after-hide`. */
@@ -336,7 +339,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   /** Accessible name for the dialog. Omitted falls back to the localized `commandPaletteLabel`
    *  default. An explicitly empty `aria-label` is used as-is. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  @state() private queryText = '';
+  /** Current search text. Property writes are silent. Closing the palette clears the query. */
+  @property({ useDefault: true }) query = '';
+  /** Display supplied commands in order without applying the built-in text search. */
+  @property({ type: Boolean, attribute: 'manual-filter' }) manualFilter = false;
   @state() private activeIndex = 0;
   @state() private listScrollTop = 0;
   @state() private listViewportHeight = COMMAND_ROW_HEIGHT * 10;
@@ -415,6 +421,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private activeLookup?: { rows: CanonicalCommand[]; indexes: Map<string, number> };
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('query')) this.resetResultPosition();
     if (changed.has('open')) {
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
@@ -462,7 +469,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     // moves activeIndex/aria-activedescendant correctly but leaves the highlighted row scrolled
     // out of view. Mirrors lr-combobox's identical fix for the same shape of listbox.
     if (changed.has('activeIndex')) this.scrollActiveIntoView();
-    if (this.open && this.queryText.trim() !== '') {
+    if (this.open && this.query.trim() !== '') {
       const count = this.filtered.length;
       const resultText = count === 0
         ? this.localize('commandPaletteEmpty')
@@ -474,7 +481,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         this.announcements.announcePolite(resultText);
       }
       this.announcedResultText = resultText;
-    } else if (this.queryText.trim() === '') this.announcedResultText = undefined;
+    } else if (this.query.trim() === '') this.announcedResultText = undefined;
     this.completedInitialUpdate = true;
     const list = this.renderRoot.querySelector<HTMLElement>('[part="list"]');
     this.observeList(list ?? undefined);
@@ -653,16 +660,20 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       this.toggleAttribute('open', this._open);
       return false;
     }
-    if (next) this.resetOpeningState();
-    else this.emit('lr-hide', { reason });
+    if (next) this.resetResultPosition();
+    else {
+      this.emit('lr-hide', { reason });
+      this.query = '';
+    }
     this.commitOpen(next);
     if (!next) this.emit('lr-close', { reason });
     return true;
   }
 
-  private resetOpeningState(): void {
-    this.queryText = '';
+  private resetResultPosition(): void {
     this.listScrollTop = 0;
+    const list = this.renderRoot?.querySelector<HTMLElement>('[part="list"]');
+    if (list) list.scrollTop = 0;
     const rows = this.filtered;
     this.setActiveIndex(rows, this.seekEnabled(rows, 0, 1));
   }
@@ -725,7 +736,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
 
   private get filtered(): CanonicalCommand[] {
     const locale = this.effectiveLocale;
-    const query = prepareNeedle(this.queryText, locale);
+    const query = this.manualFilter ? '' : prepareNeedle(this.query, locale);
     const commands = this.effectiveCommands;
     if (
       this.filteredForCommands !== commands ||
@@ -748,7 +759,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
 
   private select(command: CanonicalCommand): void {
-    if (command.disabled) return;
+    if (!this.selectionStillCurrent(command)) return;
     this.emit('lr-select', { command: command.source });
     if (!this.selectionStillCurrent(command)) return;
     try {
@@ -824,25 +835,21 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
 
   private onInput = (event: Event): void => {
     event.stopPropagation();
-    this.queryText = (event.target as HTMLInputElement).value;
-    this.listScrollTop = 0;
-    const list = this.renderRoot.querySelector<HTMLElement>('[part="list"]');
-    if (list) list.scrollTop = 0;
-    const rows = this.filtered;
-    this.setActiveIndex(rows, this.seekEnabled(rows, 0, 1));
+    this.editQuery((event.target as HTMLInputElement).value);
   };
+
+  private editQuery(query: string): void {
+    if (this.query === query) return;
+    this.query = query;
+    this.emit('lr-query-change', { query });
+  }
 
   // The native `::-webkit-search-cancel-button` reset in command-palette.styles.ts removes the
   // browser's own clear affordance with no replacement -- this button, and the search input's
   // refocus afterward, restore a real one-click way to reset the filter.
   private onClearSearch = (): void => {
-    if (this.queryText === '') return;
-    this.queryText = '';
-    this.listScrollTop = 0;
-    const list = this.renderRoot.querySelector<HTMLElement>('[part="list"]');
-    if (list) list.scrollTop = 0;
-    const rows = this.filtered;
-    this.setActiveIndex(rows, this.seekEnabled(rows, 0, 1));
+    if (this.query === '') return;
+    this.editQuery('');
     this.renderRoot.querySelector<HTMLInputElement>('[part="input"]')?.focus();
   };
 
@@ -1027,7 +1034,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
           ${searchIcon()}<input
             part="input"
             type="search"
-            .value=${this.queryText}
+            .value=${this.query}
             placeholder=${this.localize('commandPalettePlaceholder')}
             role="combobox"
             aria-expanded="true"
@@ -1040,7 +1047,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
             @focus=${this.onSearchFocus}
             @blur=${this.onSearchBlur}
           />
-          ${this.queryText !== ''
+          ${this.query !== ''
             ? html`<button
                 type="button"
                 part="clear-button"

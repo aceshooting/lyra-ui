@@ -137,3 +137,25 @@ export const AboveNativeModal: Story = {
 export const InputLimit: StoryObj = {
   render: () => html`<button @click=${(event: Event) => ((event.currentTarget as HTMLElement).nextElementSibling as LyraCommandPalette).openPalette()}>Inspect bounded commands</button><lr-command-palette .commands=${Array.from({ length: 10001 }, (_, index) => ({ commandId: `command${index}`, label: `Command ${index}` }))}></lr-command-palette>`,
 };
+
+export const ExternalSearch: Story = {
+  render: () => {
+    const reports = [{ commandId: 'income', label: 'Income statement' }];
+    const onQueryChange = (event: CustomEvent<{ query: string }>) => {
+      const palette = event.currentTarget as LyraCommandPalette;
+      palette.commands = 'financial report'.includes(event.detail.query.toLowerCase()) ? reports : [];
+    };
+    return html`
+      <button @click=${(event: Event) => ((event.currentTarget as HTMLElement).nextElementSibling as LyraCommandPalette).show()}>
+        Search reports
+      </button>
+      <lr-command-palette
+        manual-filter
+        .commands=${reports}
+        @lr-query-change=${onQueryChange}
+        @lr-close=${(event: Event) => { (event.currentTarget as LyraCommandPalette).commands = reports; }}
+      ></lr-command-palette>
+    `;
+  },
+  parameters: { docs: { description: { story: 'Search for “financial” to find the income statement by its category.' } } },
+};

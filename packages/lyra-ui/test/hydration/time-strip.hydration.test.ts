@@ -60,3 +60,38 @@ it('places segment and tick geometry in inherited RTL before hydration', async (
   expect(interval.width).to.be.closeTo(track.width * 0.4, 1);
   expect(tick.left + tick.width / 2).to.be.closeTo(track.right - track.width * 0.4, 1);
 });
+
+it('preserves packed intervals, visible marks, independent annotations and hatches through hydration', async () => {
+  const template = html`
+    <lr-time-strip min="0" max="60" lane-mode="pack" mark-label-placement="top" label="Room reservations"
+      style="--lr-time-strip-height: 1.5rem"
+      .segments=${[
+        { start: 5, end: 25, kind: 'service', label: 'Scheduled service' },
+        { start: 15, end: 35, kind: 'service', label: 'Service extension', hatch: { label: 'Extension' } },
+      ]}
+      .marks=${[{ value: 30, label: 'Review' }]}
+      .annotations=${[{ start: 5, end: 35, label: 'Room reserved' }]}
+    ></lr-time-strip>
+  `;
+  const server = await ssrStaticDocument(template);
+  const strip = await ssrFixture<LyraTimeStrip>(template);
+  for (const root of [server.querySelector('lr-time-strip')!.shadowRoot!, strip.shadowRoot!]) {
+    const track = root.querySelector('[part~="track"]')!.getBoundingClientRect();
+    expect(track.width).to.be.greaterThan(0);
+    expect(track.height).to.be.greaterThan(0);
+    const [first, second] = root.querySelectorAll<HTMLElement>('[part~="segment"]');
+    expect(first!.getBoundingClientRect().bottom).to.be.closeTo(second!.getBoundingClientRect().top, 1);
+    expect(first!.getBoundingClientRect().width).to.be.closeTo(track.width / 3, 1);
+    const markLabel = root.querySelector('[part~="mark-label"]')!;
+    expect(markLabel.textContent).to.equal('Review');
+    expect(markLabel.getBoundingClientRect().bottom).to.be.at.most(track.top);
+    const annotation = root.querySelector('[part~="annotation"]')!;
+    expect(annotation.textContent?.trim()).to.equal('Room reserved');
+    expect(annotation.getBoundingClientRect().width).to.be.closeTo(track.width / 2, 1);
+    expect(root.ownerDocument.defaultView!.getComputedStyle(second!).backgroundImage)
+      .to.include('repeating-linear-gradient');
+    expect(second!.getAttribute('aria-label')).to.include('Extension');
+    expect(root.querySelector('[part~="legend"]')?.textContent).to.include('Extension');
+    expect(root.querySelector('table tbody')?.textContent).to.include('Room reserved');
+  }
+});

@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { clipTimeStripRange } from './time-strip-range.js';
+import { clipTimeStripRange, packTimeStripLanes } from './time-strip-range.js';
 
 const coordinate = fc.integer({ min: -10_000, max: 10_000 });
 
@@ -57,4 +57,20 @@ it('retains placement when the domain span exceeds the finite number range', () 
     offset: 0.25,
     width: 0.5,
   });
+});
+
+it('packs each sorted interval into the first reusable lane, including ties and touching endpoints', () => {
+  const ranges = fc.array(fc.record({ start: fc.integer({ min: 0, max: 40 }), duration: fc.integer({ min: 1, max: 40 }) }));
+  fc.assert(fc.property(ranges, intervals => {
+    const rows = intervals.map(({ start, duration }) => ({ range: { start, end: start + duration } }))
+      .sort((a, b) => a.range.start - b.range.start);
+    const ends: number[] = [];
+    const expected = rows.map(({ range }) => {
+      const first = ends.findIndex(end => end <= range.start);
+      const lane = first < 0 ? ends.length : first;
+      ends[lane] = range.end;
+      return lane;
+    });
+    expect(packTimeStripLanes(rows)).to.deep.equal({ lanes: expected, count: Math.max(1, ends.length) });
+  }), propertyRuns());
 });

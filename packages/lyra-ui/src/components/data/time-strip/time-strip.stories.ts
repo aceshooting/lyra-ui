@@ -90,6 +90,47 @@ export const CrowdedTicks: Story = {
   `,
 };
 
+export const PackedIntervals: Story = {
+  render: () => html`
+    <lr-time-strip min="0" max="120" label="Room reservations" lane-mode="pack" mark-label-placement="top"
+      .kinds=${[{ kind: 'workshop', label: 'Workshop' }, { kind: 'service', label: 'Service' }]}
+      .segments=${[
+        { start: 5, end: 70, kind: 'workshop', label: 'Printing workshop' },
+        { start: 20, end: 55, kind: 'service', label: 'Equipment delivery' },
+        { start: 60, end: 90, kind: 'service', label: 'Equipment testing' },
+        { start: 95, end: 115, kind: 'workshop', label: 'Open studio' },
+      ]}
+      .annotations=${[{ start: 5, end: 90, label: 'Room reserved' }]}
+      .marks=${[{ value: 20, label: 'Delivery' }, { value: 30 }, { value: 120, label: 'Closing' }]}
+      .ticks=${[0, 60, 120].map(value => ({ value, label: String(value) }))}
+      .positionFormatter=${(minutes: number) => `${minutes} min`}
+    ></lr-time-strip>
+  `,
+};
+
+export const SegmentFinishes: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'The pale fill has a thin contrasting edge. The patterned segment includes a labeled legend swatch. Enable forced colors in your browser to see the hatch rendered with system colors.',
+      },
+    },
+  },
+  render: () => {
+    const paleFill = `color-mix(in srgb, ${storyColor('chart1')} 15%, ${storyColor('surface')})`;
+    return html`
+      <lr-time-strip label="Equipment service"
+        .kinds=${[{ kind: 'service', label: 'Service', color: paleFill, edgeColor: storyColor('chart1') }]}
+        .segments=${[
+          { start: 0, end: 45, kind: 'service', label: 'Scheduled service' },
+          { start: 55, end: 100, kind: 'service', label: 'Service extension',
+            hatch: { label: 'Extension', color: storyColor('chart1') } },
+        ]}
+      ></lr-time-strip>
+    `;
+  },
+};
+
 export const Empty: Story = {
   render: () => html`<lr-time-strip label="Equipment activity"></lr-time-strip>`,
 };
