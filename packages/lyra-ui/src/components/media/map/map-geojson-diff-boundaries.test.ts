@@ -73,23 +73,29 @@ it('compares sparse coordinate arrays slot by slot', () => {
   const filled = { type: 'MultiPoint', coordinates: [[1, 2], [3, 4], [5, 6]] };
   expect(projectGeoJson(collection(1, sparse())).collection !== undefined).to.equal(true);
   expect(buildGeoJsonPropertyDiff(collection(1, sparse()), collection(2, sparse()))?.update).to.deep.equal([scoreUpdate('point', 2)]);
-  expect(buildGeoJsonPropertyDiff(collection(1, sparse()), collection(1, filled))).to.equal(null);
-  expect(buildGeoJsonPropertyDiff(collection(1, filled), collection(1, sparse()))).to.equal(null);
+  const toFilled = buildGeoJsonPropertyDiff(collection(1, sparse()), collection(1, filled));
+  expect(toFilled?.update.map(update => update.newGeometry === filled)).to.deep.equal([true]);
+  const toSparse = sparse();
+  const fromFilled = buildGeoJsonPropertyDiff(collection(1, filled), collection(1, toSparse));
+  expect(fromFilled?.update.map(update => update.newGeometry === toSparse)).to.deep.equal([true]);
 });
 
 it('treats a missing geometry member as an absent geometry', () => {
   const bare = (score: number) => collectionOf({ type: 'Feature', id: 'point', properties: { score } });
   expect(buildGeoJsonPropertyDiff(bare(1), bare(2))?.update).to.deep.equal([scoreUpdate('point', 2)]);
-  expect(buildGeoJsonPropertyDiff(bare(1), collection(1))).to.equal(null);
+  expect(buildGeoJsonPropertyDiff(bare(1), collection(1, pointGeometry()))?.update).to.deep.equal([
+    { id: 'point', newGeometry: pointGeometry(), addOrUpdateProperties: [], removeProperties: [] },
+  ]);
+  // A geometry that becomes absent has no newGeometry form.
   expect(buildGeoJsonPropertyDiff(collection(1), bare(1))).to.equal(null);
 });
 
-it('distinguishes one geometry object shared by features from equal copies', () => {
+it('compares each feature geometry on its own, so sharing one object across features is not a change', () => {
   const shared = pointGeometry();
   const copies = () => collectionOf(featureOf('a', pointGeometry()), featureOf('b', pointGeometry()));
   const aliased = () => collectionOf(featureOf('a', shared), featureOf('b', shared));
-  expect(buildGeoJsonPropertyDiff(copies(), aliased())).to.equal(null);
-  expect(buildGeoJsonPropertyDiff(aliased(), copies())).to.equal(null);
+  expect(buildGeoJsonPropertyDiff(copies(), aliased())).to.deep.equal({ update: [] });
+  expect(buildGeoJsonPropertyDiff(aliased(), copies())).to.deep.equal({ update: [] });
   const another = pointGeometry();
   expect(buildGeoJsonPropertyDiff(aliased(), collectionOf(featureOf('a', another, 2), featureOf('b', another)))).to.deep.equal({ update: [scoreUpdate('a', 2)] });
 });

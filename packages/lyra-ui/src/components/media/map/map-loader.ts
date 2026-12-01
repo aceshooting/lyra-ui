@@ -48,6 +48,8 @@ export interface MapLibreGeoJsonDiff {
   readonly add?: readonly Feature[];
   readonly update: readonly {
     readonly id: string | number;
+    /** The caller's next geometry, present only when a retained feature's geometry changed. */
+    readonly newGeometry?: Geometry;
     readonly addOrUpdateProperties: readonly { readonly key: string; readonly value: unknown }[];
     readonly removeProperties: readonly string[];
   }[];

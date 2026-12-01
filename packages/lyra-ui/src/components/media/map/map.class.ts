@@ -4006,6 +4006,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * only their first occurrence. Defaults empty; at most 100 entries are inspected. Automatic
    * diffs inspect at most 10,000 features and 10,000,000 values (4,096 per feature, minimum
    * 50,000); larger changes use whole-source replacement or explicit updateSourceData().
+   * When every previous and next feature has a unique string/number `id`, a reassignment reaches
+   * the engine as an incremental updateData() diff: property changes, additions, removals, order
+   * changes, and replaced geometry objects (sent as `newGeometry`, so a moved point re-tiles only
+   * what it touches). Missing or duplicate ids, a changed bbox, a geometry that becomes null, or a
+   * geometry mutated in place keep the whole-source setData() replacement.
    * Call requestUpdate() after intentionally mutating an opaque GeoJSON source in place.
    *
    * An entry opts into either of two other renderings, both strictly additive: `cluster` turns its
@@ -4751,9 +4756,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
   }
 
-  /** Pushes `geojson` into an existing source, preferring an incremental property update over a
+  /** Pushes `geojson` into an existing source, preferring an incremental update over a
    *  whole-source replace. `setData()` always re-tiles everything; `updateData()` (maplibre-gl 3+)
-   *  does not, which is the difference between a smooth animated choropleth and a heavy one. */
+   *  re-tiles only what a stable-id diff touches (property changes, `newGeometry` coordinate
+   *  moves, additions, removals), which is the difference between a smooth animated choropleth
+   *  or tracked-point layer and a heavy one. Any id-unsafe or inexpressible change, or a peer
+   *  without `updateData`, keeps the `setData()` replacement. */
   private pushGeoJson(
     source: MapLibreGeoJsonSource,
     resolvedSourceId: string,

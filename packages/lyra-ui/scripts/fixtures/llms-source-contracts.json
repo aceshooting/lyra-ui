@@ -10025,7 +10025,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "loadMaplibre",
       "kind": "function",
-      "fingerprint": "f9ef9d13ff943014807a",
+      "fingerprint": "e148fcd9ac80beb81e88",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10041,7 +10041,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreGeoJsonDiff",
       "kind": "interface",
-      "fingerprint": "e99160f03880ce0d052f",
+      "fingerprint": "d88cb827c1a34786be66",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10057,7 +10057,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreGeoJsonSource",
       "kind": "interface",
-      "fingerprint": "792f915c3e506f648d03",
+      "fingerprint": "143655a8acd617fd3f15",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10073,7 +10073,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreMapCapability",
       "kind": "interface",
-      "fingerprint": "be100b0e4bea4a9cc691",
+      "fingerprint": "ce04f50601f2ba2ee2cb",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10089,7 +10089,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreMarkerCapability",
       "kind": "interface",
-      "fingerprint": "4b140ebbb9d0119aa907",
+      "fingerprint": "4742df04599a62723696",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10105,7 +10105,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "MaplibreModule",
       "kind": "interface",
-      "fingerprint": "5540b3abae51d2bec3b8",
+      "fingerprint": "8a4b718d57020e4e766f",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -10137,7 +10137,7 @@
       "module": "src/components/media/map/map-geojson-diff.ts",
       "exportName": "buildGeoJsonPropertyDiff",
       "kind": "function",
-      "fingerprint": "a497259705a27b72b258",
+      "fingerprint": "660f8926a5f05d349053",
       "routes": [
         "src/components/lr-map.ts",
         "src/components/media/index.ts",
@@ -18662,7 +18662,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "loadModularMap",
       "kind": "function",
-      "fingerprint": "42895d1820985875a6cb",
+      "fingerprint": "64abb6443f1db519be1b",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],
@@ -18700,7 +18700,7 @@
       "module": "src/components/media/map/map-loader.ts",
       "exportName": "ModularMapModule",
       "kind": "interface",
-      "fingerprint": "eb92d6dbd6b17f1b819d",
+      "fingerprint": "c3cdb9e84b7d421fcc4e",
       "routes": [
         "src/components/media/map/map-loader.ts"
       ],

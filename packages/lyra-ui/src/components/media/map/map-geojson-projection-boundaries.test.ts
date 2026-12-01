@@ -67,7 +67,7 @@ describe('map GeoJSON projection boundaries', () => {
     expect(buildGeoJsonPropertyDiff(collection({ score: 1 }), collection({ score: 2 }))?.update).to.have.length(1);
   });
 
-  it('falls back when geometry dimensions, members or member order change even if properties alone could be diffed', () => {
+  it('carries geometry whose dimensions, members or member order change as newGeometry with the property diff', () => {
     const before = collection({ score: 1 });
     for (const geometry of [
       { type: 'Point', coordinates: [1, 2, 3] },
@@ -76,7 +76,9 @@ describe('map GeoJSON projection boundaries', () => {
     ]) {
       const after = collection({ score: 2 }, geometry);
       expect(projectGeoJson(after).collection !== undefined).to.equal(true);
-      expect(buildGeoJsonPropertyDiff(before, after)).to.equal(null);
+      expect(buildGeoJsonPropertyDiff(before, after)).to.deep.equal({ update: [
+        { id: 'point', newGeometry: geometry, addOrUpdateProperties: [{ key: 'score', value: 2 }], removeProperties: [] },
+      ] });
     }
     expect(buildGeoJsonPropertyDiff(before, collection({ score: 2 }))).to.deep.equal({ update: [
       { id: 'point', addOrUpdateProperties: [{ key: 'score', value: 2 }], removeProperties: [] },

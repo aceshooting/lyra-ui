@@ -1,4 +1,4 @@
-import type { Feature } from 'geojson';
+import type { Feature, Geometry } from 'geojson';
 import {
   getOwnDataDescriptor,
   MISSING_OWN_DATA_DESCRIPTOR,
@@ -57,6 +57,8 @@ interface CanonicalGeoJsonCollection {
 export interface CanonicalGeoJsonProjection {
   readonly diagnostics: readonly CanonicalGeoJsonDiagnosticFeature[];
   readonly collection: CanonicalGeoJsonCollection | undefined;
+  /** Set by an explicit mutable-source refresh: the peer may already hold the mutated objects. */
+  readonly refreshed?: boolean;
 }
 
 const EMPTY_CANONICAL_GEOJSON_PROJECTION: CanonicalGeoJsonProjection = Object.freeze({
@@ -357,6 +359,8 @@ export function projectGeoJson(value: unknown, comparableValues = new WeakMap<ob
 
 interface GeoJsonValueComparison {
   remaining: number;
+  /** Set once the shared work budget runs out, so an unproven result never reads as "changed". */
+  exhausted: boolean;
   readonly forward: WeakMap<object, object>;
   readonly reverse: WeakMap<object, object>;
 }
@@ -369,7 +373,10 @@ function sameGeoJsonValue(
   next: unknown,
   comparison: GeoJsonValueComparison
 ): boolean {
-  if (comparison.remaining <= 0) return false;
+  if (comparison.remaining <= 0) {
+    comparison.exhausted = true;
+    return false;
+  }
   comparison.remaining -= 1;
   if (Object.is(previous, next)) return true;
   if (
@@ -417,36 +424,39 @@ function sameGeoJsonValue(
   return true;
 }
 
-function sameGeoJsonSnapshots(previous: unknown, next: unknown, featureCount: number): boolean {
-  try {
-    return sameGeoJsonValue(previous, next, {
-      remaining: geometryWorkLimit(featureCount),
-      forward: new WeakMap(),
-      reverse: new WeakMap(),
-    });
-  } catch {
-    return false;
-  }
+/** Whether a projected geometry snapshot can travel as maplibre-gl's `newGeometry`, which the
+ * engine ignores when falsy; null, missing, and non-object geometry stay on `setData()`. */
+function isGeometrySnapshot(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
  * Builds a maplibre-gl `updateData()` diff when stable feature ids make the change addressable,
  * and returns `null` otherwise so the caller replaces the whole source instead. Property changes,
- * additions, removals, and order changes all stay on the incremental path.
+ * geometry changes, additions, removals, and order changes all stay on the incremental path.
  *
  * `setData()` unconditionally re-tiles and repaints an entire source with no diffing. That is
  * invisible on a static map and expensive on an animated one: advancing a choropleth a step every
- * few hundred milliseconds re-tiles every polygon each time, when all that changed were the values
- * driving the colour ramp.
+ * few hundred milliseconds, or moving tracked points, re-tiles every feature each time when only a
+ * few values or coordinates changed.
  *
- * Geometry and bbox values must remain semantically unchanged. A bounded, descriptor-safe
- * projection captures their JSON data graph before comparison; any uncertainty falls back to
- * `setData()` while leaving the original GeoJSON identity untouched for MapLibre.
+ * Both collections must be addressable: every feature is a `Feature` with a string or number `id`
+ * unique within its collection (ids are compared with `Map` semantics, so `1` and `'1'` differ).
+ * Missing or duplicate ids, accessors, custom prototypes, cycles, or exhausted comparison work
+ * return `null`. A retained feature whose geometry changed to another geometry object emits
+ * `newGeometry` with the caller's next geometry; a geometry that becomes null or missing, or a
+ * changed `bbox`, has no `updateData()` form and returns `null`. So does a geometry change made in
+ * place (the same feature or geometry object, or an explicit mutable-source refresh): the engine
+ * reads the old geometry it holds to invalidate the tiles a moved feature leaves. Geometry is
+ * compared through a bounded, descriptor-safe projection of its JSON data graph; caller data is
+ * never mutated, and the peer receives the caller's own feature and geometry identities exactly as
+ * `setData()` would.
  *
  * MapLibre applies removals before additions. To preserve the feature collection's observable
  * order, the longest next-order prefix already appearing in previous order stays in place; the
  * remaining suffix is removed and re-added in its exact next order. Appends and ordinary removals
- * therefore remain minimal, while a reorder changes only the suffix it invalidated.
+ * therefore remain minimal, while a reorder changes only the suffix it invalidated. The work is
+ * linear in the feature count plus the compared geometry values.
  */
 export function buildProjectedGeoJsonPropertyDiff(
   previous: CanonicalGeoJsonProjection,
@@ -455,21 +465,6 @@ export function buildProjectedGeoJsonPropertyDiff(
   const previousCollection = previous.collection;
   const nextCollection = next.collection;
   if (!previousCollection || !nextCollection) return null;
-
-  const previousGeometry: unknown[] = [];
-  const nextGeometry: unknown[] = [];
-  for (const after of nextCollection.ordered) {
-    const before = previousCollection.byId.get(after.id);
-    if (!before) continue;
-    // Immutable inputs reuse the same snapshot; explicit mutable refresh creates a new one.
-    if (!Object.is(before.geometry, after.geometry)) {
-      previousGeometry.push(before.geometry); nextGeometry.push(after.geometry);
-    }
-    if (!Object.is(before.bbox, after.bbox)) {
-      previousGeometry.push(before.bbox); nextGeometry.push(after.bbox);
-    }
-  }
-  if (!sameGeoJsonSnapshots(previousGeometry, nextGeometry, nextCollection.ordered.length)) return null;
 
   const retained = new Set<string | number>();
   let previousIndex = -1;
@@ -480,32 +475,72 @@ export function buildProjectedGeoJsonPropertyDiff(
     previousIndex = before.index;
   }
 
+  // One work budget spans every compared feature; alias pairing stays per compared value pair.
+  const budget = { remaining: geometryWorkLimit(nextCollection.ordered.length), exhausted: false };
+  const same = (before: unknown, after: unknown): boolean => {
+    // Immutable inputs reuse the same snapshot; explicit mutable refresh creates a new one.
+    if (Object.is(before, after)) return true;
+    const comparison: GeoJsonValueComparison = {
+      remaining: budget.remaining,
+      exhausted: false,
+      forward: new WeakMap(),
+      reverse: new WeakMap(),
+    };
+    const result = sameGeoJsonValue(before, after, comparison);
+    budget.remaining = comparison.remaining;
+    if (comparison.exhausted) budget.exhausted = true;
+    return result;
+  };
+
+  const update: {
+    id: string | number;
+    newGeometry?: Geometry;
+    addOrUpdateProperties: { key: string; value: unknown }[];
+    removeProperties: string[];
+  }[] = [];
+
+  try {
+    for (const after of nextCollection.ordered) {
+      if (!retained.has(after.id)) continue;
+      const before = previousCollection.byId.get(after.id)!;
+      if (!same(before.bbox, after.bbox)) return null;
+      const geometryChanged = !same(before.geometry, after.geometry);
+      if (budget.exhausted) return null;
+      // MapLibre invalidates the tiles under the geometry it already holds, so that geometry must
+      // still be the previous one: an in-place mutation or a refresh keeps the full replacement.
+      if (
+        geometryChanged &&
+        (next.refreshed === true ||
+          !isGeometrySnapshot(after.geometry) ||
+          before.feature === after.feature ||
+          before.geometryIdentity === after.geometryIdentity)
+      )
+        return null;
+      const addOrUpdateProperties: { key: string; value: unknown }[] = [];
+      for (const [key, value] of after.properties) {
+        if (!Object.is(before.properties.get(key), value)) {
+          addOrUpdateProperties.push({ key, value });
+        }
+      }
+      const removeProperties = [...before.properties.keys()].filter((key) => !after.properties.has(key));
+      if (!geometryChanged && addOrUpdateProperties.length === 0 && removeProperties.length === 0) continue;
+      update.push({
+        id: after.id,
+        ...(geometryChanged ? { newGeometry: after.geometryIdentity as Geometry } : {}),
+        addOrUpdateProperties,
+        removeProperties,
+      });
+    }
+  } catch {
+    return null;
+  }
+
   const remove = previousCollection.ordered
     .filter((feature) => !retained.has(feature.id))
     .map((feature) => feature.id);
   const add = nextCollection.ordered
     .filter((feature) => !retained.has(feature.id))
     .map((feature) => feature.feature);
-
-  const update: {
-    id: string | number;
-    addOrUpdateProperties: { key: string; value: unknown }[];
-    removeProperties: string[];
-  }[] = [];
-
-  for (const after of nextCollection.ordered) {
-    if (!retained.has(after.id)) continue;
-    const before = previousCollection.byId.get(after.id)!;
-    const addOrUpdateProperties: { key: string; value: unknown }[] = [];
-    for (const [key, value] of after.properties) {
-      if (!Object.is(before.properties.get(key), value)) {
-        addOrUpdateProperties.push({ key, value });
-      }
-    }
-    const removeProperties = [...before.properties.keys()].filter((key) => !after.properties.has(key));
-    if (addOrUpdateProperties.length === 0 && removeProperties.length === 0) continue;
-    update.push({ id: after.id, addOrUpdateProperties, removeProperties });
-  }
 
   return {
     ...(remove.length ? { remove } : {}),
@@ -520,8 +555,13 @@ const admittedGeoJson = new WeakMap<object, CanonicalGeoJsonProjection>();
 /** Reuse admitted immutable GeoJSON, or reproject it after an explicit mutable-source refresh. */
 export function projectAdmittedGeoJson(value: unknown, refresh = false): CanonicalGeoJsonProjection {
   if (!isSafeNonArrayObject(value)) return projectGeoJson(value);
-  if (refresh) admittedComparableValues = new WeakMap();
-  let projection = refresh ? undefined : admittedGeoJson.get(value);
+  if (refresh) {
+    admittedComparableValues = new WeakMap();
+    const projection = Object.freeze({ ...projectGeoJson(value, admittedComparableValues), refreshed: true });
+    admittedGeoJson.set(value, projection);
+    return projection;
+  }
+  let projection = admittedGeoJson.get(value);
   if (!projection) admittedGeoJson.set(value, (projection = projectGeoJson(value, admittedComparableValues)));
   return projection;
 }

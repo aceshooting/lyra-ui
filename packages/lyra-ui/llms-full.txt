@@ -41234,9 +41234,9 @@ heatmap?: LyraMapHeatmapOptions; cluster?: LyraMapClusterOptions }`. `sourceId` 
   value after changing configuration, because mutating an assigned value is not observed.
   For an in-place change to pass-through GeoJSON, call `requestUpdate()` explicitly to refresh its
   comparison snapshot. This refresh still applies when coalesced with a named presentation update.
-  Changed geometry or bounding boxes replace the peer source data. For comparable feature
-  collections, unchanged snapshots avoid a redundant write; eligible property-only changes keep
-  the incremental update path. A refreshed standalone feature or over-limit collection uses a
+  A geometry changed in place, or a changed bounding box, replaces the peer source data. For
+  comparable feature collections, unchanged snapshots avoid a redundant write; eligible property
+  changes keep the incremental update path. A refreshed standalone feature or over-limit collection uses a
   full replacement even when its data is unchanged.
 
   `cluster` and `kind` (both new in 12.0.0) opt one entry out of that three-layer geometry split.
@@ -41555,19 +41555,23 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
 
 **Choropleth and `dataLayers` updates are diffed before they reach the peer.** `setData()`
 unconditionally re-tiles and repaints an entire source, which is invisible on a static map and
-expensive on an animated one. When every feature has a unique `string`/`number` `id` and retained
-features keep semantically unchanged geometry/bbox values, the component emits MapLibre's
-incremental `updateData()` for property changes, additions, removals, and order changes. The exact
+expensive on an animated one. When every previous and next feature has a unique `string`/`number`
+`id` (compared as-is, so `1` and `'1'` are different features), the component emits MapLibre's
+incremental `updateData()` for property changes, geometry changes, additions, removals, and order
+changes. A retained feature whose geometry was replaced by a new geometry object (a moved point, a
+reshaped polygon, even a different geometry type) is sent as that feature's `newGeometry`, so
+moving a few tracked points re-tiles only the tiles they leave and enter. The exact
 next order is preserved: an unchanged prefix stays in place and only the invalidated suffix is
 removed and re-added. Lyra snapshots control and projection data while retaining opaque GeoJSON
 identity at the MapLibre boundary. Immutable admitted geometry and bbox identities reuse their
 validated comparison projections; replace those identities when their contents change. Otherwise,
 a bounded, accessor-free comparison verifies the JSON geometry graph. Automatic comparison
 supports at most 10,000 features, with a work budget of at least 50,000 values or 4,096 values per
-feature, whichever is larger, capped at 10,000,000 values. A missing/duplicate ID, changed geometry,
-exceeded bound, or uncertain
-comparison falls back to `setData()` with no change in rendered behaviour. Peers without
-`updateData()` always take the old path.
+feature, whichever is larger, capped at 10,000,000 values. A missing/duplicate ID, a changed `bbox`,
+a geometry that becomes null or absent, a geometry mutated in place (including after an explicit
+`requestUpdate()` refresh), an exceeded bound, or an uncertain comparison falls back to `setData()`
+with no change in rendered behaviour. Caller GeoJSON is never mutated. Peers without `updateData()`
+always take the old path.
 
 **Feature properties are tiled, and therefore bounded in numeric magnitude.** MapLibre GL tiles
 every GeoJSON source through a worker into a protobuf vector tile, so a property carrying a huge
@@ -46302,6 +46306,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly add?: readonly Feature[];
     readonly update: readonly {
       readonly id: string | number;
+      readonly newGeometry?: Geometry;
       readonly addOrUpdateProperties: readonly {
         readonly key: string;
         readonly value: unknown;

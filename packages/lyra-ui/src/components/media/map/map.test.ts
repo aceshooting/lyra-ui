@@ -5224,12 +5224,14 @@ describe('incremental GeoJSON updates', () => {
     expect(diff!.update[0]!.addOrUpdateProperties).to.deep.equal([{ key: 'value', value: 2 }]);
   });
 
-  it('refuses the fast path when retained geometry or bbox values actually change', () => {
+  it('carries changed retained geometry as newGeometry and refuses the fast path for a changed bbox', () => {
     const changedGeometry = {
       type: 'Polygon',
       coordinates: [[[0, 0], [2, 0], [2, 2], [0, 0]]],
     };
-    expect(buildGeoJsonPropertyDiff(collection(1), collection(2, changedGeometry))).to.equal(null);
+    expect(buildGeoJsonPropertyDiff(collection(1), collection(2, changedGeometry))?.update).to.deep.equal([
+      { id: 'a', newGeometry: changedGeometry, addOrUpdateProperties: [{ key: 'value', value: 2 }], removeProperties: [] },
+    ]);
 
     const withBbox = (bbox: readonly number[]) => ({
       type: 'FeatureCollection',
