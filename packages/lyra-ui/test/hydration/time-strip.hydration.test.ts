@@ -6,8 +6,11 @@ import { focusByKeyboard } from '../wtr-focus.js';
 it('serves the time strip and equivalent data table and discloses details on first hydrated focus', async () => {
   const template = html`
     <lr-time-strip min="0" max="25" label="Equipment activity"
-      .segments=${[{ start: 2, end: 9, kind: 'active', label: 'Morning operation' }]}
+      .segments=${[{ start: 2, end: 9, kind: 'active', label: 'Morning operation', shortLabel: '+1:12' }]}
       .kinds=${[{ kind: 'active', label: 'Active' }]}
+      band-label="Off hours" band-placement="top"
+      .bands=${[{ start: 0, end: 6, label: 'Early opening' }]}
+      .marks=${[{ value: 6, label: 'Sunrise' }]}
       .edges=${[{ start: 3, end: 7, label: '+1:12' }]}
       .ticks=${[{ value: 0, label: 'Start' }, { value: 25, label: 'End' }]}
     ></lr-time-strip>
@@ -15,6 +18,10 @@ it('serves the time strip and equivalent data table and discloses details on fir
   const server = await ssrStaticDocument(template);
   const served = server.querySelector('lr-time-strip')!.shadowRoot!;
   expect(served.querySelectorAll('[part~="segment"]').length).to.equal(1);
+  expect(served.querySelector('[part~="segment-label"]')?.textContent?.trim()).to.equal('+1:12');
+  expect(served.querySelector('[part~="band"]')?.getAttribute('aria-label')).to.include('Early opening');
+  expect(served.querySelector('[part~="mark"]')?.getAttribute('aria-label')).to.include('Sunrise');
+  expect(served.querySelectorAll('table tbody tr').length).to.equal(3);
   expect(served.querySelector('[part~="edge"]')?.textContent?.trim()).to.equal('+1:12');
   expect(served.querySelector('[part~="legend"]')?.textContent).to.contain('Active');
   expect(served.querySelector('table tbody tr')?.textContent).to.contain('Morning operation');

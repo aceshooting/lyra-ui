@@ -898,6 +898,12 @@ before the type template is composed, so it never produces a leading punctuation
 `, person`. An authored host `aria-label` intentionally names only the custom-element boundary;
 it is not copied onto the shadow button because host naming does not cross that boundary.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the chip button.
+- `click()` activates the rendered chip button and emits `lr-entity-select`.
+- A blank entity ID disables focus and activation.
+
 **Events:** `lr-entity-select` (`detail: { entityId }`, click, or Enter while focused),
 `lr-entity-open` (`detail: { entityId }`, dblclick, or Space while focused).
 
@@ -1749,6 +1755,11 @@ anything about `<lr-source-card>`, it only carries the id through its event deta
 - `rovingTabIndex?: number` (attribute: false) — optional tab index for the internal citation
   button when a parent owns keyboard movement across a list; unset keeps its normal Tab stop.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the citation button.
+- `click()` activates the rendered citation button and emits `lr-citation-activate`.
+
 **Events:**
 
 - `lr-citation-activate` (`detail: { sourceId: string; index: number }`) — fires on click, or on
@@ -1874,6 +1885,9 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 
 **Getters:** `sourceCount: number` — read-only, live-updated count of the currently-slotted children,
 handy for building a `label-plural` string reactively, e.g. `` list.labelPlural = `${list.sourceCount} sources` ``.
+
+**Methods:** `focus(options?)` and `blur()` move focus to or from the header.
+`click()` activates the header and emits `lr-toggle` with the new `expanded` state.
 
 **Events:** `lr-toggle` carries `{ expanded }` for the list header or `{ expanded, itemId }`
 for a slotted source card's disclosure. The list re-emits one card toggle at its boundary.

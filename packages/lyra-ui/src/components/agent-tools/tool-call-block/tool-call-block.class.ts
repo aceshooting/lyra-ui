@@ -265,6 +265,28 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
     () => this.syncResultScrollStop(),
   );
 
+  /** Focuses the disclosure button. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.headerButton?.focus(options);
+  }
+
+  /** Removes focus from the disclosure button. */
+  override blur(): void {
+    this.headerButton?.blur();
+  }
+
+  /** Activates the rendered disclosure button through its cancelable toggle request. */
+  override click(): void {
+    const header = this.headerButton;
+    if (header) header.click();
+    else super.click();
+  }
+
+  private get headerButton(): HTMLButtonElement | null {
+    return this.renderRoot?.querySelector<HTMLButtonElement>('[part="header"]') ?? null;
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (!this.hasUpdated || changed.has('redactedFields')) {
@@ -288,7 +310,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
     this.syncResultScrollStop();
     if (this.restoreFocusToHeader) {
       this.restoreFocusToHeader = false;
-      this.renderRoot.querySelector<HTMLButtonElement>('[part="header"]')?.focus();
+      this.headerButton?.focus();
     }
   }
 

@@ -99,6 +99,25 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
     hideDelayMs: HIDE_DELAY_MS,
   });
 
+  /** Focuses the chip button when the entity ID is nonblank. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (isNonBlankIdentity(this.entityId)) this.buttonEl?.focus(options);
+  }
+
+  /** Removes focus from the chip button. */
+  override blur(): void {
+    this.buttonEl?.blur();
+  }
+
+  /** Activates the rendered chip button and emits `lr-entity-select` for a nonblank entity ID. */
+  override click(): void {
+    if (!isNonBlankIdentity(this.entityId)) return;
+    const button = this.buttonEl;
+    if (button) button.click();
+    else super.click();
+  }
+
   private get hasPreviewSlot(): boolean {
     return this.slotPresence.has();
   }

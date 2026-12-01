@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import '../../lr-task-list.js';
 import '../../lr-tool-call-chip.js';
-import type { TaskItem, TaskListSource } from './task-list.class.js';
+import type { LyraTaskList, TaskItem, TaskListSource } from './task-list.class.js';
 
 const meta: Meta = {
   title: 'TaskList',
@@ -55,6 +56,17 @@ function reorderTasks(
 
 export const Default: Story = {
   render: () => html`<lr-task-list style="max-width: 32rem;" .items=${items}></lr-task-list>`,
+};
+
+export const HeaderMethods: Story = {
+  render: () => {
+    const list = createRef<LyraTaskList>();
+    return html`
+      <button type="button" @click=${() => list.value?.focus({ preventScroll: true })}>Focus task list header</button>
+      <button type="button" @click=${() => list.value?.click()}>Toggle task list</button>
+      <lr-task-list ${ref(list)} .items=${items}></lr-task-list>
+    `;
+  },
 };
 
 export const Incomplete: Story = {

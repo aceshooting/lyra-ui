@@ -1,5 +1,5 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
@@ -115,6 +115,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   private slottedCount = 0;
 
   private readonly listId = nextId('source-list-region');
+  @query('[part="header"]') private headerButton?: HTMLButtonElement;
   private readonly previousRoles = new Map<Element, string | null>();
   private readonly roleObserver = new OwnedMutationObserver(this, (records) =>
     this.onRoleMutations(records)
@@ -280,6 +281,24 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
    *  framework internals. */
   set sourceCount(_value: number) {
     // Deliberate no-op; see getter doc comment above.
+  }
+
+  /** Focuses the disclosure header. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.headerButton?.focus(options);
+  }
+
+  /** Removes focus from the disclosure header. */
+  override blur(): void {
+    this.headerButton?.blur();
+  }
+
+  /** Activates the disclosure header and emits its usual toggle event. */
+  override click(): void {
+    const header = this.headerButton;
+    if (header) header.click();
+    else super.click();
   }
 
   private onSlotChange = (e: Event): void => {

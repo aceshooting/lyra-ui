@@ -313,6 +313,25 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     if (this._open) this.closeNamedPeers();
   }
 
+  /** Focuses the native summary, which remains programmatically focusable while disabled. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.summaryElement?.focus(options);
+  }
+
+  /** Removes focus from the native summary. */
+  override blur(): void {
+    this.summaryElement?.blur();
+  }
+
+  /** Activates the native summary. A disabled disclosure ignores activation. */
+  override click(): void {
+    if (this.disabled) return;
+    const summary = this.summaryElement;
+    if (summary) summary.click();
+    else super.click();
+  }
+
   /** Expand the panel. The promise resolves after `lr-after-show`; vetoed or disabled requests
    *  resolve without changing state. */
   async show(): Promise<void> {

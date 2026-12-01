@@ -24,6 +24,14 @@ function geometry(element: LyraBoxPlot): { borderWidth: number; itemRadius: numb
   return Reflect.get(chart.options.elements, 'boxandwhiskers') as { borderWidth: number; itemRadius: number };
 }
 
+it('colors the box-plot tooltip footer from the same live theme as the body', async () => {
+  const element = await mounted();
+  element.style.setProperty('--lr-chart-tooltip-color', 'rgb(51, 72, 93)');
+  const chart = Chart.getChart(element.shadowRoot!.querySelector('canvas')!)!;
+  await waitUntil(() => chart.options.plugins?.tooltip?.bodyColor === 'rgb(51, 72, 93)');
+  expect(chart.options.plugins?.tooltip?.footerColor).to.equal('rgb(51, 72, 93)');
+});
+
 for (const value of ['auto', '-2px']) {
   it(`uses finite default box geometry for the invalid ${value} token and recovers explicit lengths`, async () => {
     const element = await mounted();

@@ -123,6 +123,7 @@ export const RetintedActiveRow: Story = {
 
 export const RetintedStatuses: Story = {
   name: 'Retinted status bars',
+  parameters: { docs: { description: { story: 'Enable forced colors to see the running span in system-color stripes and the pending span with a dashed outline.' } } },
   render: () => html`
     <lr-span-waterfall
       style="
@@ -131,7 +132,7 @@ export const RetintedStatuses: Story = {
         --lr-span-waterfall-running-color: darkorange;
         --lr-span-waterfall-running-stripe-color: papayawhip;
       "
-      .spans=${spans}
+      .spans=${[...spans, { id: 'save', name: 'Save itinerary', kind: 'tool', startMs: 760, status: 'pending' }]}
     ></lr-span-waterfall>
   `,
 };

@@ -318,11 +318,12 @@ export const ThemedTokens: Story = {
           --lr-chart-tick-color: var(--lr-color-danger);
           --lr-chart-tick-font-size: var(--lr-font-size-sm);
           --lr-chart-legend-color: var(--lr-color-danger);
-          --lr-chart-tooltip-bg: var(--lr-color-text);
-          --lr-chart-tooltip-color: var(--lr-color-surface);
+          --lr-chart-tooltip-bg: var(--lr-color-surface);
+          --lr-chart-tooltip-color: var(--lr-color-danger);
         "
         .labels=${['Q1', 'Q2', 'Q3', 'Q4']}
         .datasets=${series}
+        .tooltipFooterFormatter=${() => 'Quarterly revenue'}
       ></lr-chart>
     `;
   },

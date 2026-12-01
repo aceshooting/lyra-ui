@@ -240,6 +240,28 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   });
   private realmGeneration = 0;
 
+  /** Focuses the disclosure button. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.headerButton?.focus(options);
+  }
+
+  /** Removes focus from the disclosure button. */
+  override blur(): void {
+    this.headerButton?.blur();
+  }
+
+  /** Activates the rendered disclosure button through its cancelable toggle request. */
+  override click(): void {
+    const header = this.headerButton;
+    if (header) header.click();
+    else super.click();
+  }
+
+  private get headerButton(): HTMLButtonElement | null {
+    return this.renderRoot?.querySelector<HTMLButtonElement>('[part="header"]') ?? null;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.syncContentObserver();
@@ -262,9 +284,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
     super.willUpdate(changed);
     if (changed.get('expanded') === true && !this.expanded) {
       const body = this.renderRoot.querySelector('[part="body"]');
-      if (body) repairComposedFocus(body, () => [
-        this.renderRoot.querySelector<HTMLElement>('[part="header"]'),
-      ]);
+      if (body) repairComposedFocus(body, () => this.headerButton);
     }
     if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live') {
       // Re-engagement is part of the update being prepared. Doing it here keeps the reflected

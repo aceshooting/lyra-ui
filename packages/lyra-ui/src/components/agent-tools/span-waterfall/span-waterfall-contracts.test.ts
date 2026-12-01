@@ -27,11 +27,24 @@ it('ignores modified and composing keys on the bar list without cancelling them'
 it('paints the active row and bars with system-colour edges under forced colors', async () => {
   try {
     await setForcedColors('active');
-    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall active-span-id="root" .spans=${SPANS}></lr-span-waterfall>`);
+    const spans = [
+      ...SPANS,
+      { id: 'running', name: 'Running', kind: 'tool', startMs: 20, status: 'running' },
+      { id: 'pending', name: 'Pending', kind: 'tool', startMs: 90, status: 'pending' },
+    ] as const;
+    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall active-span-id="root"
+      style="--lr-span-waterfall-running-color: transparent; --lr-span-waterfall-running-stripe-color: transparent"
+      .spans=${spans}></lr-span-waterfall>`);
     const row = el.shadowRoot!.querySelector('[part="row"][data-active]') as HTMLElement;
     const bar = el.shadowRoot!.querySelector('[part="bar"]') as HTMLElement;
     expect(getComputedStyle(row).outlineStyle).to.equal('solid');
     expect(getComputedStyle(bar).outlineStyle).to.equal('solid');
+    const running = getComputedStyle(el.shadowRoot!.querySelector('[data-id="running"]')!);
+    const pending = getComputedStyle(el.shadowRoot!.querySelector('[data-id="pending"]')!);
+    expect(running.backgroundImage).to.include('repeating-linear-gradient');
+    expect(running.backgroundImage).not.to.match(/transparent|rgba\(0, 0, 0, 0\)/);
+    expect(pending.borderTopStyle).to.equal('dashed');
+    expect(pending.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
   } finally {
     await setForcedColors('none');
   }

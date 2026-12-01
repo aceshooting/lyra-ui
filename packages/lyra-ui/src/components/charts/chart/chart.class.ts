@@ -871,7 +871,7 @@ function isDenseChartSize(size: LyraSize): boolean {
  *   defaults to the standard active mix of `--lr-color-brand-quiet`.
  * @cssprop [--lr-chart-tooltip-bg=var(--lr-color-surface)] - Tooltip background color. Resolved
  *   via `getComputedStyle` on every draw.
- * @cssprop [--lr-chart-tooltip-color=var(--lr-color-text)] - Tooltip text color. Resolved via
+ * @cssprop [--lr-chart-tooltip-color=var(--lr-color-text)] - Tooltip title, body and footer color. Resolved via
  *   `getComputedStyle` on every draw.
  * @cssprop [--lr-chart-canvas-hover-outline-width=var(--lr-border-width-thin)] - Width of the
  *   `[part='canvas']` hover-state outline.
@@ -4607,7 +4607,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         const bin = spatialBinAt(bins, event.x, event.y, (x, y) => toPixel(chart, x, y));
         if (bin) this.activateSpatialBin(bin);
       },
-      plugins: { legend: { display: false }, tooltip: { enabled: !this.withoutTooltip, backgroundColor: theme.tooltipBg, titleColor: theme.tooltipText, bodyColor: theme.tooltipText,
+      plugins: { legend: { display: false }, tooltip: { enabled: !this.withoutTooltip, backgroundColor: theme.tooltipBg,
+        titleColor: theme.tooltipText, bodyColor: theme.tooltipText, footerColor: theme.tooltipText,
         callbacks: { title: (contexts: { datasetIndex?: number; dataIndex?: number }[]) => {
           const point = contexts[0] && pointFor(contexts[0]);
           if (!point) return '';
@@ -4749,6 +4750,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             backgroundColor: theme.tooltipBg,
             titleColor: theme.tooltipText,
             bodyColor: theme.tooltipText,
+            footerColor: theme.tooltipText,
             ...(wantsTooltipLabelCallback || this.tooltipTitleFormatter || this.tooltipFooterFormatter
               ? {
                   callbacks: {

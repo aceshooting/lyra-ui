@@ -583,11 +583,40 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private pendingReorder?: PendingTaskReorder;
   private pendingFocusId: string | null = null;
 
+  /** Focuses the disclosure button, waiting for the first render if connected.
+   *  With `withoutCollapse`, uses native host focus. */
+  override focus(options?: FocusOptions): void {
+    if (!this.withoutCollapse && this.deferFocusUntilRendered(options)) return;
+    const header = this.headerButton;
+    if (header) header.focus(options);
+    else super.focus(options);
+  }
+
+  /** Removes focus from the disclosure button, or from the host with `withoutCollapse`. */
+  override blur(): void {
+    const header = this.headerButton;
+    if (header) header.blur();
+    else super.blur();
+  }
+
+  /** Activates the rendered disclosure button through the cancelable toggle lifecycle.
+   *  With `withoutCollapse`, uses native host click behavior. */
+  override click(): void {
+    const header = this.headerButton;
+    if (header) header.click();
+    else super.click();
+  }
+
+  private get headerButton(): HTMLButtonElement | null {
+    if (this.withoutCollapse) return null;
+    return this.renderRoot?.querySelector<HTMLButtonElement>('button[part="header"]') ?? null;
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.get('collapsed') === false && this.collapsed) {
       const body = this.renderRoot.querySelector('[part="body"]');
-      if (body) repairComposedFocus(body, () => [this.renderRoot.querySelector<HTMLElement>('button[part="header"]')]);
+      if (body) repairComposedFocus(body, () => this.headerButton);
     }
     if (this.treeSource !== undefined) {
       this.syncSource();

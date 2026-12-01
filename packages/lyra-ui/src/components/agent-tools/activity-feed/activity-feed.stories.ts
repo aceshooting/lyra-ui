@@ -38,6 +38,17 @@ export const LiveExpanded: Story = {
     html`<lr-activity-feed style="max-width: 32rem;" mode="live" expanded .entries=${entries}></lr-activity-feed>`,
 };
 
+export const HeaderMethods: Story = {
+  render: () => {
+    const feed = createRef<LyraActivityFeed>();
+    return html`
+      <button type="button" @click=${() => feed.value?.focus({ preventScroll: true })}>Focus activity header</button>
+      <button type="button" @click=${() => feed.value?.click()}>Toggle activity</button>
+      <lr-activity-feed ${ref(feed)} mode="post-hoc" .entries=${entries}></lr-activity-feed>
+    `;
+  },
+};
+
 export const BlankVisibleLabel: Story = {
   name: 'Blank visible label, localized semantics',
   render: () => html`

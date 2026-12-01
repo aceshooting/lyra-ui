@@ -387,8 +387,12 @@ export const styles = css`
     [part='bar'][data-status] {
       forced-color-adjust: none;
       box-sizing: border-box;
-      background: Highlight;
+      background-color: Highlight;
       border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part='bar'][data-status='running'] {
+      --lr-trace-tree-running-color: CanvasText;
+      --lr-trace-tree-running-stripe-bg: Canvas;
     }
     [part='bar-track'] {
       background: Canvas;

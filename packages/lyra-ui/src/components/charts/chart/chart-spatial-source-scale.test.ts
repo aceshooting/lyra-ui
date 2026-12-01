@@ -74,6 +74,14 @@ it('uses declared series and original formatter metadata while source geometry w
   expect(seen[0]).to.include({ value: 50, index: 500000, seriesLabel: 'Signal', surface: 'tooltip' });
 });
 
+it('colors prepared spatial tooltip footers from the chart theme', async () => {
+  const element = await mounted();
+  element.style.setProperty('--lr-chart-tooltip-color', 'rgb(91, 63, 24)');
+  const tooltip = () => (element.chart!.options as { plugins: { tooltip: { footerColor: string; bodyColor: string } } }).plugins.tooltip;
+  await waitUntil(() => tooltip().bodyColor === 'rgb(91, 63, 24)');
+  expect(tooltip().footerColor).to.equal('rgb(91, 63, 24)');
+});
+
 it('retains full density when series is hidden and does not mutate selection during reveal', async () => {
   const element = await mounted(); element.selectedPointId = 'selected'; await element.updateComplete;
   await waitUntil(() => element.shadowRoot!.querySelector('[data-spatial-id="selected"]') !== null);

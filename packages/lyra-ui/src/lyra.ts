@@ -242,8 +242,11 @@ export type {
   LyraSequenceRangeSummary,
 } from './components/data/sequence-strip/sequence-strip.class.js';
 export type {
+  TimeStripBandPlacement,
   TimeStripEdge,
   TimeStripKind,
+  TimeStripMark,
+  TimeStripPositionFormatter,
   TimeStripSegment,
   TimeStripStyle,
   TimeStripTick,

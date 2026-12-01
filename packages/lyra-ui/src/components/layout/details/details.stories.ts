@@ -1,13 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import '../../lr-details.js';
 import '../../lr-checkbox.js';
 import '../../lr-badge.js';
+import type { LyraDetails } from './details.class.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = { title: 'Disclosure/Details', component: 'lr-details', tags: ['autodocs'] };
 export default meta;
 export const Default: StoryObj = { render: () => html`<lr-details summary="More information">Additional details.</lr-details>` };
+
+export const SummaryMethods: StoryObj = {
+  render: () => {
+    const panel = createRef<LyraDetails>();
+    return html`
+      <button type="button" @click=${() => panel.value?.focus({ preventScroll: true })}>Focus summary</button>
+      <button type="button" @click=${() => panel.value?.click()}>Toggle details</button>
+      <lr-details ${ref(panel)} summary="Account settings">Manage your account preferences.</lr-details>
+    `;
+  },
+};
 
 /** A present host `aria-label` names the native summary trigger, including an explicitly empty
  *  attribute; without it, the trigger keeps its content-derived name. */

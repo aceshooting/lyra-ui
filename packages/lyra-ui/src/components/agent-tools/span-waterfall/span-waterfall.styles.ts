@@ -246,9 +246,18 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='bar'][data-tone] {
       forced-color-adjust: none;
-      background: Highlight;
+      background-color: Highlight;
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='bar'][data-tone='accent'] {
+      --lr-span-waterfall-running-color: CanvasText;
+      --lr-span-waterfall-running-stripe-color: Canvas;
+    }
+    [part='bar'][data-tone='neutral'] {
+      background-color: transparent;
+      border-color: CanvasText;
+      outline: none;
     }
   }
 `;

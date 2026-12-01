@@ -6,6 +6,7 @@ import '../../lr-app-rail-item.js';
 import '../../lr-app-rail.js';
 import type { LyraAppRail } from '../../lr-app-rail.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraAppRailGroup } from './app-rail-group.class.js';
 
@@ -249,6 +250,52 @@ describe('<lr-app-rail-group>', () => {
     // native click, so a dispatch-then-click pair asserts nothing about the keyboard.
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => el.collapsed === true, 'Enter on the focused toggle collapses the group');
+  });
+
+  it('focuses, blurs and activates the collapsible toggle through the host', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`
+      <lr-app-rail-group collapsible heading="Workspaces">
+        <button slot="header-actions" type="button">Add</button>
+      </lr-app-rail-group>
+    `);
+    const clickTargets: string[] = [];
+    el.addEventListener('click', (event) => {
+      clickTargets.push((event.composedPath()[0] as HTMLElement).getAttribute('part') ?? '');
+    });
+
+    await focusByKeyboard(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('toggle');
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+    el.addEventListener('lr-toggle-request', (event) => event.preventDefault(), { once: true });
+    el.click();
+    expect(el.collapsed).to.equal(false);
+    el.click();
+    await el.updateComplete;
+    expect(el.collapsed).to.equal(true);
+    expect(clickTargets).to.deep.equal(['toggle', 'toggle']);
+  });
+
+  it('preserves native host behavior with a plain heading', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`
+      <lr-app-rail-group heading="Workspaces" tabindex="0">
+        <button slot="header-actions" type="button">Add</button>
+      </lr-app-rail-group>
+    `);
+    await focusByKeyboard(el);
+    expect(document.activeElement === el).to.equal(true);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    el.blur();
+    expect(document.activeElement === el).to.equal(false);
+
+    const clickTargets: string[] = [];
+    el.addEventListener('click', (event) => {
+      clickTargets.push((event.composedPath()[0] as HTMLElement).localName);
+    });
+    el.click();
+    expect(el.collapsed).to.equal(false);
+    expect(clickTargets).to.deep.equal(['lr-app-rail-group']);
   });
 
   it('renders header actions as a sibling of the heading control', async () => {

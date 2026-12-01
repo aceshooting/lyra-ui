@@ -758,9 +758,11 @@ A host `aria-label` names the scrollable transcript. The visible header continue
   controlled input and emits nothing. Being a `true`-defaulting boolean, `follow="false"` in plain
   HTML is honoured (it uses `trueDefaultBooleanConverter`), so the attribute form is load-bearing.
 
-**Methods:** `scrollToBottom(): void` — scrolls `[part="body"]` to its current bottom immediately
-(no smooth-scroll animation). Safe to call directly, e.g. from a host that wants to force a
-jump-to-latest action of its own.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
+- `scrollToBottom()` jumps to the latest content immediately without smooth scrolling.
 
 **Events:** cancelable `lr-toggle-request` (`detail: { expanded: boolean }`) fires before a header
 activation changes state. Prevent it to retain the current `expanded` value. An accepted request
@@ -1801,7 +1803,8 @@ Status-scoped bar hooks are `--lr-span-waterfall-success-color` (default
 `var(--lr-color-brand)`) for the running stripe foreground,
 `--lr-span-waterfall-running-stripe-color` (default `var(--lr-color-brand-quiet)`) for its
 contrasting background, and `--lr-span-waterfall-pending-border-color` (default
-`var(--lr-color-border-strong)`) for pending bars.
+`var(--lr-color-border-strong)`) for pending bars. In forced colors, running bars retain their
+stripes and pending, incomplete and unknown spans retain a dashed outline with a transparent fill.
 
 That last one follows the convention every **state-scoped** custom property in this family uses, and
 it is worth reading once: it is an inline `var()` fallback at its point of use and is deliberately
@@ -1823,6 +1826,11 @@ Legacy status changes and confirmed moves are announced through an internal `<lr
 
 In a reorderable array, one row is in the tab sequence. Up, Down, Home and End move focus
 through visible tasks and subtasks. Ctrl/Cmd with Up or Down requests a sibling reorder.
+
+**Methods:** `focus(options?)` and `blur()` target the disclosure button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`. With `without-collapse`, all three methods use
+native host behavior.
 
 **Complete source tasks:** `treeSource: TaskListSource | undefined`
 (attribute: false) takes precedence over `items`; invalid defined sources fail visibly without
@@ -2316,7 +2324,7 @@ above: an inline `var()` fallback rather than a `:host` declaration, so either c
 element or any ancestor, and they exist because `::part(row)[data-active]` is invalid CSS.
 `--lr-trace-tree-stripe-speed` (default `var(--lr-duration-ambient)`) is a `running` span's
 striped-bar animation duration, the same bare-duration hook as `--lr-span-waterfall-stripe-speed`;
-the stripe crawls at a constant rate.
+the stripe crawls at a constant rate. In forced colors, the miniature bar keeps the stripe in system colors.
 `--lr-trace-tree-max-indent` (default `var(--lr-size-12rem)`) caps visual nesting indentation;
 semantic `aria-level` remains exact at deeper levels.
 
@@ -2364,6 +2372,10 @@ Above `virtualizeAt`
 entries, the body renders through an internal `<lr-virtual-list>` instead of a plain keyed list.
 The plain list's `[part="body"]` is a tab stop only while it overflows its cap, so a keyboard user
 can scroll a long log while a short one adds no stop; the virtual list is its own keyboard target.
+
+**Methods:** `focus(options?)` and `blur()` target the header button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`.
 
 `--lr-activity-feed-header-hover-bg` and `--lr-activity-feed-header-active-bg`
 set the header's pointer feedback.
@@ -5078,7 +5090,10 @@ progress, and `No data` only for a terminal status.
 - `lr-copy`, `lr-copy-error`, `lr-error`, `lr-search-change` — passthrough from the composed
   arguments `<lr-json-viewer>`
 
-**Methods:** none. Focus lands natively on the header button.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
 
 **Slots:** none.
 

@@ -73,6 +73,36 @@ it('is a real <button type="button"> — Enter activation is native, no custom k
   expect(base.type).to.equal('button');
 });
 
+it('opens and dismisses the keyboard preview through host focus and blur', async () => {
+  const el = await fixture<LyraCitationBadge>(html`
+    <lr-citation-badge index="3">Annual report</lr-citation-badge>
+  `);
+  const preview = el.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+  await focusByKeyboard(el);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+  await el.updateComplete;
+  expect(preview.hidden).to.equal(false);
+
+  el.blur();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(preview.hidden).to.equal(true);
+});
+
+it('activates the citation once through a host click', async () => {
+  const el = await fixture<LyraCitationBadge>(html`
+    <lr-citation-badge index="3" source-id="annual-report"></lr-citation-badge>
+  `);
+  const activations: Array<{ sourceId: string; index: number }> = [];
+  let opened = 0;
+  el.addEventListener('lr-citation-activate', (event) => activations.push(event.detail));
+  el.addEventListener('lr-citation-open', () => opened++);
+
+  el.click();
+  expect(activations).to.deep.equal([{ sourceId: 'annual-report', index: 3 }]);
+  expect(opened).to.equal(0);
+});
+
 it('maps the source-id attribute onto the sourceId property', async () => {
   const el = (await fixture(
     html`<lr-citation-badge index="1" source-id="doc-42"></lr-citation-badge>`,

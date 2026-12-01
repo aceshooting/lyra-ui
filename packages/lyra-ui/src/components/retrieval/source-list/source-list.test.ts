@@ -84,6 +84,29 @@ it('toggles expanded and fires lr-toggle on header click', async () => {
   expect(header.getAttribute('aria-expanded')).to.equal('false');
 });
 
+it('focuses and blurs the header through the host and leaves slotted actions independent', async () => {
+  const el = await fixture<LyraSourceList>(html`<lr-source-list expanded><button>Open source</button></lr-source-list>`);
+  const action = el.querySelector('button')!;
+  await focusByKeyboard(el);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  await focusByKeyboard(action);
+  el.blur();
+  expect(document.activeElement === action).to.equal(true);
+});
+
+it('activates only the header on host click', async () => {
+  const el = await fixture<LyraSourceList>(html`<lr-source-list><button>Open source</button></lr-source-list>`);
+  const toggles: unknown[] = [];
+  el.addEventListener('lr-toggle', event => toggles.push(event.detail));
+  el.click();
+  await el.updateComplete;
+  expect(el.expanded).to.equal(true);
+  el.querySelector('button')!.click();
+  expect(toggles).to.deep.equal([{ expanded: true }]);
+});
+
 it('re-emits one contextual toggle for a slotted source card', async () => {
   const el = await fixture<LyraSourceList>(html`<lr-source-list expanded>
     <lr-source-card source-id="source-1"><span slot="full">Full text</span></lr-source-card>

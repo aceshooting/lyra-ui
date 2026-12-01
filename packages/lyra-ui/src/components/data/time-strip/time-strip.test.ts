@@ -154,12 +154,21 @@ it('keeps outline and pattern cues visible in forced colors', async () => {
   await setForcedColors('active');
   try {
     const strip = await fixture<LyraTimeStrip>(html`
-      <lr-time-strip max="25" .kinds=${kinds} .segments=${segments}></lr-time-strip>
+      <lr-time-strip max="25" .kinds=${kinds}
+        .segments=${[{ ...segments[0], shortLabel: '+1:12' }, ...segments.slice(1)]}
+        .bands=${[{ start: 1, end: 4 }]} .marks=${[{ value: 3, label: 'Shift change' }]}></lr-time-strip>
     `);
-    const [, standby, unknown] = allParts(strip, 'segment');
+    const [active, standby, unknown] = allParts(strip, 'segment');
+    expect(standby!.getBoundingClientRect().height).to.be.closeTo(active!.getBoundingClientRect().height * 0.4, 1);
     expect(getComputedStyle(standby!).borderTopStyle).not.to.equal('none');
     const pattern = getComputedStyle(unknown!);
-    expect(pattern.backgroundImage !== 'none' || pattern.borderTopStyle === 'dashed').to.equal(true);
+    expect(pattern.backgroundImage).to.contain('repeating-linear-gradient');
+    expect(pattern.borderTopStyle).to.equal('dashed');
+    const label = getComputedStyle(part(strip, 'segment-label'));
+    expect(label.color).not.to.equal(label.backgroundColor);
+    expect(getComputedStyle(part(strip, 'band')).backgroundColor).to.equal(label.color);
+    const mark = getComputedStyle(part(strip, 'mark'));
+    expect(mark.borderInlineStartColor).not.to.equal(mark.borderInlineEndColor);
   } finally {
     await setForcedColors('none');
   }
@@ -316,4 +325,100 @@ it('retains a keyboard inspection stop as focused data shrinks and clears the to
   wrapper.append(strip);
   await strip.updateComplete;
   expect(visibleTooltip(strip)).to.equal(undefined);
+});
+
+it('formats elapsed positions consistently across a repeated clock hour', async () => {
+  const hours = ['01:00 EDT', '01:00 EST', '02:00 EST'];
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip min="0" max="2" .segments=${[{ start: -1, end: 1, kind: 'watch' }]}
+      .ticks=${[{ value: 0, label: 'Start' }, { value: 1, label: 'Middle' }, { value: 2, label: 'End' }]}
+      .positionFormatter=${(value: number) => hours[value]}
+      .edges=${[{ start: 1, end: 2, label: 'Handover' }]}
+    ></lr-time-strip>
+  `);
+  expect(allParts(strip, 'tick').map(el => el.textContent?.trim())).to.deep.equal(hours);
+  expect(part(strip, 'summary').textContent).to.contain('01:00 EDT–02:00 EST');
+  expect(part(strip, 'edge').getAttribute('aria-label')).to.contain('01:00 EST–02:00 EST');
+  expect(part(strip, 'segment').getAttribute('aria-label')).to.contain('01:00 EDT–01:00 EST');
+  await focusByKeyboard(part(strip, 'segment'));
+  await waitUntil(() => visibleTooltip(strip)?.includes('01:00 EDT–01:00 EST'));
+  const cells = part<HTMLTableElement>(strip, 'table').tBodies[0]!.rows[0]!.cells;
+  expect([cells[2]!.textContent, cells[3]!.textContent]).to.deep.equal(hours.slice(0, 2));
+  strip.positionFormatter = () => { throw new Error('unavailable'); };
+  await strip.updateComplete;
+  expect(allParts(strip, 'tick').map(el => el.textContent?.trim())).to.deep.equal(['Start', 'Middle', 'End']);
+  expect(part(strip, 'summary').textContent).to.contain('0–2');
+});
+
+it('draws a short label inside its interval and keeps the full name and label in the tooltip and table', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip .segments=${[{ start: 0, end: 80, kind: 'shift', label: 'Overtime', shortLabel: '+1:12' }]}
+    ></lr-time-strip>
+  `);
+  const segment = part(strip, 'segment');
+  const label = part(strip, 'segment-label');
+  expect(segment.contains(label)).to.equal(true);
+  expect(label.textContent).to.equal('+1:12');
+  expect(label.getBoundingClientRect().width).to.be.greaterThan(0);
+  await focusByKeyboard(segment);
+  await waitUntil(() => visibleTooltip(strip)?.includes('+1:12'));
+  expect(visibleTooltip(strip)).to.contain('Overtime');
+  expect(part(strip, 'table').textContent).to.contain('+1:12');
+});
+
+it('places clipped bands in a separate thin lane above or below the track and describes them in the legend and table', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip max="20" .segments=${segments} band-label="Off hours" band-placement="top"
+      .bands=${[{ start: -1, end: 5, label: 'Early' }, { start: 17, end: 22 }, { start: 30, end: 35 }]}
+    ></lr-time-strip>
+  `);
+  const track = part(strip, 'track').getBoundingClientRect();
+  const bands = allParts(strip, 'band');
+  expect(bands.length).to.equal(2);
+  const first = bands[0]!.getBoundingClientRect();
+  const last = bands[1]!.getBoundingClientRect();
+  expect(first.bottom).to.be.at.most(track.top);
+  expect(first.height).to.be.within(1, track.height - 1);
+  expect(first.left).to.be.closeTo(track.left, 1);
+  expect(first.width).to.be.closeTo(track.width / 4, 1);
+  expect(last.right).to.be.closeTo(track.right, 1);
+  expect(last.top).to.equal(first.top);
+  expect(bands[0]!.getAttribute('aria-label')).to.contain('Early, 0–5');
+  expect(part(strip, 'legend').textContent).to.match(/Off hours[^0-9]*2/);
+  const rows = part<HTMLTableElement>(strip, 'table').tBodies[0]!.rows;
+  expect(Array.from(rows[segments.length]!.cells, cell => cell.textContent)).to.deep.equal(['Early', 'Off hours', '0', '5']);
+  await focusByKeyboard(part(strip, 'segment'));
+  await waitUntil(() => visibleTooltip(strip)?.includes('Early operation'));
+  expect(part(strip, 'tooltip').getBoundingClientRect().bottom).to.be.closeTo(track.top, 1);
+  strip.bandPlacement = 'bottom';
+  await strip.updateComplete;
+  expect(part(strip, 'band').getBoundingClientRect().top).to.be.at.least(part(strip, 'track').getBoundingClientRect().bottom);
+});
+
+it('places named point marks across an RTL track and includes them in the table even without segments', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip dir="rtl" min="10" max="30" .positionFormatter=${(value: number) => `T${value}`}
+      .marks=${[{ value: 15, label: 'Midnight' }, { value: 30, label: 'End' }, { value: NaN, label: 'Invalid' },
+        { value: 50, label: 'Outside' }, { value: 21, label: ' ' }]}></lr-time-strip>
+  `);
+  const marks = allParts(strip, 'mark');
+  expect(marks.length).to.equal(2);
+  const track = part(strip, 'track').getBoundingClientRect();
+  const midnight = marks[0]!.getBoundingClientRect();
+  expect(midnight.right).to.be.closeTo(track.right - track.width / 4, 1);
+  expect(midnight.height).to.be.closeTo(track.height, 1);
+  expect(marks[1]!.getBoundingClientRect().left).to.be.closeTo(track.left, 1);
+  expect(marks[0]!.getAttribute('aria-label')).to.match(/Midnight.*T15/);
+  const rows = part<HTMLTableElement>(strip, 'table').tBodies[0]!.rows;
+  expect(rows.length).to.equal(2);
+  expect(rows[0]!.textContent).to.contain('Midnight');
+  expect(rows[0]!.textContent).to.contain('T15');
+  await expect(strip).to.be.accessible();
+});
+
+it('keeps the original unlabeled single lane when annotations and a formatter are unset', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip .segments=${segments}></lr-time-strip>`);
+  for (const name of ['segment-label', 'band-lane', 'band', 'mark']) expect(allParts(strip, name).length).to.equal(0);
+  expect(part(strip, 'segment').textContent?.trim()).to.equal('');
+  expect(part(strip, 'segment').getAttribute('aria-label')).to.equal('Early operation, 0–3');
 });

@@ -56,6 +56,10 @@ export const FallbackLabel: Story = {
 export const Interactive: Story = {
   render: () => html`
     <div>
+      <button type="button" @click=${(event: Event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        button.parentElement?.querySelector('lr-source-list')?.focus({ preventScroll: true });
+      }}>Focus sources header</button>
       <lr-source-list
         label-plural="3 sources"
         style="max-width: 32rem;"

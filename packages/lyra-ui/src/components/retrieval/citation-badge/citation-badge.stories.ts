@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import '../../lr-citation-badge.js';
+import type { LyraCitationBadge } from '../../lr-citation-badge.js';
 
 const meta: Meta = {
   title: 'CitationBadge',
@@ -89,23 +91,29 @@ function log(e: CustomEvent<{ sourceId: string; index: number; href?: string }>)
 }
 
 export const Events: Story = {
-  render: () => html`
-    <div>
-      <p>
-        Click/Enter fires <code>lr-citation-activate</code>; dblclick/Space fires
-        <code>lr-citation-open</code> (double-clicking also fires two paired activate events — see
-        the component doc).
-        <lr-citation-badge
-          index="3"
-          status="verified"
-          source-id="src-3"
-          href="https://example.com/report.pdf"
-          @lr-citation-activate=${log}
-          @lr-citation-open=${log}
-          >report.pdf, p. 4 — "annual generation increased 12%"</lr-citation-badge
-        >
-      </p>
-      <p id="citation-badge-log">No event fired yet.</p>
-    </div>
-  `,
+  render: () => {
+    const badge = createRef<LyraCitationBadge>();
+    return html`
+      <div>
+        <button type="button" @click=${() => badge.value?.focus({ preventScroll: true })}>Focus citation</button>
+        <button type="button" @click=${() => badge.value?.click()}>Activate citation</button>
+        <p>
+          Click/Enter fires <code>lr-citation-activate</code>; dblclick/Space fires
+          <code>lr-citation-open</code> (double-clicking also fires two paired activate events — see
+          the component doc).
+          <lr-citation-badge
+            ${ref(badge)}
+            index="3"
+            status="verified"
+            source-id="src-3"
+            href="https://example.com/report.pdf"
+            @lr-citation-activate=${log}
+            @lr-citation-open=${log}
+            >report.pdf, p. 4 — "annual generation increased 12%"</lr-citation-badge
+          >
+        </p>
+        <p id="citation-badge-log">No event fired yet.</p>
+      </div>
+    `;
+  },
 };

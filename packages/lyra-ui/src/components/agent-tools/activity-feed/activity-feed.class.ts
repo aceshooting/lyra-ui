@@ -448,13 +448,27 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     }
   }
 
-  /** The always-rendered header button, this component's single focus-repair fallback target. */
-  private get headerElement(): HTMLElement | null {
-    // `willUpdate()` runs before the first render, and under SSR there is no render root at all
-    // (`@lit-labs/ssr` drives `connectedCallback` -> `willUpdate` with `renderRoot` still
-    // undefined), so reading it unguarded throws during a server render. Focus repair is
-    // meaningless before anything is painted, so an absent root is simply "nothing to repair".
-    return this.hasUpdated ? (this.renderRoot?.querySelector<HTMLElement>('[part="header"]') ?? null) : null;
+  /** Focuses the header button. A connected call before the first render waits for the button. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.headerElement?.focus(options);
+  }
+
+  /** Removes focus from the header button. */
+  override blur(): void {
+    this.headerElement?.blur();
+  }
+
+  /** Activates the rendered header button through the cancelable toggle lifecycle. */
+  override click(): void {
+    const header = this.headerElement;
+    if (header) header.click();
+    else super.click();
+  }
+
+  /** The always-rendered header button, also used to repair focus. */
+  private get headerElement(): HTMLButtonElement | null {
+    return this.renderRoot?.querySelector<HTMLButtonElement>('button[part="header"]') ?? null;
   }
 
   /** Moves focus already inside the body to `[part="header"]` before the body becomes hidden --

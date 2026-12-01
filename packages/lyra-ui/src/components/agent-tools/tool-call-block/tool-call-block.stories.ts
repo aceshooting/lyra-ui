@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import '../../lr-tool-call-block.js';
+import type { LyraToolCallBlock } from '../../lr-tool-call-block.js';
 
 const meta: Meta = {
   title: 'Agent Tools & Observability/Tool Call Block',
@@ -28,6 +30,22 @@ export const Default: StoryObj = {
     .args=${{ query: 'lyra web components', limit: 5 }}
     .result=${{ hits: [{ title: 'Lyra UI', url: 'https://example.com' }] }}
   ></lr-tool-call-block>`,
+};
+
+export const ProgrammaticControls: Story = {
+  render: () => {
+    const block = createRef<LyraToolCallBlock>();
+    return html`
+      <button type="button" @click=${() => block.value?.focus({ preventScroll: true })}>Focus tool call</button>
+      <button type="button" @click=${() => block.value?.click()}>Toggle tool call</button>
+      <lr-tool-call-block
+        ${ref(block)}
+        name="web_search"
+        status="success"
+        .args=${{ query: 'lyra web components' }}
+      ></lr-tool-call-block>
+    `;
+  },
 };
 
 export const Statuses: Story = {

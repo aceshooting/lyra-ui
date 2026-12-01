@@ -53,6 +53,46 @@ it('fires lr-entity-select exactly once from one click', async () => {
   expect(selectCount).to.equal(1);
 });
 
+it('opens and dismisses the keyboard preview through host focus and blur', async () => {
+  const el = await fixture<LyraEntityChip>(html`
+    <lr-entity-chip entity-id="e17" text="Marie Curie">Physicist</lr-entity-chip>
+  `);
+  const preview = el.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+  await focusBaseByKeyboard(el);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+  await el.updateComplete;
+  expect(preview.hidden).to.equal(false);
+
+  el.blur();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(preview.hidden).to.equal(true);
+});
+
+it('selects once through a host click and becomes inert as soon as the id is blank', async () => {
+  const el = await fixture<LyraEntityChip>(html`
+    <lr-entity-chip entity-id="e17" text="Marie Curie"></lr-entity-chip>
+  `);
+  const selected: string[] = [];
+  let clicks = 0;
+  let opened = 0;
+  el.addEventListener('click', () => clicks++);
+  el.addEventListener('lr-entity-select', (event) => selected.push(event.detail.entityId));
+  el.addEventListener('lr-entity-open', () => opened++);
+
+  el.click();
+  expect(selected).to.deep.equal(['e17']);
+  expect(clicks).to.equal(1);
+  expect(opened).to.equal(0);
+
+  el.entityId = '   ';
+  el.focus();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  el.click();
+  expect(selected).to.deep.equal(['e17']);
+  expect(clicks).to.equal(1);
+});
+
 it('does not emit lr-entity-select on dblclick (only lr-entity-open)', async () => {
   const el = (await fixture(
     html`<lr-entity-chip entity-id="e17" text="Marie Curie"></lr-entity-chip>`

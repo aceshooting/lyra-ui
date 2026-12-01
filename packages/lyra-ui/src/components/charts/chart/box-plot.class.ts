@@ -258,7 +258,7 @@ function summaryOf(point: LyraBoxPlotSummary): LyraBoxPlotSummary {
  *   size.
  * @cssprop [--lr-chart-legend-color=var(--lr-color-text)] - DOM legend label color.
  * @cssprop [--lr-chart-tooltip-bg=var(--lr-color-surface)] - Canvas tooltip background.
- * @cssprop [--lr-chart-tooltip-color=var(--lr-color-text)] - Canvas tooltip text color.
+ * @cssprop [--lr-chart-tooltip-color=var(--lr-color-text)] - Canvas tooltip title, body and footer color.
  * @cssprop [--lr-chart-legend-side-max=var(--lr-size-15rem)] - Maximum side-legend track size.
  * @cssprop [--lr-chart-legend-gap=var(--lr-space-xs)] - Gap between DOM legend items.
  * @cssprop [--lr-chart-legend-padding=var(--lr-space-xs)] - Block padding of the DOM legend.
@@ -774,6 +774,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             backgroundColor: theme.tooltipBg,
             titleColor: theme.tooltipText,
             bodyColor: theme.tooltipText,
+            footerColor: theme.tooltipText,
             ...((this.formatter || this.valueFormatter)
               ? {
                   callbacks: {

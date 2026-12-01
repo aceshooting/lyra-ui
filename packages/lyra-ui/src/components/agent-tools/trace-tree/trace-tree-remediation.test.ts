@@ -58,8 +58,9 @@ it('ignores modified and composing keys on the tree without cancelling them', as
 it('paints the active row and bar track with system-colour edges under forced colors', async () => {
   try {
     await setForcedColors('active');
-    const el = await fixture<LyraTraceTree>(html`<lr-trace-tree active-span-id="a" .spans=${[
+    const el = await fixture<LyraTraceTree>(html`<lr-trace-tree active-span-id="a" style="--lr-trace-tree-running-color: transparent; --lr-trace-tree-running-stripe-bg: transparent" .spans=${[
       { id: 'a', name: 'A', kind: 'agent', startMs: 0, endMs: 10, status: 'success' },
+      { id: 'b', name: 'B', kind: 'tool', startMs: 2, status: 'running' },
     ]}></lr-trace-tree>`);
     const row = el.shadowRoot!.querySelector('[part="row"][data-active]') as HTMLElement;
     const track = el.shadowRoot!.querySelector('[part="bar-track"]') as HTMLElement;
@@ -68,6 +69,10 @@ it('paints the active row and bar track with system-colour edges under forced co
     const fill = track.querySelector('[part="bar"]')!;
     expect(getComputedStyle(fill).borderTopStyle).to.equal('solid');
     expect(getComputedStyle(fill).backgroundColor).to.not.equal(getComputedStyle(track).backgroundColor);
+    const running = el.shadowRoot!.querySelector('[part="bar"][data-status="running"]')!;
+    const stripes = getComputedStyle(running).backgroundImage;
+    expect(stripes).to.include('repeating-linear-gradient');
+    expect(stripes).not.to.match(/transparent|rgba\(0, 0, 0, 0\)/);
   } finally {
     await setForcedColors('none');
   }

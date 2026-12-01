@@ -15,7 +15,35 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
   p { margin: 0; }
-  .plot { position: relative; isolation: isolate; }
+  .plot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-border-width-thin);
+    position: relative;
+    isolation: isolate;
+  }
+  .primary { position: relative; }
+  [part='band-lane'] { position: relative; block-size: var(--lr-space-2xs); }
+  [part='band-lane']:where([data-placement='top']) { order: -1; }
+  [part='band'], .band-swatch {
+    background-color: var(--lr-time-strip-band-color, var(--lr-color-text));
+  }
+  [part='band'] { position: absolute; inset-block: 0; }
+  .band-swatch {
+    display: inline-block;
+    vertical-align: middle;
+    inline-size: var(--lr-size-0-625rem);
+    block-size: var(--lr-space-2xs);
+  }
+  [part='mark'] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: min(var(--_lr-time-strip-mark-offset), calc(100% - 2 * var(--lr-border-width-thin)));
+    border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-text);
+    border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-surface);
+    pointer-events: none;
+    z-index: var(--lr-layer-content);
+  }
   [part='track'] {
     position: relative;
     block-size: var(--lr-time-strip-height, var(--lr-size-1-5rem));
@@ -28,6 +56,19 @@ export const styles = css`
   [part='segment'] {
     position: absolute;
     inset-block-end: 0;
+  }
+  [part='segment-label'] {
+    display: block;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    max-block-size: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--lr-color-text);
+    background-color: var(--lr-color-surface);
+    font-size: var(--lr-font-size-xs);
+    line-height: var(--lr-line-height-compact);
   }
   [data-style='outline'] {
     background: transparent;
@@ -102,6 +143,9 @@ export const styles = css`
       forced-color-adjust: none;
       color: CanvasText;
     }
+    [part='segment-label'] { color: CanvasText; background-color: Canvas; }
+    [part='band'], .band-swatch { forced-color-adjust: none; background-color: CanvasText; }
+    [part='mark'] { forced-color-adjust: none; border-inline-color: CanvasText Canvas; }
     /* no-pressed-state: a segment exposes inspection text on hover and has no click action. */
     [part='segment']:hover, [part='segment']:focus-visible { outline-color: Highlight; }
   }

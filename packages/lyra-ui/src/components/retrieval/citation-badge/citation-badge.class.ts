@@ -213,6 +213,24 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     hideDelayMs: HIDE_DELAY_MS,
   });
 
+  /** Focuses the citation button. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    this.buttonEl?.focus(options);
+  }
+
+  /** Removes focus from the citation button. */
+  override blur(): void {
+    this.buttonEl?.blur();
+  }
+
+  /** Activates the rendered citation button and emits `lr-citation-activate`. */
+  override click(): void {
+    const button = this.buttonEl;
+    if (button) button.click();
+    else super.click();
+  }
+
   private get hasPreviewSlot(): boolean {
     return this.slotPresence.has();
   }

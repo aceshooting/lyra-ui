@@ -3,6 +3,42 @@ import type { Chart } from 'chart.js';
 import type { LyraChart, LyraChartFormatterContext } from './chart.class.js';
 import '../../lr-chart.js';
 
+function drawnFooterColor(chart: Chart): unknown {
+  const context = chart.ctx;
+  const nativeFillText = context.fillText;
+  let paint: unknown;
+  context.fillText = function (...args) {
+    if (args[0].includes('Total sales')) paint = this.fillStyle;
+    nativeFillText.apply(this, args);
+  };
+  try {
+    chart.tooltip!.setActiveElements([{ datasetIndex: 0, index: 0 }], { x: 10, y: 10 });
+    chart.draw();
+    return paint;
+  } finally {
+    context.fillText = nativeFillText;
+  }
+}
+
+for (const override of ['none', 'literal', 'scriptable'] as const) {
+  it(`paints the tooltip footer after a live theme change with ${override} Chart.js footer color override`, async () => {
+    const color = '#235789';
+    const footerColor = override === 'scriptable' ? () => color : color;
+    const config = override === 'none' ? undefined : { options: { plugins: { tooltip: { footerColor } } } };
+    const scope = await fixture<HTMLElement>(html`<div style="--lr-chart-tooltip-bg: white; --lr-chart-tooltip-color: rgb(10, 20, 30)">
+      <lr-chart without-animation .labels=${['Q1']} .datasets=${[{ label: 'Sales', data: [7] }]}
+        .tooltipFooterFormatter=${() => 'Total sales'} .config=${config}></lr-chart>
+    </div>`);
+    const el = scope.querySelector('lr-chart')!;
+    await waitUntil(() => !!el.chart);
+    const runtime = () => el.chart as unknown as Chart;
+    expect(drawnFooterColor(runtime())).to.equal(override === 'none' ? '#0a141e' : color);
+    scope.style.setProperty('--lr-chart-tooltip-color', 'rgb(35, 40, 45)');
+    await waitUntil(() => runtime().options.plugins?.tooltip?.bodyColor === 'rgb(35, 40, 45)');
+    expect(drawnFooterColor(runtime())).to.equal(override === 'none' ? '#23282d' : color);
+  });
+}
+
 for (const horizontal of [false, true]) {
   it(`preserves numeric tooltip groups without assigning a series to unresolved ${horizontal ? 'horizontal' : 'vertical'} peer hits`, async () => {
     const seen: LyraChartFormatterContext[][] = [];

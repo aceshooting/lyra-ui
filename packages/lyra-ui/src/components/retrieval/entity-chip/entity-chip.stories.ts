@@ -1,6 +1,8 @@
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-entity-chip.js';
+import type { LyraEntityChip } from '../../lr-entity-chip.js';
 import '../../lr-entity-card.js';
 
 const meta: Meta = {
@@ -33,6 +35,28 @@ export const InProse: Story = {
       appear alongside the discovery of polonium.
     </p>
   `,
+};
+
+export const ProgrammaticControls: Story = {
+  render: () => {
+    const chip = createRef<LyraEntityChip>();
+    const selected = createRef<HTMLOutputElement>();
+    return html`
+      <button type="button" @click=${() => chip.value?.focus({ preventScroll: true })}>Focus entity</button>
+      <button type="button" @click=${() => chip.value?.click()}>Select entity</button>
+      <p>
+        <lr-entity-chip
+          ${ref(chip)}
+          entity-id="e17"
+          text="Marie Curie"
+          @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) => {
+            if (selected.value) selected.value.value = `Selected entity ${event.detail.entityId}`;
+          }}
+        >Physicist</lr-entity-chip>
+      </p>
+      <output ${ref(selected)}></output>
+    `;
+  },
 };
 
 export const NoPreview: Story = {

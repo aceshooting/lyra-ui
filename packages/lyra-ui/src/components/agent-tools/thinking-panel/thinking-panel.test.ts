@@ -84,6 +84,35 @@ it('hides [part="body"] from the accessibility tree while collapsed, shows it wh
   expect(body.hidden).to.be.false;
 });
 
+it('focuses and blurs the disclosure button through the host', async () => {
+  const el = await fixture<LyraThinkingPanel>(html`<lr-thinking-panel></lr-thinking-panel>`);
+  await focusByKeyboard(el);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('routes host clicks through the header button and honors a veto', async () => {
+  const el = await fixture<LyraThinkingPanel>(html`<lr-thinking-panel></lr-thinking-panel>`);
+  const transitions: string[] = [];
+  el.addEventListener('click', (event) => {
+    transitions.push((event.composedPath()[0] as HTMLElement).getAttribute('part') ?? '');
+  });
+  el.addEventListener('lr-toggle-request', (event) => transitions.push(`request:${event.detail.expanded}`));
+  el.addEventListener('lr-toggle-request', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-toggle', (event) => transitions.push(`toggle:${event.detail.expanded}`));
+
+  el.click();
+  expect(el.expanded).to.equal(false);
+  expect(transitions).to.deep.equal(['request:true', 'header']);
+
+  transitions.length = 0;
+  el.click();
+  await el.updateComplete;
+  expect(el.expanded).to.equal(true);
+  expect(transitions).to.deep.equal(['request:true', 'toggle:true', 'header']);
+});
+
 it('requests a toggle before committing expanded and lr-toggle', async () => {
   const el = (await fixture(html`<lr-thinking-panel></lr-thinking-panel>`)) as LyraThinkingPanel;
   const header = el.shadowRoot!.querySelector('[part="header"]') as HTMLButtonElement;

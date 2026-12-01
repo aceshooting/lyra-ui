@@ -104,6 +104,7 @@ export const Collapsed: Story = {
 export const CancelableToggle: Story = {
   name: 'Cancelable toggle proposal',
   render: () => {
+    const panelRef = createRef<LyraThinkingPanel>();
     const vetoRef = createRef<HTMLInputElement>();
     const statusRef = createRef<HTMLElement>();
     const onToggleRequest = (event: Event): void => {
@@ -123,13 +124,18 @@ export const CancelableToggle: Story = {
     return html`
       <div style="display:grid;gap:0.75rem;max-width:32rem">
         <label><input ${ref(vetoRef)} data-veto type="checkbox" /> Veto the next toggle request</label>
+        <div>
+          <button type="button" @click=${() => panelRef.value?.focus({ preventScroll: true })}>Focus panel</button>
+          <button type="button" @click=${() => panelRef.value?.click()}>Toggle panel</button>
+        </div>
         <lr-thinking-panel
+          ${ref(panelRef)}
           @lr-toggle-request=${onToggleRequest}
           @lr-toggle=${onToggle}
         >
           Only accepted proposals change this disclosure.
         </lr-thinking-panel>
-        <p ${ref(statusRef)} data-status style="margin:0;color:var(--lr-color-text-quiet)">Activate the panel header.</p>
+        <p ${ref(statusRef)} data-status style="margin:0;color:var(--lr-color-text-quiet)"></p>
       </div>
     `;
   },

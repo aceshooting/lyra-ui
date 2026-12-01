@@ -214,6 +214,33 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     return resolveHeadingLevel(this.headingLevel);
   }
 
+  /** Focuses the collapse button when collapsible, or the host for a plain group. */
+  override focus(options?: FocusOptions): void {
+    if (this.collapsible && this.deferFocusUntilRendered(options)) return;
+    const toggle = this.toggleButton;
+    if (toggle) toggle.focus(options);
+    else super.focus(options);
+  }
+
+  /** Removes focus from the collapse button when rendered, or from the host. */
+  override blur(): void {
+    const toggle = this.toggleButton;
+    if (toggle) toggle.blur();
+    else super.blur();
+  }
+
+  /** Activates the collapse button when rendered, or dispatches the native host click. */
+  override click(): void {
+    const toggle = this.toggleButton;
+    if (toggle) toggle.click();
+    else super.click();
+  }
+
+  private get toggleButton(): HTMLButtonElement | null {
+    if (!this.collapsible) return null;
+    return this.renderRoot?.querySelector<HTMLButtonElement>('[part="toggle"]') ?? null;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.syncOwnedItems();

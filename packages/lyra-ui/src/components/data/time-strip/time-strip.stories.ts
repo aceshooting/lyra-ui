@@ -52,6 +52,26 @@ export const ShortDay: Story = {
   render: () => renderStrip(23),
 };
 
+export const AutumnClockChange: Story = {
+  render: () => {
+    // At 02:00 the clock returns to 01:00 in New York. Elapsed hours keep the two instants distinct.
+    const midnight = Date.parse('2026-11-01T00:00:00-04:00');
+    const clock = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset',
+    });
+    return html`<lr-time-strip min="0" max="25" label="Overnight operations"
+      .kinds=${kinds()}
+      .segments=${[{ start: 0, end: 6, kind: 'active', label: 'Night shift', shortLabel: '+1:12' },
+        { start: 7, end: 16, kind: 'standby', label: 'Day shift' }]}
+      band-placement="top" band-label="Off hours"
+      .bands=${[{ start: 0, end: 7 }, { start: 23, end: 25 }]}
+      .marks=${[{ value: 2, label: 'Clock change' }]}
+      .ticks=${[0, 7, 13, 19, 25].map(value => ({ value, label: String(value) }))}
+      .positionFormatter=${(hours: number) => clock.format(midnight + hours * 3_600_000)}
+    ></lr-time-strip>`;
+  },
+};
+
 export const NarrowRightToLeft: Story = {
   render: () => html`
     <div dir="rtl" style="inline-size: 320px; max-inline-size: 100%">${renderStrip(25, true)}</div>

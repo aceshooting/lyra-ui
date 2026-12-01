@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { createRef, ref } from 'lit/directives/ref.js';
 import '../../lr-app-rail-group.js';
+import type { LyraAppRailGroup } from '../../lr-app-rail-group.js';
 import '../../lr-app-rail-item.js';
 import '../../lr-app-rail.js';
 
@@ -32,6 +34,20 @@ export const Collapsible: StoryObj = {
       <lr-app-rail-item href="/older">Older</lr-app-rail-item>
     </lr-app-rail-group>
   `,
+};
+
+export const ProgrammaticControls: StoryObj = {
+  render: () => {
+    const group = createRef<LyraAppRailGroup>();
+    return html`
+      <button type="button" @click=${() => group.value?.focus({ preventScroll: true })}>Focus workspace toggle</button>
+      <button type="button" @click=${() => group.value?.click()}>Toggle workspaces</button>
+      <lr-app-rail-group ${ref(group)} collapsible heading="Workspaces">
+        <lr-app-rail-item href="/design">Design</lr-app-rail-item>
+        <lr-app-rail-item href="/engineering">Engineering</lr-app-rail-item>
+      </lr-app-rail-group>
+    `;
+  },
 };
 
 export const InsideARail: StoryObj = {

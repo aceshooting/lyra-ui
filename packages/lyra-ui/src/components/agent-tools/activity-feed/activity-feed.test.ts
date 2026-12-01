@@ -569,6 +569,35 @@ it('toggles expanded and fires lr-toggle on header click', async () => {
   expect((event as CustomEvent).detail).to.deep.equal({ expanded: true });
 });
 
+it('forwards host focus and blur to the disclosure button', async () => {
+  const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed></lr-activity-feed>`);
+  const header = el.shadowRoot!.querySelector('button[part="header"]');
+
+  await focusByKeyboard(el);
+  expect(el.shadowRoot!.activeElement === header).to.equal(true);
+
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('replays connected focus after the first render unless blur cancels it', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+  const el = document.createElement('lr-activity-feed');
+  wrapper.append(el);
+
+  el.focus({ preventScroll: true });
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+  el.blur();
+
+  const canceled = document.createElement('lr-activity-feed');
+  wrapper.append(canceled);
+  canceled.focus();
+  canceled.blur();
+  await canceled.updateComplete;
+  expect(canceled.shadowRoot!.activeElement === null).to.equal(true);
+});
+
 it('wires the LiveStreamingDemo story before its first Start run bubbling click', async () => {
   const { LiveStreamingDemo } = await import('./activity-feed.stories.js');
   const root = (await fixture(LiveStreamingDemo.render!({}, null as never))) as HTMLElement;
@@ -1865,21 +1894,26 @@ for (const [offset, expected] of [['0px', '-3px'], ['5px', '-8px'], ['-5px', '-3
   });
 }
 
-it('lets a host veto a header toggle through lr-toggle-request', async () => {
-  const el = (await fixture(html`<lr-activity-feed></lr-activity-feed>`)) as LyraActivityFeed;
+it('dispatches a native header click through the cancelable lifecycle when the host is clicked', async () => {
+  const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed></lr-activity-feed>`);
+  const header = el.shadowRoot!.querySelector('button[part="header"]');
+  const fromHeader: boolean[] = [];
   const requests: boolean[] = [];
-  let toggles = 0;
-  el.addEventListener('lr-toggle-request', (event) => {
-    requests.push((event as CustomEvent<{ expanded: boolean }>).detail.expanded);
-    event.preventDefault();
-  });
-  el.addEventListener('lr-toggle', () => toggles++);
-  const before = el.expanded;
-  (el.shadowRoot!.querySelector('[part="header"]') as HTMLButtonElement).click();
-  await el.updateComplete;
-  expect(requests).to.deep.equal([!before]);
-  expect(el.expanded).to.equal(before);
-  expect(toggles).to.equal(0);
+  const toggles: boolean[] = [];
+  el.addEventListener('click', (event) => fromHeader.push(event.composedPath()[0] === header));
+  el.addEventListener('lr-toggle-request', (event) => requests.push(event.detail.expanded));
+  el.addEventListener('lr-toggle-request', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-toggle', (event) => toggles.push(event.detail.expanded));
+
+  el.click();
+  expect(el.expanded).to.equal(false);
+  expect(toggles).to.deep.equal([]);
+
+  el.click();
+  expect(el.expanded).to.equal(true);
+  expect(fromHeader).to.deep.equal([true, true]);
+  expect(requests).to.deep.equal([true, true]);
+  expect(toggles).to.deep.equal([true]);
 });
 
 it('does not add a second scroll region around the virtual list', async () => {

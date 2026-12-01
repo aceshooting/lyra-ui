@@ -43,6 +43,7 @@ export default meta;
 type Story = StoryObj;
 
 export const Default: Story = {
+  parameters: { docs: { description: { story: 'The running span uses stripes in its timing bar, including when forced colors are active.' } } },
   render: () => html`<lr-trace-tree style="max-width: 40rem" .spans=${spans}></lr-trace-tree>`,
 };
 

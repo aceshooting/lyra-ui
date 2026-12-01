@@ -1,10 +1,19 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraToolCallBlock } from './tool-call-block.class.js';
 import '../../lr-tool-call-block.js';
 
 const headerOf = (el: LyraToolCallBlock): HTMLButtonElement => el.shadowRoot!.querySelector('[part="header"]')!;
 
 describe('tool call block toggle request', () => {
+  it('focuses and blurs the disclosure button through the host', async () => {
+    const el = await fixture<LyraToolCallBlock>(html`<lr-tool-call-block name="search"></lr-tool-call-block>`);
+    await focusByKeyboard(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+    el.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
   it('lets a listener veto or resolve a header toggle before it commits', async () => {
     const el = await fixture<LyraToolCallBlock>(html`<lr-tool-call-block name="t" call-id="c1"></lr-tool-call-block>`);
     const log: string[] = [];
@@ -18,7 +27,7 @@ describe('tool call block toggle request', () => {
     });
     el.addEventListener('lr-toggle', (event) => log.push(`toggle:${String(event.detail.expanded)}`));
 
-    headerOf(el).click();
+    el.click();
     await el.updateComplete;
     expect(el.expanded).to.equal(false);
     expect(el.hasAttribute('expanded')).to.equal(false);
@@ -34,10 +43,15 @@ describe('tool call block toggle request', () => {
 
     log.length = 0;
     mode = 'allow';
-    headerOf(el).click();
+    const clickTargets: string[] = [];
+    el.addEventListener('click', (event) => {
+      clickTargets.push((event.composedPath()[0] as HTMLElement).getAttribute('part') ?? '');
+    });
+    el.click();
     await el.updateComplete;
     expect(el.expanded).to.equal(true);
     expect(headerOf(el).getAttribute('aria-expanded')).to.equal('true');
     expect(log).to.deep.equal(['request:{"expanded":true,"callId":"c1","invocationId":"c1"}:false', 'toggle:true']);
+    expect(clickTargets).to.deep.equal(['header']);
   });
 });
