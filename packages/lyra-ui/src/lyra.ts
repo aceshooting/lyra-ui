@@ -314,9 +314,17 @@ export type {
   LyraDatePickerDisabledDates,
   LyraDatePickerFirstDayOfWeek,
   LyraDatePickerPageBy,
+  LyraDatePickerCaptionLayout,
   LyraDatePickerChangeRequestDetail,
+  LyraDatePickerGranularity,
   LyraDatePickerView,
 } from './components/forms/date-picker/date-picker.class.js';
+export type {
+  LyraPeriod,
+  LyraPeriodGranularity,
+  LyraPeriodLabelFormatter,
+  LyraPeriodPickerChangeDetail,
+} from './components/forms/period-picker/period-picker.class.js';
 export type {
   LyraDateInputFirstDayOfWeek,
   LyraDateInputFormat,
@@ -1669,6 +1677,7 @@ export type {
 } from './internal/clipboard.js';
 export type { LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
 export type { LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
+export type { LyraPeriodPickerEventMap } from './components/forms/period-picker/period-picker.class.js';
 export type { LyraDialogEventMap } from './components/overlays/dialog/dialog.class.js';
 export type {
   LyraDiffViewEventMap,

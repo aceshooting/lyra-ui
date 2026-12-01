@@ -1352,6 +1352,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-pan-zoom': LyraPanZoomReactProps;
   'lr-path-strip': LyraPathStripReactProps;
   'lr-pdf-viewer': LyraPdfViewerReactProps;
+  'lr-period-picker': LyraPeriodPickerReactProps;
   'lr-permission-grant': LyraPermissionGrantReactProps;
   'lr-permission-rules': LyraPermissionRulesReactProps;
   'lr-phone-input': LyraPhoneInputReactProps;
@@ -1811,6 +1812,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-pan-zoom': LyraComponentTypeMap['lr-pan-zoom']['element'];
   'lr-path-strip': LyraComponentTypeMap['lr-path-strip']['element'];
   'lr-pdf-viewer': LyraComponentTypeMap['lr-pdf-viewer']['element'];
+  'lr-period-picker': LyraComponentTypeMap['lr-period-picker']['element'];
   'lr-permission-grant': LyraComponentTypeMap['lr-permission-grant']['element'];
   'lr-permission-rules': LyraComponentTypeMap['lr-permission-rules']['element'];
   'lr-phone-input': LyraComponentTypeMap['lr-phone-input']['element'];
@@ -2141,6 +2143,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-pan-zoom': LyraPanZoomSvelteProps;
   'lr-path-strip': LyraPathStripSvelteProps;
   'lr-pdf-viewer': LyraPdfViewerSvelteProps;
+  'lr-period-picker': LyraPeriodPickerSvelteProps;
   'lr-permission-grant': LyraPermissionGrantSvelteProps;
   'lr-permission-rules': LyraPermissionRulesSvelteProps;
   'lr-phone-input': LyraPhoneInputSvelteProps;
@@ -2641,6 +2644,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-pan-zoom': LyraPanZoomVueProps;
   'lr-path-strip': LyraPathStripVueProps;
   'lr-pdf-viewer': LyraPdfViewerVueProps;
+  'lr-period-picker': LyraPeriodPickerVueProps;
   'lr-permission-grant': LyraPermissionGrantVueProps;
   'lr-permission-rules': LyraPermissionRulesVueProps;
   'lr-phone-input': LyraPhoneInputVueProps;

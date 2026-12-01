@@ -144,7 +144,7 @@ describe('lr-date-picker granularity', () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker granularity="month"
       today="2026-05-14" focused-date="2026-05-14"></lr-date-picker>`);
     expect(el.view).to.equal('months');
-    expect(root(el).querySelector('[part~="day"]')).to.equal(null);
+    expect(root(el).querySelector('[part~="day"]') === null).to.equal(true);
     expect(partsOf(item(el, '2026-05-01'))).to.include('view-item-today');
     const log = recordEvents(el);
     item(el, '2026-05-01').click();
@@ -293,7 +293,7 @@ describe('lr-date-picker granularity', () => {
 
     const range = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" granularity="week"
       .presets=${[{ label: 'Week', start: '2026-05-04', end: '2026-05-10' }]}></lr-date-picker>`);
-    expect(root(range).querySelector('[part="presets"]')).to.equal(null);
+    expect(root(range).querySelector('[part="presets"]') === null).to.equal(true);
     range.granularity = 'day';
     await range.updateComplete;
     expect(root(range).querySelector('[part="presets"]')).to.exist;

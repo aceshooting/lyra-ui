@@ -261,7 +261,7 @@ describe('<lr-period-picker>', () => {
     picker.shadowRoot!.querySelector<HTMLButtonElement>('[part~="view-item"][data-view-start="2026-08-01"]')!.click();
     expect((await changed).detail.value).to.equal('month:2026-08');
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
     expect(outside).to.deep.equal([]);
     expect(el.matches(':state(open)')).to.equal(false);
     await waitUntil(() => deepActive() === part(el, 'trigger'), 'focus did not return to the trigger');
@@ -316,7 +316,7 @@ describe('<lr-period-picker>', () => {
     expect(changes).to.equal(1);
     expect(outside).to.deep.equal([]);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
   });
 
   it('commits all time on press and offers only the configured granularities in order', async () => {
@@ -327,7 +327,7 @@ describe('<lr-period-picker>', () => {
     el.shadowRoot!.querySelector<HTMLButtonElement>('[data-granularity="all"]')!.click();
     expect(el.value).to.equal('all');
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
   });
 
   it('opens from the keyboard and closes on Escape, returning focus to the trigger', async () => {
@@ -339,7 +339,7 @@ describe('<lr-period-picker>', () => {
     await waitUntil(() => deepActive()?.getAttribute('data-granularity') === 'month', 'dialog did not take focus');
     await sendKeys({ press: 'Escape' });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
     expect(trigger.getAttribute('aria-expanded')).to.equal('false');
     await waitUntil(() => deepActive() === trigger, 'Escape did not return focus');
   });
@@ -349,7 +349,7 @@ describe('<lr-period-picker>', () => {
     await openPopup(el);
     await sendMouse({ type: 'click', position: [2, window.innerHeight - 2] });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
     expect(el.value).to.equal('month:2026-11');
   });
 
@@ -358,7 +358,7 @@ describe('<lr-period-picker>', () => {
     await openPopup(el);
     el.disabled = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
     expect(part<HTMLButtonElement>(el, 'trigger').disabled).to.equal(true);
     expect(part<HTMLButtonElement>(el, 'next').disabled).to.equal(true);
     el.disabled = false;
@@ -368,7 +368,7 @@ describe('<lr-period-picker>', () => {
     el.remove();
     parent.appendChild(el);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part~="popup"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
   });
 
   it('mirrors the step chevrons under RTL through their wrapping parts', async () => {

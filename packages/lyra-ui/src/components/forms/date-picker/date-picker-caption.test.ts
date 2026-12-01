@@ -34,8 +34,8 @@ describe('lr-date-picker caption layout', () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker focused-date="2026-05-14"></lr-date-picker>`);
     expect(el.captionLayout).to.equal('label');
     expect(el.hasAttribute('caption-layout')).to.equal(false);
-    expect(select(el, 'month-select')).to.equal(null);
-    expect(select(el, 'year-select')).to.equal(null);
+    expect(select(el, 'month-select') === null).to.equal(true);
+    expect(select(el, 'year-select') === null).to.equal(true);
     const title = root(el).querySelector<HTMLButtonElement>('[part="title"]')!;
     expect(title.querySelector('[part="month-label"]')!.textContent.trim()).to.equal('May 2026');
     expect(title.querySelector('.caret')!.getAttribute('aria-hidden')).to.equal('true');
@@ -63,7 +63,7 @@ describe('lr-date-picker caption layout', () => {
     expect(months.options).to.have.length(12);
     expect(months.value).to.equal('4');
     expect(years.value).to.equal('2026');
-    expect(root(el).querySelector('[part="title"]')).to.equal(null);
+    expect(root(el).querySelector('[part="title"]') === null).to.equal(true);
     const grid = root(el).querySelector('[part="grid"]')!;
     expect(root(el).getElementById(grid.getAttribute('aria-labelledby')!)!.textContent.trim()).to.equal('May 2026');
     await expect(el).shadowDom.to.be.accessible();
@@ -96,7 +96,7 @@ describe('lr-date-picker caption layout', () => {
     expect(years.options[0]!.value).to.equal('1926');
     expect(years.options[200]!.value).to.equal('2126');
     expect(disabledOptions(years)[0]).to.equal('2027');
-    expect(select(open, 'month-select')).to.equal(null);
+    expect(select(open, 'month-select') === null).to.equal(true);
     expect(root(open).querySelector('.caption [part="month-label"]')!.textContent.trim()).to.equal('May');
   });
 
@@ -104,7 +104,7 @@ describe('lr-date-picker caption layout', () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown-months" months="2"
       mode="range" value="2026-05-14"></lr-date-picker>`);
     expect(root(el).querySelectorAll('[part="month-select"]')).to.have.length(1);
-    expect(select(el, 'year-select')).to.equal(null);
+    expect(select(el, 'year-select') === null).to.equal(true);
     expect(root(el).querySelector('.caption [part="month-label"]')!.textContent.trim()).to.equal('2026');
     const titles = root(el).querySelectorAll('[part="title"]');
     expect(titles).to.have.length(1);
@@ -131,8 +131,8 @@ describe('lr-date-picker caption layout', () => {
   it('has no effect under month or year granularity and normalizes unknown layouts', async () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
       granularity="month" value="2026-05"></lr-date-picker>`);
-    expect(select(el, 'month-select')).to.equal(null);
-    expect(select(el, 'year-select')).to.equal(null);
+    expect(select(el, 'month-select') === null).to.equal(true);
+    expect(select(el, 'year-select') === null).to.equal(true);
 
     const unknown = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="wheel"></lr-date-picker>`);
     expect(unknown.captionLayout).to.equal('label');

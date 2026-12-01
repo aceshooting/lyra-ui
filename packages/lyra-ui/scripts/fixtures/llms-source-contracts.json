@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "040fc90c5c6432cc7050",
+      "fingerprint": "1731760ea29e3e2d6375",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "9e90bc08836670600949",
+      "fingerprint": "1cffdc87c66b028323f3",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "9cb9ddcc82c14fe688fd",
+      "fingerprint": "7cdfb49de7a9a8dbfc41",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "a5b995278710cc0a112a",
+      "fingerprint": "b31bc77c21646c356630",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "9c710a296a59242ab81a",
+      "fingerprint": "521f19b07d02d7933b09",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15519,7 +15519,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "77137d9897a349bea285",
+      "fingerprint": "e78fdba597dc80734f1a",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15653,7 +15653,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "6e34b05e9252ca55544c",
+      "fingerprint": "9a329e5645421ad9de39",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "ab3717a4dd6c33fb6cde",
+      "fingerprint": "c36b4fbb363e0e9b6080",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d84afa9cad5cb505b527",
+      "fingerprint": "97639f342109ac017569",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "de706bfb923455ccf53d",
+      "fingerprint": "99edda862129d4944860",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16814,7 +16814,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "43a1bcc2b92544f74880",
+      "fingerprint": "319102a88befada79384",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "88aeba70b15edc801c9c",
+      "fingerprint": "5a0ca33ded8c24912115",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "3ab462fd7509c22cefdd",
+      "fingerprint": "3eb17ab6600c98995f6a",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17248,7 +17248,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "ff282881723c260cfc09",
+      "fingerprint": "f578fb3448a414f4c87d",
       "routes": [
         "src/localization.ts"
       ],
@@ -23128,7 +23128,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "cb3ad7db17e94706ce91",
+      "fingerprint": "496e9e2cdc0b34812a1e",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24077,6 +24077,102 @@
         "kind": "utility",
         "name": "components-data-time-strip-time-strip-contracts",
         "declaration": "TimeStripHatch"
+      }
+    },
+    {
+      "module": "src/components/forms/period-picker/period-picker-value.ts",
+      "exportName": "formatPeriodValue",
+      "kind": "function",
+      "fingerprint": "b8d14d63782456789a78",
+      "routes": [
+        "src/components/forms/index.ts",
+        "src/components/forms/period-picker/period-picker.class.ts",
+        "src/components/lr-period-picker.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-period-picker-period-picker-value-contracts",
+        "declaration": "formatPeriodValue"
+      }
+    },
+    {
+      "module": "src/components/forms/period-picker/period-picker-value.ts",
+      "exportName": "LyraPeriod",
+      "kind": "interface",
+      "fingerprint": "dedffe55e87ef28ec2ff",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/period-picker/period-picker.class.ts",
+        "src/components/lr-period-picker.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-period-picker-period-picker-value-contracts",
+        "declaration": "LyraPeriod"
+      }
+    },
+    {
+      "module": "src/components/forms/period-picker/period-picker-value.ts",
+      "exportName": "parsePeriodValue",
+      "kind": "function",
+      "fingerprint": "7e6737f6bfd79166b378",
+      "routes": [
+        "src/components/forms/index.ts",
+        "src/components/forms/period-picker/period-picker.class.ts",
+        "src/components/lr-period-picker.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-period-picker-period-picker-value-contracts",
+        "declaration": "parsePeriodValue"
+      }
+    },
+    {
+      "module": "src/components/forms/period-picker/period-picker-value.ts",
+      "exportName": "shiftPeriod",
+      "kind": "function",
+      "fingerprint": "ccfe01cdd33f5deae8ab",
+      "routes": [
+        "src/components/forms/index.ts",
+        "src/components/forms/period-picker/period-picker.class.ts",
+        "src/components/lr-period-picker.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-period-picker-period-picker-value-contracts",
+        "declaration": "shiftPeriod"
+      }
+    },
+    {
+      "module": "src/components/forms/period-picker/period-picker.class.ts",
+      "exportName": "LyraPeriodPickerChangeDetail",
+      "kind": "interface",
+      "fingerprint": "2b8fddd823debff093b1",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/period-picker/period-picker.class.ts",
+        "src/components/lr-period-picker.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-period-picker-period-picker-contracts",
+        "declaration": "LyraPeriodPickerChangeDetail"
       }
     }
   ],

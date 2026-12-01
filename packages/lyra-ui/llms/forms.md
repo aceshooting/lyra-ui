@@ -8463,6 +8463,29 @@ These named interfaces and helper signatures are available to typed integrations
     readonly country?: string;
   }`
 
+- **`components-forms-period-picker-period-picker-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
+  `LyraPeriodPickerChangeDetail {
+    readonly value: string;
+    readonly period: LyraPeriod | null;
+    readonly previousValue: string;
+    readonly previousPeriod: LyraPeriod | null;
+  }`
+
+- **`components-forms-period-picker-period-picker-value-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
+  `formatPeriodValue(period: LyraPeriod | null): string`
+  Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
+  `LyraPeriod {
+    readonly granularity: LyraPeriodGranularity;
+    readonly start: string | null;
+    readonly end: string | null;
+  }`
+  Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
+  `parsePeriodValue(text: unknown, firstDayOfWeek?: number): LyraPeriod | null`
+  Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
+  `shiftPeriod(period: LyraPeriod | null, steps: number, firstDayOfWeek?: number): LyraPeriod | null`
+
 - **`components-forms-phone-input-phone-input-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/forms/phone-input/phone-input.class.js`.
   `LibphonenumberModuleLike<CountryCode extends string = string> {

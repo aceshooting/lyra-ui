@@ -25,7 +25,7 @@
 
 **The best UI library for agentic AI, chatbots, generative dashboards, document editors, and interactive maps.**
 
-`@aceshooting/lyra-ui` gives you 328 free, MIT-licensed web components, from accessible forms and
+`@aceshooting/lyra-ui` gives you 329 free, MIT-licensed web components, from accessible forms and
 charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
 Vue, Angular, Svelte, or plain JavaScript. Lyra supports 72 languages, right-to-left layouts, and
 theming with `--lr-*` design tokens.
@@ -161,7 +161,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 313 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 314 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -347,7 +347,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 328 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 329 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -430,7 +430,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 | `<lr-code-block>` | `wa-code-highlighter` | Syntax-highlighted code with a copy button, optional line numbers, line highlighting and collapsing |
 
 **Original components, by area:**
-- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
+- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
 - **Additional media and interaction primitives:** `<lr-avatar-group>`, `<lr-timeline>`, `<lr-timeline-item>`, `<lr-tour>`, `<lr-help>`.
 - **Task tracking:** experimental `<lr-todo-list>`.
 - **Dashboard atoms:** `<lr-empty>`, `<lr-stat>`, `<lr-table>`, `<lr-gauge>`, `<lr-export-button>`, `<lr-multi-split>`, `<lr-widget>`, `<lr-word-cloud>`, `<lr-bar-list>`, `<lr-radial-bar>`, `<lr-category-bar>`.
