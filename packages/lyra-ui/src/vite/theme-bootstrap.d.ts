@@ -16,14 +16,18 @@ export interface LyraThemeBootstrapPluginOptions {
   fileName?: string | undefined;
 }
 
-/** The Vite hooks this plugin implements, typed structurally so Vite stays an application dependency. */
+/**
+ * The Vite hooks this plugin implements, typed structurally so Vite stays an application dependency.
+ * Optional members admit an explicit `undefined`, so the plugin also assigns to Vite's `Plugin`
+ * under `exactOptionalPropertyTypes` (Node's `IncomingMessage.url` is `string | undefined`).
+ */
 export interface LyraThemeBootstrapPlugin {
   name: string;
-  configResolved(config: { base?: string; build?: { ssr?: unknown } }): void;
+  configResolved(config: { base?: string | undefined; build?: { ssr?: unknown } | undefined }): void;
   configureServer(server: {
     middlewares: {
       use(handler: (
-        request: { url?: string },
+        request: { url?: string | undefined },
         response: { setHeader(name: string, value: string): unknown; end(body: string): unknown },
         next: () => void,
       ) => void): unknown;

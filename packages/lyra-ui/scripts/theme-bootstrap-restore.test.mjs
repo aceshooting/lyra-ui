@@ -65,6 +65,13 @@ for (const mode of ['light', 'dark', 'system', 'auto', 'unset']) test(`restores 
   assert.equal(result.attrs.get('data-theme'), mode === 'unset' ? undefined : mode === 'light' ? 'light' : 'dark');
   assert.deepEqual([...result.properties], [['--lr-theme-color-brand-fill-loud', 'purple']]);
 });
+test('restores the mode of an explicit v1 record like a version-less one', () => {
+  for (const [saved, expected] of [[{ version: 1, mode: 'dark', accent: 'aquamarine', surface: '#0b0f1a' }, 'dark'], [{ version: 1, mode: 'auto' }, 'system']]) {
+    const result = execute({ saved, factory: { restore: 'mode' } });
+    assert.equal(result.attrs.get('data-lr-mode'), expected);
+    assert.equal(result.attrs.get('data-theme'), expected === 'dark' ? 'dark' : 'light');
+  }
+});
 test('blocked storage and null currentScript retain factory policy', () => {
   const result = execute({ blocked: true, dark: true, script: null, factory: { restore: 'mode' } });
   assert.equal(result.attrs.get('data-lr-surface'), 'solid');

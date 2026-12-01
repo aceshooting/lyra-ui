@@ -2249,7 +2249,7 @@
     "framework-types": "node scripts/generate-framework-types.mjs",
     "check:framework-types": "node scripts/check-framework-types.mjs",
     "test:framework-types": "node scripts/generate-framework-types.test.mjs",
-    "test:types": "tsc --noEmit -p tsconfig.type-tests.json",
+    "test:types": "tsc --noEmit -p tsconfig.type-tests.json && tsc --noEmit -p tsconfig.type-tests.exact-optional.json",
     "check:test-types": "tsc --noEmit -p tsconfig.test.json",
     "style-policy": "node --test scripts/check-style-policy.test.mjs && node scripts/check-style-policy.mjs",
     "check:source-policy": "node scripts/check-source-policy.mjs",

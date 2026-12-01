@@ -2452,7 +2452,7 @@ of the resulting foreground/background still need checking. The snapshot and sto
 the normalized requested values. Inline style ownership records only properties Lyra wrote and
 restores an earlier author value when a choice is cleared.
 
-**Saved styles and the no-flash bootstrap.** getLyraStyle() re-reads storage on each call, so a value written by another tab is visible. If storage is unavailable, the runtime reports its last applied style and continues applying changes without persistence. lyraThemeBootstrap is a self-contained IIFE string for a script in head before stylesheets; it restores the saved style before first paint. createLyraThemeBootstrap({ storageKey }) produces the same string for an application-owned key. Both runtime and bootstrap safely read v1 records using mode: "auto", surface, and tokens, translating them to the current style axes. Keep this reader when migrating old saved preferences; new writes use the current style record.
+**Saved styles and the no-flash bootstrap.** getLyraStyle() re-reads storage on each call, so a value written by another tab is visible. If storage is unavailable, the runtime reports its last applied style and continues applying changes without persistence. lyraThemeBootstrap is a self-contained IIFE string for a script in head before stylesheets; it restores the saved style before first paint. createLyraThemeBootstrap({ storageKey }) produces the same string for an application-owned key. Both runtime and bootstrap safely read v1 records (with `version: 1` or no version) using mode: "auto", accent, surface, and tokens, translating them to the current style axes; a record with any other version restores the defaults. Keep this reader when migrating old saved preferences; new writes use the current style record.
 
 Inline the bootstrap after an early UTF-8 declaration and before stylesheets, with the application's
 CSP nonce or hash. Keep the complete charset declaration within the HTML document's first 1024
@@ -8332,8 +8332,12 @@ paints accent text. Its on-loud foreground follows the corrected fill. Checked c
 and streaming accents follow that loud token; secondary neutral controls are unchanged. The
 requested and persisted accent color is retained.
 
-The runtime and no-flash bootstrap still read v1 records written by the retired theme API. On
-read, auto becomes system and the old accent reference surface becomes accentBackground. A saved
+The runtime and no-flash bootstrap still read v1 records written by the retired theme API, whether
+they carry `version: 1` or no version, and restore the same style from both. Each field is
+validated as in a current record: `mode` must be light, dark, system, auto or unset, `accent` and
+`surface` must be valid colors or color maps, and an invalid field keeps its default. A record with any other version
+restores the defaults. On read, auto becomes system and the old accent reference surface becomes
+accentBackground. A saved
 `tokens` map remains runtime-look tokens (`lookForm: 'runtime'`), separate from public `overrides`;
 without a valid saved look id, the runtime look is named `custom`. A CSS color such as aquamarine
 remains a CSS color and is not converted into the named gemstone. New writes use the current style

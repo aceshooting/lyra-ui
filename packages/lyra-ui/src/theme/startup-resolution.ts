@@ -48,8 +48,9 @@ export function resolveStyleStartup(
     surfaceOpacity: defaults.surfaceOpacity,
   };
 
+  // v1 records (written by the retired theme API, with or without version: 1) migrate; later versions are unknown.
   const version = field(saved, 'version');
-  if (!object(saved) || (version !== undefined && version !== 2)) return result;
+  if (!object(saved) || (version !== undefined && version !== 1 && version !== 2)) return result;
   const savedLook = field(saved, 'look');
   const tokens = map(field(saved, 'tokens'));
   if (id(savedLook) || tokens) {

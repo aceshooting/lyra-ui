@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "exactOptionalPropertyTypes": true,
+    "types": ["node"]
+  },
+  "include": ["type-tests/exact-optional/**/*.ts", "src/vite/*.d.ts"]
+}

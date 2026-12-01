@@ -581,6 +581,12 @@ describe('portable style definitions', () => {
     expect(lyraStyleAttributes(style)['data-lr-accent']).to.equal('custom');
   });
 
+  it('parses an explicit v1 record during SSR like a version-less one', () => {
+    const style = parseLyraStyleRecord({ version: 1, mode: 'dark', accent: 'aquamarine', surface: '#0b0f1a' });
+    expect(style).to.include({ mode: 'dark', accent: 'aquamarine', accentName: null, accentBackground: '#0b0f1a' });
+    expect(parseLyraStyleRecord({ version: 3, mode: 'dark' }).mode).to.equal('system');
+  });
+
   it('keeps SSR parsing free of a fabricated resolved system mode', () => {
     const style = parseLyraStyleRecord({ version: 2, look: 'shadcn', treatment: 'glass', mode: 'system', density: 'compact', accentName: 'sapphire' });
     expect(style.resolvedMode).to.equal(null);
