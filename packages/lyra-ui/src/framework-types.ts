@@ -7723,6 +7723,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraImageEditor,
       | 'alt'
+      | 'annotations'
       | 'builtinPresets'
       | 'comparison'
       | 'cropBox'
@@ -7736,15 +7737,18 @@ export interface LyraComponentTypeMap {
       | 'previewMaxEdge'
       | 'src'
       | 'strings'
+      | 'tools'
       | 'withoutBuiltinPresets',
       {}
     >;
     events: LyraImageEditorEventMap;
-    eventNames:       | 'lr-change'
+    eventNames:       | 'lr-annotation-change'
+      | 'lr-change'
       | 'lr-error'
       | 'lr-export'
       | 'lr-load';
-    cssNames: never;
+    cssNames:       | '--lr-image-editor-markup-color'
+      | '--lr-image-editor-redact-color';
     attributeAliases: {
       'crop-box'?: LyraImageEditor['cropBox'];
       'export-src'?: LyraImageEditor['exportSrc'];

@@ -1,6 +1,7 @@
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { editorImageGeometry, getEditorContext, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
 import { clamp } from '../../../internal/numbers.js';
+import type { EditorMarkup } from './image-editor-markup.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 
 /** Fractions of the full oriented image, measured from its physical top-left corner. */
@@ -143,16 +144,17 @@ export class EditorCropInteraction {
 
   /** Keep the displayed bitmap and all handle geometry at their configured size.
    * Only adjusted pixels need a smaller working surface during a pointer drag. */
-  drawPhoto(canvas: HTMLCanvasElement, image: HTMLImageElement, settings: EditorSettings, edge: number, rect: EditorCropRect): void {
+  drawPhoto(canvas: HTMLCanvasElement, image: HTMLImageElement, settings: EditorSettings, edge: number, rect: EditorCropRect,
+    markup?: EditorMarkup): void {
     const fullFrame = { ...settings, aspect: 0, cropScale: 100 };
     const drag = this.canvas === canvas ? this.drag : undefined;
     if (!drag || Math.min(edge, Math.max(image.naturalWidth, image.naturalHeight)) <= dragPreviewEdge ||
       !Object.values(settings.adjustments).some(value => value !== 0)) {
-      renderEditorImage(canvas, image, fullFrame, edge, rect);
+      renderEditorImage(canvas, image, fullFrame, edge, rect, markup);
       return;
     }
     drag.surface ??= canvas.ownerDocument.createElement('canvas');
-    renderEditorImage(drag.surface, image, fullFrame, dragPreviewEdge, rect);
+    renderEditorImage(drag.surface, image, fullFrame, dragPreviewEdge, rect, markup);
     const { width, height } = editorImageGeometry(image.naturalWidth, image.naturalHeight, fullFrame, edge);
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;

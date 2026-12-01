@@ -418,6 +418,12 @@ export type LyraAnchorResultEvent =
 export type LyraAnnotatableChangeEvent = LyraImageViewerEventMap['lr-annotatable-change'];
 
 /**
+ * `lr-annotation-change` — dispatched by `<lr-image-editor>`; detail
+ * `LyraImageEditorEventMap['lr-annotation-change']`.
+ */
+export type LyraAnnotationChangeEvent = LyraImageEditorEventMap['lr-annotation-change'];
+
+/**
  * `lr-annotation-create` — dispatched by `<lr-image-viewer>`; detail
  * `LyraImageViewerEventMap['lr-annotation-create']`.
  */
@@ -4095,6 +4101,7 @@ export interface LyraGlobalEventMap {
   'lr-after-show': LyraAfterShowEvent;
   'lr-anchor-result': LyraAnchorResultEvent;
   'lr-annotatable-change': LyraAnnotatableChangeEvent;
+  'lr-annotation-change': LyraAnnotationChangeEvent;
   'lr-annotation-create': LyraAnnotationCreateEvent;
   'lr-approval-close': LyraApprovalCloseEvent;
   'lr-approval-decision-request': LyraApprovalDecisionRequestEvent;

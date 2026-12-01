@@ -132,6 +132,17 @@ export class LyraAnnotatableChangeEvent extends LyraEvent<LyraEventDetailOf<Lyra
 }
 
 /**
+ * Class of every `lr-annotation-change` event; `event instanceof LyraAnnotationChangeEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraAnnotationChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-change']>> {
+  static override readonly eventName = 'lr-annotation-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-change']>, options?: LyraEventOptions) {
+    super('lr-annotation-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-annotation-create` event; `event instanceof LyraAnnotationCreateEvent` is
  * true for the events components dispatch and narrows `detail`.
  */

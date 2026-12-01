@@ -14615,7 +14615,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "e0d3e89c29ceb6a5c7da",
+      "fingerprint": "f18b6853f0032e2e7f46",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15561,7 +15561,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "8b81616f04bdc019b371",
+      "fingerprint": "89a56522e7cfc06b2c05",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15695,7 +15695,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "f80933a66f562e823eee",
+      "fingerprint": "f84d81a0388c28e3c18c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16297,7 +16297,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "512ce60254b9228f01c2",
+      "fingerprint": "a3de638fe2445182aa57",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16313,7 +16313,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "6aa3cc87302d34165408",
+      "fingerprint": "809eb06f93169125121e",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16329,7 +16329,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "93d2fb7d95050cb46487",
+      "fingerprint": "52ee24ebcfe41a4006db",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16856,7 +16856,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "c69ba2ac19740663f795",
+      "fingerprint": "2dadbcaba72fe5f95036",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16873,7 +16873,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "6d2e3dbf66ee06892a38",
+      "fingerprint": "014fbc212d44d0501067",
       "routes": [
         "src/vue.ts"
       ],
@@ -17265,7 +17265,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "db67f950e2c0236a1c80",
+      "fingerprint": "e2b475d5a96e42334e74",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17290,7 +17290,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "10c97e161e671ab1f5ac",
+      "fingerprint": "9c5f7481da17fdef616b",
       "routes": [
         "src/localization.ts"
       ],
@@ -23170,7 +23170,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "420d42a2b699f1189793",
+      "fingerprint": "ddc60bf52e6685ce84d9",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23865,6 +23865,48 @@
         "kind": "component",
         "tag": "lr-image-editor",
         "declaration": "LyraImageEditorEditState"
+      }
+    },
+    {
+      "module": "src/components/media/image-editor/image-editor-markup.ts",
+      "exportName": "LyraImageEditorAnnotationChangeDetail",
+      "kind": "interface",
+      "fingerprint": "e55c444ba26a2ea19a3d",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-image-editor.ts",
+        "src/components/media/image-editor/image-editor.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-image-editor",
+        "declaration": "LyraImageEditorAnnotationChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/media/image-editor/image-editor-markup.ts",
+      "exportName": "LyraImageEditorAnnotation",
+      "kind": "interface",
+      "fingerprint": "b315db83c3343991fa7a",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-image-editor.ts",
+        "src/components/media/image-editor/image-editor.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-image-editor",
+        "declaration": "LyraImageEditorAnnotation"
       }
     },
     {

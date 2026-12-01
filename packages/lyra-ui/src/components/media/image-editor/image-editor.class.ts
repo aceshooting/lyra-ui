@@ -5,6 +5,7 @@ import { live } from 'lit/directives/live.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
@@ -14,10 +15,16 @@ import { snapshotEditorState, sameEditorState, type LyraImageEditorEditState } f
 export type { LyraImageEditorAdjustments, LyraImageEditorEditState } from './image-editor-state.js';
 import { EditorCropInteraction, type EditorCropRect } from './image-editor-crop.js';
 import { attachEditorComparisonDrag } from './image-editor-comparison.js';
+import { normalizeEditorTools, sameEditorAnnotations, snapshotEditorAnnotations, type EditorMarkup, type EditorMarkupPaint,
+  type LyraImageEditorAnnotation, type LyraImageEditorAnnotationChangeDetail, type LyraImageEditorTool } from './image-editor-markup.js';
+export type { LyraImageEditorAnnotation, LyraImageEditorAnnotationChangeDetail, LyraImageEditorTool } from './image-editor-markup.js';
+import { EditorMarkupInteraction, editorHistoryShortcut } from './image-editor-markup-interaction.js';
+import { readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
+import { RovingToolbarController } from '../../../internal/roving-toolbar.js';
 import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_imageComparerLabel, LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropKeyboard, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorFree, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_imageComparerLabel, LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAnnotationCount, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropKeyboard, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorFree, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMarkupKeyboard, LYRA_DEFAULT_imageEditorMarkupTools, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorRedo, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorToolArrow, LYRA_DEFAULT_imageEditorToolArrowDescription, LYRA_DEFAULT_imageEditorToolPen, LYRA_DEFAULT_imageEditorToolPenDescription, LYRA_DEFAULT_imageEditorToolRect, LYRA_DEFAULT_imageEditorToolRectDescription, LYRA_DEFAULT_imageEditorToolRedact, LYRA_DEFAULT_imageEditorToolRedactDescription, LYRA_DEFAULT_imageEditorUndo, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -46,6 +53,26 @@ const defaultRatios: readonly LyraImageEditorCropRatio[] = Object.freeze([
   'original', ...([[1, 1], [4, 3], [3, 4], [16, 9], [9, 16]] as const).map(pair => Object.freeze(pair)), 'free',
 ]);
 const comparisonMode = literalSetConverter(['buttons', 'split'], 'buttons');
+const toolLabelKeys = {
+  pen: 'imageEditorToolPen',
+  rect: 'imageEditorToolRect',
+  arrow: 'imageEditorToolArrow',
+  redact: 'imageEditorToolRedact',
+} as const satisfies Record<LyraImageEditorTool, string>;
+const toolDescriptionKeys = {
+  pen: 'imageEditorToolPenDescription',
+  rect: 'imageEditorToolRectDescription',
+  arrow: 'imageEditorToolArrowDescription',
+  redact: 'imageEditorToolRedactDescription',
+} as const satisfies Record<LyraImageEditorTool, string>;
+const toolList = {
+  fromAttribute: (value: string | null) => normalizeEditorTools(value ?? ''),
+  toAttribute: (value: readonly LyraImageEditorTool[]) => value.join(' '),
+};
+const noAnnotations: readonly LyraImageEditorAnnotation[] = Object.freeze([]);
+const markupStroke = 'var(--lr-image-editor-markup-color, var(--lr-color-danger))';
+const markupRedact = 'var(--lr-image-editor-redact-color, var(--lr-color-overlay-strong))';
+const historyLimit = 100;
 const densityMode = literalSetConverter(['default', 'compact'], 'default');
 
 export interface LyraImageEditorEventMap {
@@ -53,6 +80,7 @@ export interface LyraImageEditorEventMap {
   'lr-error': CustomEvent<null>;
   'lr-change': CustomEvent<{ readonly editState: LyraImageEditorEditState }>;
   'lr-export': CustomEvent<{ blob: Blob }>;
+  'lr-annotation-change': CustomEvent<LyraImageEditorAnnotationChangeDetail>;
 }
 
 /**
@@ -63,6 +91,9 @@ export interface LyraImageEditorEventMap {
  * @event lr-change - An editing control or reset() changed the edit. Detail contains the immutable editState.
  * @csspart comparison-slider - Keyboard and pointer control for the split preview.
  * @event lr-export - The export button produced a PNG. The Blob is available in detail.blob.
+ * @event lr-annotation-change - Drawing, undo, redo or reset() changed the markup. Detail contains the frozen annotations.
+ * @cssprop --lr-image-editor-markup-color - Pen, rectangle and arrow colour. Defaults to the danger colour token.
+ * @cssprop --lr-image-editor-redact-color - Redaction fill, always painted fully opaque. Defaults to the strong overlay token.
  * @csspart base - The editor and its controls.
  * @csspart preview - The preview canvas.
  * @csspart controls - The editing controls.
@@ -78,6 +109,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     documentPreviewTypeImage: LYRA_DEFAULT_documentPreviewTypeImage,
     imageComparerLabel: LYRA_DEFAULT_imageComparerLabel,
     imageEditorAfter: LYRA_DEFAULT_imageEditorAfter,
+    imageEditorAnnotationCount: LYRA_DEFAULT_imageEditorAnnotationCount,
     imageEditorAspect: LYRA_DEFAULT_imageEditorAspect,
     imageEditorBefore: LYRA_DEFAULT_imageEditorBefore,
     imageEditorContrast: LYRA_DEFAULT_imageEditorContrast,
@@ -94,13 +126,25 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     imageEditorFree: LYRA_DEFAULT_imageEditorFree,
     imageEditorHighlights: LYRA_DEFAULT_imageEditorHighlights,
     imageEditorLabel: LYRA_DEFAULT_imageEditorLabel,
+    imageEditorMarkupKeyboard: LYRA_DEFAULT_imageEditorMarkupKeyboard,
+    imageEditorMarkupTools: LYRA_DEFAULT_imageEditorMarkupTools,
     imageEditorMonochrome: LYRA_DEFAULT_imageEditorMonochrome,
     imageEditorOriginal: LYRA_DEFAULT_imageEditorOriginal,
     imageEditorPreset: LYRA_DEFAULT_imageEditorPreset,
+    imageEditorRedo: LYRA_DEFAULT_imageEditorRedo,
     imageEditorSaturation: LYRA_DEFAULT_imageEditorSaturation,
     imageEditorShadows: LYRA_DEFAULT_imageEditorShadows,
     imageEditorStraighten: LYRA_DEFAULT_imageEditorStraighten,
     imageEditorTint: LYRA_DEFAULT_imageEditorTint,
+    imageEditorToolArrow: LYRA_DEFAULT_imageEditorToolArrow,
+    imageEditorToolArrowDescription: LYRA_DEFAULT_imageEditorToolArrowDescription,
+    imageEditorToolPen: LYRA_DEFAULT_imageEditorToolPen,
+    imageEditorToolPenDescription: LYRA_DEFAULT_imageEditorToolPenDescription,
+    imageEditorToolRect: LYRA_DEFAULT_imageEditorToolRect,
+    imageEditorToolRectDescription: LYRA_DEFAULT_imageEditorToolRectDescription,
+    imageEditorToolRedact: LYRA_DEFAULT_imageEditorToolRedact,
+    imageEditorToolRedactDescription: LYRA_DEFAULT_imageEditorToolRedactDescription,
+    imageEditorUndo: LYRA_DEFAULT_imageEditorUndo,
     imageEditorVibrance: LYRA_DEFAULT_imageEditorVibrance,
     imageEditorVignette: LYRA_DEFAULT_imageEditorVignette,
     imageEditorVivid: LYRA_DEFAULT_imageEditorVivid,
@@ -110,6 +154,17 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     loading: LYRA_DEFAULT_loading,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  protected static override collectionSupport = eventCollectionSupport;
+
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-annotation-change',
+  ]);
+
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    // Already the bounded, deeply frozen snapshot the annotations getter returns; keep that identity.
+    'lr-annotation-change': Object.freeze(['annotations']),
+  });
 
   static override styles = [LyraElement.styles, styles];
 
@@ -163,6 +218,39 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   get cropBox(): boolean { return this.cropBoxOverride ?? this.settings.freeCrop; }
   set cropBox(value: boolean | undefined) { this.cropBoxOverride = value; }
   private cropBoxOverride?: boolean;
+  /** Markup tools to offer, as a space-separated attribute (`tools="pen rect arrow redact"`) or an
+   *  array. Unknown and repeated names are ignored. Empty, the default, renders no markup toolbar.
+   *  @default [] */
+  @property({ converter: toolList })
+  get tools(): readonly LyraImageEditorTool[] { return this._tools; }
+  set tools(value: readonly LyraImageEditorTool[]) {
+    const previous = this._tools;
+    this._tools = normalizeEditorTools(value);
+    this.requestUpdate('tools', previous);
+  }
+  private _tools: readonly LyraImageEditorTool[] = Object.freeze([]);
+  private _annotations = noAnnotations;
+  private markupHistory: readonly (readonly LyraImageEditorAnnotation[])[] = [noAnnotations];
+  private historyIndex = 0;
+  private explicitAnnotationsPending = false;
+  /** Markup over the image, in source-image pixels. Assignment stores a frozen, validated copy,
+   *  clears undo history and emits nothing. The export flattens it into the pixels. */
+  @property({ attribute: false })
+  get annotations(): readonly LyraImageEditorAnnotation[] { return this._annotations; }
+  set annotations(value: readonly LyraImageEditorAnnotation[]) {
+    const previous = this._annotations;
+    this._annotations = snapshotEditorAnnotations(value);
+    this.markupHistory = [this._annotations];
+    this.historyIndex = 0;
+    this.explicitAnnotationsPending = true;
+    this.requestUpdate('annotations', previous);
+  }
+  @state() private activeTool?: LyraImageEditorTool | undefined;
+  @state() private markupDraft?: LyraImageEditorAnnotation | undefined;
+  @state() private toolbarStop = 0;
+  private readonly markupInteraction = new EditorMarkupInteraction();
+  private readonly toolbarRoving = new RovingToolbarController();
+  private previewMarkupCache?: EditorMarkup;
   private readonly cropInteraction = new EditorCropInteraction();
   private comparisonScratch?: HTMLCanvasElement;
   private comparisonDrag?: { canvas: HTMLCanvasElement; rtl: boolean; dispose: () => void };
@@ -194,11 +282,47 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     return true;
   }
 
-  /** Clear all edits and return to the original preset. Emits lr-change if the edit changed. */
+  /** Clear all edits and markup and return to the original preset. Emits lr-change if the edit
+   *  changed and lr-annotation-change if markup was removed; undo() restores the markup. */
   reset(): void {
     this.preset = 'original';
     this.showOriginal = false;
     this.applyEdit(defaultEditorSettings());
+    if (this._annotations.length) this.commitAnnotations(noAnnotations);
+  }
+
+  /** Undo the latest markup change. Returns false when there is nothing to undo. */
+  undo(): boolean { return this.stepHistory(-1); }
+
+  /** Redo the latest undone markup change. Returns false when there is nothing to redo. */
+  redo(): boolean { return this.stepHistory(1); }
+
+  private stepHistory(step: -1 | 1): boolean {
+    const index = this.historyIndex + step;
+    const next = this.markupHistory[index];
+    if (!next) return false;
+    this.historyIndex = index;
+    this.setAnnotations(next);
+    return true;
+  }
+
+  private commitAnnotations(next: readonly LyraImageEditorAnnotation[]): void {
+    if (sameEditorAnnotations(next, this._annotations)) return;
+    const history = this.markupHistory.slice(0, this.historyIndex + 1);
+    history.push(next);
+    this.markupHistory = history.slice(-historyLimit);
+    this.historyIndex = this.markupHistory.length - 1;
+    this.setAnnotations(next);
+  }
+
+  private setAnnotations(next: readonly LyraImageEditorAnnotation[]): void {
+    const previous = this._annotations;
+    this._annotations = next;
+    this.requestUpdate('annotations', previous);
+    this.emit('lr-annotation-change', Object.freeze({ annotations: next }));
+    if (this.isConnected) {
+      this.announcements.announcePolite(this.localize('imageEditorAnnotationCount', undefined, { count: next.length }));
+    }
   }
 
   @state() private preset = 'original';
@@ -222,6 +346,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   override disconnectedCallback(): void {
     this.exportRequest = undefined;
     this.releasePreviewInteraction();
+    this.markupDraft = undefined;
     this.pendingPreview = undefined;
     this.previewFrame.cancel();
     super.disconnectedCallback();
@@ -236,8 +361,16 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       if (this.exportRequest && (this.exportRequest.source !== this.src || this.exportRequest.original !== this.exportSrc)) this.exportRequest = undefined;
       this.exportFailed = false;
     }
+    if (changed.has('tools') && this.activeTool && !this.tools.includes(this.activeTool)) this.activeTool = undefined;
     if (changed.has('src')) {
       this.readyTargets = new WeakSet();
+      this.markupDraft = undefined;
+      // Markup coordinates belong to the replaced image.
+      if (changed.get('src') && !this.explicitAnnotationsPending && this._annotations.length) {
+        this._annotations = noAnnotations;
+        this.markupHistory = [noAnnotations];
+        this.historyIndex = 0;
+      }
       this.image = undefined;
       this.failed = false;
       if (changed.get('src') && !this.explicitEditPending) {
@@ -248,6 +381,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       this.showOriginal = false;
     }
     this.explicitEditPending = false;
+    this.explicitAnnotationsPending = false;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -276,7 +410,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       return;
     }
     // A new picture paints at once; edits coalesce into one redraw per frame.
-    if (changed.has('image') || changed.has('previewCanvas') || changed.has('cropBox') || changed.has('comparison')) this.drawPreview();
+    if (changed.has('image') || changed.has('previewCanvas') || changed.has('cropBox') || changed.has('comparison') ||
+      changed.has('activeTool')) this.drawPreview();
     else this.queuePreview();
   }
 
@@ -293,6 +428,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   private releasePreviewInteraction(): void {
     this.cropInteraction.disconnect();
+    this.markupInteraction.disconnect();
     this.comparisonDrag?.dispose();
     this.comparisonDrag = undefined;
   }
@@ -318,13 +454,16 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       this.comparisonDrag = undefined;
     }
     if (!crop) this.cropInteraction.disconnect();
+    const drawing = !!this.activeTool && !crop && !split && !this.showOriginal;
+    if (!drawing) this.markupInteraction.disconnect();
+    const markup = this.previewMarkup();
     try {
       if (crop) {
         const geometry = editorImageGeometry(image.naturalWidth, image.naturalHeight, this.settings);
         const { orientedWidth: width, orientedHeight: height } = geometry;
         const rect = { x: geometry.cropLeft / width, y: geometry.cropTop / height,
           width: geometry.cropWidth / width, height: geometry.cropHeight / height };
-        this.cropInteraction.drawPhoto(canvas, image, this.settings, edge, rect);
+        this.cropInteraction.drawPhoto(canvas, image, this.settings, edge, rect, markup);
         this.cropInteraction.connect(canvas, { rect, ratio: this.settings.freeCrop ? undefined : rect.width / rect.height,
           minWidth: Math.max(0.01, 1 / width), minHeight: Math.max(0.01, 1 / height),
           description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(),
@@ -332,11 +471,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         this.cropInteraction.draw();
       } else if (split) {
         this.comparisonScratch ??= this.ownerDocument.createElement('canvas');
-        renderEditorComparison(canvas, this.comparisonScratch, image, this.settings, edge, this.comparisonPosition, rtl);
+        renderEditorComparison(canvas, this.comparisonScratch, image, this.settings, edge, this.comparisonPosition, rtl, markup);
         this.comparisonDrag ??= { canvas, rtl, dispose: attachEditorComparisonDrag(canvas, position => { this.comparisonPosition = position; }, rtl) };
       } else {
         this.comparisonScratch = undefined;
-        renderEditorImage(canvas, image, this.showOriginal ? defaultEditorSettings() : this.settings, edge);
+        const matrix = renderEditorImage(canvas, image, this.showOriginal ? defaultEditorSettings() : this.settings, edge,
+          undefined, this.showOriginal ? undefined : markup);
+        if (drawing) this.connectMarkup(canvas, image, matrix);
       }
     } catch {
       queueMicrotask(() => {
@@ -356,6 +497,43 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     }
   }
 
+  private connectMarkup(canvas: HTMLCanvasElement, image: HTMLImageElement, matrix: DOMMatrix): void {
+    const tool = this.activeTool!;
+    this.markupInteraction.connect(canvas, {
+      tool, matrix, sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight,
+      description: `${this.localize(toolDescriptionKeys[tool])} ${this.localize('imageEditorMarkupKeyboard')}`,
+      onDraft: draft => { this.markupDraft = draft; },
+      onCommit: annotation => { this.commitAnnotations(Object.freeze([...this._annotations, annotation])); },
+      onHistory: action => { if (action === 'undo') this.undo(); else this.redo(); },
+      onRepaint: () => this.queuePreview(),
+    });
+    this.markupInteraction.drawOverlay();
+  }
+
+  /** Resolves markup colours from tokens in a scope that opts out of forced colours, so exports
+   *  keep the authored colours. Forced-colours previews stroke in the system highlight instead. */
+  private markupPaint(preview: boolean): EditorMarkupPaint {
+    const scope = this.renderRoot.querySelector<HTMLElement>('.markup-scope') ?? this;
+    const forced = preview && !!this.ownerDocument.defaultView?.matchMedia?.('(forced-colors: active)').matches;
+    const highlight = forced ? resolveCanvasColor(scope, 'Highlight', 'blue') : undefined;
+    const redact = readCanvasRgba(this.ownerDocument, resolveCanvasColor(scope, markupRedact, 'black'));
+    return {
+      stroke: highlight ?? resolveCanvasColor(scope, markupStroke, 'red'),
+      redact: redact ? toRgbaString([redact[0], redact[1], redact[2], 1]) : 'black',
+      outline: highlight,
+    };
+  }
+
+  private previewMarkup(): EditorMarkup | undefined {
+    const annotations = this.markupDraft ? [...this._annotations, this.markupDraft] : this._annotations;
+    if (!annotations.length) return this.previewMarkupCache = undefined;
+    const paint = this.markupPaint(true);
+    const cached = this.previewMarkupCache;
+    if (cached && sameEditorAnnotations(cached.annotations, annotations) && cached.paint.stroke === paint.stroke &&
+      cached.paint.redact === paint.redact && cached.paint.outline === paint.outline) return cached;
+    return this.previewMarkupCache = { annotations, paint };
+  }
+
   private currentImage(event: Event): HTMLImageElement | undefined {
     const img = event.currentTarget as HTMLImageElement;
     return img.getAttribute('src') === safeMediaSrc(this.src) && img === this.renderRoot.querySelector('img') ? img : undefined;
@@ -371,11 +549,13 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     }
   }
 
-  /** Encode the current edit at full cropped resolution, including when the original is displayed. Pass a separate image URL to apply the captured edit to a higher-resolution original. */
+  /** Encode the current edit at full cropped resolution, including when the original is displayed. Markup is flattened into the pixels and redactions are burned in. Pass a separate image URL to apply the captured edit to a higher-resolution original. */
   async exportBlob(type: string = 'image/png', quality?: number, source?: string): Promise<Blob> {
     const image = this.image;
     if (!image || image.getAttribute('src') !== safeMediaSrc(this.src)) throw new DOMException('Image unavailable', 'InvalidStateError');
     const edit = this.settings;
+    const annotations = this._annotations;
+    const paint = annotations.length ? this.markupPaint(false) : undefined;
     let original = image;
     const requestedSource = source ?? (this.exportSrc || undefined);
     if (requestedSource !== undefined) {
@@ -387,7 +567,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       await original.decode();
     }
     const canvas = this.ownerDocument.createElement('canvas');
-    renderEditorImage(canvas, original, edit);
+    renderEditorImage(canvas, original, edit, undefined, undefined, paint && {
+      annotations, paint, scaleX: original.naturalWidth / image.naturalWidth, scaleY: original.naturalHeight / image.naturalHeight,
+    });
     return new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new DOMException('Image encoding failed', 'EncodingError')),
       type, quality === undefined ? undefined : finiteRange(quality, 1, 0, 1),
@@ -490,6 +672,80 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     return choices;
   }
 
+  private markupItems(locked: boolean): { label: string; available: boolean }[] {
+    return [
+      ...this.tools.map(tool => ({ label: tool, available: !locked })),
+      { label: 'undo', available: this.historyIndex > 0 },
+      { label: 'redo', available: this.historyIndex < this.markupHistory.length - 1 },
+    ];
+  }
+
+  private renderMarkupTools(locked: boolean): TemplateResult {
+    const items = this.markupItems(locked);
+    // Keep one tab stop: rehome to the nearest available item when the current one is disabled.
+    const preferred = items[this.toolbarStop]?.available ? this.toolbarStop : items.findIndex(item => item.available);
+    const stop = preferred < 0 ? 0 : preferred;
+    const canUndo = items[items.length - 2]!.available, canRedo = items[items.length - 1]!.available;
+    const tabIndex = (index: number) => index === stop ? 0 : -1;
+    return html`<div class="markup" role="toolbar" aria-label=${this.localize('imageEditorMarkupTools')}
+      @keydown=${this.toolbarKey} @focusin=${this.toolbarFocus}>
+      ${this.tools.map((tool, index) => html`<button type="button" data-tool=${tool} tabindex=${tabIndex(index)}
+        aria-pressed=${this.activeTool === tool ? 'true' : 'false'} aria-describedby=${`markup-${tool}`} ?disabled=${locked}
+        @click=${() => this.selectTool(tool)}>${this.localize(toolLabelKeys[tool])}</button>`)}
+      <button type="button" data-history="undo" tabindex=${tabIndex(items.length - 2)} ?disabled=${!canUndo}
+        @click=${(event: Event) => this.historyButton(event, 'undo')}>${this.localize('imageEditorUndo')}</button>
+      <button type="button" data-history="redo" tabindex=${tabIndex(items.length - 1)} ?disabled=${!canRedo}
+        @click=${(event: Event) => this.historyButton(event, 'redo')}>${this.localize('imageEditorRedo')}</button>
+      ${this.tools.map(tool => html`<span id=${`markup-${tool}`} hidden>${this.localize(toolDescriptionKeys[tool])}</span>`)}
+    </div>`;
+  }
+
+  private selectTool(tool: LyraImageEditorTool): void {
+    this.markupDraft = undefined;
+    this.markupInteraction.disconnect();
+    this.activeTool = this.activeTool === tool ? undefined : tool;
+    if (this.activeTool) this.showOriginal = false;
+  }
+
+  private toolbarButtons(): HTMLButtonElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.markup > button')];
+  }
+
+  private readonly toolbarFocus = (event: FocusEvent) => {
+    const index = this.toolbarButtons().indexOf(event.target as HTMLButtonElement);
+    if (index >= 0) this.toolbarStop = index;
+  };
+
+  private readonly toolbarKey = (event: KeyboardEvent) => {
+    const history = editorHistoryShortcut(event);
+    if (history) {
+      event.preventDefault();
+      if (history === 'undo') this.undo(); else this.redo();
+      return;
+    }
+    const buttons = this.toolbarButtons();
+    const current = buttons.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
+    const next = this.toolbarRoving.move(event, buttons.length, current, this.effectiveDirection,
+      index => !buttons[index]!.disabled && !buttons[index]!.closest('[inert]'));
+    if (next === null) return;
+    event.preventDefault();
+    this.toolbarStop = next;
+    buttons[next]!.focus();
+  };
+
+  private historyButton(event: Event, action: 'undo' | 'redo'): void {
+    const button = event.currentTarget as HTMLButtonElement;
+    if (action === 'undo') this.undo(); else this.redo();
+    // A history button that just ran out of steps disables itself; keep focus inside the toolbar.
+    void this.updateComplete.then(() => {
+      if (!button.disabled || !this.isConnected) return;
+      const root = this.renderRoot as ShadowRoot;
+      if (root.activeElement && root.activeElement !== button) return;
+      this.toolbarButtons().find(item => item.tabIndex === 0 && !item.disabled)?.focus();
+    });
+  }
+
   override render(): TemplateResult {
     const url = safeMediaSrc(this.src);
     const settings: EditorSettings = this.settings;
@@ -507,7 +763,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       ${this.image ? this.previewCanvas ? nothing : html`<div class=${split ? 'comparison-stage' : nothing}>${canvas}</div>`
         : html`<p>${unavailable ? this.localize('imageViewerFailedToLoad') : url ? this.localize('loading')
           : this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`}
+      ${this.tools.length || this._annotations.length ? html`<span class="markup-scope" hidden></span>` : nothing}
       ${this.image ? html`<div part="controls">
+        ${this.tools.length ? this.renderMarkupTools(crop || split) : nothing}
         ${split ? html`<label>${this.localize('imageComparerLabel')}
           <input part="comparison-slider" type="range" min="0" max="100" .value=${String(this.comparisonPosition)}
             @input=${(event: Event) => { this.comparisonPosition = (event.currentTarget as HTMLInputElement).valueAsNumber; }}></label>`

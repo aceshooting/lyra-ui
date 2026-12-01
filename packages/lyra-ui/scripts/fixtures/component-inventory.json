@@ -82402,6 +82402,16 @@
             "default": ""
           },
           {
+            "name": "tools",
+            "property": "tools",
+            "type": "readonly LyraImageEditorTool[]",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "without-builtin-presets",
             "property": "withoutBuiltinPresets",
             "type": "boolean",
@@ -82422,6 +82432,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "annotations",
+            "attribute": null,
+            "type": "readonly LyraImageEditorAnnotation[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "builtinPresets",
@@ -82541,6 +82560,16 @@
             "default": ""
           },
           {
+            "name": "tools",
+            "attribute": "tools",
+            "type": "readonly LyraImageEditorTool[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "withoutBuiltinPresets",
             "attribute": "without-builtin-presets",
             "type": "boolean",
@@ -82553,6 +82582,12 @@
         ],
         "slots": [],
         "events": [
+          {
+            "name": "lr-annotation-change",
+            "type": "CustomEvent<LyraImageEditorAnnotationChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
           {
             "name": "lr-change",
             "type": "CustomEvent<{ readonly editState: LyraImageEditorEditState }>",
@@ -82596,7 +82631,18 @@
             "deprecated": null
           }
         ],
-        "cssProperties": [],
+        "cssProperties": [
+          {
+            "name": "--lr-image-editor-markup-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-image-editor-redact-color",
+            "deprecated": null,
+            "hasDefault": false
+          }
+        ],
         "cssStates": [],
         "methods": [
           {
@@ -82645,11 +82691,29 @@
             ]
           },
           {
+            "name": "redo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
             "name": "reset",
             "overloads": [
               {
                 "parameters": [],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "undo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
               }
             ]
           }

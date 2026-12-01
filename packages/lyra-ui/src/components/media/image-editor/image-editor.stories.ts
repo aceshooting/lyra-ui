@@ -98,3 +98,15 @@ export const ExternalPreviewAndFullResolutionExport: StoryObj = {
         @lr-export=${downloadEdit}></lr-image-editor>`;
   }, () => html`<p>Could not load the preview image.</p>`), html`<p>Loading preview image…</p>`)}`,
 };
+
+/** Mark up a screenshot with a pen, rectangles and arrows, and redact private details. Redactions
+ *  are burned into the exported pixels. Undo and redo cover the markup. */
+export const MarkupAndRedaction: StoryObj = {
+  render: () => html`<lr-image-editor src=${source} alt="Mountain river" tools="pen rect arrow redact"
+    style="--lr-image-editor-markup-color: var(--lr-color-brand)"
+    .annotations=${[{ tool: 'rect', points: [[300, 200], [800, 500]] }, { tool: 'arrow', points: [[150, 700], [350, 520]] }]}
+    @lr-annotation-change=${(event: CustomEvent<{ annotations: unknown }>) => {
+      (event.currentTarget as HTMLElement).dataset['saved'] = JSON.stringify(event.detail.annotations);
+    }}
+    @lr-export=${downloadEdit}></lr-image-editor>`,
+};

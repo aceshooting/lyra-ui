@@ -1391,6 +1391,8 @@ export type {
 } from './components/media/image-comparer/image-comparer.class.js';
 export type {
   LyraImageEditorAdjustments,
+  LyraImageEditorAnnotation,
+  LyraImageEditorAnnotationChangeDetail,
   LyraImageEditorBuiltinPreset,
   LyraImageEditorComparison,
   LyraImageEditorCropRatio,
@@ -1398,6 +1400,7 @@ export type {
   LyraImageEditorEditState,
   LyraImageEditorEventMap,
   LyraImageEditorPreset,
+  LyraImageEditorTool,
 } from './components/media/image-editor/image-editor.class.js';
 export type { LyraPanZoomEventMap, LyraPanZoomPoint } from './components/media/pan-zoom/pan-zoom.class.js';
 export type {

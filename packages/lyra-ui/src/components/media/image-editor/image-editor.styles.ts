@@ -44,6 +44,11 @@ export const styles = css`
     gap: var(--lr-space-xs);
   }
   .actions { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); }
+  .markup { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); min-inline-size: 0; }
+  .markup > button:disabled { opacity: var(--lr-opacity-disabled); cursor: not-allowed; }
+  /* Token probes for canvas markup colours keep authored values under forced colours; the
+     preview substitutes system colours itself. */
+  .markup-scope { forced-color-adjust: none; }
   input, select, button {
     box-sizing: border-box;
     max-inline-size: 100%;

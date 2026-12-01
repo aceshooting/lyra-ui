@@ -30206,6 +30206,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/media/image-editor/image-editor-markup.test.ts",
+              "test": "parses the tools attribute and names each tool with a description",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/image-editor/image-editor.test.ts",
               "test": "exports the full edited crop while the original preview is selected",
               "target": "el",
@@ -30358,6 +30364,8 @@
           "src/components/media/image-editor/image-editor-crop.test.ts",
           "src/components/media/image-editor/image-editor-drag-preview.test.ts",
           "src/components/media/image-editor/image-editor-errors.test.ts",
+          "src/components/media/image-editor/image-editor-markup.property.test.ts",
+          "src/components/media/image-editor/image-editor-markup.test.ts",
           "src/components/media/image-editor/image-editor-pixels.property.test.ts",
           "src/components/media/image-editor/image-editor-state.property.test.ts",
           "src/components/media/image-editor/image-editor-state.test.ts",

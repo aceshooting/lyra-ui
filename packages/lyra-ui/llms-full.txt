@@ -47432,12 +47432,23 @@ Read `editState` to save a deeply frozen snapshot of the nine color adjustments,
 
 `exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Set `export-src` (property `exportSrc`) to the higher-resolution copy of the same oriented photo to use it for both the built-in PNG action and programmatic exports. This URL loads only when exporting. Override it for one call with the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails.
 
+Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.tools = ['rect', 'redact']`. Unknown and repeated names are ignored, and the toolbar keeps your order. Without `tools`, the default, the editor shows no markup toolbar and behaves as before. The labelled toolbar holds one toggle per tool, followed by Undo and Redo. Arrow keys move between its buttons, reversed in right-to-left layouts, and Home and End jump to the ends; unavailable buttons are skipped. Tools are disabled while the crop box or split comparison is shown, and selecting a tool switches Before to After. Drag on the preview to draw. A `pointercancel` or lost capture discards the stroke. On the focused canvas, press Enter to start a shape at the marker, move the marker with arrow keys (Shift+arrow moves farther), press Enter again to finish, or Escape to cancel. Ctrl+Z or Cmd+Z undoes on the canvas and toolbar; Ctrl+Shift+Z, Cmd+Shift+Z or Ctrl+Y redoes. Call `undo()` and `redo()` programmatically; each returns `false` when there is nothing to step to. Undo and redo cover markup only, not adjustments, crop or orientation.
+
+`annotations` holds the markup as plain JSON in the natural pixels of `src`, before rotation, flips, straightening and crop, so shapes stay on the same image content as you rotate or crop. Pen strokes are polylines. Rectangles, arrows and redactions keep exactly a start and an end point. Assigning `annotations` stores a frozen, validated copy, drops malformed shapes, clears the undo history and emits no event. Save `JSON.stringify(editor.annotations)` and assign the parsed value to restore it. Replacing the source clears markup unless you assign annotations in the same update. `reset()` also removes markup, and `undo()` can restore it.
+
+`exportBlob()` and the Export image button flatten markup into the pixels. When `export-src` or the per-call source has a different resolution, the editor scales the markup to match. A redaction is painted as a fully opaque box over the adjusted image, so the hidden pixels are replaced in the file and no layer can be removed. Strokes use `--lr-image-editor-markup-color` (default: the danger colour). Redactions use `--lr-image-editor-redact-color` (default: the strong overlay colour), with any alpha ignored. Under forced colours, the preview strokes markup and outlines redactions in the system highlight colour. Exports keep the authored colours.
+
+- `LyraImageEditorTool = 'pen' | 'rect' | 'arrow' | 'redact'`
+- `LyraImageEditorAnnotation { readonly tool: LyraImageEditorTool; readonly points: readonly (readonly [number, number])[] }`
+- `LyraImageEditorAnnotationChangeDetail { readonly annotations: readonly LyraImageEditorAnnotation[] }`
+
 **Events:**
 
 - `lr-error` has null detail and reports a blocked, undecodable or undrawable preview once for the current source. An external stage can hide its canvas while the editor displays its localized error. Supply another source to retry, or clear `src`, await `updateComplete`, then reassign the same URL. Export failures are reported separately.
 - `lr-load` has null detail and fires once per source and preview canvas after the first successful draw. Edits, stage resizes and repeated paints of the same target do not re-emit it.
 - `lr-change` carries `detail.editState` when a control or `reset()` changes the edit. Comparison position and other presentation settings do not alter the edit.
 - `lr-export` bubbles and crosses the shadow boundary when the Export image button finishes encoding the PNG. Read the exported `Blob` from `event.detail.blob`.
+- `lr-annotation-change` carries `detail.annotations`, the complete frozen markup, after drawing, `undo()`, `redo()` or `reset()` changes it. Assigning `annotations` does not emit it.
 
 ```html
 <script type="module">

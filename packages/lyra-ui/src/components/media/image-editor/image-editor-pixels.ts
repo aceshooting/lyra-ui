@@ -1,4 +1,5 @@
 import { clamp, finiteInteger, finiteRange } from '../../../internal/numbers.js';
+import { drawEditorMarkup, type EditorMarkup } from './image-editor-markup.js';
 
 export interface EditorCropRect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
@@ -102,13 +103,16 @@ export function getEditorContext(canvas: HTMLCanvasElement): CanvasRenderingCont
   return canvas.getContext('2d', { willReadFrequently: true });
 }
 
+/** Draws the edited image, then any markup on top of the adjusted pixels. Returns the matrix
+ * that maps source-image pixels to canvas pixels. */
 export function renderEditorImage(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
   settings: EditorSettings,
   maxEdge?: number,
   previewCrop?: EditorCropRect,
-): void {
+  markup?: EditorMarkup,
+): DOMMatrix {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
   if (sourceWidth === 0 || sourceHeight === 0) throw new Error('Image has no decoded dimensions');
@@ -119,8 +123,10 @@ export function renderEditorImage(
   const context = getEditorContext(canvas);
   if (!context) throw new Error('Image canvas is unavailable');
 
-  drawEditorImage(context, image, settings, geometry);
+  const matrix = drawEditorImage(context, image, settings, geometry);
   applyAdjustments(context, geometry.width, geometry.height, settings.adjustments, previewCrop);
+  if (markup) drawEditorMarkup(context, matrix, markup, sourceWidth, sourceHeight);
+  return matrix;
 }
 
 function drawEditorImage(
@@ -128,7 +134,7 @@ function drawEditorImage(
   image: HTMLImageElement,
   settings: EditorSettings,
   geometry: ReturnType<typeof editorImageGeometry>,
-): void {
+): DOMMatrix {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
   const scaleX = geometry.width / geometry.cropWidth;
@@ -147,7 +153,9 @@ function drawEditorImage(
   const [a, b, c, d] = quarterTurns[geometry.turns]!;
   context.transform(a, b, c, d, 0, 0);
   context.drawImage(image, -sourceWidth / 2, -sourceHeight / 2);
+  const matrix = context.getTransform().translate(-sourceWidth / 2, -sourceHeight / 2);
   context.resetTransform();
+  return matrix;
 
 }
 
@@ -160,6 +168,7 @@ const comparisonFrames = new WeakMap<HTMLCanvasElement, {
   image: HTMLImageElement;
   settings: EditorSettings;
   edge: number;
+  markup: EditorMarkup | undefined;
 }>();
 
 /** Compose the neutral and adjusted portions of the same crop on one preview surface. */
@@ -171,11 +180,12 @@ export function renderEditorComparison(
   maxEdge: number,
   position: number,
   rtl: boolean,
+  markup?: EditorMarkup,
 ): void {
   const frame = comparisonFrames.get(scratch);
-  if (frame?.image !== image || frame.settings !== settings || frame.edge !== maxEdge) {
-    renderEditorImage(scratch, image, settings, maxEdge);
-    comparisonFrames.set(scratch, { image, settings, edge: maxEdge });
+  if (frame?.image !== image || frame.settings !== settings || frame.edge !== maxEdge || frame.markup !== markup) {
+    renderEditorImage(scratch, image, settings, maxEdge, undefined, markup);
+    comparisonFrames.set(scratch, { image, settings, edge: maxEdge, markup });
   }
   const { width, height } = scratch;
   if (canvas.width !== width) canvas.width = width;
