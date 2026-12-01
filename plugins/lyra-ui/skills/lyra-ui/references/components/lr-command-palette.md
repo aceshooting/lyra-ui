@@ -107,8 +107,10 @@ with `{ reason: 'api' | 'escape' | 'backdrop' | 'select' }` before dismissal; no
 `lr-close-request`, so `lr-hide` is not cancelable here, unlike `lr-dialog`); non-cancelable
 `lr-close` with that same reason object after closing; no-detail `lr-after-show` / `lr-after-hide`
 once the palette has rendered open / closed (it has no transition to wait for); `lr-select`
-(`detail: { command }`, fired before invoking the command’s `onSelect` and closing the palette).
-A synchronous listener can assign a new commands array to remove, replace or disable the command
+(`detail: { command }`, fired before invoking the command’s `onSelect` and closing the palette);
+non-cancelable `lr-query-change` (`detail: { query }`) when typing or the clear button changes the
+search text, never for programmatic `query` writes.
+A synchronous listener on `lr-select` can assign a new commands array to remove, replace or disable the command
 or replace its `onSelect` callback. Any of those changes stops the pending action.
 The host re-dispatches no-detail `focus`/`blur` events whenever the search input
 gains or loses focus. The `focus`/`blur` bridge is
