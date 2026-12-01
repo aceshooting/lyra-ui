@@ -1,5 +1,47 @@
 # Changelog
 
+## 33.11.0
+
+### Minor Changes
+
+- 4fb655a: Add `bar-interaction="category"` to `lr-lite-chart`. Each rendered bar category gains one named keyboard button and a full-height pointer target. Handle `lr-category-activate` to select the category and use `categoryText` to customize its accessible name.
+- 4fb655a: Add `snapshotPng({ includeLegend: true })` to append the chart’s formatted color key below the plot. The key wraps to the snapshot width and preserves hidden-series marks and reading direction.
+- 4fb655a: Add `date-format` to `lr-date-input` for day-first, month-first, or year-first entry independent of the calendar language. Single dates and ranges support localized digits and submit ISO values. The default continues to follow the locale.
+- 44a8d9c: Add position formatting, a secondary band lane, short segment labels and named point marks to `lr-time-strip`. Formatted positions appear in the axis, tooltip, accessible summary and table.
+
+  Time-strip annotations and heatmap axis targets add rendering code to the data bundle. Category activation and keyed legend visibility grow the chart bundles. Editable date formats, fitted slider labels and playback transport controls increase the family bundles that compose them, and playback labels increase the localization bundle. These changes join the disclosure and span styling fixes in the registration bundles. Date formatting also brings the initial `lr-date-input` route to 40,670 marginal gzip bytes. Exceeded gzip ceilings advance to the next 64-byte boundaries.
+
+  Time-strip annotations, chart interactions, date formats and playback controls bring the installed core bundle to 6,095,868 raw bytes across 12 JavaScript files. Its raw ceiling rounds up to 6,095,872 bytes.
+
+  Editor data for chart selection, keyed legends, date formats, playback controls, time-strip annotations, chart PNG snapshots and grouped map legends brings the IDE archive to 2,029,151 packed bytes.
+
+  Chart snapshots, keyed legends and category selection add 23,051 unpacked bytes to the chart modules and declarations. Including the playback control parts and forced-color stripe styles, the UI archive measures 26,694,232 unpacked bytes and the npm estimate measures 26,724,977. The four new chart files bring the UI inventory to 3,263 files, with seven additional files reserved for a component scaffold. The translated playback controls bring the locale archive to 2,095,579 packed and 9,207,184 unpacked bytes.
+- 4fb655a: Keep chart legend selections across reordering with `datasetKeys` and `datumKeys`. Use stable IDs alongside translated or repeated labels, restore selections with `hiddenDatasetKeys` or `hiddenDatumKeys`, and read the complete keyed preference from the existing visibility request and change events.
+
+  Generated views load keyed chart legends and fitted slider labels with their controls. With the 33.11.0 version stamp, lazy JavaScript measures 925,098 raw and 274,439 gzip bytes in gen-view and 1,119,575 raw and 324,189 gzip bytes in chat-composition. The four exceeded ceilings advance to 64-byte boundaries.
+
+  Two seven-sample Chromium comparisons with 33.10.0 flagged different median timings. In the first, the 5,000-item ingestion queue’s wait for two animation frames rose from 19.1 to 31.8 ms and total time from 31.0 to 47.5 ms. On repeat, its total fell from 46.5 to 30.5 ms. The first run also saw a 3.5 ms increase in both frame wait and total for a 10,000-row table no-op, and a 3.8 ms increase in frame wait for a 1,000-point chart. Chart total time moved by less than 1 ms in both runs.
+
+  On repeat, filtering 10,000 table rows took 46.5 ms versus 30.4 ms, including increases of 2.0 ms for the update, 4.4 ms for settling and 7.4 ms for frame wait. Both builds recorded samples near 30 and 47 ms. Updating 1,000 options took 1.1 ms longer in `lr-select` and 1.2 ms longer in `lr-combobox`. Their median totals moved by at most 0.2 ms. Neither run showed a material p95 slowdown. Render counts and formatter calls matched in every paired sample.
+- 4fb655a: Capture a chart before it first scrolls into view with `await chart.snapshotPng()`. The method renders the current data and theme at the allocated plot size or supplied pixel dimensions. Chart.js-backed chart elements and box plots support the method. The existing `exportData('png')` continues to read the live canvas synchronously.
+
+  Detached PNG rendering and optional legend drawing bring the charts bundle to 154,706 gzip bytes. Those modules and the grouped map legend styles also reach both full autoloader bundles and the SSR registration bundle. The four exceeded ceilings advance to the next 64-byte boundaries.
+- 4fb655a: Add optional First, Previous, Next and Last buttons to `lr-sequence-playback` with `with-transport`. A manual transport action pauses playback and selects a frame through the existing seek contract. Set `before-first` to let First or Next enter the first frame from an overview.
+
+### Patch Changes
+
+- 44a8d9c: Apply `--lr-chart-tooltip-color` to Chart.js tooltip footers on charts and box plots, including after live theme changes. Explicit Chart.js footer colors keep their precedence.
+- 4fb655a: Keep horizontal `lr-slider` mark labels inside the allocated track row in LTR and RTL. Thinning now accounts for the labels' fitted positions and gives the endpoints priority while ticks and handles stay at their numeric positions.
+
+  Fit `lr-time-strip` tick labels between adjacent positions so their text stays legible in narrow layouts. Truncated labels retain their full text for assistive technology and the native tooltip.
+- 44a8d9c: Forward host `focus()`, `blur()` and `click()` to the summary of `lr-details` and the disclosure buttons in `lr-activity-feed`, `lr-task-list`, `lr-thinking-panel`, `lr-tool-call-block`, `lr-source-list` and collapsible `lr-app-rail-group`. The same methods target the primary button in `lr-citation-badge` and `lr-entity-chip`.
+
+  Preserve running-span stripes and status-specific bar styles in `lr-span-waterfall` and `lr-trace-tree` when forced colors are active.
+
+  The forced-color stripe styles and explicit playback part names increase the measured size of their family and registration bundles. The six exceeded gzip ceilings advance to the next 64-byte boundaries.
+- 4fb655a: Fix grouped `lr-map` legends in WebKit so each checkbox contains its label and swatch at its configured height. Column flow fills each group from top to bottom beneath a full-width heading.
+- 4fb655a: Keep heatmap axis selection buttons inside their painted matrix label bands. Each active axis now reserves its resolved pointer target size in the grid, so adjacent headings and the first row of cells receive their own clicks and hover tooltips. Fitted matrices scroll horizontally when their column buttons require more room.
+
 ## 33.10.0
 
 ### Minor Changes
