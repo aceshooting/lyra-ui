@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Nimetu samm',
   reorderMovePending: 'Ümberjärjestamine ootel.',
   reorderMoveCancelled: 'Ümberjärjestamine tühistatud.',
+  reorderItemMovedPosition: 'Teisaldati kohale {index}',
   commandPaletteResultCount: {
     one: '{count} käsk',
     other: '{count} käsku',

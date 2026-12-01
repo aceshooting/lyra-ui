@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Veiksmas be pavadinimo',
   reorderMovePending: 'Laukiama pertvarkymo.',
   reorderMoveCancelled: 'Pertvarkymas atšauktas.',
+  reorderItemMovedPosition: 'Perkelta į {index} poziciją',
   commandPaletteResultCount: {
     few: '{count} komandos',
     many: '{count} komandos',

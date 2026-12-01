@@ -6,9 +6,11 @@ export interface ReorderOwnerState {
   readonly pending: boolean;
   readonly busy: boolean;
   readonly validIdentity: boolean;
-  /** No unlocked valid item precedes this one, so a move up has no target. */
+  /** No unlocked valid item precedes this one and the owner's window has no rows before it, so
+   *  a move up has no target. */
   readonly upBlocked: boolean;
-  /** No unlocked valid item follows this one, so a move down has no target. */
+  /** No unlocked valid item follows this one and the owner's window has no rows after it, so a
+   *  move down has no target. */
   readonly downBlocked: boolean;
 }
 

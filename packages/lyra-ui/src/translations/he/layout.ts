@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'שלב ללא כותרת',
   reorderMovePending: 'שינוי הסדר בהמתנה.',
   reorderMoveCancelled: 'הסידור מחדש בוטל.',
+  reorderItemMovedPosition: 'הועבר למיקום {index}',
   commandPaletteResultCount: {
     one: '{count} פקודה',
     two: '{count} פקודות',

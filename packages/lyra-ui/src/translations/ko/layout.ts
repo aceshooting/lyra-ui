@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: '제목 없는 단계',
   reorderMovePending: '순서 변경 대기 중.',
   reorderMoveCancelled: '순서 변경이 취소되었습니다.',
+  reorderItemMovedPosition: '{index} 위치로 이동',
   commandPaletteResultCount: {
     other: '{count} 명령',
   },

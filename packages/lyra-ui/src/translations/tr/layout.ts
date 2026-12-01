@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Adsız adım',
   reorderMovePending: 'Yeniden sıralama bekleniyor.',
   reorderMoveCancelled: 'Yeniden sıralama iptal edildi.',
+  reorderItemMovedPosition: '{index}. sıraya taşındı',
   commandPaletteResultCount: {
     one: '{count} komutu',
     other: '{count} komut',

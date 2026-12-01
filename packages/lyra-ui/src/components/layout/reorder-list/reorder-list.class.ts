@@ -21,17 +21,27 @@ import {
 } from './reorder-owner.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import { styles } from './reorder-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_reorderMoveCancelled, LYRA_DEFAULT_reorderMovePending } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_reorderItemMovedPosition, LYRA_DEFAULT_reorderMoveCancelled, LYRA_DEFAULT_reorderMovePending } from '../../../internal/default-strings/layout.generated.js';
 import { LYRA_DEFAULT_reorderItemMoved } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+/** Which side of a `controlled` list's mounted window a cross-window move leaves through. */
+export type LyraReorderCrossWindow = 'previous' | 'next';
 
 export interface LyraReorderDetail {
   readonly order: readonly string[];
   readonly fromIndex: number;
   readonly toIndex: number;
+  /** Present only on a cross-window move: the moved item's stable `value`. */
+  readonly value?: string;
+  /** Present only on a cross-window move: the side of the mounted window the item leaves
+   *  through, toward a neighbour the list does not render. */
+  readonly crossWindow?: LyraReorderCrossWindow;
 }
 
 export interface LyraReorderListEventMap {
@@ -80,15 +90,69 @@ function isRowOwnChrome(node: Element, item: LyraReorderItem): boolean {
   return false;
 }
 
+/** The mounted window's place in a `controlled` host's longer sequence. All neutral (no
+ *  neighbours, offset 0, unknown total) unless `controlled` is set. */
+type ReorderWindow = {
+  previous: boolean;
+  next: boolean;
+  start: number;
+  total: number | null;
+};
+
+type MoveTarget =
+  | { kind: 'local'; index: number }
+  | { kind: LyraReorderCrossWindow };
+
+/** The in-window target of a move, or the side of the window it crosses when only rows outside
+ *  the mounted window lie that way, or `null` when the move has nowhere to go. */
+function resolveMoveTarget(
+  items: readonly LyraReorderItem[],
+  fromIndex: number,
+  direction: 'up' | 'down',
+  window: ReorderWindow,
+): MoveTarget | null {
+  const index = moveTargetIndex(items, fromIndex, direction);
+  if (index >= 0) return { kind: 'local', index };
+  if (direction === 'up' ? window.previous : window.next) {
+    return { kind: direction === 'up' ? 'previous' : 'next' };
+  }
+  return null;
+}
+
+/** Everything a proposed move fixes at request time. Indexes named `local*` address the mounted
+ *  valid items; `fromIndex`/`toIndex` are the emitted (window-offset) positions. */
+type MovePlan = {
+  item: LyraReorderItem;
+  /** The in-window swap partner, or `null` for a cross-window move. */
+  target: LyraReorderItem | null;
+  direction: 'up' | 'down';
+  crossWindow: LyraReorderCrossWindow | null;
+  localFrom: number;
+  localTo: number;
+  fromIndex: number;
+  toIndex: number;
+  members: LyraReorderItem[];
+  values: string[];
+  /** The order emitted as the event's `order`: the exact order an in-window controlled move
+   *  waits for, or the mounted values without the departing item for a cross-window move. */
+  expectedValues: readonly string[];
+  windowStart: number;
+};
+
 type ReorderReconciliation = {
   /** The moved item's stable identity -- reconciliation is keyed by `value`, never by element
    *  reference, since a controlled host's own re-render may recreate the element entirely. */
   value: string;
   direction: 'up' | 'down';
-  toIndex: number;
-  /** The exact value order a matching host re-render must settle into for this move to
-   *  complete -- the same array previously emitted as the `lr-reorder-request` event's `order`. */
+  /** For an in-window move: the exact value order a matching host re-render must settle into
+   *  -- the same array previously emitted as the `lr-reorder-request` event's `order`. */
   expectedValues: readonly string[];
+  /** Set for a cross-window move, which completes once the host renders a different window (or
+   *  window offset) that still contains the moved `value`. */
+  crossWindow: LyraReorderCrossWindow | null;
+  /** The mounted values and window offset when the move was requested. */
+  values: readonly string[];
+  windowStart: number;
 };
 
 /**
@@ -115,10 +179,14 @@ type ReorderReconciliation = {
  *
  * @customElement lr-reorder-list
  * @slot - `<lr-reorder-item>` elements.
- * @event lr-reorder-request - `detail: { order, fromIndex, toIndex }` — fired before a move is
- * applied (button click or Ctrl/Cmd+Arrow). `order` is every valid item's stable `value` in the
- * order the move WOULD produce; `fromIndex`/`toIndex` are the moved item's
- * 0-based position before/after. Cancelable: a listener calling `preventDefault()` holds the move
+ * @event lr-reorder-request - `detail: { order, fromIndex, toIndex, value?, crossWindow? }` — fired
+ * before a move is applied (button click or Ctrl/Cmd+Arrow). `order` is every valid item's stable
+ * `value` in the order the move WOULD produce; `fromIndex`/`toIndex` are the moved item's
+ * 0-based position before/after, offset by `windowStart` while `controlled`. A cross-window move
+ * (see `hasPrevious`/`hasNext`) also carries the moved item's `value` and `crossWindow`
+ * (`'previous'` or `'next'`); its `order` is the mounted window without the departing item and
+ * `toIndex` is the position just outside the window (`windowStart - 1`, or `windowStart` plus the
+ * mounted count). In-window details keep exactly `{ order, fromIndex, toIndex }`. Cancelable: a listener calling `preventDefault()` holds the move
  * instead of applying it -- the affected `<lr-reorder-item>` exposes `:state(pending)`, every move
  * action becomes disabled, and no other move
  * can start anywhere in this list -- until the host calls `finalizePendingMove()` to apply it or
@@ -126,6 +194,15 @@ type ReorderReconciliation = {
  * move applies synchronously in the same tick when `controlled` is unset;
  * while `controlled` is set it instead waits for a matching
  * host re-render, per that property's own doc comment.
+ *
+ * A `controlled` list can render one window of a longer host-owned sequence (a page, or a
+ * virtualized slice). `has-previous`/`has-next` say rows exist outside the mounted window on that
+ * side, which keeps the edge row's move control (and Ctrl/Cmd+Arrow) enabled toward it: activating
+ * it emits a cross-window `lr-reorder-request` whose detail adds `value` and `crossWindow`, the
+ * host applies the move to its own data and re-renders whichever window should now show, and once
+ * a different window holding the moved `value` settles the list restores focus to that row and
+ * announces its position. `window-start` offsets the emitted indexes and the announced position
+ * to the sequence; `total-count` supplies the announced total.
  * @csspart base - The list's root wrapper (`role="list"`).
  * @cssprop [--lr-reorder-list-gap=var(--lr-space-2xs)] - Gap between rows.
  * @status stable
@@ -137,6 +214,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     reorderItemMoved: LYRA_DEFAULT_reorderItemMoved,
+    reorderItemMovedPosition: LYRA_DEFAULT_reorderItemMovedPosition,
     reorderMoveCancelled: LYRA_DEFAULT_reorderMoveCancelled,
     reorderMovePending: LYRA_DEFAULT_reorderMovePending,
   };
@@ -182,6 +260,34 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  announcement -- the host already knows, since it made that edit itself. */
   @property({ type: Boolean, reflect: true }) controlled = false;
 
+  /** While `controlled`, says the host's sequence has rows before the first mounted item (an
+   *  earlier page or slice). The first movable row's move-up control and Ctrl/Cmd+ArrowUp then
+   *  stay enabled when no unlocked row precedes it in the window, and emit a cross-window
+   *  `lr-reorder-request` (`crossWindow: 'previous'`). The host applies the move and re-renders;
+   *  the move completes once a different window, or the same rows at a new `windowStart`, settles
+   *  with the moved `value` still mounted (then focus returns to that row and its position is
+   *  announced). A settled re-render without the moved `value` (the row left the shown page)
+   *  completes silently, without focus restore. Ignored unless `controlled`. Default `false`. */
+  @property({ type: Boolean, attribute: 'has-previous' }) hasPrevious = false;
+
+  /** The `hasPrevious` counterpart after the last mounted item: keeps the last movable row's
+   *  move-down control enabled and emits `crossWindow: 'next'`. Ignored unless `controlled`.
+   *  Default `false`. */
+  @property({ type: Boolean, attribute: 'has-next' }) hasNext = false;
+
+  /** While `controlled`, the 0-based sequence position of the first mounted valid item. Offsets
+   *  `lr-reorder-request`'s `fromIndex`/`toIndex` and the announced position, so both describe the
+   *  host's whole sequence rather than the mounted window. Update it in the same render as the
+   *  rows it describes. Negative or non-finite values read as `0`. Ignored unless `controlled`.
+   *  Default `0`. */
+  @property({ converter: blankNumberConverter(0), attribute: 'window-start' }) windowStart = 0;
+
+  /** While `controlled`, the length of the host's whole sequence, used as the announced total
+   *  ("position 41 of 120"). Unset, a list with `hasPrevious`, `hasNext` or a nonzero
+   *  `windowStart` announces only the position, since the mounted count is not the total.
+   *  Ignored unless `controlled`. Default unset. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'total-count' }) totalCount?: number;
+
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
   /** Latest post-move focus target. A generation guard keeps a superseded async restore inert. */
@@ -195,19 +301,11 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   /** Set while an `lr-reorder-request` listener has called `preventDefault()`, holding a move until
    *  the host calls `finalizePendingMove()` or `revertPendingMove()`. `moveItem()` refuses to start
    *  any further move while this is set -- at most one move is ever held at a time. */
-  private pendingMove: {
+  private pendingMove: (MovePlan & {
     token: number;
     phase: 'dispatching' | 'held';
     resolution: 'finalize' | 'revert' | null;
-    item: LyraReorderItem;
-    target: LyraReorderItem;
-    direction: 'up' | 'down';
-    fromIndex: number;
-    toIndex: number;
-    members: LyraReorderItem[];
-    values: string[];
-    expectedValues: readonly string[];
-  } | null = null;
+  }) | null = null;
 
   /** Set while `controlled` is on and a move awaits a matching host re-render. Like `pendingMove`,
    *  at most one is ever outstanding: `moveItem()` refuses to start another while this is set. */
@@ -249,6 +347,18 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     });
   }
 
+  /** The effective window; neutral unless `controlled`. */
+  private get window(): ReorderWindow {
+    if (!this.controlled) return { previous: false, next: false, start: 0, total: null };
+    const total = this.totalCount;
+    return {
+      previous: this.hasPrevious,
+      next: this.hasNext,
+      start: finiteCount(this.windowStart, 0),
+      total: total === undefined || total === null || !Number.isFinite(total) ? null : finiteCount(total, 0),
+    };
+  }
+
   private get itemElements(): LyraReorderItem[] {
     const seen = new Set<string>();
     return this.directItemElements.filter((item) => {
@@ -267,6 +377,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     const firstUnlocked = items.findIndex((item) => !item.locked);
     let lastUnlocked = items.length - 1;
     while (lastUnlocked >= 0 && items[lastUnlocked]!.locked) lastUnlocked -= 1;
+    const window = this.window;
     const heldMove = this.pendingMove?.phase === 'held';
     const reconciliation = this.pendingReconciliation;
     const busy = heldMove || reconciliation !== null;
@@ -285,8 +396,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
           (reconciliation !== null && item.value === reconciliation.value),
         busy,
         validIdentity: indexOf.has(item),
-        upBlocked: i >= 0 && (firstUnlocked < 0 || firstUnlocked >= i),
-        downBlocked: i >= 0 && lastUnlocked <= i,
+        upBlocked: i >= 0 && (firstUnlocked < 0 || firstUnlocked >= i) && !window.previous,
+        downBlocked: i >= 0 && lastUnlocked <= i && !window.next,
       });
     });
     this.stateItems = nextStateItems;
@@ -315,16 +426,21 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     if (!reconciliation) return;
     const items = this.itemElements;
     const currentValues = items.map((entry) => entry.value);
-    const matches =
-      currentValues.length === reconciliation.expectedValues.length &&
-      currentValues.every((value, index) => value === reconciliation.expectedValues[index]);
-    if (!matches) {
-      if (!currentValues.includes(reconciliation.value)) this.pendingReconciliation = null;
+    const localIndex = currentValues.indexOf(reconciliation.value);
+    if (localIndex < 0) {
+      this.pendingReconciliation = null;
+      this.syncBoundaryState();
       return;
     }
-    const movedItem = items[reconciliation.toIndex];
+    const sameValues = (expected: readonly string[]): boolean =>
+      currentValues.length === expected.length &&
+      currentValues.every((value, index) => value === expected[index]);
+    const settled = reconciliation.crossWindow
+      ? this.window.start !== reconciliation.windowStart || !sameValues(reconciliation.values)
+      : sameValues(reconciliation.expectedValues);
+    if (!settled) return;
     this.pendingReconciliation = null;
-    if (movedItem) this.finishMove(movedItem, reconciliation.direction, reconciliation.toIndex);
+    this.finishMove(items[localIndex]!, reconciliation.direction, localIndex);
   }
 
   // A batch of identity edits needs only one boundary reconciliation.
@@ -342,21 +458,25 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   }
 
   private pendingMembershipIsCurrent(): boolean {
-    if (!this.pendingMove) return false;
+    const move = this.pendingMove;
+    if (!move) return false;
     const current = this.itemElements;
+    const window = this.window;
+    const targetIsCurrent = move.target
+      ? !move.target.disabled && !move.target.locked && current[move.localTo] === move.target
+      : move.crossWindow === 'previous' ? window.previous : window.next;
     return (
       !this.disabled &&
-      !this.pendingMove.item.disabled &&
-      !this.pendingMove.target.disabled &&
-      !this.pendingMove.item.locked &&
-      !this.pendingMove.target.locked &&
-      current.length === this.pendingMove.members.length &&
+      !move.item.disabled &&
+      !move.item.locked &&
+      targetIsCurrent &&
+      window.start === move.windowStart &&
+      current.length === move.members.length &&
       current.every(
         (item, index) =>
-          item === this.pendingMove!.members[index] &&
-          item.value === this.pendingMove!.values[index],
-      ) &&
-      current[this.pendingMove.toIndex] === this.pendingMove.target
+          item === move.members[index] &&
+          item.value === move.values[index],
+      )
     );
   }
 
@@ -369,6 +489,22 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('disabled')) this.syncBoundaryState();
+    const windowChanged =
+      changed.has('hasPrevious') ||
+      changed.has('hasNext') ||
+      changed.has('windowStart') ||
+      changed.has('totalCount') ||
+      changed.has('controlled');
+    if (windowChanged) {
+      if (this.pendingMove?.phase === 'held' && !this.pendingMembershipIsCurrent()) {
+        this.revertPendingMove();
+      }
+      // A cross-window move can settle on the window offset alone (the same rows re-numbered).
+      if (this.pendingReconciliation && !changed.has('controlled')) {
+        this.tryCompleteControlledReconciliation();
+      }
+      this.syncBoundaryState();
+    }
     // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
     // own commit path can never complete (uncontrolled moves never populate it, controlled moves
     // populate a fresh one of their own): drop it rather than leave the list permanently busy.
@@ -467,8 +603,25 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.finishMove(item, direction, toIndex);
   }
 
+  /** The announcement for a completed move to the mounted valid item at `localIndex`: offset by the
+   *  window, totalled by `totalCount` when known, position-only when the list is a window of an
+   *  unknown-length sequence, and otherwise totalled by the mounted count. */
+  private movedAnnouncement(localIndex: number, mountedCount: number): string {
+    const window = this.window;
+    const number = getNumberFormat(this.effectiveLocale);
+    const index = number.format(window.start + localIndex + 1);
+    if (window.total !== null) {
+      return this.localize('reorderItemMoved', undefined, { index, total: number.format(window.total) });
+    }
+    if (window.previous || window.next || window.start > 0) {
+      return this.localize('reorderItemMovedPosition', undefined, { index });
+    }
+    return this.localize('reorderItemMoved', undefined, { index, total: number.format(mountedCount) });
+  }
+
   /** Shared tail of a completed move, physical or `controlled`-reconciled: recomputes boundary
-   *  state, schedules focus restore onto `item` (already at `toIndex`), and announces it. */
+   *  state, schedules focus restore onto `item` (already at mounted index `toIndex`), and
+   *  announces it. */
   private finishMove(item: LyraReorderItem, direction: 'up' | 'down', toIndex: number): void {
     this.syncBoundaryState();
 
@@ -476,7 +629,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     // just made this item a new boundary in that direction (it would get force-blurred the
     // instant Lit's next render sets it `disabled`), so fall back to the other button instead.
     const settled = this.itemElements;
-    const sameDirDisabled = moveTargetIndex(settled, settled.indexOf(item), direction) < 0;
+    const sameDirDisabled = resolveMoveTarget(settled, settled.indexOf(item), direction, this.window) === null;
     const focusDirection: 'up' | 'down' = sameDirDisabled
       ? direction === 'up'
         ? 'down'
@@ -490,13 +643,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.focusRestoreGeneration += 1;
     this.scheduleFocusRestore();
 
-    const newItems = this.itemElements;
-    const number = getNumberFormat(this.effectiveLocale);
     this.liveRegion?.announce(
-      this.localize('reorderItemMoved', undefined, {
-        index: number.format(toIndex + 1),
-        total: number.format(newItems.length),
-      }),
+      this.movedAnnouncement(toIndex, settled.length),
       // A discrete, user-initiated action: never coalesce it behind the announcer's throttle
       // window the way streaming status text is -- matches <lr-tree>'s identical reorder announcement.
       { force: true }
@@ -506,63 +654,86 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   /** Commits an accepted move: physically applies it, or -- while `controlled` -- starts waiting
    *  for the host's own matching re-render instead. Shared by the immediate (uncanceled) path, a
    *  synchronous in-dispatch `finalize` resolution, and a later `finalizePendingMove()` call. */
-  private commitMove(
-    item: LyraReorderItem,
-    direction: 'up' | 'down',
-    fromIndex: number,
-    toIndex: number,
-    expectedValues: readonly string[]
-  ): void {
+  private commitMove(plan: MovePlan): void {
     if (this.controlled) {
       this.pendingReconciliation = {
-        value: item.value,
-        direction,
-        toIndex,
-        expectedValues,
+        value: plan.item.value,
+        direction: plan.direction,
+        expectedValues: plan.expectedValues,
+        crossWindow: plan.crossWindow,
+        values: plan.values,
+        windowStart: plan.windowStart,
       };
       this.syncBoundaryState();
-    } else {
-      this.applyMove(item, direction, fromIndex, toIndex);
+    } else if (plan.target) {
+      this.applyMove(plan.item, plan.direction, plan.localFrom, plan.localTo);
     }
   }
 
   private moveItem(item: LyraReorderItem, direction: 'up' | 'down'): void {
     if (this.disabled || item.disabled || item.locked || this.pendingMove || this.pendingReconciliation) return;
     const items = this.itemElements;
-    const fromIndex = items.indexOf(item);
-    if (fromIndex < 0) return;
-    const toIndex = moveTargetIndex(items, fromIndex, direction);
-    if (toIndex < 0) return;
+    const localFrom = items.indexOf(item);
+    if (localFrom < 0) return;
+    const window = this.window;
+    const moveTarget = resolveMoveTarget(items, localFrom, direction, window);
+    if (!moveTarget) return;
 
     // Compute the order the move WOULD produce, without touching the DOM yet -- the event fires
     // before the move so a listener can still veto it. Swapping with the target equals the
-    // adjacent splice when nothing is locked, and leaves locked rows in between in place.
-    const reordered = items.slice();
-    reordered[fromIndex] = items[toIndex]!;
-    reordered[toIndex] = item;
-    const expectedValues = this.orderValues(reordered);
+    // adjacent splice when nothing is locked, and leaves locked rows in between in place. A
+    // cross-window move takes the item out of the mounted window.
+    let plan: MovePlan;
+    if (moveTarget.kind === 'local') {
+      const localTo = moveTarget.index;
+      const reordered = items.slice();
+      reordered[localFrom] = items[localTo]!;
+      reordered[localTo] = item;
+      plan = {
+        item,
+        target: items[localTo]!,
+        direction,
+        crossWindow: null,
+        localFrom,
+        localTo,
+        fromIndex: window.start + localFrom,
+        toIndex: window.start + localTo,
+        members: [...items],
+        values: items.map((member) => member.value),
+        expectedValues: this.orderValues(reordered),
+        windowStart: window.start,
+      };
+    } else {
+      plan = {
+        item,
+        target: null,
+        direction,
+        crossWindow: moveTarget.kind,
+        localFrom,
+        localTo: -1,
+        fromIndex: window.start + localFrom,
+        toIndex: moveTarget.kind === 'previous' ? window.start - 1 : window.start + items.length,
+        members: [...items],
+        values: items.map((member) => member.value),
+        expectedValues: this.orderValues(items.filter((member) => member !== item)),
+        windowStart: window.start,
+      };
+    }
 
     const transaction = {
+      ...plan,
       token: ++this.moveToken,
       phase: 'dispatching' as const,
       resolution: null,
-      item,
-      target: items[toIndex]!,
-      direction,
-      fromIndex,
-      toIndex,
-      members: [...items],
-      values: items.map((member) => member.value),
-      expectedValues,
     };
     this.pendingMove = transaction;
     const wasConnected = this.isConnected;
 
-    const request = this.emit(
-      'lr-reorder-request',
-      Object.freeze({ order: expectedValues, fromIndex, toIndex }),
-      { cancelable: true }
-    );
+    const { expectedValues: order, fromIndex, toIndex } = plan;
+    const detail: LyraReorderDetail = plan.crossWindow
+      ? { order, fromIndex, toIndex, value: item.value, crossWindow: plan.crossWindow }
+      : { order, fromIndex, toIndex };
+    const request = this.emit('lr-reorder-request', Object.freeze(detail), { cancelable: true });
     if (this.pendingMove !== transaction || transaction.token !== this.moveToken) return;
     // A listener that removed the list (rather than moving it) leaves nothing to reorder.
     if (wasConnected && !this.isConnected) {
@@ -584,7 +755,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       if (transaction.resolution === 'finalize') {
         this.pendingMove = null;
         this.syncBoundaryState();
-        this.commitMove(item, direction, fromIndex, toIndex, expectedValues);
+        this.commitMove(plan);
         return;
       }
       this.pendingMove = { ...transaction, phase: 'held' };
@@ -594,7 +765,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     }
 
     this.pendingMove = null;
-    this.commitMove(item, direction, fromIndex, toIndex, expectedValues);
+    this.commitMove(plan);
   }
 
   /** Applies a move an `lr-reorder-request` listener held via `preventDefault()`, once the host's
@@ -611,10 +782,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       this.revertPendingMove();
       return;
     }
-    const { item, direction, fromIndex, toIndex, expectedValues } = this.pendingMove;
+    const plan = this.pendingMove;
     this.pendingMove = null;
     this.syncBoundaryState();
-    this.commitMove(item, direction, fromIndex, toIndex, expectedValues);
+    this.commitMove(plan);
   }
 
   /** Discards a move an `lr-reorder-request` listener held via `preventDefault()`, leaving the list
@@ -691,7 +862,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       item.disabled ||
       item.locked ||
       fromIndex < 0 ||
-      moveTargetIndex(items, fromIndex, e.key === 'ArrowDown' ? 'down' : 'up') < 0
+      resolveMoveTarget(items, fromIndex, e.key === 'ArrowDown' ? 'down' : 'up', this.window) === null
     ) return;
     e.preventDefault();
     this.moveItem(item, e.key === 'ArrowDown' ? 'down' : 'up');

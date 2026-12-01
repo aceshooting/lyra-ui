@@ -2329,6 +2329,7 @@ export type { LyraPollStatusEventMap } from './components/utility/poll-status/po
 export type { LyraPhoneInputEventMap } from './components/forms/phone-input/phone-input.class.js';
 export type { LyraReorderItemEventMap } from './components/layout/reorder-list/reorder-item.class.js';
 export type {
+  LyraReorderCrossWindow,
   LyraReorderDetail,
   LyraReorderListEventMap,
 } from './components/layout/reorder-list/reorder-list.class.js';

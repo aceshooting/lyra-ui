@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Nzọụkwụ enweghị aha',
   reorderMovePending: 'A na-eche ịhazigharị usoro.',
   reorderMoveCancelled: 'Akagbuola ịhazigharị usoro.',
+  reorderItemMovedPosition: 'Ebugara ya n’ọnọdụ {index}',
   commandPaletteResultCount: {
     other: '{count} nyere iwu',
   },

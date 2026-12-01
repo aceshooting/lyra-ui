@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Pass bla titlu',
   reorderMovePending: 'Riordinar pendenti.',
   reorderMoveCancelled: 'Riordinar ikkanċellat.',
+  reorderItemMovedPosition: 'Imċaqlaq għall-pożizzjoni {index}',
   commandPaletteResultCount: {
     few: '{count} kmandi',
     many: '{count} kmand',

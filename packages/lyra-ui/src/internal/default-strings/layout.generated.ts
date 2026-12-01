@@ -35,6 +35,7 @@ export const LYRA_DEFAULT_filterBarActiveFilters: LyraMessage = 'Active filters'
 export const LYRA_DEFAULT_filterBarReset: LyraMessage = 'Reset filters';
 export const LYRA_DEFAULT_navigation: LyraMessage = 'Navigation';
 export const LYRA_DEFAULT_panelToggle: LyraMessage = 'Toggle panel';
+export const LYRA_DEFAULT_reorderItemMovedPosition: LyraMessage = 'Moved to position {index}';
 export const LYRA_DEFAULT_reorderMoveCancelled: LyraMessage = 'Reorder cancelled.';
 export const LYRA_DEFAULT_reorderMovePending: LyraMessage = 'Reorder pending.';
 export const LYRA_DEFAULT_resizeDivider: LyraMessage = 'Resize divider between panel {a} and panel {b}';

@@ -1739,6 +1739,8 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   reorderMovePending: 'Reorder pending.',
   reorderMoveCancelled: 'Reorder cancelled.',
   reorderItemMoved: 'Moved to position {index} of {total}',
+  // A windowed `<lr-reorder-list>` whose host has not supplied the sequence's total length.
+  reorderItemMovedPosition: 'Moved to position {index}',
   signaturePad: 'signature pad',
   signaturePadLabel: 'Signature',
   signaturePadInstructions:

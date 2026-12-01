@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Bước chưa có tên',
   reorderMovePending: 'Đang chờ sắp xếp lại.',
   reorderMoveCancelled: 'Đã hủy sắp xếp lại.',
+  reorderItemMovedPosition: 'Đã chuyển đến vị trí {index}',
   commandPaletteResultCount: {
     other: '{count} lệnh',
   },

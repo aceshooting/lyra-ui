@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Pas fără titlu',
   reorderMovePending: 'Reordonare în așteptare.',
   reorderMoveCancelled: 'Reordonare anulată.',
+  reorderItemMovedPosition: 'Deplasat la poziția {index}',
   commandPaletteResultCount: {
     one: '{count} comandă',
     few: '{count} comenzi',

@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Céim gan teideal',
   reorderMovePending: 'Athordú ar feitheamh.',
   reorderMoveCancelled: 'Athordú cealaithe.',
+  reorderItemMovedPosition: 'Bogadh go dtí ionad {index}',
   commandPaletteResultCount: {
     few: '{count} ordú',
     many: '{count} n-ordú',

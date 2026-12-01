@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Βήμα χωρίς τίτλο',
   reorderMovePending: 'Η αναδιάταξη εκκρεμεί.',
   reorderMoveCancelled: 'Η αναδιάταξη ακυρώθηκε.',
+  reorderItemMovedPosition: 'Μετακινήθηκε στη θέση {index}',
   commandPaletteResultCount: {
     one: 'εντολή {count}',
     other: '{count} εντολές',

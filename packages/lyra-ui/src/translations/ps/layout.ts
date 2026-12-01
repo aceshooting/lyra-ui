@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'بې‌سرلیکه پړاو',
   reorderMovePending: 'د بیا ترتیبولو غوښتنه په تمه ده.',
   reorderMoveCancelled: 'بیا ترتیبول لغوه شول.',
+  reorderItemMovedPosition: '{index} ځای ته ولېږدول شو',
   commandPaletteResultCount: {
     one: '{count} کمانډ',
     other: '{count} حکمونه',

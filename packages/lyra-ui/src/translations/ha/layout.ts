@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Mataki marar suna',
   reorderMovePending: 'Ana jiran sake jera abubuwa.',
   reorderMoveCancelled: 'An soke sake jera abubuwa.',
+  reorderItemMovedPosition: 'An matsar zuwa matsayi na {index}',
   commandPaletteResultCount: {
     one: '{count} umarni',
     other: '{count} umarni',

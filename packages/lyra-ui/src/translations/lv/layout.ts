@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Nenosaukts solis',
   reorderMovePending: 'Pārkārtošana gaida.',
   reorderMoveCancelled: 'Pārkārtošana atcelta.',
+  reorderItemMovedPosition: 'Pārvietots uz pozīciju {index}',
   commandPaletteResultCount: {
     one: '{count} komanda',
     other: '{count} komandas',

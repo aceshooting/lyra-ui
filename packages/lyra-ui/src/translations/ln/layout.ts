@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Étape ezangi titre',
   reorderMovePending: 'Réorganisation ezali kozela.',
   reorderMoveCancelled: 'Réorganisation ebomami.',
+  reorderItemMovedPosition: 'Ekendaki na esika ya {index}',
   commandPaletteResultCount: {
     one: '{count} etinda',
     other: '{count} mitindo',

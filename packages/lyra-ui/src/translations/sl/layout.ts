@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Neimenovan korak',
   reorderMovePending: 'Prerazporejanje v teku.',
   reorderMoveCancelled: 'Prerazporejanje je preklicano.',
+  reorderItemMovedPosition: 'Premaknjeno na položaj {index}',
   commandPaletteResultCount: {
     one: '{count} ukaz',
     two: '{count} ukaza',

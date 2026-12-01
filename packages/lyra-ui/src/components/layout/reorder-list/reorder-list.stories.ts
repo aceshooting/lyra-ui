@@ -3,6 +3,7 @@ import { html, render } from 'lit';
 import '../../lr-reorder-list.js';
 import '../../lr-reorder-item.js';
 import type { LyraReorderList } from '../../lr-reorder-list.js';
+import type { LyraReorderDetail } from './reorder-list.class.js';
 
 const meta: Meta = {
   title: 'Primitives/Reorder List',
@@ -120,6 +121,51 @@ export const Controlled: StoryObj = {
         }}
       >
         ${order.map((value) => html`<lr-reorder-item .value=${value}>${labels[value]}</lr-reorder-item>`)}
+      </lr-reorder-list>
+    `;
+    return template();
+  },
+};
+
+export const Windowed: StoryObj = {
+  name: 'Windowed (moves across pages)',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A controlled list rendering one page of a longer sequence. `has-previous`/`has-next` keep the edge rows movable toward the neighbouring pages; a cross-window `lr-reorder-request` carries `value` and `crossWindow`, the host swaps the row with its neighbour and shows the page the row moved onto, and the list keeps focus on that row and announces its position out of `total-count`.',
+      },
+    },
+  },
+  render: () => {
+    const pageSize = 4;
+    const sequence = Array.from({ length: 12 }, (_, index) => `Track ${index + 1}`);
+    let start = 4;
+    const template = (): unknown => html`
+      <lr-reorder-list
+        controlled
+        label="Playlist"
+        style="max-width: 20rem;"
+        ?has-previous=${start > 0}
+        ?has-next=${start + pageSize < sequence.length}
+        .windowStart=${start}
+        .totalCount=${sequence.length}
+        @lr-reorder-request=${(e: Event) => {
+          const { fromIndex, toIndex } = (e as CustomEvent<LyraReorderDetail>).detail;
+          const moved = sequence[fromIndex]!;
+          sequence[fromIndex] = sequence[toIndex]!;
+          sequence[toIndex] = moved;
+          start = Math.floor(toIndex / pageSize) * pageSize;
+          const root = (e.currentTarget as HTMLElement).parentElement;
+          // Re-render after the request settles, as a framework's scheduled render would.
+          queueMicrotask(() => {
+            if (root) render(template(), root);
+          });
+        }}
+      >
+        ${sequence
+          .slice(start, start + pageSize)
+          .map((title) => html`<lr-reorder-item .value=${title}>${title}</lr-reorder-item>`)}
       </lr-reorder-list>
     `;
     return template();

@@ -48936,6 +48936,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
+              "test": "is accessible with neighbours on both sides, idle and pending",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
+              "test": "is accessible with neighbours on both sides, idle and pending",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/reorder-list/reorder-list.test.ts",
               "test": "is accessible in a populated state",
               "target": "el",
@@ -49041,7 +49053,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 429,
+              "line": 565,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49088,6 +49100,7 @@
           "src/components/layout/reorder-list/reorder-list-remediation.test.ts",
           "src/components/layout/reorder-list/reorder-list-same-task-move.test.ts",
           "src/components/layout/reorder-list/reorder-list-scale.test.ts",
+          "src/components/layout/reorder-list/reorder-list-window.test.ts",
           "src/components/layout/reorder-list/reorder-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -49143,6 +49156,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
+              "test": "is accessible with neighbours on both sides, idle and pending",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
+              "test": "is accessible with neighbours on both sides, idle and pending",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/reorder-list/reorder-list.test.ts",
               "test": "is accessible in a populated state",
               "target": "el",
@@ -49248,7 +49273,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 429,
+              "line": 565,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49295,6 +49320,7 @@
           "src/components/layout/reorder-list/reorder-list-remediation.test.ts",
           "src/components/layout/reorder-list/reorder-list-same-task-move.test.ts",
           "src/components/layout/reorder-list/reorder-list-scale.test.ts",
+          "src/components/layout/reorder-list/reorder-list-window.test.ts",
           "src/components/layout/reorder-list/reorder-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",

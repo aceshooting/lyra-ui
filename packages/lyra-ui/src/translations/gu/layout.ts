@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'શીર્ષક વિનાનું પગલું',
   reorderMovePending: 'ફરી ગોઠવવાનું બાકી છે.',
   reorderMoveCancelled: 'ફરી ગોઠવવાનું રદ થયું.',
+  reorderItemMovedPosition: '{index}મા સ્થાને ખસેડ્યું',
   commandPaletteResultCount: {
     one: '{count} આદેશ',
     other: '{count} આદેશો',

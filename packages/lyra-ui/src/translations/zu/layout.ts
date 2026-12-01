@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Isinyathelo esingenasihloko',
   reorderMovePending: 'Ukuhlela kabusha kusalindile.',
   reorderMoveCancelled: 'Ukuhlela kabusha kukhanseliwe.',
+  reorderItemMovedPosition: 'Kuyiswe endaweni {index}',
   commandPaletteResultCount: {
     one: '{count} umyalo',
     other: '{count} imiyalo',

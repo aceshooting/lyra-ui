@@ -1973,6 +1973,32 @@ emitted `order`.
 <!-- Moving "email" up emits order ["id", "email", "created", "name"]. -->
 ```
 
+A `controlled` list can render one window of a longer host-owned sequence — a page, or a
+virtualized slice. `has-previous`/`has-next` say rows exist outside the mounted window on that side,
+so the edge row's move control and Ctrl/Cmd+Arrow stay enabled toward it instead of disabling at
+the window edge. Moving out of the window emits a cross-window `lr-reorder-request` whose detail
+adds `value` (the moved row) and `crossWindow` (`'previous'` or `'next'`); the host swaps the row
+with its neighbour in its own data and, in its next render, shows whichever window should hold the
+row now (the adjacent page, or the same rows shifted by one). Once a different window — or the same
+rows at a new `window-start` — settles with the moved `value` mounted, the list restores focus to
+that row's move control and announces its position. `window-start` offsets the emitted indexes and
+the announced position to the whole sequence; `total-count` supplies the announced total, and
+without it a windowed list announces the position alone (`reorderItemMovedPosition`). Update
+`window-start` in the same render as the rows it describes, and re-render after the event
+dispatch rather than inside the listener — a synchronous membership change during dispatch
+cancels the move, as for any request.
+
+```html
+<!-- Rows 10-12 of 30: the first row can move onto page one, the last onto page three. -->
+<lr-reorder-list label="Playlist" controlled has-previous has-next window-start="10" total-count="30">
+  <lr-reorder-item value="track-11">Track 11</lr-reorder-item>
+  <lr-reorder-item value="track-12">Track 12</lr-reorder-item>
+  <lr-reorder-item value="track-13">Track 13</lr-reorder-item>
+</lr-reorder-list>
+<!-- Moving "track-11" up emits { order: ["track-12", "track-13"], fromIndex: 10, toIndex: 9,
+     value: "track-11", crossWindow: "previous" }. -->
+```
+
 Movement boundaries reconcile once after an accepted internal move; native slot changes and item
 identity changes remain authoritative. An explicit item `aria-label` avoids content-name
 observation; otherwise the item refreshes its cached accessible name when slotted content changes.
@@ -1993,11 +2019,30 @@ observation; otherwise the item refreshes its cached accessible name when slotte
   moved `value` entirely (removes or renames that row) cancels it silently, with no announcement.
   Toggling this off while a reconciliation is pending drops it rather than leaving the list stuck
   busy.
+- `hasPrevious: boolean = false` (`has-previous`) — while `controlled`, rows exist before the
+  mounted window: the first movable row's move-up control and Ctrl/Cmd+ArrowUp stay enabled and emit
+  a cross-window request (`crossWindow: 'previous'`). Ignored unless `controlled`.
+- `hasNext: boolean = false` (`has-next`) — the same after the last mounted row
+  (`crossWindow: 'next'`). Ignored unless `controlled`.
+- `windowStart: number = 0` (`window-start`) — while `controlled`, the 0-based sequence position of
+  the first mounted valid row; offsets `fromIndex`/`toIndex` and the announced position. Blank,
+  negative and non-finite values read as `0`. Ignored unless `controlled`.
+- `totalCount?: number` (attribute `total-count`) — while `controlled`, the whole
+  sequence's length, used as the announced total. Unset, a list with `hasPrevious`, `hasNext` or a
+  nonzero `windowStart` announces only the position. Ignored unless `controlled`.
 
 **Events:** `lr-reorder-request`
 (`detail: LyraReorderDetail { readonly order: readonly string[], readonly fromIndex: number,
-readonly toIndex: number }`, cancelable) — fired before a move is applied; `order` is an immutable
-snapshot of every valid item's stable `value` in the order the move WOULD produce. Uncanceled, the
+readonly toIndex: number, readonly value?: string, readonly crossWindow?: LyraReorderCrossWindow }`,
+cancelable) — fired before a move is applied; `order` is an immutable
+snapshot of every valid item's stable `value` in the order the move WOULD produce.
+While `controlled`, `fromIndex`/`toIndex` are offset by `windowStart`. Only a cross-window move
+carries `value` and `crossWindow` (`'previous' | 'next'`); its `order` is the mounted window
+without the departing row, and `toIndex` is the position just outside the window
+(`windowStart - 1`, or `windowStart` plus the mounted count). A cross-window move completes once a
+different window, or a new `windowStart`, settles with the moved `value` mounted; a settled
+re-render without that `value` (the host kept a page the row left) completes silently, with no
+focus restore. In-window details keep exactly `{ order, fromIndex, toIndex }`. Uncanceled, the
 move applies synchronously only if the exact mover, target, membership, order, identities, and
 availability remain valid after dispatch — or, while `controlled`, starts waiting for the host's
 own re-render to reach that `order` instead. `preventDefault()` holds the move instead: the
@@ -2035,7 +2080,9 @@ between rows.
 **Known gotchas:**
 
 - Boundary-disabled state (`atStart`/`atEnd`), `listDisabled`, and `pending` are readonly effective
-  state computed by the owning list and exposed through item custom states.
+  state computed by the owning list and exposed through item custom states. `atStart`/`atEnd` stay
+  positional within the mounted rows, so with `hasPrevious`/`hasNext` an edge row is `atStart` yet
+  its move control stays enabled toward the neighbouring window.
 - Every item requires a unique, nonempty stable `value`. Missing, whitespace-only, and later
   duplicate identities remain visible but their move actions are unavailable until corrected.
 - Ctrl/Cmd+Arrow is consumed only for a valid owned move. A boundary/no-op gesture or one from a
@@ -6845,7 +6892,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly order: readonly string[];
     readonly fromIndex: number;
     readonly toIndex: number;
+    readonly value?: string;
+    readonly crossWindow?: LyraReorderCrossWindow;
   }`
+  `LyraReorderCrossWindow = 'previous' | 'next'` — the side of a `controlled` list's mounted window
+  a cross-window move leaves through.
 
 - **`components-layout-responsive-panel-responsive-panel-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/layout/responsive-panel/responsive-panel.class.js`.

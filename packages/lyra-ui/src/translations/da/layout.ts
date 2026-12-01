@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Unavngivet trin',
   reorderMovePending: 'Omarrangering afventer.',
   reorderMoveCancelled: 'Omarrangering annulleret.',
+  reorderItemMovedPosition: 'Flyttet til position {index}',
   commandPaletteResultCount: {
     one: '{count} kommando',
     other: '{count} kommandoer',

@@ -132,12 +132,15 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
    *  stay positional. Toggling it refreshes the owning list's move availability. */
   @property({ type: Boolean, reflect: true }) locked = false;
 
-  /** Whether this is the first valid item in the owning list. Readonly. */
+  /** Whether this is the first valid item in the owning list. Readonly. Positional among the
+   *  mounted rows: a `controlled` list with `hasPrevious` keeps this row's move-up control enabled
+   *  even though it is at the start. */
   get atStart(): boolean {
     return this.ownerState.atStart;
   }
 
-  /** Whether this is the last valid item in the owning list. Readonly. */
+  /** Whether this is the last valid item in the owning list. Readonly. Positional among the
+   *  mounted rows, like `atStart` (see the owning list's `hasNext`). */
   get atEnd(): boolean {
     return this.ownerState.atEnd;
   }
@@ -220,7 +223,6 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
       this.ownerState.busy ||
       this.locked ||
       !hasValidIdentity ||
-      this.atStart ||
       this.ownerState.upBlocked
     );
   }
@@ -236,7 +238,6 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
       this.ownerState.busy ||
       this.locked ||
       !hasValidIdentity ||
-      this.atEnd ||
       this.ownerState.downBlocked
     );
   }
@@ -246,7 +247,8 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
    *  reason -- this item's own `disabled` or `locked`, the owning list's `listDisabled`, a move
    *  held or a controlled reconciliation pending anywhere in the list (`busy`), an invalid
    *  identity, or the requested direction already being this item's boundary or offering only
-   *  locked rows. Returns whether focus moved. The
+   *  locked rows (unless the owning `controlled` list has rows outside its window that way).
+   *  Returns whether focus moved. The
    *  move controls are composed `<lr-icon-button>`s, which expose `disabled` and `focus()` but are
    *  not `HTMLButtonElement`s; read both structurally. */
   focusMoveButton(direction: 'up' | 'down'): boolean {

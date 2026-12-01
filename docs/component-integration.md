@@ -250,7 +250,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-realtime-session"></a>`lr-realtime-session` | conversation | `import '@aceshooting/lyra-ui/components/lr-realtime-session.js';` | none | `lr-audio-visualizer`, `lr-badge`, `lr-push-to-talk`, `lr-transcript-feed` | `lr-live-region` | 59.7 KiB |
 | <a id="lr-relative-time"></a>`lr-relative-time` | utility | `import '@aceshooting/lyra-ui/components/lr-relative-time.js';` | none | none | none | 25.1 KiB |
 | <a id="lr-reorder-item"></a>`lr-reorder-item` | layout | `import '@aceshooting/lyra-ui/components/lr-reorder-item.js';` | none | `lr-icon-button` | none | 37.1 KiB |
-| <a id="lr-reorder-list"></a>`lr-reorder-list` | layout | `import '@aceshooting/lyra-ui/components/lr-reorder-list.js';` | none | `lr-live-region`, `lr-reorder-item` | `lr-icon-button` | 47 KiB |
+| <a id="lr-reorder-list"></a>`lr-reorder-list` | layout | `import '@aceshooting/lyra-ui/components/lr-reorder-list.js';` | none | `lr-live-region`, `lr-reorder-item` | `lr-icon-button` | 47.7 KiB |
 | <a id="lr-research-progress"></a>`lr-research-progress` | retrieval | `import '@aceshooting/lyra-ui/components/lr-research-progress.js';` | none | `lr-empty` | none | 42.6 KiB |
 | <a id="lr-resize-observer"></a>`lr-resize-observer` | utility | `import '@aceshooting/lyra-ui/components/lr-resize-observer.js';` | none | none | none | 29.3 KiB |
 | <a id="lr-responsive-panel"></a>`lr-responsive-panel` | layout | `import '@aceshooting/lyra-ui/components/lr-responsive-panel.js';` | none | none | none | 45.1 KiB |

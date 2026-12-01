@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Nomsiz qadam',
   reorderMovePending: 'Qayta tartiblash kutilmoqda.',
   reorderMoveCancelled: 'Qayta tartiblash bekor qilindi.',
+  reorderItemMovedPosition: '{index}-oʻringa koʻchirildi',
   commandPaletteResultCount: {
     one: '{count} buyrugʻi',
     other: '{count} ta buyruq',

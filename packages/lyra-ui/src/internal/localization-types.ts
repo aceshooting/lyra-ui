@@ -1673,6 +1673,7 @@ export type LyraMessageKey =
   | 'reorderMovePending'
   | 'reorderMoveCancelled'
   | 'reorderItemMoved'
+  | 'reorderItemMovedPosition'
   | 'signaturePad'
   | 'signaturePadLabel'
   | 'signaturePadInstructions'

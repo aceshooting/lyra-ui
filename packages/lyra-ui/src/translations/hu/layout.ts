@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Névtelen lépés',
   reorderMovePending: 'Átrendezés folyamatban.',
   reorderMoveCancelled: 'Átrendezés megszakítva.',
+  reorderItemMovedPosition: 'Áthelyezve, új pozíció: {index}',
   commandPaletteResultCount: {
     one: '{count} parancsot',
     other: '{count} parancsot',

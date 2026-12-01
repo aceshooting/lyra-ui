@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Sadarkaa maqaa hin qabne',
   reorderMovePending: 'Tartiiba jijjiiruun eegamaa jira.',
   reorderMoveCancelled: 'Tartiiba jijjiiruun haqame.',
+  reorderItemMovedPosition: 'Gara iddoo {index}tti siqfame',
   commandPaletteResultCount: {
     one: '{count} ajaja',
     other: '{count} ajajoota',

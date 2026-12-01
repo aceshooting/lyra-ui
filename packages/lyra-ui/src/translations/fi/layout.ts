@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Nimetön vaihe',
   reorderMovePending: 'Järjestyksen muutos odottaa.',
   reorderMoveCancelled: 'Järjestyksen muutos peruttu.',
+  reorderItemMovedPosition: 'Siirretty kohtaan {index}',
   commandPaletteResultCount: {
     one: '{count}-komento',
     other: '{count} komentoa',

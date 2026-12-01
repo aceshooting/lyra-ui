@@ -12614,15 +12614,24 @@ export interface LyraComponentTypeMap {
       LyraReorderList,
       | 'controlled'
       | 'disabled'
+      | 'hasNext'
+      | 'hasPrevious'
       | 'label'
       | 'locale'
-      | 'strings',
+      | 'strings'
+      | 'totalCount'
+      | 'windowStart',
       {}
     >;
     events: LyraReorderListEventMap;
     eventNames:       | 'lr-reorder-request';
     cssNames:       | '--lr-reorder-list-gap';
-    attributeAliases: {};
+    attributeAliases: {
+      'has-next'?: LyraReorderList['hasNext'];
+      'has-previous'?: LyraReorderList['hasPrevious'];
+      'total-count'?: LyraReorderList['totalCount'];
+      'window-start'?: LyraReorderList['windowStart'];
+    };
   };
   'lr-research-progress': {
     element: LyraResearchProgress;

@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Ìgbésẹ̀ tí kò ní àkọlé',
   reorderMovePending: 'Títò lẹ́sẹ̀sẹ̀ ń dúró.',
   reorderMoveCancelled: 'A fagilé títò lẹ́sẹ̀sẹ̀.',
+  reorderItemMovedPosition: 'A gbé e sí ipò {index}',
   commandPaletteResultCount: {
     other: '{count} pase',
   },

@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Hakbang na walang pamagat',
   reorderMovePending: 'Nakabinbin ang muling pagsasaayos.',
   reorderMoveCancelled: 'Kinansela ang muling pagsasaayos.',
+  reorderItemMovedPosition: 'Inilipat sa posisyong {index}',
   commandPaletteResultCount: {
     one: '{count} na utos',
     other: '{count} mga utos',

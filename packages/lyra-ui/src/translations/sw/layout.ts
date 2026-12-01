@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Hatua isiyo na jina',
   reorderMovePending: 'Kupanga upya kunasubiri.',
   reorderMoveCancelled: 'Upangaji upya umeghairiwa.',
+  reorderItemMovedPosition: 'Imehamishwa hadi nafasi {index}',
   commandPaletteResultCount: {
     one: '{count} amri',
     other: '{count} amri',

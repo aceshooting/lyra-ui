@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Unbenannter Schritt',
   reorderMovePending: 'Neuordnung ausstehend.',
   reorderMoveCancelled: 'Neuordnung abgebrochen.',
+  reorderItemMovedPosition: 'An Position {index} verschoben',
   commandPaletteResultCount: {
     one: '{count} Befehl',
     other: '{count} Befehle',

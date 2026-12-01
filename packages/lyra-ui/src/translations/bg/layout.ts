@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Стъпка без заглавие',
   reorderMovePending: 'Пренареждането предстои.',
   reorderMoveCancelled: 'Пренареждането е отменено.',
+  reorderItemMovedPosition: 'Преместено на позиция {index}',
   commandPaletteResultCount: {
     one: '{count} команда',
     other: '{count} команди',

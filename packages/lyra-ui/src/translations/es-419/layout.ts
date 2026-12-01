@@ -9,6 +9,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   dashboardCellMoved: '{label} se movió a la columna {x}, fila {y}.',
   dashboardCellResized: '{label} se redimensionó a {w} de ancho y {h} de alto.',
+  reorderItemMovedPosition: 'Se movió a la posición {index}',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

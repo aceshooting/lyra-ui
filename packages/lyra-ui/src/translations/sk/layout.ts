@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'Krok bez názvu',
   reorderMovePending: 'Zmena poradia čaká.',
   reorderMoveCancelled: 'Zmena poradia zrušená.',
+  reorderItemMovedPosition: 'Presunuté na pozíciu {index}',
   commandPaletteResultCount: {
     few: '{count} príkazy',
     many: '{count} príkazu',

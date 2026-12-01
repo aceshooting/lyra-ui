@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'بے ناں قدم',
   reorderMovePending: 'ترتیب بدلنے دی اُڈیک اے۔',
   reorderMoveCancelled: 'ترتیب بدلنا منسوخ ہویا۔',
+  reorderItemMovedPosition: 'مقام {index} تے منتقل کیتا',
   commandPaletteResultCount: {
     one: '{count} کمانڈ',
     other: '{count} کمانڈاں',

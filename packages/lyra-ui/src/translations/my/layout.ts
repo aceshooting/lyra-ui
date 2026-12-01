@@ -54,6 +54,7 @@ const strings: LyraLocaleStrings = {
   drilldownUntitledNode: 'ခေါင်းစဉ်မရှိသော အဆင့်',
   reorderMovePending: 'အစီအစဉ်ပြောင်းရန် စောင့်ဆိုင်းနေသည်။',
   reorderMoveCancelled: 'အစီအစဉ်ပြောင်းခြင်း ပယ်ဖျက်လိုက်သည်။',
+  reorderItemMovedPosition: '{index} နေရာသို့ ရွှေ့လိုက်သည်',
   commandPaletteResultCount: {
     other: '{count} အမိန့်များ',
   },
