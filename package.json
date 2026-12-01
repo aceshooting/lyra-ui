@@ -118,6 +118,6 @@
       "maplibre-gl"
     ]
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "customElements": "packages/lyra-ui/custom-elements.json"
 }
