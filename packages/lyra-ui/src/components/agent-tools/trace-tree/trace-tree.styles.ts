@@ -288,11 +288,12 @@ export const styles = css`
     background: var(--lr-trace-tree-pending-color, var(--lr-color-text-quiet));
   }
   [part='bar'][data-status='running'] {
+    --_lr-trace-tree-running-fill: var(--lr-trace-tree-running-color, var(--lr-color-brand));
+    --_lr-trace-tree-running-stripe: var(--lr-trace-tree-running-stripe-bg, var(--lr-color-brand-quiet));
     background-image: repeating-linear-gradient(
       45deg,
-      var(--lr-trace-tree-running-color, var(--lr-color-brand)) 0 var(--lr-size-6px),
-      var(--lr-trace-tree-running-stripe-bg, var(--lr-color-brand-quiet)) var(--lr-size-6px)
-        calc(var(--lr-size-6px) * 2)
+      var(--_lr-trace-tree-running-fill) 0 var(--lr-size-6px),
+      var(--_lr-trace-tree-running-stripe) var(--lr-size-6px) calc(var(--lr-size-6px) * 2)
     );
     background-size: 200% 100%;
     animation: var(--_lr-motion-animation, lr-trace-tree-stripe
@@ -391,8 +392,8 @@ export const styles = css`
       border: var(--lr-border-width-thin) solid CanvasText;
     }
     [part='bar'][data-status='running'] {
-      --lr-trace-tree-running-color: CanvasText;
-      --lr-trace-tree-running-stripe-bg: Canvas;
+      --_lr-trace-tree-running-fill: CanvasText;
+      --_lr-trace-tree-running-stripe: Canvas;
     }
     [part='bar-track'] {
       background: Canvas;

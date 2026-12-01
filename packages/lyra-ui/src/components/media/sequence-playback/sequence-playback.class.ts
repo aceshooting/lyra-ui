@@ -551,7 +551,13 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
 
   private renderTransportButton(action: TransportAction, label: string): TemplateResult {
     const disabled = this.transportTarget(action) === undefined;
-    return html`<button part=${`transport-button ${action}-button`} type="button" aria-label=${label}
+    const part = {
+      first: 'first-button',
+      previous: 'previous-button',
+      next: 'next-button',
+      last: 'last-button',
+    }[action];
+    return html`<button part="transport-button ${part}" type="button" aria-label=${label}
       aria-disabled=${disabled ? 'true' : 'false'} tabindex=${disabled ? -1 : 0}
       @focus=${this.onControlFocus} @blur=${this.onControlBlur}
       @click=${() => {

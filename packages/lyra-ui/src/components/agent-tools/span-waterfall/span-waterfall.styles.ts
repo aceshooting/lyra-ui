@@ -167,12 +167,12 @@ export const styles = css`
     background: var(--lr-span-waterfall-denied-color, var(--lr-color-warning));
   }
   [part="bar"][data-tone="accent"] {
+    --_lr-span-waterfall-running-fill: var(--lr-span-waterfall-running-color, var(--lr-color-brand));
+    --_lr-span-waterfall-running-stripe: var(--lr-span-waterfall-running-stripe-color, var(--lr-color-brand-quiet));
     background-image: repeating-linear-gradient(
       45deg,
-      var(--lr-span-waterfall-running-color, var(--lr-color-brand)) 0
-        var(--lr-size-6px),
-      var(--lr-span-waterfall-running-stripe-color, var(--lr-color-brand-quiet))
-        var(--lr-size-6px) calc(var(--lr-size-6px) * 2)
+      var(--_lr-span-waterfall-running-fill) 0 var(--lr-size-6px),
+      var(--_lr-span-waterfall-running-stripe) var(--lr-size-6px) calc(var(--lr-size-6px) * 2)
     );
     background-size: 200% 100%;
     animation: var(--_lr-motion-animation, lr-span-waterfall-stripe
@@ -251,8 +251,8 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part='bar'][data-tone='accent'] {
-      --lr-span-waterfall-running-color: CanvasText;
-      --lr-span-waterfall-running-stripe-color: Canvas;
+      --_lr-span-waterfall-running-fill: CanvasText;
+      --_lr-span-waterfall-running-stripe: Canvas;
     }
     [part='bar'][data-tone='neutral'] {
       background-color: transparent;
