@@ -56,11 +56,11 @@ export const styles = css`
   }
   :is([part='segment'], .swatch):where([data-hatch]) {
     --_lr-time-strip-hatch-ink: var(--_lr-time-strip-hatch, var(--lr-color-text, CanvasText));
-    /* Keep the stripe geometry available before the document theme loads. */
-    --_lr-time-strip-hatch-stroke: var(--lr-border-width-thin, 1px);
+    /* Scale the stripes with the inherited type before the document theme loads. */
+    --_lr-time-strip-hatch-stroke: var(--lr-border-width-thin, calc(1lh / 16));
     background-image: repeating-linear-gradient(-45deg,
       var(--_lr-time-strip-hatch-ink) 0 var(--_lr-time-strip-hatch-stroke),
-      transparent var(--_lr-time-strip-hatch-stroke) var(--lr-space-2xs, 0.125rem));
+      transparent var(--_lr-time-strip-hatch-stroke) var(--lr-space-2xs, calc(1lh / 8)));
   }
   [part='segment'] {
     position: absolute;
