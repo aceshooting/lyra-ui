@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
-  buildGeoJsonPropertyDiff,
+  buildGeoJsonUpdateDiff,
   buildProjectedGeoJsonPropertyDiff,
   projectAdmittedGeoJson,
   projectGeoJson,
@@ -18,7 +18,7 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     const before = collection(feature('a', point(1, 2), { v: 1 }), feature('b', point(3, 4), { v: 2 }));
     const after = collection(feature('a', moved, { v: 1 }), feature('b', point(3, 4), { v: 2 }));
     const snapshot = structuredClone(after);
-    const diff = buildGeoJsonPropertyDiff(before, after);
+    const diff = buildGeoJsonUpdateDiff(before, after);
     expect(diff).to.deep.equal({
       update: [{ id: 'a', newGeometry: { type: 'Point', coordinates: [5, 6] }, addOrUpdateProperties: [], removeProperties: [] }],
     });
@@ -28,7 +28,7 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
 
   it('combines a geometry type change with property additions and removals in one update', () => {
     const line = { type: 'LineString', coordinates: [[0, 0], [1, 1]] };
-    const diff = buildGeoJsonPropertyDiff(
+    const diff = buildGeoJsonUpdateDiff(
       collection(feature(7, point(0), { keep: 1, drop: 2 })),
       collection(feature(7, line, { keep: 3, add: 4 })),
     );
@@ -41,7 +41,7 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
   });
 
   it('removes and adds features while updating a retained geometry', () => {
-    const diff = buildGeoJsonPropertyDiff(
+    const diff = buildGeoJsonUpdateDiff(
       collection(feature('a', point(0)), feature('gone', point(9))),
       collection(feature('a', point(1)), feature('new', point(2))),
     );
@@ -51,7 +51,7 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
   });
 
   it('treats numeric and string ids as different features', () => {
-    const diff = buildGeoJsonPropertyDiff(collection(feature(1, point(0))), collection(feature('1', point(1))));
+    const diff = buildGeoJsonUpdateDiff(collection(feature(1, point(0))), collection(feature('1', point(1))));
     expect(diff?.remove).to.deep.equal([1]);
     expect(diff?.add?.map((entry) => entry.id)).to.deep.equal(['1']);
     expect(diff?.update).to.deep.equal([]);
@@ -62,20 +62,20 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     const duplicate = collection(feature('a', point(0)), feature('a', point(1)));
     const missing = collection(feature('a', point(0)), feature(undefined, point(1)));
     for (const unsafe of [duplicate, missing]) {
-      expect(buildGeoJsonPropertyDiff(safe, unsafe)).to.equal(null);
-      expect(buildGeoJsonPropertyDiff(unsafe, safe)).to.equal(null);
+      expect(buildGeoJsonUpdateDiff(safe, unsafe)).to.equal(null);
+      expect(buildGeoJsonUpdateDiff(unsafe, safe)).to.equal(null);
     }
   });
 
   it('falls back when a changed geometry has no newGeometry form or a bbox changes', () => {
-    expect(buildGeoJsonPropertyDiff(collection(feature('a', point(0))), collection(feature('a', null)))).to.equal(null);
-    expect(buildGeoJsonPropertyDiff(collection(feature('a', point(0))), collection({ type: 'Feature', id: 'a', properties: {} }))).to.equal(null);
+    expect(buildGeoJsonUpdateDiff(collection(feature('a', point(0))), collection(feature('a', null)))).to.equal(null);
+    expect(buildGeoJsonUpdateDiff(collection(feature('a', point(0))), collection({ type: 'Feature', id: 'a', properties: {} }))).to.equal(null);
     const boxed = (bbox: number[]) => collection({ type: 'Feature', id: 'a', bbox, geometry: point(0), properties: {} });
-    expect(buildGeoJsonPropertyDiff(boxed([0, 0, 1, 1]), boxed([0, 0, 2, 2]))).to.equal(null);
+    expect(buildGeoJsonUpdateDiff(boxed([0, 0, 1, 1]), boxed([0, 0, 2, 2]))).to.equal(null);
   });
 
   it('accepts a geometry added to a feature that had none', () => {
-    const diff = buildGeoJsonPropertyDiff(collection(feature('a', null)), collection(feature('a', point(3))));
+    const diff = buildGeoJsonUpdateDiff(collection(feature('a', null)), collection(feature('a', point(3))));
     expect(diff?.update).to.deep.equal([{ id: 'a', newGeometry: point(3), addOrUpdateProperties: [], removeProperties: [] }]);
   });
 

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { buildGeoJsonPropertyDiff, projectAdmittedGeoJson, projectGeoJson } from './map-geojson-diff.js';
+import { buildGeoJsonUpdateDiff, projectAdmittedGeoJson, projectGeoJson } from './map-geojson-diff.js';
 
 function collection(properties: unknown, geometry: unknown = { type: 'Point', coordinates: [1, 2] }) {
   return { type: 'FeatureCollection', features: [{ type: 'Feature', id: 'point', properties, geometry }] };
@@ -12,7 +12,7 @@ describe('map GeoJSON projection boundaries', () => {
       const projection = projectGeoJson(before);
       expect(projection.collection !== undefined).to.equal(true);
       expect(projection.diagnostics.map(feature => [...feature.properties])).to.deep.equal([[]]);
-      expect(buildGeoJsonPropertyDiff(before, collection({ score: 2 }))).to.deep.equal({ update: [
+      expect(buildGeoJsonUpdateDiff(before, collection({ score: 2 }))).to.deep.equal({ update: [
         { id: 'point', addOrUpdateProperties: [{ key: 'score', value: 2 }], removeProperties: [] },
       ] });
     }
@@ -30,7 +30,7 @@ describe('map GeoJSON projection boundaries', () => {
       expect(projection.diagnostics.map(feature => ({ id: feature.id, properties: [...feature.properties] }))).to.deep.equal([
         { id: 'safe', properties: [['safe', true]] },
       ]);
-      expect(buildGeoJsonPropertyDiff(collection({ score: 1 }), input)).to.equal(null);
+      expect(buildGeoJsonUpdateDiff(collection({ score: 1 }), input)).to.equal(null);
     }
     expect(reads).to.equal(0);
   });
@@ -39,7 +39,7 @@ describe('map GeoJSON projection boundaries', () => {
     const properties = Object.assign(Object.create({ inherited: 7 }) as Record<string, unknown>, { score: 1 });
     const before = collection(properties);
     expect(projectGeoJson(before).diagnostics.map(feature => [...feature.properties])).to.deep.equal([[['score', 1]]]);
-    expect(buildGeoJsonPropertyDiff(before, collection(null))).to.deep.equal({ update: [
+    expect(buildGeoJsonUpdateDiff(before, collection(null))).to.deep.equal({ update: [
       { id: 'point', addOrUpdateProperties: [], removeProperties: ['score'] },
     ] });
   });
@@ -61,10 +61,10 @@ describe('map GeoJSON projection boundaries', () => {
       expect(projection.diagnostics.map(feature => ({ id: feature.id, properties: [...feature.properties] }))).to.deep.equal([
         { id: 'point', properties: [['score', 1]] },
       ]);
-      expect(buildGeoJsonPropertyDiff(input, collection({ score: 2 }))).to.equal(null);
+      expect(buildGeoJsonUpdateDiff(input, collection({ score: 2 }))).to.equal(null);
     }
     expect(reads).to.equal(0);
-    expect(buildGeoJsonPropertyDiff(collection({ score: 1 }), collection({ score: 2 }))?.update).to.have.length(1);
+    expect(buildGeoJsonUpdateDiff(collection({ score: 1 }), collection({ score: 2 }))?.update).to.have.length(1);
   });
 
   it('carries geometry whose dimensions, members or member order change as newGeometry with the property diff', () => {
@@ -76,11 +76,11 @@ describe('map GeoJSON projection boundaries', () => {
     ]) {
       const after = collection({ score: 2 }, geometry);
       expect(projectGeoJson(after).collection !== undefined).to.equal(true);
-      expect(buildGeoJsonPropertyDiff(before, after)).to.deep.equal({ update: [
+      expect(buildGeoJsonUpdateDiff(before, after)).to.deep.equal({ update: [
         { id: 'point', newGeometry: geometry, addOrUpdateProperties: [{ key: 'score', value: 2 }], removeProperties: [] },
       ] });
     }
-    expect(buildGeoJsonPropertyDiff(before, collection({ score: 2 }))).to.deep.equal({ update: [
+    expect(buildGeoJsonUpdateDiff(before, collection({ score: 2 }))).to.deep.equal({ update: [
       { id: 'point', addOrUpdateProperties: [{ key: 'score', value: 2 }], removeProperties: [] },
     ] });
   });
@@ -90,7 +90,7 @@ describe('map GeoJSON projection boundaries', () => {
     for (let depth = 0; depth < 102; depth += 1) nested = { type: 'GeometryCollection', geometries: [nested] };
     const input = collection({ score: 1 }, nested);
     expect(projectGeoJson(input).collection).to.equal(undefined);
-    expect(buildGeoJsonPropertyDiff(input, collection({ score: 2 }))).to.equal(null);
+    expect(buildGeoJsonUpdateDiff(input, collection({ score: 2 }))).to.equal(null);
     for (const value of [null, undefined, 4, 'geojson']) {
       expect(projectAdmittedGeoJson(value)).to.deep.equal({ diagnostics: [], collection: undefined });
     }

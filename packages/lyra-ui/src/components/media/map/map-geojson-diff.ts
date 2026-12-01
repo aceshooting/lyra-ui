@@ -15,6 +15,17 @@ const GEOJSON_DIFF_FEATURE_LIMIT = 10_000;
 const GEOJSON_DIFF_VALUE_LIMIT = 50_000;
 const GEOJSON_DIFF_VALUES_PER_FEATURE = 4_096;
 const GEOJSON_DIFF_MAX_VALUES = 10_000_000;
+/** One `update` entry of {@link GeoJsonUpdateDiff}: the public property diff entry plus the
+ * caller's next geometry, present only when a retained feature's geometry changed. */
+export type GeoJsonUpdateDiffEntry = MapLibreGeoJsonDiff['update'][number] & { readonly newGeometry?: Geometry };
+
+/** The automatic diff this component sends to maplibre-gl's `updateData()`. It is a subtype of
+ * the public {@link MapLibreGeoJsonDiff}: every entry also carries `newGeometry` when a retained
+ * feature moved, which maplibre-gl's own diff accepts. */
+export interface GeoJsonUpdateDiff extends MapLibreGeoJsonDiff {
+  readonly update: readonly GeoJsonUpdateDiffEntry[];
+}
+
 function geometryWorkLimit(features: number): number {
   return Math.min(GEOJSON_DIFF_MAX_VALUES, Math.max(GEOJSON_DIFF_VALUE_LIMIT, features * GEOJSON_DIFF_VALUES_PER_FEATURE));
 }
@@ -461,7 +472,7 @@ function isGeometrySnapshot(value: unknown): boolean {
 export function buildProjectedGeoJsonPropertyDiff(
   previous: CanonicalGeoJsonProjection,
   next: CanonicalGeoJsonProjection,
-): MapLibreGeoJsonDiff | null {
+): GeoJsonUpdateDiff | null {
   const previousCollection = previous.collection;
   const nextCollection = next.collection;
   if (!previousCollection || !nextCollection) return null;
@@ -566,10 +577,19 @@ export function projectAdmittedGeoJson(value: unknown, refresh = false): Canonic
   return projection;
 }
 
+/** {@link buildProjectedGeoJsonPropertyDiff} over two raw GeoJSON values, keeping `newGeometry`
+ * in the result type. */
+export function buildGeoJsonUpdateDiff(previous: unknown, next: unknown): GeoJsonUpdateDiff | null {
+  const comparableValues = new WeakMap<object, unknown>();
+  return buildProjectedGeoJsonPropertyDiff(projectGeoJson(previous, comparableValues), projectGeoJson(next, comparableValues));
+}
+
+/** Builds the automatic `updateData()` diff between two GeoJSON values, or `null` when the change
+ * needs a whole-source `setData()`. A retained feature whose geometry moved also carries the
+ * caller's next geometry as `newGeometry` on its `update` entry. */
 export function buildGeoJsonPropertyDiff(
   previous: unknown,
   next: unknown,
 ): MapLibreGeoJsonDiff | null {
-  const comparableValues = new WeakMap<object, unknown>();
-  return buildProjectedGeoJsonPropertyDiff(projectGeoJson(previous, comparableValues), projectGeoJson(next, comparableValues));
+  return buildGeoJsonUpdateDiff(previous, next);
 }

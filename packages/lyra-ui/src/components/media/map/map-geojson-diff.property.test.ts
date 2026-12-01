@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { buildGeoJsonPropertyDiff } from './map-geojson-diff.js';
+import { buildGeoJsonUpdateDiff } from './map-geojson-diff.js';
 
 it('emits exactly the changed score for stable ids and equivalent geometry without changing caller data', () => {
   const inputs = fc.record({
@@ -23,7 +23,7 @@ it('emits exactly the changed score for stable ids and equivalent geometry witho
     const beforeValue = structuredClone(before);
     const afterValue = structuredClone(after);
 
-    const actual = buildGeoJsonPropertyDiff(before, after);
+    const actual = buildGeoJsonUpdateDiff(before, after);
     const expected = {
       update: beforeScore === afterScore ? [] : [{
         id, addOrUpdateProperties: [{ key: 'score', value: afterScore }], removeProperties: [],
@@ -46,7 +46,7 @@ interface DiffFeature { type: 'Feature'; id?: DiffId; geometry: unknown; propert
 
 /** Mirrors maplibre-gl's `applySourceDiff()` order: remove, add, then per-feature geometry and
  * property updates on a shallow copy, in a Map keyed by feature id. */
-function applyDiff(previous: readonly DiffFeature[], diff: NonNullable<ReturnType<typeof buildGeoJsonPropertyDiff>>): DiffFeature[] {
+function applyDiff(previous: readonly DiffFeature[], diff: NonNullable<ReturnType<typeof buildGeoJsonUpdateDiff>>): DiffFeature[] {
   const features = new Map<DiffId, DiffFeature>(previous.map((entry) => [entry.id!, entry]));
   for (const id of diff.remove ?? []) features.delete(id);
   for (const entry of diff.add ?? []) features.set(entry.id!, entry as unknown as DiffFeature);
@@ -93,7 +93,7 @@ it('applies the diff to the previous collection to yield exactly the next one', 
     const addressable = (features: readonly DiffFeature[]) =>
       features.every((entry) => entry.id !== undefined) && new Set(features.map((entry) => entry.id)).size === features.length;
 
-    const diff = buildGeoJsonPropertyDiff(before, after);
+    const diff = buildGeoJsonUpdateDiff(before, after);
     expect(diff === null).to.equal(!addressable(previous) || !addressable(next));
     if (diff) {
       expect(normalized(applyDiff(previous, diff))).to.deep.equal(normalized(next));

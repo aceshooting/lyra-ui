@@ -6770,7 +6770,6 @@ These named interfaces and helper signatures are available to typed integrations
     readonly add?: readonly Feature[];
     readonly update: readonly {
       readonly id: string | number;
-      readonly newGeometry?: Geometry;
       readonly addOrUpdateProperties: readonly {
         readonly key: string;
         readonly value: unknown;
