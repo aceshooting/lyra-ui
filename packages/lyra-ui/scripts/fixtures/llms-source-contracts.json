@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "1731760ea29e3e2d6375",
+      "fingerprint": "35b823b2f00087380653",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "1cffdc87c66b028323f3",
+      "fingerprint": "810694e88af8530f29ee",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "7cdfb49de7a9a8dbfc41",
+      "fingerprint": "5ce304661f2f46f789d4",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "b31bc77c21646c356630",
+      "fingerprint": "7767f35e61686aa640d0",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -14615,7 +14615,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "f18b6853f0032e2e7f46",
+      "fingerprint": "b445c35f0960ac28b02e",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15561,7 +15561,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "89a56522e7cfc06b2c05",
+      "fingerprint": "f570327ed91849ebd4ba",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15695,7 +15695,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "f84d81a0388c28e3c18c",
+      "fingerprint": "238afe7aeb6f38465207",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16297,7 +16297,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "a3de638fe2445182aa57",
+      "fingerprint": "84d1281ee3316be7065f",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16313,7 +16313,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "809eb06f93169125121e",
+      "fingerprint": "b35bc014e894d85ae184",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16329,7 +16329,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "52ee24ebcfe41a4006db",
+      "fingerprint": "219119fe143e4cf723ea",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16856,7 +16856,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "2dadbcaba72fe5f95036",
+      "fingerprint": "573169ece8cc236270a5",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16873,7 +16873,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "014fbc212d44d0501067",
+      "fingerprint": "395180504fa9525d8547",
       "routes": [
         "src/vue.ts"
       ],
@@ -17265,7 +17265,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "e2b475d5a96e42334e74",
+      "fingerprint": "36a8a57b404141295ae9",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17290,7 +17290,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "9c5f7481da17fdef616b",
+      "fingerprint": "d44cbddfad4402905ba8",
       "routes": [
         "src/localization.ts"
       ],
@@ -23170,7 +23170,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "ddc60bf52e6685ce84d9",
+      "fingerprint": "b665c7051c0d1363f087",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24257,6 +24257,78 @@
         "kind": "utility",
         "name": "components-forms-period-picker-period-picker-contracts",
         "declaration": "LyraPeriodPickerChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/utility/element-picker/element-picker.class.ts",
+      "exportName": "LyraElementPickDetail",
+      "kind": "interface",
+      "fingerprint": "05d273622e4626282e38",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-element-picker.ts",
+        "src/components/utility/element-picker/element-picker.class.ts",
+        "src/components/utility/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-element-picker",
+        "declaration": "LyraElementPickDetail"
+      }
+    },
+    {
+      "module": "src/utilities/element-from-point.ts",
+      "exportName": "composedParentElement",
+      "kind": "function",
+      "fingerprint": "9fb3a0562bbed26a455f",
+      "routes": [
+        "src/utilities/element-from-point.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "element-from-point",
+        "declaration": "composedParentElement"
+      }
+    },
+    {
+      "module": "src/utilities/element-from-point.ts",
+      "exportName": "deepElementFromPoint",
+      "kind": "function",
+      "fingerprint": "71e8a7ee8b918322fc95",
+      "routes": [
+        "src/utilities/element-from-point.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "element-from-point",
+        "declaration": "deepElementFromPoint"
+      }
+    },
+    {
+      "module": "src/utilities/element-from-point.ts",
+      "exportName": "LyraDeepElementFromPointOptions",
+      "kind": "interface",
+      "fingerprint": "a918eabbe09076e18251",
+      "routes": [
+        "src/utilities/element-from-point.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "element-from-point",
+        "declaration": "LyraDeepElementFromPointOptions"
       }
     }
   ],

@@ -9,8 +9,8 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **329**
-- Exact same-test/same-instance populated or open axe evidence: **328**
+- Public tags: **330**
+- Exact same-test/same-instance populated or open axe evidence: **329**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
 - Visual-regression enrollment: **95** tags
@@ -166,6 +166,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-dropdown`](component-integration.md#lr-dropdown) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | N/A | source signal | not enrolled | not verified | unmeasured |
 | [`lr-dropdown-item`](component-integration.md#lr-dropdown-item) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-ebook-viewer`](component-integration.md#lr-ebook-viewer) | stable | automated | not recorded | not recorded | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | source signal | source signal | not enrolled | not verified | unmeasured |
+| [`lr-element-picker`](component-integration.md#lr-element-picker) | experimental | automated | source signal | source signal | not recorded | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-email-viewer`](component-integration.md#lr-email-viewer) | stable | automated | not recorded | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | not recorded | source signal | not enrolled | not verified | unmeasured |
 | [`lr-embedding-explorer`](component-integration.md#lr-embedding-explorer) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | source signal | source signal | not enrolled | not verified | measured |
 | [`lr-emoji-picker`](component-integration.md#lr-emoji-picker) | stable | automated | source signal | not recorded | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | source signal | not recorded | not enrolled | not verified | measured |

@@ -108,6 +108,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-dropdown': () => import('../components/overlays/overlay/dropdown.class.js').then((module) => module.LyraDropdown),
   'lr-dropdown-item': () => import('../components/layout/menu/dropdown-item.class.js').then((module) => module.LyraDropdownItem),
   'lr-ebook-viewer': () => import('../components/viewers/ebook-viewer/ebook-viewer.class.js').then((module) => module.LyraEbookViewer),
+  'lr-element-picker': () => import('../components/utility/element-picker/element-picker.class.js').then((module) => module.LyraElementPicker),
   'lr-email-viewer': () => import('../components/viewers/email-viewer/email-viewer.class.js').then((module) => module.LyraEmailViewer),
   'lr-embedding-explorer': () => import('../components/retrieval/embedding-explorer/embedding-explorer.class.js').then((module) => module.LyraEmbeddingExplorer),
   'lr-emoji-picker': () => import('../components/forms/emoji-picker/emoji-picker.class.js').then((module) => module.LyraEmojiPicker),

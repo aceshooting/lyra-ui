@@ -106,6 +106,7 @@ export const AUTOLOADER_TAGS = [
   'lr-dropdown',
   'lr-dropdown-item',
   'lr-ebook-viewer',
+  'lr-element-picker',
   'lr-email-viewer',
   'lr-embedding-explorer',
   'lr-emoji-picker',

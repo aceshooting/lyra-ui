@@ -2,6 +2,7 @@ export * from '../lr-copy-button.js';
 export * from '../lr-counter.js';
 export * from '../lr-diff-view.js';
 export * from '../lr-divider.js';
+export * from '../lr-element-picker.js';
 export * from '../lr-export-button.js';
 export * from '../lr-format-bytes.js';
 export * from '../lr-format-date.js';

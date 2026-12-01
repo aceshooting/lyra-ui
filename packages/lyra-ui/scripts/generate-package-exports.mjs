@@ -178,6 +178,7 @@ export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/data-spatial.ts',
   'src/utilities/deprecated-aliases.ts',
   'src/utilities/defined.ts',
+  'src/utilities/element-from-point.ts',
   'src/utilities/event-target.ts',
   'src/utilities/form-associated.ts',
   'src/utilities/form.ts',

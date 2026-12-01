@@ -9,7 +9,7 @@ is an explicit evidence gap, not a zero-byte claim. Each tag’s stable registra
 Raw byte counts and bundle SHA-256 digests are in
 `packages/lyra-ui/scripts/fixtures/component-integration.json`, keyed by tag, not repeated below.
 
-Coverage: **329 tags**, **329 measured gzip entries**, **0 not measured**.
+Coverage: **330 tags**, **330 measured gzip entries**, **0 not measured**.
 
 Dependency meaning: direct edges are tags rendered by this component or registration entries it
 imports directly. Transitive edges are other registrations reachable through those direct edges.
@@ -120,6 +120,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-dropdown"></a>`lr-dropdown` | overlays | `import '@aceshooting/lyra-ui/components/lr-dropdown.js';` | none | `lr-menu` | `lr-menu-item` | 85.1 KiB |
 | <a id="lr-dropdown-item"></a>`lr-dropdown-item` | layout | `import '@aceshooting/lyra-ui/components/lr-dropdown-item.js';` | none | `lr-menu` | `lr-menu-item` | 68.4 KiB |
 | <a id="lr-ebook-viewer"></a>`lr-ebook-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-ebook-viewer.js';` | `epubjs` | none | none | 59.1 KiB |
+| <a id="lr-element-picker"></a>`lr-element-picker` | utility | `import '@aceshooting/lyra-ui/components/lr-element-picker.js';` | none | none | none | 42 KiB |
 | <a id="lr-email-viewer"></a>`lr-email-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-email-viewer.js';` | `dompurify`, `postal-mime` | none | none | 59.2 KiB |
 | <a id="lr-embedding-explorer"></a>`lr-embedding-explorer` | retrieval | `import '@aceshooting/lyra-ui/components/lr-embedding-explorer.js';` | `@aceshooting/lyra-3d` | `lr-graph-legend` | none | 57.6 KiB |
 | <a id="lr-emoji-picker"></a>`lr-emoji-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-emoji-picker.js';` | `emoji-picker-element-data` | none | none | 53 KiB |

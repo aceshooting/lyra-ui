@@ -632,6 +632,16 @@ inlineSize: number; blockSize: number }> }`.
   the client-side routing recipe in the forms and accessibility guide.
   Its exact signatures are `isPlainPrimaryClick(event: LyraPlainClickInput): boolean` and
   `LyraPlainClickInput = Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>`.
+- **`element-from-point` → `deepElementFromPoint(x, y, options?)`, `composedParentElement(element)`**
+  — the deepest element painted at a viewport point, found through open shadow roots and slots
+  (`document.elementFromPoint()` stops at the outermost shadow host), with `exclude` making
+  overlays and their composed subtrees transparent; and one step up the composed tree (assigned
+  slot, else parent, else shadow host). `lr-element-picker` is built on them; see the utility
+  family reference. Their exact signatures are
+  `deepElementFromPoint(x: number, y: number, options?: LyraDeepElementFromPointOptions): Element | null`,
+  `composedParentElement(element: Element): Element | null`,
+  `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
+  and `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`.
 - **`format` → `formatNumber(value, locale?, options?)`, `formatDate(value, locale?, options?)`,
   `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
   pure, string-returning wrappers over the same memoized `Intl` formatter cache and locale

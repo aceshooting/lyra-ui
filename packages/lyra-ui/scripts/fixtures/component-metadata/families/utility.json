@@ -3,6 +3,7 @@
   "assignments": {
     "new-component-experimental": [
       "lr-counter",
+      "lr-element-picker",
       "lr-number-ticker",
       "lr-style-panel",
       "lr-transfer-manager"

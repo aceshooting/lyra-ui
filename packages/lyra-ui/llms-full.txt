@@ -40,7 +40,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Data display, dashboards & flow canvas** — 35 tags in `components/data/`
 - **Layout, navigation & structure** — 41 tags in `components/layout/`
 - **Overlays, status & feedback** — 23 tags in `components/overlays/`
-- **Utilities, formatting & observers** — 24 tags in `components/utility/`
+- **Utilities, formatting & observers** — 25 tags in `components/utility/`
 - **Media, files & maps** — 25 tags in `components/media/`
 - **Charts** — 13 tags in `components/charts/`
 - **Document & file viewers** — 24 tags in `components/viewers/`
@@ -187,7 +187,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 314
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 315
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -4946,6 +4946,16 @@ inlineSize: number; blockSize: number }> }`.
   the client-side routing recipe in the forms and accessibility guide.
   Its exact signatures are `isPlainPrimaryClick(event: LyraPlainClickInput): boolean` and
   `LyraPlainClickInput = Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>`.
+- **`element-from-point` → `deepElementFromPoint(x, y, options?)`, `composedParentElement(element)`**
+  — the deepest element painted at a viewport point, found through open shadow roots and slots
+  (`document.elementFromPoint()` stops at the outermost shadow host), with `exclude` making
+  overlays and their composed subtrees transparent; and one step up the composed tree (assigned
+  slot, else parent, else shadow host). `lr-element-picker` is built on them; see the utility
+  family reference. Their exact signatures are
+  `deepElementFromPoint(x: number, y: number, options?: LyraDeepElementFromPointOptions): Element | null`,
+  `composedParentElement(element: Element): Element | null`,
+  `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
+  and `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`.
 - **`format` → `formatNumber(value, locale?, options?)`, `formatDate(value, locale?, options?)`,
   `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
   pure, string-returning wrappers over the same memoized `Intl` formatter cache and locale
@@ -6421,6 +6431,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
+  'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerReactProps;
   'lr-emoji-picker': LyraEmojiPickerReactProps;
@@ -6881,6 +6892,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
+  'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
   'lr-embedding-explorer': LyraComponentTypeMap['lr-embedding-explorer']['element'];
   'lr-emoji-picker': LyraComponentTypeMap['lr-emoji-picker']['element'];
@@ -7212,6 +7224,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
+  'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerSvelteProps;
   'lr-emoji-picker': LyraEmojiPickerSvelteProps;
@@ -7713,6 +7726,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
+  'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerVueProps;
   'lr-emoji-picker': LyraEmojiPickerVueProps;
@@ -39630,6 +39644,98 @@ return it to `queued` until a worker starts it. A worker resuming an existing st
 ```
 
 Set `placement="floating" collapsed` on the same component for a compact floating queue.
+
+## `lr-element-picker`
+
+Experimental. Lets a user pick an element on the page, the way browser developer tools do: while
+`active`, an outline and a label tooltip follow the deepest element under the pointer, found through
+open shadow roots and slots. A click or tap picks it; Escape cancels. Use it for "report this
+element" feedback, visual editors, guided-tour authoring and annotation tools.
+
+**Properties:**
+
+- `active: boolean = false` (reflected) — picking is in progress. Picking and cancelling set it back
+  to `false`; setting it from script dispatches nothing.
+- `exclude: string = ''` — a selector list. Matching elements, with everything in their composed
+  subtrees (light DOM, shadow roots, slotted content), are ignored by hit testing and keyboard
+  navigation. The picker's own outline and tooltip are always excluded. An invalid selector excludes
+  nothing.
+- `highlightedElement: Element | null` (read-only) — the element currently highlighted.
+
+**Interaction:** pointer presses during picking are swallowed, so the page's click, focus and text
+selection handlers do not run. Touch works through pointer events; a press the browser cancels
+(`pointercancel`, for example when a touch becomes a scroll) picks nothing and clears the highlight.
+With an element highlighted, ArrowUp moves to its parent, ArrowDown to its first child and
+ArrowLeft/ArrowRight to the previous/next sibling, all in the composed tree, skipping boxless and
+excluded elements; ArrowLeft and ArrowRight swap under RTL. Without a highlight, the first arrow key
+highlights the focused element. Enter picks. Escape cancels through the shared overlay stack, so a
+picker started above an open dialog closes before the dialog does. Activation, keyboard moves,
+picking and cancelling are announced politely through the document's shared live region
+(`elementPickerActive`, `elementPickerPicked`, `elementPickerCancelled`).
+
+**Label:** the element's tag, then its accessible name or rendered text (read through slots and open
+shadow roots) in quotes, cut to 40 characters: `button "Save draft"`. A form control, editable
+content, or anything rendered inside a form-associated custom element is described by its labelling
+(`aria-label`, `aria-labelledby`, `<label>`, `title`) only, so values never appear in a label.
+
+**Events:**
+
+- `lr-element-hover` — the highlighted element changed. `detail` is
+  `LyraElementPickDetail { readonly element: Element; readonly rect: DOMRectReadOnly; readonly label: string }`.
+- `lr-element-pick` — an element was picked with a click, a tap or Enter; same detail. `active` is
+  already `false`, so a listener may set it to `true` again to keep picking.
+- `lr-element-pick-cancel` — picking was cancelled with Escape; `detail` is `null`.
+
+**CSS parts:** `outline` — the box around the highlighted element; `tooltip` — the label beside it.
+Neither receives pointer events. Both use fixed positioning in logical coordinates and are promoted
+to the browser top layer where supported, so they draw above dialogs.
+
+**CSS custom properties:** `--lr-element-picker-outline-color` (default: the brand colour) and
+`--lr-element-picker-fill` (default: a 12% brand tint). Forced colors draw the outline in
+`Highlight`; the outline stops animating under `prefers-reduced-motion: reduce`.
+
+```html
+<button id="report" type="button">Report an element</button>
+<lr-element-picker exclude="#report"></lr-element-picker>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-element-picker.js';
+
+  const picker = document.querySelector('lr-element-picker');
+  document.querySelector('#report').addEventListener('click', () => { picker.active = true; });
+  picker.addEventListener('lr-element-pick', (event) => {
+    const { element, rect, label } = event.detail;
+    console.log(label, rect.width, rect.height, element);
+  });
+</script>
+```
+
+### `deepElementFromPoint()` and `composedParentElement()`
+
+The hit test behind the picker is public, from
+`@aceshooting/lyra-ui/utilities/element-from-point.js`. `document.elementFromPoint()` stops at the
+outermost shadow host; `deepElementFromPoint(x, y, options?)` walks each tree's stacked hit list
+from the top down and enters every open shadow root, returning the element actually painted at
+viewport point `(x, y)`: a component's internal part, or light-DOM content slotted into it. Closed
+shadow roots report their host. It returns `null` outside the viewport or for non-finite coordinates.
+
+- `deepElementFromPoint(x: number, y: number, options?: LyraDeepElementFromPointOptions): Element | null`
+- `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
+  — `exclude` makes elements and their composed subtrees transparent, so whatever is painted below
+  is reported (pass your overlays here); `root` starts inside one document or shadow root.
+- `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`
+- `composedParentElement(element: Element): Element | null` — one step up the composed tree: the
+  assigned slot, else the parent element, else the shadow host; `null` above the document element.
+
+```js
+import { composedParentElement, deepElementFromPoint } from '@aceshooting/lyra-ui/utilities/element-from-point.js';
+
+document.addEventListener('pointermove', (event) => {
+  const hit = deepElementFromPoint(event.clientX, event.clientY, { exclude: [myOverlay] });
+  const path = [];
+  for (let node = hit; node; node = composedParentElement(node)) path.push(node.localName);
+  myOverlay.textContent = path.join(' < ');
+});
+```
 
 # Media, files & maps (`components/media/`)
 

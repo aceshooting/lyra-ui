@@ -782,6 +782,10 @@
       "types": "./dist/components/lr-ebook-viewer.d.ts",
       "default": "./dist/components/lr-ebook-viewer.js"
     },
+    "./components/lr-element-picker.js": {
+      "types": "./dist/components/lr-element-picker.d.ts",
+      "default": "./dist/components/lr-element-picker.js"
+    },
     "./components/lr-email-viewer.js": {
       "types": "./dist/components/lr-email-viewer.d.ts",
       "default": "./dist/components/lr-email-viewer.js"
@@ -1779,6 +1783,7 @@
     "./components/utility/counter/counter.class.js": "./dist/components/utility/counter/counter.class.js",
     "./components/utility/diff-view/diff-view.class.js": "./dist/components/utility/diff-view/diff-view.class.js",
     "./components/utility/divider/divider.class.js": "./dist/components/utility/divider/divider.class.js",
+    "./components/utility/element-picker/element-picker.class.js": "./dist/components/utility/element-picker/element-picker.class.js",
     "./components/utility/export-button/csv.js": "./dist/components/utility/export-button/csv.js",
     "./components/utility/export-button/export-button.class.js": "./dist/components/utility/export-button/export-button.class.js",
     "./components/utility/format/format-bytes.class.js": "./dist/components/utility/format/format-bytes.class.js",
@@ -1864,6 +1869,7 @@
     "./utilities/data-spatial.js": "./dist/utilities/data-spatial.js",
     "./utilities/defined.js": "./dist/utilities/defined.js",
     "./utilities/deprecated-aliases.js": "./dist/utilities/deprecated-aliases.js",
+    "./utilities/element-from-point.js": "./dist/utilities/element-from-point.js",
     "./utilities/event-target.js": "./dist/utilities/event-target.js",
     "./utilities/form-associated.js": "./dist/utilities/form-associated.js",
     "./utilities/form.js": "./dist/utilities/form.js",

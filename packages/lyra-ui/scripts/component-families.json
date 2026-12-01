@@ -327,6 +327,7 @@
     "transfer-manager": "utility",
     "todo-list": "data",
     "time-strip": "data",
-    "period-picker": "forms"
+    "period-picker": "forms",
+    "element-picker": "utility"
   }
 }

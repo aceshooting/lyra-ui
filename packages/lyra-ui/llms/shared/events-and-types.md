@@ -1253,6 +1253,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
+  'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerReactProps;
   'lr-emoji-picker': LyraEmojiPickerReactProps;
@@ -1713,6 +1714,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
+  'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
   'lr-embedding-explorer': LyraComponentTypeMap['lr-embedding-explorer']['element'];
   'lr-emoji-picker': LyraComponentTypeMap['lr-emoji-picker']['element'];
@@ -2044,6 +2046,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
+  'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerSvelteProps;
   'lr-emoji-picker': LyraEmojiPickerSvelteProps;
@@ -2545,6 +2548,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
+  'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerVueProps;
   'lr-emoji-picker': LyraEmojiPickerVueProps;

@@ -227,6 +227,7 @@ import type { LyraSourcePickerEventMap } from './components/retrieval/source-pic
 import type { LyraCopyButtonEventMap } from './components/utility/copy-button/copy-button.class.js';
 import type { LyraCounterEventMap } from './components/utility/counter/counter.class.js';
 import type { LyraDiffViewEventMap } from './components/utility/diff-view/diff-view.class.js';
+import type { LyraElementPickerEventMap } from './components/utility/element-picker/element-picker.class.js';
 import type { LyraExportButtonEventMap } from './components/utility/export-button/export-button.class.js';
 import type { LyraIconEventMap } from './components/utility/icon/icon.class.js';
 import type { LyraIntersectionObserverEventMap } from './components/utility/intersection-observer/intersection-observer.class.js';
@@ -1220,6 +1221,24 @@ export type LyraEdgeLeaveEvent = LyraGraphEventMap['lr-edge-leave'];
  * `LyraMessageActionsEventMap['lr-edit']`.
  */
 export type LyraEditEvent = LyraMessageActionsEventMap['lr-edit'];
+
+/**
+ * `lr-element-hover` — dispatched by `<lr-element-picker>`; detail
+ * `LyraElementPickerEventMap['lr-element-hover']`.
+ */
+export type LyraElementHoverEvent = LyraElementPickerEventMap['lr-element-hover'];
+
+/**
+ * `lr-element-pick` — dispatched by `<lr-element-picker>`; detail
+ * `LyraElementPickerEventMap['lr-element-pick']`.
+ */
+export type LyraElementPickEvent = LyraElementPickerEventMap['lr-element-pick'];
+
+/**
+ * `lr-element-pick-cancel` — dispatched by `<lr-element-picker>`; detail
+ * `LyraElementPickerEventMap['lr-element-pick-cancel']`.
+ */
+export type LyraElementPickCancelEvent = LyraElementPickerEventMap['lr-element-pick-cancel'];
 
 /**
  * `lr-engine-fallback` — dispatched by 7 components: `<lr-chart-3d>`, `<lr-embedding-explorer>`,
@@ -4197,6 +4216,9 @@ export interface LyraGlobalEventMap {
   'lr-edge-enter': LyraEdgeEnterEvent;
   'lr-edge-leave': LyraEdgeLeaveEvent;
   'lr-edit': LyraEditEvent;
+  'lr-element-hover': LyraElementHoverEvent;
+  'lr-element-pick': LyraElementPickEvent;
+  'lr-element-pick-cancel': LyraElementPickCancelEvent;
   'lr-engine-fallback': LyraEngineFallbackEvent;
   'lr-entity-open': LyraEntityOpenEvent;
   'lr-entity-select': LyraEntitySelectEvent;

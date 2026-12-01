@@ -614,6 +614,10 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   periodPickerDay: 'Daily',
   periodPickerCustom: 'Custom range',
   periodPickerApply: 'Apply',
+  elementPickerActive:
+    'Element picker on. Point at an element and click to pick it, or use the arrow keys and press Enter. Press Escape to cancel.',
+  elementPickerPicked: 'Picked {label}',
+  elementPickerCancelled: 'Element picking cancelled',
   timeInputLabel: 'Time',
   timeInputHour: 'Hour',
   timeInputMinute: 'Minute',

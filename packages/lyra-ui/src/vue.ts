@@ -241,6 +241,8 @@ export type LyraDropdownItemVueProps = LyraVueCustomElement<'lr-dropdown-item'>;
 
 export type LyraEbookViewerVueProps = LyraVueCustomElement<'lr-ebook-viewer'>;
 
+export type LyraElementPickerVueProps = LyraVueCustomElement<'lr-element-picker'>;
+
 export type LyraEmailViewerVueProps = LyraVueCustomElement<'lr-email-viewer'>;
 
 export type LyraEmbeddingExplorerVueProps = LyraVueCustomElement<'lr-embedding-explorer'>;
@@ -796,6 +798,7 @@ export interface LyraVueGlobalComponents {
   'lr-dropdown': LyraDropdownVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
+  'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerVueProps;
   'lr-emoji-picker': LyraEmojiPickerVueProps;

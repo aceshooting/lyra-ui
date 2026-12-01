@@ -246,6 +246,8 @@ export type LyraDropdownItemReactProps = LyraReactElementProps<'lr-dropdown-item
 
 export type LyraEbookViewerReactProps = LyraReactElementProps<'lr-ebook-viewer'>;
 
+export type LyraElementPickerReactProps = LyraReactElementProps<'lr-element-picker'>;
+
 export type LyraEmailViewerReactProps = LyraReactElementProps<'lr-email-viewer'>;
 
 export type LyraEmbeddingExplorerReactProps = LyraReactElementProps<'lr-embedding-explorer'>;
@@ -801,6 +803,7 @@ export interface LyraReactIntrinsicElements {
   'lr-dropdown': LyraDropdownReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
+  'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerReactProps;
   'lr-emoji-picker': LyraEmojiPickerReactProps;

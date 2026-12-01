@@ -58,6 +58,7 @@
       "lr-chord",
       "lr-choropleth",
       "lr-counter",
+      "lr-element-picker",
       "lr-help",
       "lr-image-editor",
       "lr-number-ticker",
@@ -42256,7 +42257,7 @@
     "current": {
       "version": "33.11.0",
       "sourceCommit": null,
-      "manifestSha256": "34e130bbda17028b6c61fc3004963eb19ad44c944eeefdb65a2c293f7d521e65",
+      "manifestSha256": "df80eae9e6c1caeb7cd292c799df3c60d37b43f7e39a239cb4157840694b7c45",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -42362,6 +42363,7 @@
         "lr-dropdown",
         "lr-dropdown-item",
         "lr-ebook-viewer",
+        "lr-element-picker",
         "lr-email-viewer",
         "lr-embedding-explorer",
         "lr-emoji-picker",

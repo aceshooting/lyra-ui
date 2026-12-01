@@ -101,6 +101,7 @@ import './components/lr-drop-zone.js';
 import './components/lr-dropdown.js';
 import './components/lr-dropdown-item.js';
 import './components/lr-ebook-viewer.js';
+import './components/lr-element-picker.js';
 import './components/lr-email-viewer.js';
 import './components/lr-embedding-explorer.js';
 import './components/lr-emoji-picker.js';

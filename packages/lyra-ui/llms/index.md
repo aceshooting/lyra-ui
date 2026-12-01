@@ -2,7 +2,7 @@
 
 # Component index
 
-329 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+330 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -182,7 +182,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-rating` · lr-rating.js · `stable` since `4.0.0` · ~37 KiB gzip — a keyboard-accessible star rating control.
 - `lr-help` · lr-help.js · `experimental` since `32.0.0` · ~68 KiB gzip — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens an `<lr-popover>` holding the slotted explanation.
 
-## Utilities, formatting & observers — `components/utility/` (24)
+## Utilities, formatting & observers — `components/utility/` (25)
 
 - `lr-export-button` · lr-export-button.js · `stable` since `4.0.0` · ~60 KiB gzip — a CSV/JSON download button, single-format or a format-choice menu.
 - `lr-copy-button` · lr-copy-button.js · `stable` since `4.0.0` · ~76 KiB gzip — a standalone icon-only copy-to-clipboard affordance for a plain single/multi-line text value in a layout the consumer controls (e.g.
@@ -208,6 +208,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-counter` · lr-counter.js · `experimental` since `32.1.0` · ~27 KiB gzip — counts down to a date (or for a duration) or up from one, ticking through years, months, days, hours, minutes and seconds with...
 - `lr-number-ticker` · lr-number-ticker.js · `experimental` since `32.1.0` · ~30 KiB gzip — counts to `value` when it scrolls into view, formatting every frame with `Intl.NumberFormat` in the effective locale.
 - `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~37 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
+- `lr-element-picker` · lr-element-picker.js · `experimental` since `unreleased` · ~42 KiB gzip — lets a user pick an element on the page, the way browser developer tools do.
 
 ## Media, files & maps — `components/media/` (25)
 
@@ -235,7 +236,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-av-player` · lr-av-player.js · `stable` since `4.0.0` · ~83 KiB gzip — audio/video player built on a native `<audio>`/`<video>` element, plus a cue transcript synced to `currentTime`, `time-range`...
 - `lr-video` · lr-video.js · `experimental` since `8.0.0` · ~66 KiB gzip — a native, inline video player with three custom-control presets, selectable captions, fullscreen and picture-in-picture capability gates...
 - `lr-video-playlist` · lr-video-playlist.js · `experimental` since `8.0.0` · ~72 KiB gzip — a direct-child `<lr-video>` playlist with a navigable current-item list.
-- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~46 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
+- `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~38 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
 
 ## Charts — `components/charts/` (13)
 

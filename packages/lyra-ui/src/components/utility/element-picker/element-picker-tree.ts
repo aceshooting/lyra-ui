@@ -1,0 +1,73 @@
+import { composedParentElement } from '../../../utilities/element-from-point.js';
+
+/** Bounds every composed-tree walk so a hostile structure cannot stall keyboard navigation. */
+const MAX_WALK = 2_048;
+
+/** Whether `element` generates at least one layout box a user could see highlighted. */
+export function hasLayoutBox(element: Element): boolean {
+  return element.getClientRects().length > 0;
+}
+
+function isDisplayContents(element: Element): boolean {
+  const view = element.ownerDocument.defaultView;
+  return view?.getComputedStyle(element).display === 'contents';
+}
+
+/** The children of `element` in the composed tree: its open shadow root's children, a slot's
+ * assigned elements (or fallback content), or its own children. */
+function composedChildElements(element: Element): Element[] {
+  if (element.shadowRoot) return [...element.shadowRoot.children];
+  if (element.localName === 'slot') {
+    const assigned = (element as HTMLSlotElement).assignedElements();
+    return assigned.length > 0 ? assigned : [...element.children];
+  }
+  return [...element.children];
+}
+
+/**
+ * The boxed composed children of `element`, in order. A boxless `display: contents` child (a slot,
+ * typically) is replaced by its own boxed children; boxless and excluded ones are skipped.
+ */
+export function pickableChildren(element: Element, excluded: (element: Element) => boolean): Element[] {
+  const result: Element[] = [];
+  const queue = composedChildElements(element);
+  let budget = MAX_WALK;
+  while (queue.length > 0 && budget-- > 0) {
+    const child = queue.shift()!;
+    if (excluded(child)) continue;
+    if (hasLayoutBox(child)) {
+      result.push(child);
+    } else if (isDisplayContents(child)) {
+      queue.unshift(...composedChildElements(child));
+    }
+  }
+  return result;
+}
+
+/**
+ * The nearest boxed, non-excluded composed ancestor of `element`, stopping below the body: `null`
+ * once the walk would leave the page content.
+ */
+export function pickableParent(element: Element, excluded: (element: Element) => boolean): Element | null {
+  const doc = element.ownerDocument;
+  let budget = MAX_WALK;
+  for (let current = composedParentElement(element); current && budget-- > 0; current = composedParentElement(current)) {
+    if (current === doc.documentElement) return null;
+    if (!excluded(current) && hasLayoutBox(current)) return current;
+  }
+  return null;
+}
+
+/** The boxed sibling `offset` places away from `element` among its pickable parent's children. */
+export function pickableSibling(
+  element: Element,
+  offset: -1 | 1,
+  excluded: (element: Element) => boolean,
+): Element | null {
+  const parent = pickableParent(element, excluded);
+  if (!parent) return null;
+  const siblings = pickableChildren(parent, excluded);
+  const index = siblings.indexOf(element);
+  if (index < 0) return null;
+  return siblings[index + offset] ?? null;
+}

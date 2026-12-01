@@ -238,6 +238,7 @@ import type { LyraSourcePickerEventMap } from '../components/retrieval/source-pi
 import type { LyraCopyButtonEventMap } from '../components/utility/copy-button/copy-button.class.js';
 import type { LyraCounterEventMap } from '../components/utility/counter/counter.class.js';
 import type { LyraDiffViewEventMap } from '../components/utility/diff-view/diff-view.class.js';
+import type { LyraElementPickerEventMap } from '../components/utility/element-picker/element-picker.class.js';
 import type { LyraExportButtonEventMap } from '../components/utility/export-button/export-button.class.js';
 import type { LyraIconEventMap } from '../components/utility/icon/icon.class.js';
 import type { LyraIntersectionObserverEventMap } from '../components/utility/intersection-observer/intersection-observer.class.js';
@@ -374,6 +375,7 @@ export interface LyraTagEventTypes {
   'lr-dropdown': LyraDropdownEventMap;
   'lr-dropdown-item': LyraDropdownItemEventMap;
   'lr-ebook-viewer': LyraEbookViewerEventMap;
+  'lr-element-picker': LyraElementPickerEventMap;
   'lr-email-viewer': LyraEmailViewerEventMap;
   'lr-embedding-explorer': LyraEmbeddingExplorerEventMap;
   'lr-emoji-picker': LyraEmojiPickerEventMap;

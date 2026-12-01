@@ -108,6 +108,8 @@ export { serialize, serializeFormData } from './form.js';
 export { resolveCssLength } from './css-length.js';
 export { isPlainPrimaryClick } from './plain-click.js';
 export type { LyraPlainClickInput } from './plain-click.js';
+export { composedParentElement, deepElementFromPoint } from './element-from-point.js';
+export type { LyraDeepElementFromPointOptions, LyraDeepHitExclude } from './element-from-point.js';
 export type { ResolveCssLengthOptions } from './css-length.js';
 export { formatBytes, formatDate, formatNumber, formatRelativeTime } from './format.js';
 export type {

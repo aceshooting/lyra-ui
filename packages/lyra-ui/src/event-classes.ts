@@ -1202,6 +1202,39 @@ export class LyraEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-element-hover` event; `event instanceof LyraElementHoverEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraElementHoverEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-element-hover']>> {
+  static override readonly eventName = 'lr-element-hover';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-element-hover']>, options?: LyraEventOptions) {
+    super('lr-element-hover', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-element-pick` event; `event instanceof LyraElementPickEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraElementPickEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-element-pick']>> {
+  static override readonly eventName = 'lr-element-pick';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-element-pick']>, options?: LyraEventOptions) {
+    super('lr-element-pick', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-element-pick-cancel` event; `event instanceof LyraElementPickCancelEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraElementPickCancelEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-element-pick-cancel']>> {
+  static override readonly eventName = 'lr-element-pick-cancel';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-element-pick-cancel']>, options?: LyraEventOptions) {
+    super('lr-element-pick-cancel', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-engine-fallback` event; `event instanceof LyraEngineFallbackEvent` is true
  * for the events components dispatch and narrows `detail`.
  */

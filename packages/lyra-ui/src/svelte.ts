@@ -248,6 +248,8 @@ export type LyraDropdownItemSvelteProps = LyraSvelteElementProps<'lr-dropdown-it
 
 export type LyraEbookViewerSvelteProps = LyraSvelteElementProps<'lr-ebook-viewer'>;
 
+export type LyraElementPickerSvelteProps = LyraSvelteElementProps<'lr-element-picker'>;
+
 export type LyraEmailViewerSvelteProps = LyraSvelteElementProps<'lr-email-viewer'>;
 
 export type LyraEmbeddingExplorerSvelteProps = LyraSvelteElementProps<'lr-embedding-explorer'>;
@@ -803,6 +805,7 @@ export interface LyraSvelteElements {
   'lr-dropdown': LyraDropdownSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
+  'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerSvelteProps;
   'lr-emoji-picker': LyraEmojiPickerSvelteProps;
@@ -1135,6 +1138,7 @@ export interface LyraElementTagNameMap {
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
+  'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
   'lr-embedding-explorer': LyraComponentTypeMap['lr-embedding-explorer']['element'];
   'lr-emoji-picker': LyraComponentTypeMap['lr-emoji-picker']['element'];

@@ -105,6 +105,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-dropdown': ['lr-dropdown', 'lr-menu', 'lr-menu-item'],
   'lr-dropdown-item': ['lr-dropdown-item', 'lr-menu', 'lr-menu-item'],
   'lr-ebook-viewer': ['lr-ebook-viewer'],
+  'lr-element-picker': ['lr-element-picker'],
   'lr-email-viewer': ['lr-email-viewer'],
   'lr-embedding-explorer': ['lr-embedding-explorer', 'lr-graph-legend'],
   'lr-emoji-picker': ['lr-emoji-picker'],

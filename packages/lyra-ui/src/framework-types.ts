@@ -288,6 +288,7 @@ import type { LyraCopyButton, LyraCopyButtonEventMap } from './components/utilit
 import type { LyraCounter, LyraCounterEventMap } from './components/utility/counter/counter.class.js';
 import type { LyraDiffView, LyraDiffViewEventMap } from './components/utility/diff-view/diff-view.class.js';
 import type { LyraDivider } from './components/utility/divider/divider.class.js';
+import type { LyraElementPicker, LyraElementPickerEventMap } from './components/utility/element-picker/element-picker.class.js';
 import type { LyraExportButton, LyraExportButtonEventMap } from './components/utility/export-button/export-button.class.js';
 import type { LyraFormatBytes } from './components/utility/format/format-bytes.class.js';
 import type { LyraFormatDate } from './components/utility/format/format-date.class.js';
@@ -5865,6 +5866,24 @@ export interface LyraComponentTypeMap {
       'active-highlight-id'?: LyraEbookViewer['activeHighlightId'];
       'max-height'?: LyraEbookViewer['maxHeight'];
     };
+  };
+  'lr-element-picker': {
+    element: LyraElementPicker;
+    properties: LyraElementProperties<
+      LyraElementPicker,
+      | 'active'
+      | 'exclude'
+      | 'locale'
+      | 'strings',
+      {}
+    >;
+    events: LyraElementPickerEventMap;
+    eventNames:       | 'lr-element-hover'
+      | 'lr-element-pick'
+      | 'lr-element-pick-cancel';
+    cssNames:       | '--lr-element-picker-fill'
+      | '--lr-element-picker-outline-color';
+    attributeAliases: {};
   };
   'lr-email-viewer': {
     element: LyraEmailViewer;

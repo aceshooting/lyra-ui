@@ -1,0 +1,305 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import type { LyraElementPickDetail, LyraElementPicker } from './element-picker.class.js';
+import { describePickedElement } from './element-picker-label.js';
+import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
+import '../../lr-element-picker.js';
+
+interface Stage {
+  root: HTMLElement;
+  picker: LyraElementPicker;
+}
+
+function center(element: Element): [number, number] {
+  const rect = element.getBoundingClientRect();
+  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
+}
+
+async function stage(attributes = ''): Promise<Stage> {
+  const root = await fixture<HTMLElement>(html`
+    <div id="stage" style="padding: 16px; inline-size: 360px">
+      <section id="section">
+        <button id="first" type="button" style="display:block;inline-size:120px;block-size:32px">First action</button>
+        <p id="para" style="margin:0;block-size:32px">Paragraph text</p>
+        <button id="last" type="button" style="display:block;inline-size:120px;block-size:32px">Last action</button>
+      </section>
+      <lr-element-picker></lr-element-picker>
+    </div>
+  `);
+  const picker = root.querySelector<LyraElementPicker>('lr-element-picker')!;
+  if (attributes) picker.setAttribute('exclude', attributes);
+  await picker.updateComplete;
+  return { root, picker };
+}
+
+async function activate(picker: LyraElementPicker): Promise<void> {
+  picker.active = true;
+  await picker.updateComplete;
+}
+
+async function moveTo(element: Element): Promise<void> {
+  const [x, y] = center(element);
+  await sendMouse({ type: 'move', position: [x, y] });
+}
+
+function outline(picker: LyraElementPicker): HTMLElement | null {
+  return picker.shadowRoot!.querySelector<HTMLElement>('[part="outline"]');
+}
+
+function tooltipText(picker: LyraElementPicker): string {
+  return picker.shadowRoot!.querySelector('[part="tooltip"]')?.textContent?.trim() ?? '';
+}
+
+function liveText(): string {
+  return [...document.querySelectorAll('[data-lr-live-region="polite"]')].map((region) => region.textContent ?? '').join(' ');
+}
+
+function highlightedId(picker: LyraElementPicker): string {
+  return picker.highlightedElement?.id ?? '';
+}
+
+describe('<lr-element-picker>', () => {
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  it('renders nothing visible and binds nothing while inactive', async () => {
+    const { picker, root } = await stage();
+    expect(picker.active).to.equal(false);
+    expect(outline(picker) === null).to.equal(true);
+    await moveTo(root.querySelector('#para')!);
+    await settlePointer();
+    expect(highlightedId(picker)).to.equal('');
+  });
+
+  it('follows the deepest element under the pointer with a non-interactive outline and tooltip, and is accessible', async () => {
+    const root = await fixture<HTMLElement>(html`
+      <div style="padding: 16px">
+        <p id="para" style="margin:0;block-size:32px">Paragraph text</p>
+        <lr-element-picker active></lr-element-picker>
+      </div>
+    `);
+    const picker = root.querySelector<LyraElementPicker>('lr-element-picker')!;
+    expect(picker.active).to.equal(true);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    const hover = oneEvent(picker, 'lr-element-hover');
+    await moveTo(para);
+    const event = (await hover) as CustomEvent<LyraElementPickDetail>;
+    expect(event.detail.element.id).to.equal('para');
+    expect(event.detail.label).to.equal('p "Paragraph text"');
+    await picker.updateComplete;
+
+    const box = outline(picker)!;
+    expect(box === null).to.equal(false);
+    expect(getComputedStyle(box).pointerEvents).to.equal('none');
+    expect(getComputedStyle(box).position).to.equal('fixed');
+    const target = para.getBoundingClientRect();
+    const drawn = box.getBoundingClientRect();
+    expect(Math.abs(drawn.left - target.left)).to.be.below(1.5);
+    expect(Math.abs(drawn.top - target.top)).to.be.below(1.5);
+    expect(Math.abs(drawn.width - target.width)).to.be.below(1.5);
+    expect(tooltipText(picker)).to.equal('p "Paragraph text"');
+    // The picker's own UI is transparent to hit testing: the same point still reports the paragraph.
+    await moveTo(para);
+    await settlePointer();
+    expect(highlightedId(picker)).to.equal('para');
+    await expect(picker).to.be.accessible();
+  });
+
+  it('picks with a click, swallows the page click, and ends picking', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const button = root.querySelector<HTMLButtonElement>('#first')!;
+    let pageClicks = 0;
+    button.addEventListener('click', () => { pageClicks += 1; });
+    const picked = oneEvent(picker, 'lr-element-pick');
+    const [x, y] = center(button);
+    await sendMouse({ type: 'click', position: [x, y] });
+    const event = (await picked) as CustomEvent<LyraElementPickDetail>;
+    expect(event.detail.element.id).to.equal('first');
+    expect(event.detail.label).to.equal('button "First action"');
+    expect(event.detail.rect.width).to.be.closeTo(120, 1);
+    expect(pageClicks).to.equal(0);
+    expect(picker.active).to.equal(false);
+    expect(picker.hasAttribute('active')).to.equal(false);
+    await picker.updateComplete;
+    expect(outline(picker) === null).to.equal(true);
+  });
+
+  it('picks nothing after pointercancel and clears the highlight', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    const para = root.querySelector<HTMLElement>('#para')!;
+    await moveTo(para);
+    await waitUntil(() => highlightedId(picker) === 'para', 'hovered');
+    let picks = 0;
+    picker.addEventListener('lr-element-pick', () => { picks += 1; });
+    const [x, y] = center(para);
+    para.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true, button: 0, clientX: x, clientY: y }));
+    para.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, isPrimary: true, clientX: x, clientY: y }));
+    para.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y }));
+    await picker.updateComplete;
+    expect(picks).to.equal(0);
+    expect(highlightedId(picker)).to.equal('');
+    expect(picker.active).to.equal(true);
+  });
+
+  it('cancels with Escape through the overlay stack', async () => {
+    const { picker } = await stage();
+    await activate(picker);
+    const cancelled = oneEvent(picker, 'lr-element-pick-cancel');
+    await sendKeys({ press: 'Escape' });
+    const event = await cancelled;
+    expect(event.detail).to.equal(null);
+    expect(picker.active).to.equal(false);
+  });
+
+  it('moves through the composed tree with arrow keys and picks with Enter', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => highlightedId(picker) === 'para', 'hovered');
+
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('last');
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(highlightedId(picker)).to.equal('para');
+    await sendKeys({ press: 'ArrowUp' });
+    expect(highlightedId(picker)).to.equal('section');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('first');
+    await waitUntil(() => liveText().includes('button "First action"'), 'keyboard move announced');
+
+    const picked = oneEvent(picker, 'lr-element-pick');
+    await sendKeys({ press: 'Enter' });
+    const event = (await picked) as CustomEvent<LyraElementPickDetail>;
+    expect(event.detail.element.id).to.equal('first');
+    await waitUntil(() => liveText().includes('Picked button "First action"'), 'pick announced');
+  });
+
+  it('swaps ArrowLeft and ArrowRight under RTL', async () => {
+    const { picker, root } = await stage();
+    root.setAttribute('dir', 'rtl');
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => highlightedId(picker) === 'para', 'hovered');
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(highlightedId(picker)).to.equal('last');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('para');
+    await picker.updateComplete;
+    // The outline is placed with logical insets and still covers the element.
+    const drawn = outline(picker)!.getBoundingClientRect();
+    const target = root.querySelector('#para')!.getBoundingClientRect();
+    expect(Math.abs(drawn.right - target.right)).to.be.below(1.5);
+  });
+
+  it('starts keyboard navigation at the focused element', async () => {
+    const { picker, root } = await stage();
+    const last = root.querySelector<HTMLButtonElement>('#last')!;
+    last.focus();
+    await activate(picker);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('last');
+  });
+
+  it('descends into open shadow roots and reports slotted content where it renders', async () => {
+    const { picker, root } = await stage();
+    const host = document.createElement('div');
+    host.id = 'card';
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<header id="card-head" style="block-size:30px">Card heading</header><div id="card-body"><slot></slot></div>';
+    const slotted = document.createElement('p');
+    slotted.id = 'slotted';
+    slotted.style.cssText = 'margin:0;block-size:30px';
+    slotted.textContent = 'Slotted body';
+    host.append(slotted);
+    root.prepend(host);
+    await activate(picker);
+
+    await moveTo(shadow.getElementById('card-head')!);
+    await waitUntil(() => highlightedId(picker) === 'card-head', 'shadow part highlighted');
+    expect(tooltipText(picker)).to.equal('header "Card heading"');
+
+    await moveTo(slotted);
+    await waitUntil(() => highlightedId(picker) === 'slotted', 'slotted content highlighted');
+    await sendKeys({ press: 'ArrowUp' });
+    expect(highlightedId(picker)).to.equal('card-body');
+    await sendKeys({ press: 'ArrowUp' });
+    expect(highlightedId(picker)).to.equal('card');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('card-head');
+  });
+
+  it('ignores elements matching exclude, with their composed subtrees', async () => {
+    const { picker, root } = await stage('#section');
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => highlightedId(picker) !== '', 'something highlighted');
+    expect(highlightedId(picker)).to.equal('stage');
+  });
+
+  it('never puts a form-control value into the label', async () => {
+    const root = await fixture<HTMLElement>(html`
+      <div>
+        <label id="lbl">Email <input id="email" value="secret@example.com" /></label>
+        <textarea id="notes" aria-label="Notes">private notes</textarea>
+        <select id="pick" title="Fruit"><option selected>Mango</option></select>
+        <div id="editable" contenteditable="true">draft text</div>
+      </div>
+    `);
+    expect(describePickedElement(root.querySelector('#email')!)).to.equal('input "Email"');
+    expect(describePickedElement(root.querySelector('#lbl')!)).to.equal('label "Email"');
+    expect(describePickedElement(root.querySelector('#notes')!)).to.equal('textarea "Notes"');
+    expect(describePickedElement(root.querySelector('#pick')!)).to.equal('select "Fruit"');
+    expect(describePickedElement(root.querySelector('#editable')!)).to.equal('div');
+    expect(describePickedElement(root)).to.not.include('Mango');
+    expect(describePickedElement(root)).to.not.include('private');
+  });
+
+  it('announces activation in English by default and honours a .strings override', async () => {
+    const { picker } = await stage();
+    await activate(picker);
+    await waitUntil(() => liveText().includes('Element picker on.'), 'English activation announcement');
+    picker.active = false;
+    await picker.updateComplete;
+
+    picker.strings = { elementPickerCancelled: 'Choix annulé' };
+    await activate(picker);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => liveText().includes('Choix annulé'), 'override reached the live region');
+  });
+
+  it('resets transient state on disconnect and resumes picking on reconnect', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => highlightedId(picker) === 'para', 'hovered');
+    picker.remove();
+    expect(highlightedId(picker)).to.equal('');
+    root.append(picker);
+    await picker.updateComplete;
+    expect(picker.active).to.equal(true);
+    await moveTo(root.querySelector('#first')!);
+    await waitUntil(() => highlightedId(picker) === 'first', 'picking resumed after reconnect');
+    const cancelled = oneEvent(picker, 'lr-element-pick-cancel');
+    await sendKeys({ press: 'Escape' });
+    await cancelled;
+  });
+
+  it('animates the outline with the motion token and stops under reduced motion', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => outline(picker) !== null, 'outline rendered');
+    const duration = (): number => Math.max(...getComputedStyle(outline(picker)!).transitionDuration.split(',').map((value) => parseFloat(value)));
+    expect(duration()).to.be.above(0.01);
+    try {
+      await setReducedMotion('reduce');
+      await waitUntil(() => duration() < 0.01, 'reduced motion stops the transition');
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+});

@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 314
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 315
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -4891,6 +4891,16 @@ inlineSize: number; blockSize: number }> }`.
   the client-side routing recipe in the forms and accessibility guide.
   Its exact signatures are `isPlainPrimaryClick(event: LyraPlainClickInput): boolean` and
   `LyraPlainClickInput = Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>`.
+- **`element-from-point` → `deepElementFromPoint(x, y, options?)`, `composedParentElement(element)`**
+  — the deepest element painted at a viewport point, found through open shadow roots and slots
+  (`document.elementFromPoint()` stops at the outermost shadow host), with `exclude` making
+  overlays and their composed subtrees transparent; and one step up the composed tree (assigned
+  slot, else parent, else shadow host). `lr-element-picker` is built on them; see the utility
+  family reference. Their exact signatures are
+  `deepElementFromPoint(x: number, y: number, options?: LyraDeepElementFromPointOptions): Element | null`,
+  `composedParentElement(element: Element): Element | null`,
+  `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
+  and `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`.
 - **`format` → `formatNumber(value, locale?, options?)`, `formatDate(value, locale?, options?)`,
   `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
   pure, string-returning wrappers over the same memoized `Intl` formatter cache and locale
@@ -6366,6 +6376,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
+  'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerReactProps;
   'lr-emoji-picker': LyraEmojiPickerReactProps;
@@ -6826,6 +6837,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
+  'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
   'lr-embedding-explorer': LyraComponentTypeMap['lr-embedding-explorer']['element'];
   'lr-emoji-picker': LyraComponentTypeMap['lr-emoji-picker']['element'];
@@ -7157,6 +7169,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
+  'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerSvelteProps;
   'lr-emoji-picker': LyraEmojiPickerSvelteProps;
@@ -7658,6 +7671,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dropdown': LyraDropdownVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
+  'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
   'lr-embedding-explorer': LyraEmbeddingExplorerVueProps;
   'lr-emoji-picker': LyraEmojiPickerVueProps;
