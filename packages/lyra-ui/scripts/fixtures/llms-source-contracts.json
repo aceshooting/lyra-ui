@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "2dc0ce0ecf69602c6f94",
+      "fingerprint": "9c710a296a59242ab81a",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "eedfe4561b998b4c13ae",
+      "fingerprint": "ab3717a4dd6c33fb6cde",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "abcad7542f8fbd28bb90",
+      "fingerprint": "d84afa9cad5cb505b527",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "cfc28ba1d0cadb51f8ae",
+      "fingerprint": "de706bfb923455ccf53d",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "daefc94bdbd81f7010a1",
+      "fingerprint": "88aeba70b15edc801c9c",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "2371169ac6af545485aa",
+      "fingerprint": "3ab462fd7509c22cefdd",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -23913,7 +23913,7 @@
       "module": "src/components/data/time-strip/time-strip.class.ts",
       "exportName": "TimeStripSegment",
       "kind": "interface",
-      "fingerprint": "fea03fd5b0de0b658a73",
+      "fingerprint": "d005deeb4405234dc96c",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -23955,7 +23955,7 @@
       "module": "src/components/data/time-strip/time-strip.class.ts",
       "exportName": "TimeStripKind",
       "kind": "interface",
-      "fingerprint": "dbd6a9e03d8c1814f692",
+      "fingerprint": "3ba60b0ecbb1a5a703f1",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -23976,7 +23976,7 @@
       "module": "src/components/data/time-strip/time-strip.class.ts",
       "exportName": "TimeStripMark",
       "kind": "interface",
-      "fingerprint": "3db5f70d977f31ad186f",
+      "fingerprint": "4f7da4ef8a9832801c18",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -24035,6 +24035,48 @@
         "kind": "utility",
         "name": "components-charts-chart-chart-contracts",
         "declaration": "LyraChartSnapshotOptions"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripAnnotation",
+      "kind": "interface",
+      "fingerprint": "8879e6fe86ecc7e16829",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripAnnotation"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripHatch",
+      "kind": "interface",
+      "fingerprint": "94733964d64dd3c39bc8",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripHatch"
       }
     }
   ],

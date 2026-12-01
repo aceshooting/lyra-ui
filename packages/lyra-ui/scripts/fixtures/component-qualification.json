@@ -13865,6 +13865,7 @@
           "src/components/layout/command-palette/command-palette-native-scroll.test.ts",
           "src/components/layout/command-palette/command-palette-noop-writes.test.ts",
           "src/components/layout/command-palette/command-palette-panel-fixes.test.ts",
+          "src/components/layout/command-palette/command-palette-query.test.ts",
           "src/components/layout/command-palette/command-palette-remediation.test.ts",
           "src/components/layout/command-palette/command-palette-scale.test.ts",
           "src/components/layout/command-palette/command-palette-search-sizing.test.ts",
@@ -60624,6 +60625,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/data/time-strip/time-strip-marks.test.ts",
+              "test": "opts into accessible text above or below the plot and formats unnamed marks",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/time-strip/time-strip.test.ts",
               "test": "clips intervals to the domain and gives unusable ranges an accessible fallback",
               "target": "strip",
@@ -60655,8 +60662,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/time-strip/time-strip.test.ts",
-              "test": "focuses each segment in chronological order, shows keyboard details, and dismisses with Escape",
+              "file": "src/components/data/time-strip/time-strip-layout.test.ts",
+              "test": "packs clipped nested intervals and reuses a lane at an adjacent boundary",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -60666,8 +60673,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/time-strip/time-strip.test.ts",
-              "test": "mirrors numeric geometry in RTL while retaining chronological DOM order",
+              "file": "src/components/data/time-strip/time-strip-layout.test.ts",
+              "test": "packs clipped nested intervals and reuses a lane at an adjacent boundary",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -60683,8 +60690,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/time-strip/time-strip.test.ts",
-              "test": "fits a 320px allocation and stays nonzero when asked to shrink-wrap",
+              "file": "src/components/data/time-strip/time-strip-layout.test.ts",
+              "test": "centers one clipped annotation across adjacent segments and exposes its range in the table",
               "kind": "320px allocation test signal"
             }
           ]
@@ -60777,6 +60784,9 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/time-strip/time-strip-layout.test.ts",
+          "src/components/data/time-strip/time-strip-marks.test.ts",
+          "src/components/data/time-strip/time-strip-paint.test.ts",
           "src/components/data/time-strip/time-strip-range.property.test.ts",
           "src/components/data/time-strip/time-strip.test.ts"
         ],

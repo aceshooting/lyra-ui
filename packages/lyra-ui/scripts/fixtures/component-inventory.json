@@ -38256,6 +38256,16 @@
             "default": ""
           },
           {
+            "name": "manual-filter",
+            "property": "manualFilter",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "open",
             "property": "open",
             "type": "boolean",
@@ -38264,6 +38274,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "query",
+            "property": "query",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           }
         ],
         "properties": [
@@ -38308,6 +38328,16 @@
             "default": ""
           },
           {
+            "name": "manualFilter",
+            "attribute": "manual-filter",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "open",
             "attribute": "open",
             "type": "boolean",
@@ -38316,6 +38346,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "query",
+            "attribute": "query",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           }
         ],
         "slots": [],
@@ -38360,6 +38400,12 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<LyraCommandPaletteCloseDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-query-change",
+            "type": "CustomEvent<Readonly<{ query: string }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -167472,6 +167518,16 @@
             "default": ""
           },
           {
+            "name": "lane-mode",
+            "property": "laneMode",
+            "type": "TimeStripLaneMode",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "single"
+          },
+          {
             "name": "locale",
             "property": "locale",
             "type": "string",
@@ -167480,6 +167536,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "mark-label-placement",
+            "property": "markLabelPlacement",
+            "type": "TimeStripMarkLabelPlacement",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
           },
           {
             "name": "max",
@@ -167513,6 +167579,16 @@
           }
         ],
         "properties": [
+          {
+            "name": "annotations",
+            "attribute": null,
+            "type": "readonly TimeStripAnnotation[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
           {
             "name": "bandLabel",
             "attribute": "band-label",
@@ -167574,6 +167650,16 @@
             "default": ""
           },
           {
+            "name": "laneMode",
+            "attribute": "lane-mode",
+            "type": "TimeStripLaneMode",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "single"
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -167582,6 +167668,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "markLabelPlacement",
+            "attribute": "mark-label-placement",
+            "type": "TimeStripMarkLabelPlacement",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
           },
           {
             "name": "marks",
@@ -167657,6 +167753,10 @@
         "events": [],
         "parts": [
           {
+            "name": "annotation",
+            "deprecated": null
+          },
+          {
             "name": "band",
             "deprecated": null
           },
@@ -167682,6 +167782,14 @@
           },
           {
             "name": "mark",
+            "deprecated": null
+          },
+          {
+            "name": "mark-label",
+            "deprecated": null
+          },
+          {
+            "name": "mark-label-lane",
             "deprecated": null
           },
           {

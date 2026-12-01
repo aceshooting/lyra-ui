@@ -305,7 +305,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-thread-list"></a>`lr-thread-list` | conversation | `import '@aceshooting/lyra-ui/components/lr-thread-list.js';` | none | `lr-conversation-item`, `lr-empty`, `lr-live-region`, `lr-pagination`, `lr-virtual-list` | none | 90.8 KiB |
 | <a id="lr-time-input"></a>`lr-time-input` | forms | `import '@aceshooting/lyra-ui/components/lr-time-input.js';` | none | none | none | 74.7 KiB |
 | <a id="lr-time-range"></a>`lr-time-range` | forms | `import '@aceshooting/lyra-ui/components/lr-time-range.js';` | none | none | none | 41.1 KiB |
-| <a id="lr-time-strip"></a>`lr-time-strip` | data | `import '@aceshooting/lyra-ui/components/lr-time-strip.js';` | none | none | none | 43 KiB |
+| <a id="lr-time-strip"></a>`lr-time-strip` | data | `import '@aceshooting/lyra-ui/components/lr-time-strip.js';` | none | none | none | 44.2 KiB |
 | <a id="lr-time-zone-picker"></a>`lr-time-zone-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-time-zone-picker.js';` | none | `lr-option`, `lr-select` | `lr-combobox`, `lr-empty` | 122.9 KiB |
 | <a id="lr-timeline"></a>`lr-timeline` | data | `import '@aceshooting/lyra-ui/components/lr-timeline.js';` | none | `lr-timeline-item` | `lr-relative-time` | 43.4 KiB |
 | <a id="lr-timeline-item"></a>`lr-timeline-item` | data | `import '@aceshooting/lyra-ui/components/lr-timeline-item.js';` | none | `lr-relative-time` | none | 29.8 KiB |

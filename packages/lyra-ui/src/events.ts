@@ -2654,10 +2654,11 @@ export type LyraPreviewRequestEvent =
 export type LyraPriorityColumnsVisibilityChangeEvent = LyraTableEventMap['lr-priority-columns-visibility-change'];
 
 /**
- * `lr-query-change` — dispatched by 2 components: `<lr-document-library>`, `<lr-thread-list>`;
- * detail union of 2, e.g. `LyraDocumentLibraryEventMap['lr-query-change']`.
+ * `lr-query-change` — dispatched by 3 components: `<lr-command-palette>`, `<lr-document-library>`,
+ * `<lr-thread-list>`; detail union of 3, e.g. `LyraCommandPaletteEventMap['lr-query-change']`.
  */
 export type LyraQueryChangeEvent =
+  | LyraCommandPaletteEventMap['lr-query-change']
   | LyraDocumentLibraryEventMap['lr-query-change']
   | LyraThreadListEventMap['lr-query-change'];
 

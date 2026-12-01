@@ -3731,7 +3731,9 @@ export interface LyraComponentTypeMap {
       | 'commands'
       | 'hotkey'
       | 'locale'
+      | 'manualFilter'
       | 'open'
+      | 'query'
       | 'strings',
       {}
     >;
@@ -3743,6 +3745,7 @@ export interface LyraComponentTypeMap {
       | 'lr-close'
       | 'lr-close-request'
       | 'lr-hide'
+      | 'lr-query-change'
       | 'lr-select'
       | 'lr-show';
     cssNames:       | '--lr-command-palette-active-bg'
@@ -3764,6 +3767,7 @@ export interface LyraComponentTypeMap {
       | '--lr-overlay-surface';
     attributeAliases: {
       'aria-label'?: LyraCommandPalette['accessibleLabel'];
+      'manual-filter'?: LyraCommandPalette['manualFilter'];
     };
   };
   'lr-commit-card': {
@@ -15369,13 +15373,16 @@ export interface LyraComponentTypeMap {
     element: LyraTimeStrip;
     properties: LyraElementProperties<
       LyraTimeStrip,
+      | 'annotations'
       | 'bandLabel'
       | 'bandPlacement'
       | 'bands'
       | 'edges'
       | 'kinds'
       | 'label'
+      | 'laneMode'
       | 'locale'
+      | 'markLabelPlacement'
       | 'marks'
       | 'max'
       | 'min'
@@ -15393,6 +15400,8 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'band-label'?: LyraTimeStrip['bandLabel'];
       'band-placement'?: LyraTimeStrip['bandPlacement'];
+      'lane-mode'?: LyraTimeStrip['laneMode'];
+      'mark-label-placement'?: LyraTimeStrip['markLabelPlacement'];
     };
   };
   'lr-time-zone-picker': {
