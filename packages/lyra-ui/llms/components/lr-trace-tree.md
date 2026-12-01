@@ -166,7 +166,7 @@ above: an inline `var()` fallback rather than a `:host` declaration, so either c
 element or any ancestor, and they exist because `::part(row)[data-active]` is invalid CSS.
 `--lr-trace-tree-stripe-speed` (default `var(--lr-duration-ambient)`) is a `running` span's
 striped-bar animation duration, the same bare-duration hook as `--lr-span-waterfall-stripe-speed`;
-the stripe crawls at a constant rate.
+the stripe crawls at a constant rate. In forced colors, the miniature bar keeps the stripe in system colors.
 `--lr-trace-tree-max-indent` (default `var(--lr-size-12rem)`) caps visual nesting indentation;
 semantic `aria-level` remains exact at deeper levels.
 

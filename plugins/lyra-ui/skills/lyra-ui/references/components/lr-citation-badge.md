@@ -41,6 +41,11 @@ anything about `<lr-source-card>`, it only carries the id through its event deta
 - `rovingTabIndex?: number` (attribute: false) — optional tab index for the internal citation
   button when a parent owns keyboard movement across a list; unset keeps its normal Tab stop.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the citation button.
+- `click()` activates the rendered citation button and emits `lr-citation-activate`.
+
 **Events:**
 
 - `lr-citation-activate` (`detail: { sourceId: string; index: number }`) — fires on click, or on

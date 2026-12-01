@@ -185,6 +185,20 @@ canvas capability becomes available.
   non-integer, negative, and out-of-range indexes are discarded. The component writes the accepted
   legend-toggle snapshot back to this property so a host can persist it, and a programmatic write
   reconciles Chart.js and the DOM legend silently without emitting either legend-visibility event.
+- `datasetKeys` and `datumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  enable identity-based visibility for datasets and radial categories respectively. Supply one unique
+  string or finite number per entry in effective source order, before sampling. Numeric and string keys
+  are distinct. Translate or repeat display labels freely. Assign the reordered keys alongside new
+  chart data. Each complete mapping takes precedence over its corresponding index property. An
+  omitted, incomplete, duplicate, or invalid mapping selects the existing index contract for that axis.
+- `hiddenDatasetKeys` and `hiddenDatumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  control visibility with the corresponding key mapping. An unset or empty preference shows every
+  item in keyed mode. Assignments reconcile silently. Accepted toggles write a unique key list back
+  to the corresponding property, retaining hidden identities which have left the current source.
+  When an identity returns it remains hidden. Both the cancelable proposal and the accepted event
+  include the target `datasetKey` or `datumKey` and the complete `hiddenDatasetKeys` or `hiddenDatumKeys`
+  preference alongside the current source indexes. Each event snapshot is frozen. The key list
+  holds up to 10,000 identities. At capacity, hiding a new item retires the oldest absent key.
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — the legend shows by
   default; set this to hide it. Renders a wrapping DOM legend (when shown) whose keyboard-operable
   buttons toggle dataset visibility. The DOM surface preserves long public labels that a canvas legend
@@ -609,6 +623,23 @@ ancestor's `class`/`style`/`data-theme`/`data-color-scheme` attribute mutates, a
 change. A consumer rarely needs to call it by hand; it remains public as the
 escape hatch for theme changes those signals can't observe. Canvas redraw remains visibility-gated;
 when a DOM legend is present its computed swatch colors are refreshed too.
+`snapshotPng(options?: LyraChartSnapshotOptions): Promise<string>` renders the current data, legend
+visibility and theme to a PNG data URL. Use it for an export action before a connected chart first
+enters the viewport. It waits for the renderer and draws on a separate canvas, preserving page focus,
+scroll position and the live chart. The returned image contains the plot and axes by default.
+Supply `width` or `height` in integer pixels to override the corresponding allocated plot dimension.
+For a chart with no layout allocation (for example inside a hidden panel), supply both.
+An export supports up to 16,384 pixels per side and 16,777,216 total pixels.
+`InvalidStateError` indicates a disconnected chart, unavailable data, or a missing allocated dimension.
+`NotSupportedError` indicates a missing canvas renderer, including the histogram's built-in SVG mode.
+Invalid explicit dimensions reject with `RangeError`; canvas or encoding errors reject the promise.
+The Chart.js chart subclasses and `lr-box-plot` support the same method.
+
+Pass `{ includeLegend: true }` to append the rendered legend below the plot. The key uses the
+formatted dataset or slice labels, current swatches, text color and direction. Hidden entries
+keep their strikethrough. Rows wrap to the exported plot width and increase the total PNG
+height. A chart with its legend disabled exports only the plot. The size limits include the key.
+
 `exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
 Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
@@ -741,8 +772,8 @@ entry and package root; the component entry also re-exports `LyraPreparedSeriesD
 **Events:** Category toggles use a separate pair, `lr-datum-visibility-change-request` (cancelable proposal) and
 `lr-datum-visibility-change` (accepted noncancelable commit), carrying
 `LyraChartDatumVisibilityChangeDetail { index: number, visible: boolean, hiddenDatums: readonly number[] }`.
-Both details and their
-complete, sorted index snapshots are frozen. `index` is the source category index, including when
+With a complete `datumKeys` mapping the same events also include `datumKey` and `hiddenDatumKeys`.
+Both details and their complete, sorted index snapshots are frozen. `index` is the source category index, including when
 the displayed data is sampled; it applies across all rings. Programmatic assignments emit neither
 pair. `preventDefault()` leaves both controlled state and the chart unchanged.
 
@@ -806,7 +837,10 @@ category line;
 `getComputedStyle` on every draw (Chart.js renders to canvas, not the DOM, so it can't consume CSS
 `var()` directly), driving the grid lines, tick labels **and axis titles** (`xLabel`/`yLabel`/
 `y2Label` title text reuses `--lr-chart-tick-color` too — there's no separate title-color token),
-legend text, and tooltip background/text respectively; `--lr-chart-tick-font-size` (default
+legend text, and tooltip background/text respectively. The tooltip text color applies to the
+title, body and footer, including text from `tooltipFooterFormatter`. On ordinary Chart.js
+configurations, an explicit `config.options.plugins.tooltip.footerColor` value or scriptable
+callback takes precedence for the footer. `--lr-chart-tick-font-size` (default
 `var(--lr-font-size-xs)`, any CSS length unit) — the axis tick-label font size, same
 `getComputedStyle` resolution and same token *name* as `lr-lite-chart`'s SVG equivalent, though not
 the same default: `--lr-font-size-xs` is 12px at the standard root, matching Chart.js's own

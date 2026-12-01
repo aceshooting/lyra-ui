@@ -72,7 +72,7 @@ year.
 The ISO model is proleptic Gregorian in every locale and supports years `0000`–`9999`, including
 `0000`–`0099` without JavaScript's `Date` 1900 remap. Navigation anchors remain within that domain;
 moving past either boundary leaves a valid roving stop and does not change the selected value. Month/day names and visible day/week digits follow the effective locale while
-formatters explicitly select the Gregorian calendar. `lr-date-input` uses locale `formatRange()`
+formatters explicitly select the Gregorian calendar. By default, `lr-date-input` uses locale `formatRange()`
 for range presentation and normalizes locale digits plus bidi marks before parsing. Typed text is
 read against the locale's own numeric pattern (spaced separators such as Czech `7. 10. 2026`,
 suffixes such as Bulgarian `7.10.2026 г.`, year-first orders, and ranges whose shared fields are
@@ -253,7 +253,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (44):**
+**Properties (45):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -278,6 +278,15 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `assumeInteractionOn: string[] = ['input']` (JS only)
 - `autocomplete: string = ''`
 - `dayContent?: LyraDatePickerDayContent` (JS only)
+- `dateFormat: LyraDateInputFormat = 'auto'` (attribute `date-format`) controls the text field's
+  date order and separators. Choose `DD/MM/YYYY`, `MM/DD/YYYY`, or `YYYY-MM-DD`. For example,
+  `<lr-date-input locale="fr" date-format="MM/DD/YYYY" value="2024-06-03">` displays
+  `06/03/2024`. Entry follows the selected order, with locale digits or ASCII. Slash formats also
+  accept single-digit days and months. Strict ISO dates and ISO ranges remain valid input. A range
+  displays both dates in full, separated by an en dash. An empty field shows the selected format
+  unless a nonempty `placeholder` supplies other guidance. Calendar controls follow the language.
+  The host value, events and form submission carry ISO dates. Removing the attribute, setting
+  `auto`, or supplying an unsupported value restores locale formatting.
 - `defaultValue: string = ''` (reset value; reflected through the `value` content attribute)
 - `disabled: boolean = false`
 - `disabledDates: string | string[] | Date[] = ''` and `disabledDaysOfWeek: string = ''`

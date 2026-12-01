@@ -27,6 +27,11 @@ Legacy status changes and confirmed moves are announced through an internal `<lr
 In a reorderable array, one row is in the tab sequence. Up, Down, Home and End move focus
 through visible tasks and subtasks. Ctrl/Cmd with Up or Down requests a sibling reorder.
 
+**Methods:** `focus(options?)` and `blur()` target the disclosure button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`. With `without-collapse`, all three methods use
+native host behavior.
+
 **Complete source tasks:** `treeSource: TaskListSource | undefined`
 (attribute: false) takes precedence over `items`; invalid defined sources fail visibly without
 falling back to the array. Only `undefined` restores current legacy items. The provider controller, its view and `<lr-virtual-list>` load the first time a source is assigned; `updateComplete` waits for them, and array-mode hosts never load them.

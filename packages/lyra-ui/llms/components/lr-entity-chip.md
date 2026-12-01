@@ -38,6 +38,12 @@ before the type template is composed, so it never produces a leading punctuation
 `, person`. An authored host `aria-label` intentionally names only the custom-element boundary;
 it is not copied onto the shadow button because host naming does not cross that boundary.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the chip button.
+- `click()` activates the rendered chip button and emits `lr-entity-select`.
+- A blank entity ID disables focus and activation.
+
 **Events:** `lr-entity-select` (`detail: { entityId }`, click, or Enter while focused),
 `lr-entity-open` (`detail: { entityId }`, dblclick, or Space while focused).
 

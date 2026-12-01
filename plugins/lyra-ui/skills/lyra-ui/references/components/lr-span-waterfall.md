@@ -161,7 +161,8 @@ Status-scoped bar hooks are `--lr-span-waterfall-success-color` (default
 `var(--lr-color-brand)`) for the running stripe foreground,
 `--lr-span-waterfall-running-stripe-color` (default `var(--lr-color-brand-quiet)`) for its
 contrasting background, and `--lr-span-waterfall-pending-border-color` (default
-`var(--lr-color-border-strong)`) for pending bars.
+`var(--lr-color-border-strong)`) for pending bars. In forced colors, running bars retain their
+stripes and pending, incomplete and unknown spans retain a dashed outline with a transparent fill.
 
 That last one follows the convention every **state-scoped** custom property in this family uses, and
 it is worth reading once: it is an inline `var()` fallback at its point of use and is deliberately

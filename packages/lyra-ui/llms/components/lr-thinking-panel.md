@@ -52,9 +52,11 @@ A host `aria-label` names the scrollable transcript. The visible header continue
   controlled input and emits nothing. Being a `true`-defaulting boolean, `follow="false"` in plain
   HTML is honoured (it uses `trueDefaultBooleanConverter`), so the attribute form is load-bearing.
 
-**Methods:** `scrollToBottom(): void` — scrolls `[part="body"]` to its current bottom immediately
-(no smooth-scroll animation). Safe to call directly, e.g. from a host that wants to force a
-jump-to-latest action of its own.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
+- `scrollToBottom()` jumps to the latest content immediately without smooth scrolling.
 
 **Events:** cancelable `lr-toggle-request` (`detail: { expanded: boolean }`) fires before a header
 activation changes state. Prevent it to retain the current `expanded` value. An accepted request

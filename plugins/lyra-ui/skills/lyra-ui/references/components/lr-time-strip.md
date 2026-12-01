@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -32,11 +32,20 @@ The table reports visible endpoints. Assign new arrays when data changes.
     { kind: 'unobserved', label: 'Unobserved', height: 0.6, style: 'pattern' },
   ];
   strip.segments = [
-    { start: 5, end: 35, kind: 'occupied', label: 'Workshop' },
+    { start: 5, end: 35, kind: 'occupied', label: 'Workshop', shortLabel: '+10 min' },
     { start: 60, end: 100, kind: 'unobserved' },
   ];
-  strip.edges = [{ start: 25, end: 35, label: '+10 min' }];
-  strip.ticks = [{ value: 0, label: '09:00' }, { value: 120, label: '11:00' }];
+  strip.edges = [{ start: 25, end: 35, label: 'Extension' }];
+  strip.bands = [{ start: 0, end: 15 }, { start: 95, end: 120 }];
+  strip.bandLabel = 'Outside opening hours';
+  strip.bandPlacement = 'top';
+  strip.marks = [{ value: 60, label: 'Shift change' }];
+  strip.ticks = [{ value: 0, label: 'Start' }, { value: 120, label: 'End' }];
+  const origin = Date.parse('2026-03-29T01:00:00+01:00');
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset',
+  });
+  strip.positionFormatter = minutes => clock.format(origin + minutes * 60_000);
 </script>
 ```
 
@@ -46,13 +55,32 @@ inspect adjacent segments in the reading direction. Home and End inspect the fir
 and last. Escape dismisses the tooltip. The legend counts visible segments. Set
 `summary` to supply a domain-specific summary in the caller's language.
 
-**CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`.
-`tooltip` shows the inspected segment. `edge` marks an interval and `tick` labels an
-axis position. `legend` and `summary` report visible segments, `table` exposes the
-alternative view, and `empty` displays the empty state.
+`positionFormatter(value)` converts each numeric position to text for ticks, tooltips,
+accessible names, summary endpoints and table cells. Choose the time zone, origin and unit
+in the callback. A formatter that throws or returns blank or non-string text falls back
+to the supplied tick label or the locale-formatted number. The interval count stays numeric.
+Tick labels use available space between adjacent positions and show an ellipsis when needed.
+The full text remains available in the tick's text content and native tooltip. When multiple
+ticks share a position, the first supplies the visible label.
+
+Set `shortLabel` to paint a compact annotation inside a segment. Its full text accompanies
+the segment name in the tooltip and table even when the interval is too narrow to show it.
+Use `bands` for intervals that share a thin lane. `bandPlacement` (`band-placement`)
+accepts `top` or `bottom` (default). `bandLabel` (`band-label`) names the lane in the legend.
+The legend counts visible bands separately. Use `marks` for lines at individual positions.
+Each mark needs a nonblank label and a finite value within the visible axis. Both bands
+and marks appear in the table, including on an axis with no segments. The Start column
+gives the position of a point mark.
+
+**CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`
+and its optional `segment-label`. `tooltip` shows the inspected segment. Each `band`
+occupies an interval in the `band-lane`. A `mark` crosses the track at one position.
+`edge` marks an interval and `tick` labels an axis position. `legend` and `summary`
+describe the data, `table` exposes the alternative view, and `empty` displays the empty state.
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
-to change the height of a full-size segment.
+to change the height of a full-size segment. `--lr-time-strip-band-color` (default
+`var(--lr-color-text)`) colors the secondary intervals and their legend swatch.
 
 - **`components-data-time-strip-time-strip-contracts`** — Interval, axis tick, and kind types.
   Import the types from `@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js`.
@@ -69,6 +97,7 @@ to change the height of a full-size segment.
     readonly label?: string;
     readonly kind: string;
     readonly color?: string;
+    readonly shortLabel?: string;
   }`
   The segment inherits `start`, `end`, and `label` from `TimeStripEdge`.
 
@@ -76,6 +105,14 @@ to change the height of a full-size segment.
     readonly value: number;
     readonly label: string;
   }`
+
+  `TimeStripMark {
+    readonly value: number;
+    readonly label: string;
+  }`
+
+  `TimeStripBandPlacement` accepts `'top' | 'bottom'`.
+  `TimeStripPositionFormatter` takes a numeric position and returns a string.
 
   `TimeStripKind {
     readonly kind: string;

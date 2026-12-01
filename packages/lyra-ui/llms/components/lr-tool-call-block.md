@@ -81,7 +81,10 @@ progress, and `No data` only for a terminal status.
 - `lr-copy`, `lr-copy-error`, `lr-error`, `lr-search-change` — passthrough from the composed
   arguments `<lr-json-viewer>`
 
-**Methods:** none. Focus lands natively on the header button.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
 
 **Slots:** none.
 

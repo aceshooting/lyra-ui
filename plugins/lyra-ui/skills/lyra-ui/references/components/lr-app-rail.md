@@ -855,6 +855,12 @@ never disagree with what is rendered inside it.
   focus. It keeps its space and its place in the focus order, so tabbing to an action reveals it;
   devices without a hovering pointer always show it.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the collapse button.
+- `click()` activates the rendered collapse button and sends the cancelable toggle request.
+- With a plain heading, all three methods use native host behavior.
+
 **Events:** `lr-toggle-request` — cancelable, emitted before `collapsed` changes from the built-in
 control (`detail: { expanded }` is the proposed state). Call `preventDefault()` to keep the current state,
 or assign `collapsed` from the listener to resolve it yourself; a write during the dispatch

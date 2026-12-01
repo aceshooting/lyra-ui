@@ -3117,7 +3117,7 @@
       "module": "src/components/charts/chart/chart-legend-visibility.ts",
       "exportName": "LyraChartDatumVisibilityChangeDetail",
       "kind": "interface",
-      "fingerprint": "7c2679cb9455719c5934",
+      "fingerprint": "7be8a2c52380833f2006",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -3138,7 +3138,7 @@
       "module": "src/components/charts/chart/chart-legend-visibility.ts",
       "exportName": "LyraChartLegendVisibilityChangeDetail",
       "kind": "interface",
-      "fingerprint": "dfe7a881bb8ae69ef47d",
+      "fingerprint": "d9df3d4c341349302587",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -14573,7 +14573,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "076518acd77658d21d75",
+      "fingerprint": "2dc0ce0ecf69602c6f94",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15519,7 +15519,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "21ed1f449db28134d645",
+      "fingerprint": "77137d9897a349bea285",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15653,7 +15653,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "efcbb5110d94cf9019a0",
+      "fingerprint": "6e34b05e9252ca55544c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16255,7 +16255,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "0998a8f941709f75a481",
+      "fingerprint": "eedfe4561b998b4c13ae",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16271,7 +16271,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "671d4648de22ae555e01",
+      "fingerprint": "abcad7542f8fbd28bb90",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16287,7 +16287,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "7b72f194baa00044b05e",
+      "fingerprint": "cfc28ba1d0cadb51f8ae",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16814,7 +16814,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "784248ae65d8f2c3e4c2",
+      "fingerprint": "43a1bcc2b92544f74880",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -16831,7 +16831,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "cf184480d99449a7cd6d",
+      "fingerprint": "daefc94bdbd81f7010a1",
       "routes": [
         "src/vue.ts"
       ],
@@ -17223,7 +17223,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "8bf376c3fbd4deef16a6",
+      "fingerprint": "2371169ac6af545485aa",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17248,7 +17248,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "9435bc6c3f828e88acbe",
+      "fingerprint": "ff282881723c260cfc09",
       "routes": [
         "src/localization.ts"
       ],
@@ -23128,7 +23128,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "3f45a8c82f0ea3be9e41",
+      "fingerprint": "cb3ad7db17e94706ce91",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23913,7 +23913,7 @@
       "module": "src/components/data/time-strip/time-strip.class.ts",
       "exportName": "TimeStripSegment",
       "kind": "interface",
-      "fingerprint": "d31407137aa675977ee4",
+      "fingerprint": "fea03fd5b0de0b658a73",
       "routes": [
         "src/all.ts",
         "src/components/data/index.ts",
@@ -23970,6 +23970,71 @@
         "kind": "utility",
         "name": "components-data-time-strip-time-strip-contracts",
         "declaration": "TimeStripKind"
+      }
+    },
+    {
+      "module": "src/components/data/time-strip/time-strip.class.ts",
+      "exportName": "TimeStripMark",
+      "kind": "interface",
+      "fingerprint": "3db5f70d977f31ad186f",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/time-strip/time-strip.class.ts",
+        "src/components/lr-time-strip.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-time-strip-time-strip-contracts",
+        "declaration": "TimeStripMark"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart.class.ts",
+      "exportName": "LyraLiteChartCategoryActivateDetail",
+      "kind": "interface",
+      "fingerprint": "82e9a35a001c663a6e0d",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartCategoryActivateDetail"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/chart-snapshot.ts",
+      "exportName": "LyraChartSnapshotOptions",
+      "kind": "interface",
+      "fingerprint": "3e8dd749da15597ad999",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/box-plot.class.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-box-plot.ts",
+        "src/components/lr-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartSnapshotOptions"
       }
     }
   ],

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 30 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 31 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -335,10 +335,26 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   signed-total compression and proportional allocation, with linear gridlines.
 - `withoutValueAxis: boolean = false` (attribute `without-value-axis`) — suppresses gridlines and
   value-axis tick labels; x-axis category labels remain.
+- `barInteraction: LyraLiteChartBarInteraction = 'point'` (attribute `bar-interaction`) switches
+  categorical bar charts between per-point activation and one button per category. Set
+  `bar-interaction="category"` for a full-plot-height target across each rendered bar group.
+  Its horizontal origin, width and gaps follow the same `barX`, `barSlotWidth` and `barGapRatio`
+  as the bars. Grouped and stacked bars keep their colors, individual titles and table values.
+  Arrow keys move between categories and Home/End reach the first/last. Enter, Space or a click
+  anywhere in a category target emits one `lr-category-activate` with `{ index, label }`.
+  The index identifies the original row of a sampled chart or the plotted category in prepared
+  data. Use it to update `selectedIndices` in the owner. Point-specific events belong to point
+  mode. Categories without a rendered bar have no button, including all-zero categories when
+  `skipZero` is set. Explicit missing-category placeholders remain available for navigation.
+  Ordered numeric series, lines and polar charts retain their individual mark interactions.
+- `categoryText?: (label: string, index: number) => string` (property only) supplies a category
+  button's accessible name and its lane tooltip. The fallback uses the original category label
+  or a localized one-based position for an unlabeled row. The event always carries the original label.
 - `selectedIndices: readonly number[] = []` (attribute: false) — names **source category indices**,
   not positions in the sampled SVG output. Finite integer entries whose source rows are represented
   in the bounded rendered sample select matching bars and line points, which receive
-  `data-selected` and explicit `aria-pressed="true"`; all other marks render `aria-pressed="false"`.
+  `data-selected`. Interactive marks expose an explicit `aria-pressed` state. In category mode,
+  the enclosing `::part(category-target)` button owns that state.
   For a multi-series chart, a selected source category selects the matching rendered mark in every
   dataset. Empty is the default. For prepared input, these remain plotted indexes (including
   separator offsets), not original source indexes; use `revealSourcePoint()` for source lookup.
@@ -400,7 +416,7 @@ bounded overview and one current refinement/overlay. Pending work exposes busy/l
 invalid replies retain the completed view and show a localized failure. Revealing does not select
 or activate a point. There is no zoom API on this component.
 
-**Events:** Prepared activation additionally emits noncancelable `lr-source-point-select` with
+**Events:** Prepared point activation additionally emits noncancelable `lr-source-point-select` with
 `LyraChartSourcePointSelectDetail { revision, seriesId, sourceIndex, point: { x, y } }`, or
 noncancelable `lr-source-category-select` with
 `LyraChartSourceCategorySelectDetail { revision, seriesId, categoryId, value, observationCount }`.
@@ -415,6 +431,8 @@ or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
+- `lr-category-activate` reports a categorical bar activation in category mode. Its
+  `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
   `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
   and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
@@ -462,8 +480,8 @@ must be represented.
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
-`data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`data-selected` when its category index is in `selectedIndices`), `category-target` (the named
+button surrounding a bar group in category mode, with explicit pressed state), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
 `category-gap` (keyboard-readable category placeholder), `category-band`,
 `category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after

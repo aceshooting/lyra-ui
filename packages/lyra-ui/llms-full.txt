@@ -10245,7 +10245,7 @@ year.
 The ISO model is proleptic Gregorian in every locale and supports years `0000`–`9999`, including
 `0000`–`0099` without JavaScript's `Date` 1900 remap. Navigation anchors remain within that domain;
 moving past either boundary leaves a valid roving stop and does not change the selected value. Month/day names and visible day/week digits follow the effective locale while
-formatters explicitly select the Gregorian calendar. `lr-date-input` uses locale `formatRange()`
+formatters explicitly select the Gregorian calendar. By default, `lr-date-input` uses locale `formatRange()`
 for range presentation and normalizes locale digits plus bidi marks before parsing. Typed text is
 read against the locale's own numeric pattern (spaced separators such as Czech `7. 10. 2026`,
 suffixes such as Bulgarian `7.10.2026 г.`, year-first orders, and ranges whose shared fields are
@@ -10426,7 +10426,7 @@ zoom on focus; see [Touch font floor](./llms/shared/forms-and-accessibility.md#t
 Text field + calendar popover, **form-associated** via the shared `FormAssociated` mixin (`name`,
 `value`, `disabled`, `required` all inherited).
 
-**Properties (44):**
+**Properties (45):**
 
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the library's shared field-surface vocabulary, matching `lr-select`'s trigger and
@@ -10451,6 +10451,15 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `assumeInteractionOn: string[] = ['input']` (JS only)
 - `autocomplete: string = ''`
 - `dayContent?: LyraDatePickerDayContent` (JS only)
+- `dateFormat: LyraDateInputFormat = 'auto'` (attribute `date-format`) controls the text field's
+  date order and separators. Choose `DD/MM/YYYY`, `MM/DD/YYYY`, or `YYYY-MM-DD`. For example,
+  `<lr-date-input locale="fr" date-format="MM/DD/YYYY" value="2024-06-03">` displays
+  `06/03/2024`. Entry follows the selected order, with locale digits or ASCII. Slash formats also
+  accept single-digit days and months. Strict ISO dates and ISO ranges remain valid input. A range
+  displays both dates in full, separated by an en dash. An empty field shows the selected format
+  unless a nonempty `placeholder` supplies other guidance. Calendar controls follow the language.
+  The host value, events and form submission carry ISO dates. Removing the attribute, setting
+  `auto`, or supplying an unsupported value restores locale formatting.
 - `defaultValue: string = ''` (reset value; reflected through the `value` content attribute)
 - `disabled: boolean = false`
 - `disabledDates: string | string[] | Date[] = ''` and `disabledDaysOfWeek: string = ''`
@@ -14061,7 +14070,7 @@ checkbox and does not emit `lr-change`.
 **Label and readout.** The label uses the form-control label size, `var(--lr-font-size-md-sm)`, like `lr-input` and `lr-select`; set `--lr-form-control-label-font-size: 1em` on the slider to follow the surrounding font size instead. `label-placement="start"` (see [Label beside the field](./llms/shared/forms-and-accessibility.md#label-beside-the-field-label-placement)) puts the label in a column beside a horizontal track. `with-value` shows the **localized number** by default, even when a `valueFormatter` is set and even with `value-placement="label"`; the formatter feeds `aria-valuetext` and the tooltip only. Set `value-display="formatted"` to show the formatter's text in the readout. This is deliberate: a formatter written for assistive text (`"40 percent"`) would otherwise change the visible readout of every existing slider.
 
 Labelled `marks` render in the `marks` part: one `mark` per tick, a `mark-label` per label, and
-`mark-label-thinned` on a label hidden for overlapping its neighbour.
+`mark-label-thinned` on a label hidden to prevent overlap.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -14143,10 +14152,12 @@ single numeric string entry.
 - `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
-  are skipped. Labels hang below the track (beside it when vertical) and the control reserves their
-  line; labels that would overlap at the current width are thinned, measured after each render and
-  on resize, keeping the first of each crowded run (the thinned ones carry the extra
-  `mark-label-thinned` part and are hidden). Decorative (`aria-hidden`): give the same wording to
+  are skipped. The control reserves room for labels below the track, or beside it when vertical.
+  Horizontal labels shift inward as needed to fit the allocated track row, and labels wider than
+  the row use an ellipsis. Thinning uses the fitted label boxes and keeps both domain endpoint
+  labels if they fit together, or the lower endpoint if they don't. Vertical thinning starts at
+  the bottom. The control remeasures when marks or their size change; hidden labels carry the
+  `mark-label-thinned` part. Decorative (`aria-hidden`): give the same wording to
   `valueFormatter` so `aria-valuetext` carries it. Parts `marks`, `mark`, `mark-label`; tokens
   `--lr-slider-mark-bg` (default `var(--lr-slider-marker-bg)`), `--lr-slider-mark-label-font-size`
   (default `var(--lr-font-size-xs)`), `--lr-slider-mark-label-color` (default
@@ -14253,8 +14264,7 @@ the part name because `::part(tooltip)[data-visible]` is invalid CSS and never m
 `tooltip__arrow`. `value` is the opt-in readout; `label-row` contains the separate label and value
 nodes when `withValue` and `valuePlacement="label"` are enabled. `marks` is the container for
 `marks` (present only while at least one mark is in range), `mark` one tick, `mark-label` one
-visible label, and `mark-label-thinned` is added to a label hidden because it would overlap its
-neighbour.
+visible label, and `mark-label-thinned` is added to a label hidden to prevent overlap.
 
 **CSS custom states:** `disabled`, `dragging`, `focused`, `required`, `optional`, `valid`,
 `invalid`, `user-valid`, and `user-invalid`. A slider always has a finite numeric value, so
@@ -20727,8 +20737,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   `dir="rtl"`, so the frozen gutter stays on the same physical side as the labels the canvas paints.
   Matrix mode only, like `matrixGeometry`: the property is read in calendar mode but has no effect
   there, since a calendar's axes are a different geometry (fixed weekday gutter, month band, and the
-  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) renders exactly what it always
-  did — one canvas, no scrollport, no extra elements — and an unsupported value normalizes to it.
+  optional `columnX`/`rowY` overrides). Unset (`'none'`, the default) keeps the labels in the
+  scrolling bitmap, and an unsupported value normalizes to it.
   The union is re-exported from the package root as `LyraHeatmapStickyLabels`, so a typed consumer
   can annotate a variable or a framework prop with it. Everything positioned in canvas coordinates
   moves into the scrollport with the cells: `[part="tooltip"]` renders inside it, so it stays on
@@ -20779,6 +20789,11 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   ArrowUp/ArrowDown (rows) or ArrowLeft/ArrowRight (columns, physical like the grid, also under
   `dir="rtl"`) and Home/End rove between labels. Buttons are named by the label text, falling back
   to the localized default row/column name; `--lr-heatmap-axis-hover-bg` sets their hover fill.
+  The painted label band and the pitch between interactive labels both reserve the CSS-resolved
+  `--lr-icon-button-size`. With row controls only, the column pitch still fits the available width.
+  Column controls keep the entire matrix inside its own horizontal scrollport when their minimum
+  widths exceed the allocation. For a compact 24px pitch on fine pointers set
+  `--lr-icon-button-size-scope: 24px`; the shared coarse-pointer floor still applies.
   Frozen `stickyLabels` bands keep their buttons. `'none'`, calendar mode and single selection keep
   the canvas-only labels
 - `fill: boolean = false` (reflected) — fills a parent with a definite block size (a dialog body,
@@ -21045,12 +21060,11 @@ slot itself is absent from the shadow root, while `withoutLegend` is set. Availa
 this doc previously said "Slots: none" for several releases after that, which was a documentation
 gap rather than a behavior change — the slot has worked, unannounced, the whole time.
 
-**CSS parts:** `base`, `canvas`, `grid` (the scrollport wrapping the canvas while `stickyLabels`
-freezes an axis — absent entirely otherwise), `row-labels`/`col-labels` (the frozen label bands,
+**CSS parts:** `base`, `canvas`, `grid` (the matrix scrollport for axis controls, frozen labels,
+`fill` or `fitBlock`), `row-labels`/`col-labels` (the frozen label bands,
 rendered only for the axis `stickyLabels` names), `cells` (opt-in per-cell overlay), `cell` (one opt-in native cell
-button), `tooltip` (hover tooltip, positioned over the hovered cell — inside `[part="grid"]` while
-`stickyLabels` freezes an axis, so it scrolls with the cells, and a `[part="base"]` child
-otherwise),
+button), `tooltip` (hover tooltip, positioned over the hovered cell and scrolling with the
+content whenever `[part="grid"]` is present),
 `live-region` (visually-hidden, `aria-hidden` mirror of the keyboard-focused cell; the actual
 announcement uses the shared light-DOM polite sink), `projection-limit` (localized assistive
 disclosure when bounded canonicalization truncates input), `legend`, `legend-lo`, `legend-hi` (both omitted, along with the gradient
@@ -25288,11 +25302,20 @@ The table reports visible endpoints. Assign new arrays when data changes.
     { kind: 'unobserved', label: 'Unobserved', height: 0.6, style: 'pattern' },
   ];
   strip.segments = [
-    { start: 5, end: 35, kind: 'occupied', label: 'Workshop' },
+    { start: 5, end: 35, kind: 'occupied', label: 'Workshop', shortLabel: '+10 min' },
     { start: 60, end: 100, kind: 'unobserved' },
   ];
-  strip.edges = [{ start: 25, end: 35, label: '+10 min' }];
-  strip.ticks = [{ value: 0, label: '09:00' }, { value: 120, label: '11:00' }];
+  strip.edges = [{ start: 25, end: 35, label: 'Extension' }];
+  strip.bands = [{ start: 0, end: 15 }, { start: 95, end: 120 }];
+  strip.bandLabel = 'Outside opening hours';
+  strip.bandPlacement = 'top';
+  strip.marks = [{ value: 60, label: 'Shift change' }];
+  strip.ticks = [{ value: 0, label: 'Start' }, { value: 120, label: 'End' }];
+  const origin = Date.parse('2026-03-29T01:00:00+01:00');
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset',
+  });
+  strip.positionFormatter = minutes => clock.format(origin + minutes * 60_000);
 </script>
 ```
 
@@ -25302,13 +25325,32 @@ inspect adjacent segments in the reading direction. Home and End inspect the fir
 and last. Escape dismisses the tooltip. The legend counts visible segments. Set
 `summary` to supply a domain-specific summary in the caller's language.
 
-**CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`.
-`tooltip` shows the inspected segment. `edge` marks an interval and `tick` labels an
-axis position. `legend` and `summary` report visible segments, `table` exposes the
-alternative view, and `empty` displays the empty state.
+`positionFormatter(value)` converts each numeric position to text for ticks, tooltips,
+accessible names, summary endpoints and table cells. Choose the time zone, origin and unit
+in the callback. A formatter that throws or returns blank or non-string text falls back
+to the supplied tick label or the locale-formatted number. The interval count stays numeric.
+Tick labels use available space between adjacent positions and show an ellipsis when needed.
+The full text remains available in the tick's text content and native tooltip. When multiple
+ticks share a position, the first supplies the visible label.
+
+Set `shortLabel` to paint a compact annotation inside a segment. Its full text accompanies
+the segment name in the tooltip and table even when the interval is too narrow to show it.
+Use `bands` for intervals that share a thin lane. `bandPlacement` (`band-placement`)
+accepts `top` or `bottom` (default). `bandLabel` (`band-label`) names the lane in the legend.
+The legend counts visible bands separately. Use `marks` for lines at individual positions.
+Each mark needs a nonblank label and a finite value within the visible axis. Both bands
+and marks appear in the table, including on an axis with no segments. The Start column
+gives the position of a point mark.
+
+**CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`
+and its optional `segment-label`. `tooltip` shows the inspected segment. Each `band`
+occupies an interval in the `band-lane`. A `mark` crosses the track at one position.
+`edge` marks an interval and `tick` labels an axis position. `legend` and `summary`
+describe the data, `table` exposes the alternative view, and `empty` displays the empty state.
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
-to change the height of a full-size segment.
+to change the height of a full-size segment. `--lr-time-strip-band-color` (default
+`var(--lr-color-text)`) colors the secondary intervals and their legend swatch.
 
 - **`components-data-time-strip-time-strip-contracts`** — Interval, axis tick, and kind types.
   Import the types from `@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js`.
@@ -25325,6 +25367,7 @@ to change the height of a full-size segment.
     readonly label?: string;
     readonly kind: string;
     readonly color?: string;
+    readonly shortLabel?: string;
   }`
   The segment inherits `start`, `end`, and `label` from `TimeStripEdge`.
 
@@ -25332,6 +25375,14 @@ to change the height of a full-size segment.
     readonly value: number;
     readonly label: string;
   }`
+
+  `TimeStripMark {
+    readonly value: number;
+    readonly label: string;
+  }`
+
+  `TimeStripBandPlacement` accepts `'top' | 'bottom'`.
+  `TimeStripPositionFormatter` takes a numeric position and returns a string.
 
   `TimeStripKind {
     readonly kind: string;
@@ -29011,6 +29062,12 @@ never disagree with what is rendered inside it.
   focus. It keeps its space and its place in the focus order, so tabbing to an action reveals it;
   devices without a hovering pointer always show it.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the collapse button.
+- `click()` activates the rendered collapse button and sends the cancelable toggle request.
+- With a plain heading, all three methods use native host behavior.
+
 **Events:** `lr-toggle-request` — cancelable, emitted before `collapsed` changes from the built-in
 control (`detail: { expanded }` is the proposed state). Call `preventDefault()` to keep the current state,
 or assign `collapsed` from the listener to resolve it yourself; a write during the dispatch
@@ -30366,6 +30423,10 @@ the ladder doesn't cover is a two-line override rather than a fork.
   already-satisfied request resolves without changing state. Assigning `open` runs the same
   Details lifecycle. `show()` is a no-op while disabled; `hide()` can still close a disabled
   Details panel.
+- Details summary: `focus(options?: FocusOptions): void` focuses the native summary and
+  `blur(): void` removes focus from it. The summary remains programmatically focusable while
+  disabled. `click(): void` activates the rendered summary through the disclosure lifecycle with
+  `source: 'user'`. Disabled disclosures ignore activation.
 
 **Events:**
 
@@ -39569,6 +39630,15 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   Its plain text supplies the range's `aria-valuetext` and the optional visible readout. Nullish,
   nonstring, or thrown results use the localized ordinal; an explicit empty string remains empty.
   Mutating playback inside the callback discards its result without immediately retrying it.
+- `withTransport: boolean = false` (attribute `with-transport`) — adds First, Previous, Next and Last
+  buttons below the scrubber. Each activation seeks with `goTo()`, pauses playback and reports the
+  selected index through `lr-sequence-step`. Buttons at their boundary are unavailable and skipped
+  when tabbing. A button already focused keeps focus as the sequence changes or reaches an endpoint.
+- `beforeFirst: boolean = false` (attribute `before-first`, reflected) — use for an overview before
+  a frame has been selected. With at least two items, First and Next select index zero, Last selects
+  the final frame, and Previous is unavailable. With fewer than two items, all four buttons are unavailable. Playback or a selection clears this flag. The scrubber still has
+  a valid numeric position. For a controlled overview, bind `beforeFirst` to the absence of a
+  selection and use `lr-sequence-step` to update that selection.
 - `withValue: boolean = false` (attribute `with-value`) — show a non-live position readout below
   the range. Hidden by default; it duplicates the range's text and is `aria-hidden`.
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across its
@@ -39605,7 +39675,10 @@ composed, preserving `relatedTarget`).
 slot keeps the built-in glyph. Assigned content renders in an inert, `aria-hidden` layer inside the
 play/pause button, so do not use either slot for a second interactive control.
 
-**CSS parts:** `base`, `play-button`, `slider`, `value` (the optional readout)
+**CSS parts:** `base`, `play-button`, `slider`, `value` (the optional readout), `transport`
+(the optional frame controls). Each frame control exposes `transport-button` plus its specific
+`first-button`, `previous-button`, `next-button` or `last-button` part. Customize their accessible
+names through the `playbackFirst`, `previous`, `next` and `playbackLast` locale keys respectively.
 
 The `slider` carries supplemental localized `aria-valuetext` — `Step {index} of {total}` (key
 `playbackStepPosition`, both numbers formatted with the component's effective locale). Browsers may
@@ -39642,6 +39715,14 @@ dimming at `itemCount <= 1`), `--lr-focus-ring-*`.
     renderFrame(event.detail.currentIndex);
   });
 </script>
+```
+
+For discrete frame selection, enable the transport row. Directional glyphs mirror in RTL. All four
+buttons use the bound source clock's seek contract when a clock is attached.
+
+```html
+<lr-sequence-playback aria-label="Animation frames" with-transport before-first
+  item-count="12" with-value></lr-sequence-playback>
 ```
 
 For caller-owned frame labels, use a property binding (not an attribute):
@@ -40778,7 +40859,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
 - `legendFlow: LyraMapLegendFlow = 'row'` (attribute `legend-flow`, reflected) — `'row' | 'column'`,
   the order legend rows fill `--lr-map-legend-columns`. `'row'` places them across each row of an
   equal-column grid; `'column'` fills each column top to bottom before the next, so a sorted key
-  reads down, and each group heading spans every column above its own rows. In `'column'` flow
+  reads down. Each group heading spans the full width above its own columns. Interactive rows keep
+  the label and swatch inside one toggle in either flow. In `'column'` flow
   `--lr-map-legend-group-columns` does not apply; unsupported values normalize to `'row'`.
 - `legendClearance: LyraMapLegendClearance = 'row'` (attribute `legend-clearance`, reflected) — which
   native control corners the legend clears. `'row'` lifts it above the tallest corner of the top and
@@ -47267,6 +47349,20 @@ canvas capability becomes available.
   non-integer, negative, and out-of-range indexes are discarded. The component writes the accepted
   legend-toggle snapshot back to this property so a host can persist it, and a programmatic write
   reconciles Chart.js and the DOM legend silently without emitting either legend-visibility event.
+- `datasetKeys` and `datumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  enable identity-based visibility for datasets and radial categories respectively. Supply one unique
+  string or finite number per entry in effective source order, before sampling. Numeric and string keys
+  are distinct. Translate or repeat display labels freely. Assign the reordered keys alongside new
+  chart data. Each complete mapping takes precedence over its corresponding index property. An
+  omitted, incomplete, duplicate, or invalid mapping selects the existing index contract for that axis.
+- `hiddenDatasetKeys` and `hiddenDatumKeys` (property only, `readonly LyraChartLegendKey[] | undefined`)
+  control visibility with the corresponding key mapping. An unset or empty preference shows every
+  item in keyed mode. Assignments reconcile silently. Accepted toggles write a unique key list back
+  to the corresponding property, retaining hidden identities which have left the current source.
+  When an identity returns it remains hidden. Both the cancelable proposal and the accepted event
+  include the target `datasetKey` or `datumKey` and the complete `hiddenDatasetKeys` or `hiddenDatumKeys`
+  preference alongside the current source indexes. Each event snapshot is frozen. The key list
+  holds up to 10,000 identities. At capacity, hiding a new item retires the oldest absent key.
 - `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — the legend shows by
   default; set this to hide it. Renders a wrapping DOM legend (when shown) whose keyboard-operable
   buttons toggle dataset visibility. The DOM surface preserves long public labels that a canvas legend
@@ -47691,6 +47787,23 @@ ancestor's `class`/`style`/`data-theme`/`data-color-scheme` attribute mutates, a
 change. A consumer rarely needs to call it by hand; it remains public as the
 escape hatch for theme changes those signals can't observe. Canvas redraw remains visibility-gated;
 when a DOM legend is present its computed swatch colors are refreshed too.
+`snapshotPng(options?: LyraChartSnapshotOptions): Promise<string>` renders the current data, legend
+visibility and theme to a PNG data URL. Use it for an export action before a connected chart first
+enters the viewport. It waits for the renderer and draws on a separate canvas, preserving page focus,
+scroll position and the live chart. The returned image contains the plot and axes by default.
+Supply `width` or `height` in integer pixels to override the corresponding allocated plot dimension.
+For a chart with no layout allocation (for example inside a hidden panel), supply both.
+An export supports up to 16,384 pixels per side and 16,777,216 total pixels.
+`InvalidStateError` indicates a disconnected chart, unavailable data, or a missing allocated dimension.
+`NotSupportedError` indicates a missing canvas renderer, including the histogram's built-in SVG mode.
+Invalid explicit dimensions reject with `RangeError`; canvas or encoding errors reject the promise.
+The Chart.js chart subclasses and `lr-box-plot` support the same method.
+
+Pass `{ includeLegend: true }` to append the rendered legend below the plot. The key uses the
+formatted dataset or slice labels, current swatches, text color and direction. Hidden entries
+keep their strikethrough. Rows wrap to the exported plot width and increase the total PNG
+height. A chart with its legend disabled exports only the plot. The size limits include the key.
+
 `exportData('csv' | 'png', options?)` returns a spreadsheet-safe CSV snapshot or the current PNG data URL
 when Chart.js is loaded. Numeric datasets retain the compact one-column-per-series CSV shape.
 Point datasets expand into `<series> x`, `<series> y`, and, when present, `<series> r` and
@@ -47823,8 +47936,8 @@ entry and package root; the component entry also re-exports `LyraPreparedSeriesD
 **Events:** Category toggles use a separate pair, `lr-datum-visibility-change-request` (cancelable proposal) and
 `lr-datum-visibility-change` (accepted noncancelable commit), carrying
 `LyraChartDatumVisibilityChangeDetail { index: number, visible: boolean, hiddenDatums: readonly number[] }`.
-Both details and their
-complete, sorted index snapshots are frozen. `index` is the source category index, including when
+With a complete `datumKeys` mapping the same events also include `datumKey` and `hiddenDatumKeys`.
+Both details and their complete, sorted index snapshots are frozen. `index` is the source category index, including when
 the displayed data is sampled; it applies across all rings. Programmatic assignments emit neither
 pair. `preventDefault()` leaves both controlled state and the chart unchanged.
 
@@ -47887,7 +48000,10 @@ category line;
 `getComputedStyle` on every draw (Chart.js renders to canvas, not the DOM, so it can't consume CSS
 `var()` directly), driving the grid lines, tick labels **and axis titles** (`xLabel`/`yLabel`/
 `y2Label` title text reuses `--lr-chart-tick-color` too — there's no separate title-color token),
-legend text, and tooltip background/text respectively; `--lr-chart-tick-font-size` (default
+legend text, and tooltip background/text respectively. The tooltip text color applies to the
+title, body and footer, including text from `tooltipFooterFormatter`. On ordinary Chart.js
+configurations, an explicit `config.options.plugins.tooltip.footerColor` value or scriptable
+callback takes precedence for the footer. `--lr-chart-tick-font-size` (default
 `var(--lr-font-size-xs)`, any CSS length unit) — the axis tick-label font size, same
 `getComputedStyle` resolution and same token *name* as `lr-lite-chart`'s SVG equivalent, though not
 the same default: `--lr-font-size-xs` is 12px at the standard root, matching Chart.js's own
@@ -48370,10 +48486,26 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   signed-total compression and proportional allocation, with linear gridlines.
 - `withoutValueAxis: boolean = false` (attribute `without-value-axis`) — suppresses gridlines and
   value-axis tick labels; x-axis category labels remain.
+- `barInteraction: LyraLiteChartBarInteraction = 'point'` (attribute `bar-interaction`) switches
+  categorical bar charts between per-point activation and one button per category. Set
+  `bar-interaction="category"` for a full-plot-height target across each rendered bar group.
+  Its horizontal origin, width and gaps follow the same `barX`, `barSlotWidth` and `barGapRatio`
+  as the bars. Grouped and stacked bars keep their colors, individual titles and table values.
+  Arrow keys move between categories and Home/End reach the first/last. Enter, Space or a click
+  anywhere in a category target emits one `lr-category-activate` with `{ index, label }`.
+  The index identifies the original row of a sampled chart or the plotted category in prepared
+  data. Use it to update `selectedIndices` in the owner. Point-specific events belong to point
+  mode. Categories without a rendered bar have no button, including all-zero categories when
+  `skipZero` is set. Explicit missing-category placeholders remain available for navigation.
+  Ordered numeric series, lines and polar charts retain their individual mark interactions.
+- `categoryText?: (label: string, index: number) => string` (property only) supplies a category
+  button's accessible name and its lane tooltip. The fallback uses the original category label
+  or a localized one-based position for an unlabeled row. The event always carries the original label.
 - `selectedIndices: readonly number[] = []` (attribute: false) — names **source category indices**,
   not positions in the sampled SVG output. Finite integer entries whose source rows are represented
   in the bounded rendered sample select matching bars and line points, which receive
-  `data-selected` and explicit `aria-pressed="true"`; all other marks render `aria-pressed="false"`.
+  `data-selected`. Interactive marks expose an explicit `aria-pressed` state. In category mode,
+  the enclosing `::part(category-target)` button owns that state.
   For a multi-series chart, a selected source category selects the matching rendered mark in every
   dataset. Empty is the default. For prepared input, these remain plotted indexes (including
   separator offsets), not original source indexes; use `revealSourcePoint()` for source lookup.
@@ -48435,7 +48567,7 @@ bounded overview and one current refinement/overlay. Pending work exposes busy/l
 invalid replies retain the completed view and show a localized failure. Revealing does not select
 or activate a point. There is no zoom API on this component.
 
-**Events:** Prepared activation additionally emits noncancelable `lr-source-point-select` with
+**Events:** Prepared point activation additionally emits noncancelable `lr-source-point-select` with
 `LyraChartSourcePointSelectDetail { revision, seriesId, sourceIndex, point: { x, y } }`, or
 noncancelable `lr-source-category-select` with
 `LyraChartSourceCategorySelectDetail { revision, seriesId, categoryId, value, observationCount }`.
@@ -48450,6 +48582,8 @@ or Enter/Space activation with the `lr-chart`-compatible detail. When
 different series' expanded line-point targets overlap, pointer activation selects the closest
 rendered point in two-dimensional screen space; an exact distance tie retains the point whose
 target received the click.
+- `lr-category-activate` reports a categorical bar activation in category mode. Its
+  `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
 - `lr-legend-visibility-change-request` proposes a user toggle. Its
   `LyraChartLegendVisibilityChangeDetail` contains `datasetIndex`, the proposed `visible` boolean,
   and the complete sorted `hiddenDatasets` snapshot. Cancel the request to retain the existing visibility.
@@ -48497,8 +48631,8 @@ must be represented.
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
-`data-selected` when its category index is in `selectedIndices`, with explicit pressed state on every
-mark), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`data-selected` when its category index is in `selectedIndices`), `category-target` (the named
+button surrounding a bar group in category mode, with explicit pressed state), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
 `category-gap` (keyboard-readable category placeholder), `category-band`,
 `category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
@@ -49016,7 +49150,9 @@ their structural parameter and result types are available through the function's
   `slot="data-table"` follows this same disclosure state. Unset, nothing renders.
 
 **Methods:** `exportData('csv'|'png', options?)` returns spreadsheet-safe summary rows or the current canvas
-PNG data URL. `refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
+PNG data URL. `await snapshotPng({ width: 800, height: 400 })` captures the current box plot
+even before it has entered the viewport. Omit the dimensions to use the allocated plot size.
+`refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
 change. Canvas work remains connected/visible-gated, while a rendered DOM legend also refreshes
 its computed color swatches.
 
@@ -49461,16 +49597,21 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-chart-legend-visibility-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartLegendKey = string | number`
   `LyraChartLegendVisibilityChangeDetail {
     readonly datasetIndex: number;
     readonly visible: boolean;
     readonly hiddenDatasets: readonly number[];
+    readonly datasetKey?: LyraChartLegendKey;
+    readonly hiddenDatasetKeys?: readonly LyraChartLegendKey[];
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartDatumVisibilityChangeDetail {
     readonly index: number;
     readonly visible: boolean;
     readonly hiddenDatums: readonly number[];
+    readonly datumKey?: LyraChartLegendKey;
+    readonly hiddenDatumKeys?: readonly LyraChartLegendKey[];
   }`
   `LyraChartLegendMode = 'dataset' | 'datum'`
   `LyraChartLegendDisplay = 'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`
@@ -49520,6 +49661,11 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartSnapshotOptions {
+    readonly width?: number | undefined;
+    readonly height?: number | undefined;
+    readonly includeLegend?: boolean | undefined;
+  }`
   `LyraChartAnnotation {
     readonly axis?: LyraChartIndexAxis;
     readonly value?: number;
@@ -49713,6 +49859,11 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
+  `LyraLiteChartBarInteraction = 'point' | 'category'`
+  `LyraLiteChartCategoryActivateDetail {
+    readonly index: number;
+    readonly label: string;
+  }`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;
     readonly label: string;
@@ -60256,9 +60407,11 @@ A host `aria-label` names the scrollable transcript. The visible header continue
   controlled input and emits nothing. Being a `true`-defaulting boolean, `follow="false"` in plain
   HTML is honoured (it uses `trueDefaultBooleanConverter`), so the attribute form is load-bearing.
 
-**Methods:** `scrollToBottom(): void` — scrolls `[part="body"]` to its current bottom immediately
-(no smooth-scroll animation). Safe to call directly, e.g. from a host that wants to force a
-jump-to-latest action of its own.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
+- `scrollToBottom()` jumps to the latest content immediately without smooth scrolling.
 
 **Events:** cancelable `lr-toggle-request` (`detail: { expanded: boolean }`) fires before a header
 activation changes state. Prevent it to retain the current `expanded` value. An accepted request
@@ -61297,7 +61450,8 @@ Status-scoped bar hooks are `--lr-span-waterfall-success-color` (default
 `var(--lr-color-brand)`) for the running stripe foreground,
 `--lr-span-waterfall-running-stripe-color` (default `var(--lr-color-brand-quiet)`) for its
 contrasting background, and `--lr-span-waterfall-pending-border-color` (default
-`var(--lr-color-border-strong)`) for pending bars.
+`var(--lr-color-border-strong)`) for pending bars. In forced colors, running bars retain their
+stripes and pending, incomplete and unknown spans retain a dashed outline with a transparent fill.
 
 That last one follows the convention every **state-scoped** custom property in this family uses, and
 it is worth reading once: it is an inline `var()` fallback at its point of use and is deliberately
@@ -61319,6 +61473,11 @@ Legacy status changes and confirmed moves are announced through an internal `<lr
 
 In a reorderable array, one row is in the tab sequence. Up, Down, Home and End move focus
 through visible tasks and subtasks. Ctrl/Cmd with Up or Down requests a sibling reorder.
+
+**Methods:** `focus(options?)` and `blur()` target the disclosure button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`. With `without-collapse`, all three methods use
+native host behavior.
 
 **Complete source tasks:** `treeSource: TaskListSource | undefined`
 (attribute: false) takes precedence over `items`; invalid defined sources fail visibly without
@@ -61812,7 +61971,7 @@ above: an inline `var()` fallback rather than a `:host` declaration, so either c
 element or any ancestor, and they exist because `::part(row)[data-active]` is invalid CSS.
 `--lr-trace-tree-stripe-speed` (default `var(--lr-duration-ambient)`) is a `running` span's
 striped-bar animation duration, the same bare-duration hook as `--lr-span-waterfall-stripe-speed`;
-the stripe crawls at a constant rate.
+the stripe crawls at a constant rate. In forced colors, the miniature bar keeps the stripe in system colors.
 `--lr-trace-tree-max-indent` (default `var(--lr-size-12rem)`) caps visual nesting indentation;
 semantic `aria-level` remains exact at deeper levels.
 
@@ -61860,6 +62019,10 @@ Above `virtualizeAt`
 entries, the body renders through an internal `<lr-virtual-list>` instead of a plain keyed list.
 The plain list's `[part="body"]` is a tab stop only while it overflows its cap, so a keyboard user
 can scroll a long log while a short one adds no stop; the virtual list is its own keyboard target.
+
+**Methods:** `focus(options?)` and `blur()` target the header button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`.
 
 `--lr-activity-feed-header-hover-bg` and `--lr-activity-feed-header-active-bg`
 set the header's pointer feedback.
@@ -64570,7 +64733,10 @@ progress, and `No data` only for a terminal status.
 - `lr-copy`, `lr-copy-error`, `lr-error`, `lr-search-change` — passthrough from the composed
   arguments `<lr-json-viewer>`
 
-**Methods:** none. Focus lands natively on the header button.
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the disclosure button.
+- `click()` activates the rendered disclosure button and sends the cancelable toggle request.
 
 **Slots:** none.
 
@@ -65960,6 +66126,12 @@ before the type template is composed, so it never produces a leading punctuation
 `, person`. An authored host `aria-label` intentionally names only the custom-element boundary;
 it is not copied onto the shadow button because host naming does not cross that boundary.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the chip button.
+- `click()` activates the rendered chip button and emits `lr-entity-select`.
+- A blank entity ID disables focus and activation.
+
 **Events:** `lr-entity-select` (`detail: { entityId }`, click, or Enter while focused),
 `lr-entity-open` (`detail: { entityId }`, dblclick, or Space while focused).
 
@@ -66811,6 +66983,11 @@ anything about `<lr-source-card>`, it only carries the id through its event deta
 - `rovingTabIndex?: number` (attribute: false) — optional tab index for the internal citation
   button when a parent owns keyboard movement across a list; unset keeps its normal Tab stop.
 
+**Methods:**
+
+- `focus(options?: FocusOptions)` and `blur()` move focus to and from the citation button.
+- `click()` activates the rendered citation button and emits `lr-citation-activate`.
+
 **Events:**
 
 - `lr-citation-activate` (`detail: { sourceId: string; index: number }`) — fires on click, or on
@@ -66936,6 +67113,9 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 
 **Getters:** `sourceCount: number` — read-only, live-updated count of the currently-slotted children,
 handy for building a `label-plural` string reactively, e.g. `` list.labelPlural = `${list.sourceCount} sources` ``.
+
+**Methods:** `focus(options?)` and `blur()` move focus to or from the header.
+`click()` activates the header and emits `lr-toggle` with the new `expanded` state.
 
 **Events:** `lr-toggle` carries `{ expanded }` for the list header or `{ expanded, itemId }`
 for a slotted source card's disclosure. The list re-emits one card toggle at its boundary.

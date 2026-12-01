@@ -15689,6 +15689,23 @@
                 "returnType": "void"
               }
             ]
+          },
+          {
+            "name": "snapshotPng",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "LyraChartSnapshotOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "Promise<string>"
+              }
+            ]
           }
         ],
         "staticProperties": [],
@@ -24297,6 +24314,23 @@
               {
                 "parameters": [],
                 "returnType": "string[]"
+              }
+            ]
+          },
+          {
+            "name": "snapshotPng",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "LyraChartSnapshotOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "Promise<string>"
               }
             ]
           }

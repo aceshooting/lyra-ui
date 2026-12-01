@@ -94,6 +94,10 @@ the ladder doesn't cover is a two-line override rather than a fork.
   already-satisfied request resolves without changing state. Assigning `open` runs the same
   Details lifecycle. `show()` is a no-op while disabled; `hide()` can still close a disabled
   Details panel.
+- Details summary: `focus(options?: FocusOptions): void` focuses the native summary and
+  `blur(): void` removes focus from it. The summary remains programmatically focusable while
+  disabled. `click(): void` activates the rendered summary through the disclosure lifecycle with
+  `source: 'user'`. Disabled disclosures ignore activation.
 
 **Events:**
 

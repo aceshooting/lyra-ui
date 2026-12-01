@@ -102,7 +102,9 @@ their structural parameter and result types are available through the function's
   `slot="data-table"` follows this same disclosure state. Unset, nothing renders.
 
 **Methods:** `exportData('csv'|'png', options?)` returns spreadsheet-safe summary rows or the current canvas
-PNG data URL. `refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
+PNG data URL. `await snapshotPng({ width: 800, height: 400 })` captures the current box plot
+even before it has entered the viewport. Omit the dimensions to use the allocated plot size.
+`refreshTheme()` re-reads canvas theme custom properties after an ancestor theme
 change. Canvas work remains connected/visible-gated, while a rendered DOM legend also refreshes
 its computed color swatches.
 

@@ -48,6 +48,9 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 **Getters:** `sourceCount: number` — read-only, live-updated count of the currently-slotted children,
 handy for building a `label-plural` string reactively, e.g. `` list.labelPlural = `${list.sourceCount} sources` ``.
 
+**Methods:** `focus(options?)` and `blur()` move focus to or from the header.
+`click()` activates the header and emits `lr-toggle` with the new `expanded` state.
+
 **Events:** `lr-toggle` carries `{ expanded }` for the list header or `{ expanded, itemId }`
 for a slotted source card's disclosure. The list re-emits one card toggle at its boundary.
 

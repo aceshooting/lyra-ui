@@ -31,6 +31,10 @@ entries, the body renders through an internal `<lr-virtual-list>` instead of a p
 The plain list's `[part="body"]` is a tab stop only while it overflows its cap, so a keyboard user
 can scroll a long log while a short one adds no stop; the virtual list is its own keyboard target.
 
+**Methods:** `focus(options?)` and `blur()` target the header button. A connected focus request
+before the first render waits for the button. Host `click()` activates the rendered button and
+honors cancellation of `lr-toggle-request`.
+
 `--lr-activity-feed-header-hover-bg` and `--lr-activity-feed-header-active-bg`
 set the header's pointer feedback.
 

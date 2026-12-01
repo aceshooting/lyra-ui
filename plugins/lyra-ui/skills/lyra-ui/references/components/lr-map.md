@@ -1069,7 +1069,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
 - `legendFlow: LyraMapLegendFlow = 'row'` (attribute `legend-flow`, reflected) — `'row' | 'column'`,
   the order legend rows fill `--lr-map-legend-columns`. `'row'` places them across each row of an
   equal-column grid; `'column'` fills each column top to bottom before the next, so a sorted key
-  reads down, and each group heading spans every column above its own rows. In `'column'` flow
+  reads down. Each group heading spans the full width above its own columns. Interactive rows keep
+  the label and swatch inside one toggle in either flow. In `'column'` flow
   `--lr-map-legend-group-columns` does not apply; unsupported values normalize to `'row'`.
 - `legendClearance: LyraMapLegendClearance = 'row'` (attribute `legend-clearance`, reflected) — which
   native control corners the legend clears. `'row'` lifts it above the tallest corner of the top and
