@@ -72,6 +72,7 @@
 
 ### Patch Changes
 
+- When the browser reports several visibility changes together, graphs use the latest state to resume 2D canvas draws and mount a newly visible 3D WebGL surface.
 - ece86cd: Keep prepared spatial chart series, treemap categories, and time-strip kinds distinguishable under forced colors. Their legend swatches match the plot textures.
 - dccef6f: Preserve the server-rendered chart configuration slot when the canvas renderer loads after hydration.
 - ece86cd: Keep Chart.js animation disabled when `without-animation` or reduced motion applies, including when a chart supplies raw animation options.

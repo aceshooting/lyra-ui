@@ -119,6 +119,42 @@ describe('graph optional engine component integration', () => {
     value.graph.style.display = 'block'; await mounted(value); expect(value.loads()).to.equal(1);
   });
 
+  it('uses the latest surface visibility when hidden and visible intersections arrive together', async () => {
+    const Original = window.IntersectionObserver;
+    const value = setup();
+    value.graph.engine = 'webgl';
+    value.graph.view = '3d';
+    value.graph.style.display = 'none';
+    let sawHidden = false;
+    window.IntersectionObserver = class extends Original {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const pending: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          if (!entries[0]?.target.hasAttribute('data-webgl-host')) {
+            callback(entries, observer);
+            return;
+          }
+          pending.push(...entries);
+          if (pending.at(-1)?.isIntersecting) callback(pending.splice(0), observer);
+          else sawHidden = true;
+        }, options);
+      }
+    };
+    try {
+      await fixture(value.graph);
+      await waitUntil(() => sawHidden, 'native observer reported the hidden surface');
+      expect(value.probes()).to.equal(0);
+      expect(value.loads()).to.equal(0);
+      value.graph.style.display = 'block';
+      const engine = await mounted(value);
+      expect(value.loads()).to.equal(1);
+      expect(engine.data.at(-1)!.nodeCount).to.equal(2);
+    } finally {
+      value.graph.remove();
+      window.IntersectionObserver = Original;
+    }
+  });
+
   for (const scope of ['host', 'ancestor'] as const) {
     for (const fence of ['aria-hidden', 'inert', 'hidden', 'visibility'] as const) {
       it(`keeps ${scope} ${fence} graphs cold and admits them after the author fence clears`, async () => {

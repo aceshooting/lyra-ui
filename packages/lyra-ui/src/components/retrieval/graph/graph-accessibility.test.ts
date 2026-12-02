@@ -330,7 +330,7 @@ describe('canvas visibility gating (perf)', () => {
 
       // Report off-screen, then request a redraw the way a drag/resize would.
       latest.callback(
-        [{ isIntersecting: false } as unknown as IntersectionObserverEntry],
+        [{ isIntersecting: true }, { isIntersecting: false }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
       );
       internals.markCanvasDirty();
@@ -340,7 +340,7 @@ describe('canvas visibility gating (perf)', () => {
 
       // Report back on-screen -- the deferred draw request must be honored, not silently dropped.
       latest.callback(
-        [{ isIntersecting: true } as unknown as IntersectionObserverEntry],
+        [{ isIntersecting: false }, { isIntersecting: true }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
       );
       await waitUntil(() => drawCalls > 0, 'deferred draw issued once visible again');
@@ -369,12 +369,13 @@ describe('canvas visibility gating (perf)', () => {
     }
   });
 
-  it('treats an empty IntersectionObserver entries array as visible (entries[0]?.isIntersecting ?? true fallback)', async () => {
+  it('uses the latest intersection and treats an empty batch as visible after returning to 2D', async () => {
     const io = stubIntersectionObserver();
     try {
       const el = (await fixture(
-        html`<lr-graph renderer="canvas"></lr-graph>`
+        html`<lr-graph view="list" renderer="canvas"></lr-graph>`
       )) as LyraGraph;
+      el.view = '2d';
       await el.updateComplete;
       const latest = io.instances[io.instances.length - 1]!;
       const internal = el as unknown as { visible: boolean };
@@ -382,7 +383,7 @@ describe('canvas visibility gating (perf)', () => {
       // Force it false first so the `?? true` fallback's result is actually observable as a flip,
       // not indistinguishable from the field's own `true` initial default.
       latest.callback(
-        [{ isIntersecting: false } as unknown as IntersectionObserverEntry],
+        [{ isIntersecting: true }, { isIntersecting: false }] as IntersectionObserverEntry[],
         latest as unknown as IntersectionObserver
       );
       expect(internal.visible).to.be.false;

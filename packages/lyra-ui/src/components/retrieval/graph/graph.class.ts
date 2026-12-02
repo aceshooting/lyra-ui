@@ -1680,16 +1680,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.paintGraph();
     }
     this.reducedMotion = prefersReducedMotion(this);
-    // Observed unconditionally (both first mount and any reconnect below) -- visibility gating
-    // applies regardless of whether renderer="canvas" is active yet or d3 has finished loading.
-    const IntersectionObserverCtor = this.ownerWindow?.IntersectionObserver;
-    if (this.view === '2d' && IntersectionObserverCtor) {
-      this.intersectionObserver = new IntersectionObserverCtor((entries) => {
-        this.setGraphVisibility(entries[0]?.isIntersecting ?? true);
-      });
-      this.intersectionObserver.observe(this);
-    }
-    // Also unconditional, and for the same reason: fitTo="container" measures through the host
+    // fitTo="container" measures through the host
     // resize observer in either renderer and whether or not d3 has loaded yet. A reparent both
     // drops the previous instance (disconnectedCallback) and can land the host in a
     // differently-sized container, and produces no property change for updated() to react to --
@@ -1717,10 +1708,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   private connect2d(): void {
+    // Observe the host on entry to 2D, including reconnects, before loading d3.
     const Observer = this.ownerWindow?.IntersectionObserver;
     if (!this.intersectionObserver && Observer) {
       this.intersectionObserver = new Observer((entries) => {
-        this.setGraphVisibility(entries[0]?.isIntersecting ?? true);
+        this.setGraphVisibility(entries.at(-1)?.isIntersecting ?? true);
       });
       this.intersectionObserver.observe(this);
     }

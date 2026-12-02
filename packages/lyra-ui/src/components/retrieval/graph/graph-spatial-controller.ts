@@ -630,7 +630,7 @@ export class GraphSpatialController {
           this.visibilityReported = false;
           const observer = new Intersection((entries) => {
             if (this.intersection !== observer || !current()) return;
-            this.visible = entries[0]?.isIntersecting ?? false; this.visibilityReported = true; this.syncVisibility();
+            this.visible = entries.at(-1)?.isIntersecting ?? false; this.visibilityReported = true; this.syncVisibility();
             if (this.visible) { this.ensureEngine(); this.schedule(); }
           });
           this.intersection = observer; observer.observe(surface);
