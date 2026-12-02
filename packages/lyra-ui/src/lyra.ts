@@ -2429,6 +2429,7 @@ export type {
   LyraTextViewerTargetEventMap,
 } from './internal/text-viewer-target.js';
 export type { LyraViewerSource } from './components/viewers/viewer-source.js';
+export type { FocusReturnTarget } from './internal/deferred-focus-return.js';
 export type { OverlayDeactivateOptions } from './internal/overlay-manager.js';
 export type { RegisteredAnimationSpec } from './internal/registered-animation.js';
 export type { LyraHeadingLevel } from './internal/heading-level.js';

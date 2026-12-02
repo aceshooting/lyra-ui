@@ -966,6 +966,7 @@ import {
 } from '@aceshooting/lyra-ui/autoloader.js';
 import { allDefined, type AllDefinedOptions } from '@aceshooting/lyra-ui/utilities/defined.js';
 import type {
+  FocusReturnTarget,
   LyraChartEventMap,
   LyraGlobalEventMap,
   LyraGraphEventMap,
@@ -998,6 +999,9 @@ type PanZoomFitMatchesImageViewer = Assert<Equal<PanZoomImageFit, ImageViewerIma
 const name: string = tag('empty');
 const Empty = LyraEmpty;
 const dialog = new LyraDialog();
+const returnFocusTo: FocusReturnTarget = () => document.getElementById('opener');
+dialog.returnFocusTo = returnFocusTo;
+void dialog.show({ returnFocusTo });
 const table = new LyraTable();
 const events: [LyraChartEventMap, LyraGraphEventMap, LyraMapEventMap] | undefined = undefined;
 const conversationTypes: [
