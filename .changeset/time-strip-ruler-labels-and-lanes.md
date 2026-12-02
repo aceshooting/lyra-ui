@@ -11,3 +11,5 @@ In the first Chromium quick comparison with 33.11.0, filtering 10,000 documents 
 Set `with-empty-axis` to show the clock ticks and track for a valid domain with zero intervals.
 
 In a later Chromium run against 33.11.0, end-to-end p95 for filtering 10,000 documents rose from 82.5 to 113.3 ms, while the median moved from 80.2 to 80.3 ms. For 10,000 table rows, p95 rose from 31.1 to 46.7 ms and the median held at 31.0 ms. Chart label-only no-op p95 rose from 23.1 to 34.0 ms, and the 1,000-option select metadata update's p95 rose from 5.8 to 8.6 ms. These p95s are the maxima of seven samples. Functional counters matched in every workload.
+
+A subsequent Chromium comparison found two p95 increases of 1.6 ms. Updating a 10,000-row table sort took 9.1 ms compared with 7.5 ms, and updating metadata for a 1,000-option select took 8.2 ms compared with 6.6 ms. Neither median crossed the timing threshold, and the functional counters matched across all 15 workloads.

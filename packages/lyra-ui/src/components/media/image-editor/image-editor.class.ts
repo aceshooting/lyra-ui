@@ -366,7 +366,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       this.readyTargets = new WeakSet();
       this.markupDraft = undefined;
       // Markup coordinates belong to the replaced image.
-      if (changed.get('src') && !this.explicitAnnotationsPending && this._annotations.length) {
+      if (changed.get('src') && !this.explicitAnnotationsPending) {
         this._annotations = noAnnotations;
         this.markupHistory = [noAnnotations];
         this.historyIndex = 0;

@@ -200,6 +200,47 @@ describe('<lr-image-editor> markup', () => {
     expect(el.annotations.length).to.equal(0);
   });
 
+  it('clears undo history when a reset image is removed', async () => {
+    const { el } = await editor();
+    el.annotations = [{ tool: 'rect', points: [[10, 10], [50, 50]] }];
+    await el.updateComplete;
+    el.reset();
+    expect(el.annotations.length).to.equal(0);
+    el.src = '';
+    await el.updateComplete;
+    expect(el.undo()).to.equal(false);
+    expect(el.annotations.length).to.equal(0);
+  });
+
+  it('clears redo history when replacing an image after undoing its only stroke', async () => {
+    const { el, root } = await editor();
+    root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+    await el.updateComplete;
+    const canvas = root.querySelector('canvas')!;
+    pointer(canvas, 'pointerdown', 0.25, 0.5);
+    pointer(canvas, 'pointerup', 0.75, 0.5);
+    expect(el.undo()).to.equal(true);
+    expect(el.annotations.length).to.equal(0);
+    el.src = `${halves()}#replacement`;
+    await el.updateComplete;
+    expect(el.redo()).to.equal(false);
+    expect(el.annotations.length).to.equal(0);
+  });
+
+  it('keeps annotations supplied with the replacement image as its new baseline', async () => {
+    const { el } = await editor();
+    el.annotations = [{ tool: 'rect', points: [[10, 10], [50, 50]] }];
+    await el.updateComplete;
+    el.reset();
+    const replacement: LyraImageEditorAnnotation[] = [{ tool: 'arrow', points: [[20, 20], [60, 60]] }];
+    el.src = `${halves()}#replacement`;
+    el.annotations = replacement;
+    await el.updateComplete;
+    expect(el.annotations).to.deep.equal(replacement);
+    expect(el.undo()).to.equal(false);
+    expect(el.redo()).to.equal(false);
+  });
+
   it('strokes the preview in the system highlight under forced colors while exports keep the token', async () => {
     const { el, root } = await editor(html`<lr-image-editor style="--lr-image-editor-markup-color: rgb(255, 0, 255)"
       .src=${halves()}></lr-image-editor>`);
