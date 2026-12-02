@@ -1,9 +1,11 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { expectValidAriaRules } from '../../../../test/aria-rules.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-subagent-panel.js';
-import type { LyraSubagentPanel, SubagentRun } from '../../lr-subagent-panel.js';
+import type { LyraSubagentPanel, SubagentNavigationRun, SubagentRun } from '../../lr-subagent-panel.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 
@@ -642,11 +644,12 @@ it('caches tree ordering across keydown handling and recomputes it when `runs` c
   const el = (await fixture(html`<lr-subagent-panel .runs=${nested}></lr-subagent-panel>`)) as LyraSubagentPanel;
   await el.updateComplete;
 
-  const original = (el as unknown as { ordered: () => unknown }).ordered.bind(el);
+  const instrumented = el as unknown as { ordered(source: readonly SubagentRun[]): unknown };
+  const original = instrumented.ordered.bind(el);
   let calls = 0;
-  (el as unknown as { ordered: () => unknown }).ordered = () => {
+  instrumented.ordered = (source) => {
     calls += 1;
-    return original();
+    return original(source);
   };
 
   const list = el.shadowRoot!.querySelector('[part="list"]') as HTMLElement;
@@ -938,3 +941,112 @@ for (const [action, status] of [['cancel', 'running'], ['retry', 'error']] as co
     expect(el.shadowRoot!.querySelector(`[part="${action}"]`) === null).to.equal(true);
   });
 }
+
+describe('subagent panel navigation', () => {
+  const navigationRuns = [
+    { id: 'writer', parentId: 'research', label: 'Writer', href: '#writer', detail: 'Draft ready' },
+    { id: 'research', label: 'Researcher' },
+    { id: 'review', label: 'Reviewer', href: '#review', status: 'done' },
+  ] satisfies readonly SubagentNavigationRun[];
+
+  it('renders a semantic nested list with optional detail and status', async () => {
+    const el = await fixture<LyraSubagentPanel>(html`
+      <lr-subagent-panel .runs=${runs} .navigationRuns=${navigationRuns}></lr-subagent-panel>
+    `);
+    const root = el.shadowRoot!;
+    const writer = root.querySelector<HTMLAnchorElement>('a[href="#writer"]');
+    expect(writer?.closest('li')?.parentElement?.closest('li')?.textContent).to.contain('Researcher');
+    expect(writer?.closest('li')?.textContent).to.contain('Draft ready');
+    const review = root.querySelector<HTMLAnchorElement>('a[href="#review"]');
+    expect(review?.closest('li')?.textContent).to.contain('Reviewer');
+    expect(root.querySelectorAll('[part="status"]')).to.have.length(1);
+    expect(root.querySelector('[part="status"]')?.textContent).to.contain('Done');
+    expect(root.querySelectorAll('button, [role="tree"], [role="treeitem"], [tabindex]')).to.have.length(0);
+    await expect(el).shadowDom.to.be.accessible();
+  });
+
+  it('uses native link activation and updates the current page with selection', async () => {
+    const el = await fixture<LyraSubagentPanel>(html`
+      <lr-subagent-panel selected-run-id="writer" .navigationRuns=${navigationRuns}></lr-subagent-panel>
+    `);
+    const root = el.shadowRoot!;
+    const writer = root.querySelector<HTMLAnchorElement>('a[href="#writer"]')!;
+    expect(writer.getAttribute('aria-current')).to.equal('page');
+    const before = document.createElement('button');
+    before.textContent = 'Previous control';
+    el.before(before);
+    try {
+      await focusByKeyboard(before);
+      await sendKeys({ press: 'Tab' });
+      expect(root.activeElement === writer).to.equal(true);
+      const activated: string[] = [];
+      el.addEventListener('lr-run-activate', () => activated.push('run'));
+      writer.addEventListener('click', (event) => {
+        activated.push('link');
+        event.preventDefault();
+      }, { once: true });
+      await sendKeys({ press: 'Enter' });
+      expect(activated).to.deep.equal(['link']);
+      expect(el.selectedRunId).to.equal('writer');
+      await sendKeys({ press: 'Tab' });
+      expect(root.activeElement?.getAttribute('href')).to.equal('#review');
+    } finally {
+      before.remove();
+    }
+    el.selectedRunId = 'review';
+    await el.updateComplete;
+    expect(root.querySelector('a[aria-current="page"]')?.getAttribute('href')).to.equal('#review');
+    expect(root.querySelectorAll('[aria-current="page"]')).to.have.length(1);
+  });
+
+  it('guards targets and keeps rejected destinations as plain rows', async () => {
+    const links: SubagentNavigationRun[] = [
+      { id: 'safe', label: 'Read notes', href: '/notes', target: '_blank', rel: 'nofollow Opener' },
+      { id: 'unsafe', label: 'Unavailable notes', href: 'javascript:void(0)' },
+    ];
+    const el = await fixture<LyraSubagentPanel>(html`
+      <lr-subagent-panel .navigationRuns=${links}></lr-subagent-panel>
+    `);
+    const root = el.shadowRoot!;
+    const link = root.querySelector<HTMLAnchorElement>('a[href]');
+    expect(root.querySelectorAll('a[href]')).to.have.length(1);
+    expect(link?.getAttribute('href')).to.equal('/notes');
+    expect(link?.target).to.equal('_blank');
+    expect(link?.rel.split(/\s+/)).to.have.members(['nofollow', 'noopener', 'noreferrer']);
+    expect(root.querySelectorAll('li')).to.have.length(2);
+    expect(root.textContent).to.contain('Unavailable notes');
+  });
+
+  it('bounds deep navigation input and keeps the selected destination visible', async () => {
+    const deep: SubagentNavigationRun[] = Array.from({ length: 600 }, (_, index) => ({
+      id: `run-${index}`,
+      parentId: index === 0 ? undefined : `run-${index - 1}`,
+      label: `Run ${index}`,
+      href: `#run-${index}`,
+    }));
+    const el = await fixture<LyraSubagentPanel>(html`
+      <lr-subagent-panel selected-run-id="run-599" .navigationRuns=${deep}></lr-subagent-panel>
+    `);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('li')).to.have.length(500);
+    expect(root.querySelector('a[aria-current="page"]')?.getAttribute('href')).to.equal('#run-599');
+    expect(root.querySelector('[part="limit"]')?.getAttribute('role')).to.equal('note');
+  });
+
+  it('treats an empty navigation array as empty and restores tree activation when set to null', async () => {
+    const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel .runs=${runs}></lr-subagent-panel>`);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('[role="treeitem"]')).to.have.length(3);
+    el.navigationRuns = [];
+    await el.updateComplete;
+    expect(root.querySelectorAll('[role="treeitem"], li')).to.have.length(0);
+    expect(root.querySelector('lr-empty')).to.exist;
+
+    el.navigationRuns = null;
+    await el.updateComplete;
+    expect(root.querySelectorAll('[role="treeitem"]')).to.have.length(3);
+    const activation = oneEvent(el, 'lr-run-activate');
+    root.querySelector<HTMLButtonElement>('[data-run-id="research"] [part="run-trigger"]')!.click();
+    expect((await activation).detail).to.deep.equal({ runId: 'research', run: runs[0] });
+  });
+});

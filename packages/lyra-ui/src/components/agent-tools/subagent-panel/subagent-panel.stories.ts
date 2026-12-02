@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { Meta, StoryObj } from '@storybook/web-components';
-import type { SubagentRun } from '../../lr-subagent-panel.js';
+import type { SubagentNavigationRun, SubagentRun } from '../../lr-subagent-panel.js';
 import '../../lr-subagent-panel.js';
 
 const meta: Meta = { title: 'Agent Tools/Subagent Panel', component: 'lr-subagent-panel' };
@@ -22,6 +22,42 @@ export const NestedRuns: Story = {
       { id: 'review', label: 'Reviewer', status: 'queued', task: 'Check every claim' },
     ]}
   ></lr-subagent-panel>`,
+};
+
+const navigationRuns: readonly SubagentNavigationRun[] = [
+  { id: 'report', label: 'Report preparation', detail: 'Research and review' },
+  {
+    id: 'research',
+    parentId: 'report',
+    label: 'Research',
+    href: '#research-summary',
+    status: 'done',
+    task: 'Collect primary sources',
+    detail: '12 sources',
+  },
+  {
+    id: 'review',
+    parentId: 'report',
+    label: 'Review',
+    href: '#review-summary',
+    status: 'running',
+    task: 'Verify the draft',
+    progressRatio: 0.4,
+  },
+];
+
+export const RunNavigation: Story = {
+  render: () => html`
+    <lr-subagent-panel
+      label="Report runs"
+      selected-run-id="research"
+      .navigationRuns=${navigationRuns}
+    ></lr-subagent-panel>
+    <h3 id="research-summary">Research summary</h3>
+    <p>Source collection is complete.</p>
+    <h3 id="review-summary">Review summary</h3>
+    <p>Draft verification is in progress.</p>
+  `,
 };
 
 export const Narrow320: Story = {

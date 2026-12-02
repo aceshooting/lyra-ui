@@ -2186,6 +2186,7 @@ export type {
   LyraJsonSchemaViewerEventMap,
 } from './components/agent-tools/schema-viewer/schema-viewer.class.js';
 export type {
+  SubagentNavigationRun,
   SubagentRun,
   LyraSubagentPanelEventMap,
 } from './components/agent-tools/subagent-panel/subagent-panel.class.js';

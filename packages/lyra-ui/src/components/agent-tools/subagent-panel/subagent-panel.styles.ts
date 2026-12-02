@@ -5,7 +5,17 @@ import { containerHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host { ${containerHost} }
-  [part='list'] { display: flex; flex-direction: column; gap: var(--lr-space-xs); margin: 0; padding: 0; list-style: none; }
+  [part='list'], .navigation-children { display: flex; flex-direction: column; gap: var(--lr-space-xs); margin: 0; padding: 0; list-style: none; }
+  .navigation-children { margin-block-start: var(--lr-space-xs); }
+  [part='run-row'].navigation-row { align-items: center; gap: var(--lr-space-xs); padding: var(--lr-space-s); background: var(--lr-subagent-panel-bg, var(--lr-color-surface)); }
+  [part='run-link'] { display: inline-flex; align-items: center; justify-self: start; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); max-inline-size: 100%; color: var(--lr-color-brand); }
+  [part='run-link']:hover { text-decoration-thickness: var(--lr-border-width-thick); }
+  [part='run-link']:focus-visible { ${focusRingInsetOffset} }
+  [part='detail'] { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .navigation-row {
+    padding: var(--lr-subagent-panel-compact-trigger-padding, var(--lr-space-2xs) var(--lr-space-s));
+    gap: var(--lr-subagent-panel-compact-trigger-gap, var(--lr-space-2xs));
+  }
   /* Run-row chrome behind inline var() fallbacks, same convention as the dense size tier below:
      each fallback is the pre-existing token, so an unset panel paints exactly as before while a
      transcript can retune every nested run row without a ::part(run) override. */

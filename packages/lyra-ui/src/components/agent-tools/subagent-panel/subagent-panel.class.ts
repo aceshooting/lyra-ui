@@ -11,6 +11,8 @@ import {
   LyraElement,
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
+import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -46,6 +48,15 @@ export interface SubagentRun {
   readonly endedAt?: number;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
+/** A read-only hierarchy entry. A safe href makes the label a native link. */
+export interface SubagentNavigationRun extends Pick<SubagentRun, 'id' | 'parentId' | 'label' | 'task' | 'model' | 'progressRatio'> {
+  readonly status?: AgentStatusKind;
+  readonly href?: string;
+  readonly target?: string;
+  readonly rel?: string;
+  readonly detail?: string;
+}
+
 export interface LyraSubagentPanelEventMap {
   'lr-run-activate': CustomEvent<LyraEventDetailSnapshot<AgentRunActivateDetail<SubagentRun>>>;
   'lr-run-cancel': CustomEvent<LyraEventDetailSnapshot<{ runId: string }>>;
@@ -56,15 +67,17 @@ const ACTIVE = new Set<AgentStatusKind>(['queued', 'running', 'collecting', 'wai
 const MAX_RENDERED_RUNS = 500;
 const MAX_VISUAL_INDENT_DEPTH = 12;
 
-interface SubagentRow {
-  run: SubagentRun;
+interface SubagentRow<T extends SubagentNavigationRun = SubagentRun> {
+  run: T;
   depth: number;
   posInSet: number;
   setSize: number;
 }
 
-interface OrderedRuns {
-  rows: SubagentRow[];
+interface OrderedRuns<T extends SubagentNavigationRun> {
+  rows: SubagentRow<T>[];
+  roots: T[];
+  byParent: Map<string, T[]>;
   truncated: boolean;
 }
 
@@ -86,6 +99,8 @@ interface OrderedRuns {
  * @csspart run-selected - The selected run.
  * @csspart run-row - Run content and actions.
  * @csspart run-trigger - Run selection action.
+ * @csspart run-link - Native navigation link for a read-only run.
+ * @csspart detail - Caller-supplied navigation row detail.
  * @csspart label - Run label.
  * @csspart status - Lifecycle status badge.
  * @csspart task - Caller-supplied task text.
@@ -148,7 +163,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['runs']);
+  protected static override readonly ownedCollectionProperties = Object.freeze(['runs', 'navigationRuns']);
 
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
 
@@ -160,9 +175,11 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   /** Subagent runs shown as a tree; `parentId` links a run to its parent. */
   @property({ attribute: false }) runs: readonly SubagentRun[] = [];
+  /** Read-only nested list of runs. A safe href links the run label. Null shows the interactive runs tree. */
+  @property({ attribute: false }) navigationRuns: readonly SubagentNavigationRun[] | null = null;
   /** Id of the selected run; `null` selects none. */
   @property({ attribute: 'selected-run-id' }) selectedRunId: string | null = null;
-  /** Optional accessible-name override for the `role="tree"` element. Omission localizes the
+  /** Optional accessible-name override for the interactive tree or read-only list. Omission localizes the
    *  default; any supplied string, including `''`, is rendered verbatim. */
   @property() label?: string;
 
@@ -189,7 +206,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
    * this instead of recomputing avoids re-flattening/re-validating the whole tree on every
    * keystroke (`onKeyDown`) and every render.
    */
-  private orderedRunsCache: OrderedRuns = { rows: [], truncated: false };
+  private orderedRunsCache: OrderedRuns<SubagentRun> = { rows: [], roots: [], byParent: new Map(), truncated: false };
+  private navigationCache?: OrderedRuns<SubagentNavigationRun>;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private previousLimitText = '';
   private suppressNextLimitAnnouncement = true;
@@ -216,9 +234,9 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     return agentStatusText(this.localize.bind(this), status);
   }
 
-  private ordered(): OrderedRuns {
+  private ordered<T extends SubagentNavigationRun>(source: readonly T[]): OrderedRuns<T> {
     const runs = firstByIdentity(
-      Array.isArray(this.runs) ? this.runs : [],
+      source,
       (run) => run.id,
     );
     const truncated = runs.length > MAX_RENDERED_RUNS;
@@ -227,7 +245,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     // the render cap before ordinary input-order runs fill the rest -- mirrors
     // normalizeLyraSpans()'s activeSpanId reservation (trace-tree/span.ts), so a controlled
     // selection landing outside the first MAX_RENDERED_RUNS array-order entries still renders.
-    const allById = new Map<string, SubagentRun>();
+    const allById = new Map<string, T>();
     for (const run of runs) allById.set(run.id, run);
     const chosenIds = new Set<string>();
     const visitedPath = new Set<string>();
@@ -242,17 +260,17 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       chosenIds.add(run.id);
     }
 
-    const normalized: SubagentRun[] = [];
-    const byId = new Map<string, SubagentRun>();
+    const normalized: T[] = [];
+    const byId = new Map<string, T>();
     for (const run of runs) {
       if (!chosenIds.has(run.id)) continue;
       normalized.push(run);
       byId.set(run.id, run);
     }
 
-    const byParent = new Map<string, SubagentRun[]>();
-    const roots: SubagentRun[] = [];
-    const hasCyclicParentChain = (run: SubagentRun): boolean => {
+    const byParent = new Map<string, T[]>();
+    const roots: T[] = [];
+    const hasCyclicParentChain = (run: T): boolean => {
       const visited = new Set<string>([run.id]);
       let parentId = run.parentId;
       while (parentId) {
@@ -268,7 +286,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       if (!parent) roots.push(run);
     }
 
-    const rows: SubagentRow[] = [];
+    const rows: SubagentRow<T>[] = [];
     const stack = [...roots]
       .reverse()
       .map((run, reverseIndex) => ({
@@ -296,7 +314,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
         }
       }
     }
-    return { rows, truncated };
+    return { rows, roots, byParent, truncated };
   }
 
   private focusedRunRowId: string | undefined;
@@ -304,8 +322,11 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.focusedRunRowId = captureComposedFocusRepair(this, this)?.activeElement.closest<HTMLElement>('[data-run-id]')?.dataset['runId'];
+    if (changed.has('navigationRuns') || changed.has('selectedRunId')) {
+      this.navigationCache = this.navigationRuns == null ? undefined : this.ordered(this.navigationRuns);
+    }
     if (changed.has('runs') || changed.has('selectedRunId')) {
-      this.orderedRunsCache = this.ordered();
+      this.orderedRunsCache = this.ordered(this.runs);
       const rows = this.orderedRunsCache.rows;
       const ids = new Set(rows.map((row) => row.run.id));
       for (const id of this.retryAttempts.keys()) if (!ids.has(id)) this.retryAttempts.delete(id);
@@ -323,7 +344,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     super.updated(_changed);
     if (this.focusedRunRowId !== undefined) {
       const row = this.runElement(this.focusedRunRowId);
-      const fallback = row?.querySelector<HTMLElement>('[part="run-trigger"]') ??
+      const fallback = row?.querySelector<HTMLElement>('[part="run-trigger"], [part="run-link"]') ??
         this.renderRoot.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]');
       restoreComposedFocus(this, true, fallback);
     }
@@ -436,11 +457,55 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     }
   }
 
+  private renderStatus(status: AgentStatusKind): TemplateResult {
+    return html`<lr-badge part="status" variant=${(Object.hasOwn(AGENT_STATUS_VARIANTS, status) ? AGENT_STATUS_VARIANTS[status] : undefined) ?? 'neutral'}>${this.statusLabel(status)}</lr-badge>`;
+  }
+
+  private renderProgress(run: SubagentNavigationRun) {
+    const progress = typeof run.progressRatio === 'number' ? finiteRange(run.progressRatio, 0, 0, 1) : null;
+    return progress != null
+      ? html`<span
+          part="progress"
+          role="progressbar"
+          aria-label=${normalizeLabel(run.label) ?? this.localize('progress')}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow=${Math.round(progress * 100)}
+        ><span style=${styleMap({ inlineSize: `${progress * 100}%` })}></span></span>`
+      : nothing;
+  }
+
+  private renderNavigationRows(runs: readonly SubagentNavigationRun[], hierarchy: OrderedRuns<SubagentNavigationRun>, depth: number) {
+    return repeat(runs, (run) => run.id, (run): TemplateResult => {
+      const href = safeLinkHref(run.href);
+      const selected = run.id === this.selectedRunId;
+      const children = hierarchy.byParent.get(run.id);
+      const status = run.status == null ? undefined : agentStatusKind(run.status);
+      const label = normalizeLabel(run.label) ?? run.id;
+      return html`<li>
+        <div part=${selected ? 'run run-selected' : 'run'} data-run-id=${run.id} data-depth=${depth}
+          style=${styleMap({ '--lr-subagent-depth': String(Math.min(depth, MAX_VISUAL_INDENT_DEPTH)) })}>
+          <div part="run-row" class="navigation-row">
+            ${href ? html`<a part="run-link" href=${href} target=${run.target || nothing}
+              rel=${resolveGuardedRel(run.rel, run.target) ?? nothing}
+              aria-current=${selected ? 'page' : nothing}><span part="label">${label}</span></a>`
+              : html`<span part="label">${label}</span>`}
+            ${status ? this.renderStatus(status) : nothing}
+            ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
+            ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
+            ${run.detail ? html`<span part="detail">${run.detail}</span>` : nothing}
+            ${this.renderProgress(run)}
+          </div>
+        </div>
+        ${children ? html`<ul role="list" class="navigation-children">${this.renderNavigationRows(children, hierarchy, depth + 1)}</ul>` : nothing}
+      </li>`;
+    });
+  }
+
   private renderRun = ({ run, depth, posInSet, setSize }: SubagentRow, firstId: string | undefined): TemplateResult => {
     const runId = run.id;
     const status = agentStatusKind(run.status);
     const selected = runId === this.selectedRunId;
-    const progress = typeof run.progressRatio === 'number' ? finiteRange(run.progressRatio, 0, 0, 1) : null;
     const runPart = selected ? 'run run-selected' : 'run';
     const tabbable = this.focusedId === run.id || (this.focusedId == null && run.id === firstId);
     const actionLabel = normalizeLabel(run.label) ?? run.id;
@@ -466,7 +531,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             @click=${() => this.emit('lr-run-activate', { runId: run.id, run })}
           >
             <span part="label">${run.label}</span>
-            <lr-badge part="status" variant=${(Object.hasOwn(AGENT_STATUS_VARIANTS, status) ? AGENT_STATUS_VARIANTS[status] : undefined) ?? 'neutral'}>${this.statusLabel(status)}</lr-badge>
+            ${this.renderStatus(status)}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
           </button>
@@ -493,16 +558,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
                 >${this.localize('subagentPanelRetry')}</button>`
               : nothing}
           </span>
-            ${progress != null
-              ? html`<span
-                  part="progress"
-                  role="progressbar"
-                  aria-label=${normalizeLabel(run.label) ?? this.localize('progress')}
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow=${Math.round(progress * 100)}
-                ><span style=${styleMap({ inlineSize: `${progress * 100}%` })}></span></span>`
-              : nothing}
+          ${this.renderProgress(run)}
         </div>
       </li>
     `;
@@ -512,18 +568,20 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     const label =
       hostAriaLabel(this) ??
       (this.label == null ? this.localize('subagentPanelLabel') : this.label);
-    const ordered = this.orderedRunsCache;
+    const ordered = this.navigationCache ?? this.orderedRunsCache;
     const firstId = ordered.rows[0]?.run.id;
     return html`
       <div part="base">
         ${ordered.rows.length
-          ? html`<ul
+          ? html`${this.navigationCache
+            ? html`<ul part="list" role="list" aria-label=${label}>${this.renderNavigationRows(this.navigationCache.roots, this.navigationCache, 0)}</ul>`
+            : html`<ul
               part="list"
               role="tree"
               aria-label=${label}
               @keydown=${this.onKeyDown}
               @focusin=${this.onFocusIn}
-            >${repeat(ordered.rows, (row) => row.run.id, (row) => this.renderRun(row, firstId))}</ul>
+            >${repeat(this.orderedRunsCache.rows, (row) => row.run.id, (row) => this.renderRun(row, firstId))}</ul>`}
               ${ordered.truncated
                 ? html`<p part="limit" role="note">${this.localize('subagentPanelLimit', undefined, {
                       count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_RUNS),
