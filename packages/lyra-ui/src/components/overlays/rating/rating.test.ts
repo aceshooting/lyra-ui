@@ -2043,3 +2043,25 @@ it('renders partial fills and inert symbol wrappers without inline style attribu
   const symbol = el.shadowRoot!.querySelector<HTMLElement>('[part="star"] > [aria-hidden="true"]')!;
   expect(getComputedStyle(symbol).pointerEvents).to.equal('none');
 });
+
+it('wraps a 100-symbol rating in either direction and keeps the final symbol selectable', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const frame = await fixture<HTMLDivElement>(html`
+      <div dir=${dir} style="inline-size:320px"><lr-rating max="100"></lr-rating></div>
+    `);
+    const el = frame.querySelector<LyraRating>('lr-rating')!;
+    const stars = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="star"]')];
+    const last = stars[stars.length - 1]!;
+    expect(stars.length).to.equal(100);
+    expect(frame.scrollWidth, dir).to.be.at.most(frame.clientWidth + 1);
+    expect(last.getBoundingClientRect().top).to.be.greaterThan(stars[0]!.getBoundingClientRect().top);
+    try {
+      await hoverUntilMatched(last, 'the last symbol receives the pointer');
+      const rect = last.getBoundingClientRect();
+      await sendMouse({ type: 'click', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+      expect(el.value).to.equal(100);
+    } finally {
+      await resetMouse();
+    }
+  }
+});

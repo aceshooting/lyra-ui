@@ -123,8 +123,8 @@ for (const direction of ['ltr', 'rtl'] as const) {
       `)) as HTMLElement;
       const toast = frame.querySelector('lr-toast-item') as HTMLElement;
       await waitUntil(() => toast.hasAttribute('data-visible'), 'the standalone toast becomes visible');
-      expectContained(frame, `populated overlays ${inlineSize}px ${direction}`);
       for (const host of Array.from(frame.children)) {
+        expectRectContained(frame, host, host.localName);
         const root = host.shadowRoot;
         if (!root) continue;
         for (const selector of ['[part="close-button"]', '[part="remove-button"]', '[part="label"]']) {
@@ -132,6 +132,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           if (target) expectRectContained(host, target, `${host.localName} ${selector}`);
         }
       }
+      expectContained(frame, `populated overlays ${inlineSize}px ${direction}`);
     });
   }
 }

@@ -4,6 +4,8 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: inline-block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     color: var(--lr-color-warning);
     /* The 'm' step reproduces the fixed symbol size this component had before the size property
        existed; every other step of the shared six-step ladder changes this private default. An
@@ -42,6 +44,7 @@ export const styles = css`
   }
   [part~="base"] {
     display: inline-flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     /* The default gap keeps adjacent symbol centres at least 1.5rem apart (WCAG 2.5.8); a public
