@@ -17,10 +17,12 @@ import { parseReleaseTag } from './release-integrity.mjs';
 
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PRIMARY_PACKAGE = '@aceshooting/lyra-ui';
+const CDN_PACKAGE = '@aceshooting/lyra-cdn';
 const GENERATED_UI_PACKAGE = '@aceshooting/lyra-gen';
 // Build prerequisites include public declaration imports: UI compiles against the map companion,
 // and docs compiles against UI. UI and translations peer on each other without a build cycle.
 const BUILD_PREREQUISITES = {
+  [CDN_PACKAGE]: [GENERATED_UI_PACKAGE, '@aceshooting/lyra-docs', '@aceshooting/lyra-3d'],
   [PRIMARY_PACKAGE]: ['@aceshooting/lyra-map'],
   '@aceshooting/lyra-docs': [PRIMARY_PACKAGE],
   '@aceshooting/lyra-gen': [PRIMARY_PACKAGE],
@@ -89,9 +91,9 @@ export function releasePreparationSteps(releasedPackageNames) {
     }
     prepared.add(name);
   }
-  // Defer Gen until its prerequisite UI build is ready.
+  // Prepare the CDN after its bundled packages and Gen after its UI inputs.
   for (const name of releasedPackageNames) {
-    if (name !== GENERATED_UI_PACKAGE) prepare(name);
+    if (name !== GENERATED_UI_PACKAGE && name !== CDN_PACKAGE) prepare(name);
   }
   if (releasedPackageNames.includes(PRIMARY_PACKAGE)) {
     steps.push(['node', ['scripts/update-framework-recipe-versions.mjs']]);
@@ -102,6 +104,7 @@ export function releasePreparationSteps(releasedPackageNames) {
     prepare(GENERATED_UI_PACKAGE);
     steps.push(['node', ['packages/lyra-gen/scripts/measure-bundles.mjs', '--refresh-versions']]);
   }
+  if (released.has(CDN_PACKAGE)) prepare(CDN_PACKAGE);
   steps.push(['node', ['scripts/update-readme-status.mjs']]);
   return steps;
 }

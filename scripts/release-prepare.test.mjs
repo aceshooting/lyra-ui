@@ -269,6 +269,24 @@ appendFileSync(new URL('steps.log', root), task + '\\n');
   });
 }
 
+test('CDN preparation builds each bundled companion before packaging the CDN', () => {
+  const cdn = '@aceshooting/lyra-cdn';
+  const companions = ['lyra-map', 'lyra-ui', 'lyra-3d', 'lyra-gen', 'lyra-docs'];
+  for (const released of [[cdn], [cdn, ...companions.map(name => `@aceshooting/${name}`)]]) {
+    const steps = render(releasePreparationSteps(released));
+    const build = name => {
+      const pkg = `@aceshooting/${name}`;
+      const step = `pnpm --filter ${pkg}${released.includes(pkg) ? ' --if-present' : ''} run build`;
+      assert.equal(steps.filter(command => command === step).length, 1, step);
+      return steps.indexOf(step);
+    };
+    const cdnBuild = build('lyra-cdn');
+    for (const name of companions) assert.ok(build(name) < cdnBuild, name);
+    assert.ok(build('lyra-map') < build('lyra-ui'));
+    for (const name of ['lyra-gen', 'lyra-docs']) assert.ok(build('lyra-ui') < build(name));
+  }
+});
+
 test('release preparation runs every per-package generator in dependency order', () => {
   const lines = render(releasePreparationSteps(['@aceshooting/lyra-ui']));
   let cursor = -1;
