@@ -1,4 +1,5 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
 import { panoramaStyles } from '../../../internal/media-panorama.styles.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -28,7 +29,7 @@ import {
   canRequestPictureInPicture,
   safeNativeMediaSource,
 } from '../../../internal/media-controller.js';
-import { finiteRange } from '../../../internal/numbers.js';
+import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -387,11 +388,28 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   /** Keeps the scrub preview inside the player: the timeline sits inset from the player edge,
    *  and the wrapper clips anything that overhangs it. */
+  private readonly thumbnailResize = new OwnedResizeObserver(this, () => this.positionThumbnail());
+
   private positionThumbnail = (): void => {
     const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
     const timeline = this.renderRoot.querySelector<HTMLElement>('[part="timeline"]');
     const wrapper = this.wrapperEl;
-    if (!thumbnail || !timeline || !wrapper) return;
+    if (!thumbnail || !timeline || !wrapper) {
+      this.thumbnailResize.clear();
+      return;
+    }
+    const available = wrapper.clientWidth;
+    if (available <= 0) return;
+    if (!this.thumbnailResize.active) this.thumbnailResize.observe(wrapper);
+    thumbnail.style.setProperty('--_lr-video-thumbnail-available-inline-size', `${available}px`);
+    const cueWidth = this.activeThumbnail?.width;
+    if (cueWidth !== undefined) {
+      const style = this.ownerDocument.defaultView?.getComputedStyle(thumbnail);
+      const maximum = parseFloat(style?.maxInlineSize ?? '');
+      const border = parseFloat(style?.borderInlineStartWidth ?? '') + parseFloat(style?.borderInlineEndWidth ?? '');
+      const contentWidth = Math.max(0, finiteNumber(maximum, available) - finiteNumber(border, 0));
+      thumbnail.style.setProperty('--_lr-video-thumbnail-scale', String(Math.min(1, contentWidth / cueWidth)));
+    }
     const width = thumbnail.offsetWidth;
     const track = timeline.getBoundingClientRect();
     const bounds = wrapper.getBoundingClientRect();
@@ -518,6 +536,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private releaseConnection(): void {
+    this.thumbnailResize.clear();
     this.panorama.disconnect();
     this.mediaController.disconnect();
     this.thumbnailGeneration += 1;
@@ -1212,14 +1231,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (!cue) return nothing;
     const crop = cue.width !== undefined && cue.height !== undefined;
     const frameStyle = crop
-      ? { width: `${cue.width}px`, height: `${cue.height}px` }
+      ? {
+          width: `calc(${cue.width}px * var(--_lr-video-thumbnail-scale, 1))`,
+          height: `calc(${cue.height}px * var(--_lr-video-thumbnail-scale, 1))`,
+        }
       : {};
     const imageStyle = crop
-      ? { transform: `translate(${-cue.x!}px, ${-cue.y!}px)` }
+      ? { transform: `scale(var(--_lr-video-thumbnail-scale, 1)) translate(${-cue.x!}px, ${-cue.y!}px)` }
       : {};
     return html`
       <div
         part="thumbnail"
+        ?data-sprite=${crop}
         aria-hidden="true"
       >
         <div style=${styleMap(frameStyle)}>

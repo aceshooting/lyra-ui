@@ -208,3 +208,29 @@ describe('dashboard-grid resize handle theming', () => {
     }
   });
 });
+
+it('keeps slotted corner buttons outside the resize grip in both directions', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const grid = await fixture<LyraDashboardGrid>(html`
+      <lr-dashboard-grid dir=${dir} cells-resizable style="inline-size:740px"
+        .layout=${[{ cellId: 'corner', x: 0, y: 0, w: 4, h: 2 }]}>
+        <div cell-id="corner" style="position:relative">
+          <button style="position:absolute; inset-inline-end:0; inset-block-end:0; inline-size:24px; block-size:24px">X</button>
+        </div>
+      </lr-dashboard-grid>
+    `);
+    const grip = grid.shadowRoot!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+    const button = grid.querySelector('button')!;
+    expect(button.getBoundingClientRect().bottom, dir).to.be.at.most(grip.getBoundingClientRect().top + 0.5);
+    let clicks = 0;
+    button.addEventListener('click', () => clicks++);
+    try {
+      await hoverUntilMatched(button, 'the slotted corner button receives the pointer');
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'up' });
+      expect(clicks, dir).to.equal(1);
+    } finally {
+      await resetMouse();
+    }
+  }
+});

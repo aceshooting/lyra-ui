@@ -123,10 +123,16 @@ export const tooltipStyles = css`
   [part~='popup'] { position: absolute; top: 0; left: 0; z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover)); min-inline-size: 0; inline-size: max-content; max-inline-size: min(var(--max-width, var(--lr-tooltip-max-inline-size, var(--lr-size-20rem))), var(--lr-positioner-available-inline-size, 100vi)); max-block-size: var(--lr-positioner-available-block-size, 100vb); overflow-x: clip; overflow-y: auto; overflow-wrap: anywhere; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-overlay-radius, var(--lr-radius-xs)); background: var(--lr-tooltip-bg, var(--lr-color-neutral)); color: var(--lr-tooltip-color, var(--lr-color-on-neutral)); font-size: var(--lr-font-size-sm); line-height: var(--lr-line-height-compact); box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)); }
   [part~='popup'] { --_lr-popup-exit-transform: none; }
   ${anchoredPopupSettle}
-  /* A tooltip popup has no inner scroll wrapper to move the overflow onto, so switching to
-     visible trades internal scrolling for a visible arrow. Use <lr-popover> when both are
-     needed. */
+  /* Keep the arrow outside the scrolling content without allowing content past the panel. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }
+  [part~='popup']:where([data-has-arrow]) [part~='body'] {
+    display: block;
+    max-block-size: max(0px, calc(var(--lr-positioner-available-block-size, 100vb) - 2 * var(--lr-space-xs)));
+    overflow: auto;
+  }
+  [part~='popup']:where([role='dialog'][data-has-arrow]) [part~='body']:where(:not([data-overflowing])) {
+    overflow: clip;
+  }
   [part~='arrow'] {
     position: absolute;
     inline-size: calc(2 * var(--arrow-size, var(--lr-tooltip-arrow-size, var(--lr-size-0-375rem))));

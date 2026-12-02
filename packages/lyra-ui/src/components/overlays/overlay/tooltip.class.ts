@@ -1023,6 +1023,12 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
         arrowPadding,
         onPlaced: ({ placement, arrow }) => {
+          const content = this.rendersArrow && this.interactiveContent
+            ? popup.querySelector<HTMLElement>('[part="body"]')
+            : null;
+          // A fractional line box can round to a one-pixel scroll range. Do not put that
+          // accidental scroll surface ahead of the popup's actionable content in Tab order.
+          content?.toggleAttribute('data-overflowing', content.scrollHeight > content.clientHeight + 1);
           this.placementPending = false;
           this.positionedAnchor = anchor;
           this.anchorPositioned = true;
@@ -1624,7 +1630,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupEnter} @mouseleave=${this.onPopupLeave}
         @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}>
-        <span part="body">
+        <span part="body" tabindex=${this.rendersArrow && !this.interactiveContent ? '-1' : nothing}>
           ${this.namedTriggerMode
             ? html`<slot @slotchange=${this.onContentSlotChange}>${this.content}</slot>`
             : html`<slot name="content" @slotchange=${this.onContentSlotChange}>${this.content}</slot>`}${this.blankContentAssignment ? this.content : nothing}

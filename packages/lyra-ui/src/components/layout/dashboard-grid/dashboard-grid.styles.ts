@@ -52,10 +52,13 @@ export const styles = css`
     overflow-wrap: break-word;
   }
 
-  /* An absolutely positioned resize handle cannot contribute to the cell's intrinsic block size,
-     so the shared action floor applies only while that handle exists -- readonly and locked short
-     cells keep their content-derived height in the stacked layout. */
+  /* Reserve the resize target outside the widget's own content, including its trailing corner. */
   [part="cell"][data-resizable] {
+    --_lr-dashboard-grid-resize-hit-area: var(
+      --lr-dashboard-grid-resize-handle-hit-area,
+      ${minimumPointerTarget}
+    );
+    padding-block-end: var(--_lr-dashboard-grid-resize-hit-area);
     min-block-size: var(--lr-icon-button-size);
   }
 
@@ -125,15 +128,8 @@ export const styles = css`
       var(--lr-dashboard-grid-interaction-shadow, var(--lr-shadow-m));
   }
 
-  /* The corner grip lies over the slotted widget's own trailing corner, so it keeps to the WCAG
-     2.5.8 minimum by default (rethemeable through --lr-dashboard-grid-resize-handle-hit-area)
-     rather than the larger icon-button size: a widget's scrollbar end or corner button next to it
-     stays reachable. Coarse or hover-less pointers are floored at --lr-icon-button-size below. */
+  /* The grip and its reserved strip use the same target size. */
   [part="resize-handle"] {
-    --_lr-dashboard-grid-resize-hit-area: var(
-      --lr-dashboard-grid-resize-handle-hit-area,
-      ${minimumPointerTarget}
-    );
     position: absolute;
     inset-block-end: 0;
     inset-inline-end: 0;
@@ -172,7 +168,7 @@ export const styles = css`
     cursor: nesw-resize;
   }
   @media (hover: none), (pointer: coarse) {
-    [part="resize-handle"] {
+    [part="cell"][data-resizable] {
       --_lr-dashboard-grid-resize-hit-area: max(
         var(--lr-icon-button-size),
         var(--lr-dashboard-grid-resize-handle-hit-area, ${minimumPointerTarget})

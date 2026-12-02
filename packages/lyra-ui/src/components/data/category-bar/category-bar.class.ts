@@ -208,7 +208,7 @@ export class LyraCategoryBar extends LyraElement {
       ${this.withLabels
         ? html`<div part="labels" aria-hidden="true">
             ${drawn.map(
-              (range) => html`<span part="range-label" style=${styleMap({ inlineSize: this.percent(range.width, total) })}
+              (range) => html`<span part="range-label" style=${styleMap({ '--_lr-category-bar-label-inline-size': this.percent(range.width, total) })}
                 >${this.formatValue(range.start)}</span
               >`,
             )}

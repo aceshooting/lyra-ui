@@ -73,6 +73,7 @@ export const styles = css`
 
   [part='range-label'] {
     flex: none;
+    inline-size: var(--_lr-category-bar-label-inline-size, auto);
     min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
@@ -95,8 +96,23 @@ export const styles = css`
   /* In a narrow allocation only the scale's two ends keep their values; inner boundary values
      would otherwise collide. */
   @container ${compactContainerQuery} {
+    [part='labels'] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--lr-space-xs);
+    }
     [part='range-label']:not(:first-child):not([data-end]) {
+      position: absolute;
       visibility: hidden;
+    }
+    [part='range-label']:first-child,
+    [part='range-label'][data-end] {
+      position: static;
+      inline-size: auto;
+      text-overflow: ellipsis;
+    }
+    [part='range-label'][data-end] {
+      text-align: end;
     }
   }
 

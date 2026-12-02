@@ -372,7 +372,7 @@ export const styles = css`
     inset-inline-start: 50%;
     z-index: var(--lr-layer-popover);
     overflow: hidden;
-    max-inline-size: var(--lr-size-16rem);
+    max-inline-size: min(var(--_lr-video-thumbnail-available-inline-size, var(--lr-size-16rem)), var(--lr-size-16rem));
     border: var(--lr-border-width-thin) solid var(--lr-color-border-strong);
     border-radius: var(--lr-radius-xs);
     background: var(--lr-color-overlay-strong);
@@ -383,7 +383,14 @@ export const styles = css`
 
   [part='thumbnail'] img {
     display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  [part='thumbnail'][data-sprite] img {
     max-inline-size: none;
+    /* The thumbnail timeline uses physical LTR coordinates in both directions. */
+    transform-origin: top left;
   }
 
   [data-time] {

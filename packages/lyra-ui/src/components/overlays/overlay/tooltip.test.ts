@@ -526,7 +526,7 @@ describe('keyboard-only focus activation', () => {
     await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
 
     await focusByKeyboard(trigger, dialog);
-    await waitUntil(() => el.open, 'keyboard focus opens');
+    await waitUntil(() => el.open && !popup(el).hasAttribute('data-hidden'), 'keyboard focus opens and positions popup');
     await sendKeys({ press: 'Tab' });
     await waitUntil(() => innerRoot.activeElement === link, 'Tab reaches the popup link');
     expect(el.open, 'focus inside interactive content retains it').to.equal(true);
@@ -559,7 +559,7 @@ describe('keyboard-only focus activation', () => {
     await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
 
     await focusByKeyboard(trigger);
-    await waitUntil(() => el.open, 'keyboard focus opens');
+    await waitUntil(() => el.open && !popup(el).hasAttribute('data-hidden'), 'keyboard focus opens and positions popup');
     await sendKeys({ press: 'Tab' });
     await waitUntil(() => document.activeElement === link, 'Tab reaches the popup link');
 
@@ -1513,4 +1513,25 @@ it('retains a hover tooltip while its action has focus and closes after both poi
   expect(el.open).to.be.true;
   await focusByKeyboard(wrapper.querySelector<HTMLButtonElement>('#outside')!);
   await waitUntil(() => !el.open);
+});
+
+it('contains long content below the available height while preserving the arrow', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="position:relative; inline-size:180px; block-size:130px; overflow:hidden">
+      <lr-tooltip manual open content=${'Long tooltip text. '.repeat(60)}>
+        <button>Help</button>
+      </lr-tooltip>
+      <button id="after-tooltip">Next</button>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraTooltip>('lr-tooltip')!;
+  const popup = el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+  const body = popup.querySelector<HTMLElement>('[part="body"]')!;
+  await waitUntil(() => !popup.hasAttribute('data-hidden'), 'tooltip is positioned');
+  expect(popup.querySelector('[part~="arrow"]')).not.to.equal(null);
+  expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+  expect(body.getBoundingClientRect().bottom).to.be.at.most(popup.getBoundingClientRect().bottom + 1);
+  await focusByKeyboard(el.querySelector('button')!);
+  await sendKeys({ press: 'Tab' });
+  expect(document.activeElement?.id).to.equal('after-tooltip');
 });

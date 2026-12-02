@@ -1122,7 +1122,10 @@ describe('lr-video public contract', () => {
       expect(getComputedStyle(defaultButton).borderColor === defaultBorder).to.be.false;
 
       await hover(themedButton);
-      await waitUntil(() => getComputedStyle(themedButton).borderColor === 'rgb(17, 18, 19)', 'hover border settles');
+      await waitUntil(() => {
+        const style = getComputedStyle(themedButton);
+        return style.borderColor === 'rgb(17, 18, 19)' && style.backgroundColor === 'rgb(20, 21, 22)';
+      }, 'both hover paints settle');
       expect(getComputedStyle(themedButton).borderColor).to.equal('rgb(17, 18, 19)');
       expect(getComputedStyle(themedButton).backgroundColor).to.equal('rgb(20, 21, 22)');
     } finally {
@@ -3178,4 +3181,39 @@ describe('lr-video aspect ratio and structural parts', () => {
     expect(body.localName).to.equal('video');
     expect(body.getAttribute('part')!.split(' ')).to.include.members(['video', 'body']);
   });
+});
+
+it('scales a wide sprite crop to the player allocation at both scrub endpoints', async () => {
+  const originalFetch = window.fetch;
+  window.fetch = (async () => new Response(
+    'WEBVTT\n\n00:00.000 --> 00:30.000\nthumbs.jpg#xywh=240,90,240,90\n',
+    { headers: { 'content-type': 'text/vtt' } },
+  )) as typeof fetch;
+  try {
+    const el = await fixture<LyraVideo>(html`
+      <lr-video style="inline-size:160px" thumbnails="https://example.test/cues/thumbs.vtt"></lr-video>
+    `);
+    await waitUntil(() => (el as unknown as { thumbnailCues: unknown[] }).thumbnailCues.length === 1, 'cues');
+    const media = nativeVideo(el);
+    Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.updateComplete;
+    const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+    const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part~="video-wrapper"]')!;
+    const track = timeline.getBoundingClientRect();
+    for (const x of [track.left + 1, track.right - 1]) {
+      timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: x, bubbles: true }));
+      await el.updateComplete;
+      const thumb = el.shadowRoot!.querySelector<HTMLElement>('[part="thumbnail"]')!;
+      const frame = thumb.firstElementChild!.getBoundingClientRect();
+      const bounds = wrapper.getBoundingClientRect();
+      const preview = thumb.getBoundingClientRect();
+      expect(preview.left).to.be.at.least(bounds.left - 1);
+      expect(preview.right).to.be.at.most(bounds.right + 1);
+      expect(frame.width / frame.height).to.be.closeTo(240 / 90, 0.05);
+      expect(frame.right).to.be.at.most(preview.right + 1);
+    }
+  } finally {
+    window.fetch = originalFetch;
+  }
 });

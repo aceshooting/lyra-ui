@@ -5477,6 +5477,8 @@ Pointer move and resize gestures measure the rendered column/row pitch, includin
 movement by four painted tracks proposes four logical columns in either LTR or RTL. Row-height and
 gap overrides also govern vertical pointer snapping. The component continues to emit controlled
 layout proposals; the caller accepts them by assigning `layout`.
+Resizable cells reserve space below their content for the handle, so a custom widget
+can put controls in its own trailing corner.
 
 **Properties:** `layout: readonly LyraDashboardCell[] = []` (attribute: false, never mutated by the component),
 `columns: number = 12`, `rowHeight: number | string = 80` (attribute `row-height`; also the row

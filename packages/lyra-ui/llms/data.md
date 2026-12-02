@@ -7302,7 +7302,7 @@ localized generic chart name). Its visually hidden `description` text names the 
 ("Marker: 62, range 40 to 70", localized `categoryBarMarker`) or, without a marker, lists every
 range (`categoryBarRange` joined with the locale's list format). The drawing, marker and boundary
 labels are `aria-hidden`. With `withLabels` each range's start value and the scale's end show under
-the bar; a narrow allocation keeps only the two end values. Numbers are formatted for the effective
+the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
 locale. `values` and `variants` are owned collections. When no range has a positive width, the
 `empty` part renders instead.
 

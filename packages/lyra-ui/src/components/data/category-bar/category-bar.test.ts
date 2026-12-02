@@ -247,3 +247,19 @@ describe('<lr-category-bar>', () => {
     });
   });
 });
+
+it('keeps both endpoint values readable when the first range is a sliver', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await fixture<LyraCategoryBar>(html`
+      <lr-category-bar dir=${dir} style="inline-size:200px" with-labels .values=${[1, 999]}></lr-category-bar>
+    `);
+    const labels = parts(el, 'range-label');
+    const start = labels[0]!;
+    const end = labels[labels.length - 1]!;
+    expect(start.scrollWidth, dir).to.be.at.most(start.clientWidth + 1);
+    expect(end.scrollWidth, dir).to.be.at.most(end.clientWidth + 1);
+    const a = start.getBoundingClientRect();
+    const b = end.getBoundingClientRect();
+    expect(dir === 'ltr' ? a.right <= b.left + 1 : b.right <= a.left + 1).to.equal(true);
+  }
+});
