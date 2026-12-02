@@ -525,6 +525,41 @@ describe('lr-span-waterfall', () => {
     }
   });
 
+  it('refits tick labels when their styled width grows without resizing the axis', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="width:480px">
+      <style>lr-span-waterfall.large-labels::part(tick-label) { font-size: 32px; }</style>
+      <lr-span-waterfall view-end-ms="1230000" .spans=${SPANS}></lr-span-waterfall>
+    </div>`);
+    const el = wrapper.querySelector('lr-span-waterfall')!;
+    const axis = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!;
+    const labels = [...axis.querySelectorAll<HTMLElement>('[part="tick-label"]')];
+    const visible = () => labels.filter(label => getComputedStyle(label).visibility !== 'hidden');
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const before = visible().length;
+    const axisWidth = axis.getBoundingClientRect().width;
+    el.classList.add('large-labels');
+    await waitUntil(() => visible().length < before, 'grown labels must trigger fitting');
+    expect(axis.getBoundingClientRect().width).to.equal(axisWidth);
+    const shown = visible().map(label => label.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+    expect(shown.every((label, index) => index === 0 || shown[index - 1]!.right <= label.left + 0.5)).to.equal(true);
+  });
+
+  it('shares one bar projection across range repair, rendering, and keyboard navigation', async () => {
+    const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${SPANS}></lr-span-waterfall>`);
+    const runtime = el as unknown as { barGeometry(...args: unknown[]): unknown };
+    const geometry = runtime.barGeometry.bind(el);
+    let calls = 0;
+    runtime.barGeometry = (...args) => { calls++; return geometry(...args); };
+    el.viewEndMs = 120;
+    await el.updateComplete;
+    expect(calls).to.equal(SPANS.length);
+
+    const list = el.shadowRoot!.querySelector('[role="list"]')!;
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('search');
+    expect(calls).to.equal(SPANS.length);
+  });
+
   it('re-arms the axis observer after a disconnect and reconnect', async () => {
     const container = document.createElement('div');
     container.style.inlineSize = '480px';

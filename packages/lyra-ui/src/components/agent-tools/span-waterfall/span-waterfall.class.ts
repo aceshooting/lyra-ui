@@ -68,6 +68,20 @@ interface ViewWindow {
   end: number;
 }
 
+interface BarGeometry {
+  startPct: number;
+  widthPct: number;
+  visible: boolean;
+}
+
+interface LegacyBarProjection {
+  readonly spans: readonly LyraSpan[];
+  readonly view: ViewWindow;
+  readonly geometry: readonly BarGeometry[];
+  readonly visible: readonly LyraSpan[];
+  readonly visibleIndexes: ReadonlyMap<string, number>;
+}
+
 export interface LyraSpanWaterfallEventMap {
   'lr-span-select': CustomEvent<{ spanId: string }>;
 }
@@ -363,6 +377,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private axisSignature = '';
   private axisObserver?: ResizeObserver;
   private observedAxis?: Element;
+  private observedAxisLabels = new Set<Element>();
+  private legacyProjection?: LegacyBarProjection;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private limitAnnouncementInitialized = false;
   private previouslyTruncated = false;
@@ -384,6 +400,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.axisObserver?.disconnect();
     this.axisObserver = undefined;
     this.observedAxis = undefined;
+    this.observedAxisLabels.clear();
     super.disconnectedCallback();
   }
 
@@ -441,7 +458,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return { start, end: end > start ? end : start + 1 };
   }
 
-  private barGeometry(span: LyraSpan, view: ViewWindow): { startPct: number; widthPct: number; visible: boolean } {
+  private barGeometry(span: LyraSpan, view: ViewWindow): BarGeometry {
     const endMs = span.endMs ?? (span.status === 'running' ? view.end : span.startMs);
     const visible = span.startMs <= view.end && endMs >= view.start;
     const clampedStart = Math.max(view.start, span.startMs);
@@ -449,6 +466,26 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const startPct = finiteRatio(clampedStart, view.start, view.end) * 100;
     const endPct = finiteRatio(clampedEnd, view.start, view.end) * 100;
     return { startPct, widthPct: Math.max(0, endPct - startPct), visible };
+  }
+
+  private projectLegacyBars(): LegacyBarProjection {
+    const spans = this.sortedSpans();
+    const view = this.viewWindow();
+    const previous = this.legacyProjection;
+    if (previous?.spans === spans && previous.view.start === view.start && previous.view.end === view.end) return previous;
+
+    const visible: LyraSpan[] = [];
+    const visibleIndexes = new Map<string, number>();
+    const geometry = spans.map(span => {
+      const bar = this.barGeometry(span, view);
+      if (bar.visible) {
+        visibleIndexes.set(span.id, visible.length);
+        visible.push(span);
+      }
+      return bar;
+    });
+    this.legacyProjection = { spans, view, geometry, visible, visibleIndexes };
+    return this.legacyProjection;
   }
 
   private formatDuration(ms: number | undefined): string {
@@ -483,11 +520,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(e)) return;
     if (this.treeSource !== undefined || e.currentTarget !== this.renderRoot.querySelector('[role=list]')) return;
-    const view = this.viewWindow();
-    const rows = this.sortedSpans().filter((span) => this.barGeometry(span, view).visible);
+    const { visible: rows, visibleIndexes } = this.projectLegacyBars();
     if (rows.length === 0) return;
-    const currentIndex = rows.findIndex((s) => s.id === this.focusedId);
-    const idx = currentIndex >= 0 ? currentIndex : 0;
+    const idx = visibleIndexes.get(this.focusedId ?? '') ?? 0;
     const next = resolveListMove(e.key, {
       count: rows.length, current: idx, orientation: 'vertical', wrap: false, clamp: true, backwardFromMissing: 'first',
     });
@@ -527,20 +562,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       || changed.has('viewEndMs')
       || changed.has('activeSpanId')
     ) {
-      const view = this.viewWindow();
-      const ids = new Set(
-        this.sortedSpans().filter((span) => this.barGeometry(span, view).visible).map((span) => span.id),
-      );
-      if (this.focusedId == null || !ids.has(this.focusedId)) {
-        this.focusedId =
-          this.activeSpanId && ids.has(this.activeSpanId)
-            ? this.activeSpanId
-            : (this.sortedSpans()[0]?.id ?? null);
+      const { visible, visibleIndexes } = this.projectLegacyBars();
+      if (this.focusedId == null || !visibleIndexes.has(this.focusedId)) {
+        this.focusedId = this.activeSpanId && visibleIndexes.has(this.activeSpanId) ? this.activeSpanId : (visible[0]?.id ?? null);
       }
-      if (this.focusedId !== null && !ids.has(this.focusedId)) {
-        this.focusedId = this.sortedSpans().find((span) => ids.has(span.id))?.id ?? null;
-      }
-      if (changed.has('activeSpanId') && this.activeSpanId && ids.has(this.activeSpanId)) {
+      if (changed.has('activeSpanId') && this.activeSpanId && visibleIndexes.has(this.activeSpanId)) {
         this.focusedId = this.activeSpanId;
       }
     }
@@ -594,11 +620,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.fitAxisLabelsWhenStale();
   }
 
-  /** Axis labels depend only on the view window, the locale and the axis width (the observer covers
-   *  width), so unrelated updates skip the measuring pass. */
+  /** Remeasure content changes immediately. The observer handles later layout and font changes. */
   private fitAxisLabelsWhenStale(): void {
     const view = this.viewWindow();
-    const axisSignature = `${view.start}|${view.end}|${this.effectiveLocale}`;
+    const axisSignature = `${view.start}|${view.end}|${this.effectiveLocale}|${this.effectiveDirection}`;
     if (axisSignature === this.axisSignature) return;
     this.axisSignature = axisSignature;
     this.fitAxisLabels();
@@ -607,18 +632,28 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   private observeAxis(): void {
     if (!this.isConnected) return;
     const axis = this.renderRoot.querySelector('[part="axis"]') ?? undefined;
-    if (axis === this.observedAxis) return;
-    this.axisObserver?.disconnect();
-    this.observedAxis = axis;
-    const owner = this.ownerDocument.defaultView;
-    const ResizeObserverCtor = owner?.ResizeObserver;
-    if (!axis || !ResizeObserverCtor) return;
-    const observer = new ResizeObserverCtor(() => {
-      if (!this.isConnected || this.ownerDocument.defaultView !== owner || this.axisObserver !== observer) return;
-      this.fitAxisLabels();
-    });
-    this.axisObserver = observer;
-    observer.observe(axis);
+    if (axis !== this.observedAxis) {
+      this.axisObserver?.disconnect();
+      this.axisObserver = undefined;
+      this.observedAxis = axis;
+      this.observedAxisLabels.clear();
+      const owner = this.ownerDocument.defaultView;
+      const ResizeObserverCtor = owner?.ResizeObserver;
+      if (axis && ResizeObserverCtor) {
+        const observer = new ResizeObserverCtor(() => {
+          if (!this.isConnected || this.ownerDocument.defaultView !== owner || this.axisObserver !== observer) return;
+          this.fitAxisLabels();
+        });
+        this.axisObserver = observer;
+        observer.observe(axis);
+      }
+    }
+    const observer = this.axisObserver;
+    if (!axis || !observer) return;
+    const labels = new Set(axis.querySelectorAll('[part="tick-label"]'));
+    for (const label of this.observedAxisLabels) if (!labels.has(label)) observer.unobserve(label);
+    for (const label of labels) if (!this.observedAxisLabels.has(label)) observer.observe(label);
+    this.observedAxisLabels = labels;
   }
 
   /** Re-anchors a tick label that would leave the axis at its inline-end edge and hides any label
@@ -683,7 +718,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   private renderRow(
     span: LyraSpan,
-    view: ViewWindow,
+    { startPct, widthPct, visible }: BarGeometry,
     posInSet: number,
     setSize: number,
     firstId: string | undefined,
@@ -691,7 +726,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const version = this.sourceVersion;
     const spans = this.spans;
     const current = () => this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.spans === spans;
-    const { startPct, widthPct, visible } = this.barGeometry(span, view);
     const isActive = this.activeSpanId === span.id;
     const tabbable = visible && (this.focusedId === span.id || (this.focusedId == null && firstId === span.id));
     const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs) : '';
@@ -771,9 +805,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         })}
       </div>`;
     }
-    const rows = this.sortedSpans();
-    const view = this.viewWindow();
-    const firstId = rows.find((span) => this.barGeometry(span, view).visible)?.id;
+    const { spans: rows, view, geometry, visible } = this.projectLegacyBars();
+    const firstId = visible[0]?.id;
     return html`
       <div
         part="base"
@@ -785,7 +818,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         ${!this.withoutAxis && rows.length > 0 ? this.renderAxis(view) : nothing}
         ${rows.length === 0
           ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
-          : repeat(rows, (span) => span.id, (span, index) => this.renderRow(span, view, index + 1, rows.length, firstId))}
+          : repeat(rows, (span) => span.id, (span, index) => this.renderRow(span, geometry[index]!, index + 1, rows.length, firstId))}
       </div>
       ${this.sortedCacheTruncated
         ? html`<p part="limit" role="note">${this.projectionLimitText()}</p>`
