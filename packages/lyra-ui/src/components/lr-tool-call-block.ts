@@ -7,10 +7,14 @@
 // icon-button-register.ts's own header comment for the full trade.
 export type { ToolStatus } from './agent-tools/tool-status.js';
 export type { LyraJsonViewerEventMap } from './utility/json-viewer/json-viewer.class.js';
+export type {} from './agent-tools/tool-result-view/tool-result-view.class.js';
 export * from './agent-tools/tool-call-block/tool-call-block.class.js';
-import './lr-tool-result-view.js';
-import './lr-json-viewer.js';
 import { LyraToolCallBlock } from './agent-tools/tool-call-block/tool-call-block.class.js';
 import { defineElement } from '../internal/prefix.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 
+defineLazyChildren('tool-call-block', {
+  'json-viewer': () => import('./lr-json-viewer.js'),
+  'tool-result-view': () => import('./lr-tool-result-view.js'),
+});
 defineElement('tool-call-block', LyraToolCallBlock);

@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveSideEffects, generateSideEffects } from './generate-side-effects.mjs';
+import { ssrRegistrationSpecifier } from './lib/ssr-component-registration.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -61,7 +62,7 @@ export function deriveRegistrationArtifacts(inventory) {
       tag: component.tag,
       registrationModule: component.registrationModule,
       specifier: registrationSpecifier(component.registrationModule, './'),
-      ssrSpecifier: registrationSpecifier(component.registrationModule, '../'),
+      ssrSpecifier: ssrRegistrationSpecifier(component),
     };
     allComponents.push(entry);
 

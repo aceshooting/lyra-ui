@@ -1,3 +1,4 @@
+import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
 import { isMainModule } from './is-main-module.mjs';
 
 // Regenerates package.json#sideEffects from the same required-entries derivation
@@ -166,6 +167,12 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
     required.add(distTarget);
   }
 
+  for (const component of inventory.components) {
+    const wrapper = ssrComponentRegistration(component.tag);
+    if (!wrapper) continue;
+    required.add(`./${wrapper}`);
+    required.add(`./${wrapper.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`);
+  }
   for (const registrationModule of registrationModules) {
     const sourceEntry = `./${registrationModule.replaceAll('\\', '/')}`;
     required.add(sourceEntry);

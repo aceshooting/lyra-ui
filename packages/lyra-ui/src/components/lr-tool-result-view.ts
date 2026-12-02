@@ -10,7 +10,11 @@ export type { ToolStatus } from './agent-tools/tool-status.js';
 export * from './agent-tools/tool-result-view/tool-result-view.class.js';
 import { LyraToolResultView } from './agent-tools/tool-result-view/tool-result-view.class.js';
 import { defineElement } from '../internal/prefix.js';
-import './lr-json-viewer.js';
-import './lr-skeleton.js';
-import './lr-copy-button.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
+
+defineLazyChildren('tool-result-view', {
+  'copy-button': () => import('./lr-copy-button.js'),
+  'json-viewer': () => import('./lr-json-viewer.js'),
+  skeleton: () => import('./lr-skeleton.js'),
+});
 defineElement('tool-result-view', LyraToolResultView);

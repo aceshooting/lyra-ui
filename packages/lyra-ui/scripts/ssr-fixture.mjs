@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { LitElementRenderer, render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html, unsafeStatic } from 'lit/static-html.js';
@@ -91,7 +91,7 @@ export async function loadSsrFixtureContext() {
     const loader = await import('@aceshooting/lyra-ui/ssr.js');
     const inventory = await readComponentInventory();
     for (const component of inventory.components) {
-      await import(pathToFileURL(registrationDistPath(component)).href);
+      await import(`@aceshooting/lyra-ui/components/${component.tag}.js`);
     }
 
     const elementRenderers = loader.lyraSsrElementRenderers(LitElementRenderer);

@@ -4882,11 +4882,17 @@ Own `disabled` changes take effect immediately for host `click()` and `focus()`,
 the same task as the property assignment. Blocked activation leaves value and `lr-change` untouched;
 blocked focus preserves outside focus and emits no native focus inside the picker.
 
+Browser bundles load the automatic gemstone glyph and its selected-state stylesheet only when
+the picker uses `mode="gemstone"` with an item carrying a `gemstone` key and no custom icon.
+The first such update waits for the assets. On Node, the standard registration entry
+`@aceshooting/lyra-ui/components/lr-swatch-picker.js` loads the glyph and selected styling for
+the synchronous server render.
+
 **Properties:**
 
 - `items: readonly SwatchPickerItem[] = []` (attribute: false) — `SwatchPickerItem { readonly value:
 string; readonly color: string; readonly label: string; readonly icon?: unknown; readonly
-gemstone?: GemstoneKey; readonly disabled?: boolean }`; a valid CSS `color` is used as the
+gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; a valid CSS `color` is used as the
   swatch fill, while invalid values, declaration-breaking input, and `url()` are ignored (and are
   never interpolated into a gemstone SVG). `label` is each swatch's accessible name and `title`.
   `icon` is an optional custom shape rendered _instead of_ the plain filled circle. Its rendered

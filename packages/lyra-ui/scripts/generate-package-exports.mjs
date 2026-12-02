@@ -2,6 +2,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { checkPublishedCompatibilitySync } from './check-published-compatibility.mjs';
 import { compatibilityKey } from './published-compatibility.mjs';
 import { compareVersions, parseVersion } from './component-metadata.mjs';
+import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
 
 // Replaces the broad component/AI wildcard package exports with the exact supported public
 // routes. Component registration/class entries and stable lr-* aliases come from the authoritative
@@ -344,8 +345,12 @@ export function deriveExplicitComponentExports(
     );
     assertSourceExists(packageDir, entryModule);
     const [entryExport, entryTarget] = exportedModule(entryModule);
+    const serverModule = ssrComponentRegistration(component.tag);
+    const serverTarget = serverModule ? `./${serverModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}` : undefined;
+    if (serverModule) assertSourceExists(packageDir, serverModule);
     addRoute(routes, entryExport, {
       types: `./${entryModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.d.ts')}`,
+      ...(serverTarget ? { node: serverTarget } : {}),
       default: entryTarget,
     }, `${component.tag} registration entry`);
   }

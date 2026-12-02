@@ -225,6 +225,43 @@ assertIsolatedNodeImport(
   `
 );
 
+// Browser entries defer these assets. Each granular server specifier must produce a complete
+// synchronous render even in a process that never imports the rest of the library.
+for (const [component, markup, expected] of [
+  [
+    'swatch-picker',
+    'html`<lr-swatch-picker mode="gemstone" value="ruby" .items=${[{ value: "ruby", color: "#b33", label: "Ruby", gemstone: "ruby" }]}></lr-swatch-picker>`',
+    ['data-lr-gemstone-selected', '<svg'],
+  ],
+  [
+    'tool-call-block',
+    'html`<lr-tool-call-block expanded .args=${{ argumentProof: true }} .result=${{ resultProof: true }}></lr-tool-call-block>`',
+    ['<lr-tool-result-view', 'argumentProof', 'resultProof'],
+  ],
+  [
+    'tool-result-view',
+    'html`<lr-tool-result-view .result=${{ argumentProof: true }}></lr-tool-result-view>`',
+    ['<lr-json-viewer', 'argumentProof'],
+  ],
+]) {
+  assertIsolatedNodeImport(
+    `granular synchronous render for lr-${component}`,
+    `
+      import assert from 'node:assert/strict';
+      import { LitElementRenderer, render } from '@lit-labs/ssr';
+      import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+      import { html } from 'lit';
+      import { lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
+      await import(${JSON.stringify(`@aceshooting/lyra-ui/components/lr-${component}.js`)});
+      const result = await collectResult(render(${markup}, {
+        elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
+      }));
+      for (const fragment of ${JSON.stringify(expected)}) assert.ok(result.includes(fragment), fragment);
+      ${noBrowserGlobals}
+    `,
+  );
+}
+
 // Disabled writes also run under the document-less HTMLElement shim during SSR property binding.
 assertIsolatedNodeImport(
   'form controls document-less disabled writes',

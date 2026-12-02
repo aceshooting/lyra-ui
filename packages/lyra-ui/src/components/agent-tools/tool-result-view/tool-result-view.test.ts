@@ -592,13 +592,7 @@ describe('status / context.reportStatus', () => {
 });
 
 it('registers and upgrades the copy button it renders, through its own entry point alone', async () => {
-  // This file imports `../../lr-tool-result-view.js` and nothing else, so the granular entry point is the
-  // whole module graph -- exactly what a consumer importing one component gets. `<lr-copy-button>`
-  // was rendered but never registered there (only its side-effect-free `.class.js` was imported),
-  // so it reached the page as an inert, never-upgrading element that swallowed every click.
-  expect(customElements.get('lr-copy-button') !== undefined, 'registered by the entry point').to.be
-    .true;
-
+  // The granular entry reaches this child only once the copyable text fallback renders.
   const el = (await fixture(
     html`<lr-tool-result-view
       tool-name="unregistered"

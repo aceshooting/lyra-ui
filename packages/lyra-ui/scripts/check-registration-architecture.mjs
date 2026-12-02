@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { visitAst } from './lib/ast.mjs';
+import { ssrRegistrationSpecifier } from './lib/ssr-component-registration.mjs';
 
 const components = fileURLToPath(new URL('../src/components/', import.meta.url));
 const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
@@ -108,18 +109,19 @@ export function inventoryAllRegistrationSpecifiers(inventory) {
         `${component.tag}: duplicate inventory registrationModule ${component.registrationModule}`,
       );
       seen.add(component.registrationModule);
-      return `../${component.registrationModule.slice('src/'.length).replace(/\.ts$/, '.js')}`;
+      return ssrRegistrationSpecifier(component);
     });
 }
 
-export function rootRegistrationSpecifiers(source) {
+export function rootRegistrationSpecifiers(source, serverWrappers = []) {
   const program = parseProgram(source);
   return program.body
     .filter(
       (statement) =>
         statement.type === 'ImportDeclaration' &&
         statement.specifiers.length === 0 &&
-        /^\.\.?\/components\//.test(literalValue(statement.source) ?? ''),
+        (/^\.\.?\/components\//.test(literalValue(statement.source) ?? '') ||
+          serverWrappers.includes(literalValue(statement.source))),
     )
     .map((statement) => literalValue(statement.source));
 }
@@ -944,6 +946,8 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/retrieval/retrieval-trace/retrieval-trace.class.ts -> src/components/agent-tools/span-waterfall/span-waterfall.class.ts -> src/components/lr-virtual-list.ts',
   // The GeoJSON class entry point loads the JSON viewer only when the optional map peer is absent.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
+  // The actual map element is only needed after MapLibre is admitted.
+  'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-map.ts',
 ];
 
 function preview(entries, limit = 12) {
@@ -1088,7 +1092,8 @@ async function checkRegistrationArchitecture() {
   );
 
   const ssrAllBarrel = await readFile(join(sourceRoot, 'ssr', 'all.ts'), 'utf8');
-  const ssrAllSpecifiers = rootRegistrationSpecifiers(ssrAllBarrel);
+  const ssrInventorySpecifiers = inventoryAllRegistrationSpecifiers(inventory);
+  const ssrAllSpecifiers = rootRegistrationSpecifiers(ssrAllBarrel, ssrInventorySpecifiers);
   const duplicateSsrSpecifiers = ssrAllSpecifiers.filter(
     (specifier, index) => ssrAllSpecifiers.indexOf(specifier) !== index,
   );
@@ -1101,7 +1106,7 @@ async function checkRegistrationArchitecture() {
     describeListMismatch(
       'ssr/all.js must register every inventory tag, including the optional-peer families',
       ssrAllSpecifiers,
-      inventoryAllRegistrationSpecifiers(inventory),
+      ssrInventorySpecifiers,
       REGENERATE_HINT,
     ),
   );

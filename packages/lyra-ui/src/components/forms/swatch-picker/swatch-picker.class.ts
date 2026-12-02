@@ -9,11 +9,9 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { isRtl } from '../../../internal/rtl.js';
-import {
-  gemstoneGlyph,
-  gemstoneSelectedGlyphStyles,
-  type GemstoneKey,
-} from '../../../theme/gemstones.js';
+import type { GemstoneKey } from '../../../theme/gemstones.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+import { getSwatchGemstoneAssets, loadSwatchGemstoneAssets } from './swatch-gemstone-assets.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -77,7 +75,7 @@ export interface LyraSwatchPickerEventMap {
  * `mode="gemstone"` uses the shared faceted gemstone glyph for items carrying a `gemstone`
  * key and opts into the gemstone glow/shine defaults. The checked swatch's automatic glyph is
  * themed by the exact same `gemstoneSelectedGlyphStyles` stylesheet exported from
- * `theme/gemstones.js`, included here in `static styles` and applied through the same
+ * `theme/gemstones.js`, loaded for automatic gemstone glyphs and applied through the same
  * `data-lr-gemstone-selected` attribute documented on that export -- so a glyph rendered anywhere
  * else on the page (for example a header trigger showing the current selection) can reach the
  * identical halo/shine by consuming that export directly, and the two can never drift apart. An
@@ -169,11 +167,7 @@ export interface LyraSwatchPickerEventMap {
  * @since 4.0.0
  */
 export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
-  static override styles = [
-    LyraElement.styles,
-    styles,
-    gemstoneSelectedGlyphStyles,
-  ];
+  static override styles = [LyraElement.styles, styles];
   static override properties = {
     items: { attribute: false, noAccessor: true },
   };
@@ -333,6 +327,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   private pendingFocus?: { index: number; origin: HTMLElement };
   private focusRevealFrame?: number;
   private focusRevealView?: Window | null;
+  private gemstoneStyleDocument?: Document;
 
   private resolveSelectedIndex(): number {
     if (this.value === null) {
@@ -437,6 +432,12 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (this.gemstoneStyleDocument !== this.ownerDocument && this.usesAutomaticGemstones()) {
+      const assets = getSwatchGemstoneAssets();
+      if (assets && adoptStyles(this.renderRoot as ShadowRoot, assets.gemstoneSelectedGlyphStyles.cssText)) {
+        this.gemstoneStyleDocument = this.ownerDocument;
+      }
+    }
     if (!changed.has('items') || !this.pendingFocus) return;
     this.scheduleAfterUpdate(() => {
       const pending = this.pendingFocus;
@@ -541,6 +542,16 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     if (this.select(target, targetIndex)) this.focusSwatch(targetIndex);
   };
 
+  private usesAutomaticGemstones(): boolean {
+    return this.mode === 'gemstone' && this.items.some((item) => item.icon == null && !!item.gemstone);
+  }
+
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.usesAutomaticGemstones() ? loadSwatchGemstoneAssets() : undefined;
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
   override render(): TemplateResult {
     const hostLabel = this.getAttribute('aria-label');
     const ariaLabel =
@@ -553,6 +564,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     // radiogroup stays keyboard-reachable.
     const selectedIndex = this.resolveSelectedIndex();
     const tabbableIndex = this.tabbableIndex();
+    const gemstoneGlyph = this.mode === 'gemstone' ? getSwatchGemstoneAssets()?.gemstoneGlyph : undefined;
     return html`
       <div
         part="base"
@@ -571,7 +583,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
             // canonical glyph opts into the shared `gemstoneSelectedGlyphStyles` treatment below,
             // so a custom icon keeps its existing generic selected-icon shine untouched.
             const gemstoneAutoIcon =
-              option.icon == null && this.mode === 'gemstone' && option.gemstone
+              option.icon == null && option.gemstone && gemstoneGlyph
                 ? gemstoneGlyph(color ?? 'currentColor')
                 : null;
             const icon = option.icon ?? gemstoneAutoIcon;

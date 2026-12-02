@@ -1,3 +1,4 @@
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { TOOL_CALL_STATUSES } from '../tool-status.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -17,9 +18,10 @@ import {
   type ToolStatus,
 } from './registry.js';
 import { styles } from './tool-result-view.styles.js';
-import '../../overlays/skeleton/skeleton.class.js';
-import '../../utility/json-viewer/json-viewer.class.js';
-import '../../utility/copy-button/copy-button.class.js';
+// Retain the composed elements' tag-name types without loading their class modules.
+export type {} from '../../overlays/skeleton/skeleton.class.js';
+export type {} from '../../utility/json-viewer/json-viewer.class.js';
+export type {} from '../../utility/copy-button/copy-button.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_loading, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -202,8 +204,21 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     this.announcements.adopted();
   }
 
+  private childRegistration?: Promise<boolean>;
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.childRegistration;
+    return complete;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.renderState.kind !== 'rendered') {
+      this.childRegistration = loadLazyChildren('tool-result-view', this.renderRoot);
+    } else {
+      this.childRegistration = undefined;
+    }
     if (changed.has('status') && changed.get('status') !== undefined && changed.get('status') !== this.status) {
       this.emit('lr-status-change', {status: this.status});
     }

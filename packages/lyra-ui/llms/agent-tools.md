@@ -187,6 +187,11 @@ renderer's `matches()` predicate threw during dispatch, a renderer's `load()` re
 `render()` threw. `lr-status-change` (`detail: { status: ToolStatus }`) reports a committed
 status change with its normalized status.
 
+**Registration:** In browser bundles, the JSON viewer, standalone copy button, and loading skeleton
+register only when their corresponding fallback or loading view renders. A successful synchronous custom
+renderer and plain text with copying disabled load none of those children. The host's
+`updateComplete` waits for the deferred registration and its child's first update when needed.
+
 **Slots:** none.
 
 **CSS parts:** `base` — the root wrapper around the resolved renderer's output (or the loading/
@@ -5048,6 +5053,9 @@ Details are deferred: a collapsed block renders an empty `body` and never reads 
 `<lr-tool-result-view>`, so any renderer registered with `registerToolRenderer()` still applies.
 With no details yet the body reads the localized `Pending`/`Running` while the call is in
 progress, and `No data` only for a terminal status.
+
+In browser bundles, collapsed calls do not load detail views. An expanded call registers the JSON
+viewer only for supplied arguments and the result view only for a supplied result.
 
 **Properties:**
 
