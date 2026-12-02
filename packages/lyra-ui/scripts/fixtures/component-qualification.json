@@ -56982,6 +56982,12 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/subagent-panel/subagent-panel.test.ts",
+              "test": "renders a semantic nested list with optional detail and status",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/subagent-panel/subagent-panel.test.ts",
               "test": "renders an empty state and has an accessible populated state",
               "target": "populated",
               "state": "populated"

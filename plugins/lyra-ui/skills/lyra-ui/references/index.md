@@ -353,7 +353,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-mcp-app` · lr-mcp-app.js · `stable` since `7.0.0` · ~39 KiB gzip — hosts an MCP App-style executable UI resource in a uniquely-origin sandbox.
 - `lr-prompt-studio` · lr-prompt-studio.js · `stable` since `7.0.0` · ~42 KiB gzip — a provider-neutral prompt-development workbench for ordered role messages, `{{variable}}` substitution, version selection, preview, save...
 - `lr-json-schema-viewer` · lr-json-schema-viewer.js · `stable` since `9.0.0` · ~49 KiB gzip — a recursive, selectable JSON Schema inspector with required-state, constraints, composition branches, `$ref` display, validation issues...
-- `lr-subagent-panel` · lr-subagent-panel.js · `stable` since `7.0.0` · ~51 KiB gzip — a controlled hierarchy of nested agent runs with lifecycle status, task/model context, progress, selection, cancellation, and retry intents.
+- `lr-subagent-panel` · lr-subagent-panel.js · `stable` since `7.0.0` · ~52 KiB gzip — a controlled hierarchy of nested agent runs with lifecycle status, task/model context, progress, selection, cancellation, and retry intents.
 - `lr-tool-call-block` · lr-tool-call-block.js · `experimental` since `21.0.0` · ~128 KiB gzip — one tool call shown inline as a collapsed-by-default disclosure.
 - `lr-change-review` · lr-change-review.js · `experimental` since `22.0.0` · ~50 KiB gzip — Multi-file change review with host-owned per-hunk keep/discard decisions.
 - `lr-agent-question` · lr-agent-question.js · `experimental` since `22.0.0` · ~117 KiB gzip — A structured agent question with accept, decline and cancel responses compatible with MCP form elicitation actions.

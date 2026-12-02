@@ -10,6 +10,7 @@ export const styles = css`
   [part='run-row'].navigation-row { align-items: center; gap: var(--lr-space-xs); padding: var(--lr-space-s); background: var(--lr-subagent-panel-bg, var(--lr-color-surface)); }
   [part='run-link'] { display: inline-flex; align-items: center; justify-self: start; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); max-inline-size: 100%; color: var(--lr-color-brand); }
   [part='run-link']:hover { text-decoration-thickness: var(--lr-border-width-thick); }
+  [part='run-link']:active { color: var(--lr-color-text); }
   [part='run-link']:focus-visible { ${focusRingInsetOffset} }
   [part='detail'] { grid-column: 1 / -1; overflow-wrap: anywhere; }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .navigation-row {

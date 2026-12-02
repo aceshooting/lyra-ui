@@ -14364,6 +14364,7 @@ export interface LyraComponentTypeMap {
       | 'frame'
       | 'label'
       | 'locale'
+      | 'navigationRuns'
       | 'runs'
       | 'selectedRunId'
       | 'size'

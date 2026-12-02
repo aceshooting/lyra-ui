@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `cancel`: `--lr-subagent-panel-compact-action-padding`; `model`: `--lr-subagent-panel-compact-font-size`; `retry`: `--lr-subagent-panel-compact-action-padding`; `run-trigger`: `--lr-subagent-panel-compact-trigger-gap`, `--lr-subagent-panel-compact-trigger-padding`; `task`: `--lr-subagent-panel-compact-font-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -24,9 +24,9 @@ parents remain renderable instead of recursing forever.
 Arrow keys navigate the tree from a row or its main trigger. Cancel and Retry keep native
 button keyboard behavior. The displayed truncation notice has the `note` role.
 
-**Properties:** `runs: SubagentRun[] = []` (attribute: false);
+**Properties:** `runs: readonly SubagentRun[] = []` (attribute: false);
 `selectedRunId: string | null = null` (attribute `selected-run-id`); `label?: string` — an
-accessible-name override for the `role="tree"` element, where omission reads back `undefined` and
+accessible-name override for the tree or navigation list, where omission reads back `undefined` and
 localizes the default while any supplied string, including `''`, renders verbatim; `size: LyraSize
 = 'm'` (reflected) — density on the shared size scale: `s` (and the smaller `xs`/`2xs`) tightens
 run-row padding/gaps and shrinks the task/model text, the same density convention
@@ -51,7 +51,7 @@ that action before emitting.
 **Keyboard, selection and events:** the tree has one tab stop: only the focused row's trigger, cancel and retry buttons are tabbable, and ArrowRight/ArrowLeft move to the first child / parent (swapped under RTL) beside ArrowUp/Down, Home/End and Enter/Space. The selected run is `aria-selected` on its tree item (the trigger no longer carries `aria-pressed`), and a selection made after mount is reserved inside the 500-row cap. `lr-run-cancel` (`detail: { runId }`) is the cancellation request. Unknown status kinds render title-cased.
 
 **CSS parts:** `base`, `list`, `run`, `run-selected`, `run-row`, `run-trigger`, `label`, `status`,
-`task`, `model`, `progress`, `actions`, `cancel`, `retry`, `limit`, `empty`.
+`task`, `model`, `progress`, `actions`, `cancel`, `retry`, `limit`, `empty`, `run-link`, `detail`.
 
 At most 500 runs render, and visual indentation is capped at 12 levels while ARIA hierarchy keeps
 the logical depth. When `selectedRunId` names a run beyond the 500-run ceiling, that run and its
@@ -65,8 +65,37 @@ run label so repeated row actions remain distinguishable to assistive technology
 and clamped. **Slots:** none.
 **Optional peer deps:** none.
 
+`navigationRuns: readonly SubagentNavigationRun[] | null = null` is a property-only input.
+An array switches the panel to nested-list navigation, including `[]` for the empty state.
+Assign `null` to return to the `runs` tree.
+
+`SubagentNavigationRun` has `id: string`, `label: string`, and optional `parentId`, `task`,
+`model`, `detail`, `href`, `target`, and `rel` strings, `status: AgentStatusKind`, and
+`progressRatio: number`. A usable `href` renders a native link (`run-link`) with the run's visible
+label. Omitted or rejected URLs render structural rows. The `detail` part displays caller text.
+Links support normal browser link interactions and apply the library's guarded
+`rel` when `target` is set. A matching `selectedRunId` sets `aria-current="page"` on the link.
+The application controls `selectedRunId` from its current route. Navigation uses the links'
+native tab order and emits no run activation, cancellation, or retry events.
+
 ```ts
-import "@aceshooting/lyra-ui/components/lr-subagent-panel.js";
+import '@aceshooting/lyra-ui/components/lr-subagent-panel.js';
+import type { SubagentNavigationRun } from '@aceshooting/lyra-ui/components/lr-subagent-panel.js';
+import { html } from 'lit';
+
+const navigationRuns: readonly SubagentNavigationRun[] = [
+  { id: 'report', label: 'Report preparation' },
+  { id: 'research', parentId: 'report', label: 'Research', href: '/runs/research', detail: '12 sources' },
+  { id: 'review', parentId: 'report', label: 'Review', href: '/runs/review', status: 'running' },
+];
+
+const panel = html`
+  <lr-subagent-panel
+    label="Report runs"
+    selected-run-id="research"
+    .navigationRuns=${navigationRuns}
+  ></lr-subagent-panel>
+`;
 ```
 
 **Additional API surface:**

@@ -156066,6 +156066,16 @@
             "default": ""
           },
           {
+            "name": "navigationRuns",
+            "attribute": null,
+            "type": "readonly SubagentNavigationRun[] | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "runs",
             "attribute": null,
             "type": "readonly SubagentRun[]",
@@ -156131,6 +156141,10 @@
             "deprecated": null
           },
           {
+            "name": "detail",
+            "deprecated": null
+          },
+          {
             "name": "empty",
             "deprecated": null
           },
@@ -156160,6 +156174,10 @@
           },
           {
             "name": "run",
+            "deprecated": null
+          },
+          {
+            "name": "run-link",
             "deprecated": null
           },
           {

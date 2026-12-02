@@ -14619,7 +14619,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "6b2dbe416f32b05005a7",
+      "fingerprint": "dd33f16c2c31bca1d09e",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16301,7 +16301,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "0a907201c0ecb3f9c5a4",
+      "fingerprint": "98fd809e149145fd82d1",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16317,7 +16317,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "7b6253ee871eb4922b3b",
+      "fingerprint": "091ed7f10ffd032234b3",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16877,7 +16877,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "59ea79f6a309cc26f430",
+      "fingerprint": "9806af38ac7cc3c8a781",
       "routes": [
         "src/vue.ts"
       ],
@@ -17269,7 +17269,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "b260878fd0f78d30f5e4",
+      "fingerprint": "e5f5f6563fbe6b4eb632",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -24358,6 +24358,27 @@
         "kind": "utility",
         "name": "components-conversation-thread-list-thread-list-contracts",
         "declaration": "ThreadRowDragDetail"
+      }
+    },
+    {
+      "module": "src/components/agent-tools/subagent-panel/subagent-panel.class.ts",
+      "exportName": "SubagentNavigationRun",
+      "kind": "interface",
+      "fingerprint": "d7e262c55a614318fe6e",
+      "routes": [
+        "src/all.ts",
+        "src/components/agent-tools/index.ts",
+        "src/components/agent-tools/subagent-panel/subagent-panel.class.ts",
+        "src/components/lr-subagent-panel.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/agent-tools.md",
+      "family": "agent-tools",
+      "locator": {
+        "kind": "utility",
+        "name": "components-agent-tools-subagent-panel-subagent-panel-contracts",
+        "declaration": "SubagentNavigationRun"
       }
     }
   ],
