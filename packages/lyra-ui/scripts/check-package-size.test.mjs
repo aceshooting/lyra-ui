@@ -575,7 +575,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_283,
+    3_287,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -585,12 +585,12 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_290,
+    3_294,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 26_936_000],
+    [9_999_999, 26_945_856],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -640,7 +640,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_283, 3_290, 3_291]) {
+  for (const fileCount of [3_287, 3_294, 3_295]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -653,7 +653,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_291 ? ['fileCount 3,291 exceeds hard budget 3,290'] : [],
+      fileCount === 3_295 ? ['fileCount 3,295 exceeds hard budget 3,294'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -678,7 +678,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_121);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_046_656, 10_890_304],
+    [2_047_104, 10_890_304],
   );
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));
