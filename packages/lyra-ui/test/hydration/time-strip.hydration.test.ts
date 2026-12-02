@@ -61,6 +61,22 @@ it('places segment and tick geometry in inherited RTL before hydration', async (
   expect(tick.left + tick.width / 2).to.be.closeTo(track.right - track.width * 0.4, 1);
 });
 
+it('preserves the visually hidden alternative table through hydration', async () => {
+  const template = html`
+    <lr-time-strip table="hidden" label="Equipment activity"
+      .segments=${[{ start: 2, end: 9, kind: 'active', label: 'Morning operation' }]}></lr-time-strip>
+  `;
+  const server = await ssrStaticDocument(template);
+  const strip = await ssrFixture<LyraTimeStrip>(template);
+  for (const root of [server.querySelector('lr-time-strip')!.shadowRoot!, strip.shadowRoot!]) {
+    expect(root.querySelector('details, summary') === null).to.be.true;
+    const table = root.querySelector('table')!;
+    expect(table.caption?.textContent?.trim()).to.equal('Equipment activity');
+    expect(table.tBodies[0]!.textContent).to.include('Morning operation');
+    expect(root.ownerDocument.defaultView!.getComputedStyle(table.parentElement!).position).to.equal('absolute');
+  }
+});
+
 it('preserves packed intervals, visible marks, independent annotations and hatches through hydration', async () => {
   const template = html`
     <lr-time-strip min="0" max="60" lane-mode="pack" mark-label-placement="top" label="Room reservations"

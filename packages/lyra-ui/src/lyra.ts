@@ -251,8 +251,10 @@ export type {
   TimeStripMark,
   TimeStripMarkLabelPlacement,
   TimeStripPositionFormatter,
+  TimeStripPositionRole,
   TimeStripSegment,
   TimeStripStyle,
+  TimeStripTable,
   TimeStripTick,
 } from './components/data/time-strip/time-strip.class.js';
 export type {

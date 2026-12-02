@@ -61200,6 +61200,12 @@
             },
             {
               "file": "src/components/data/time-strip/time-strip.test.ts",
+              "test": "keeps a visually hidden native table and omits the disclosure tab stop",
+              "target": "strip",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/time-strip/time-strip.test.ts",
               "test": "places named point marks across an RTL track and includes them in the table even without segments",
               "target": "strip",
               "state": "populated"

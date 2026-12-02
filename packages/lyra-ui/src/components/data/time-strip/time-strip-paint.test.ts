@@ -80,10 +80,16 @@ it('renders a two-tone hatch over a solid system-color fill in forced colors', a
   await setForcedColors('active');
   try {
     const strip = await renderStrip();
+    strip.annotations = [{ start: 30, end: 50, label: 'Break' }];
+    await strip.updateComplete;
     const [work, overtime] = strip.shadowRoot!.querySelectorAll<HTMLElement>('[part="segment"]');
     const base = getComputedStyle(work!);
     const overlay = getComputedStyle(overtime!);
     const label = getComputedStyle(overtime!.querySelector('[part="segment-label"]')!);
+    const note = getComputedStyle(strip.shadowRoot!.querySelector('[part="annotation-text"]')!);
+    expect(note.color).to.equal(label.color);
+    expect(note.backgroundColor).to.equal(label.backgroundColor);
+    expect(label.color).not.to.equal(label.backgroundColor);
     expect(overlay.backgroundColor).to.equal(base.backgroundColor);
     expect(overlay.backgroundColor).not.to.equal(label.backgroundColor);
     expect(overlay.backgroundImage).to.contain(label.backgroundColor);
@@ -109,3 +115,34 @@ it('keeps same-style categories distinguishable and matches their forced-colors 
     await setForcedColors('none');
   }
 });
+
+for (const direction of ['ltr', 'rtl']) {
+  it(`insets short labels at inline start and centers them on request in ${direction}`, async () => {
+    const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip dir=${direction} max="100"
+      .segments=${[{ start: 5, end: 65, kind: 'work', shortLabel: '15 min' },
+        { start: 70, end: 74, kind: 'travel', shortLabel: 'Long duration' }]}
+      .annotations=${[{ start: 75, end: 100, label: 'Break' }]}></lr-time-strip>`);
+    strip.style.inlineSize = '320px';
+    strip.style.setProperty('--lr-color-text', 'rgb(246, 246, 246)');
+    strip.style.setProperty('--lr-color-surface', 'rgb(24, 24, 24)');
+    const [bar, narrow] = strip.shadowRoot!.querySelectorAll<HTMLElement>('[part="segment"]');
+    const label = bar!.firstElementChild!;
+    const barBox = bar!.getBoundingClientRect();
+    const labelBox = label.getBoundingClientRect();
+    const startInset = direction === 'ltr' ? labelBox.left - barBox.left : barBox.right - labelBox.right;
+    expect(startInset).to.be.greaterThan(0);
+    expect(startInset).to.be.lessThan(barBox.width / 4);
+    expect(labelBox.height).to.be.lessThan(barBox.height);
+    expect(parseFloat(getComputedStyle(label).borderStartStartRadius)).to.be.greaterThan(0);
+    strip.style.setProperty('--lr-time-strip-label-justify', 'center');
+    const centered = label.getBoundingClientRect();
+    expect(centered.left + centered.width / 2).to.be.closeTo(barBox.left + barBox.width / 2, 1);
+    expect(narrow!.firstElementChild!.getBoundingClientRect().width).to.be.lessThan(narrow!.getBoundingClientRect().width);
+    const annotation = strip.shadowRoot!.querySelector('[part="annotation-text"]');
+    expect(annotation?.textContent).to.equal('Break');
+    expect(getComputedStyle(label).color).to.equal('rgb(246, 246, 246)');
+    expect(getComputedStyle(label).backgroundColor).to.equal('rgb(24, 24, 24)');
+    expect(getComputedStyle(annotation!).backgroundColor).to.equal(getComputedStyle(label).backgroundColor);
+    expect(getComputedStyle(annotation!).color).to.equal(getComputedStyle(label).color);
+  });
+}

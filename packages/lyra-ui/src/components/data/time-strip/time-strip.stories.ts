@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-time-strip.js';
+import type { TimeStripPositionFormatter } from './time-strip.class.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = {
@@ -78,6 +79,26 @@ export const NarrowRightToLeft: Story = {
   `,
 };
 
+export const WholeDayIntervals: Story = {
+  render: () => {
+    const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+    const day = Date.UTC(2026, 6, 1);
+    const position: TimeStripPositionFormatter = (value, role) =>
+      format.format(day + (value - (role === 'end' ? 1 : 0)) * 86_400_000);
+    const periods = [
+      { start: 0, end: 4, kind: 'service', label: 'Scheduled service' },
+      { start: 5, end: 9, kind: 'service', label: 'Follow-up service' },
+    ];
+    return html`
+      <lr-time-strip min="0" max="9" label="Service dates"
+        .segments=${periods} .positionFormatter=${position}
+        .ticks=${[{ value: 0, label: '1 Jul' }, { value: 9, label: '10 Jul' }]}></lr-time-strip>
+      <lr-time-strip min="0" max="9" label="Service dates with a visually hidden table" table="hidden"
+        .segments=${periods} .positionFormatter=${position}></lr-time-strip>
+    `;
+  },
+};
+
 export const CrowdedTicks: Story = {
   render: () => html`
     <div style="inline-size: var(--lr-size-15rem, 15rem); max-inline-size: 100%; overflow: hidden;">
@@ -140,4 +161,15 @@ export const EmptyAxis: Story = {
     min="0" max="24" with-empty-axis
     .ticks=${[{ value: 0, label: '00:00' }, { value: 12, label: '12:00' }, { value: 24, label: '24:00' }]}
   ></lr-time-strip>`,
+};
+
+export const CenteredDurationLabels: Story = {
+  render: () => html`
+    <lr-time-strip max="60" label="Studio schedule" style="--lr-time-strip-label-justify: center"
+      .kinds=${kinds()}
+      .segments=${[{ start: 0, end: 35, kind: 'active', shortLabel: '35 min' },
+        { start: 40, end: 60, kind: 'unknown' }]}
+      .annotations=${[{ start: 40, end: 60, label: 'On hold' }]}
+    ></lr-time-strip>
+  `,
 };

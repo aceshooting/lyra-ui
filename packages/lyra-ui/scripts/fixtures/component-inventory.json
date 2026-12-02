@@ -168857,6 +168857,16 @@
             "default": ""
           },
           {
+            "name": "table",
+            "property": "table",
+            "type": "TimeStripTable",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "disclosure"
+          },
+          {
             "name": "with-empty-axis",
             "property": "withEmptyAxis",
             "type": "boolean",
@@ -169028,6 +169038,16 @@
             "default": ""
           },
           {
+            "name": "table",
+            "attribute": "table",
+            "type": "TimeStripTable",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "disclosure"
+          },
+          {
             "name": "ticks",
             "attribute": null,
             "type": "readonly TimeStripTick[]",
@@ -169053,6 +169073,10 @@
         "parts": [
           {
             "name": "annotation",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-text",
             "deprecated": null
           },
           {
@@ -169108,6 +169132,14 @@
             "deprecated": null
           },
           {
+            "name": "table-disclosure",
+            "deprecated": null
+          },
+          {
+            "name": "table-summary",
+            "deprecated": null
+          },
+          {
             "name": "tick",
             "deprecated": null
           },
@@ -169132,6 +169164,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-1-5rem)"
+          },
+          {
+            "name": "--lr-time-strip-label-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "start"
           }
         ],
         "cssStates": [],

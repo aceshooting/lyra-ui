@@ -15513,6 +15513,7 @@ export interface LyraComponentTypeMap {
       | 'segments'
       | 'strings'
       | 'summary'
+      | 'table'
       | 'ticks'
       | 'withEmptyAxis',
       {}
@@ -15520,7 +15521,8 @@ export interface LyraComponentTypeMap {
     events: {};
     eventNames: never;
     cssNames:       | '--lr-time-strip-band-color'
-      | '--lr-time-strip-height';
+      | '--lr-time-strip-height'
+      | '--lr-time-strip-label-justify';
     attributeAliases: {
       'band-label'?: LyraTimeStrip['bandLabel'];
       'band-placement'?: LyraTimeStrip['bandPlacement'];

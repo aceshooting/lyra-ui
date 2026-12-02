@@ -4,7 +4,7 @@ import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.j
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-time-strip.js';
-import type { LyraTimeStrip } from './time-strip.class.js';
+import type { LyraTimeStrip, TimeStripPositionFormatter } from './time-strip.class.js';
 
 const segments = [
   { start: 0, end: 3, kind: 'active', label: 'Early operation' },
@@ -159,6 +159,9 @@ it('counts segments by kind, includes an accessible summary, and exposes a nativ
   expect(summary).to.match(/4.*0.*25/);
   expect(part(strip, 'base').getAttribute('aria-label')).to.equal('Equipment activity');
   const details = strip.shadowRoot!.querySelector('details')!;
+  expect(part(strip, 'table-disclosure').localName).to.equal('details');
+  expect(part(strip, 'table-summary').localName).to.equal('summary');
+  expect(getComputedStyle(part(strip, 'table-summary')).cursor).to.equal('pointer');
   expect(details.open).to.equal(false);
   details.querySelector('summary')!.click();
   expect(details.open).to.equal(true);
@@ -172,6 +175,79 @@ it('counts segments by kind, includes an accessible summary, and exposes a nativ
   expect(rows[0]).to.contain('Early operation');
   expect(rows[3]).to.contain('Late operation');
   await expect(strip).to.be.accessible();
+});
+
+it('formats clipped interval endpoints without changing the domain, positions or tick and mark text', async () => {
+  const format: TimeStripPositionFormatter = (value, role) => {
+    if (role === 'end') return `Through day ${value - 1}`;
+    return `${role} ${value}`;
+  };
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip min="10" max="25" mark-label-placement="top" .positionFormatter=${format}
+      .segments=${[{ start: 5, end: 15, kind: 'active', label: 'Maintenance' }]}
+      .bands=${[{ start: 8, end: 24, label: 'Service window' }]}
+      .annotations=${[{ start: 16, end: 27, label: 'Service plan' }]}
+      .edges=${[{ start: 14, end: 17, label: 'Break' }]}
+      .ticks=${[{ value: 15, label: 'Tick label' }]}
+      .marks=${[{ value: 15 }]}>
+    </lr-time-strip>
+  `);
+  const segment = part(strip, 'segment');
+  expect(segment.getAttribute('aria-label')).to.include('start 10').and.to.include('Through day 14');
+  expect(part(strip, 'band').getAttribute('aria-label')).to.include('start 10').and.to.include('Through day 23');
+  expect(part(strip, 'annotation').getAttribute('aria-label')).to.include('start 16').and.to.include('Through day 24');
+  expect(part(strip, 'edge').getAttribute('aria-label')).to.include('start 14').and.to.include('Through day 16');
+  expect(part(strip, 'summary').textContent).to.include('tick 10').and.to.include('tick 25');
+  expect(part(strip, 'tick').textContent).to.equal('tick 15');
+  expect(part(strip, 'mark-label').textContent).to.equal('mark 15');
+  expect(part(strip, 'mark').getAttribute('aria-label')).to.equal('mark 15');
+  expect(segment.getBoundingClientRect().width).to.be.closeTo(part(strip, 'track').getBoundingClientRect().width / 3, 1);
+  const rows = Array.from(part<HTMLTableElement>(strip, 'table').tBodies[0]!.rows, row =>
+    [row.cells[2]!.textContent?.trim(), row.cells[3]!.textContent?.trim()]);
+  expect(rows).to.deep.equal([
+    ['start 10', 'Through day 14'], ['start 10', 'Through day 23'], ['mark 15', ''], ['start 16', 'Through day 24'],
+  ]);
+  await focusByKeyboard(segment);
+  await waitUntil(() => visibleTooltip(strip)?.includes('Through day 14'));
+  expect(visibleTooltip(strip)).to.include('start 10');
+});
+
+it('keeps the existing numeric and tick-label fallbacks when formatting fails or returns blank text', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip .positionFormatter=${((value, role) => {
+      if (role === 'tick') return ' ';
+      if (role === 'start') throw new Error('Unusable value');
+      return String(value);
+    }) satisfies TimeStripPositionFormatter}
+      .segments=${[{ start: 2, end: 6, kind: 'active' }]}
+      .ticks=${[{ value: 6, label: 'Checkpoint' }]}></lr-time-strip>
+  `);
+  expect(part(strip, 'tick').textContent).to.equal('Checkpoint');
+  expect(part(strip, 'segment').getAttribute('aria-label')).to.match(/2.*6/);
+});
+
+it('keeps a visually hidden native table and omits the disclosure tab stop', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip table="hidden" label="Equipment activity" .segments=${segments}></lr-time-strip>
+  `);
+  const table = part<HTMLTableElement>(strip, 'table');
+  expect(table.caption?.textContent?.trim()).to.equal('Equipment activity');
+  expect(table.tBodies[0]!.rows.length).to.equal(segments.length);
+  expect(table.closest('[aria-hidden="true"], [hidden], [inert]') === null).to.be.true;
+  expect(getComputedStyle(table).visibility).to.equal('visible');
+  expect(table.parentElement!.getBoundingClientRect().height).to.be.at.most(1);
+  expect(strip.shadowRoot!.querySelector('details, summary') === null).to.be.true;
+  await expect(strip).to.be.accessible();
+
+  strip.table = 'none';
+  await strip.updateComplete;
+  expect(strip.shadowRoot!.querySelector('table, details, summary') === null).to.be.true;
+  expect(allParts(strip, 'segment').length).to.equal(segments.length);
+  expect(part(strip, 'summary').textContent).to.include('4');
+
+  strip.setAttribute('table', 'invalid');
+  await strip.updateComplete;
+  expect(part(strip, 'table-disclosure').localName).to.equal('details');
 });
 
 it('distinguishes kinds by height, outline and pattern and lets the segment override its kind color', async () => {

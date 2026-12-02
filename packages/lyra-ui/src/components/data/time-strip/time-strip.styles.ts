@@ -64,40 +64,36 @@ export const styles = css`
       transparent var(--_lr-time-strip-hatch-stroke) var(--lr-space-2xs, calc(1lh / 8)));
     background-image: var(--_lr-time-strip-hatch-texture);
   }
-  [part='segment'] {
+  [part='segment'], [part='annotation'] {
     position: absolute;
-    inset-block-end: 0;
-  }
-  [part='annotation'] {
-    position: absolute;
-    inset-block: 0;
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
+    --_lr-time-strip-label-inset: var(--lr-space-2xs);
+  }
+  [part='segment'] { inset-block-end: 0; }
+  [part='annotation'] {
+    inset-block: 0;
     pointer-events: none;
     overflow: hidden;
   }
-  [part='annotation'] > span {
-    max-inline-size: 100%;
+  [part='segment-label'], [part='annotation-text'] {
+    box-sizing: border-box;
+    max-inline-size: calc(100% - 2 * var(--_lr-time-strip-label-inset));
+    max-block-size: calc(100% - 2 * var(--_lr-time-strip-label-inset));
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    padding-inline: min(2%, var(--_lr-time-strip-label-inset));
+    border-radius: var(--lr-radius-pill);
     color: var(--lr-color-text);
     background-color: var(--lr-color-surface);
     font-size: var(--lr-font-size-xs);
     line-height: var(--lr-line-height-compact);
   }
   [part='segment-label'] {
-    display: block;
-    inline-size: fit-content;
-    max-inline-size: 100%;
-    max-block-size: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--lr-color-text);
-    background-color: var(--lr-color-surface);
-    font-size: var(--lr-font-size-xs);
-    line-height: var(--lr-line-height-compact);
+    margin-inline: var(--_lr-time-strip-label-inset);
+    justify-self: var(--lr-time-strip-label-justify, start);
   }
   [data-style='outline'] {
     background: transparent;
@@ -194,7 +190,7 @@ export const styles = css`
       --_lr-time-strip-hatch-texture: repeating-linear-gradient(45deg, CanvasText 0 var(--lr-border-width-thin),
         transparent var(--lr-border-width-thin) var(--lr-space-2xs));
     }
-    [part='segment-label'] { color: CanvasText; background-color: Canvas; }
+    [part='segment-label'], [part='annotation-text'] { color: CanvasText; background-color: Canvas; }
     [part='band'], .band-swatch { forced-color-adjust: none; background-color: CanvasText; }
     [part='mark'] { forced-color-adjust: none; border-inline-color: CanvasText Canvas; }
     /* no-pressed-state: a segment exposes inspection text on hover and has no click action. */
