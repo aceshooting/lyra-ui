@@ -1,3 +1,4 @@
+import { defineConfig, type Plugin } from 'vite';
 import { Map, Style, prepareStyle, type MapFeatureRequirements } from '@aceshooting/lyra-map';
 import { NavigationControl } from '@aceshooting/lyra-map/controls/navigation';
 import { lyraMapWorkerPlugin } from '@aceshooting/lyra-map/vite';
@@ -34,7 +35,9 @@ const synchronous: Map = map.addSource('sync', { type: 'geojson', data: { type: 
 const warmed: Promise<void> = prepareStyle({ version: 8, sources: {}, layers: [] });
 const changed: Promise<boolean> = style.setState({ version: 8, sources: {}, layers: [] });
 map.addControl(new NavigationControl());
-lyraMapWorkerPlugin();
+const workerPlugin = lyraMapWorkerPlugin() satisfies Plugin;
+workerPlugin.config().build.modulePreload satisfies false;
+defineConfig({ plugins: [workerPlugin] });
 void [ready, added, synchronous, warmed, changed];
 
 declare const sceneMap: SceneBridgeNativeMap;
