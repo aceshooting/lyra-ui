@@ -87,7 +87,7 @@ export type LyraSliderMark = {
   /** Position in the slider's `min`..`max` domain; marks outside it are not drawn. */
   value: number;
   /** Visible text under the tick. Omit for an unlabelled tick. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /** Formats a finite, clamped slider value for `aria-valuetext` (and for the

@@ -1668,13 +1668,13 @@ focus move.
   sibling surface stacked higher than a `z-index`ed fixed or sticky header, toolbar or rail it sits
   in. Without the native Popover API it keeps its ordinary `z-index` stacking. Changes apply live
   while open.
-- `label: string = ''` — optional visible title above the control, rendered alongside the `label`
+- `label: string | null = ''` — optional visible title above the control, rendered alongside the `label`
   slot in a `[part="form-control-label"]` `<label>` paired with the active control's id. A host
   `aria-label` remains the authoritative override by presence; otherwise either visible-label
   source names the control through the native label association. Leaving both sources empty keeps
   the original `aria-label || placeholder || 'Model'` accessible-name chain untouched.
-- `hint: string = ''` — hint text below the field. Unset (the default): no hint chrome renders.
-- `errorText: string = ''` (attribute `error-text`) — error text below the field (overridden by
+- `hint: string | null = ''` — hint text below the field. Unset (the default): no hint chrome renders.
+- `errorText: string | null = ''` (attribute `error-text`) — error text below the field (overridden by
   slotted `error` content). Unset (the default): no error chrome renders.
 - `placeholder: string = ''`
 - `spellcheck: boolean = true` — forwarded to the free-text mode's native `<input>`; no effect in
@@ -4533,8 +4533,8 @@ labels and free-text behavior remain available.
 `topLayer: boolean = false` (attribute `top-layer`, reflected) — shows the open listbox in the
 browser top layer, with the same contract as `<lr-model-select>`'s `top-layer`.
 `withoutPreview: boolean = false` (attribute `without-preview`, reflected) — renders no preview
-affordances at all. `label: string = ''`,
-`hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `placeholder: string = ''`,
+affordances at all. `label: string | null = ''`,
+`hint: string | null = ''`, `errorText: string | null = ''` (attribute `error-text`), `placeholder: string = ''`,
 `spellcheck: boolean = true` (string-aware converter, same as `lr-model-select`), `autocapitalize:
 string = ''`, `autocorrect: boolean = true`, `autocomplete: string = 'off'`,
 `inputMode: string = ''` (attribute `inputmode`), `enterKeyHint: string = ''` (attribute

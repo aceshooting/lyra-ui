@@ -156,10 +156,10 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
    *  `levelEvents` defaults to `true` here so the session indicator can follow the input level. */
   @property({ attribute: false }) captureOptions?: Readonly<Partial<Pick<LyraPushToTalk,
     'mode' | 'deviceId' | 'mimeType' | 'timesliceMs' | 'streamOnly' | 'levelEvents' | 'maxDurationMs' |
-    'withoutTimer' | 'audioConstraints'>>>;
+    'withoutTimer' | 'audioConstraints'>>> | undefined;
   /** Options for transcript following, timestamps and the number of mounted entries. */
   @property({ attribute: false }) transcriptOptions?: Readonly<Partial<Pick<LyraTranscriptFeed,
-    'follow' | 'withTimestamps' | 'formatTimestamp' | 'maxRenderedEntries'>>>;
+    'follow' | 'withTimestamps' | 'formatTimestamp' | 'maxRenderedEntries'>>> | undefined;
 
   /** Stable identity forwarded to the transcript feed. Changing it resets finalized-entry
    *  announcement history so reused entry ids in a new session remain unambiguous. */

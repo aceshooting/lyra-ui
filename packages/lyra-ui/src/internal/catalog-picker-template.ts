@@ -16,7 +16,7 @@ export function catalogControlName(
 }
 
 /** `part="form-control-label"`, paired with the active control and the `label` slot. */
-export function renderCatalogLabel(controlId: string, label: string, visible: boolean): TemplateResult {
+export function renderCatalogLabel(controlId: string, label: string | null, visible: boolean): TemplateResult {
   return html`<label part="form-control-label" for=${controlId} ?hidden=${!visible}
     >${label}<slot name="label"></slot></label
   >`;

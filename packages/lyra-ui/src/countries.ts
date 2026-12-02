@@ -1,5 +1,5 @@
 import { getDisplayNames } from './internal/intl-cache.js';
-import { snapshotSelectionCatalog, type SelectionCatalogRow } from './internal/selection-catalog.js';
+import { snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from './internal/selection-catalog.js';
 
 // ISO 3166-1 alpha-2 codes from IANA tzdb 2026e iso3166.tab (public domain).
 // https://data.iana.org/time-zones/tzdb-2026e/iso3166.tab
@@ -35,16 +35,16 @@ export const COUNTRY_CODES: readonly LyraCountryCode[] = Object.freeze(countryCo
 
 export interface LyraCountryEntry {
   readonly code: string;
-  readonly label?: string;
-  readonly group?: string;
-  readonly disabled?: boolean;
+  readonly label?: string | undefined;
+  readonly group?: string | undefined;
+  readonly disabled?: boolean | undefined;
 }
 export type LyraCountryCatalog = readonly string[] | readonly LyraCountryEntry[];
 
 const normalizeCountryCatalogCode = (code: string) => code.trim().toUpperCase();
 const acceptsCountryCatalogCode = (code: string) => /^[A-Z]{2}$/.test(code);
 /** @internal Shared admission rules for picker-owned and public country catalogs. */
-export function snapshotCountryCatalog(source: unknown): readonly LyraCountryEntry[] | undefined {
+export function snapshotCountryCatalog(source: unknown): readonly SelectionCatalogEntry[] | undefined {
   return snapshotSelectionCatalog(source, normalizeCountryCatalogCode, acceptsCountryCatalogCode);
 }
 

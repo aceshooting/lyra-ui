@@ -1,7 +1,7 @@
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
-import { UNIT_CODES, resolveUnitNames, type LyraUnitCatalog, type LyraUnitEntry } from '../../../units.js';
+import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
+import { UNIT_CODES, resolveUnitNames, type LyraUnitCatalog } from '../../../units.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { styles } from './unit-picker.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -94,7 +94,7 @@ export class LyraUnitPicker extends LyraCatalogPickerBase {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
-  private _units?: readonly LyraUnitEntry[];
+  private _units?: readonly SelectionCatalogEntry[];
 
   /** Clone-owned ordered catalog, capped at 1024 rows. Undefined/null restores standard defaults; [] stays empty. */
   @property({ attribute: false })
@@ -106,7 +106,7 @@ export class LyraUnitPicker extends LyraCatalogPickerBase {
       () => this.updateValidity());
   }
 
-  protected override get entries(): readonly LyraUnitEntry[] { return this._units ?? defaultEntries; }
+  protected override get entries(): readonly SelectionCatalogEntry[] { return this._units ?? defaultEntries; }
   protected override get pickerLabel(): string { return this.localize('unitPickerLabel'); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveUnitNames(this.entries, this.effectiveLocale); }
 }

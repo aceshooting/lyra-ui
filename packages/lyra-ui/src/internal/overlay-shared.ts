@@ -88,9 +88,9 @@ export class OverlayTransitionGate {
 export type OverlayVirtualRect = {
   x: number;
   y: number;
-  width?: number;
-  height?: number;
-  contextElement?: Element;
+  width?: number | undefined;
+  height?: number | undefined;
+  contextElement?: Element | undefined;
 };
 
 /**

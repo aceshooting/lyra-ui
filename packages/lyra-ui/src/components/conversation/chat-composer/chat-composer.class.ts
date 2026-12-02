@@ -396,9 +396,9 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readOnly =
     false;
   /** Native minimum text length. Unset or invalid values impose no lower bound. */
-  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number;
+  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number | undefined;
   /** Native maximum text length. Unset or invalid values impose no upper bound. */
-  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number;
+  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number | undefined;
   /** Accessible name for the internal textarea. Takes precedence over the placeholder-derived name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 

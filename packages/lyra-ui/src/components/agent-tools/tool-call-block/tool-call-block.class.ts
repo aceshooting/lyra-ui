@@ -231,7 +231,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   /** Header text override, used verbatim (including `''`). When set, the localized status text is
    *  shown beside it; unset renders the localized status verb with `name`. */
-  @property() label?: string;
+  @property() label?: string | undefined;
 
   /** How long the call took, in milliseconds. Hidden unless finite; negative values clamp to 0. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.

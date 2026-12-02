@@ -305,7 +305,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   /** Drives format dispatch using the case-insensitive MIME essence before parameters.
    * Removing the attribute is treated as an absent format at render time. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type' }) mimeType: string | null = '';
 
   /** Shown in the header and used as the download link's suggested filename. */
   @property() filename = '';

@@ -671,7 +671,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  targets) can silently attach to the wrong row. Empty string identities and later duplicates
    *  are omitted before every rendered/count/focus/action/event path; the first valid occurrence
    *  wins. */
-  @property({ attribute: false }) rowKey?: (row: T) => K;
+  @property({ attribute: false }) rowKey?: ((row: T) => K) | undefined;
   /** Allows no selection, one selected row or multiple selected rows. */
   @property({ reflect: true, attribute: 'selection-mode' }) selectionMode: TableSelectionMode = 'none';
   /** Give rows a pointer cursor, hover and keyboard-focus feedback, and advertised Enter/Space
@@ -769,7 +769,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  a column whose value is constant inside every group — the group column itself, most obviously
    *  — reorders the *groups* by that value instead, since there is nothing to reorder within
    *  them. */
-  @property({ attribute: false }) groupBy?: (row: T) => string | number;
+  @property({ attribute: false }) groupBy?: ((row: T) => string | number) | undefined;
   /** Renders the label for a group of rows. Unused while `groupHeaders` is `false`. */
   @property({ attribute: false }) groupLabel?: (key: string | number, rows: readonly T[]) => unknown;
   /** Whether `groupBy` inserts a group header row before each group. `true` (the default) keeps the
@@ -966,7 +966,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ type: Boolean, attribute: 'loading-more', reflect: true }) loadingMore = false;
   /** Optional incremental-loading copy override. Omission localizes `tableLoadingMore`; supplied
    *  strings, including an empty string, render verbatim. */
-  @property({ attribute: 'loading-more-label' }) loadingMoreLabel?: string;
+  @property({ attribute: 'loading-more-label' }) loadingMoreLabel?: string | undefined;
   /** Optional copy overrides. Omission localizes the matching message key; supplied strings,
    * including the built-in English text or an empty string, render verbatim. */
   @property({ attribute: 'more-label' }) moreLabel?: string;

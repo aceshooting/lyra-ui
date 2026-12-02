@@ -195,7 +195,7 @@ export class LyraStat extends LyraElement {
   @property() href?: string;
   /** Native anchor target, used only while `href` resolves to a link. Any target adds
    *  `noopener noreferrer` to the rendered `rel`. */
-  @property() target?: string;
+  @property() target?: string | undefined;
   /** Link relationship tokens for the anchor; `opener` is dropped and a `target` always adds
    *  `noopener noreferrer`. */
   @property() rel?: string;

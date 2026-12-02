@@ -77,7 +77,7 @@ export interface LyraVirtualListRange {
 /** A visible group label anchored to the first row in its group. */
 export interface LyraVirtualListGroup {
   key: string | number;
-  label?: string;
+  label?: string | undefined;
   startIndex: number;
 }
 
@@ -552,10 +552,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  scroll position and any per-row DOM state can attach to the wrong row
    *  across a mutation (same caveat as `<lr-table>`'s `rowKey`). Duplicate keys remain distinct
    *  by occurrence for rendering and measurement; `activeItemId` targets the first occurrence. */
-  @property({ attribute: false }) keyFunction?: (
+  @property({ attribute: false }) keyFunction?: ((
     item: T,
     index: number
-  ) => string | number;
+  ) => string | number) | undefined;
 
   /** Measured group markers inserted immediately before their first row's `startIndex`. Non-object
    * entries, invalid indexes, and duplicate indexes are ignored during rendering. An entry whose `label` is

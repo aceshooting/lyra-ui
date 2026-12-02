@@ -86,14 +86,14 @@ const normalizeColorFormat = (value: unknown): LyraColorPickerFormat =>
  *  raw colour string is announced instead. */
 export interface LyraColorPickerSwatch {
   color: string;
-  label?: string;
+  label?: string | undefined;
   /**
    * Marks this swatch non-actionable: it renders a genuinely disabled `<button>` (no tab stop, no
    * hover/press affordance) and clicking it commits nothing. Independent of the whole control's own
    * `disabled`/`effectiveDisabled` -- this swatch alone stays inert even while every other swatch
    * remains pickable. Omitted or `false` leaves the swatch fully actionable.
    */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** Optional decorative custom shape rendered in place of the plain filled circle -- e.g. a gem
    *  or a status glyph. Its rendered subtree is inert and aria-hidden, matching
    *  `<lr-swatch-picker>`'s identical `SwatchPickerItem.icon` field. */

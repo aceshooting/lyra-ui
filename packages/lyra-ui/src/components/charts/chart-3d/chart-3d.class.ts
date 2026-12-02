@@ -220,7 +220,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   @state() private focusWithin = false;
 
   /** Accessible chart name. A host aria-label takes precedence; unset uses the localized default. */
-  @property() label?: string;
+  @property() label?: string | undefined;
 
   private readonly selectionGuard = new VetoWriteGuard();
   private _selectedId = '';

@@ -221,11 +221,11 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
    *  whole-card link (e.g. a wide CTA tile). Slotted controls remain independent actions; clicks
    *  in noninteractive card content still follow the link. Unset (the default) renders a plain
    *  `<div>`. */
-  @property() href?: string;
+  @property() href?: string | undefined;
 
   /** Native anchor target, used only while `href` resolves to a link. Any target forces the
    *  `noopener noreferrer` security floor while preserving safe author `rel` tokens. */
-  @property() target?: string;
+  @property() target?: string | undefined;
 
   /** Author-settable relationship tokens. `opener` is always stripped; whenever `target` is set,
    *  the rendered link force-adds `noopener noreferrer` without discarding other tokens. */

@@ -38,10 +38,10 @@ export interface SwatchPickerItem {
   readonly icon?: unknown;
   /** Canonical gemstone to render automatically in `mode="gemstone"`. An explicit `icon` still
    * wins, so a consumer can customize one option without leaving gemstone mode. */
-  readonly gemstone?: GemstoneKey;
+  readonly gemstone?: GemstoneKey | undefined;
   /** Marks this swatch unavailable: a genuinely `disabled` button that arrow keys skip, dimmed like
    *  a disabled picker. The rest of the row stays selectable. */
-  readonly disabled?: boolean;
+  readonly disabled?: boolean | undefined;
 }
 
 export type LyraSwatchPickerMode = 'swatch' | 'gemstone';

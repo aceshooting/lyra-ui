@@ -1,8 +1,8 @@
 export interface LyraTimeZoneEntry {
   readonly code: string;
-  readonly label?: string;
-  readonly group?: string;
-  readonly disabled?: boolean;
+  readonly label?: string | undefined;
+  readonly group?: string | undefined;
+  readonly disabled?: boolean | undefined;
 }
 export type LyraTimeZoneCatalog = readonly string[] | readonly LyraTimeZoneEntry[];
 

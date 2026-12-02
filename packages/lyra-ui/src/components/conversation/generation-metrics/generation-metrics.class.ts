@@ -202,11 +202,11 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
    *  ISO-8601 date string) while `status` is `running`, this component captures
    *  the current time itself the moment `status` becomes `running` and counts
    *  from there instead (see the class doc). */
-  @property({ converter: blankNumberConverter(undefined), attribute: 'started-at' }) startedAt?: number;
+  @property({ converter: blankNumberConverter(undefined), attribute: 'started-at' }) startedAt?: number | undefined;
 
   /** Running token count so far. Finite values are rounded to a non-negative integer; unset or
    *  non-finite values omit the `tokens` segment entirely. */
-  @property({ converter: blankNumberConverter(undefined), attribute: 'token-count' }) tokenCount?: number;
+  @property({ converter: blankNumberConverter(undefined), attribute: 'token-count' }) tokenCount?: number | undefined;
 
   /** Host-computed tokens/sec figure. Finite values are clamped to zero or above; unset and
    *  non-finite values fall back to a derived `token-count / elapsed-seconds` rate once at least

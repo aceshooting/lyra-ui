@@ -304,9 +304,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readOnly =
     false;
   /** Minimum character count forwarded to the composed textarea. */
-  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number;
+  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number | undefined;
   /** Maximum character count forwarded to the composed textarea. */
-  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number;
+  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number | undefined;
   /** Forwarded to the composed composer: plain Enter inserts a newline instead of submitting. */
   @property({ type: Boolean, attribute: 'without-enter-submit' }) withoutEnterSubmit = false;
   /** Forwarded to the composed composer: gates Send without disabling the textarea or Stop. */

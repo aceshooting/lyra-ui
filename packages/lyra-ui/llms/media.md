@@ -3771,11 +3771,11 @@ The shared file-intake event detail and rejection types are available as type-on
 - `directory: boolean = false` (reflected) — enables native directory selection where supported
 - `withoutPaste: boolean = false` (reflected, attribute `without-paste`) — ignores files pasted
   into the dropzone, which are otherwise accepted.
-- `label?: string` — form-control label, rendered in `form-control-label` and naming the dropzone
+- `label?: string | null` — form-control label, rendered in `form-control-label` and naming the dropzone
   button unless the host has a nonblank `aria-label`. It never replaces the dropzone
   instruction — customize that with the `dropzone` slot or the `fileInputDefaultLabel` string.
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
-  named by the localized instruction. `hint: string = ''`
+  named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
@@ -4638,7 +4638,7 @@ and later MIME values restore detection.
   use (see below) — never trust it unsanitized even though it's typed as a plain string.
 - `kind?: LyraMediaCardKind` (`'image' | 'video' | 'file'`, reflected) — explicit format dispatch. Leave unset to
   auto-detect from `mimeType`.
-- `mimeType: string = ''` (attribute `mime-type`) — drives auto-detection when `kind` is unset.
+- `mimeType: string | null = ''` (attribute `mime-type`) — drives auto-detection when `kind` is unset.
 - `filename: string = ''` — shown in the file-chip fallback, used as the download link's suggested
   filename, and folded into the accessible name.
 - `alt?: string` — alt text for the image case (and reused as a video label fallback). Unset falls
@@ -4952,7 +4952,7 @@ values restore the image or fallback name.
 - `image: string = ''` — image URL; takes priority over the `icon` slot and `initials` when set and
   loads successfully, falling back to them on a load
   error. Matches `wa-avatar`'s `image`.
-- `label: string = ''` — upstream-compatible accessible description. A host `aria-label` wins.
+- `label: string | null = ''` — upstream-compatible accessible description. A host `aria-label` wins.
   The same resolved name reaches the image `alt` and every fallback tier.
 - host `aria-label` — overrides `label` as the image/fallback accessible name without changing the
   visible initials or image
@@ -5987,7 +5987,7 @@ These types are exported from the granular AV class entry shown above.
 }`
 
 **Properties:** `src: string = ''`, `name: string = ''`, `kind?: 'audio' | 'video'`
-(attribute-backed auto-detection override), `mimeType: string = ''` (attribute `mime-type`), `poster: string =
+(attribute-backed auto-detection override), `mimeType: string | null = ''` (attribute `mime-type`), `poster: string =
 ''`, `loop: boolean = false`, `muted: boolean = false`, `preload: 'none' | 'metadata' | 'auto' =
 'metadata'`, `playbackRate: number = 1` (attribute `playback-rate`, reflected),
 `volume: number = 1` (attribute `volume`, reflected; normalized to `0..1`),

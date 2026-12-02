@@ -82,7 +82,7 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
 
   /** Accessible description matching the upstream avatar contract. A host `aria-label` wins.
    * Attribute removal is consumed as an absent label without changing its null readback. */
-  @property() label = '';
+  @property() label: string | null = '';
 
   /** Native `<img loading>` passthrough. `'lazy'` defers the request until the avatar approaches
    *  the viewport — worth setting for avatars far down a long list, never for one above the fold. */

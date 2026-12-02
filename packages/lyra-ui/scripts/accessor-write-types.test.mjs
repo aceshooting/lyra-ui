@@ -72,6 +72,11 @@ function syntheticManifest() {
 }
 
 const EXPECTED_VALUES = {
+  'lr-avatar-group': {},
+  'lr-currency-picker': {},
+  'lr-heatmap': {},
+  'lr-image-editor': {},
+  'lr-model-viewer': {},
   'lr-breadcrumb-item': { href: undefined },
   'lr-country-picker': {},
   'lr-icon': { name: undefined, src: undefined },
@@ -270,14 +275,14 @@ test('CEM projects both upstream autocorrect write vocabularies without inventin
 
 test('CEM projection fails closed when a configured member, attribute, or canonical type drifts', () => {
   const missing = syntheticManifest();
-  missing.modules[0].declarations[0].attributes = [];
+  missing.modules[0].declarations.find(({ tagName }) => tagName === 'lr-breadcrumb-item').attributes = [];
   assert.throws(
     () => plugin.packageLinkPhase({ customElementsManifest: missing }),
     /requires member and attribute metadata/,
   );
 
   const drifted = syntheticManifest();
-  drifted.modules[0].declarations[0].members[0].type.text = 'number';
+  drifted.modules[0].declarations.find(({ tagName }) => tagName === 'lr-breadcrumb-item').members[0].type.text = 'number';
   assert.throws(
     () => plugin.packageLinkPhase({ customElementsManifest: drifted }),
     /must be canonical string before write projection/,
@@ -431,6 +436,18 @@ test('fresh no-write CEM retains reviewed runtime and public-document subclass c
     assert.equal(member(tagName, 'defaultValue')?.lyraReadType?.text, 'string');
     assert.equal(attribute(tagName, 'value')?.type?.text, 'string | null');
     assert.equal(attribute(tagName, 'value')?.fieldName, 'defaultValue');
+  }
+
+  for (const [tagName, name, readType, writeType] of [
+    ['lr-heatmap', 'cellSize', 'number', 'number | null | undefined'],
+    ['lr-heatmap', 'rowHeight', 'number | undefined', 'number | null | undefined'],
+    ['lr-image-editor', 'cropBox', 'boolean', 'boolean | undefined'],
+    ['lr-model-viewer', 'camera', 'LyraModelCamera | undefined', 'LyraModelCamera | null | undefined'],
+    ['lr-avatar-group', 'max', 'number | undefined', 'number | null | undefined'],
+    ['lr-currency-picker', 'currencies', 'LyraCurrencyCatalog | undefined', 'LyraCurrencyCatalog | null | undefined'],
+  ]) {
+    assert.equal(member(tagName, name)?.type?.text, writeType, `${tagName}.${name} write type`);
+    assert.equal(member(tagName, name)?.lyraReadType?.text, readType, `${tagName}.${name} read type`);
   }
 
   assert.equal(member('lr-dropdown', 'placement')?.default, "'bottom-start'");

@@ -141,7 +141,7 @@ export class LyraSparkline extends LyraElement {
 
   /** Space-separated finite numeric samples. At least two are required. An empty or removed
    * data attribute uses values instead; removal retains null property readback. */
-  @property() data = '';
+  @property() data: string | null = '';
 
   /** Accessible label applied verbatim to the SVG. */
   @property() label = '';

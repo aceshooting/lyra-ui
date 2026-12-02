@@ -30,7 +30,7 @@ export interface LyraSegmentedItem {
    *  natural-aspect-ratio Lit content are supported. It is rendered in inert, aria-hidden chrome,
    *  so it cannot provide an independent action or accessible name. */
   icon?: unknown;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }
 
 /** How `<lr-segmented>` lays out its segments: one horizontally scrolling row (`scroll`), rows

@@ -1,9 +1,9 @@
 export interface LyraCurrencyEntry {
   readonly code: string;
-  readonly label?: string;
-  readonly symbol?: string;
-  readonly disabled?: boolean;
-  readonly group?: string;
+  readonly label?: string | undefined;
+  readonly symbol?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly group?: string | undefined;
 }
 
 export type LyraCurrencyCatalog = readonly string[] | readonly LyraCurrencyEntry[];

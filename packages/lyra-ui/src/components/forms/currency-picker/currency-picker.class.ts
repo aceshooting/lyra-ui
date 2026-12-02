@@ -1,12 +1,12 @@
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
-import { writeCatalogProperty, snapshotSelectionCatalog, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
+import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { styles } from './currency-picker.styles.js';
-import { DEFAULT_CURRENCY_ENTRIES, normalizeCurrencyValue } from './currency-catalog.js';
+import { DEFAULT_CURRENCY_ENTRIES, normalizeCurrencyCatalog, normalizeCurrencyValue } from './currency-catalog.js';
 import { resolveCurrencyPresentation } from './currency-presentation.js';
-import type { LyraCurrencyCatalog, LyraCurrencyEntry } from './currency-types.js';
+import type { LyraCurrencyCatalog } from './currency-types.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_currencyPickerLabel } from '../../../internal/default-strings/forms.generated.js';
@@ -105,17 +105,17 @@ export class LyraCurrencyPicker extends LyraCatalogPickerBase {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
-  private _currencies?: readonly LyraCurrencyEntry[];
+  private _currencies?: readonly SelectionCatalogEntry[];
   /** Clone-owned, bounded catalog snapshot. Undefined/null restores defaults; [] stays empty. */
   @property({ attribute: false })
   get currencies(): LyraCurrencyCatalog | undefined { return this._currencies; }
-  set currencies(next: LyraCurrencyCatalog | undefined) {
+  set currencies(next: LyraCurrencyCatalog | null | undefined) {
     writeCatalogProperty(this, 'currencies', this._currencies,
-      () => snapshotSelectionCatalog(next, normalizeCurrencyValue, (code) => /^[A-Z]{3}$/.test(code)),
+      () => normalizeCurrencyCatalog(next),
       catalog => { this._currencies = catalog; },
       () => this.updateValidity());
   }
-  protected override get entries(): readonly LyraCurrencyEntry[] { return this._currencies ?? DEFAULT_CURRENCY_ENTRIES; }
+  protected override get entries(): readonly SelectionCatalogEntry[] { return this._currencies ?? DEFAULT_CURRENCY_ENTRIES; }
   protected override get pickerLabel(): string { return this.localize('currencyPickerLabel'); }
   protected override normalizeValue(value: unknown): string { return normalizeCurrencyValue(value); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveCurrencyPresentation(this.entries, this.effectiveLocale); }

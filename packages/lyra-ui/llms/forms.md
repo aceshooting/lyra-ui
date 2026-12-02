@@ -5710,7 +5710,7 @@ single numeric string entry.
   unstepped grid (`step` ≤ 0) or for one implying more than 100 intervals — ten million ticks would
   be visually indistinguishable and would hang the page, so the grid is dropped rather than
   half-drawn
-- `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string }`) —
+- `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string | undefined }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
   are skipped. The control reserves room for labels below the track, or beside it when vertical.
@@ -7280,7 +7280,7 @@ and:
 - `swatches: string | string[] | LyraColorPickerSwatch[] = ''` — a predefined palette (the first 512
   entries, each parsed once when assigned), given as a
   `;`-separated string, an array of colour strings, or an array of
-  `{ color: string; label?: string; disabled?: boolean; icon?: unknown }` objects. Any colour the
+  `{ color: string; label?: string | undefined; disabled?: boolean | undefined; icon?: unknown }` objects. Any colour the
   picker can parse is accepted; blank entries are dropped. An entry that is _not_ parseable is kept
   in the list and still renders a swatch — it just paints no colour (the bare checkerboard) and
   clicking it does nothing, so filter the palette yourself if that matters. `label` becomes the
@@ -8342,8 +8342,8 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/forms/color-picker/color-picker.class.js`.
   `LyraColorPickerSwatch {
     color: string;
-    label?: string;
-    disabled?: boolean;
+    label?: string | undefined;
+    disabled?: boolean | undefined;
     icon?: unknown;
   }`
 
@@ -8597,8 +8597,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly color: string;
     readonly label: string;
     readonly icon?: unknown;
-    readonly gemstone?: GemstoneKey;
-    readonly disabled?: boolean;
+    readonly gemstone?: GemstoneKey | undefined;
+    readonly disabled?: boolean | undefined;
   }`
   Import: `@aceshooting/lyra-ui/components/forms/swatch-picker/swatch-picker.class.js`.
   `LyraSwatchPickerChangeRequestDetail {
@@ -8880,11 +8880,12 @@ the application. Selecting a currency does not change the interface language.
 Set `value="EUR"` when your application wants euros by default. Valid three-letter codes are trimmed
 and uppercased. The default catalog contains the pinned ISO 4217 currency, fund and metal codes,
 excluding the testing/no-currency codes `XTS` and `XXX`. Use `.currencies` for an ordered everyday
-subset. Omitted, `undefined` or `null` restores the default catalog; `[]` means no options.
+subset. Omitted, `undefined` or `null` restores the default catalog; `[]` means no options. The
+getter reads `undefined` when the default catalog is active.
 
 `currencies` accepts `LyraCurrencyCatalog = readonly string[] | readonly LyraCurrencyEntry[]`.
-Each `LyraCurrencyEntry { readonly code: string; readonly label?: string; readonly symbol?: string;
-readonly group?: string; readonly disabled?: boolean }` supplies one option. Names and symbols come from `Intl` using the field's
+Each `LyraCurrencyEntry { readonly code: string; readonly label?: string | undefined; readonly symbol?: string | undefined;
+readonly group?: string | undefined; readonly disabled?: boolean | undefined }` supplies one option. Names and symbols come from `Intl` using the field's
 effective locale, with code fallbacks where display data is unavailable. Caller labels/symbols,
 including explicit empty strings, override that presentation. The catalog is copied; reassign it
 to change options. At most 1024 rows are examined, invalid rows are skipped, and the first valid
@@ -9339,13 +9340,13 @@ and skip invalid or duplicate rows. Pass the application's locale explicitly.
 - **`country-catalog`** — Import: `@aceshooting/lyra-ui/countries.js`.
   `COUNTRY_CODES: readonly LyraCountryCode[]` is the frozen ISO alpha-2 list;
   `LyraCountryCode` is its literal code union.
-  `LyraCountryEntry { readonly code: string; readonly label?: string; readonly group?: string; readonly disabled?: boolean }`
+  `LyraCountryEntry { readonly code: string; readonly label?: string | undefined; readonly group?: string | undefined; readonly disabled?: boolean | undefined }`
   and `LyraCountryCatalog = readonly string[] | readonly LyraCountryEntry[]` describe caller rows.
   `resolveCountryNames(countries: LyraCountryCatalog, locale: string): readonly SelectionCatalogRow[]`
   trims/uppercases two-letter codes and resolves localized region names with code fallbacks.
 
 - **`time-zone-catalog`** — Import: `@aceshooting/lyra-ui/time-zones.js`.
-  `LyraTimeZoneEntry { readonly code: string; readonly label?: string; readonly group?: string; readonly disabled?: boolean }`
+  `LyraTimeZoneEntry { readonly code: string; readonly label?: string | undefined; readonly group?: string | undefined; readonly disabled?: boolean | undefined }`
   and `LyraTimeZoneCatalog = readonly string[] | readonly LyraTimeZoneEntry[]` describe caller rows.
   `getTimeZoneCodes(): readonly string[]` returns a frozen list of `UTC` followed by the runtime's
   sorted primary IANA identifiers, capped at 1024 entries. The fallback is `['UTC']`; it does not
@@ -9354,7 +9355,7 @@ and skip invalid or duplicate rows. Pass the application's locale explicitly.
 - **`unit-catalog`** — Import: `@aceshooting/lyra-ui/units.js`.
   `UNIT_CODES: readonly LyraUnitCode[]` is the frozen standard simple-unit list;
   `LyraUnitCode` is its literal code union.
-  `LyraUnitEntry { readonly code: string; readonly label?: string; readonly symbol?: string; readonly group?: string; readonly disabled?: boolean }`
+  `LyraUnitEntry { readonly code: string; readonly label?: string | undefined; readonly symbol?: string | undefined; readonly group?: string | undefined; readonly disabled?: boolean | undefined }`
   and `LyraUnitCatalog = readonly string[] | readonly LyraUnitEntry[]` describe caller rows.
   `resolveUnitNames(units: LyraUnitCatalog, locale: string): readonly SelectionCatalogRow[]`
   resolves localized singular names and short symbols, retaining caller overrides and using the

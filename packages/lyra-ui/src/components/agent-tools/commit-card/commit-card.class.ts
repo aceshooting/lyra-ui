@@ -153,7 +153,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   /** Commit hash. The first seven characters display and the copy button copies the full value. */
   @property() hash = '';
   /** Commit subject and optional body. Removing the attribute clears both displayed sections. */
-  @property() message = '';
+  @property() message: string | null = '';
   /** Commit author name, shown in the meta row when non-empty. */
   @property() author = '';
   /** Commit time as epoch milliseconds. Unset, negative or non-finite values hide the time. */

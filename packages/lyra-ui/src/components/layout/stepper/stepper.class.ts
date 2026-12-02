@@ -57,11 +57,11 @@ export interface LyraStepItem {
   /** Progress state. Availability is independent so a disabled step retains its progress. */
   state: LyraStepState;
   /** Excludes this step from activation and roving focus without changing `state`. */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** Optional native `title` tooltip for this step -- e.g. explaining why a disabled step is
    *  locked. Renders on the step's button, or on the non-interactive item that replaces it while
    *  `readonly`. Omit for no `title` attribute at all (not an empty string). */
-  title?: string;
+  title?: string | undefined;
   /** Optional leading topic glyph for this step (e.g. a payment icon on a "Payment" step) --
    *  same `LyraPaletteItem`/`MentionItem`/`LyraSegmentedItem` precedent: intentionally general content
    *  (a `TemplateResult`, an emoji string, etc.), not a square-icon-only field. Rendered

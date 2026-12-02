@@ -904,7 +904,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  opt-in total cells. Unset preserves locale-aware number formatting. */
   @property({ attribute: false }) tableCellFormatter?: LyraLiteChartTableCellFormatter;
   /** Unified context-object formatter shared with the Chart.js-backed chart surfaces. */
-  @property({ attribute: false }) formatter?: LyraChartFormatter;
+  @property({ attribute: false }) formatter?: LyraChartFormatter | undefined;
   /** Adds a localized total column to the built-in multi-series accessible table for a stacked
    *  bar chart. Ignored for grouped bars and line charts. */
   @property({ type: Boolean, attribute: 'table-totals' }) tableTotals = false;
@@ -978,7 +978,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  sets the pitch, and by `type="line"`. Unset (the default) reads `undefined` and keeps the
    *  derived slot; a non-finite, zero or negative value falls back to it too, and a finite value is
    *  capped so the whole category run stays within 1,000,000px. */
-  @property({ converter: blankNumberConverter(undefined), attribute: 'bar-slot-width' }) barSlotWidth?: number;
+  @property({ converter: blankNumberConverter(undefined), attribute: 'bar-slot-width' }) barSlotWidth?: number | undefined;
   /** Caps how many x-axis category labels render text once `this.displayLabels.length` exceeds it,
    *  decimating roughly evenly while always keeping the first and last label. `'auto'` derives a
    *  deterministic cap from the resolved plot width and widest rendered category label using the
@@ -995,11 +995,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  callback resolves once per rendered category
    *  per render and its finite result is shared by bars and labels; a non-finite result falls back
    *  to normal slot placement. */
-  @property({ attribute: false }) barX?: (index: number) => number;
+  @property({ attribute: false }) barX?: ((index: number) => number) | undefined;
   /** Place categorical line points at band centers or spread them edge to edge. Unset uses band
    * centers for a nonblank sync-group and edges for standalone lines. Bars always use band centers;
    * prepared ordered series keep their numeric x coordinates. */
-  @property({ attribute: 'category-alignment' }) categoryAlignment?: LyraLiteChartCategoryAlignment;
+  @property({ attribute: 'category-alignment' }) categoryAlignment?: LyraLiteChartCategoryAlignment | undefined;
   /** Formats the per-bar/per-point `<title>` tooltip and accessible-name text — receives the category
    *  label, the raw value, and the dataset index. Falls back to the built-in raw-value template
    *  when unset (mirrors `lr-heatmap`'s `cellText` hook). */
@@ -1032,10 +1032,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * tick grows symmetrically, up to half the gap to the nearest labelled tick on each side, so it
    * never reaches into a labelled neighbor's slot. A tick whose adjacent ticks are all labelled is ellipsized.
    */
-  @property({ attribute: false }) axisLabelText?: (
+  @property({ attribute: false }) axisLabelText?: ((
     label: string,
     index: number,
-  ) => string | null;
+  ) => string | null) | undefined;
   /** `type="bar"` only: draws each bar as a rounded-top-corner shape instead of the default
    *  square-cornered rect. Default `false` renders a plain `<rect>`. */
   @property({ type: Boolean, attribute: 'rounded-bars' }) roundedBars = false;

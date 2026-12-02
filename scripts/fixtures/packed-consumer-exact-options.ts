@@ -21,6 +21,38 @@ import type { MaplibreModule } from '@aceshooting/lyra-ui/components/media/map/m
 import { layeredLayout } from '@aceshooting/lyra-ui/utilities/layered-layout.js';
 import { virtualAnchorFromRect } from '@aceshooting/lyra-ui/utilities/positioner.js';
 
+import type { LyraBoxPlot } from '@aceshooting/lyra-ui/components/lr-box-plot.js';
+import type { LyraChart } from '@aceshooting/lyra-ui/components/lr-chart.js';
+import type { LyraLiteChart } from '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+import type { LyraToolSelectDialog } from '@aceshooting/lyra-ui/components/lr-tool-select-dialog.js';
+import type { LyraPromptInput } from '@aceshooting/lyra-ui/components/lr-prompt-input.js';
+import type { LyraTable } from '@aceshooting/lyra-ui/components/lr-table.js';
+import type { LyraCard } from '@aceshooting/lyra-ui/components/lr-card.js';
+import type { LyraPollStatus } from '@aceshooting/lyra-ui/components/lr-poll-status.js';
+import type { LyraCountryPicker } from '@aceshooting/lyra-ui/components/lr-country-picker.js';
+import type { LyraCurrencyPicker } from '@aceshooting/lyra-ui/components/lr-currency-picker.js';
+import type { LyraTimeZonePicker } from '@aceshooting/lyra-ui/components/lr-time-zone-picker.js';
+import type { LyraUnitPicker } from '@aceshooting/lyra-ui/components/lr-unit-picker.js';
+import type { LyraColorPicker } from '@aceshooting/lyra-ui/components/lr-color-picker.js';
+import type { LyraSlider } from '@aceshooting/lyra-ui/components/lr-slider.js';
+import type { LyraSwatchPicker } from '@aceshooting/lyra-ui/components/lr-swatch-picker.js';
+import type { LyraPopover } from '@aceshooting/lyra-ui/components/lr-popover.js';
+import type { LyraTooltip } from '@aceshooting/lyra-ui/components/lr-tooltip.js';
+import type { LyraPopup } from '@aceshooting/lyra-ui/components/lr-popup.js';
+import type { LyraContextMenu } from '@aceshooting/lyra-ui/components/lr-context-menu.js';
+import type { LyraSegmented } from '@aceshooting/lyra-ui/components/lr-segmented.js';
+import type { LyraStepper } from '@aceshooting/lyra-ui/components/lr-stepper.js';
+import type { LyraVirtualList } from '@aceshooting/lyra-ui/components/lr-virtual-list.js';
+import type { LyraNodePalette } from '@aceshooting/lyra-ui/components/lr-node-palette.js';
+import type { LyraCommitCard } from '@aceshooting/lyra-ui/components/lr-commit-card.js';
+import type { LyraVoicePicker } from '@aceshooting/lyra-ui/components/lr-voice-picker.js';
+import type { LyraSparkline } from '@aceshooting/lyra-ui/components/lr-sparkline.js';
+import type { LyraAvPlayer } from '@aceshooting/lyra-ui/components/lr-av-player.js';
+import type { LyraMediaCard } from '@aceshooting/lyra-ui/components/lr-media-card.js';
+import type { LyraAvatar } from '@aceshooting/lyra-ui/components/lr-avatar.js';
+import type { LyraFileInput } from '@aceshooting/lyra-ui/components/lr-file-input.js';
+import type { LyraDocumentPreview } from '@aceshooting/lyra-ui/components/lr-document-preview.js';
+
 declare const icon: LyraToastOptions['icon'];
 toast({ message: 'Saved', icon, duration: undefined });
 createScopedRegistry({}, { document: undefined });
@@ -150,3 +182,107 @@ histogram.categoryColors = [['Morning', 'steelblue'], ['Afternoon', 'darkorange'
 histogram.binEdges = ['0', '20'];
 // @ts-expect-error Each category must be paired with a color string.
 histogram.categoryColors = [['Morning', 1]];
+
+declare const boxPlot: LyraBoxPlot;
+declare const chart: LyraChart;
+declare const liteChart: LyraLiteChart;
+declare const tools: LyraToolSelectDialog;
+declare const prompt: LyraPromptInput;
+declare const table: LyraTable;
+declare const card: LyraCard;
+declare const poll: LyraPollStatus;
+
+boxPlot.hiddenDatasets = undefined;
+chart.datasetKeys = undefined;
+liteChart.barX = () => 10;
+liteChart.barX = undefined;
+tools.searchPlaceholder = undefined;
+prompt.minLength = undefined;
+table.rowKey = undefined;
+card.href = undefined;
+poll.nextInMs = undefined;
+// @ts-expect-error The bar placement callback must still return a number.
+liteChart.barX = () => undefined;
+
+declare const countryPicker: LyraCountryPicker;
+declare const currencyPicker: LyraCurrencyPicker;
+declare const timeZonePicker: LyraTimeZonePicker;
+declare const unitPicker: LyraUnitPicker;
+const optionalRow = { label: undefined, group: undefined, disabled: undefined };
+countryPicker.countries = [{ code: 'US', ...optionalRow }];
+currencyPicker.currencies = [{ code: 'USD', ...optionalRow, symbol: undefined }];
+timeZonePicker.timeZones = [{ code: 'UTC', ...optionalRow }];
+unitPicker.units = [{ code: 'meter', ...optionalRow, symbol: undefined }];
+currencyPicker.currencies = null;
+export const readCurrencyCatalog: NonNullable<LyraCurrencyPicker['currencies']> | undefined = currencyPicker.currencies;
+// @ts-expect-error A catalog row still requires a code.
+countryPicker.countries = [{ ...optionalRow }];
+
+declare const colorPicker: LyraColorPicker;
+declare const slider: LyraSlider;
+declare const swatchPicker: LyraSwatchPicker;
+colorPicker.swatches = [{ color: 'red', label: undefined, disabled: undefined }];
+slider.marks = [{ value: 1, label: undefined }];
+swatchPicker.items = [{ value: 'red', color: 'red', label: 'Red', gemstone: undefined, disabled: undefined }];
+// @ts-expect-error Swatch picker rows require an accessible name.
+swatchPicker.items = [{ value: 'red', color: 'red', label: undefined }];
+
+declare const popover: LyraPopover;
+declare const tooltip: LyraTooltip;
+declare const popup: LyraPopup;
+declare const contextMenu: LyraContextMenu;
+declare const focusRef: HTMLElement | null;
+const optionalRect = { x: 10, y: 20, width: undefined, height: undefined, contextElement: undefined };
+void popover.showAt(optionalRect);
+void tooltip.showAt(optionalRect, { returnFocusTo: focusRef });
+popup.virtualAnchor = optionalRect;
+contextMenu.showAt(optionalRect);
+// @ts-expect-error Virtual coordinates still require their numeric y position.
+void popover.showAt({ x: 10, width: undefined });
+
+declare const segmented: LyraSegmented;
+declare const stepper: LyraStepper;
+declare const virtualList: LyraVirtualList;
+declare const nodePalette: LyraNodePalette;
+segmented.items = [{ value: 'text', label: 'Text', disabled: undefined }];
+stepper.steps = [{ stepId: 'text', label: 'Text', state: 'current', disabled: undefined, title: undefined }];
+virtualList.groups = [{ key: 'text', startIndex: 0, label: undefined }];
+virtualList.keyFunction = undefined;
+nodePalette.items = [{ type: 'text', label: 'Text', description: undefined, category: undefined, keywords: undefined, disabled: undefined }];
+// @ts-expect-error Palette rows retain a string-array keyword type.
+nodePalette.items = [{ type: 'text', label: 'Text', keywords: 1 }];
+
+declare const commitCard: LyraCommitCard;
+declare const voicePicker: LyraVoicePicker;
+declare const sparkline: LyraSparkline;
+declare const avPlayer: LyraAvPlayer;
+declare const mediaCard: LyraMediaCard;
+declare const avatar: LyraAvatar;
+declare const fileInput: LyraFileInput;
+declare const documentPreview: LyraDocumentPreview;
+
+// @ts-expect-error Removing message can expose null.
+commitCard.message.trim();
+// @ts-expect-error Removing label can expose null.
+voicePicker.label.trim();
+// @ts-expect-error Removing hint can expose null.
+voicePicker.hint.trim();
+// @ts-expect-error Removing error-text can expose null.
+voicePicker.errorText.trim();
+// @ts-expect-error Removing data can expose null.
+sparkline.data.trim();
+// @ts-expect-error Removing mime-type can expose null.
+avPlayer.mimeType.trim();
+// @ts-expect-error Removing mime-type can expose null.
+mediaCard.mimeType.trim();
+// @ts-expect-error Removing label can expose null.
+avatar.label.trim();
+const fileLabel: string | null | undefined = fileInput.label;
+// @ts-expect-error The file label can be null after its attribute is removed.
+const nullableFileLabel: string | undefined = fileInput.label;
+// @ts-expect-error Removing hint can expose null.
+fileInput.hint.trim();
+// @ts-expect-error Removing mime-type can expose null.
+documentPreview.mimeType.trim();
+
+void [fileLabel, nullableFileLabel];

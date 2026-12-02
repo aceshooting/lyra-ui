@@ -21,7 +21,7 @@ to input length. Invalid samples are omitted, so plotted positions refer to fini
   stroke, `gradient` fades that fill toward the baseline, and `line` renders only the stroke
 - `curve: 'linear'|'natural'|'step' = 'linear'` (reflected) — straight segments, smooth cubic
   interpolation, or horizontal/vertical steps
-- `data: string = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
+- `data: string | null = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
   finite values are required. Invalid/non-finite tokens are dropped, and a remaining series shorter
   than two values renders the named empty wrapper without an invalid SVG path
 - `label: string = ''` — accessible name applied verbatim to the SVG
@@ -2745,7 +2745,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   and canvas backing-store limits still apply.
 - `cellSize: number = 22` (attribute `cell-size` — default `22` in matrix mode, `11` in calendar
   mode when left unset; explicitly setting it now governs both modes' per-cell size alike, and it's
-  ignored in either mode when `fitToWidth` is set)
+  ignored in either mode when `fitToWidth` is set). Write `null` or `undefined` to restore the
+  mode's default. The getter always returns a number.
 - `rowHeight?: number` (attribute `row-height`) — independent matrix vertical row pitch in CSS
   pixels, including its trailing `cellGapY` separator. Unset, removed, `null`, `undefined`, and
   non-finite values restore square rows from the effective `cellSize`; finite values

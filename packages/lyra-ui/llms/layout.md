@@ -1527,7 +1527,7 @@ step. A non-empty `steps` array always wins.
 **Properties:**
 
 - `steps: readonly LyraStepItem[] = []` (attribute: false) — `LyraStepItem { stepId: string; label:
-string; state: LyraStepState; disabled?: boolean; title?: string; icon?: unknown }`, where
+string; state: LyraStepState; disabled?: boolean | undefined; title?: string | undefined; icon?: unknown }`, where
   `LyraStepState` is `'pending' | 'current' | 'completed' | 'error'`. `disabled` independently gates
   activation and roving focus, so locking a current/completed/error step does not erase its progress.
   `title` is an optional native tooltip for the step's button (e.g. explaining why a `disabled` step
@@ -2194,7 +2194,7 @@ controlled `value` write changed the selected or remembered roving item first.
 **Properties:**
 
 - `items: readonly LyraSegmentedItem[] = []` (attribute: false) — `LyraSegmentedItem { value:
-string; label: string; icon?: unknown; disabled?: boolean }`; `icon` renders as an inert,
+string; label: string; icon?: unknown; disabled?: boolean | undefined }`; `icon` renders as an inert,
   `aria-hidden` decorative leading
   visual inside `segment-icon`. It does not replace the required text label or provide an independent
   action or accessible name. Input is read through a realm-neutral bounded schema snapshot (at most
@@ -2470,8 +2470,8 @@ those extra lines. This is direction-neutral: LTR and RTL use the same inline-si
 intentionally preserve an unbroken row, set `white-space: nowrap` on the caller-rendered content; the
 list's `base` scroll container exposes horizontal scrolling for that explicit opt-out.
 
-- `keyFunction?: (item: T, index: number) => string | number` (attribute: false) — derives a
-  row's stable reconciliation key. JS-only. Falls back to the effective source index when omitted,
+- `keyFunction?: ((item: T, index: number) => string | number) | undefined` (attribute: false) — derives a
+  row's stable reconciliation key. JS-only. Omitting it or assigning `undefined` uses the source index,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
   position) can attach to the wrong row across a mutation.
@@ -2595,7 +2595,7 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
 `LyraVirtualListSource<T> = readonly T[] | LyraVirtualListIndexedSource<T>` and
 `LyraVirtualListIndexedSource<T> { readonly count: number; itemAt(index): T; keyAt?(index): string |
 number; indexOfKey?(key: string | number): number }`; `LyraVirtualListRange { start: number; end: number }` (the `lr-visible-range-change`
-detail shape); `LyraVirtualListGroup { key: string | number; label?: string; startIndex: number }` — the
+detail shape); `LyraVirtualListGroup { key: string | number; label?: string | undefined; startIndex: number }` — the
 shape consumed by `groups` above; `LyraVirtualListScroll { scrollTop: number; viewportHeight: number }` —
 the `lr-virtual-scroll` detail shape.
 `groupByRecency(items, options?)` is a DOM-free helper that returns non-empty
@@ -6925,7 +6925,7 @@ These named interfaces and helper signatures are available to typed integrations
     value: string;
     label: string;
     icon?: unknown;
-    disabled?: boolean;
+    disabled?: boolean | undefined;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/segmented/segmented.class.js`.
   `LyraSegmentedChangeRequestDetail {
@@ -6954,8 +6954,8 @@ These named interfaces and helper signatures are available to typed integrations
     stepId: string;
     label: string;
     state: LyraStepState;
-    disabled?: boolean;
-    title?: string;
+    disabled?: boolean | undefined;
+    title?: string | undefined;
     icon?: unknown;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/stepper/stepper.class.js`.
@@ -6981,7 +6981,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/layout/virtual-list/virtual-list.class.js`.
   `LyraVirtualListGroup {
     key: string | number;
-    label?: string;
+    label?: string | undefined;
     startIndex: number;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/virtual-list/virtual-list.class.js`.

@@ -31,14 +31,14 @@ export interface LyraPaletteItem {
   type: string;
   /** Nonblank text used as the option's visible and accessible name. */
   label: string;
-  description?: string;
+  description?: string | undefined;
   /** Items group under localized-by-host category headings, in first-appearance array order. */
-  category?: string;
-  keywords?: string[];
+  category?: string | undefined;
+  keywords?: string[] | undefined;
   /** Optional TemplateResult glyph (`TreeItem.icon` precedent). */
   icon?: unknown;
   /** Visible but not draggable/placeable. */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }
 
 const MAX_PALETTE_KEYWORDS = 10_000;

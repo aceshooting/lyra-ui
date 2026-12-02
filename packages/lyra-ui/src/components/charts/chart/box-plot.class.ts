@@ -374,7 +374,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.requestUpdate('datasets', previous);
   }
   /** Complete controlled legend visibility state. `undefined` keeps the default all-visible state. */
-  @property({ attribute: false }) hiddenDatasets?: readonly number[];
+  @property({ attribute: false }) hiddenDatasets?: readonly number[] | undefined;
   /**
    * Deliberately opt-in (default `false`), unlike `lr-chart`'s negative-polarity
    * `withoutLegend` (legend shown by default): a box plot's single/few-series comparison usage is
@@ -441,7 +441,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   @property({ attribute: false }) valueFormatter?: LyraChartValueFormatter;
   /** Unified context-object formatter shared with the other chart surfaces. The tooltip lists all
    *  five statistics, each formatted with its own `statistic`. */
-  @property({ attribute: false }) formatter?: LyraChartFormatter;
+  @property({ attribute: false }) formatter?: LyraChartFormatter | undefined;
 
   /**
    * True until the lazy-loaded `chart.js` + `@sgratzl/chartjs-chart-boxplot`

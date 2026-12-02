@@ -9,6 +9,7 @@ import type { LyraCurrencyPicker } from '../../lr-currency-picker.js';
 import type { LyraSelect } from '../select/select.class.js';
 import { resolveValidityAnchor } from '../../../internal/anchored-validity.js';
 import { chooseOption } from '../../../testing/interaction-drivers.js';
+import { normalizeCurrencyCatalog } from './currency-catalog.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 function select(picker: LyraCurrencyPicker): LyraSelect {
@@ -403,10 +404,20 @@ describe('lr-currency-picker composed field ownership', () => {
     await settled(picker);
     expect(select(picker).querySelectorAll('lr-option').length).to.equal(0);
     picker.removeAttribute('value');
-    picker.currencies = undefined;
+    picker.currencies = null;
     await settled(picker);
     expect(select(picker).querySelectorAll('lr-option').length).to.equal(176);
     expect(picker.value).to.equal('');
+  });
+
+  it('reuses an admitted catalog across the picker and shared normalizer', async () => {
+    const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker></lr-currency-picker>`);
+    const admitted = normalizeCurrencyCatalog([{ code: ' usd ' }])!;
+    picker.currencies = admitted;
+    expect(picker.currencies).to.equal(admitted);
+    picker.currencies = picker.currencies;
+    expect(picker.currencies).to.equal(admitted);
+    expect(normalizeCurrencyCatalog(picker.currencies)).to.equal(admitted);
   });
 
   it('owns catalog snapshots and uses normalized identities without evaluating caller getters', async () => {

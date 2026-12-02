@@ -1,7 +1,7 @@
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
-import { getTimeZoneCodes, type LyraTimeZoneCatalog, type LyraTimeZoneEntry } from '../../../time-zones.js';
+import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
+import { getTimeZoneCodes, type LyraTimeZoneCatalog } from '../../../time-zones.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { styles } from './time-zone-picker.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -14,7 +14,7 @@ import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_
 export type { LyraTimeZoneCatalog, LyraTimeZoneEntry } from '../../../time-zones.js';
 export type LyraTimeZoneChangeDetail = LyraCatalogPickerChangeDetail;
 export interface LyraTimeZonePickerEventMap extends LyraCatalogPickerEventMap {}
-let defaultEntries: readonly LyraTimeZoneEntry[] | undefined;
+let defaultEntries: readonly SelectionCatalogEntry[] | undefined;
 
 /**
  * `<lr-time-zone-picker>` — a form-associated time-zone identifier selector.
@@ -96,7 +96,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
-  private _timeZones?: readonly LyraTimeZoneEntry[];
+  private _timeZones?: readonly SelectionCatalogEntry[];
 
   /** Clone-owned ordered catalog, capped at 1024 rows. Undefined/null restores runtime defaults; [] stays empty. */
   @property({ attribute: false })
@@ -108,7 +108,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       () => this.updateValidity());
   }
 
-  protected override get entries(): readonly LyraTimeZoneEntry[] {
+  protected override get entries(): readonly SelectionCatalogEntry[] {
     return this._timeZones ?? (defaultEntries ??= Object.freeze(getTimeZoneCodes().map((code) => Object.freeze({ code }))));
   }
   protected override get pickerLabel(): string { return this.localize('timeZonePickerLabel'); }

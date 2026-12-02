@@ -422,6 +422,12 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
 // the source getter/read type that application code relies on.
 export const ACCESSOR_WRITE_TYPE_CONTRACTS = new Map([
   [
+    'lr-avatar-group',
+    {
+      max: { readType: 'number | undefined', writeType: 'number | null | undefined' },
+    },
+  ],
+  [
     'lr-breadcrumb-item',
     {
       href: {
@@ -439,6 +445,39 @@ export const ACCESSOR_WRITE_TYPE_CONTRACTS = new Map([
         attribute: false,
       },
       defaultValue: { readType: 'string', writeType: 'string | null' },
+    },
+  ],
+  [
+    'lr-currency-picker',
+    {
+      currencies: {
+        readType: 'LyraCurrencyCatalog | undefined',
+        writeType: 'LyraCurrencyCatalog | null | undefined',
+        attribute: false,
+      },
+    },
+  ],
+  [
+    'lr-heatmap',
+    {
+      cellSize: { readType: 'number', writeType: 'number | null | undefined' },
+      rowHeight: { readType: 'number | undefined', writeType: 'number | null | undefined' },
+    },
+  ],
+  [
+    'lr-image-editor',
+    {
+      cropBox: { readType: 'boolean', writeType: 'boolean | undefined' },
+    },
+  ],
+  [
+    'lr-model-viewer',
+    {
+      camera: {
+        readType: 'LyraModelCamera | undefined',
+        writeType: 'LyraModelCamera | null | undefined',
+        attribute: false,
+      },
     },
   ],
   [

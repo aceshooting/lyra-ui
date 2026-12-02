@@ -1,5 +1,4 @@
-import type { LyraCurrencyEntry } from './currency-types.js';
-import { snapshotSelectionCatalog } from '../../../internal/selection-catalog.js';
+import { snapshotSelectionCatalog, type SelectionCatalogEntry } from '../../../internal/selection-catalog.js';
 
 /**
  * ISO 4217 currency, fund and metal codes from SIX list one, published 2026-09-17.
@@ -40,7 +39,7 @@ export const DEFAULT_CURRENCY_CODES: readonly LyraCurrencyCode[] = Object.freeze
   CURRENCY_CODES.filter((code) => code !== 'XTS' && code !== 'XXX'),
 );
 
-export const DEFAULT_CURRENCY_ENTRIES: readonly LyraCurrencyEntry[] = Object.freeze(
+export const DEFAULT_CURRENCY_ENTRIES: readonly SelectionCatalogEntry[] = Object.freeze(
   DEFAULT_CURRENCY_CODES.map((code) => Object.freeze({ code })),
 );
 
@@ -50,7 +49,9 @@ export function normalizeCurrencyValue(value: unknown): string {
   return /^[A-Za-z]{3}$/.test(text) ? text.toUpperCase() : text;
 }
 
+const isCurrencyCode = (code: string): boolean => /^[A-Z]{3}$/.test(code);
+
 /** Clone a bounded caller catalog; undefined means the pinned default catalog. */
-export function normalizeCurrencyCatalog(value: unknown): readonly LyraCurrencyEntry[] | undefined {
-  return snapshotSelectionCatalog(value, normalizeCurrencyValue, (code) => /^[A-Z]{3}$/.test(code));
+export function normalizeCurrencyCatalog(value: unknown): readonly SelectionCatalogEntry[] | undefined {
+  return snapshotSelectionCatalog(value, normalizeCurrencyValue, isCurrencyCode);
 }

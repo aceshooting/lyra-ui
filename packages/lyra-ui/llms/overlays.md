@@ -1964,7 +1964,7 @@ await popover.show({ returnFocusTo: rowButton }); // Escape/light dismiss/hide()
 `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?:
 HTMLElement; interactionBoundary?: Element })` opens the popover anchored to an arbitrary rectangle instead of any DOM anchor —
 for a graph node, a canvas pixel, a chart datum, or any other non-DOM location
-(`width`/`height` default to `0`, a point). Escape and light-dismiss return focus to
+(`width` and `height` default to `0` when omitted or `undefined`). Escape and light-dismiss return focus to
 `options.returnFocusTo` when supplied, else to the `returnFocusTo` property when set, or skip
 focus-return entirely otherwise, since a virtual
 anchor has no `.focus()`. The virtual anchor has no DOM node of its own for `autoUpdate()` to
@@ -2212,12 +2212,13 @@ origin-aware migration emits those tokens.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property, forgotten on close
 - `hide(): Promise<void>` — close immediately, bypassing `hide-delay`, then resolve after
   `lr-after-hide`
-- `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?: HTMLElement | null })`
+- `showAt(rect: OverlayVirtualRect, options?: { returnFocusTo?: HTMLElement | null | undefined })`
   — same virtual-anchor contract as `lr-popover.showAt()` (`llms/components/lr-popover.md`)
   (anchors to an arbitrary rectangle
   instead of any DOM anchor, `width`/`height` default to `0`, `contextElement` gives
   `autoUpdate()` something to observe, Escape returns focus to `options.returnFocusTo`, else the
-  `returnFocusTo` property, or skips focus-return, re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
+  `returnFocusTo` property, or skips focus-return. Omit the option or pass `null` or `undefined` to
+  use the normal focus-return fallback. Re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
   bypassing `show-delay`/`trigger`/`manual` (all are interaction-debounce concerns for a slotted
   trigger, not a deliberate programmatic call); while active it removes every DOM interaction/ARIA
   owner. Close it with `hide()` or `open = false`. Non-finite coordinates or dimensions are a no-op.
@@ -3648,7 +3649,7 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraContextMenuPoint {
     x: number;
     y: number;
-    contextElement?: Element;
+    contextElement?: Element | undefined;
   }`
 
 - **`components-overlays-dialog-confirm-contracts`** — Supporting data types and helpers for this component family.

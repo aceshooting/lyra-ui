@@ -17,10 +17,10 @@ export type LyraUnitCode = typeof unitCodes[number];
 export const UNIT_CODES: readonly LyraUnitCode[] = Object.freeze(unitCodes);
 export interface LyraUnitEntry {
   readonly code: string;
-  readonly label?: string;
-  readonly symbol?: string;
-  readonly group?: string;
-  readonly disabled?: boolean;
+  readonly label?: string | undefined;
+  readonly symbol?: string | undefined;
+  readonly group?: string | undefined;
+  readonly disabled?: boolean | undefined;
 }
 export type LyraUnitCatalog = readonly string[] | readonly LyraUnitEntry[];
 

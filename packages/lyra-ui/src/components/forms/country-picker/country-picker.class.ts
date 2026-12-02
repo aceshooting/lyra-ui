@@ -1,9 +1,9 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
-import { writeCatalogProperty, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
+import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
-import { COUNTRY_CODES, resolveCountryNames, snapshotCountryCatalog, type LyraCountryCatalog, type LyraCountryEntry } from '../../../countries.js';
+import { COUNTRY_CODES, resolveCountryNames, snapshotCountryCatalog, type LyraCountryCatalog } from '../../../countries.js';
 import { styles } from './country-picker.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -102,7 +102,7 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
   static override styles = [LyraElement.styles, styles];
   /** Show decorative country flag emoji beside names; false hides them. */
   @property({ converter: trueDefaultBooleanConverter }) flags = true;
-  private _countries?: readonly LyraCountryEntry[];
+  private _countries?: readonly SelectionCatalogEntry[];
   /** Clone-owned ordered catalog. Undefined/null restores ISO defaults; [] stays empty. */
   @property({ attribute: false })
   get countries(): LyraCountryCatalog | undefined { return this._countries; }
@@ -112,7 +112,7 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
       catalog => { this._countries = catalog; },
       () => this.updateValidity());
   }
-  protected override get entries(): readonly LyraCountryEntry[] { return this._countries ?? defaultEntries; }
+  protected override get entries(): readonly SelectionCatalogEntry[] { return this._countries ?? defaultEntries; }
   protected override get pickerLabel(): string { return this.localize('countryPickerLabel'); }
   protected override normalizeValue(value: unknown): string { return normalizeCountry(value); }
   protected override resolveRows(): readonly SelectionCatalogRow[] { return resolveCountryNames(this.entries, this.effectiveLocale); }

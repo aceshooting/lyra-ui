@@ -433,9 +433,9 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    *  customize that with the `dropzone` slot or the `fileInputDefaultLabel` string. Omitted, `''`
    *  and whitespace-only values render identically: no visible label, and the button is named by
    *  the instruction. */
-  @property() label?: string;
+  @property() label?: string | null;
   /** Optional hint copy. Removing the attribute removes its text and description association. */
-  @property() hint = '';
+  @property() hint: string | null = '';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below

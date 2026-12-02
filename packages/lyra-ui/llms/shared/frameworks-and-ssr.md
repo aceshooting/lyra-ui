@@ -39,6 +39,9 @@ All three adapters use the generated `LyraComponentTypeMap` from
 properties, event map and names, CSS property names, and attribute aliases. Existing per-component
 framework props aliases and shared attribute/CSS helper exports remain available. The common map
 and adapters emit empty JavaScript and do not register elements.
+A binding accepts the component setter's reset values. For example, React can use
+`<lr-heatmap cellSize={undefined} rowHeight={null} />` to restore default cell sizing and square
+matrix rows. Reading `cellSize` from the element still returns the resolved number.
 
 ## SSR and declarative shadow DOM
 

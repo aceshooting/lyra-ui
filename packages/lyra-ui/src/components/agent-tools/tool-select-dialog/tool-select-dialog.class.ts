@@ -380,7 +380,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   /** The dialog's visible heading and accessible name. Omission uses the localized default; any
    *  supplied string, including `"Select tools"` or an empty string, remains literal; a blank one
    *  still names the dialog with the localized default. */
-  @property() label?: string;
+  @property() label?: string | undefined;
 
   /** Accessible name for the dialog. A non-empty host `aria-label` takes precedence over a
    *  direct property value; without either, the visible heading names the dialog. */
@@ -389,7 +389,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   /** Search placeholder. Omission uses the localized default; supplied text remains literal even
    *  when it matches the former English default or is empty. An empty/whitespace-only placeholder
    *  leaves the field visually empty while its accessible name falls back to the localized default. */
-  @property({ attribute: 'search-placeholder' }) searchPlaceholder?: string;
+  @property({ attribute: 'search-placeholder' }) searchPlaceholder?: string | undefined;
   /** Native editing-assistance and virtual-keyboard hints forwarded to the search input. */
   @property() autocomplete = '';
   @property({ converter: spellcheckConverter }) override spellcheck = true;

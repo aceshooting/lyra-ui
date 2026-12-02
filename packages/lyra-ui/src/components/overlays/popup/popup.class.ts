@@ -233,7 +233,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   /** Highest-priority anchor. A plain rect defaults omitted dimensions to zero, clamps negative
    *  dimensions to zero, and ignores a rect containing any non-finite field. */
   @property({ attribute: false })
-  virtualAnchor: VirtualAnchor | { x: number; y: number; width?: number; height?: number } | null = null;
+  virtualAnchor: VirtualAnchor | { x: number; y: number; width?: number | undefined; height?: number | undefined } | null = null;
 
   /** The positioned popup element, exposed for mapped popup integrations. Upstream public types
    * permit assignment, so writes are accepted for source compatibility; the shadow-owned node

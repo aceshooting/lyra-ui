@@ -308,7 +308,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  plain source and a localized `limit` notice replaces syntax highlighting. */
   @property({ attribute: false }) languages?: Readonly<
     Record<string, ShikiLanguageInput>
-  >;
+  > | undefined;
 
   /** Optional lazy grammar loaders. Concrete `languages` entries take priority on duplicate keys;
    * only a requested loader runs. Unset preserves concrete-grammar highlighting.

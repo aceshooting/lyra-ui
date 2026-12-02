@@ -256,7 +256,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  matching `lr-select`/`lr-model-select`'s established
    *  `this.getAttribute('aria-label') ?? <computed default>` precedence
    *  (see `effectiveLabel`). */
-  @property() label?: string;
+  @property() label?: string | undefined;
 
   /**
    * Shows every submenu this menu opens, nested submenus included, in the browser top layer

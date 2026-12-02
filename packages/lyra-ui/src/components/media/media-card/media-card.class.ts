@@ -194,7 +194,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   @property({ reflect: true }) kind?: LyraMediaCardKind;
 
   /** Drives auto-detection when `kind` is unset. Attribute removal is consumed as an absent hint. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type' }) mimeType: string | null = '';
 
   /** Shown in the file-chip fallback, used as the download link's suggested
    *  filename, and folded into the accessible name of the whole card. */

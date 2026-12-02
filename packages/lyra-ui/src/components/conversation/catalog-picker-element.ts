@@ -68,7 +68,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
    * remains authoritative by presence; otherwise either visible-label source supplies the native
    * associated name.
    */
-  @property() label = '';
+  @property() label: string | null = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
@@ -85,10 +85,10 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
    */
   @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
   /** Hint text below the field. Unset (the default): no hint chrome renders. */
-  @property() hint = '';
+  @property() hint: string | null = '';
   /** Error text below the field (overridden by slotted `error` content). Unset (the default): no
    *  error chrome renders. */
-  @property({ attribute: 'error-text' }) errorText = '';
+  @property({ attribute: 'error-text' }) errorText: string | null = '';
   /** Text shown in the trigger while no value is selected; also the accessible-name fallback when no label is set. */
   @property() placeholder = '';
   /** Forwarded to the free-text mode's native `<input>`'s own `spellcheck`. Defaults to `true`,

@@ -66,7 +66,7 @@ export interface LyraContextMenuShowDetail {
 export interface LyraContextMenuPoint {
   x: number;
   y: number;
-  contextElement?: Element;
+  contextElement?: Element | undefined;
 }
 
 export interface LyraContextMenuEventMap {

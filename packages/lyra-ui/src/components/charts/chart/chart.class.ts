@@ -1413,9 +1413,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * an empty array deliberately makes every dataset visible. Invalid, duplicate, and out-of-range
    * indexes are ignored when state is applied or emitted.
    */
-  @property({ attribute: false }) hiddenDatasets?: readonly number[];
+  @property({ attribute: false }) hiddenDatasets?: readonly number[] | undefined;
   /** Stable identities aligned with every effective source dataset. A complete unique mapping enables keyed legend visibility. */
-  @property({ attribute: false }) datasetKeys?: readonly LyraChartLegendKey[];
+  @property({ attribute: false }) datasetKeys?: readonly LyraChartLegendKey[] | undefined;
   /** Stable identities aligned with every source category across all radial rings. A complete unique mapping enables keyed category visibility. */
   @property({ attribute: false }) datumKeys?: readonly LyraChartLegendKey[];
   /** Hidden dataset identities when datasetKeys is active. Absent identities are retained across data replacement. */
@@ -1570,7 +1570,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * Chart.js's category scale passes the tick index to `ticks.callback`, not the label text,
    * so formatting it would corrupt the axis.
    */
-  @property({ attribute: false }) valueFormatter?: LyraChartValueFormatter;
+  @property({ attribute: false }) valueFormatter?: LyraChartValueFormatter | undefined;
   /** Unified context-object formatter for visual, tooltip, table/export, and spoken values. */
   @property({ attribute: false }) formatter?: LyraChartFormatter;
   /**
@@ -1578,7 +1578,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    * tooltip covers, each in `formatter`'s `'tooltip'`-surface context shape. Unset (the default)
    * leaves Chart.js's own default title (the shared category label) in place.
    */
-  @property({ attribute: false }) tooltipTitleFormatter?: LyraChartTooltipGroupFormatter;
+  @property({ attribute: false }) tooltipTitleFormatter?: LyraChartTooltipGroupFormatter | undefined;
   /**
    * Tooltip footer formatter -- e.g. a category's stack total under the items. Receives every
    * item the hovered tooltip covers, in the same shape as `tooltipTitleFormatter`. Unset (the

@@ -451,7 +451,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property() kind?: LyraAvKind;
   /** Drives auto-detection: an `audio/*` mime type renders `<audio>`; anything else renders
    *  `<video>`. Ignored once `kind` is set explicitly. Attribute removal is consumed as an absent hint. */
-  @property({ attribute: 'mime-type' }) mimeType = '';
+  @property({ attribute: 'mime-type' }) mimeType: string | null = '';
   /** Poster image for `<video>`; validated with `safeMediaSrc` and omitted when unsafe. Ignored for
    *  `<audio>`. */
   @property() poster = '';

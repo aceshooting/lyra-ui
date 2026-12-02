@@ -119,6 +119,14 @@ const input = (
   />
 );
 const table = <lr-table rows={rows} />;
+const cellSize: number | null | undefined = Math.random() > 0.5 ? null : undefined;
+const heatmap = <lr-heatmap cellSize={cellSize} rowHeight={null} />;
+const editor = <lr-image-editor cropBox={undefined} />;
+const avatars = <lr-avatar-group max={null} />;
+const currencies = <lr-currency-picker currencies={null} />;
+// @ts-expect-error A crop override remains a boolean when supplied.
+const badCropBox = <lr-image-editor cropBox="true" />;
+
 inputRef.current?.select();
 
 // @ts-expect-error Unknown properties must not leak through the generated intrinsic tag.
@@ -128,7 +136,7 @@ const badStyle = <lr-input style={{ '--lr-not-an-input-token': 'red' }} />;
 // @ts-expect-error Complex element properties retain their class declaration type.
 const badRows = <lr-table rows="not-an-array" />;
 
-void [input, table, badProperty, badStyle, badRows];
+void [input, table, heatmap, editor, avatars, currencies, badCropBox, badProperty, badStyle, badRows];
 `,
   );
 
@@ -160,6 +168,10 @@ function selectInput(): void {
     @lr-change="onChange"
   />
   <lr-table :rows="rows" />
+  <lr-heatmap :cellSize="undefined" :rowHeight="null" />
+  <lr-image-editor :cropBox="undefined" />
+  <lr-avatar-group :max="null" />
+  <lr-currency-picker :currencies="null" />
   <button type="button" @click="selectInput">Select</button>
 </template>
 `,
@@ -192,6 +204,10 @@ function selectInput(): void {
   style:--lr-input-control-height="3rem"
 ></lr-input>
 <lr-table {rows}></lr-table>
+<lr-heatmap cellSize={undefined} rowHeight={null}></lr-heatmap>
+<lr-image-editor cropBox={undefined}></lr-image-editor>
+<lr-avatar-group max={null}></lr-avatar-group>
+<lr-currency-picker currencies={null}></lr-currency-picker>
 <button type="button" onclick={selectInput}>Select</button>
 `,
   );
@@ -221,6 +237,7 @@ console.log('Node framework exports passed.');
     moduleResolution: 'Bundler',
     lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     strict: true,
+    exactOptionalPropertyTypes: true,
     skipLibCheck: false,
     noEmit: true,
   };
