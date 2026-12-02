@@ -65,7 +65,7 @@ has the full rules, and `--check` lists what's left without changing any files.
 
 | To | What breaks | Migration help |
 | --- | --- | --- |
-| **v34** | Implementations or local declarations of `LyraThemeBootstrapPlugin` must accept explicit `undefined` for the request `url` and resolved config `base` and `build` fields | [Vite plugin upgrade notes](./llms/shared/styles-and-tokens.md#vite-theme-bootstrap-plugin-types-in-v34) |
+| **v34** | Some string reads are nullable in TypeScript. Import standalone renderers explicitly where their parent defers registration. Custom `LyraThemeBootstrapPlugin` declarations must accept explicit `undefined` | [v33→v34 guide](#upgrading-from-lyra-33-to-34) |
 | **v33** | `lr-table` `lr-page-change` always types `pageSize`/`offset`; `lr-token-input` treats a multi-character `delimiter` as a set; `lr-lightbox` after-events wait for the animation; form labels: `--lr-form-control-label-gap` also applies on top and the start column sizes to its content; `lr-slider` label follows the form-control size; `lr-copy-button` `feedback-duration` defaults to 1000; `lr-timeline` accepts `orientation="auto"` | `--origin=lyra-v32`, [v32→v33 guide](./llms/migration.md#migrating-from-lyra-32-to-lyra-33---originlyra-v32) |
 | **v32** | Deprecated component events, detail fields and implicit defaults are removed; view events get component-specific names; composites register some optional children on first use; data collections are frozen snapshots | `--origin=lyra-v31`, [v31→v32 guide](./llms/migration.md#migrating-from-lyra-31-to-lyra-32---originlyra-v31) |
 | **v31** | `lr-files` `capability` adds `'camera'`; `lr-json-viewer` defaults to `layout="auto"`; chat viewport message margins no longer collapse | [notes](../../docs/changelog/v31.md#3100) |
@@ -78,6 +78,58 @@ has the full rules, and `--check` lists what's left without changing any files.
 | **v24** | Theme/preset facade, nested registration routes and `ssr-loader.js` removed | `--origin=lyra-v22`, [archived v23→v24 guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md), [notes](../../docs/changelog/v24.md) |
 | **v23** | APIs deprecated before v22 removed | `--origin=lyra-v21`, [notes](../../docs/changelog/v23.md) |
 | **v22** | Requires Node 22 and the Popover API; Lyra-only events and defaults normalized | `--origin=lyra-v21`, [notes](../../docs/changelog/v22.md) |
+
+### Upgrading from Lyra 33 to 34
+
+#### Narrow nullable reads after attribute removal
+
+The TypeScript declarations now include the `null` that these properties can return when
+their string attributes are removed. Check for `null` before using a read as a string.
+`lr-file-input.label` can also be `undefined` before a label is supplied.
+
+| Component | Nullable reads |
+| --- | --- |
+| `lr-commit-card` | `message` |
+| `lr-sparkline` | `data` |
+| `lr-avatar` | `label` |
+| `lr-file-input` | `label`, `hint` |
+| `lr-model-select`, `lr-voice-picker` | `label`, `hint`, `errorText` |
+| `lr-av-player`, `lr-media-card`, `lr-document-preview` | `mimeType` |
+
+~~~ts
+import type { LyraCommitCard } from '@aceshooting/lyra-ui/components/lr-commit-card.js';
+
+function commitSummary(card: LyraCommitCard): string {
+  return card.message?.trim() ?? '';
+}
+~~~
+
+#### Register standalone renderers explicitly
+
+In the browser, these granular imports now load their nested renderers on demand. If your app
+renders a child tag separately or needs it defined before the parent loads it, import that
+child's own registration.
+
+| Parent registration | Nested registrations deferred in the browser |
+| --- | --- |
+| `lr-histogram.js` | `lr-lite-chart.js` |
+| `lr-tool-call-block.js` | `lr-json-viewer.js`, `lr-tool-result-view.js` |
+| `lr-tool-result-view.js` | `lr-copy-button.js`, `lr-json-viewer.js`, `lr-skeleton.js` |
+| `lr-geojson-viewer.js` | `lr-map.js` after the viewer accepts a document and MapLibre is available |
+
+For example, a page that uses a GeoJSON viewer and a separate map imports both registrations.
+
+~~~ts
+import '@aceshooting/lyra-ui/components/lr-geojson-viewer.js';
+import '@aceshooting/lyra-ui/components/lr-map.js';
+~~~
+
+#### Update custom Vite plugin declarations
+
+If you implement or redeclare `LyraThemeBootstrapPlugin`, update the optional request `url`
+and resolved config `base` and `build` fields to accept explicit `undefined`. See the
+[Vite plugin example](./llms/shared/styles-and-tokens.md#vite-theme-bootstrap-plugin-types-in-v34).
+This upgrade needs no migration command.
 
 ## Quick Start
 
