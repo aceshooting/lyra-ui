@@ -58,3 +58,15 @@ it('disables an undefined first shortcut and immediately accepts a restored chor
  await el.updateComplete;
  expect(el.open).to.equal(true);
 });
+
+it('leaves a canceled global shortcut to the application', async () => {
+  const palette = await fixture<LyraCommandPalette>(html`<lr-command-palette hotkey="ctrl+k"></lr-command-palette>`);
+  palette.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  const shortcut = () => new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+  palette.dispatchEvent(shortcut());
+  await palette.updateComplete;
+  expect(palette.open).to.equal(false);
+  palette.dispatchEvent(shortcut());
+  await palette.updateComplete;
+  expect(palette.open).to.equal(true);
+});

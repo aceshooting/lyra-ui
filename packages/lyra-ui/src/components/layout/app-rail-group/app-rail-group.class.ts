@@ -372,14 +372,14 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     const named = this.hasHeadingSlot || (this.heading?.trim() ?? '') !== '';
     this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
     // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
-    const headingLevel = this.slottedHeadingSemantics ? undefined : this.safeHeadingLevel;
+    const headingLevel = named && !this.slottedHeadingSemantics ? this.safeHeadingLevel : undefined;
     const headingContent = html`<span part="heading-text"
       ><slot name="heading" @slotchange=${this.onHeadingSlotChange}
         >${this.hasHeadingSlot ? nothing : this.heading}</slot
       ></span
     >`;
     return html`
-      <div part="base" role="group" aria-labelledby=${this.headingId}>
+      <div part="base" role="group" aria-labelledby=${named ? this.headingId : nothing}>
         <div part="header">
           <div
             part="heading"

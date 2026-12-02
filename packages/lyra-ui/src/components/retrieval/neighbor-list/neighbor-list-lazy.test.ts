@@ -17,11 +17,14 @@ it('registers lr-virtual-list only once a list first needs it', async () => {
   await waitUntil(() => customElements.get('lr-virtual-list') !== undefined, 'virtual list registered', {
     timeout: 5000,
   });
+  const escaped: string[] = [];
+  for (const type of ['lr-visible-range-change', 'lr-virtual-scroll']) el.addEventListener(type, () => escaped.push(type));
   await waitUntil(
     () => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part~="row"]') != null,
     'virtualized rows rendered',
     { timeout: 5000 }
   );
+  expect(escaped).to.deep.equal([]);
 });
 
 it('loads the pager when source navigation first needs it and settles its first render in updateComplete', async () => {
@@ -40,7 +43,9 @@ it('loads the pager when source navigation first needs it and settles its first 
   expect(pager.shadowRoot!.querySelector('[part~="base"]') !== null).to.equal(true);
   expect(pager.page).to.equal(1);
   let escaped = 0;
-  el.addEventListener('lr-before-page-change', () => escaped++);
-  pager.dispatchEvent(new CustomEvent('lr-before-page-change', { detail: { page: 2 }, bubbles: true, composed: true, cancelable: true }));
+  for (const type of ['lr-before-page-change', 'lr-activate']) {
+    el.addEventListener(type, () => escaped++);
+    pager.dispatchEvent(new CustomEvent(type, { detail: { page: 2 }, bubbles: true, composed: true, cancelable: true }));
+  }
   expect(escaped, 'pager request stays inside').to.equal(0);
 });

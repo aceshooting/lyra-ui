@@ -742,3 +742,13 @@ describe('slotted heading semantics', () => {
     expect(headingPart(el).getAttribute('aria-level')).to.equal('3');
   });
 });
+
+it('removes heading semantics when the visible heading is cleared', async () => {
+  const group = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group heading="Workspaces"></lr-app-rail-group>`);
+  const heading = group.shadowRoot!.querySelector('[part="heading"]')!;
+  expect(heading.getAttribute('role')).to.equal('heading');
+  group.removeAttribute('heading');
+  await group.updateComplete;
+  expect(heading.getAttribute('role')).to.equal(null);
+  expect(heading.getAttribute('aria-level')).to.equal(null);
+});

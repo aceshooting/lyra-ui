@@ -29,7 +29,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 import { detectPlatform } from '../../../internal/platform.js';
-import { parseHotkey, hasNonShiftModifier, matchesHotkey, hotkeyAriaKeyShortcuts, isIgnorableKeyEvent, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner, resolveHotkeyOwner } from '../../../internal/hotkey.js';
+import { parseHotkey, hasNonShiftModifier, matchesHotkey, hotkeyAriaKeyShortcuts, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner } from '../../../internal/hotkey.js';
 import { hostAriaLabel, nextId, isAccessibilityVisible } from '../../../internal/a11y.js';
 import { acquireAriaOwnership, type AriaOwnershipLease } from '../../../internal/aria-ownership.js';
 import { chevronIcon, closeIcon, menuIcon, pinIcon } from '../../../internal/icons.js';
@@ -1848,7 +1848,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private unbindHotkey(): void {
     if (this.hotkeyWindow) {
-      this.hotkeyWindow.removeEventListener('keydown', this.onHotkeyKeyDown);
       unregisterHotkeyOwner(this.hotkeyWindow, this);
       this.hotkeyWindow = undefined;
     }
@@ -1861,8 +1860,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.unbindHotkey();
     if (view) {
       this.hotkeyWindow = view;
-      registerHotkeyOwner(view, this, this.acceptsHotkey);
-      view.addEventListener('keydown', this.onHotkeyKeyDown);
+      registerHotkeyOwner(view, this, this.acceptsHotkey, () => this.toggle());
     }
   }
 
@@ -1892,13 +1890,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       !isEditableKeyEventTarget(event) && isAccessibilityVisible(this);
   };
 
-  private onHotkeyKeyDown = (event: Event): void => {
-    if (event.defaultPrevented || isIgnorableKeyEvent(event) || !this.hotkeyWindow) return;
-    const keyboard = event as KeyboardEvent;
-    if (!this.acceptsHotkey(keyboard) || resolveHotkeyOwner(this.hotkeyWindow, keyboard) !== this) return;
-    event.preventDefault();
-    this.toggle();
-  };
 
   private get resolvedHotkeyShortcuts(): string | null {
     const parsed = this.parsedHotkey;

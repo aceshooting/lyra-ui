@@ -489,6 +489,10 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
    *  input changes, so it is always assigned before the first `render()`. */
   private renderRow!: (item: unknown, index: number) => TemplateResult;
 
+  private readonly stopOwnedEvent = (event: Event): void => {
+    if (event.composedPath()[0] === event.currentTarget) event.stopPropagation();
+  };
+
   // Stable across every render (unlike an inline arrow literal in the template) so the composed
   // `<lr-virtual-list>`'s `.keyFunction` binding never appears to change on an unrelated
   // re-render, which would otherwise force it to rebuild row identity/offsets from scratch.
@@ -642,6 +646,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       ${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${total ?? -1} .disabled=${failed || state.pending || total === null}
         .strings=${this.strings} @lr-before-page-change=${(event: Event) => { event.stopPropagation(); }}
+        @lr-activate=${this.stopOwnedEvent}
         @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (valid()) this.sourcePage = event.detail.page - 1; }}></lr-pagination>` : nothing}
     </div>`;
   }
@@ -704,9 +709,12 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
             .items=${guard([sorted], () => sorted)}
             .renderItem=${this.renderRow}
             @lr-visible-range-change=${(event: CustomEvent<{start:number;end:number}>) => {
+              if (event.composedPath()[0] !== event.currentTarget) return;
+              event.stopPropagation();
               const {start, end} = event.detail;
               if (this.activeRow < start || this.activeRow > end) this.activeRow = start;
             }}
+            @lr-virtual-scroll=${this.stopOwnedEvent}
             .keyFunction=${this.virtualListKeyFunction}
             .groups=${this.groupsCache}
           ></lr-virtual-list>

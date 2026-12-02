@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { parseHotkey, hasNonShiftModifier, matchesHotkey, hotkeyAriaKeyShortcuts, isIgnorableKeyEvent, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner, resolveHotkeyOwner, keyEventOwnedByInnerControl } from './hotkey.js';
+import { parseHotkey, hasNonShiftModifier, matchesHotkey, hotkeyAriaKeyShortcuts, isIgnorableKeyEvent, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner, keyEventOwnedByInnerControl } from './hotkey.js';
 import type { InnerControlKeyOptions } from './hotkey.js';
 
 describe('shared hotkeys', () => {
@@ -51,15 +51,31 @@ describe('shared hotkeys', () => {
   it('shares last-eligible ownership, reconnect ordering and per-window isolation', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div><div id="rail"></div><div id="palette"></div><iframe></iframe></div>`);
     const rail = wrapper.querySelector('#rail')!; const palette = wrapper.querySelector('#palette')!;
-    const other = wrapper.querySelector('iframe')!.contentWindow!; const event = new KeyboardEvent('keydown', { key: 'b' });
+    const other = wrapper.querySelector('iframe')!.contentWindow!;
+    const calls: string[] = [];
+    const press = (view: Window) => view.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', cancelable: true }));
+    const register = (view: Window, owner: Element, accepts: boolean) => registerHotkeyOwner(
+      view, owner, () => accepts, () => { calls.push(owner.id); },
+    );
     try {
-      registerHotkeyOwner(window, rail, () => true); registerHotkeyOwner(window, palette, () => true);
-      expect(resolveHotkeyOwner(window, event)?.id).to.equal('palette'); expect(resolveHotkeyOwner(other, event)).to.equal(undefined);
-      registerHotkeyOwner(window, rail, () => true); expect(resolveHotkeyOwner(window, event)?.id).to.equal('rail');
-      registerHotkeyOwner(window, rail, () => false); expect(resolveHotkeyOwner(window, event)?.id).to.equal('palette');
-      unregisterHotkeyOwner(window, palette); expect(resolveHotkeyOwner(window, event)).to.equal(undefined);
-      registerHotkeyOwner(other, rail, () => true); expect(resolveHotkeyOwner(other, event)?.id).to.equal('rail');
-    } finally { unregisterHotkeyOwner(window, rail); unregisterHotkeyOwner(window, palette); unregisterHotkeyOwner(other, rail); }
+      register(window, rail, true);
+      register(window, palette, true);
+      expect(press(window)).to.equal(false);
+      expect(press(other)).to.equal(true);
+      register(window, rail, true);
+      press(window);
+      register(window, rail, false);
+      press(window);
+      unregisterHotkeyOwner(window, palette);
+      expect(press(window)).to.equal(true);
+      register(other, rail, true);
+      press(other);
+      expect(calls).to.deep.equal(['palette', 'rail', 'palette', 'rail']);
+    } finally {
+      unregisterHotkeyOwner(window, rail);
+      unregisterHotkeyOwner(window, palette);
+      unregisterHotkeyOwner(other, rail);
+    }
   });
 });
 

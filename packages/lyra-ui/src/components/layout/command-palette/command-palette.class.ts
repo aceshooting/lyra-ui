@@ -10,7 +10,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { parseHotkey, matchesHotkey, hasNonShiftModifier, isEditableKeyEventTarget, isIgnorableKeyEvent, registerHotkeyOwner, unregisterHotkeyOwner, resolveHotkeyOwner } from '../../../internal/hotkey.js';
+import { parseHotkey, matchesHotkey, hasNonShiftModifier, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner } from '../../../internal/hotkey.js';
 import { detectPlatform } from '../../../internal/platform.js';
 import { nextId, isAccessibilityVisible } from '../../../internal/a11y.js';
 import {
@@ -557,8 +557,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     this.runtimeWindow = view ?? undefined;
     this.shortcutIsMac = detectPlatform(view?.navigator) === 'mac';
     if (view) {
-      registerHotkeyOwner(view, this, event => this.isConnected && this.matchesShortcut(event));
-      view.addEventListener('keydown', this.onGlobalKeyDown);
+      registerHotkeyOwner(view, this, event => this.matchesShortcut(event), () => this.openPalette());
     }
     if (this.hasUpdated) {
       this.syncInputLimitAnnouncement();
@@ -579,10 +578,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     const view = this.runtimeWindow;
-    if (view) {
-      unregisterHotkeyOwner(view, this);
-      view.removeEventListener('keydown', this.onGlobalKeyDown);
-    }
+    if (view) unregisterHotkeyOwner(view, this);
     this.modalSurface.disconnect();
     this.overlay?.suspend();
     this.releaseResultsSink();
@@ -726,13 +722,6 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       (hasNonShiftModifier(parsed) || !isEditableKeyEventTarget(event)) &&
       isAccessibilityVisible(this);
   }
-  private onGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (isIgnorableKeyEvent(event)) return;
-    const view = this.runtimeWindow;
-    if (!view || !this.matchesShortcut(event) || resolveHotkeyOwner(view, event) !== this) return;
-    event.preventDefault();
-    this.openPalette();
-  };
 
   private get filtered(): CanonicalCommand[] {
     const locale = this.effectiveLocale;

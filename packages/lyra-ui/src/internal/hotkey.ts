@@ -106,24 +106,51 @@ export function keyEventOwnedByInnerControl(
 interface HotkeyOwner {
   owner: Element;
   accepts: (event: KeyboardEvent) => boolean;
+  activate: () => void;
 }
-const hotkeyOwners = new WeakMap<Window, HotkeyOwner[]>();
 
-export function registerHotkeyOwner(view: Window, owner: Element, accepts: (event: KeyboardEvent) => boolean): void {
-  const owners = hotkeyOwners.get(view) ?? [];
-  hotkeyOwners.set(view, [...owners.filter(entry => entry.owner !== owner), { owner, accepts }]);
+interface HotkeyScope {
+  owners: HotkeyOwner[];
+  handleKeydown: (event: KeyboardEvent) => void;
+}
+
+const hotkeyScopes = new WeakMap<Window, HotkeyScope>();
+
+export function registerHotkeyOwner(
+  view: Window,
+  owner: Element,
+  accepts: HotkeyOwner['accepts'],
+  activate: HotkeyOwner['activate'],
+): void {
+  let scope = hotkeyScopes.get(view);
+  if (!scope) {
+    const owners: HotkeyOwner[] = [];
+    const handleKeydown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || isIgnorableKeyEvent(event)) return;
+      for (let index = owners.length - 1; index >= 0; index--) {
+        const entry = owners[index]!;
+        if (!entry.owner.isConnected || !entry.accepts(event)) continue;
+        event.preventDefault();
+        entry.activate();
+        return;
+      }
+    };
+    scope = { owners, handleKeydown };
+    hotkeyScopes.set(view, scope);
+    view.addEventListener('keydown', handleKeydown);
+  }
+  const index = scope.owners.findIndex(entry => entry.owner === owner);
+  if (index >= 0) scope.owners.splice(index, 1);
+  scope.owners.push({ owner, accepts, activate });
 }
 
 export function unregisterHotkeyOwner(view: Window, owner: Element): void {
-  const owners = hotkeyOwners.get(view)?.filter(entry => entry.owner !== owner) ?? [];
-  if (owners.length) hotkeyOwners.set(view, owners); else hotkeyOwners.delete(view);
-}
-
-export function resolveHotkeyOwner(view: Window, event: KeyboardEvent): Element | undefined {
-  const owners = hotkeyOwners.get(view) ?? [];
-  for (let index = owners.length - 1; index >= 0; index--) {
-    const entry = owners[index];
-    if (entry?.owner.isConnected && entry.accepts(event)) return entry.owner;
+  const scope = hotkeyScopes.get(view);
+  if (!scope) return;
+  const index = scope.owners.findIndex(entry => entry.owner === owner);
+  if (index >= 0) scope.owners.splice(index, 1);
+  if (scope.owners.length === 0) {
+    view.removeEventListener('keydown', scope.handleKeydown);
+    hotkeyScopes.delete(view);
   }
-  return undefined;
 }
