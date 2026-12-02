@@ -40,8 +40,8 @@ test('simple object property schemas remain closed when additionalProperties is 
   assert.equal((properties['data'] as Record<string, unknown>)['additionalProperties'], false);
 });
 
-import { answerBlocksCatalog, liveDashboardCatalog } from './catalog.js';
-import { buildCatalogPrompt, buildRefinementPrompt, exportCatalogArtifact, exportCatalogJsonSchema } from './prompts.js';
+import { answerBlocksCatalog, dashboardCatalog, liveDashboardCatalog } from './catalog.js';
+import { buildCatalogPrompt, buildRefinementPrompt, describeCatalogRole, exportCatalogArtifact, exportCatalogJsonSchema, listCatalogRoles } from './prompts.js';
 import type { JsonObject, JsonValue, LyraGenView } from './types.js';
 
 const HOISTED = /^#\/\$defs\/(_\d+)$/;
@@ -149,4 +149,42 @@ test('refinement prompts request a scoped patch and send only the addressed pane
   assert.match(signature, /^stat\(/m);
   assert.throws(() => buildRefinementPrompt(liveDashboardCatalog, view, 'x', { nodeId: 'missing' }), RangeError);
   assert.throws(() => buildRefinementPrompt(liveDashboardCatalog, view, '  '), RangeError);
+});
+
+test('role discovery identifies chart aliases and respects catalog selection', () => {
+  const full = dashboardCatalog();
+  const roles = listCatalogRoles(full);
+  assert.deepEqual(roles.map(entry => entry.role), Object.keys(full.components).sort());
+  assert.deepEqual(roles.filter(entry => entry.aliases.includes('pie')).map(entry => entry.role), ['series-chart']);
+  assert.ok(roles.find(entry => entry.role === 'series-chart')?.summary.length);
+  const selected = subsetCatalog(full, ['gauge']);
+  assert.ok(selected.ok);
+  assert.deepEqual(listCatalogRoles(selected.value).map(entry => entry.role), ['gauge']);
+  assert.throws(() => describeCatalogRole(selected.value, 'series-chart'), RangeError);
+  assert.throws(() => describeCatalogRole(full, 'toString'), RangeError);
+});
+
+test('one role reference preserves generation limits and examples without invoking renderer code', () => {
+  const catalog = dashboardCatalog();
+  const panel = describeCatalogRole(catalog, 'panel');
+  assert.equal(panel['children'], true);
+  assert.deepEqual(panel['required'], ['label']);
+  assert.deepEqual(panel['examples'], catalog.components['panel']?.examples);
+  assert.deepEqual(Object.keys(panel['properties'] as JsonObject), ['label']);
+  const encoded = JSON.stringify(panel);
+  for (const name of ['lr-widget', 'expandable', 'collapsible', 'hostProperties', 'load', 'prepareProperties']) {
+    assert.equal(encoded.includes(`"${name}"`), false, name);
+  }
+  assert.deepEqual(describeCatalogRole(catalog, 'panel', { maxCharacters: encoded.length }), panel);
+  assert.throws(() => describeCatalogRole(catalog, 'panel', { maxCharacters: encoded.length - 1 }), RangeError);
+  assert.throws(() => describeCatalogRole(catalog, 'panel', { maxCharacters: Number.NaN }), RangeError);
+
+  const timelines = describeCatalogRole(catalog, 'timeline');
+  assert.deepEqual(timelines['children'], ['timeline-item']);
+  const series = describeCatalogRole(catalog, 'series-chart');
+  const props = series['properties'] as JsonObject;
+  assert.ok(((props['type'] as JsonObject)['enum'] as readonly JsonValue[]).includes('pie'));
+  assert.equal((props['datasets'] as JsonObject)['maxItems'], 8);
+  assert.equal(((props['datasets'] as JsonObject)['items'] as JsonObject)['additionalProperties'], false);
+  assert.deepEqual(describeCatalogRole(catalog, 'filter-bar')['bindings'], ['value']);
 });

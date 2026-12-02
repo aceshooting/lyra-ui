@@ -85,6 +85,30 @@ node packages/lyra-gen/scripts/report-catalog-presets.mjs --write
 
 Build the package first. The [checked report](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/scripts/fixtures/catalog-preset-prompts.json) includes prompt UTF-16/code-point counts, UTF-8 bytes and SHA-256; compact serialized-schema bytes and SHA-256; and their combined content bytes. Trailing newlines, provider wrappers and request metadata are excluded. Provider tokens and model error rates remain unmeasured; smaller content does not establish token, quality, latency, caching or cost improvements.
 
+## Find a role on demand
+
+An interactive agent can list roles and retrieve one reference through tools. Use the same
+host-owned catalog for discovery, generation and validation so that a role the agent finds is
+available to render.
+
+```ts
+import { dashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { describeCatalogRole, listCatalogRoles } from '@aceshooting/lyra-gen/prompts.js';
+
+const catalog = dashboardCatalog();
+const roles = listCatalogRoles(catalog);
+const match = roles.find(role => role.aliases.includes('pie'));
+const reference = match && describeCatalogRole(catalog, match.role, { maxCharacters: 8192 });
+```
+
+The sorted index gives each enabled role's name, summary and aliases. Aliases are string values
+accepted by the role's `type` property, so the agent can find `series-chart` by searching
+for `pie`. Use the canonical role name to request its reference. The reference gives exact
+property schemas and limits, required properties, child rules, slots, text support, bindable names
+and authored examples. Renderer tags, callbacks and adapter properties stay private to the host.
+An unknown role or a reference longer than the character budget throws a `RangeError`. The
+default budget is 16,384 characters of compact JSON.
+
 ## Prompt profiles and size
 
 `buildCatalogPrompt()` sends only what a model must respect. It leaves out renderer-only metadata

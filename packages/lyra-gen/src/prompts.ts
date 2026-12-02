@@ -35,6 +35,58 @@ function schema(value: LyraGenSchema): JsonObject {
   return base;
 }
 
+/** A searchable entry for one generation role enabled in the supplied catalog. */
+export interface LyraGenCatalogRoleSummary {
+  readonly role: string;
+  readonly summary: string;
+  /** String values accepted by this role's `type` property, such as `pie` for `series-chart`. */
+  readonly aliases: readonly string[];
+}
+
+/** List enabled roles without embedding their schemas or examples in a model prompt. */
+export function listCatalogRoles(catalog: LyraGenCatalog): readonly LyraGenCatalogRoleSummary[] {
+  return Object.keys(catalog.components).sort().map(role => {
+    const component = catalog.components[role]!;
+    return {
+      role,
+      summary: component.useWhen ?? component.description ?? '',
+      aliases: (component.properties['type']?.enum ?? []).filter((value): value is string => typeof value === 'string'),
+    };
+  });
+}
+
+export interface LyraGenCatalogRoleOptions {
+  /** Character ceiling for the compact JSON result. Defaults to 16384. */
+  readonly maxCharacters?: number;
+}
+
+/**
+ * Describe one exact role from the supplied catalog. The reference keeps generation property
+ * schemas, child rules and authored examples without renderer tags, callbacks or adapter properties.
+ * Unknown roles and references exceeding the character ceiling throw a `RangeError`.
+ */
+export function describeCatalogRole(catalog: LyraGenCatalog, role: string, options: LyraGenCatalogRoleOptions = {}): JsonObject {
+  if (!Object.hasOwn(catalog.components, role)) throw new RangeError('The role is not in the supplied catalog.');
+  const maxCharacters = options.maxCharacters ?? 16_384;
+  if (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1) throw new RangeError('The role reference needs a positive character budget.');
+  const component = catalog.components[role]!;
+  const reference = stable({
+    role,
+    description: component.description,
+    useWhen: component.useWhen,
+    properties: Object.fromEntries(Object.entries(component.properties).map(([name, value]) => [name, schema(value)])),
+    required: component.required ?? [],
+    children: component.children ?? false,
+    slots: component.slots ?? [],
+    text: component.text ?? false,
+    accessibleName: component.accessibleName,
+    bindings: Object.keys(component.bindings ?? {}).sort(),
+    examples: component.examples ?? [],
+  }) as JsonObject;
+  if (JSON.stringify(reference).length > maxCharacters) throw new RangeError('The role reference exceeds its character budget.');
+  return reference;
+}
+
 export interface LyraGenJsonSchemaOptions {
   /**
    * Repeat every shared sub-schema in place instead of hoisting it into `$defs`. The hoisted default

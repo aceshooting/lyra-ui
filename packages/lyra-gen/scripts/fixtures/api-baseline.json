@@ -112,6 +112,7 @@
         "DEFAULT_DASHBOARD_MAX_HISTORY": "persistence.d.ts#DEFAULT_DASHBOARD_MAX_HISTORY",
         "DEFAULT_LIMITS": "schema.d.ts#DEFAULT_LIMITS",
         "DEFAULT_PARTIAL_INTERVAL": "partial-view.d.ts#DEFAULT_PARTIAL_INTERVAL",
+        "describeCatalogRole": "prompts.d.ts#describeCatalogRole",
         "diffDashboardDefinitions": "persistence.d.ts#diffDashboardDefinitions",
         "diffViews": "runtime.d.ts#diffViews",
         "editDashboardLayout": "dashboard.d.ts#editDashboardLayout",
@@ -166,6 +167,7 @@
         "JsonViewStream": "json-stream.d.ts#JsonViewStream",
         "JsonViewStreamOptions": "json-stream.d.ts#JsonViewStreamOptions",
         "JsonViewStreamResult": "json-stream.d.ts#JsonViewStreamResult",
+        "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
         "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
         "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
         "LiveDataController": "live-data.d.ts#LiveDataController",
@@ -187,6 +189,8 @@
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
+        "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
+        "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenChatAsk": "chat.d.ts#LyraGenChatAsk",
         "LyraGenChatAskResult": "chat.d.ts#LyraGenChatAskResult",
         "LyraGenChatController": "chat.d.ts#LyraGenChatController",
@@ -965,6 +969,7 @@
         "DEFAULT_DASHBOARD_MAX_HISTORY": "persistence.d.ts#DEFAULT_DASHBOARD_MAX_HISTORY",
         "DEFAULT_LIMITS": "schema.d.ts#DEFAULT_LIMITS",
         "DEFAULT_PARTIAL_INTERVAL": "partial-view.d.ts#DEFAULT_PARTIAL_INTERVAL",
+        "describeCatalogRole": "prompts.d.ts#describeCatalogRole",
         "diffDashboardDefinitions": "persistence.d.ts#diffDashboardDefinitions",
         "diffViews": "runtime.d.ts#diffViews",
         "editDashboardLayout": "dashboard.d.ts#editDashboardLayout",
@@ -1019,6 +1024,7 @@
         "JsonViewStream": "json-stream.d.ts#JsonViewStream",
         "JsonViewStreamOptions": "json-stream.d.ts#JsonViewStreamOptions",
         "JsonViewStreamResult": "json-stream.d.ts#JsonViewStreamResult",
+        "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
         "liveDashboardCatalog": "catalog.d.ts#liveDashboardCatalog",
         "liveDashboardRoles": "catalog.d.ts#liveDashboardRoles",
         "LiveDataController": "live-data.d.ts#LiveDataController",
@@ -1040,6 +1046,8 @@
         "LyraGenCatalog": "types.d.ts#LyraGenCatalog",
         "LyraGenCatalogPresetName": "catalogs/presets.d.ts#LyraGenCatalogPresetName",
         "LyraGenCatalogReference": "types.d.ts#LyraGenCatalogReference",
+        "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
+        "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenChatAsk": "chat.d.ts#LyraGenChatAsk",
         "LyraGenChatAskResult": "chat.d.ts#LyraGenChatAskResult",
         "LyraGenChatController": "chat.d.ts#LyraGenChatController",
@@ -1440,9 +1448,13 @@
       "exports": {
         "buildCatalogPrompt": "prompts.d.ts#buildCatalogPrompt",
         "buildRefinementPrompt": "prompts.d.ts#buildRefinementPrompt",
+        "describeCatalogRole": "prompts.d.ts#describeCatalogRole",
         "exportCatalogArtifact": "prompts.d.ts#exportCatalogArtifact",
         "exportCatalogJsonSchema": "prompts.d.ts#exportCatalogJsonSchema",
         "exportCatalogSchemaForProfile": "prompts.d.ts#exportCatalogSchemaForProfile",
+        "listCatalogRoles": "prompts.d.ts#listCatalogRoles",
+        "LyraGenCatalogRoleOptions": "prompts.d.ts#LyraGenCatalogRoleOptions",
+        "LyraGenCatalogRoleSummary": "prompts.d.ts#LyraGenCatalogRoleSummary",
         "LyraGenJsonSchemaOptions": "prompts.d.ts#LyraGenJsonSchemaOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
@@ -3312,6 +3324,10 @@
       "hash": "448ece1990320f5073d534df4f720673f5f79e8766972fc9e3dd72be93556416",
       "profile": "supported"
     },
+    "prompts.d.ts#describeCatalogRole": {
+      "hash": "29fb6b4cbd911d2a03d69b55915d39cadd633626aa13b68bcf375a886fb503ba",
+      "profile": "supported"
+    },
     "prompts.d.ts#exportCatalogArtifact": {
       "hash": "99042a0f5bd072e98ae707420cd999a1dbb57290157e4a08e70ef132fcb73f54",
       "profile": "supported"
@@ -3326,6 +3342,18 @@
     },
     "prompts.d.ts#global": {
       "hash": "121feb3028bc9103106466c8ed3c7d7aa74e2332f7f66db4b489a9c3c1056c87",
+      "profile": "supported"
+    },
+    "prompts.d.ts#listCatalogRoles": {
+      "hash": "9ca37db1101721d2c81976398298da0afc197ad4e49b103f7e9b24129b46b1b2",
+      "profile": "supported"
+    },
+    "prompts.d.ts#LyraGenCatalogRoleOptions": {
+      "hash": "d364b8bd01d53fe05c5e6556fe9f665ed2482c327e71a365037455474dcdf5ca",
+      "profile": "supported"
+    },
+    "prompts.d.ts#LyraGenCatalogRoleSummary": {
+      "hash": "8ccc4ebdba8fbc762449fcbab7aaa76fe4d8851f1d83505d56cca3a78acb17ac",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenJsonSchemaOptions": {
