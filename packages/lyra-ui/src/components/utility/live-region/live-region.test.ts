@@ -28,8 +28,11 @@ it('is accessible in its default, empty state', async () => {
 
 it('is accessible once it has announced text', async () => {
   const el = (await fixture(html`<lr-live-region></lr-live-region>`)) as LyraLiveRegion;
-  el.announce('Loaded 12 results', { force: true });
-  await expect(el).to.be.accessible();
+  const text = 'Loaded 12 results';
+  el.announce(text, { force: true });
+  const sink = sinkElement('polite');
+  expect(sink?.textContent).to.include(text);
+  await expect(sink!).to.be.accessible();
 });
 
 it('defaults to mode="polite", mounting a light-DOM role="status" sink', async () => {

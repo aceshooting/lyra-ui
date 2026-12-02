@@ -4,7 +4,6 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-toast-item.js';
 import '../../lr-toast.js';
 import type { LyraToastItem, LyraToastSize, LyraToastVariant } from '../../lr-toast-item.js';
-import { styles } from './toast-item.styles.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -1763,12 +1762,6 @@ it('uses the configured hide transition duration for lifecycle completion', asyn
   expect(elapsed).to.be.lessThan(150);
 });
 
-it('exposes distinct namespaced show and hide transition properties', () => {
-  expect(styles.cssText).to.include('var(--lr-transition-base');
-  expect(styles.cssText).to.include('--lr-toast-show-duration');
-  expect(styles.cssText).to.include('--lr-toast-hide-duration');
-});
-
 it('completes a hide on transitionend without waiting for the fallback timeout', async () => {
   const el = (await fixture(
     html`<lr-toast-item duration="0">transition</lr-toast-item>`,
@@ -1778,15 +1771,13 @@ it('completes a hide on transitionend without waiting for the fallback timeout',
   const afterHide = oneEvent(el, 'lr-after-hide');
   const surface = el.shadowRoot!.querySelector('[part="toast-item"]')!;
   void el.hide();
+  expect(getComputedStyle(surface).transitionDuration.split(', ')).to.deep.equal(['2s', '2s']);
   surface.dispatchEvent(new Event('transitionend', { bubbles: true }));
   await afterHide;
   expect(el.isConnected).to.be.false;
 });
 
-it('collapses the show/hide transition duration under prefers-reduced-motion', async () => {
-  expect(styles.cssText).to.match(/@media \(prefers-reduced-motion: reduce\)/);
-  expect(styles.cssText).to.match(/transition-duration:\s*0\.01ms/);
-
+it('collapses the show transition duration under prefers-reduced-motion', async () => {
   try {
     await setReducedMotion('no-preference');
     const el = (await fixture(

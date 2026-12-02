@@ -244,7 +244,7 @@ it('keeps exactly one overall claim owner across explicit-empty and dynamic host
       .getAttribute('aria-current')
   ).to.equal('true');
   expect(el.selectedClaimId).to.equal('claim-2');
-  await expect(el).shadowDom.to.be.accessible();
+  await expect(el).to.be.accessible();
 });
 
 it('renders explicit true and false aria-current values for the stateful claim set', async () => {

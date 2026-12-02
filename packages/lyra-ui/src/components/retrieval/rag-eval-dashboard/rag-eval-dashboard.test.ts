@@ -218,7 +218,7 @@ it('has a localized empty state and one populated overall owner', async () => {
   expect(
     populated.shadowRoot!.querySelector('[part="base"]')!.getAttribute('role')
   ).to.equal(null);
-  await expect(populated).shadowDom.to.be.accessible();
+  await expect(populated).to.be.accessible();
 });
 
 it('applies per-instance strings to the evaluation region label', async () => {

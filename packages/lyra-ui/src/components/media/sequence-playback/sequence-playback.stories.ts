@@ -124,6 +124,16 @@ export const TimeMode: Story = {
     with-transport></lr-sequence-playback>`,
 };
 
+export const NarrowTransport: Story = {
+  render: () => html`
+    <div style="max-inline-size: 20rem">
+      <lr-sequence-playback full-width duration-ms="90000" item-count="6" with-rate
+        with-transport with-value .valueFormatter=${(index: number) => `Survey frame ${index + 1} of 6`}
+      ></lr-sequence-playback>
+    </div>
+  `,
+};
+
 export const SingleFrame: Story = {
   render: () => html`<lr-sequence-playback item-count="1"></lr-sequence-playback>`,
 };

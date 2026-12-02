@@ -110,3 +110,12 @@ export const MarkupAndRedaction: StoryObj = {
     }}
     @lr-export=${downloadEdit}></lr-image-editor>`,
 };
+
+export const NarrowEditor: StoryObj = {
+  render: () => html`
+    <div style="max-inline-size: 20rem">
+      <lr-image-editor src=${source} alt="Mountain river" tools="pen rect arrow redact"
+        crop-box @lr-export=${downloadEdit}></lr-image-editor>
+    </div>
+  `,
+};
