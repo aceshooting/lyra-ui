@@ -1,3 +1,4 @@
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { recordScaleMeasurement, renderedNodeCount } from '../../../../test/scale-budgets.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -72,6 +73,26 @@ it('uses declared series and original formatter metadata while source geometry w
   expect(options.scales.x.ticks.callback(1)).to.equal(`tick:${Number.MAX_VALUE}`);
   expect(options.plugins.tooltip.callbacks.title([{ datasetIndex: 0, dataIndex: 0 }])).to.equal('Original title');
   expect(seen[0]).to.include({ value: 50, index: 500000, seriesLabel: 'Signal', surface: 'tooltip' });
+});
+
+it('does not re-enable motion through raw options on a prepared spatial chart', async () => {
+  const element = await fixture<LyraChart>(html`<lr-chart type="bubble" without-animation
+    .preparedData=${source()} .config=${{ options: { animation: { duration: 50 } } }}></lr-chart>`);
+  await waitUntil(() => element.chart !== undefined);
+  expect(element.chart!.options['animation'] === false).to.equal(true);
+});
+
+it('uses distinct point encodings for the series shown in the forced-colors spatial legend', async () => {
+  await setForcedColors('active');
+  try {
+    const element = await mounted();
+    const datasets = element.chart!.data.datasets as Array<Record<string, unknown>>;
+    expect(datasets.map(dataset => dataset['pointStyle'])).to.deep.equal(['circle', 'rect']);
+    const swatches = [...element.shadowRoot!.querySelectorAll<HTMLElement>('[part="legend-swatch"]')];
+    expect(swatches.map(swatch => swatch.dataset['encoding'])).to.deep.equal(['solid', 'horizontal']);
+  } finally {
+    await setForcedColors('none');
+  }
 });
 
 it('colors prepared spatial tooltip footers from the chart theme', async () => {

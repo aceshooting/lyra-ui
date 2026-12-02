@@ -1,15 +1,16 @@
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import type { LyraLiteChartSeries } from './lite-chart.class.js';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import {
   LyraChart,
   type LyraChartConfiguration,
   type LyraChartDatumActivateDetail,
   type LyraChartLegendVisibilityChangeDetail,
   type LyraChartSeries,
+  type LyraChartValueFormatter,
 } from './chart.class.js';
 import { projectChartSeries } from './chart-input-projection.js';
 import { lockChartType } from './chart-type-lock.js';
@@ -24,6 +25,7 @@ import { styles } from './histogram.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import type { LyraHistogramDistribution, LyraPreparedCategoryData } from '../../../utilities/data-preparation.js';
 export type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import { binnedBuckets, explicitHistogramBucketIndex, histogramBinRange, type LyraHistogramSample, distributionBuckets, extendHistogramBuckets, invalidateHistogramBuckets, snapshotHistogramDistribution } from './histogram-buckets.js';
@@ -219,6 +221,29 @@ export class LyraHistogram extends LyraChart {
 
   protected override get usesChartJs(): boolean { return this.renderer !== 'builtin'; }
 
+  private builtinRegistration?: Promise<boolean>;
+  @state() private builtinUnavailable = false;
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.usesChartJs || !this.isConnected) return;
+    const pending = loadLazyChildren('histogram', this.renderRoot);
+    if (!pending) return;
+    this.builtinRegistration = pending;
+    const finish = (loaded: boolean) => {
+      if (this.builtinRegistration !== pending) return;
+      this.builtinRegistration = undefined;
+      if (this.isConnected && !this.usesChartJs) this.builtinUnavailable = !loaded;
+    };
+    void pending.then(finish, () => finish(false));
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    if (!this.usesChartJs) await this.builtinRegistration?.catch(() => false);
+    return complete;
+  }
+
   protected override axisStacked(axis: 'x' | 'y' | 'y2'): boolean {
     return this.distribution == null && Array.isArray(this.samples) || super.axisStacked(axis);
   }
@@ -250,6 +275,27 @@ export class LyraHistogram extends LyraChart {
 
   private builtinCache?: { datasets: readonly LyraChartSeries[]; colors?: readonly string[]; series: LyraLiteChartSeries[] };
 
+  private builtinValueFormatters?: {
+    source: LyraChartValueFormatter;
+    tick: (value: number) => string;
+    table: (value: number) => string;
+    point: (label: string, value: number, index: number) => string;
+  };
+
+  private builtinFormatters() {
+    const source = this.valueFormatter;
+    if (!source) return undefined;
+    if (this.builtinValueFormatters?.source === source) return this.builtinValueFormatters;
+    return this.builtinValueFormatters = {
+      source,
+      tick: value => source(value, 'tick'),
+      table: value => source(value, 'table'),
+      point: (label, value, index) => this.localize('liteChartBarLabel', undefined, {
+        label, series: this.datasets[index]?.label ?? '', value: source(value, 'tooltip'),
+      }),
+    };
+  }
+
   protected override renderBuiltinChart(): TemplateResult {
     const datasets = this.datasets;
     const colors = this.binColors();
@@ -261,7 +307,13 @@ export class LyraHistogram extends LyraChart {
     }
     const summary = this.inputLimitMessage();
     const placement = this.legendGridPlacement();
-    return html`<div part="base"><lr-lite-chart part="plot" type="bar" max-labels="auto"
+    const formats = this.builtinFormatters();
+    return html`<div part="base">
+      ${this.builtinUnavailable ? html`<p part="error">${this.localize('chartRenderUnavailable')}</p>` : nothing}
+      <lr-lite-chart part="plot" type="bar" max-labels="auto" ?hidden=${this.builtinUnavailable}
+      .syncGroup=${this.syncGroup} .withoutTooltip=${this.withoutTooltip}
+      .annotations=${this.annotations} .axes=${this.axes} .grid=${this.grid}
+      .tickFormat=${formats?.tick} .tableCellFormatter=${formats?.table} .pointText=${formats?.point}
       .labels=${this.labels} .datasets=${this.builtinCache.series} .label=${hostAriaLabel(this) ?? this.label}
       .locale=${this.effectiveLocale} .strings=${this.strings} .height=${this.height}
       .description=${this.description} .formatter=${this.formatter} .roundedBars=${this.roundedBars}

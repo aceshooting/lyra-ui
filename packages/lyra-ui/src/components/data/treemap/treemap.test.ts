@@ -508,8 +508,13 @@ describe('<lr-treemap>', () => {
       const shape = tile(el, 'Storage').querySelector('.tile-shape')!;
       const style = getComputedStyle(shape);
       expect(style.stroke).to.equal(resolvedColor(el, 'CanvasText'));
-      expect(style.fill).to.equal(resolvedColor(el, 'Canvas'));
       expect(parseFloat(style.strokeWidth)).to.be.greaterThan(0);
+      const chartFill = (name: string) => getComputedStyle(tile(el, name).querySelector('.tile-shape')!).fill;
+      expect(chartFill('Batch processing')).to.equal(chartFill('Compute'));
+      expect(new Set(['Compute', 'Storage', 'Network'].map(chartFill)).size).to.equal(3);
+      const swatches = [...el.shadowRoot!.querySelectorAll('[part="legend-swatch"]')]
+        .map(swatch => getComputedStyle(swatch).backgroundImage);
+      expect(new Set(swatches).size).to.equal(3);
     } finally {
       await setForcedColors('none');
     }

@@ -235,6 +235,26 @@ describe('chart synchronization', () => {
     expect(tooltip(peer)).to.equal('');
   });
 
+  it('syncs both ways with a builtin histogram and preserves tooltip suppression', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
+      <lr-histogram renderer="builtin" sync-group="builtin-buckets" without-tooltip
+        height="8rem" bins="2" .values=${[0, 1, 2, 3]}></lr-histogram>
+      <lr-lite-chart sync-group="builtin-buckets" height="8rem"
+        .datasets=${[{ label: 'Peer', data: [11, 22] }]}></lr-lite-chart>
+    </div>`);
+    const histogram = host.querySelector('lr-histogram')!;
+    const child = histogram.shadowRoot!.querySelector('lr-lite-chart')!;
+    const peer = host.querySelector('lr-lite-chart')!;
+    peer.labels = histogram.labels;
+    await ready(child);
+    await ready(peer);
+    await hoverMark(child, 0);
+    await waitUntil(() => crosshair(peer) && tooltip(peer).includes('11'));
+    await hoverMark(peer, 1);
+    await waitUntil(() => crosshair(child));
+    expect(tooltip(child)).to.equal('');
+  });
+
   it('shows peer values and a crosshair at its reordered category across lite renderers', async () => {
     const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
       <lr-lite-chart height="8rem" sync-group=" metrics " .labels=${['A', 'B']} .datasets=${[{ label: 'Source', data: [2, 8] }]}></lr-lite-chart>

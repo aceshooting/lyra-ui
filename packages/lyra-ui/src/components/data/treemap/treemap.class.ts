@@ -1,9 +1,10 @@
 import { nothing, svg, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
+import { FORCED_COLOR_ENCODINGS, forcedColorEncoding, renderForcedColorPattern } from '../../../internal/forced-color-chart.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SvgChartInteraction, svgChartColor } from '../../../internal/svg-chart.js';
@@ -32,6 +33,7 @@ interface Tile extends TreemapRect {
   readonly tileHeight: number;
   readonly contentHeight: number;
   readonly color: string;
+  readonly encodingIndex: number;
   /** Index of this tile's entry in the data table. */
   readonly row: number;
 }
@@ -162,6 +164,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
 
   private readonly chart = new SvgChartInteraction(this, { measure: { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT } });
   private memo?: TreemapView;
+  private readonly textureId = nextId('treemap-pattern');
 
   private resolveView(): TreemapView {
     const { width, height } = this.chart.plotSize;
@@ -204,10 +207,11 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
       const tileHeight = branches.has(rect.id) ? Math.min(22, tileBlock * 0.3) : tileBlock;
       const siblings = children.get(rect.parentId) ?? [];
       const color = parent?.color ?? svgChartColor(siblings.length);
+      const encodingIndex = parent?.encodingIndex ?? siblings.length % FORCED_COLOR_ENCODINGS.length;
       byId.set(rect.id, tiles.length);
       siblings.push(tiles.length);
       children.set(rect.parentId, siblings);
-      tiles.push({ ...rect, top, tileHeight, contentHeight: tileBlock - tileHeight, color, row });
+      tiles.push({ ...rect, top, tileHeight, contentHeight: tileBlock - tileHeight, color, encodingIndex, row });
     }
     this.memo = { nodes: this.nodes, width, height, tiles, rows, byId, children, truncated, tooSmall, invalid };
     return this.memo;
@@ -237,7 +241,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         y=${tile.top}
         width=${tile.width}
         height=${tile.tileHeight}
-        style=${styleMap({ '--_lr-treemap-tile-color': tile.color })}
+        style=${styleMap({
+          '--_lr-treemap-tile-color': tile.color,
+          '--_lr-treemap-tile-texture': tile.encodingIndex ? `url(#${this.textureId}-${tile.encodingIndex})` : undefined,
+        })}
         aria-hidden="true"
       ></rect>
       ${tile.width >= 36 && tile.tileHeight >= 18 && tile.label
@@ -287,9 +294,11 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         label: this.localize('chartValueLabel', undefined, { label: names[tile.row]!, value: values[tile.row]! }),
         shape: this.renderTile(tile, view!.width, rtl),
       })),
+      plotDefinitions: svg`<defs>${FORCED_COLOR_ENCODINGS.slice(1, view?.children.get(null)?.length).map((_, index) =>
+        renderForcedColorPattern(`${this.textureId}-${index + 1}`, index + 1, 'Canvas', 'CanvasText'))}</defs>`,
       legend: view?.children.get(null)?.map(index => {
-        const { label, color } = tiles[index]!;
-        return { label, color };
+        const { label, color, encodingIndex } = tiles[index]!;
+        return { label, color, encoding: forcedColorEncoding(encodingIndex).name };
       }),
       legendLabel: this.localize('chartLegend'),
       tableLabel: this.localize('chartData'),

@@ -69,3 +69,23 @@ it('keeps raw options and every data point when config.data outgrows the options
   expect((datasets[2]!.data as unknown[]).at(-1)).to.equal(23_999);
   expect((datasets[2]!.data as unknown[]).includes(undefined)).to.equal(false);
 });
+
+it('keeps scoped reduced-motion and without-animation ahead of raw animation options', async () => {
+  const parent = await fixture<HTMLElement>(html`<section data-lr-motion="reduce">
+    <lr-chart .labels=${['North']} .datasets=${[{ data: [7] }]}
+      .config=${{ options: { animation: { duration: 50 } } }}></lr-chart>
+  </section>`);
+  const element = parent.querySelector<LyraChart>('lr-chart')!;
+  const animation = () => element.chart?.options['animation'];
+  await waitUntil(() => element.chart !== undefined);
+  expect(animation() === false).to.equal(true);
+
+  parent.removeAttribute('data-lr-motion');
+  element.withoutAnimation = true;
+  await element.updateComplete;
+  expect(animation() === false).to.equal(true);
+
+  element.withoutAnimation = false;
+  await element.updateComplete;
+  expect((animation() as { duration?: number })?.duration).to.equal(50);
+});

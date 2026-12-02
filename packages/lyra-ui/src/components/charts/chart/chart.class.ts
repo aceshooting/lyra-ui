@@ -60,6 +60,8 @@ import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasR
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
+import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
+export type { LyraChartGrid } from './chart-axis-options.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
   loadChartJsWithZoomResult,
@@ -189,7 +191,6 @@ export type LyraChartType =
   | 'polarArea'
   | 'bubble';
 
-export type LyraChartGrid = 'x' | 'y' | 'both' | 'none';
 /** Complete cartesian axes, including their ticks, labels, borders and grid lines. */
 export type LyraChartAxes = LyraChartGrid;
 /** Scale type for a chart's value axis. The categorical axis is never affected. */
@@ -334,12 +335,6 @@ function normalizeChartType(value: unknown): LyraChartType {
   return typeof value === 'string' && CHART_TYPES.has(value as LyraChartType)
     ? (value as LyraChartType)
     : 'bar';
-}
-
-function normalizeChartGrid(value: unknown): LyraChartGrid {
-  return value === 'x' || value === 'y' || value === 'none' || value === 'both'
-    ? value
-    : 'both';
 }
 
 function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
@@ -4579,12 +4574,21 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const series = binding?.chart?.series ?? [], groups = this.spatialSeriesPoints(true), bins = this.spatial.result?.bins ?? [];
     const current = this.spatialGuard(), theme = this.themeColors(), palette = this.seriesPalette();
     const type = binding?.chart?.type ?? 'scatter';
+    const forcedColors = forcedColorsActive(this.ownerWindow);
+    this.forcedColorPatterns = new Map();
     const color = (index: number) => this.canvasTokens.resolve(series[index]?.color ?? palette[index % palette.length] ?? theme.tick, theme.tick);
-    const datasets = series.map((entry, index) => ({ label: entry.label, borderColor: color(index), backgroundColor: color(index),
-      borderWidth: groups[index]!.map(point => point.id === this.selectedPointId ? 3 : 1),
-      data: groups[index]!.map(point => ({ x: spatialCoordinate(point.x, view!.minX, view!.maxX), y: spatialCoordinate(point.y, view!.minY, view!.maxY),
-        ...(type === 'bubble' ? { r: spatialPaintRadius(point.radius!, snapshotCanvas?.width ?? this.canvasEl?.clientWidth ?? 0, snapshotCanvas?.height ?? this.canvasEl?.clientHeight ?? 0) } : {}) })),
-    }));
+    const datasets = series.map((entry, index) => {
+      const paint = color(index);
+      return {
+        label: entry.label,
+        borderColor: paint,
+        backgroundColor: forcedColors ? this.forcedColorPattern(index, paint) : paint,
+        pointStyle: forcedColors ? forcedColorEncoding(index).pointStyle : undefined,
+        borderWidth: groups[index]!.map(point => point.id === this.selectedPointId ? 3 : 1),
+        data: groups[index]!.map(point => ({ x: spatialCoordinate(point.x, view!.minX, view!.maxX), y: spatialCoordinate(point.y, view!.minY, view!.maxY),
+          ...(type === 'bubble' ? { r: spatialPaintRadius(point.radius!, snapshotCanvas?.width ?? this.canvasEl?.clientWidth ?? 0, snapshotCanvas?.height ?? this.canvasEl?.clientHeight ?? 0) } : {}) })),
+      };
+    });
     const toPixel = (chart: RuntimeChart, x: number, y: number) => {
       const area = chart.chartArea!;
       const normalizedX = spatialCoordinate(x, view!.minX, view!.maxX);
@@ -4676,6 +4680,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const config = this.effectiveConfig();
     if (!config) return generated;
     const merged = deepMerge(generated, config);
+    if (generated.options['animation'] === false) merged.options['animation'] = false;
     merged.type = generated.type; merged.data = generated.data; merged.plugins = [...(merged.plugins ?? []).filter(plugin => plugin.id !== density.id), density];
     merged.options = { ...merged.options, scales: generated.options['scales'], indexAxis: 'x', parsing: false, onClick: generated.options['onClick'], onResize: generated.options['onResize'],
       plugins: generated.options['plugins'] };
@@ -4877,6 +4882,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // single nested key (e.g. `config.options.scales.y.min`) without
     // clobbering the rest of the generated sibling object.
     const merged = deepMerge(generated, effectiveConfig);
+    if (generated.options['animation'] === false) merged.options['animation'] = false;
     if (rawDataEscapeHatch && (visualRows || visualSeries)) {
       const sourceDatasets = merged.data.datasets;
       const sourceLabels = merged.data.labels;

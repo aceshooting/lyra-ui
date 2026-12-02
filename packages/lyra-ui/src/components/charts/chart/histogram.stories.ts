@@ -68,3 +68,11 @@ export const FixedCategoryThresholds: Story = {
       { value: 35, category: 'Afternoon' }, { value: 60, category: 'Afternoon' }]}>
   </lr-histogram>`,
 };
+
+export const BuiltinWithoutTooltips: Story = {
+  render: () => html`<lr-histogram renderer="builtin" without-tooltip with-data-table bins="3"
+    label="Response-time histogram" .values=${[2, 4, 4, 8, 10]}
+    .annotations=${[{ value: 3, label: 'Target count' }]}
+    .valueFormatter=${(value: number) => `${value} readings`}>
+  </lr-histogram>`,
+};

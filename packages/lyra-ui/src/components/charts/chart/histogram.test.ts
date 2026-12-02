@@ -292,3 +292,44 @@ it('does not statically bundle the sync-group chrome styles', () => {
   collect((customElements.get('lr-histogram') as typeof LyraHistogram).styles ?? []);
   expect(sheets.some((cssText) => cssText.includes('sync-crosshair'))).to.be.false;
 });
+
+it('honors sync-group, tooltip suppression and the legacy value formatter on the builtin renderer', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" sync-group="distribution"
+    without-tooltip with-data-table bins="2"
+    .samples=${[{ value: 1, category: 'North' }, { value: 3, category: 'South' }]}
+    .valueFormatter=${(value: number) => `${value} items`}></lr-histogram>`);
+  const child = el.shadowRoot!.querySelector('lr-lite-chart')!;
+  expect(child.syncGroup).to.equal('distribution');
+  await waitUntil(() => !!child.shadowRoot!.querySelector('[part="bar"]'));
+  expect(child.shadowRoot!.querySelector('[part="bar"] title') === null).to.equal(true);
+  await waitUntil(() => child.shadowRoot!.querySelector('tbody')?.textContent?.includes('items'));
+
+  el.syncGroup = '';
+  el.withoutTooltip = false;
+  await el.updateComplete;
+  await child.updateComplete;
+  await waitUntil(() => !!child.shadowRoot!.querySelector('[part="bar"] title'));
+});
+
+it('renders threshold and range annotations and honors axis and grid visibility in the builtin plot', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" axes="y" grid="none" bins="3"
+    .values=${[1, 2, 3]} .annotations=${[
+      { value: 4, label: 'Target' }, { axis: 'x', from: 0, to: 1, label: 'Lower bins' },
+    ]}></lr-histogram>`);
+  const root = el.shadowRoot!.querySelector('lr-lite-chart')!.shadowRoot!;
+  await waitUntil(() => !!root.querySelector('[part="bar"]'));
+  expect(root.querySelector('[part="annotation"][aria-label="Target"] line') !== null).to.equal(true);
+  expect(root.querySelector('[part="annotation"][aria-label="Lower bins"] rect') !== null).to.equal(true);
+  expect(root.querySelectorAll('[part="grid-line"]').length).to.equal(0);
+  expect(root.querySelector('[part="axis-label"][data-axis="x"]') === null).to.equal(true);
+  expect(root.querySelector('[part="axis-label"][data-axis="y"]') !== null).to.equal(true);
+
+  el.annotations = [];
+  el.axes = 'both';
+  el.grid = 'x';
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector('lr-lite-chart')!.updateComplete;
+  expect(root.querySelector('[part="annotation"]') === null).to.equal(true);
+  expect(root.querySelector('[part="grid-line"][data-axis="x"]') !== null).to.equal(true);
+  expect(root.querySelector('[part="grid-line"][data-axis="y"]') === null).to.equal(true);
+});

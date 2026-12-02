@@ -354,7 +354,8 @@ canvas capability becomes available.
   under a horizontal `indexAxis`) has no entry of its own — it always mirrors the resolved `'y'`
   value, matching Chart.js's own paired index/value-scale stacking contract.
 - `withoutAnimation: boolean = false` (attribute `without-animation`, reflected) — disables Chart.js
-  construction animation; reduced-motion preference also disables it regardless of this value
+  construction animation. The reduced-motion preference also disables it. Both take precedence
+  over `config.options.animation`.
 - `syncGroup: string = ''` (attribute `sync-group`) — opt-in exact category coordination; see
   [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Only effective vertical
   categorical bar/line configurations participate; other types, horizontal charts and continuous
@@ -753,7 +754,8 @@ checker), a `borderDash` stroke pattern, a `pointStyle` shape, and the matching 
 legend's `legend-swatch`, which carries a `data-encoding` attribute naming the variant (`solid`,
 `horizontal`, `vertical`, `diagonal`, `reverse-diagonal`, `crosshatch`, `dots`, `checker`). Nothing
 is opt-in and no author colour is substituted. Direct labels via `dataLabels` are still worth adding
-when a chart must stay readable with no legend at all.
+when a chart must stay readable with no legend at all. Prepared spatial scatter and bubble plots match the legend textures and add
+distinct point shapes.
 
 The instance method `seriesPalette(): string[]` resolves that ramp through `getComputedStyle` and
 returns the concrete, theme-aware colors — the exact same values the chart hands an uncolored
@@ -1153,6 +1155,15 @@ with separate title/body/footer regions for several datasets sharing a hovered c
 is no "every item in the tooltip" surface to hook a title or footer formatter onto.
 
 **Properties:**
+- `withoutTooltip: boolean = false` (attribute `without-tooltip`) hides native mark titles and
+  synchronized tooltips. Mark accessible names and synchronized crosshairs remain.
+- `annotations` adds reference lines and ranges using the chart annotation record shape. Set
+  `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
+  continuous series accept y annotations. Polar charts do not have these axes.
+- `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
+  `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
+  The x grid applies to categorical charts.
+
 - `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
@@ -1761,8 +1772,16 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   Chart.js download. Both backends use the same bin membership, including the final upper edge.
   The SVG renderer honors the histogram’s legend position, including logical sides and the
   responsive `auto` setting. It supplies axes, axis labels, an accessible table, and pointer and
-  keyboard activation through `lr-lite-chart`. Chart.js plugins and canvas configuration apply
-  to the canvas backend.
+  keyboard activation through `lr-lite-chart`. The two backends share `syncGroup`,
+  `withoutTooltip`, and the numeric tick, tooltip and table surfaces of `valueFormatter`.
+  Both honor `annotations`, `axes`, and `grid`. On the SVG backend, x-axis annotation positions
+  are zero-based bin indexes. The SVG renderer always uses vertical bars. Use
+  `renderer="chartjs"` for horizontal bars, custom scale bounds, raw tooltip formatters,
+  Chart.js plugins or raw canvas configuration.
+  Browser registration loads the SVG renderer on first use. Import
+  `@aceshooting/lyra-ui/components/lr-lite-chart.js` directly to preload it or render a
+  standalone lite chart. On Node, the standard `@aceshooting/lyra-ui/components/lr-histogram.js`
+  entry includes the SVG renderer for server rendering.
 - `roundedBars: boolean = false` (attribute `rounded-bars`) rounds the top corners of builtin SVG bars.
   Chart.js uses its configured bar radius, including the chart’s `--border-radius` override.
 - `samples: readonly LyraHistogramSample[] | null = null` takes categorized observations.
@@ -1800,8 +1819,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `seriesLabel: string = ''` (attribute `series-label`) — dataset label used for the
   legend/tooltip/table; empty falls back to localized "Frequency". Inherited `label` keeps its
   chart-wide accessible-name meaning.
-- inherits `lr-chart`'s full surface, including `scaleType` (`scale-type`) and `annotations` —
-  a logarithmic frequency axis and threshold/band markers both apply to a histogram
+- `scaleType` (`scale-type`) chooses a linear or logarithmic frequency axis on either backend.
+  `annotations` adds threshold and band markers on both backends.
 - `syncGroup: string = ''` (attribute `sync-group`) — inherited exact category coordination for its
   vertical categorical bar configuration; see
   [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Matches use the generated
@@ -1813,7 +1832,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   plus the normalized `bins`). A supplied `distribution` takes precedence and supplies the exact
   bin categories/counts instead. `type` always reads back `'bar'` regardless of any assignment. This
   specialist owns its controller because a non-bar type would contradict the derived distribution.
-- All other `LyraChart` properties are inherited and usable: `description`, `grid`, `axes`, `size`, `indexAxis`
+- Other `LyraChart` properties are inherited. The Chart.js backend uses the full surface: `description`, `grid`, `axes`, `size`, `indexAxis`
   (`index-axis`), `hiddenDatasets`, `hiddenDatums`, `legendPosition` (`legend-position`),
   `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`), `max`, `min`, `plugins`,
   `withoutAnimation` (`without-animation`), `withoutLegend` (`without-legend`), `withoutTooltip`

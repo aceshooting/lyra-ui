@@ -83,6 +83,21 @@ export const styles = css`
     stroke: var(--lr-chart-grid-color, var(--_lr-chart-grid-color));
     stroke-width: var(--lr-border-width-thin);
   }
+  [part='annotation'] {
+    pointer-events: none;
+  }
+  [part='annotation'] line {
+    stroke: var(--_lr-lite-chart-annotation-ink);
+    stroke-width: var(--lr-border-width-medium);
+  }
+  [part='annotation'] rect {
+    fill: color-mix(in srgb, var(--_lr-lite-chart-annotation-ink) 18%, transparent);
+  }
+  [part='annotation'] text {
+    fill: var(--lr-color-text);
+    font-size: var(--lr-font-size-xs);
+    unicode-bidi: plaintext;
+  }
   [part='axis-label'] {
     fill: var(--lr-chart-tick-color, var(--_lr-chart-tick-color));
     font-size: var(--lr-chart-tick-font-size, var(--_lr-chart-tick-font-size));

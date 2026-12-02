@@ -6726,6 +6726,8 @@ Listen to either name to handle each request once.
 
 ## `lr-treemap`
 
+In forced colors, each top-level category and its descendants share a texture with its legend swatch.
+
 Show how a total is divided among nested categories. The squarified SVG layout sizes tiles by
 weight, groups related tiles under their parent, and identifies top-level groups in the legend.
 Tile labels truncate or disappear when space is limited. The full label and formatted value are

@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorTextureStyles } from '../../../internal/forced-color-chart.js';
 
 export const styles = css`
   /* The viewBox follows this rendered box, so one user unit is one CSS pixel. */
@@ -46,13 +47,25 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
+    ${forcedColorTextureStyles}
+
+    .tile-shape, pattern {
+      forced-color-adjust: none;
+    }
+
     .tile-shape {
-      fill: Canvas;
+      fill: var(--_lr-treemap-tile-texture, Canvas);
       stroke: CanvasText;
     }
 
-    .tile-shape:where([data-branch]) {
-      fill: ButtonFace;
+    [part='legend-swatch'][data-encoding] {
+      forced-color-adjust: none;
+      --_lr-chart-pattern-ink: CanvasText;
+      color: CanvasText;
+      background-color: Canvas;
+      background-image: var(--_lr-chart-pattern);
+      background-size: var(--_lr-chart-pattern-step) var(--_lr-chart-pattern-step);
+      border-color: currentColor;
     }
 
     [part='tile']:where(:hover, :focus-visible) .tile-shape {
@@ -61,6 +74,9 @@ export const styles = css`
 
     [part='tile-label'] {
       color: CanvasText;
+      background-color: Canvas;
+      inline-size: fit-content;
+      max-inline-size: 100%;
     }
   }
 `;
