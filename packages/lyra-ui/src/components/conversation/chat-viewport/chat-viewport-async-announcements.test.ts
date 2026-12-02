@@ -9,8 +9,8 @@ class DeferredMessage extends HTMLElement {
 customElements.define('deferred-conversation-message', DeferredMessage);
 let lazyMessageId = 0;
 
-function announcements(): string[] {
-  const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
+function announcements(channel = 'polite'): string[] {
+  const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${channel}"]`);
   return Array.from(sink?.children ?? [], node => node.textContent ?? '');
 }
 
@@ -164,7 +164,7 @@ describe('deferred conversation announcements', () => {
     });
   }
 
-  for (const cancellation of ['remove-message', 'disconnect-viewport', 'disable-live'] as const) {
+  for (const cancellation of ['remove-message', 'disconnect-viewport', 'disable-live', 'restart-live', 'switch-channel', 'switch-to-settling', 'reconnect'] as const) {
     it(`keeps a completed reply silent after ${cancellation}`, async () => {
       const viewport = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite"></lr-chat-viewport>`);
       const message = document.createElement('deferred-conversation-message') as DeferredMessage;
@@ -178,11 +178,22 @@ describe('deferred conversation announcements', () => {
       await aTimeout(0);
       if (cancellation === 'remove-message') message.remove();
       else if (cancellation === 'disconnect-viewport') viewport.remove();
-      else { viewport.live = 'off'; await viewport.updateComplete; }
+      else if (cancellation === 'reconnect') {
+        const parent = viewport.parentNode!;
+        viewport.remove();
+        parent.appendChild(viewport);
+      } else if (cancellation === 'switch-channel') viewport.live = 'assertive';
+      else if (cancellation === 'switch-to-settling') viewport.liveSettle = 50;
+      else {
+        viewport.live = 'off';
+        if (cancellation === 'restart-live') viewport.live = 'polite';
+      }
+      await viewport.updateComplete;
       complete();
       await message.updateComplete;
       await aTimeout(0);
       expect(announcements()).to.deep.equal([]);
+      expect(announcements('assertive')).to.deep.equal([]);
     });
   }
 });

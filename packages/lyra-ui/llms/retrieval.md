@@ -1919,6 +1919,8 @@ tokens — `--lr-color-border`, `--lr-color-border-subtle`, `--lr-color-surface`
 
 ### `lr-source-card`
 
+The excerpt toggle’s accessible name combines its visible localized text with the source title.
+
 **Properties:**
 
 - `sourceId: string = ''` (attribute `source-id`) — stable identifier matching a

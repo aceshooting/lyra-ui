@@ -123,9 +123,29 @@ export class LyraResearchProgress extends LyraElement {
   /** Semantic level of the heading; `none` keeps the visible text without heading semantics. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
 
-  private get normalizedSteps(): DisplayStep[] {
+  private stepView?: {
+    source: readonly ResearchStep[];
+    count: number;
+    percent: number;
+    visible: readonly DisplayStep[];
+  };
+
+  private getStepView(): NonNullable<LyraResearchProgress['stepView']> {
+    const source = this.steps;
+    if (this.stepView?.source === source) return this.stepView;
+    const steps = this.normalizeSteps(source);
+    const completed = steps.filter((step) => step.status === 'completed').length;
+    return this.stepView = {
+      source,
+      count: steps.length,
+      percent: steps.length === 0 ? 0 : Math.round(progressPercent(completed, steps.length)),
+      visible: windowSteps(steps, MAX_RENDERED_STEPS),
+    };
+  }
+
+  private normalizeSteps(source: readonly ResearchStep[]): DisplayStep[] {
     const valid: DisplayStep[] = [];
-    for (const step of Array.isArray(this.steps) ? this.steps : []) {
+    for (const step of Array.isArray(source) ? source : []) {
       try {
         if (step && typeof step.label === 'string') {
           const terminal = normalizeAgentTerminalStatus(step.status);
@@ -164,17 +184,15 @@ export class LyraResearchProgress extends LyraElement {
   }
 
   override render(): TemplateResult {
-    const steps = this.normalizedSteps;
+    const { count, percent, visible } = this.getStepView();
     const visibleLabel = this.label === '' ? '' : (normalizeLabel(this.label) ?? this.localize('researchProgressLabel'));
     const groupLabel = retrievalSemanticLabel(this, visibleLabel);
     const level = resolveHeadingLevel(this.headingLevel, '2');
-    const completed = steps.filter((step) => step.status === 'completed').length;
-    const percent = steps.length === 0 ? 0 : Math.round(progressPercent(completed, steps.length));
     const formattedPercent = formatProgressPercent(this.effectiveLocale, percent);
     return html`
       <section part="base" role=${retrievalSemanticRole(this, 'group') ?? nothing} aria-label=${groupLabel ?? nothing}>
         <div part="label" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
-        ${steps.length === 0
+        ${count === 0
           ? html`<lr-empty part="empty" heading=${this.localize('researchProgressEmpty')}></lr-empty>`
           : html`
               <div
@@ -189,9 +207,9 @@ export class LyraResearchProgress extends LyraElement {
               >
                 <span part="progress-label">${formattedPercent}</span>
               </div>
-              <ol part="list">${windowSteps(steps, MAX_RENDERED_STEPS).map((step) => this.renderStep(step))}</ol>
+              <ol part="list">${visible.map((step) => this.renderStep(step))}</ol>
             `}
-        ${steps.length > MAX_RENDERED_STEPS
+        ${count > MAX_RENDERED_STEPS
           ? html`<p part="limit" role="note">${this.localize('researchProgressLimit', undefined, {
               count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_STEPS),
             })}</p>`

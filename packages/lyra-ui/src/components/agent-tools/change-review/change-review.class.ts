@@ -6,7 +6,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { bdi } from '../../../internal/bidi.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { contextualActionName, normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { styles } from './change-review.styles.js';
@@ -153,10 +153,14 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
       <lr-diff-view .oldText=${typeof hunk.before === 'string' ? hunk.before : ''}
         .newText=${typeof hunk.after === 'string' ? hunk.after : ''} layout="unified"></lr-diff-view>
       ${this.readonly ? nothing : html`<div part="actions">
-        ${(['keep', 'discard'] as const).map((next) => html`<button part="decision" data-agent-action="neutral" type="button"
-          data-decision=${next} aria-pressed=${decision === next ? 'true' : 'false'}
-          aria-label=${this.localize(next === 'keep' ? 'changeReviewKeepHunk' : 'changeReviewDiscardHunk', undefined, { label })}
-          ?disabled=${this.disabled} @click=${() => this.decide(file, hunk, next)}>${this.localize(next === 'keep' ? 'changeReviewKeep' : 'changeReviewDiscard')}</button>`)}
+        ${(['keep', 'discard'] as const).map((next) => {
+          const action = this.localize(next === 'keep' ? 'changeReviewKeep' : 'changeReviewDiscard');
+          const context = this.localize(next === 'keep' ? 'changeReviewKeepHunk' : 'changeReviewDiscardHunk', undefined, { label });
+          return html`<button part="decision" data-agent-action="neutral" type="button"
+            data-decision=${next} aria-pressed=${decision === next ? 'true' : 'false'}
+            aria-label=${contextualActionName(action, context)}
+            ?disabled=${this.disabled} @click=${() => this.decide(file, hunk, next)}>${action}</button>`;
+        })}
       </div>`}
     </section>`;
   }

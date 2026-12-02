@@ -3,7 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { nextId } from '../../../internal/a11y.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { styles } from './source-card.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -247,6 +247,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
       ? this.triggerPressed : nothing;
     const current = ['page', 'step', 'location', 'date', 'time', 'true', 'false'].includes(this.triggerCurrent ?? '')
       ? this.triggerCurrent : nothing;
+    const toggleText = this.localize(this.fullExpanded ? 'showLess' : 'showMore');
     return html`
       <div part="base" ?data-disabled=${this.disabled}>
         <button
@@ -266,11 +267,11 @@ export class LyraSourceCard extends LyraSourceCardBase {
               type="button"
               aria-expanded=${this.fullExpanded ? 'true' : 'false'}
               aria-controls=${this.fullId}
-              aria-label=${this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: this.titleText })}
+              aria-label=${contextualActionName(toggleText, this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: this.titleText }))}
               ?disabled=${this.disabled}
               @click=${this.toggleFull}
             >
-              ${this.localize(this.fullExpanded ? 'showLess' : 'showMore')}
+              ${toggleText}
             </button>`
           : nothing}
         <div part="full" id=${this.fullId} ?hidden=${!this.fullExpanded}>

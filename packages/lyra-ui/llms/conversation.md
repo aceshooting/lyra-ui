@@ -1956,8 +1956,8 @@ left-to-right direction inside mixed-direction content.
 - `coalesceMs: number = 50` (attribute `coalesce-ms`) — trailing-edge coalesce window, in ms, for
   `content` updates (see prose below).
 - `contentMode: StreamingTextContentMode = 'auto'` (attribute `content-mode`, reflected) — `auto`
-  uses `looksLikeMarkdown`; `plain` and `markdown` force their named paths. Invalid values render as
-  `auto` without installing a stale memoized decision.
+  detects Markdown in the displayed content. Explicit `plain` and `markdown` skip autodetection.
+  Returning to `auto` checks the current displayed text, as do invalid modes.
 - `languages?: Readonly<Record<string, ShikiLanguageInput>>` (property only) — forwarded verbatim to
   the composed `<lr-markdown>`'s own `languages`, the same fine-grained language-grammar scoping
   `<lr-code-block>`/`<lr-markdown>` support. Unset leaves the composed element's own default
@@ -3497,8 +3497,8 @@ no longer reports work in progress: `aria-busy="true"` or `status="streaming"` o
 `lr-streaming-text`). The text is sampled every delay, so text rendered in a child's own shadow
 root is followed too; the announcement lands between one and two delays after the last change.
 Values below `50` are raised to `50`; a non-finite value uses `1000`. A child removed before it
-settles, or that never gains text, is not announced; switching `live` to `off`, clearing
-`liveSettle`, or disconnecting drops pending announcements. An `lr-chat-message` moving from
+settles, or that never gains text, is not announced. Changing `live`, switching between eager
+and settled mode, or disconnecting drops pending announcements from the old session. An `lr-chat-message` moving from
 `streaming` to `sent` still makes its own short "Message complete." announcement; the settled
 announcement follows with the reply text.
 `label?: string` — accessible name

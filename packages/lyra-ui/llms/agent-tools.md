@@ -5147,7 +5147,8 @@ where each hunk is `{ id, label?, before, after, decision?: 'pending' | 'keep' |
 Files and per-file hunks need nonblank, unique ids; malformed duplicates normalize first-wins.
 An unlabeled hunk shows `changeReviewHunk` (`Change {index}`); while several files render, its
 region and keep/discard names use `changeReviewHunkInFile` (`Change {index} in {file}`) so they
-stay distinguishable across files.
+stay distinguishable across files. The accessible action name also includes the visible localized
+button wording when an override changes it.
 At most 200 files and 200 hunks total render, with a visible limit notice. Diff inputs use
 `lr-diff-view`'s own line limit. Arrays are clone-owned snapshots: reassign after changes.
 

@@ -171,6 +171,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     super.adoptedCallback();
     this.hostDescription.adopted();
     this.announcements.adopted();
+    this.resetAnnouncementSession();
   }
 
   
@@ -252,6 +253,25 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     else this.onContentMutations(records);
   });
   private readonly announcements = new AnnouncementSinkController(this);
+  private announcementGeneration = 0;
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    // Invalidate at assignment time. Multiple writes in one Lit update can otherwise
+    // restore the old settings before a pending child promise resumes.
+    const [name, previous] = args;
+    if (this.hasUpdated && (
+      (name === 'live' && previous !== this.live) ||
+      (name === 'liveSettle' && (previous == null) !== (this.liveSettle == null))
+    )) {
+      this.resetAnnouncementSession();
+    }
+    super.requestUpdate(...args);
+  }
+
+  private resetAnnouncementSession(): void {
+    this.announcementGeneration++;
+    this.clearSettlingNodes();
+  }
   private get announcementSink(): AnnouncementSink | undefined {
     this.announcements.setExclusiveChannel(this.livePoliteness);
     return this.livePoliteness ? this.announcements.current(this.livePoliteness) : undefined;
@@ -345,7 +365,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.clearKeyboardScrollIntent();
     this.scrollbarDragActive = false;
     this.followFocusRepair = null;
-    this.clearSettlingNodes();
+    this.resetAnnouncementSession();
     this.unreadBoundaryEl?.remove();
     this.unreadBoundaryEl = undefined;
   }
@@ -838,14 +858,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       return;
     }
     if (node.nodeType === Node.ELEMENT_NODE && (node as Element).localName.includes('-')) {
-      void this.announceAfterRender(node as Element);
+      void this.announceAfterRender(node as Element, sink, this.announcementGeneration);
     }
   }
 
-  private async announceAfterRender(node: Element): Promise<void> {
+  private async announceAfterRender(node: Element, sink: AnnouncementSink, generation: number): Promise<void> {
+    const current = () => generation === this.announcementGeneration && this.isConnected && node.parentNode === this;
     const registry = node.ownerDocument.defaultView?.customElements;
     if (!node.matches(':defined') && registry && !registry.get(node.localName)) {
       await registry.whenDefined(node.localName);
+      if (!current()) return;
     }
     try {
       const pending = (node as Element & { updateComplete?: unknown }).updateComplete;
@@ -858,8 +880,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     } catch {
       return;
     }
-    const sink = this.announcementSink;
-    if (!sink || !this.isConnected || node.parentNode !== this) return;
+    if (!current()) return;
     const text = this.announcementTextFor(node).replace(/\s+/g, ' ').trim();
     if (text) sink.announce(text);
   }

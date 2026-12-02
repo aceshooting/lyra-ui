@@ -40,3 +40,26 @@ for (const tag of ['lr-streaming-text', 'lr-streaming-text-core'] as const) {
     } finally { patterns.forEach((pattern,index) => { pattern.test = originals[index]!; }); el.remove(); }
   });
 }
+
+for (const tag of ['lr-streaming-text', 'lr-streaming-text-core'] as const) {
+  it(`${tag} only scans when autodetection is enabled`, async () => {
+    const el = document.createElement(tag);
+    el.contentMode = 'plain';
+    el.coalesceMs = 0;
+    el.content = '**bold** content';
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      const detector = () => (el as unknown as { markdownDetector?: { scannedCodeUnits: number } }).markdownDetector;
+      expect(detector()?.scannedCodeUnits ?? 0).equal(0);
+      el.contentMode = 'markdown';
+      el.content = '## Now a heading';
+      await el.updateComplete;
+      expect(detector()?.scannedCodeUnits ?? 0).equal(0);
+      el.contentMode = 'auto';
+      await el.updateComplete;
+      expect(detector()?.scannedCodeUnits ?? 0).greaterThan(0);
+      expect(el.shadowRoot!.querySelectorAll('.plain').length).equal(0);
+    } finally { el.remove(); }
+  });
+}

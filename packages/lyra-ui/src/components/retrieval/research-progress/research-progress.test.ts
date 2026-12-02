@@ -275,6 +275,39 @@ describe('blank label', () => {
     expect(el.shadowRoot!.querySelector('[part="limit"]')!.getAttribute('role')).to.equal('note');
   });
 
+  it('reuses step normalization across presentation changes and recomputes when steps change', async () => {
+    const input: ResearchStep[] = Array.from({ length: 1_000 }, (_, i) => ({
+      id: String(i), label: `Step ${i}`, status: 'completed',
+    }));
+    const el = await fixture<LyraResearchProgress>(html`<lr-research-progress .steps=${input}></lr-research-progress>`);
+    const projection = el as unknown as { normalizeSteps(rows: readonly ResearchStep[]): unknown };
+    const normalizeSteps = projection.normalizeSteps.bind(el);
+    let normalizedStepCount = 0;
+    projection.normalizeSteps = rows => {
+      normalizedStepCount += rows.length;
+      return normalizeSteps(rows);
+    };
+
+    el.label = 'Investigation';
+    el.size = 's';
+    await el.updateComplete;
+    el.strings = {
+      researchProgressStatusCompleted: 'Terminé',
+      researchProgressStatusRunning: 'En cours',
+      researchProgressLimit: '{count}',
+    };
+    el.setAttribute('lang', 'fr');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="status"]')!.textContent).to.equal('Terminé');
+    expect(normalizedStepCount).to.equal(0);
+
+    el.steps = [{ id: 'new', label: 'New step', status: 'running' }];
+    await el.updateComplete;
+    expect(normalizedStepCount).to.equal(1);
+    expect(el.shadowRoot!.querySelector('[part="progress"]')!.getAttribute('aria-valuenow')).to.equal('0');
+    expect(el.shadowRoot!.querySelector('[part="step"]')!.getAttribute('data-step-id')).to.equal('new');
+  });
+
   it('keeps the progress fill visible under forced colors', async () => {
     const { setForcedColors } = await import('../../../../test/wtr-media.js');
     try {

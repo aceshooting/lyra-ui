@@ -160,7 +160,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   // result that can't possibly have changed since the last scan.
   private lastScannedContent?: string;
   private lastScannedResult = false;
-  private readonly markdownDetector = new IncrementalMarkdownDetector();
+  private markdownDetector?: IncrementalMarkdownDetector;
 
   private readonly coalescer: Announcer;
 
@@ -224,9 +224,9 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     ) {
       this.coalescer.announce(this.content, { force: true });
     }
-    if (changed.has('displayedContent') && this.displayedContent !== this.lastScannedContent) {
+    if (this.contentMode !== 'plain' && this.contentMode !== 'markdown' && this.displayedContent !== this.lastScannedContent) {
       this.lastScannedContent = this.displayedContent;
-      this.lastScannedResult = this.markdownDetector.update(this.displayedContent);
+      this.lastScannedResult = (this.markdownDetector ??= new IncrementalMarkdownDetector()).update(this.displayedContent);
     }
   }
 

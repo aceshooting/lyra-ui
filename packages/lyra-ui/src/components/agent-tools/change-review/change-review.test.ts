@@ -78,6 +78,7 @@ describe('lr-change-review', () => {
   it('gates actions for disabled and readonly review and localizes copy', async () => {
     const el = await fixture<LyraChangeReview>(html`<lr-change-review disabled .files=${files} .strings=${{ changeReviewKeep: 'Garder' }}></lr-change-review>`);
     expect(el.shadowRoot!.textContent).to.include('Garder');
+    expect(el.shadowRoot!.querySelector('button')?.getAttribute('aria-label')).to.match(/^Garder\b/);
     expect((el.shadowRoot!.querySelector('button') as HTMLButtonElement).disabled).to.equal(true);
     el.disabled = false;
     el.readonly = true;

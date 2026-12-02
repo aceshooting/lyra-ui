@@ -4,7 +4,7 @@ import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
@@ -283,6 +283,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
 
   private renderConnector(connector: NormalizedConnector): TemplateResult {
     const action = this.actionFor(connector);
+    const actionText = action ? this.localize(ACTION_LABEL_KEY[action]) : '';
     return html`
       <div part="connector" role="listitem" data-connector-id=${connector.id}>
         <div part="connector-copy">
@@ -300,10 +301,10 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
                 appearance="outlined"
                 type="button"
                 exportparts="base:action-base, label:action-label"
-                aria-label=${this.localize(ACTION_ACCESSIBLE_LABEL_KEY[action], undefined, { name: connector.name })}
+                aria-label=${contextualActionName(actionText, this.localize(ACTION_ACCESSIBLE_LABEL_KEY[action], undefined, { name: connector.name }))}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestAction(connector, action)}
-              >${this.localize(ACTION_LABEL_KEY[action])}</lr-button>`
+              >${actionText}</lr-button>`
             : nothing}
         </div>
       </div>

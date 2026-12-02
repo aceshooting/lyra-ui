@@ -5,7 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -239,6 +239,8 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     const cancellable = CANCELLABLE_STATUSES.has(run.status);
     const tabindex = tabbable ? nothing : '-1';
     const actionLabel = normalizeLabel(run.label) ?? run.id;
+    const open = this.localize('open');
+    const cancel = this.localize('cancel');
     return html`
       <div part="run" role="listitem" data-run-id=${run.id}>
         <div part="run-copy">
@@ -252,20 +254,20 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
             data-agent-action="neutral"
             type="button"
             tabindex=${tabindex}
-            aria-label=${this.localize('backgroundRunsOpenFor', undefined, { label: actionLabel })}
+            aria-label=${contextualActionName(open, this.localize('backgroundRunsOpenFor', undefined, { label: actionLabel }))}
             ?disabled=${this.disabled}
             @click=${() => this.requestOpen(run.id)}
-          >${this.localize('open')}</button>
+          >${open}</button>
           ${cancellable
             ? html`<button
                 part="cancel"
                 data-agent-action="neutral"
                 type="button"
                 tabindex=${tabindex}
-                aria-label=${this.localize('backgroundRunsCancelFor', undefined, { label: actionLabel })}
+                aria-label=${contextualActionName(cancel, this.localize('backgroundRunsCancelFor', undefined, { label: actionLabel }))}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestCancel(run.id)}
-              >${this.localize('cancel')}</button>`
+              >${cancel}</button>`
             : nothing}
         </div>
       </div>

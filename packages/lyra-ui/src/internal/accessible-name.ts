@@ -30,6 +30,13 @@ export function labelWithVisibleText(visible: string, context?: string): string 
   return text && extra ? `${text} ${extra}` : text || extra;
 }
 
+/** Keep a localized contextual name when it already contains the visible action. */
+export function contextualActionName(visible: string, context: string): string {
+  const action = normalizeLabel(visible);
+  if (!action || context.toLowerCase().includes(action.toLowerCase())) return normalizeLabel(context) ?? '';
+  return labelWithVisibleText(action, context);
+}
+
 /** Default ceiling, in characters, for caller data quoted inside an accessible name. */
 const MAX_ACCESSIBLE_CONTEXT_LENGTH = 80;
 
