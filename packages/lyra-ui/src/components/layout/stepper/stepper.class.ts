@@ -505,6 +505,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private focusedChildStep?: LyraStep;
   /** The step last rendered as current, so hiding it can be reported as a forced move. */
   private currentChildStep?: LyraStep;
+  private stepChangeVersion = 0;
   private readonly stepperInternals = attachInternalsSafely(this);
   @state() private childCount = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -889,9 +890,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** Re-reads the direct `<lr-step>` children and pushes the derived state down to them. */
   private syncChildSteps(): void {
-    const steps = Array.from(this.children).filter(
-      (child): child is LyraStep => child.localName === tag('step')
-    );
+    const steps = this.readChildSteps();
     const hadChildren = this.childSteps.length > 0;
     this.childSteps = steps;
     const visible = this.visibleChildSteps;
@@ -920,6 +919,12 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     // The step count feeds `orientation="auto"`, so a changed count re-derives the axis too.
     if (countChanged && this.orientation === 'auto')
       this.updateEffectiveOrientation(this.orientationInlineSize(), true);
+  }
+
+  private readChildSteps(): LyraStep[] {
+    return Array.from(this.children).filter(
+      (child): child is LyraStep => child.localName === tag('step')
+    );
   }
 
   /** Publishes the `completed`, `loading` and `stacked` custom states. */
@@ -1002,30 +1007,46 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  unless vetoed, updates `active`, emits `lr-step-change` and announces the new position. Does
    *  nothing when the step does not exist, is hidden or disabled, or (while `linear`) cannot be reached yet. */
   goTo(name: string): void {
-    if (!this.childMode) return;
-    const steps = this.visibleChildSteps;
+    if (this.steps.length > 0) return;
+    const steps = this.readChildSteps().filter((step) => !step.hidden);
     const target = steps.find((step) => step.name === name);
     if (!target || !this.isReachable(target, steps)) return;
     const previousStep = this.resolveActiveStep(steps) ?? null;
     if (target === previousStep) return;
+    const active = this.active;
+    const version = this.stepChangeVersion;
+    const renderedPreviousStep = this.currentChildStep ?? previousStep;
     const detail: LyraStepChangeDetail = {
-      name: target.name,
+      name,
       previousName: previousStep?.name ?? null,
       step: target,
       previousStep,
     };
     if (this.emit('lr-before-step-change', detail, { cancelable: true }).defaultPrevented) return;
-    if (target.hasAttribute('hidden')) return;
-    this.active = target.name;
+    const canCommit = (children: readonly LyraStep[]): boolean =>
+      this.steps.length === 0 && children.find((step) => step.name === name) === target &&
+      this.isReachable(target, children);
+    if (this.active !== active || this.stepChangeVersion !== version ||
+        !canCommit(this.readChildSteps().filter((step) => !step.hidden))) return;
+    this.active = name;
+    const committedVersion = ++this.stepChangeVersion;
     void this.updateComplete.then(() => {
-      this.emit('lr-step-change', detail);
+      const visible = this.readChildSteps().filter((step) => !step.hidden);
+      if (!this.isConnected || this.stepChangeVersion !== committedVersion ||
+          this.active !== name || this.currentChildStep !== target ||
+          target === renderedPreviousStep || !canCommit(visible)) return;
       const format = getNumberFormat(this.effectiveLocale);
-      this.announcements.announcePolite(
-        this.localize('stepperStepPosition', undefined, {
-          current: format.format(this.activeIndex + 1),
-          total: format.format(this.childCount),
-        })
-      );
+      const announcement = this.localize('stepperStepPosition', undefined, {
+        current: format.format(visible.indexOf(target) + 1),
+        total: format.format(visible.length),
+      });
+      this.emit('lr-step-change', {
+        name,
+        previousName: renderedPreviousStep?.name ?? null,
+        step: target,
+        previousStep: renderedPreviousStep,
+      } satisfies LyraStepChangeDetail);
+      this.announcements.announcePolite(announcement);
     });
   }
 

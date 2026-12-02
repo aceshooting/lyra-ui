@@ -240,6 +240,42 @@ describe('lr-stepper child mode', () => {
       expect(changed).to.equal(0);
     });
 
+    for (const change of ['remove', 'disable', 'redirect'] as const) {
+      it(`does not commit a stale destination when the request listener changes ${change}`, async () => {
+        const el = await fixture<LyraStepper>(three());
+        const shipping = stepsOf(el)[1]!;
+        const changes: string[] = [];
+        el.addEventListener('lr-step-change', (event) => changes.push(event.detail.name));
+        el.addEventListener('lr-before-step-change', () => {
+          if (change === 'remove') shipping.remove();
+          if (change === 'disable') shipping.disabled = true;
+          if (change === 'redirect') el.active = 'pay';
+        }, { once: true });
+
+        el.goTo('shipping');
+        await el.updateComplete;
+
+        expect(el.active).to.equal(change === 'redirect' ? 'pay' : '');
+        expect(activeNames(el)).to.deep.equal([change === 'redirect' ? 'pay' : 'cart']);
+        expect(changes).to.deep.equal([]);
+      });
+    }
+
+    it('reports the final rendered transition when several destinations are requested together', async () => {
+      const el = await fixture<LyraStepper>(three());
+      const transitions: string[] = [];
+      el.addEventListener('lr-step-change', (event) => {
+        transitions.push(`${event.detail.previousName}>${event.detail.name}:${activeNames(el).join(',')}`);
+      });
+
+      el.goTo('shipping');
+      el.goTo('pay');
+      await el.updateComplete;
+
+      expect(transitions).to.deep.equal(['cart>pay:pay']);
+      await waitUntil(() => sinkTexts('polite').includes('Step 3 of 3'));
+    });
+
     it('announces the new position politely', async () => {
       const el = await fixture<LyraStepper>(three());
       el.goTo('shipping');

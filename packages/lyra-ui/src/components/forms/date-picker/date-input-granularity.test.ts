@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../../translations/ar.js';
 import '../../lr-date-input.js';
 import type { LyraDateInput } from './date-input.class.js';
@@ -63,6 +63,26 @@ describe('lr-date-input selection granularity', () => {
     expect(new FormData(form).get('span')).to.equal('2026-03-02/2026-03-15');
     expect(host.valueAsRange.to!.getDate()).to.equal(15);
     expect(host.validity.valid).to.equal(true);
+  });
+
+  it('updates the displayed and submitted week when inherited language changes its first weekday', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form lang="en-US"><lr-date-input name="span"
+      granularity="week" value="2026-03-04"></lr-date-input></form>`);
+    const host = form.querySelector<LyraDateInput>('lr-date-input')!;
+    host.open = true;
+    await host.updateComplete;
+    const picker = host.shadowRoot!.querySelector<LyraDatePicker>('[part="date-picker"]')!;
+    await picker.updateComplete;
+    const firstWeekday = () => picker.shadowRoot!.querySelector('[part="weekday"]')!.textContent!.trim();
+    expect(firstWeekday()).to.equal('Sun');
+    expect(new FormData(form).get('span')).to.equal('2026-03-01/2026-03-07');
+
+    form.lang = 'en-GB';
+    await waitUntil(() => firstWeekday() === 'Mon');
+
+    expect(host.value).to.equal('2026-03-02/2026-03-08');
+    expect(new FormData(form).get('span')).to.equal(host.value);
+    expect(picker.value).to.equal(host.value);
   });
 
 });

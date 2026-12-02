@@ -1708,6 +1708,8 @@ Set `granularity="month"` or `"year"` on `lr-date-input` to type and submit a si
 `YYYY-MM` or `YYYY` period, or choose it in the popup. Bounds and disabled dates must leave
 at least one selectable day in the period. With `granularity="week"`, picking or entering a day
 in single mode submits the whole week as `YYYY-MM-DD/YYYY-MM-DD` using `first-day-of-week`.
+When the effective locale changes the automatic first weekday, the committed week and
+submitted form value follow the new calendar.
 The default `day` granularity keeps the usual date and range fields.
 
 Style the `lr-date-input` label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and

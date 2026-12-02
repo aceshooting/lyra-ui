@@ -978,6 +978,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private now = (): Date => new Date();
 
   private _granularity: LyraDatePickerGranularity = 'day';
+  private reconciledWeekStart?: number;
 
   /** Select one day, whole week, month (YYYY-MM) or year (YYYY). Month and year select one period in either mode.
    * @default 'day'
@@ -995,9 +996,20 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.requestUpdate('granularity', old);
   }
 
-  private reconcilePeriodValue(): void {
-    const { dirty } = this.captureLiveValueCheckpoint();
-    const value = this.normalizeCommittedValue(dirty ? this.value : this.defaultValue);
+  private reconcilePeriodValue(rebaseWeek = false): void {
+    const { dirty, value: current } = this.captureLiveValueCheckpoint();
+    let source = dirty ? current : this.defaultValue;
+    if (dirty && rebaseWeek && source) {
+      // Canonical values store week boundaries. Keep the centre of each selected week as
+      // its anchor when those boundaries move, including a pending range's sole endpoint.
+      source = source.split('/').map((part, index) => {
+        const date = parseISO(part);
+        if (!date) return part;
+        const anchor = localDate(date.getFullYear(), date.getMonth(), date.getDate() + (index === 0 ? 3 : -3));
+        return formatISO(anchor.getFullYear() < 0 || anchor.getFullYear() > 9999 ? date : anchor);
+      }).join('/');
+    }
+    const value = this.normalizeCommittedValue(source);
     this.restoreLiveValueCheckpoint({ dirty, value });
     this.internals.setFormValue(this.isIncompleteRangeValue(value) ? '' : value);
   }
@@ -1497,8 +1509,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.granularity === 'week' && (changed.has('firstDayOfWeek') || changed.has('locale') || changed.has('mode'))) {
-      this.reconcilePeriodValue();
+    if (this.granularity === 'week') {
+      const firstDay = resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
+      const rebase = this.reconciledWeekStart !== undefined && firstDay !== this.reconciledWeekStart;
+      this.reconciledWeekStart = firstDay;
+      if (rebase || changed.has('firstDayOfWeek') || changed.has('locale') || changed.has('mode')) {
+        this.reconcilePeriodValue(rebase && !changed.has('value') && !changed.has('granularity'));
+      }
+    } else {
+      this.reconciledWeekStart = undefined;
     }
     if (changed.has('open')) {
       if (this.open && this.isConnected) {
