@@ -76,6 +76,27 @@ describe('lr-lightbox slotted items', () => {
     expect(trigger('c').getAttribute('tabindex')).to.equal('0');
   });
 
+  it('names standalone URL-only link and source-less button triggers and passes axe', async () => {
+    const linkItem = await fixture<LyraLightboxItem>(html`<lr-lightbox-item
+      src="photos/full.jpg" thumbnail=${svg('red')}></lr-lightbox-item>`);
+    const buttonItem = await fixture<LyraLightboxItem>(html`<lr-lightbox-item
+      thumbnail=${svg('red')} .strings=${{ open: 'Preview artwork' }}>
+      <template><p>Slide content</p></template>
+    </lr-lightbox-item>`);
+    const trigger = (item: LyraLightboxItem) => item.shadowRoot!.querySelector('[part="trigger"]')!;
+    expect(trigger(linkItem).getAttribute('aria-label')).to.equal('Open');
+    expect(trigger(buttonItem).getAttribute('aria-label')).to.equal('Preview artwork');
+    await expect(linkItem).to.be.accessible();
+    await expect(buttonItem).to.be.accessible();
+
+    linkItem.setAttribute('aria-label', 'Open harbour');
+    await linkItem.updateComplete;
+    expect(trigger(linkItem).getAttribute('aria-label')).to.equal('Open harbour');
+    linkItem.removeAttribute('aria-label');
+    linkItem.append('Harbour');
+    await waitUntil(() => !trigger(linkItem).hasAttribute('aria-label'));
+  });
+
   it('leaves modified clicks to the browser so a link can still open in a new tab', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <lr-lightbox label="x"><lr-lightbox-item src="#one"><img src=${svg('red')} alt="One" /></lr-lightbox-item></lr-lightbox>

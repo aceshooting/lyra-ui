@@ -1726,6 +1726,31 @@ it('repeats fallback highlight jumps through scrollToAnchor and reports missing 
   expect(results).to.deep.equal([true, true, false]);
 });
 
+it('drops an imperative fallback result that resolves after close', async () => {
+  const el = await fixture<LyraDocumentViewer>(html`
+    <lr-document-viewer open name="chart.png" mime-type="image/png"
+      src="data:image/png;base64,iVBORw0KGgo="></lr-document-viewer>
+  `);
+  const preview = el.shadowRoot!.querySelector('lr-document-preview')!;
+  let started!: () => void;
+  let finish!: (found: boolean) => void;
+  const entered = new Promise<void>(resolve => { started = resolve; });
+  preview.scrollToAnchor = () => {
+    started();
+    return new Promise(resolve => { finish = resolve; });
+  };
+  const results: boolean[] = [];
+  el.addEventListener('lr-anchor-result', event => { results.push(event.detail.found); });
+
+  const jump = el.scrollToAnchor('same-id');
+  await entered;
+  el.open = false;
+  await el.updateComplete;
+  finish(true);
+  expect(await jump).to.equal(false);
+  expect(results).to.deep.equal([]);
+});
+
 it('delegates repeated anchor jumps only to a capable open renderer', async () => {
   if (!customElements.get('x-document-anchor-target')) {
     customElements.define('x-document-anchor-target', class extends HTMLElement {

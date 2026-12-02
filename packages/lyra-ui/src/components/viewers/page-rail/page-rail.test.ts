@@ -238,6 +238,41 @@ describe('lr-page-rail', () => {
     expect(el.page).to.equal(3);
   });
 
+  it('adopts the snapshot channel when a bound element upgrades in place', async () => {
+    const targetTag = 'test-page-rail-late-upgrade';
+    const target = document.createElement(targetTag);
+    target.id = 'late-upgrade-source';
+    const wrapper = await fixture<HTMLElement>(html`<div>${target}<lr-page-rail for=${target.id}></lr-page-rail></div>`);
+    const rail = wrapper.querySelector<LyraPageRail>('lr-page-rail')!;
+    await rail.updateComplete;
+
+    class UpgradedSource extends HTMLElement implements PageThumbnailSource {
+      page = 1;
+      pageViewerSnapshot: LyraPageViewerSnapshot = { identity: 1, status: 'ready', page: 1, pageCount: 3 };
+      async renderPageThumbnail(): Promise<boolean> { return true; }
+      publish(snapshot: LyraPageViewerSnapshot): void {
+        this.pageViewerSnapshot = snapshot;
+        this.dispatchEvent(new CustomEvent('lr-page-viewer-state-change', { detail: { snapshot } }));
+      }
+    }
+    customElements.define(targetTag, UpgradedSource);
+    const viewer = target as UpgradedSource;
+    const renderedCount = () => {
+      const source = rail.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')?.source;
+      return source && 'count' in source ? source.count : undefined;
+    };
+    viewer.publish(viewer.pageViewerSnapshot);
+    viewer.dispatchEvent(new CustomEvent('lr-load', { detail: { pageCount: 3 } }));
+    await waitUntil(() => renderedCount() === 3);
+    viewer.publish({ identity: 2, status: 'loading', page: 1, pageCount: 0 });
+    await rail.updateComplete;
+    expect(renderedCount()).to.equal(0);
+    viewer.dispatchEvent(new CustomEvent('lr-load', { detail: { pageCount: 6 } }));
+    viewer.publish({ identity: 2, status: 'error', page: 1, pageCount: 0 });
+    await rail.updateComplete;
+    expect(renderedCount()).to.equal(0);
+  });
+
   it('avoids target lookups for unrelated subtree edits and rebinds after a moved ancestor loses its id target', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div><section><div id="bounded-source"></div></section><aside><div></div></aside>

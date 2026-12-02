@@ -525,7 +525,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     await this.updateComplete;
     if (!this.open) return false;
     if (this.renderState.kind === 'fallback') {
-      const found = (await this.fallbackPreviewEl?.scrollToAnchor(target)) ?? false;
+      const generation = this.generation;
+      const preview = this.fallbackPreviewEl;
+      const found = (await preview?.scrollToAnchor(target)) ?? false;
+      if (generation !== this.generation || !this.isConnected || !this.open || this.fallbackPreviewEl !== preview) return false;
       this.emit('lr-anchor-result', { found });
       return found;
     }

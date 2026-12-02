@@ -201,6 +201,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private viewerSnapshotStatus?: LyraPageViewerStatus;
 
   private readonly onViewerLoad = (e: Event): void => {
+    if (this.viewerSnapshotStatus !== undefined || this.boundViewer?.pageViewerSnapshot) return;
     this.resolvedPageCount = finiteCount(
       (e as CustomEvent<{ pageCount: number }>).detail?.pageCount ?? 0,
       0,
@@ -212,12 +213,13 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   };
 
   private readonly onViewerPageChange = (e: Event): void => {
+    if (this.viewerSnapshotStatus !== undefined || this.boundViewer?.pageViewerSnapshot) return;
     this.page = (e as CustomEvent<{ page: number }>).detail.page;
   };
 
   private readonly onViewerStateChange = (event: Event): void => {
     const viewer = this.boundViewer;
-    if (!viewer) return;
+    if (!viewer || event.target !== viewer) return;
     const eventSnapshot = (event as CustomEvent<LyraPageViewerStateChangeDetail>).detail?.snapshot;
     // Read the source's current snapshot first. A delayed/replayed event must not regress the rail
     // to an older document identity after the source has already committed a replacement.
@@ -330,9 +332,11 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     this.invalidateThumbnails();
     this.boundViewer = next;
     if (!next) return;
-    if (next.pageViewerSnapshot) {
-      next.addEventListener('lr-page-viewer-state-change', this.onViewerStateChange);
-      this.applyViewerSnapshot(next.pageViewerSnapshot);
+    // An element resolved by id can acquire the snapshot API when it upgrades in place.
+    next.addEventListener('lr-page-viewer-state-change', this.onViewerStateChange);
+    const snapshot = next.pageViewerSnapshot;
+    if (snapshot) {
+      this.applyViewerSnapshot(snapshot);
     } else {
       this.page = next.page || this.page;
       next.addEventListener('lr-load', this.onViewerLoad);

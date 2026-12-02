@@ -702,25 +702,29 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Scrolls a `region` highlight into view (image format only). See `<lr-svg-viewer>`'s
    *  identical method for the id/anchor-reference resolution and no-retry-loop rationale. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    const { src, mimeType, ownerDocument } = this;
+    const regions = this._regionHighlights;
     let region: ProjectedRegionHighlight | undefined;
     if (typeof target === 'string') {
-      region = this._regionHighlights.find((highlight) => highlight.id === target);
+      region = regions.find((highlight) => highlight.id === target);
     } else {
       const directHighlight = this.highlights.find((highlight) => highlight.anchor === target);
       if (directHighlight) {
-        region = this._regionHighlights.find((highlight) => highlight.id === directHighlight.id);
+        region = regions.find((highlight) => highlight.id === directHighlight.id);
       } else {
         const targetRegion = projectRegionAnchor(target);
         if (targetRegion) {
-          region = this._regionHighlights.find((highlight) =>
+          region = regions.find((highlight) =>
             sameRegionRect(highlight.anchor, targetRegion),
           );
         }
       }
     }
-    const ready = classifyFormat(this.mimeType) === 'image' && safeMediaSrc(this.src) !== null;
+    const ready = classifyFormat(mimeType) === 'image' && safeMediaSrc(src) !== null;
     if (!region || !ready) return false;
     await this.updateComplete;
+    if (!this.isConnected || this.ownerDocument !== ownerDocument || this.src !== src
+      || this.mimeType !== mimeType || this._regionHighlights !== regions) return false;
     // A constant selector plus exact comparison works in partial/adopted DOM realms without
     // depending on the ambient `CSS.escape`, and accepts ids containing selector punctuation.
     const regionElement = [...this.renderRoot.querySelectorAll('[part~="region-highlight"][data-id]')]

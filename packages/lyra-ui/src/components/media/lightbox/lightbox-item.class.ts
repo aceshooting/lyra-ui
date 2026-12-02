@@ -2,6 +2,9 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { slotContentKind } from '../../../internal/slot-content.js';
 import { playIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref, safeMediaSrc } from '../../../internal/safe-url.js';
@@ -10,6 +13,10 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles } from './lightbox-item.styles.js';
 import { chooseSrcsetCandidate } from '../../../internal/srcset.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The kind of media an item shows in the lightbox. */
 export type LyraLightboxItemType = 'image' | 'video';
@@ -25,9 +32,12 @@ function dimension(value: unknown): number | undefined {
 /**
  * `<lr-lightbox-item>` -- one image or video of an `<lr-lightbox>`, wrapping the thumbnail that
  * opens it. It mirrors `wa-lightbox-item`. Each item renders a real link to its full-size media
- * (`src`), so a gallery still works without JavaScript and when opened in a new tab; the parent
- * lightbox intercepts a plain click and opens at that item instead. An item without `src` renders
- * a button-like trigger with the same keyboard behavior.
+ * (`src`) into its shadow DOM. A server-rendered item keeps that link without client JavaScript,
+ * and modified clicks follow it normally. The parent lightbox intercepts a plain click and opens
+ * at that item instead. An item without `src` renders
+ * a button-like trigger with the same keyboard behavior. A nonblank host `aria-label` names
+ * either trigger. Otherwise it uses the visible thumbnail content, the item's alternative text,
+ * or the localized `open` label.
  *
  * Every URL is validated before use: the link `href` must pass `safeLinkHref()` and the media
  * handed to the lightbox must pass `safeMediaSrc()`; a rejected URL leaves the trigger a button
@@ -43,7 +53,7 @@ function dimension(value: unknown): number | undefined {
  * The lightbox copies the template's content into the slide only while that slide is shown, so
  * nothing in it loads or runs before then, and removes the copy when the slide changes or the
  * viewer closes. The copy is light DOM, so page styles apply. `src` is optional for such an item
- * (it still becomes the no-JavaScript link when set), `width` and `height` give the slide its
+ * (it provides the server-rendered link when set), `width` and `height` give the slide its
  * proportions, and custom content cannot be zoomed. The slotted `<img>` or `thumbnail` remains
  * the item's page thumbnail and its thumbnail in the strip.
  *
@@ -66,6 +76,14 @@ function dimension(value: unknown): number | undefined {
  * @since 32.1.0
  */
 export class LyraLightboxItem extends LyraElement {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    open: LYRA_DEFAULT_open,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   static override styles = [LyraElement.styles, styles];
 
   @query('[part="trigger"]') private triggerEl?: HTMLAnchorElement;
@@ -75,7 +93,7 @@ export class LyraLightboxItem extends LyraElement {
   @property({ reflect: true, converter: literalSetConverter(ITEM_TYPES, 'image') })
   type: LyraLightboxItemType = 'image';
 
-  /** URL of the full-size image or video. The trigger links to it, so the item works without JavaScript. */
+  /** URL of the full-size image or video. The trigger links to it, including in server-rendered HTML without client JavaScript. */
   @property() src = '';
 
   /** Image sources for the full-size image, in `<img srcset>` format. */
@@ -177,7 +195,7 @@ export class LyraLightboxItem extends LyraElement {
     );
     this.toggleAttribute('data-empty', !hasContent && !this.thumbnail);
     setCustomState(this.itemInternals, 'empty', !hasContent && !this.thumbnail);
-    this.notifyLightbox();
+    this.requestUpdate();
   };
 
   /** Without a usable URL the trigger is not a real link, so it takes a button's keyboard behavior. */
@@ -190,11 +208,15 @@ export class LyraLightboxItem extends LyraElement {
 
   protected override render(): TemplateResult {
     const href = safeLinkHref(this.src) ?? undefined;
-    const decorative = this.thumbnailElement?.alt === '' && !this.textContent?.trim();
-    const name = decorative && this.alt ? this.alt : undefined;
     const width = dimension(this.width);
     const height = dimension(this.height);
     const thumbnail = safeMediaSrc(this.thumbnail);
+    const thumbnailImage = this.thumbnailElement;
+    const content = slotContentKind(this);
+    const nativeName = content === 1 || normalizeLabel(thumbnailImage?.alt)
+      || (thumbnail && normalizeLabel(this.alt) && content === 0);
+    const name = normalizeLabel(hostAriaLabel(this))
+      ?? (nativeName ? undefined : normalizeLabel(this.alt) ?? this.localize('open'));
     return html`
       <a
         part="trigger"

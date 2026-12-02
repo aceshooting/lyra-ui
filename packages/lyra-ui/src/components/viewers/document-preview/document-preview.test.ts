@@ -2029,6 +2029,21 @@ it("moves focus across region-highlight actions with ArrowDown/ArrowUp and clamp
   expect(viewer.shadowRoot!.activeElement === actions[1]).to.be.true;
 });
 
+it('discards a pending region jump after highlights or image source change', async () => {
+  const highlight = { id: 'reused', anchor: { kind: 'region' as const, rect: { x: 5, y: 15, width: 12, height: 15 } } };
+  const viewer = await fixture<LyraDocumentPreview>(html`<lr-document-preview
+    mime-type="image/png" src=${IMAGE_DATA_URI} .highlights=${[highlight]}></lr-document-preview>`);
+  const replacement = { ...highlight, anchor: { ...highlight.anchor, rect: { ...highlight.anchor.rect, x: 75 } } };
+  const first = viewer.scrollToAnchor(highlight.anchor);
+  viewer.highlights = [replacement];
+  expect(await first).to.equal(false);
+  expect(await viewer.scrollToAnchor(replacement.anchor)).to.equal(true);
+
+  const second = viewer.scrollToAnchor('reused');
+  viewer.src = `${IMAGE_DATA_URI}#replacement`;
+  expect(await second).to.equal(false);
+});
+
 it('leaves modified and composing arrow keys to the browser in the region action list', async () => {
   const viewer = await fixture<LyraDocumentPreview>(html`
     <lr-document-preview mime-type="image/png" src=${IMAGE_DATA_URI}></lr-document-preview>

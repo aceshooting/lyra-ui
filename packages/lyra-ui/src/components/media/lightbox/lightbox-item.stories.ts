@@ -22,8 +22,7 @@ export const Default: StoryObj = {
         <img src=${blue} alt="Blue swatch" width="160" height="90" />
         <span slot="caption">Blue</span>
       </lr-lightbox-item>
-      <lr-lightbox-item src=${amber} alt="Amber swatch" width="640" height="360">
-        <img src=${amber} alt="Amber swatch" width="160" height="90" />
+      <lr-lightbox-item src=${amber} thumbnail=${amber} aria-label="Open amber swatch" width="160" height="90">
         <span slot="caption">Amber</span>
       </lr-lightbox-item>
     </lr-lightbox>
