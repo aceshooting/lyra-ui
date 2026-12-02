@@ -1075,7 +1075,7 @@ it('withholds fit-mode geometry until its first ResizeObserver measurement', asy
   }
 });
 
-it('reproduces the SSR fallback before enabling fit measurement during hydration', async () => {
+it('keeps the hydrated fallback nodes until fit measurement has a usable size', async () => {
   const callbacks: ResizeObserverCallback[] = [];
   const OriginalRO = window.ResizeObserver;
   class FakeResizeObserver implements ResizeObserver {
@@ -1105,8 +1105,20 @@ it('reproduces the SSR fallback before enabling fit measurement during hydration
     expect(el.shadowRoot!.querySelectorAll('[part="bar"]')).to.have.length(2);
     expect(el.shadowRoot!.querySelectorAll('[part="grid-line"]')).to.have.length.greaterThan(0);
 
-    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="bar"]').length === 0);
-    expect(el.shadowRoot!.querySelectorAll('[part="grid-line"]')).to.have.length(0);
+    const [bar] = el.shadowRoot!.querySelectorAll('[part="bar"]');
+    const [tick] = el.shadowRoot!.querySelectorAll('[part="axis-label"][data-axis="y"]');
+    const chart = el as unknown as { fitMeasurementAvailable: boolean };
+    await waitUntil(() => chart.fitMeasurementAvailable, 'the browser measurement seed ran');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="bar"]') === bar).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="axis-label"][data-axis="y"]') === tick).to.equal(true);
+
+    callbacks[0]!(
+      [{ target: el.shadowRoot!.querySelector('svg')!, contentBoxSize: [{ inlineSize: 0, blockSize: 280 }] } as unknown as ResizeObserverEntry],
+      {} as ResizeObserver,
+    );
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="bar"]') === bar).to.equal(true);
 
     callbacks[0]!(
       [{ target: el.shadowRoot!.querySelector('svg')!, contentBoxSize: [{ inlineSize: 320, blockSize: 280 }] } as unknown as ResizeObserverEntry],
@@ -1116,6 +1128,8 @@ it('reproduces the SSR fallback before enabling fit measurement during hydration
 
     expect(el.shadowRoot!.querySelector('svg')?.getAttribute('viewBox')).to.equal('0 0 320 280');
     expect(el.shadowRoot!.querySelectorAll('[part="bar"]')).to.have.length(2);
+    expect(el.shadowRoot!.querySelector('[part="bar"]') === bar).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="axis-label"][data-axis="y"]') === tick).to.equal(true);
   } finally {
     (window as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver = OriginalRO;
   }

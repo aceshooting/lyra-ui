@@ -1139,6 +1139,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Browser-only fit measurement begins after the first hydrated render so the server fallback
    * stays structurally identical during hydration. */
   @state() private fitMeasurementAvailable = false;
+  private keepHydratedFitGeometry = false;
   /** One roving tab stop across all bar/point marks. */
   private _activeMarkIndex = 0;
   private get activeMarkIndex(): number { return this._activeMarkIndex; }
@@ -1336,13 +1337,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       const svgEntry = entries.find((entry) => entry.target === target);
       if (svgEntry) {
         const box = svgEntry.contentBoxSize?.[0];
-        if (box) {
-          this.plotWidth = box.inlineSize;
-          this.plotHeight = box.blockSize;
-        } else {
-          const rect = target.getBoundingClientRect();
-          this.plotWidth = rect.width;
-          this.plotHeight = rect.height;
+        const { width, height } = box
+          ? { width: box.inlineSize, height: box.blockSize }
+          : target.getBoundingClientRect();
+        if (!this.keepHydratedFitGeometry || (width > 0 && height > 0)) {
+          this.keepHydratedFitGeometry = false;
+          this.plotWidth = width;
+          this.plotHeight = height;
         }
         // Do not fit here: plotWidth/plotHeight just changed, but the DOM (the
         // `data-title-extent`/tick geometry a fit pass reads) still reflects the previous,
@@ -1442,8 +1443,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const shouldSync = this.preparedModel?.kind !== 'series' && this.isConnected && typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '';
     if (this.chartSync.enabled !== shouldSync) this.chartSync.update(this.syncGroup, shouldSync);
     // A browser-only mount can wait for ResizeObserver before drawing coordinate-based geometry.
-    // A hydrated mount must first reproduce the SSR fallback, then switch to measured geometry on
-    // its following update or Lit rejects the server-rendered iterable during hydration.
+    // A hydrated mount keeps its server geometry until the actual measurement arrives. The
+    // browser seed alone can run first, and must not blank the adopted marks and tick nodes.
+    if (!this.hasUpdated) this.keepHydratedFitGeometry = this.renderSlotPresence(false);
     this.seedFirstRenderState(() => {
       this.refreshFitMeasurementAvailability();
     });
@@ -2034,6 +2036,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return (
       this.layout === 'fit' &&
       this.fitMeasurementAvailable &&
+      !this.keepHydratedFitGeometry &&
       (this.plotWidth <= 0 || this.plotHeight <= 0)
     );
   }
