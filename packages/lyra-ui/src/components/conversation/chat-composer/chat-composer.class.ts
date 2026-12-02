@@ -212,8 +212,10 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   while focused and is omitted under `frame="plain"`.
  * @cssprop [--lr-chat-composer-padding=var(--lr-space-s)] - Padding of the card (`[part="base"]`).
  *   `frame="plain"` still zeroes it, same as the background/border-color/radius hooks above.
- * @cssprop [--lr-chat-composer-gap=var(--lr-space-xs)] - Row gap between the `toolbar`, `chips` and
- *   `row` sections stacked inside `[part="base"]`.
+ * @cssprop [--lr-chat-composer-gap=var(--lr-space-xs)] - Gap between visible sections stacked
+ *   inside `[part="base"]`, including the toolbar when placed above the draft.
+ * @cssprop [--lr-chat-composer-chips-gap=var(--lr-space-xs)] - CSS gap between attachment chips
+ *   and between wrapped chip rows inside `[part="chips"]`. Toolbar items use `--lr-space-xs`.
  * @cssprop [--lr-chat-composer-focus-shadow=inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)] -
  *   The `frame="plain"` focus affordance painted on `[part="base"]:focus-within`, replacing the
  *   card's border-color shift with an underline since there is no border left to recolor under

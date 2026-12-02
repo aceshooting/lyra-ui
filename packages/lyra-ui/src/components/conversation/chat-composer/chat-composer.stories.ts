@@ -123,8 +123,14 @@ export const SubmissionValidationGate: Story = {
 };
 
 export const WithStartAndChips: Story = {
+  parameters: {
+    docs: { description: { story: 'Use `--lr-chat-composer-chips-gap` to compact the attachment tray independently of the composer rows.' } },
+  },
   render: () => html`
-    <lr-chat-composer placeholder="Message the assistant…" style="max-width: 32rem; display: block;">
+    <lr-chat-composer
+      placeholder="Message the assistant…"
+      style="max-width: 32rem; --lr-chat-composer-chips-gap: var(--lr-space-2xs)"
+    >
       <button
         slot="start"
         type="button"

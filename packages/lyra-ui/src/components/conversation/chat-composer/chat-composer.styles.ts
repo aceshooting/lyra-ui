@@ -74,7 +74,7 @@ export const styles = css`
   [part='chips'] {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-chat-composer-chips-gap, var(--lr-space-xs));
   }
   [part='chips'][hidden] {
     display: none;

@@ -2161,6 +2161,48 @@ describe('card chrome theming hooks', () => {
     expect(chrome.rowGap).to.equal('20px');
   });
 
+  for (const toolbarPlacement of ['above', 'actions']) {
+    it(`sets the attachment chip gap independently with the toolbar at ${toolbarPlacement}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`
+        <div>
+          <lr-chat-composer actions-layout="below" toolbar-placement=${toolbarPlacement}>
+            <button slot="toolbar" type="button">Model</button>
+            <button slot="toolbar" type="button">Options</button>
+            <span slot="chips">notes.txt</span>
+            <span slot="chips">report.pdf</span>
+          </lr-chat-composer>
+        </div>
+      `);
+      const el = wrapper.querySelector<LyraChatComposer>('lr-chat-composer')!;
+      await el.updateComplete;
+      const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+      const chips = part('chips');
+      const toolbar = part('toolbar');
+      const row = part('row');
+      expect(getComputedStyle(chips).display).to.equal('flex');
+      expect(getComputedStyle(toolbar).display).to.equal('flex');
+      expect(toolbar.parentElement === (toolbarPlacement === 'actions' ? row : base(el))).to.be.true;
+      const toolbarGap = getComputedStyle(toolbar).gap;
+      const rowGap = getComputedStyle(row).gap;
+      expect(getComputedStyle(chips).gap).to.equal(toolbarGap);
+      expect(getComputedStyle(base(el)).gap).to.equal(toolbarGap);
+
+      wrapper.style.setProperty('--lr-chat-composer-chips-gap', '1px 2px');
+      el.style.setProperty('--lr-chat-composer-gap', '20px');
+      expect(getComputedStyle(chips).rowGap).to.equal('1px');
+      expect(getComputedStyle(chips).columnGap).to.equal('2px');
+      expect(getComputedStyle(base(el)).gap).to.equal('20px');
+      expect(getComputedStyle(toolbar).gap).to.equal(toolbarGap);
+      expect(getComputedStyle(row).gap).to.equal(rowGap);
+
+      el.style.setProperty('--lr-chat-composer-chips-gap', '0px');
+      expect(getComputedStyle(chips).gap).to.equal('0px');
+      el.style.removeProperty('--lr-chat-composer-chips-gap');
+      wrapper.style.removeProperty('--lr-chat-composer-chips-gap');
+      expect(getComputedStyle(chips).gap).to.equal(toolbarGap);
+    });
+  }
+
   it('leaves the card padding/gap byte-identical when the hooks are unset', async () => {
     const control = (await fixture(html`<lr-chat-composer></lr-chat-composer>`)) as LyraChatComposer;
     const tokened = (await fixture(html`
