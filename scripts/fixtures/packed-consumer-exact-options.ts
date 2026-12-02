@@ -7,7 +7,8 @@ import type {
 } from '@aceshooting/lyra-ui/components/lr-map.js';
 import { getLyraEventTarget } from '@aceshooting/lyra-ui/utilities/event-target.js';
 import { createScopedRegistry } from '@aceshooting/lyra-ui/utilities/scoped-registry.js';
-import type { LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
+import { lyraThemeBootstrapPlugin, type LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
+import { defineConfig, type Plugin } from 'vite';
 import type { RegisteredAnimationSpec, LyraStyle } from '@aceshooting/lyra-ui';
 import { createAgentStreamState, createProviderSnapshotBudget, type ProviderSnapshotLimits } from '@aceshooting/lyra-ui/ai';
 import type { LyraExportButton } from '@aceshooting/lyra-ui/components/lr-export-button.js';
@@ -34,6 +35,8 @@ export const layer: LyraMapRasterDataLayer = {
   source: { tiles: ['https://example.org/{z}/{x}/{y}'], attribution: undefined, tileSize: undefined },
 };
 export const plugin: LyraThemeBootstrapPluginOptions = { storageKey: undefined };
+export const vitePlugin: Plugin = lyraThemeBootstrapPlugin(plugin);
+export const viteConfig = defineConfig({ plugins: [vitePlugin] });
 
 declare const inputEvent: Event;
 const fieldTarget = getLyraEventTarget(inputEvent, LyraInput);

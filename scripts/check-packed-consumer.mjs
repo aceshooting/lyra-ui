@@ -686,6 +686,7 @@ async function writeFixture(
     // resolver lottery. Pin the exact toolchain already exercised by this repository's lockfile.
     typescript: fixtureToolchain.typescript,
     vite: fixtureToolchain.vite,
+    '@types/node': fixtureToolchain['@types/node'],
   };
   if (withOptionalPeers) {
     Object.assign(devDependencies, {
