@@ -652,7 +652,7 @@ describe('navigation lifecycle and theme sync', () => {
       await el.updateComplete;
       expect(frameOf(el) === oldFrame).to.equal(false);
       expect(frameOf(el).getAttribute('sandbox')).to.equal('allow-same-origin');
-      await eventually(() => el.contentDocument?.documentElement.getAttribute('data-lr-theme') === 'dark');
+      await eventually(() => el.contentDocument?.documentElement?.getAttribute('data-lr-theme') === 'dark');
       el.withThemeSync = false;
       await el.updateComplete;
       expect(el.contentDocument?.documentElement.getAttribute('data-lr-theme')).to.equal(null);
@@ -668,17 +668,17 @@ describe('navigation lifecycle and theme sync', () => {
       <lr-zoomable-frame with-theme-sync sandbox="allow-same-origin" .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
     `);
     el.style.setProperty(token, 'blue');
-    await eventually(() => el.contentDocument?.documentElement.style.getPropertyValue(token) === 'blue');
+    await eventually(() => el.contentDocument?.documentElement?.style.getPropertyValue(token) === 'blue');
     const oldFrame = frameOf(el);
     el.withThemeSync = false;
     el.srcdoc = '<html style="--lr-theme-preview-accent: red"><body>Replacement preview</body></html>';
     await el.updateComplete;
     expect(frameOf(el) === oldFrame).to.equal(false);
-    await eventually(() => el.contentDocument?.body.textContent === 'Replacement preview');
+    await eventually(() => el.contentDocument?.body?.textContent === 'Replacement preview');
     expect(el.contentDocument!.documentElement.style.getPropertyValue(token).trim()).to.equal('red');
 
     el.withThemeSync = true;
-    await eventually(() => el.contentDocument?.documentElement.style.getPropertyValue(token) === 'blue');
+    await eventually(() => el.contentDocument?.documentElement?.style.getPropertyValue(token) === 'blue');
     el.withThemeSync = false;
     await el.updateComplete;
     expect(el.contentDocument!.documentElement.style.getPropertyValue(token).trim()).to.equal('red');
