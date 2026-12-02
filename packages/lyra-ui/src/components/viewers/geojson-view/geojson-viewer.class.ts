@@ -841,10 +841,12 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       ? null
       : await loadMaplibre();
     if (this.transport.isStale(token)) return;
-    if (!maplibre) {
+    if (maplibre) {
+      await import('../../lr-map.js');
+    } else {
       await import('../../lr-json-viewer.js');
-      if (this.transport.isStale(token)) return;
     }
+    if (this.transport.isStale(token)) return;
     this.loadState = {
       kind: 'loaded',
       value: analysis.value,

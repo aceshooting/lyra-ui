@@ -11,6 +11,7 @@ const geojson = { type: 'FeatureCollection', features: [
 ] };
 
 it('uses the admitted native MapLibre peer for its nested map', async () => {
+  expect(customElements.get('lr-map') === undefined).equal(true);
   const originalFetch = window.fetch;
   const OriginalObserver = window.IntersectionObserver;
   // Keep map construction visibility-gated while the public engine selection is inspected.
@@ -27,6 +28,7 @@ it('uses the admitted native MapLibre peer for its nested map', async () => {
     await waitUntil(() => viewer!.shadowRoot!.querySelector('lr-map') !== null, 'native peer preflight did not admit the valid document', { timeout: 3_000 });
     const child = viewer.shadowRoot!.querySelector<LyraMap>('lr-map');
     if (!child) throw new Error('Missing admitted GeoJSON map');
+    expect(customElements.get('lr-map')).equal(LyraMap);
     expect(await LyraMap.preload('maplibre')).equal(true);
     expect(fetches).equal(1);
     expect(viewer.shadowRoot!.querySelector('[part="metadata"]')?.textContent).contain('Place');

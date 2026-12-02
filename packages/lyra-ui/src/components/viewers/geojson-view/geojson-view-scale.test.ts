@@ -9,8 +9,9 @@ async function viewer() {
   (el as unknown as { forceMissingMaplibreForTesting: boolean }).forceMissingMaplibreForTesting = true;
   return el;
 }
-it('does not register the fallback JSON viewer on the ordinary registration path', () => {
+it('registers neither renderer before a GeoJSON source is available', () => {
   expect(customElements.get('lr-json-viewer') === undefined).equal(true);
+  expect(customElements.get('lr-map') === undefined).equal(true);
 });
 it('rejects responses over four MiB before JSON parsing', async () => {
   const fetch = window.fetch; const parse = JSON.parse; let parses = 0;
@@ -31,6 +32,8 @@ it('retains a loaded thousand-feature document across disconnect and reconnect',
   try {
     const el = await viewer(); el.src = 'https://example.test/features.geojson';
     await waitUntil(() => !!el.shadowRoot!.querySelector('[part="metadata"]'));
+    expect(el.shadowRoot!.querySelector('lr-json-viewer')).to.exist;
+    expect(customElements.get('lr-map') === undefined).equal(true);
     const parent = el.parentNode!; el.remove(); parent.appendChild(el);
     await el.updateComplete; await nextFrame(); await nextFrame();
     expect(fetches).equal(1);
@@ -38,6 +41,7 @@ it('retains a loaded thousand-feature document across disconnect and reconnect',
   } finally { window.fetch = fetch; }
 });
 it('keeps the child data-layer identity stable on an unrelated viewer render', async () => {
+  await import('../../lr-map.js');
   const el = await viewer();
   (el as unknown as { loadState: unknown }).loadState = { kind: 'loaded', value: data, metadata: '{}', featureCount:1000, center:[0,0], zoom:1, peerAvailable:true };
   await el.updateComplete;
