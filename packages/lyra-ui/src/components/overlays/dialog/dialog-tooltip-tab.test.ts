@@ -20,9 +20,9 @@ function inertWithin(dialog: LyraDialog): string[] {
     Array.from(root.querySelectorAll<HTMLElement>('*')).filter((el) => el.inert).map((el) => el.localName));
 }
 
-async function openDialog(popup: 'tooltip' | 'popover', tag = 'lr-dialog'): Promise<LyraDialog> {
+async function openDialog(popup: 'tooltip' | 'popover', tag = 'lr-dialog', hint = 'Hint'): Promise<LyraDialog> {
   const popupTemplate = popup === 'tooltip'
-    ? html`<lr-tooltip content="Hint"><button id="b" type="button">B</button></lr-tooltip>`
+    ? html`<lr-tooltip .content=${hint}><button id="b" type="button">B</button></lr-tooltip>`
     : html`<lr-popover><button id="b" slot="trigger" type="button">B</button>Hint</lr-popover>`;
   const dialog = await fixture<LyraDialog>(`<${tag} label="Dialog" style="--lr-duration-base: 0ms">
     <input id="a" aria-label="A" /><span id="slot-b"></span><input id="c" aria-label="C" />
@@ -37,6 +37,26 @@ async function openPopup(host: HTMLElement & { open: boolean; show?: () => Promi
   if (popup === 'popover') await host.show?.();
   await waitUntil(() => host.open, `the ${popup} is open`, { timeout: 3000 });
 }
+
+it('skips the passive tooltip scroll body while tabbing inside a dialog', async () => {
+  const dialog = await openDialog('tooltip', 'lr-dialog', 'Long tooltip text. '.repeat(240));
+  try {
+    const { b, c } = ids(dialog);
+    await focusByKeyboard(b);
+    const tooltip = b.closest('lr-tooltip')!;
+    await openPopup(tooltip, 'tooltip');
+    const surface = tooltip.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const body = surface.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(
+      () => !surface.hasAttribute('data-hidden') && body.scrollHeight > body.clientHeight + 1,
+      'the passive tooltip has a real scroll range',
+    );
+    await sendKeys({ press: 'Tab' });
+    expect(deepActiveElement(document)?.id).to.equal(c.id);
+  } finally {
+    await dialog.close('api');
+  }
+});
 
 for (const tag of ['lr-dialog', 'lr-drawer']) for (const popup of ['tooltip', 'popover'] as const) {
   describe(`${tag} Tab with an open keyboard-focus ${popup}`, () => {
