@@ -1,4 +1,5 @@
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 /** A markup tool offered by `lr-image-editor`. */
 export type LyraImageEditorTool = 'pen' | 'rect' | 'arrow' | 'redact';
@@ -49,7 +50,7 @@ export function normalizeEditorTools(value: unknown): readonly LyraImageEditorTo
 }
 
 function point(input: unknown): readonly [number, number] | undefined {
-  if (!Array.isArray(input) || readOwnArrayLength(input) !== 2) return undefined;
+  if (!isRuntimeArray(input) || readOwnArrayLength(input) !== 2) return undefined;
   const x = readOwnDataValue(input, 0), y = readOwnDataValue(input, 1);
   if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) ||
     Math.abs(x) > coordinateLimit || Math.abs(y) > coordinateLimit) return undefined;
@@ -59,14 +60,14 @@ function point(input: unknown): readonly [number, number] | undefined {
 /** Copies plain annotation data, dropping malformed shapes, and deeply freezes the result. */
 export function snapshotEditorAnnotations(input: unknown): readonly LyraImageEditorAnnotation[] {
   const result: LyraImageEditorAnnotation[] = [];
-  if (!Array.isArray(input)) return Object.freeze(result);
+  if (!isRuntimeArray(input)) return Object.freeze(result);
   const length = Math.min(readOwnArrayLength(input) ?? 0, maxAnnotations);
   for (let index = 0; index < length; index++) {
     const item = readOwnDataValue(input, index);
     if (item === null || typeof item !== 'object') continue;
     const tool = readOwnDataValue(item, 'tool');
     const rawPoints = readOwnDataValue(item, 'points');
-    if (!isEditorMarkupTool(tool) || !Array.isArray(rawPoints)) continue;
+    if (!isEditorMarkupTool(tool) || !isRuntimeArray(rawPoints)) continue;
     const count = Math.min(readOwnArrayLength(rawPoints) ?? 0, maxPenPoints);
     const points: (readonly [number, number])[] = [];
     for (let at = 0; at < count; at++) {

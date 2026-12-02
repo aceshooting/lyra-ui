@@ -481,9 +481,10 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     this.pendingRemovalFocus = undefined;
     const internalActive = shadowFocusTarget(this);
     const documentActive = activeElementIn(this.ownerDocument);
-    if (
-      (internalActive !== null && internalActive !== pending.origin) ||
-      (documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body)
+    // Document focus is retargeted to the outer host while a queue action has focus.
+    if (internalActive !== null
+      ? internalActive !== pending.origin
+      : documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body
     ) return;
     if (pending.pageAction) {
       const pages = [...(this.renderRoot.querySelectorAll<HTMLElement>('[data-page-action]:not(:disabled)'))];

@@ -348,3 +348,21 @@ describe('<lr-image-editor> markup', () => {
     expect(buttons.filter(button => button.tabIndex === 0).length).to.equal(1);
   });
 });
+
+it('drops released annotation arrays at each level and preserves valid markup', async () => {
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor></lr-image-editor>`);
+  const model = Proxy.revocable<never[]>([], {});
+  const released = model.proxy;
+  const valid: LyraImageEditorAnnotation = { tool: 'pen', points: [[2, 3]] };
+  editor.annotations = [valid];
+  model.revoke();
+  editor.annotations = released;
+  expect(editor.annotations.length).to.equal(0);
+  Reflect.set(editor, 'annotations', [
+    { tool: 'rect', points: released },
+    { tool: 'arrow', points: [[0, 0], released] },
+    valid,
+  ]);
+  expect(editor.annotations).to.deep.equal([valid]);
+  expect(Object.isFrozen(editor.annotations[0]!.points)).to.equal(true);
+});
