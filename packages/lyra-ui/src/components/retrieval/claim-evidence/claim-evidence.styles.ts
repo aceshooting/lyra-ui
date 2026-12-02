@@ -25,12 +25,6 @@ export const styles = css`
   [part~='claim-selected'] {
     border-color: var(--lr-color-brand);
   }
-  @media (forced-colors: active) {
-    [part~='claim-selected'] {
-      outline: var(--lr-border-width-medium) solid Highlight;
-      outline-offset: calc(-1 * var(--lr-border-width-medium));
-    }
-  }
   /* Density escape -- same convention as lr-source-card's and lr-entity-card's dense size tier. The
      tuned values sit in inline var() fallbacks, not a :host declaration (re-declared by every instance,
      shadowing ancestor values), so a list retunes every claim at once from outside; the fallbacks
@@ -50,6 +44,13 @@ export const styles = css`
   :host([frame='plain']) [part~='claim-selected'] {
     outline: var(--lr-border-width-medium) solid var(--lr-color-brand);
     outline-offset: calc(-1 * var(--lr-border-width-medium));
+  }
+  @media (forced-colors: active) {
+    [part~='claim-selected'],
+    :host([frame='plain']) [part~='claim-selected'] {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
   [part='claim-trigger'] {
     display: grid;

@@ -1,7 +1,8 @@
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { RetrievalChunk } from '../../../ai/types.js';
 import '../../lr-retrieval-compare.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -509,5 +510,36 @@ it('clamps the page while preparing an update, without scheduling another update
     expect(el.shadowRoot!.querySelectorAll('[part="set"]').length).to.equal(3);
   } finally {
     delete (el as unknown as { updated?: unknown }).updated;
+  }
+});
+
+it('uses the system highlight color for selection in a plain frame', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-retrieval-compare frame="plain" selected-chunk-id="b" .sets=${sets}></lr-retrieval-compare>`);
+  const selected = el.shadowRoot!.querySelector('[part~="chunk-selected"]')!;
+  try {
+    await setForcedColors('active');
+    expect(getComputedStyle(selected).outlineColor).to.equal(
+      resolvedInShadow(el, 'outline-color: Highlight', 'outline-color'),
+    );
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('paints plain rows on both hover and press', async () => {
+  const el = await fixture<LyraRetrievalCompare>(html`
+    <lr-retrieval-compare frame="plain" .sets=${sets}
+      style="--lr-transition-interactive:none; --lr-retrieval-compare-chunk-hover-bg:rgb(10, 20, 30); --lr-retrieval-compare-chunk-active-bg:rgb(40, 50, 60)">
+    </lr-retrieval-compare>
+  `);
+  const chunk = el.shadowRoot!.querySelector<HTMLElement>('[part~="chunk"]')!;
+  expect(getComputedStyle(chunk).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  try {
+    await hoverUntilMatched(chunk, 'the plain comparison row receives the pointer');
+    expect(getComputedStyle(chunk).backgroundColor).to.equal('rgb(10, 20, 30)');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(chunk).backgroundColor === 'rgb(40, 50, 60)');
+  } finally {
+    await resetMouse();
   }
 });

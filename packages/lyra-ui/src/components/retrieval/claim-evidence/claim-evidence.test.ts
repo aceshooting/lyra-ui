@@ -1,3 +1,4 @@
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import type { Citation, GroundedClaim } from '../../../ai/types.js';
 import '../../lr-claim-evidence.js';
@@ -652,4 +653,17 @@ it('keeps a visible outline on the selected claim when frame is plain', async ()
   const selected = el.shadowRoot!.querySelector('[part~="claim-selected"]')!;
   expect(getComputedStyle(selected).outlineStyle).to.equal('solid');
   expect(getComputedStyle(selected).borderTopWidth).to.equal('0px');
+});
+
+it('uses the system highlight color for selection in a plain frame', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-claim-evidence frame="plain" selected-claim-id="claim-1" .claims=${claims} .citations=${citations}></lr-claim-evidence>`);
+  const selected = el.shadowRoot!.querySelector('[part~="claim-selected"]')!;
+  try {
+    await setForcedColors('active');
+    expect(getComputedStyle(selected).outlineColor).to.equal(
+      resolvedInShadow(el, 'outline-color: Highlight', 'outline-color'),
+    );
+  } finally {
+    await setForcedColors('none');
+  }
 });

@@ -50,7 +50,7 @@ export const styles = css`
     padding: var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
-    background: var(--lr-color-surface);
+    background: var(--_lr-retrieval-compare-chunk-fill, var(--lr-color-surface));
     color: var(--lr-color-text);
     font: inherit;
     text-align: start;
@@ -68,12 +68,6 @@ export const styles = css`
   }
   [part~='chunk-selected'] {
     border-color: var(--lr-retrieval-compare-selected-border-color, var(--lr-color-brand));
-  }
-  @media (forced-colors: active) {
-    [part~='chunk-selected'] {
-      outline: var(--lr-border-width-medium) solid Highlight;
-      outline-offset: calc(-1 * var(--lr-border-width-medium));
-    }
   }
   [part='chunk-rank'] {
     color: var(--lr-color-text-quiet);
@@ -118,11 +112,18 @@ export const styles = css`
   :host([frame='plain']) [part~='chunk'] {
     border: 0;
     border-radius: 0;
-    background: transparent;
+    --_lr-retrieval-compare-chunk-fill: transparent;
   }
   :host([frame='plain']) [part~='chunk-selected'] {
     outline: var(--lr-border-width-medium) solid var(--lr-retrieval-compare-selected-border-color, var(--lr-color-brand));
     outline-offset: calc(-1 * var(--lr-border-width-medium));
+  }
+  @media (forced-colors: active) {
+    [part~='chunk-selected'],
+    :host([frame='plain']) [part~='chunk-selected'] {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
   [part='pagination'] {
     display: flex;
