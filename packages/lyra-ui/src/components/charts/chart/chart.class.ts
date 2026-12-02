@@ -1721,14 +1721,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   private onConfigSlotChange(event: Event): void {
     const slot = event.currentTarget as HTMLSlotElement;
-    // `render()` swaps in a structurally distinct `slot.config-slot` element when `loading`/
-    // `loadFailed` changes, discarding the previous one. A browser fires a *second*, spurious
-    // "slotchange" directly at that now-detached old slot once its assignment collapses to empty
-    // -- an "at target" firing that reaches this bound listener regardless of the node's removal,
-    // since it needs no live ancestor path. Left unguarded, that phantom empty event would
-    // overwrite an already-correct `slottedConfig` right back to `undefined`. Comparing against
-    // the CURRENT slot (`configSlotEl` is a live `@query`, re-read on every access) discards any
-    // event whose target is no longer the slot actually in the render root.
+    // Ignore events from a removed slot if the chart switches renderer or rejects its data.
     if (slot !== this.configSlotEl) return;
     this.collectConfigFromSlot(slot);
   }
@@ -2241,13 +2234,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private readonly reducedMotionWatch = createReducedMotionWatch(this, () => this.drawIfVisible());
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
-  // The unnamed `config-slot` carrying an optional `<script type="application/json">` raw
-  // configuration -- read once from `firstUpdated()` in addition to its own `@slotchange`
-  // listener; see `collectInitialSlotAssignment`'s own doc. `render()` swaps in one of three
-  // structurally distinct `slot.config-slot` elements depending on `loading`/`loadFailed`, so
-  // (unlike that helper's other callers) this field is deliberately read fresh at microtask time
-  // in `firstUpdated()` below, rather than captured into a local before scheduling, in case the
-  // peer loader has already flipped `loading` and swapped the slot element by then.
   @query('slot.config-slot') private configSlotEl?: HTMLSlotElement;
   /** The current Chart.js instance. Read it only while the element is connected and loaded. */
   chart?: LyraChartInstance;
@@ -5932,29 +5918,26 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.refreshPreparedModel();
     if (this.preparedInvalid) return html`<div part="base"><div part="error">${this.localize('chartPreparedUnavailable')}</div></div>`;
     if (!this.usesChartJs) return this.renderBuiltinChart();
-    if (this.loading || this.spatialImport && !this.spatialActive) {
-      return html`
-        <div part="base">
-          <slot
-            class="config-slot"
-            @slotchange=${this.onConfigSlotChange}
-          ></slot>
-          <span class="sr-only">${this.localize('loading')}</span>
-          <lr-skeleton shape="rect" .announce=${false}></lr-skeleton>
-        </div>
-      `;
-    }
-    if (this.loadFailed) {
-      return html`
-        <div part="base">
-          <slot
-            class="config-slot"
-            @slotchange=${this.onConfigSlotChange}
-          ></slot>
-          <div part="error">${this.localize('chartMissingLibrary')}</div>
-        </div>
-      `;
-    }
+    const loading = this.loading || (this.spatialImport !== undefined && !this.spatialActive);
+    return html`
+      <div
+        part="base"
+        data-legend-position=${!loading && !this.loadFailed && this.showsLegend
+          ? this.legendGridPlacement()
+          : nothing}
+      >
+        <slot class="config-slot" @slotchange=${this.onConfigSlotChange}></slot>
+        ${loading
+          ? html`<span class="sr-only">${this.localize('loading')}</span>
+              <lr-skeleton shape="rect" .announce=${false}></lr-skeleton>`
+          : this.loadFailed
+            ? html`<div part="error">${this.localize('chartMissingLibrary')}</div>`
+            : this.renderCanvasChart()}
+      </div>
+    `;
+  }
+
+  private renderCanvasChart(): TemplateResult {
     const effective = this.effectiveData();
     const seriesLabels = this.dataTableSample(effective).seriesIndexes.map((index) =>
       this.datasetLabel(effective.datasets[index]!, index)
@@ -5967,85 +5950,77 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const description = this.chartDescription();
     const hasCustomDataTable = this.hasCustomDataTable();
     return html`
-      <div
-        part="base"
-        data-legend-position=${this.showsLegend
-          ? this.legendGridPlacement()
-          : nothing}
-      >
-        <slot class="config-slot" @slotchange=${this.onConfigSlotChange}></slot>
-        ${this.canvasUnavailable
-          ? html`<div part="error">${this.localize('chartRenderUnavailable')}</div>`
-          : nothing}
-        <div part="plot" ?hidden=${this.canvasUnavailable}>
-          <canvas
-            part="canvas"
-            role="application"
-            aria-roledescription=${this.localize('chart')}
-            tabindex="0"
-            aria-label=${label}
-            aria-describedby=${this.descriptionId}
-            @pointermove=${this.onSyncPointerMove}
-            @focus=${this.onCanvasFocus}
-            @blur=${this.onCanvasBlur}
-            @keydown=${this.onCanvasKeyDown}
-          ></canvas>
-          <div
-            part="center"
-            style=${styleMap(
-              this.resolvedChartArea
-                ? {
-                    left: `${this.resolvedChartArea.left + this.resolvedChartArea.width / 2}px`,
-                    top: `${this.resolvedChartArea.top + this.resolvedChartArea.height / 2}px`,
-                  }
-                : { left: '50%', top: '50%' }
-            )}
-          >
-            <slot name="center"></slot>
-          </div>
-          ${this.zoomFeatureAvailable && this.zoomed
-            ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>
-                ${this.localize('resetZoom')}
-              </button>`
-            : nothing}
-        </div>
-        ${this.canvasUnavailable ? nothing : this.renderLegend()}
-        <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
-        <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
-        <div part="notices">
-          ${this.spatialActive ? html`<p part="feature-warning">${this.localize('chartSpatialDensityLegend')}</p>` : nothing}
-          ${this.preparedPending ? html`<p part="feature-warning">${this.localize('loading')}</p>` : nothing}
-          ${this.preparedRequestFailed ? html`<p part="error">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
-          ${this.inputLimitMessage() ? html`<p part="limit">${this.inputLimitMessage()}</p>` : nothing}
-          ${this.featureWarningMessages().map(
-            (warning) => html`<p part="feature-warning">${warning}</p>`
+      ${this.canvasUnavailable
+        ? html`<div part="error">${this.localize('chartRenderUnavailable')}</div>`
+        : nothing}
+      <div part="plot" ?hidden=${this.canvasUnavailable}>
+        <canvas
+          part="canvas"
+          role="application"
+          aria-roledescription=${this.localize('chart')}
+          tabindex="0"
+          aria-label=${label}
+          aria-describedby=${this.descriptionId}
+          @pointermove=${this.onSyncPointerMove}
+          @focus=${this.onCanvasFocus}
+          @blur=${this.onCanvasBlur}
+          @keydown=${this.onCanvasKeyDown}
+        ></canvas>
+        <div
+          part="center"
+          style=${styleMap(
+            this.resolvedChartArea
+              ? {
+                  left: `${this.resolvedChartArea.left + this.resolvedChartArea.width / 2}px`,
+                  top: `${this.resolvedChartArea.top + this.resolvedChartArea.height / 2}px`,
+                }
+              : { left: '50%', top: '50%' }
           )}
-          ${this.dataTruncationMessage()
-            ? html`<p part="data-truncation">${this.dataTruncationMessage()}</p>`
-            : nothing}
+        >
+          <slot name="center"></slot>
         </div>
-        ${this.dataTableToggle && !this.canvasUnavailable
-          ? html`<button
-              part="data-table-toggle"
-              type="button"
-              aria-expanded=${this.dataTableVisible ? 'true' : 'false'}
-              aria-controls=${this.dataTableId}
-              @click=${() => this.toggleDataTable()}
-            >
-              ${this.localize('chartData')}
+        ${this.zoomFeatureAvailable && this.zoomed
+          ? html`<button part="reset-zoom-button" type="button" @click=${() => this.resetZoom()}>
+              ${this.localize('resetZoom')}
             </button>`
           : nothing}
-        <div
-          id=${this.dataTableId}
-          part="data-table"
-          ?data-visually-hidden=${!this.dataTableVisible && !this.canvasUnavailable}
-        >
-          <slot
-            name="data-table"
-            @slotchange=${() => this.requestUpdate('dataTableSlot', null)}
-          ></slot>
-          ${hasCustomDataTable ? nothing : this.renderDataTable()}
-        </div>
+      </div>
+      ${this.canvasUnavailable ? nothing : this.renderLegend()}
+      <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
+      <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
+      <div part="notices">
+        ${this.spatialActive ? html`<p part="feature-warning">${this.localize('chartSpatialDensityLegend')}</p>` : nothing}
+        ${this.preparedPending ? html`<p part="feature-warning">${this.localize('loading')}</p>` : nothing}
+        ${this.preparedRequestFailed ? html`<p part="error">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
+        ${this.inputLimitMessage() ? html`<p part="limit">${this.inputLimitMessage()}</p>` : nothing}
+        ${this.featureWarningMessages().map(
+          (warning) => html`<p part="feature-warning">${warning}</p>`
+        )}
+        ${this.dataTruncationMessage()
+          ? html`<p part="data-truncation">${this.dataTruncationMessage()}</p>`
+          : nothing}
+      </div>
+      ${this.dataTableToggle && !this.canvasUnavailable
+        ? html`<button
+            part="data-table-toggle"
+            type="button"
+            aria-expanded=${this.dataTableVisible ? 'true' : 'false'}
+            aria-controls=${this.dataTableId}
+            @click=${() => this.toggleDataTable()}
+          >
+            ${this.localize('chartData')}
+          </button>`
+        : nothing}
+      <div
+        id=${this.dataTableId}
+        part="data-table"
+        ?data-visually-hidden=${!this.dataTableVisible && !this.canvasUnavailable}
+      >
+        <slot
+          name="data-table"
+          @slotchange=${() => this.requestUpdate('dataTableSlot', null)}
+        ></slot>
+        ${hasCustomDataTable ? nothing : this.renderDataTable()}
       </div>
     `;
   }

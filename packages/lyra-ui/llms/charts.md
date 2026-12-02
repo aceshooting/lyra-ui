@@ -405,6 +405,7 @@ canvas capability becomes available.
   As a declarative alternative, place one `<script type="application/json">` in the default slot;
   an explicitly assigned `config` property wins over the slotted object. Invalid/non-object JSON is
   ignored without evaluating script or exposing prototype-pollution keys to the merge.
+  The chart keeps the same configuration slot as its canvas renderer loads, including when hydrating.
   The copy is bounded per member: `config.data` keeps at most 10,000 entries per array and 100,000
   values in total, while `options` and `plugins` have their own bounds, so a large data set never
   displaces the caller's options.

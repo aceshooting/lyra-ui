@@ -125,3 +125,37 @@ it('captures independent requested sizes and the latest controlled dataset visib
   expect(contains(rgba, 245, 2)).to.equal(true);
   expect(contains(rgba, 2, 245)).to.equal(false);
 });
+
+it('retains the assigned config slot when a hidden chart finishes loading its renderer', async () => {
+  const chart = document.createElement('lr-chart') as LyraChart;
+  chart.hidden = true;
+  const script = document.createElement('script');
+  script.type = 'application/json';
+  script.textContent = '{"type":"bar","data":{"labels":["A"],"datasets":[{"data":[2]}]}}';
+  chart.append(script);
+  const runtime = chart as unknown as {
+    loadLibrary(zoomable: boolean): Promise<unknown>;
+  };
+  const load = runtime.loadLibrary.bind(chart);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  runtime.loadLibrary = async zoomable => {
+    await gate;
+    return load(zoomable);
+  };
+  document.body.append(chart);
+  try {
+    await chart.updateComplete;
+    const slot = chart.shadowRoot!.querySelector('slot.config-slot') as HTMLSlotElement;
+    expect(slot.assignedElements().includes(script)).to.equal(true);
+    release();
+    const snapshot = await chart.snapshotPng({ width: 160, height: 90 });
+    expect(snapshot.startsWith('data:image/png;base64,')).to.equal(true);
+    expect(chart.shadowRoot!.querySelector('slot.config-slot') === slot).to.equal(true);
+    expect(slot.assignedElements().includes(script)).to.equal(true);
+    expect(chart.chart === undefined).to.equal(true);
+  } finally {
+    release();
+    chart.remove();
+  }
+});

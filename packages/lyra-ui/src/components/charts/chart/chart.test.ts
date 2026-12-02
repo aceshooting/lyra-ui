@@ -5482,12 +5482,6 @@ describe('collecting an already-slotted config script without relying on the ini
     // happy-dom condition deterministically here, swallow every such event with a capture-phase
     // listener on the render root: capture-phase fires on the way down to the <slot> itself,
     // before the slot's own bubble-phase `@slotchange` binding (`onConfigSlotChange`) ever sees it.
-    // Unlike a static single-slot component, `<lr-chart>` starts `loading` and its `render()`
-    // swaps in a structurally distinct `slot.config-slot` element once the peer library resolves
-    // -- and a real browser fires its own "initial" slotchange for THAT new slot's assignment too.
-    // A `{ once: true }` listener would only swallow the first of those, leaving the second one
-    // free to reach `onConfigSlotChange` and mask whether `firstUpdated()`'s own collection is
-    // doing any work at all -- so this suppresses every occurrence for the whole test instead.
     const script = document.createElement('script');
     script.type = 'application/json';
     script.textContent = JSON.stringify({ type: 'radar' });
@@ -5507,9 +5501,7 @@ describe('collecting an already-slotted config script without relying on the ini
     );
     try {
       await el.updateComplete;
-      // Give every real slotchange (queued around slot assignment, including one from the
-      // loading -> loaded slot swap) time to arrive and be swallowed, so the assertions below
-      // only see whatever `firstUpdated()` alone collected.
+      // Let the browser deliver the initial assignment so the listener proves it intercepted it.
       await waitUntil(() => intercepted > 0, 'the initial slotchange never fired');
       await nextFrame();
       expect(
