@@ -3,7 +3,7 @@ import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { isCatalogOptionAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { capOptionRows } from '../../../internal/option-selection.js';
+import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -2453,9 +2453,8 @@ export class LyraCombobox<
     }
     if (!this._defaultCaptured) {
       this._defaultCaptured = true;
-      const allDefaults = this.options.filter((option) => option.defaultSelected);
       const allLive = this.options.filter((option) => option.selected);
-      const defaults = this.multiple ? allDefaults : allDefaults.slice(0, 1);
+      const defaults = authoredDefaultOptions(this.options, this.multiple);
       const live = this.multiple ? allLive : allLive.slice(0, 1);
       const initialLive = this.options
         .filter((option) => wasOptionInitiallySelected(option));
@@ -2524,10 +2523,10 @@ export class LyraCombobox<
 
   private refreshOptionDefaults(): void {
     if (this.explicitDefault) return;
-    const declared = this.options.filter((option) => option.defaultSelected);
-    this._defaultSelected = (this.multiple ? declared : declared.slice(0, 1)).map((option) => option.value);
+    const defaults = authoredDefaultOptions(this.options, this.multiple);
+    this._defaultSelected = defaults.map((option) => option.value);
     if (!this._valueDirty && !this._restoredStateActive) {
-      this.setValue(this._defaultSelected, false, declared[0], declared);
+      this.setValue(this._defaultSelected, false, defaults[0], defaults);
     }
   }
 

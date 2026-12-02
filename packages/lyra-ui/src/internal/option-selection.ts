@@ -20,6 +20,13 @@ export function normalizeSelectionValues(next: string | string[] | null | undefi
   return typeof next === 'string' ? [next] : [];
 }
 
+/** The first authored default in single mode, or every authored default in document order. */
+export function authoredDefaultOptions<T extends { defaultSelected: boolean }>(options: readonly T[], multiple: boolean): T[] {
+  if (multiple) return options.filter(option => option.defaultSelected);
+  const first = options.find(option => option.defaultSelected);
+  return first ? [first] : [];
+}
+
 /** @internal */
 export const SET_OPTION_SELECTED_FROM_OWNER = Symbol('lr-set-option-selected-from-owner');
 

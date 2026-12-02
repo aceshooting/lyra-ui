@@ -1,7 +1,8 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
-import { capOptionRows } from '../../../internal/option-selection.js';
+import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -1691,10 +1692,7 @@ export class LyraSelect<
       // An explicitly-written `defaultValue` *property* is just as authoritative as the
       // `default-value` *attribute* -- see `_defaultValueDirty`'s own doc.
       const explicitDefault = hasDefaultValue || this._defaultValueDirty;
-      const allDefaults = this.options.filter(
-        (option) => option.defaultSelected
-      );
-      const defaults = this.multiple ? allDefaults : allDefaults.slice(0, 1);
+      const defaults = authoredDefaultOptions(this.options, this.multiple);
       const allLive = this.options.filter((option) => option.selected);
       const live = this.multiple ? allLive : allLive.slice(0, 1);
       const initialLive = this.options.filter((option) =>
@@ -1800,8 +1798,7 @@ export class LyraSelect<
 
   private refreshOptionDefaults(): void {
     if (this.hasAttribute('default-value') || this._defaultValueDirty) return;
-    const declared = this.options.filter((option) => option.defaultSelected);
-    const defaults = this.multiple ? declared : declared.slice(0, 1);
+    const defaults = authoredDefaultOptions(this.options, this.multiple);
     this._defaultSelected = defaults.map((option) => option.value);
     this._defaultSelectedOptions = [...defaults];
     if (!this._valueDirty && !this._restoredStateActive) {
