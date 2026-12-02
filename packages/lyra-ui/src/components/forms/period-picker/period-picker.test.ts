@@ -278,7 +278,7 @@ describe('<lr-period-picker>', () => {
     expect(year.view).to.equal('years');
     const month = (await pressGranularity(el, 'month'))!;
     const items = [...month.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="view-item"]')];
-    expect(items.map((item) => item.dataset.viewStart)).to.deep.equal(
+    expect(items.map((item) => item.dataset['viewStart'])).to.deep.equal(
       Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}-01`),
     );
     items[7]!.click();
