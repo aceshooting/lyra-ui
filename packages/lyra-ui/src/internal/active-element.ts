@@ -113,3 +113,15 @@ export function safeDeepActiveElement(
 export function composedParentElement(element: Element): Element | null {
   return flattenedParentElement(element);
 }
+
+/** True while a delayed focus move still starts from the same control, or its removal left
+ * the document with no focused control. A later intentional focus destination wins. */
+export function captureFocusContinuity(host: Element): () => boolean {
+  const document = host.ownerDocument;
+  const origin = deepActiveElementIn(document);
+  return () => {
+    if (!host.isConnected || host.ownerDocument !== document) return false;
+    const active = deepActiveElementIn(document);
+    return active === origin || active === document.body || active === document.documentElement;
+  };
+}

@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -468,12 +469,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }
     event.preventDefault();
     next = clampDate(next, localDate(0), localDate(9999, 11, 31));
+    const retainsFocus = captureFocusContinuity(this);
     const [gridFirst, gridLast] = this.gridBounds(this.weeks());
     if (next < gridFirst || next > gridLast) {
       this.commitMonth(formatISO(monthStart(next)));
     }
     this.focusedDate = formatISO(next);
-    queueMicrotask(() => this.renderRoot.querySelector<HTMLElement>(`[data-date="${this.focusedDate}"]`)?.focus());
+    queueMicrotask(() => {
+      if (retainsFocus()) this.renderRoot.querySelector<HTMLElement>(`[data-date="${this.focusedDate}"]`)?.focus();
+    });
   }
   private renderWeekNumber(week: Date[]): TemplateResult {
     const first = week[0]!;

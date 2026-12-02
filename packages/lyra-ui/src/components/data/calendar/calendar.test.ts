@@ -203,6 +203,18 @@ it('rolls the view to the next month when ArrowDown moves focus past the bottom 
   expect((el.shadowRoot!.activeElement) === (focused)).to.equal(true);
 });
 
+it('keeps focus on a control chosen by a month-change listener during keyboard navigation', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-calendar view-date="2026-03-15"></lr-calendar><button>Results</button></div>`);
+  const calendar = wrapper.querySelector<LyraCalendar>('lr-calendar')!;
+  const outside = wrapper.querySelector('button')!;
+  const day = calendar.shadowRoot!.querySelector<HTMLElement>('[data-date="2026-03-15"]')!;
+  await focusByKeyboard(day);
+  calendar.addEventListener('lr-month-change', () => outside.focus(), { once: true });
+  day.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, composed: true }));
+  await calendar.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+});
+
 it('gives the previous/next month nav buttons the shared minimum hit area and matching chrome', async () => {
   const el = (await fixture(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`)) as LyraCalendar;
   const previous = el.shadowRoot!.querySelector('button[part~="previous-button"]') as HTMLElement;
