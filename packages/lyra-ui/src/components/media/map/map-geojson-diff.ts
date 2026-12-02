@@ -17,7 +17,7 @@ const GEOJSON_DIFF_VALUES_PER_FEATURE = 4_096;
 const GEOJSON_DIFF_MAX_VALUES = 10_000_000;
 /** One `update` entry of {@link GeoJsonUpdateDiff}: the public property diff entry plus the
  * caller's next geometry, present only when a retained feature's geometry changed. */
-export type GeoJsonUpdateDiffEntry = MapLibreGeoJsonDiff['update'][number] & { readonly newGeometry?: Geometry };
+type GeoJsonUpdateDiffEntry = MapLibreGeoJsonDiff['update'][number] & { readonly newGeometry?: Geometry };
 
 /** The automatic diff this component sends to maplibre-gl's `updateData()`. It is a subtype of
  * the public {@link MapLibreGeoJsonDiff}: every entry also carries `newGeometry` when a retained

@@ -2,7 +2,7 @@ import { composedAccessibilityText } from '../../../internal/accessibility-visib
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 
 /** Longest name or text snippet a label carries, in code points, before it is truncated. */
-export const ELEMENT_PICKER_LABEL_TEXT_MAX = 40;
+const ELEMENT_PICKER_LABEL_TEXT_MAX = 40;
 
 const ELLIPSIS = '…';
 
@@ -44,7 +44,7 @@ const VALUE_ELEMENTS = new Set(['input', 'textarea', 'select', 'option', 'optgro
  * Whether `element` renders a user-entered or selected value: a native form control, editable
  * content, or a form-associated custom element. Its text is never read into a label.
  */
-export function isValueBearingElement(element: Element): boolean {
+function isValueBearingElement(element: Element): boolean {
   if (VALUE_ELEMENTS.has(element.localName)) return true;
   if ((element as HTMLElement).isContentEditable) return true;
   const ctor = element.constructor as { formAssociated?: unknown };

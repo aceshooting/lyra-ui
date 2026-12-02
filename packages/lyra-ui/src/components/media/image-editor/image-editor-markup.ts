@@ -3,9 +3,6 @@ import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-des
 /** A markup tool offered by `lr-image-editor`. */
 export type LyraImageEditorTool = 'pen' | 'rect' | 'arrow' | 'redact';
 
-/** Every markup tool, in the editor's toolbar order. */
-export const editorMarkupTools: readonly LyraImageEditorTool[] = Object.freeze(['pen', 'rect', 'arrow', 'redact']);
-
 /** One markup shape. Each point is an `[x, y]` pair in the natural pixels of the source image,
  * before rotation, flips, straightening and crop, so it follows those edits. Pen strokes are
  * polylines; rectangles, arrows and redactions use exactly a start and an end point. */
@@ -38,7 +35,7 @@ const maxAnnotations = 1000;
 const maxPenPoints = 4096;
 const coordinateLimit = 1e7;
 
-export function isEditorMarkupTool(value: unknown): value is LyraImageEditorTool {
+function isEditorMarkupTool(value: unknown): value is LyraImageEditorTool {
   return value === 'pen' || value === 'rect' || value === 'arrow' || value === 'redact';
 }
 
