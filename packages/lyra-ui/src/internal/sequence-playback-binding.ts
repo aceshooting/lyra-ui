@@ -25,6 +25,7 @@ export interface SequencePlaybackOwner {
 }
 export interface SequencePlaybackAttachment {
   available(): boolean;
+  timeMode(): boolean;
   attach(commands: SequencePlaybackCommands, released: () => void): SequencePlaybackOwner;
 }
 const controls = new WeakMap<HTMLElement, SequencePlaybackAttachment>();

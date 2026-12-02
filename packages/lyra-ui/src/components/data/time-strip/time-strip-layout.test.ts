@@ -76,3 +76,22 @@ it('renders an independently assigned annotation on an otherwise empty axis', as
   await strip.updateComplete;
   expect(parts(strip, 'annotation').length).to.equal(1);
 });
+
+it('keeps an explicitly empty axis labeled and free of inspectable intervals', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`
+    <lr-time-strip min="0" max="24" label="Daily activity" summary="No activity recorded"
+      .ticks=${[{ value: 0, label: 'Midnight' }, { value: 12, label: 'Noon' }]}></lr-time-strip>
+  `);
+  expect(parts(strip, 'track').length).to.equal(0);
+  strip.setAttribute('with-empty-axis', '');
+  await strip.updateComplete;
+  expect(parts(strip, 'track').length).to.equal(1);
+  expect(parts(strip, 'tick').map(node => node.textContent)).to.deep.equal(['Midnight', 'Noon']);
+  expect(parts(strip, 'base')[0]!.getAttribute('aria-label')).to.equal('Daily activity');
+  expect(parts(strip, 'summary')[0]!.textContent).to.equal('No activity recorded');
+  expect(strip.shadowRoot!.querySelectorAll('[role="listitem"], tbody tr').length).to.equal(0);
+  await expect(strip).to.be.accessible();
+  strip.max = 0;
+  await strip.updateComplete;
+  expect(parts(strip, 'track').length).to.equal(0);
+});

@@ -134,3 +134,10 @@ export const SegmentFinishes: Story = {
 export const Empty: Story = {
   render: () => html`<lr-time-strip label="Equipment activity"></lr-time-strip>`,
 };
+
+export const EmptyAxis: Story = {
+  render: () => html`<lr-time-strip label="Equipment activity" summary="No activity recorded"
+    min="0" max="24" with-empty-axis
+    .ticks=${[{ value: 0, label: '00:00' }, { value: 12, label: '12:00' }, { value: 24, label: '24:00' }]}
+  ></lr-time-strip>`,
+};

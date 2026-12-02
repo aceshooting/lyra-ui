@@ -42,6 +42,7 @@ export function bindSequencePlayback(control: HTMLElement, clock: SimulationCloc
     active = false; signal?.removeEventListener('abort', release);
     unsubscribe?.(); removeDispose?.(); removeDelivery?.(); owner?.release();
   };
+  const canPlay = (): boolean => index.length > 1 || (attachment.timeMode() && clock.snapshot.range[1] > clock.snapshot.range[0]);
   const project = (snapshot: ClockSnapshot, force = false): void => {
     if (!active || !owner?.current()) return;
     if (action) action.delivered = true;
@@ -49,7 +50,7 @@ export function bindSequencePlayback(control: HTMLElement, clock: SimulationCloc
     pendingManual = undefined;
     const [start, end] = snapshot.range;
     owner.project({
-      count: index.length, index: index.locate(snapshot.instant)?.lowerIndex ?? 0, playing: index.length > 1 && snapshot.mode === 'replay' && snapshot.playing,
+      count: index.length, index: index.locate(snapshot.instant)?.lowerIndex ?? 0, playing: canPlay() && snapshot.mode === 'replay' && snapshot.playing,
       timeMs: snapshot.instant - start, durationMs: end - start, rate: snapshot.rate, seeked: snapshot.reason === 'seek',
     }, force, initializing);
   };
@@ -78,9 +79,9 @@ export function bindSequencePlayback(control: HTMLElement, clock: SimulationCloc
     if (!control.isConnected || control.hidden) return fail('inactive-control');
     if (!attachment.available()) return fail('already-bound');
     owner = attachment.attach({
-      play: () => { if (index.length > 1) command(() => clock.play()); },
+      play: () => { if (canPlay()) command(() => clock.play()); },
       pause: () => command(() => clock.pause()),
-      toggle: () => { if (index.length > 1) command(() => clock.snapshot.playing ? clock.pause() : clock.play()); },
+      toggle: () => { if (canPlay()) command(() => clock.snapshot.playing ? clock.pause() : clock.play()); },
       next: () => { const next = selected() + 1; if (next < index.length) command(() => clock.stepTo(index.instantAt(next)), true); },
       previous: () => { const previous = selected() - 1; if (previous >= 0) command(() => clock.stepTo(index.instantAt(previous)), true); },
       goTo: value => { if (index.length) command(() => clock.seek(index.instantAt(normalized(value))), true); },

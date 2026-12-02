@@ -191,6 +191,8 @@ export class LyraTimeStrip extends LyraElement {
   @property({ attribute: false }) edges: readonly TimeStripEdge[] = [];
   /** Labeled positions on the numeric axis. Labels fit the available space between ticks. */
   @property({ attribute: false }) ticks: readonly TimeStripTick[] = [];
+  /** Show the track, axis ticks and summary on a valid domain even when it contains no intervals. */
+  @property({ type: Boolean, attribute: 'with-empty-axis' }) withEmptyAxis = false;
   /** Formats numeric positions in axis ticks, inspection text, the summary and the table. */
   @property({ attribute: false }) positionFormatter?: TimeStripPositionFormatter;
   /** Intervals sharing the secondary lane and its legend entry. */
@@ -422,7 +424,7 @@ export class LyraTimeStrip extends LyraElement {
     const tip = data[this.hovered ?? this.keyboard ?? -1];
     const active = Math.min(this.current, data.length - 1);
     return html`<div part="base" role="group" aria-label=${name}>
-      ${data.length || annotations.length || bands.length || marks.length ? html`<p part="summary">${summary}</p>
+      ${data.length || annotations.length || bands.length || marks.length || (this.withEmptyAxis && min < max) ? html`<p part="summary">${summary}</p>
         ${this.markLabelPlacement === 'top' ? markLabels : nothing}
         <div class="plot"><div class="primary">
           <div part="track" style=${styleMap({ '--_lr-time-strip-lanes': String(laneCount) })} role=${data.length ? 'list' : nothing} aria-label=${data.length ? name : nothing}>

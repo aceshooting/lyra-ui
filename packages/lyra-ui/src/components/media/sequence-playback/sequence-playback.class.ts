@@ -283,6 +283,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     super();
     registerSequencePlayback(this, {
       available: () => !this.boundCommands,
+      timeMode: () => this.durationMs > 0,
       attach: (commands, released) => this.attachBinding(commands, released),
     });
   }

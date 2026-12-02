@@ -270,3 +270,18 @@ it('keeps a manual step when a second command is queued during the same clock de
     expect(clock.snapshot.playing).to.equal(false); expect(el.currentIndex).to.equal(0);
   } finally { clock.dispose(); }
 });
+
+it('plays a continuous range without requiring indexed items', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback duration-ms="100"></lr-sequence-playback>`);
+  const clock = createSimulationClock({ range: [0, 100000], instant: 10 });
+  try {
+    const release = bindSequencePlayback(el, clock, createTimeIndex([]));
+    el.play();
+    expect(clock.snapshot.playing).to.equal(true);
+    expect(el.playing).to.equal(true);
+    el.toggle();
+    expect(clock.snapshot.playing).to.equal(false);
+    expect(el.playing).to.equal(false);
+    release();
+  } finally { clock.dispose(); }
+});

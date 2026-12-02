@@ -7381,6 +7381,8 @@ empty state is visible immediately. Supply a named `empty` slot to replace it. T
 Use a numeric axis to display intervals. Choose the units and origin for
 `min`, `max`, and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
+Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
+axis contains no intervals. By default an empty strip shows the localized empty state.
 Intervals intersecting the axis are clipped. Overlaps share a row by default.
 Set `laneMode` (`lane-mode`) to `pack` to separate overlapping segments into rows.
 Segments that touch at an endpoint can share a row. The table reports visible endpoints.
