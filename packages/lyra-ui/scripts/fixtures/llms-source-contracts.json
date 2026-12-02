@@ -2265,7 +2265,8 @@
         "src/components/lr-message-parts.ts",
         "src/components/lr-tool-call-block.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-call-block.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -2288,7 +2289,8 @@
         "src/components/lr-message-parts.ts",
         "src/components/lr-tool-call-block.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/tool-call-block.ts"
       ],
       "document": "llms/agent-tools.md",
       "family": "agent-tools",
@@ -3490,7 +3492,8 @@
       "routes": [
         "src/components/charts/chart/histogram.class.ts",
         "src/components/charts/index.ts",
-        "src/components/lr-histogram.ts"
+        "src/components/lr-histogram.ts",
+        "src/ssr/histogram.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -6773,7 +6776,7 @@
       "module": "src/components/forms/color-picker/color-picker.class.ts",
       "exportName": "LyraColorPickerSwatch",
       "kind": "interface",
-      "fingerprint": "14c14082cf751cc4be7f",
+      "fingerprint": "8d81f3942b5175c1a95c",
       "routes": [
         "src/all.ts",
         "src/components/forms/color-picker/color-picker.class.ts",
@@ -7318,14 +7321,15 @@
       "module": "src/components/forms/swatch-picker/swatch-picker.class.ts",
       "exportName": "SwatchPickerItem",
       "kind": "interface",
-      "fingerprint": "d52f91ba5d8927d6dfe0",
+      "fingerprint": "1fc88b0f113fdb842a75",
       "routes": [
         "src/all.ts",
         "src/components/forms/index.ts",
         "src/components/forms/swatch-picker/swatch-picker.class.ts",
         "src/components/lr-swatch-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/swatch-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -8706,7 +8710,7 @@
       "module": "src/components/layout/segmented/segmented.class.ts",
       "exportName": "LyraSegmentedItem",
       "kind": "interface",
-      "fingerprint": "a1b69889478fba227153",
+      "fingerprint": "a68aff533f5f4ff5284d",
       "routes": [
         "src/all.ts",
         "src/components/layout/index.ts",
@@ -8790,7 +8794,7 @@
       "module": "src/components/layout/stepper/stepper.class.ts",
       "exportName": "LyraStepItem",
       "kind": "interface",
-      "fingerprint": "f7e6cc43122e2b89ee7d",
+      "fingerprint": "4449221b68e9e994fda9",
       "routes": [
         "src/all.ts",
         "src/components/layout/index.ts",
@@ -8832,7 +8836,7 @@
       "module": "src/components/layout/virtual-list/virtual-list.class.ts",
       "exportName": "LyraVirtualListGroup",
       "kind": "interface",
-      "fingerprint": "fda7f92ed84b1a2416e5",
+      "fingerprint": "6d519a14cdaf1153e3e6",
       "routes": [
         "src/all.ts",
         "src/components/layout/index.ts",
@@ -11038,7 +11042,7 @@
       "module": "src/components/overlays/context-menu/context-menu.class.ts",
       "exportName": "LyraContextMenuPoint",
       "kind": "interface",
-      "fingerprint": "3fe25344ab515471cee7",
+      "fingerprint": "abf4ab73338c168550ef",
       "routes": [
         "src/all.ts",
         "src/components/lr-context-menu.ts",
@@ -12048,7 +12052,7 @@
       "module": "src/components/retrieval/node-palette/node-palette.class.ts",
       "exportName": "LyraPaletteItem",
       "kind": "interface",
-      "fingerprint": "95027d272e26896d10b6",
+      "fingerprint": "5f445993d85b35d356b6",
       "routes": [
         "src/all.ts",
         "src/components/lr-node-palette.ts",
@@ -14615,7 +14619,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "83e78e7c092cfb3b142f",
+      "fingerprint": "b1a77e2c5241b50fd50c",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16297,7 +16301,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "551a1ef5d045573d7584",
+      "fingerprint": "a8566f57a56318fdd78c",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16313,7 +16317,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "5e25fa3ff714a27e9bf8",
+      "fingerprint": "b95e8874692a66b82eca",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16329,7 +16333,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "219119fe143e4cf723ea",
+      "fingerprint": "363ad4fbc23e7fe84ed8",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16873,7 +16877,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "ed46b1c656843d14670e",
+      "fingerprint": "1b5e4da3268ec2c9579a",
       "routes": [
         "src/vue.ts"
       ],
@@ -17265,7 +17269,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "5019da0c0265dbfbd1ba",
+      "fingerprint": "04a53df5bf366f2e7a50",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17856,7 +17860,7 @@
       "module": "src/components/forms/currency-picker/currency-types.ts",
       "exportName": "LyraCurrencyEntry",
       "kind": "interface",
-      "fingerprint": "a8df6edddf975b7b0044",
+      "fingerprint": "7058d794313d563f546a",
       "routes": [
         "src/all.ts",
         "src/components/forms/currency-picker/currency-picker-register.ts",
@@ -17898,7 +17902,7 @@
       "module": "src/currency.ts",
       "exportName": "getCurrencyCatalog",
       "kind": "function",
-      "fingerprint": "a866a0da5c4096d4d3ba",
+      "fingerprint": "a3f5842b29f35b964f53",
       "routes": [
         "src/all.ts",
         "src/currency.ts",
@@ -18012,7 +18016,7 @@
       "module": "src/countries.ts",
       "exportName": "LyraCountryEntry",
       "kind": "interface",
-      "fingerprint": "82c1db2b66c83e9cbd9e",
+      "fingerprint": "a45935236300373a77b2",
       "routes": [
         "src/all.ts",
         "src/components/forms/country-picker/country-picker-register.ts",
@@ -18035,7 +18039,7 @@
       "module": "src/countries.ts",
       "exportName": "resolveCountryNames",
       "kind": "function",
-      "fingerprint": "55793f5c5218ab0a18cb",
+      "fingerprint": "2e59411358f858f63e06",
       "routes": [
         "src/all.ts",
         "src/countries.ts",
@@ -18054,7 +18058,7 @@
       "module": "src/time-zones.ts",
       "exportName": "LyraTimeZoneEntry",
       "kind": "interface",
-      "fingerprint": "82c1db2b66c83e9cbd9e",
+      "fingerprint": "a45935236300373a77b2",
       "routes": [
         "src/all.ts",
         "src/components/forms/index.ts",
@@ -18096,7 +18100,7 @@
       "module": "src/units.ts",
       "exportName": "LyraUnitEntry",
       "kind": "interface",
-      "fingerprint": "a8df6edddf975b7b0044",
+      "fingerprint": "7058d794313d563f546a",
       "routes": [
         "src/all.ts",
         "src/components/forms/index.ts",
@@ -18119,7 +18123,7 @@
       "module": "src/units.ts",
       "exportName": "resolveUnitNames",
       "kind": "function",
-      "fingerprint": "abc603eb5c2dfe09e46b",
+      "fingerprint": "645e251244f97b0da66b",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -19974,6 +19978,7 @@
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
+        "src/ssr/histogram.ts",
         "src/utilities/data-preparation.ts",
         "src/utilities/index.ts"
       ],
@@ -23030,7 +23035,8 @@
         "src/components/forms/swatch-picker/swatch-picker.class.ts",
         "src/components/lr-swatch-picker.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/swatch-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -23677,7 +23683,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/histogram.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -23698,7 +23705,8 @@
         "src/components/charts/index.ts",
         "src/components/lr-histogram.ts",
         "src/lyra.ts",
-        "src/ssr/all.ts"
+        "src/ssr/all.ts",
+        "src/ssr/histogram.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -24329,6 +24337,27 @@
         "kind": "utility",
         "name": "element-from-point",
         "declaration": "LyraDeepElementFromPointOptions"
+      }
+    },
+    {
+      "module": "src/components/conversation/thread-list/thread-list.class.ts",
+      "exportName": "ThreadRowDragDetail",
+      "kind": "interface",
+      "fingerprint": "f960fb967e25adb379f8",
+      "routes": [
+        "src/all.ts",
+        "src/components/conversation/index.ts",
+        "src/components/conversation/thread-list/thread-list.class.ts",
+        "src/components/lr-thread-list.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/conversation.md",
+      "family": "conversation",
+      "locator": {
+        "kind": "utility",
+        "name": "components-conversation-thread-list-thread-list-contracts",
+        "declaration": "ThreadRowDragDetail"
       }
     }
   ],
