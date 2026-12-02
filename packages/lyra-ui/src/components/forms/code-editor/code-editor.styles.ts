@@ -84,6 +84,18 @@ export const styles = css`
     background: var(--lr-code-editor-fill, var(--_lr-form-control-fill));
     transition: border-color var(--lr-transition-fast);
   }
+  [part='gutter'],
+  .editor-measure,
+  [part='textarea'] {
+    --_lr-code-editor-padding: var(--lr-code-editor-padding, var(--lr-form-control-padding-inline));
+    padding-block-start: var(--lr-code-editor-padding-block-start, var(--_lr-code-editor-padding));
+    padding-block-end: var(--lr-code-editor-padding-block-end, var(--_lr-code-editor-padding));
+  }
+  .editor-measure,
+  [part='textarea'] {
+    padding-inline-start: var(--lr-code-editor-padding-inline-start, var(--_lr-code-editor-padding));
+    padding-inline-end: var(--lr-code-editor-padding-inline-end, var(--_lr-code-editor-padding));
+  }
   [part='gutter'] {
     box-sizing: border-box;
     grid-area: 1 / 1;
@@ -94,8 +106,7 @@ export const styles = css`
       var(--_lr-code-editor-gutter-scroll-translation, 0)
     );
     z-index: var(--lr-layer-content);
-    padding: var(--lr-code-editor-padding, var(--lr-form-control-padding-inline))
-      var(--lr-space-xs);
+    padding-inline: var(--lr-space-xs);
     border-inline-end: var(--lr-border-width-thin) solid
       var(--lr-code-editor-gutter-border-color, var(--lr-color-border));
     background: var(--lr-code-editor-gutter-bg, var(--lr-code-editor-fill, var(--lr-color-surface)));
@@ -135,7 +146,6 @@ export const styles = css`
     inline-size: max-content;
     block-size: max-content;
     min-inline-size: 100%;
-    padding: var(--lr-code-editor-padding, var(--lr-form-control-padding-inline));
     color: transparent;
     font: inherit;
     font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
@@ -174,8 +184,8 @@ export const styles = css`
   .gutter-window {
     position: absolute;
     inset-block-start: var(
-      --lr-code-editor-padding,
-      var(--lr-form-control-padding-inline)
+      --lr-code-editor-padding-block-start,
+      var(--_lr-code-editor-padding)
     );
     inset-inline: var(--lr-space-xs);
     display: block;
@@ -199,7 +209,6 @@ export const styles = css`
     block-size: 100%;
     min-block-size: 0;
     overflow: hidden;
-    padding: var(--lr-code-editor-padding, var(--lr-form-control-padding-inline));
     resize: both;
     border: 0;
     outline: 0;

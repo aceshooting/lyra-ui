@@ -78,6 +78,24 @@ export const TabWidth: Story = {
     </div>`,
 };
 
+export const AsymmetricPadding: Story = {
+  name: 'Asymmetric code padding in an RTL frame',
+  render: () => html`
+    <lr-code-editor
+      dir="rtl"
+      label="Configuration"
+      wrap="soft"
+      style="
+        --lr-code-editor-padding-block-start: var(--lr-space-m);
+        --lr-code-editor-padding-block-end: var(--lr-space-s);
+        --lr-code-editor-padding-inline-start: var(--lr-space-l);
+        --lr-code-editor-padding-inline-end: var(--lr-space-xs);
+      "
+      .value=${'{\n  "enabled": true\n}'}
+    ></lr-code-editor>
+  `,
+};
+
 export const NativeTextSurface: Story = {
   name: 'Native text-control surface',
   parameters: {

@@ -118,7 +118,11 @@ class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
  * @csspart hint - Supporting text.
  * @csspart error - Validation message.
  * @cssprop [--lr-code-editor-min-block-size=var(--lr-size-8rem)] - Minimum block size of the editor frame and its textarea. Comes from the active `size` tier by default; assign it directly to override that tier's value.
- * @cssprop [--lr-code-editor-padding=var(--lr-form-control-padding-inline)] - Padding of the gutter (block side only) and the textarea (all sides), from the active `size` tier.
+ * @cssprop [--lr-code-editor-padding=var(--lr-form-control-padding-inline)] - Scalar padding fallback for the code surfaces and the gutter's block edges, from the active `size` tier.
+ * @cssprop --lr-code-editor-padding-block-start - Block-start inset of the textarea, measuring layer and line numbers. Falls back to `--lr-code-editor-padding`.
+ * @cssprop --lr-code-editor-padding-block-end - Block-end inset of the textarea, measuring layer and line-number gutter. Falls back to `--lr-code-editor-padding`.
+ * @cssprop --lr-code-editor-padding-inline-start - Inline-start inset of the left-to-right code surfaces. Falls back to `--lr-code-editor-padding`.
+ * @cssprop --lr-code-editor-padding-inline-end - Inline-end inset of the left-to-right code surfaces. Falls back to `--lr-code-editor-padding`.
  * @cssprop [--lr-code-editor-font-family=var(--lr-font-mono)] - Font family of the gutter's line numbers, the
  * measuring layer and the textarea, so all three keep the same glyph metrics.
  * @cssprop [--lr-code-editor-font-size=var(--lr-form-control-font-size)] - Font size of the gutter's line numbers and the textarea, from the active `size` tier.
@@ -842,25 +846,33 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const measure = this.renderRoot.querySelector<HTMLElement>('.editor-measure');
     if (!measure) return;
     let observedInlineSize: number | undefined;
+    let observedBlockSize: number | undefined;
     const observer = new OwnedResizeObserver(this, entries => {
       if (!this.withoutLineNumbers) {
         this.onEditorScroll();
         this.syncGutterGeometry();
       }
-      const inlineSize = readInlineSize(entries.at(-1));
-      if (inlineSize !== undefined && inlineSize !== observedInlineSize) {
-        const settled = observedInlineSize !== undefined;
+      const entry = entries.at(-1);
+      const inlineSize = readInlineSize(entry);
+      const blockSize = entry?.borderBoxSize?.[0]?.blockSize;
+      if (inlineSize !== undefined && (inlineSize !== observedInlineSize || blockSize !== observedBlockSize)) {
         observedInlineSize = inlineSize;
-        if (settled && this.resize === 'auto') this.fitToContent();
+        observedBlockSize = blockSize;
+        if (this.resize === 'auto') this.fitToContent();
       }
     });
     this.textGeometryObserver = observer;
-    observer.observe(measure);
+    // Padding changes can resize the text track without changing its content box.
+    observer.observe(measure, { box: 'border-box' });
   }
 
   private onEditorScroll = (): void => {
     this.syncGutterInlinePosition();
     if (this.withoutLineNumbers || !this.editor || !this.textarea) return;
+    this.textareaStyle ??= this.ownerDocument.defaultView?.getComputedStyle(this.textarea);
+    // The line offsets start at the text, after the block-start padding.
+    const paddingStart = Number.parseFloat(this.textareaStyle?.paddingBlockStart ?? '');
+    const scrollTop = Math.max(0, this.editor.scrollTop - finiteNumber(paddingStart, 0));
     let firstVisible: number;
     if (this.wrapsText) {
       const offsets = this.lineStarts();
@@ -869,15 +881,14 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       let high = offsets.length - 1;
       while (low < high) {
         const middle = Math.ceil((low + high) / 2);
-        if (measureOffset(offsets[middle]!) <= this.editor.scrollTop) low = middle;
+        if (measureOffset(offsets[middle]!) <= scrollTop) low = middle;
         else high = middle - 1;
       }
       firstVisible = low;
     } else {
-      this.textareaStyle ??= this.ownerDocument.defaultView?.getComputedStyle(this.textarea);
       const lineHeight = Number.parseFloat(this.textareaStyle?.lineHeight ?? '');
       if (!Number.isFinite(lineHeight) || lineHeight <= 0) return;
-      firstVisible = Math.floor(this.editor.scrollTop / lineHeight);
+      firstVisible = Math.floor(scrollTop / lineHeight);
     }
     const next = Math.max(0, firstVisible - 20);
     if (next !== this.gutterWindowStart) this.gutterWindowStart = next;

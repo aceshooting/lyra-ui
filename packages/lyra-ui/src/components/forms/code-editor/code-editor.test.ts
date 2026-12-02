@@ -1792,7 +1792,13 @@ it('uses the editor as the only 200px scrollport for a 4,883-character source in
       <div dir=${direction} style="inline-size: 200px; block-size: 160px">
         <lr-code-editor
           resize="none"
-          style="block-size: 100%"
+          style="
+            block-size: 100%;
+            --lr-code-editor-padding-block-start: 9px;
+            --lr-code-editor-padding-block-end: 15px;
+            --lr-code-editor-padding-inline-start: 19px;
+            --lr-code-editor-padding-inline-end: 7px;
+          "
           .value=${source}
         ></lr-code-editor>
       </div>
