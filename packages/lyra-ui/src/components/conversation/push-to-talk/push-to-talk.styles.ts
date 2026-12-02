@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -16,8 +17,6 @@ export const styles = css`
   [part='trigger'] {
     font: inherit;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     position: relative;
     inline-size: var(--lr-push-to-talk-size, var(--lr-size-3rem));
     block-size: var(--lr-push-to-talk-size, var(--lr-size-3rem));
@@ -29,6 +28,7 @@ export const styles = css`
     cursor: pointer;
     touch-action: none;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part='trigger']:focus-visible {
     ${focusRing}

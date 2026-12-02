@@ -60,8 +60,6 @@ export const styles = css`
 
   [part='zoom-in-button'],
   [part='zoom-out-button'] {
-    display: inline-grid;
-    place-items: center;
     ${outlinedIconActionDefaults('var(--lr-zoomable-frame-control-hover-bg, var(--lr-color-brand-quiet))')}
     ${iconAction}
     ${iconHitTarget}

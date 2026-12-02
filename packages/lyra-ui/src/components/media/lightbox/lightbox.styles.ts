@@ -1,5 +1,6 @@
 import { dialogChrome, dialogOpenHost } from '../../../internal/modal-surface.styles.js';
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { compactContainerQuery, wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -131,13 +132,14 @@ export const styles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
-  /* After the shared rule, whose font shorthand resets line-height. The icon-only controls: an inherited tall line-height would grow the glyph's line box past the
-     hit-area square. The labelled retry action keeps its leading. */
+  /* After the shared rule, whose font shorthand resets line-height. The icon-only controls take
+     the shared centring rule, whose zero line-height keeps an inherited tall line box from growing
+     past the hit-area square. The labelled retry action keeps its leading. */
   [part="zoom-button"],
   [part="close-button"],
   [part~="previous-button"],
   [part~="next-button"] {
-    line-height: var(--lr-line-height-none);
+    ${iconCentring}
   }
   [part="close-button"] {
     margin-inline-start: var(--lr-space-xs);

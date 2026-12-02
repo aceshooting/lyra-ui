@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingInset, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
 import { fillAvailableProvider } from '../../../internal/fill-available.styles.js';
@@ -207,8 +208,6 @@ export const styles = css`
   [part="fullscreen-button"] {
     display: inline-flex;
     flex: none;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: none;
     padding: 0;
@@ -216,12 +215,11 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     border-radius: var(--lr-radius);
     font: inherit;
-    /* No line box: the glyph is the flex item itself (its inert wrapper is display: contents), so
-       no inherited line-height or baseline gap pushes it off the button's centre. */
-    line-height: 0;
     cursor: pointer;
     transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
+    ${iconCentring}
   }
+  /* The glyph is the flex item itself: its inert wrapper is display: contents. */
   [part="collapse-button"] > span,
   [part="fullscreen-button"] > span {
     display: contents;

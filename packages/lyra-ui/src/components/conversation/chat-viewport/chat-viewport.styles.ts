@@ -1,5 +1,6 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, focusRingInwardMax, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
@@ -134,12 +135,12 @@ export const styles = css`
   }
   [part='jump-pill']:where([data-icon-only]) {
     display: grid;
-    place-items: center;
     box-sizing: border-box;
     inline-size: var(--lr-icon-button-size);
     block-size: var(--lr-icon-button-size);
     padding: 0;
     ${iconHitTarget}
+    ${iconCentring}
   }
   .jump-icon {
     display: inline-flex;

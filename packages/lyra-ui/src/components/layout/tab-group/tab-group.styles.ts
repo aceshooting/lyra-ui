@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
@@ -150,7 +151,6 @@ export const styles = css`
        squeezed through the WCAG 2.5.8 floor. */
     flex: 0 0 auto;
     display: inline-grid;
-    place-items: center;
     inline-size: var(--lr-icon-button-size);
     ${iconHitTarget}
     padding: 0;
@@ -165,6 +165,7 @@ export const styles = css`
     cursor: pointer;
     transition: color var(--lr-transition-fast),
       background var(--lr-transition-fast);
+    ${iconCentring}
   }
   /* Out of layout, and the accessibility tree with it, until ScrollOverflowController measures
      real overflow -- the same measurement gating the edge fade, so the two affordances cannot
@@ -222,6 +223,11 @@ export const styles = css`
   }
   :host(:dir(rtl)) [part~="scroll-button-end"] [part="scroll-button-glyph"] {
     transform: scaleX(-1);
+  }
+  /* The tab close action renders only a glyph; it shows once keyboard focus reaches it. */
+  [data-close-tab] {
+    display: inline-flex;
+    ${iconCentring}
   }
   [data-close-tab]:not(:focus) {
     ${visuallyHidden}

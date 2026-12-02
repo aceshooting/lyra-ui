@@ -1,6 +1,7 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -564,6 +565,11 @@ export const styles = css`
     /* Hover below repaints border-color, and active also fills a background, so both channels
        need to ease; without this these buttons' paint snaps while lr-button/lr-icon-button ease. */
     transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+  }
+  /* The eyedropper is icon-only (its label is visually hidden), so it alone takes the shared
+     centring; the format button keeps its text line box. */
+  [part~="eyedropper-button"] {
+    ${iconCentring}
   }
   :host(:not(:disabled):not([readonly])) [part~="format-button"]:where(:hover),
   :host(:not(:disabled):not([readonly])) [part~="eyedropper-button"]:where(:hover) {

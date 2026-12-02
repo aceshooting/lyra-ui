@@ -171,7 +171,7 @@ export function findMeasuredHitAreaViolations(targets) {
 // tokenizer isn't worth the complexity here (see check-style-policy.mjs's
 // own stripComments(), which only handles block comments for the same
 // reason).
-function stripComments(source) {
+export function stripComments(source) {
   let out = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
   out = out
     .split('\n')
@@ -180,7 +180,7 @@ function stripComments(source) {
   return out;
 }
 
-function lineAt(source, index) {
+export function lineAt(source, index) {
   let line = 1;
   for (let i = 0; i < index && i < source.length; i++) {
     if (source[i] === '\n') line++;
@@ -193,7 +193,7 @@ function lineAt(source, index) {
 // tracking nested `openChar`/`closeChar` pairs. Used for both `${...}` and
 // `(...)` so a `>`, `,`, or `)` inside a nested expression never terminates
 // the enclosing construct early.
-function extractBalanced(text, startIndex, openChar, closeChar) {
+export function extractBalanced(text, startIndex, openChar, closeChar) {
   let depth = 1;
   let i = startIndex;
   while (i < text.length) {
@@ -240,7 +240,7 @@ function extractBalancedBacktick(text, startIndex) {
 // they parse as tags with no attributes of interest (their "tag name" is a
 // type name, never `button`, and they carry no `part=`/`role=`/`tabindex=`),
 // so they fall out of every later filter for free.
-function* openTags(source) {
+export function* openTags(source) {
   const n = source.length;
   let i = 0;
   while (i < n) {
@@ -287,7 +287,7 @@ function* openTags(source) {
 // codebase's Lit templates (no self-closing `<button/>`-style shorthand for
 // the tag names this check cares about); a parse failure returns null and
 // the caller treats the candidate conservatively (see findCandidates()).
-function findMatchingClose(source, tagName, contentStart) {
+export function findMatchingClose(source, tagName, contentStart) {
   const openRe = new RegExp(`<${tagName}\\b`, 'i');
   const closeRe = new RegExp(`<\\/${tagName}\\s*>`, 'i');
   let depth = 1;
@@ -314,7 +314,7 @@ function findMatchingClose(source, tagName, contentStart) {
 // `{ kind: 'static', value }` for `name="literal"` / `name='literal'`,
 // `{ kind: 'dynamic', expr }` for `name=${...}` (expr is the balanced inner
 // text), or null if the attribute isn't present at all.
-function getAttr(attrText, name) {
+export function getAttr(attrText, name) {
   const re = new RegExp(`(?:^|[\\s"'\`}])${name}\\s*=\\s*`, 'g');
   let m;
   while ((m = re.exec(attrText))) {
@@ -334,14 +334,14 @@ function getAttr(attrText, name) {
   return null;
 }
 
-function isRoleButton(attrText) {
+export function isRoleButton(attrText) {
   const role = getAttr(attrText, 'role');
   if (!role) return false;
   if (role.kind === 'static') return role.value === 'button';
   return /['"]button['"]/.test(role.expr);
 }
 
-function isTabindexZero(attrText) {
+export function isTabindexZero(attrText) {
   const tabindex = getAttr(attrText, 'tabindex');
   if (!tabindex) return false;
   if (tabindex.kind === 'static') return tabindex.value === '0';
@@ -435,7 +435,7 @@ function collectLiterals(text) {
 // `part: 'a' | 'b'` parameter) but scoped to a single attribute occurrence
 // rather than the whole file, since a guard-rule lookup needs to know
 // specifically which part name(s) apply to *this* element.
-function resolvePartNames(attrText, wholeSource) {
+export function resolvePartNames(attrText, wholeSource) {
   const part = getAttr(attrText, 'part');
   if (!part) return [];
   const fromExpression = (expr) =>
@@ -553,7 +553,7 @@ function contentLooksLikeText(content, wholeSource, depth = 0) {
 
 // ---- CSS-side guard lookup -------------------------------------------------
 
-function parseRuleBlocks(css) {
+export function parseRuleBlocks(css) {
   const blocks = [];
   function parseLevel(from, to) {
     let headerStart = from;
@@ -586,7 +586,7 @@ function parseRuleBlocks(css) {
   return blocks;
 }
 
-function splitTopLevel(text, separatorRe) {
+export function splitTopLevel(text, separatorRe) {
   const parts = [];
   let depth = 0;
   let last = 0;
@@ -608,7 +608,7 @@ function splitTopLevel(text, separatorRe) {
   return parts;
 }
 
-function lastCompound(selector) {
+export function lastCompound(selector) {
   // Split on combinators (descendant-space, `>`, `+`, `~`) at paren-depth 0,
   // so `:host(:disabled) [part='trigger']` splits into [":host(:disabled)",
   // "[part='trigger']"] rather than being confused by the space inside
@@ -620,7 +620,7 @@ function lastCompound(selector) {
   return compounds.at(-1) ?? '';
 }
 
-function partSelectorMatches(compound, partName) {
+export function partSelectorMatches(compound, partName) {
   // A selector can guard a local part (`[part="x"]`) or an exposed part on a
   // composed child (`lr-virtual-list::part(x)`). The latter still styles the
   // interactive box represented by this component's public part contract; it
@@ -842,7 +842,7 @@ function guardResultForPart(styleSources, partName, candidate) {
 // a 40px minimum would fight the very thing they're drawn to represent, so
 // this check scopes itself to HTML boxes and excludes the SVG shape
 // elements entirely.
-const SVG_GEOMETRY_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line', 'g']);
+export const SVG_GEOMETRY_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line', 'g']);
 
 function resolveClassNames(attrText) {
   const cls = getAttr(attrText, 'class');

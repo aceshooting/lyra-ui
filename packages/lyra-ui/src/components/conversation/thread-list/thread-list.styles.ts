@@ -1,6 +1,7 @@
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, disclosureChevron, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 
@@ -236,8 +237,6 @@ export const styles = css`
   }
   lr-virtual-list::part(row-action) {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     /* Compact glyph in an interactive box at the shared minimum target size. */
     ${iconHitTarget}
     padding: 0;
@@ -248,6 +247,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   lr-virtual-list::part(row-action):hover {
     background: var(

@@ -82,6 +82,12 @@
   `part=` resolves its clickable box to at least `--lr-icon-button-size` via
   `min-inline-size`/`min-block-size` — a floor, not a fixed size, so larger slotted content still
   grows it. `pnpm run check:hit-area` checks this and honours a `hit-area-exempt` comment.
+- **Centred icons.** An icon-only control (its content is just a glyph) interpolates `iconCentring`
+  (`src/internal/icon-centring.styles.ts`, also inside the shared `iconAction` recipe) in its part's
+  rule beside a flex or grid `display`; `line-height: 0` drops the line box that otherwise moves an
+  inline glyph off centre. Built-in glyphs in `icons.ts` and `lr-icon` are drawn centred in their
+  24-unit viewBox. `pnpm run check:icon-centring` checks both and honours an
+  `icon-centring-exempt:` comment; `src/icon-centring.test.ts` measures the rendered result.
 - **`rel` is settable; the `target`-derived guard is not removable.** A property that can set a real
   anchor's `target` must guarantee that setting `target` alone still produces
   `noopener noreferrer` — a consumer who sets only `target="_blank"` and gets an anchor with no

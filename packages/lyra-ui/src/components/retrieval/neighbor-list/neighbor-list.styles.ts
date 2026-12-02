@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -111,8 +112,6 @@ export const styles = css`
   lr-virtual-list::part(expand-button) {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     /* Keep the glyph compact while giving the interactive box the shared minimum target size --
        same split as lr-code-block's own [part='toggle']. */
     inline-size: var(--lr-size-1-25rem);
@@ -125,6 +124,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part='expand-button']:hover,
   lr-virtual-list::part(expand-button):hover {

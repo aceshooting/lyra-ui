@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { catalogPickerStyles } from '../catalog-picker-trigger.styles.js';
@@ -18,8 +19,6 @@ export const styles = css`
   [part='preview-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     inline-size: max(var(--lr-icon-button-size), var(--lr-form-control-height));
     /* Match either height override so the preview button tracks the trigger. */
     block-size: var(
@@ -38,6 +37,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part='preview-button']:hover:not(:disabled) {
     border-color: var(--lr-voice-picker-trigger-hover-border-color, var(--lr-voice-picker-trigger-border-color, var(--lr-color-border)));

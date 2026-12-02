@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -159,8 +160,6 @@ export const styles = css`
   }
   [part~="navigation-toggle"] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     box-sizing: border-box;
     padding: var(--lr-space-s);
@@ -171,6 +170,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   :host([disable-navigation-toggle]) [part~="navigation-toggle"] {
     display: none;

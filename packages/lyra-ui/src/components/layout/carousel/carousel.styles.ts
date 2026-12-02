@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
@@ -183,6 +184,12 @@ export const styles = css`
     ${iconHitTarget}
     border-radius: var(--lr-radius-pill);
     cursor: pointer;
+  }
+
+  /* The glyph-only navigation buttons take the shared centring rule; the autoplay button carries
+     a text label and keeps its line box. */
+  [part~="navigation-button"] {
+    ${iconCentring}
   }
 
   [part~="autoplay-button"] { justify-self: start; }

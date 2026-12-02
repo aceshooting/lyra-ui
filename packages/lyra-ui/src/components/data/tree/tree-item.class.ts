@@ -18,7 +18,7 @@ import {
   nextId,
 } from '../../../internal/a11y.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { checkIcon, chevronIcon, minusIcon } from '../../../internal/icons.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
@@ -969,8 +969,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       >
         <span part="checkbox__base checkbox__checkbox">
           <span part=${controlParts}>
-            <span part="checkbox__checked-icon" aria-hidden="true">✓</span>
-            <span part="checkbox__indeterminate-icon" aria-hidden="true">−</span>
+            <span part="checkbox__checked-icon" aria-hidden="true">${checkIcon()}</span>
+            <span part="checkbox__indeterminate-icon" aria-hidden="true">${minusIcon()}</span>
           </span>
         </span>
       </span>

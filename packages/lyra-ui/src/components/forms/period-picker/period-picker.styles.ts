@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import {
   activeFill,
@@ -49,10 +50,10 @@ export const styles = css`
   [part='previous'],
   [part='next'] {
     flex: none;
-    justify-content: center;
     padding: var(--lr-space-xs);
     font-size: var(--lr-size-1-1rem);
     line-height: var(--lr-line-height-none);
+    ${iconCentring}
   }
 
   [part='previous-icon'],

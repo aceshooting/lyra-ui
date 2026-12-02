@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -188,14 +189,13 @@ export const styles = css`
     block-size: var(--lr-size-1-25rem);
     ${iconHitTarget}
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     background: none;
     border: none;
     padding: 0;
     color: var(--lr-color-text-quiet);
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part='toggle']:hover {
     background: var(--lr-trace-tree-toggle-hover-bg, var(--lr-color-brand-quiet));

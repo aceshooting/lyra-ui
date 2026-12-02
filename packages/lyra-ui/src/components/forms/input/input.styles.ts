@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing, focusRingOffset, focusRingOutline, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import {
   formControlTextDirection,
@@ -201,8 +202,6 @@ export const styles = css`
   [part='clear-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     /* Invisible while the background is none; it makes the pressed fill below, and the focus ring
        that follows the same corner, a rounded chip rather than a hard rectangle. */
@@ -215,6 +214,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part='password-toggle']:not(:disabled):hover {
     color: var(--lr-input-action-hover-color, var(--lr-color-text));

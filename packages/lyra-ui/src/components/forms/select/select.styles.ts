@@ -1,5 +1,6 @@
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingOutlineFrom, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -371,8 +372,6 @@ export const styles = css`
   [part~="tag__remove-button"] {
     display: inline-flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     margin-block: calc(var(--lr-space-2xs) * -1);
     margin-inline-end: calc(var(--lr-space-xs) * -1);
@@ -384,6 +383,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   /* A currentColor-derived tint, as on lr-combobox's tag remove button: the chip itself is
      brand-quiet, so a brand-quiet hover would not show on it. */
@@ -412,8 +412,6 @@ export const styles = css`
     inset-block-start: 50%;
     transform: translateY(-50%);
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     /* A real, independently-focusable control, so it takes the full shared icon-button hit-area
        floor rather than the capped decorative box [part='expand-icon'] uses. */
@@ -427,6 +425,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   .control[data-clearable] > [part="tags"] {
     margin-inline-end: calc(var(--lr-select-expand-size, var(--_lr-select-expand-size)) +

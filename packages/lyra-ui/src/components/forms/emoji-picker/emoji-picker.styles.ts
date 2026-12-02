@@ -1,4 +1,5 @@
 import { activeFill, activeFillTowardText, disabledControl, focusRing, focusRingInset, focusRingInwardOffset, focusRingOffsetInward, hoverFill, hoverFillTowardText, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlTextDirection, formControlFocusHalo, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
@@ -156,8 +157,6 @@ export const styles = css`
   [part='search-clear'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: 0;
     border-radius: var(--lr-emoji-picker-item-radius, var(--_lr-emoji-picker-item-radius-default));
@@ -169,6 +168,7 @@ export const styles = css`
        UA stylesheet default font size (not the icon scale) wins, undersizing the glyph. */
     font: inherit;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part='search-clear']:not(:disabled):hover {
     color: var(--lr-color-text);

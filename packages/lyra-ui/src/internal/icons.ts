@@ -49,7 +49,7 @@ export function chevronIcon(): SVGTemplateResult {
 
 /** A downward arrow into a tray. */
 export function downloadIcon(): SVGTemplateResult {
-  return iconFrame(svg`<path d="M12 3v12 M7 11l5 5 5-5 M4 18v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>`);
+  return iconFrame(svg`<path d="M12 2.5v12 M7 10.5l5 5 5-5 M4 17.5v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>`);
 }
 
 /** Paired vertical chevrons indicate a sortable column with no active direction. */
@@ -75,7 +75,7 @@ export function sunIcon(): SVGTemplateResult {
 
 /** A crescent moon, for a dark colour scheme. */
 export function moonIcon(): SVGTemplateResult {
-  return iconFrame(svg`<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>`);
+  return iconFrame(svg`<path d="M19.68 14.82A8 8 0 1 1 9.18 4.32a6.5 6.5 0 0 0 10.5 10.5z"></path>`);
 }
 
 /** A display on a stand, for following the operating system's setting. */
@@ -94,7 +94,7 @@ export function menuIcon(): SVGTemplateResult {
 
 /** A right-pointing play triangle. */
 export function playIcon(): SVGTemplateResult {
-  return iconFrame(svg`<polygon points="6 4 20 12 6 20 6 4"></polygon>`);
+  return iconFrame(svg`<polygon points="5 4 19 12 5 20 5 4"></polygon>`);
 }
 
 /** Two vertical pause bars. */
@@ -127,7 +127,7 @@ export function fileIcon(): SVGTemplateResult {
 
 /** A folder glyph. */
 export function folderIcon(): SVGTemplateResult {
-  return iconFrame(svg`<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path>`);
+  return iconFrame(svg`<path d="M3 6.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path>`);
 }
 
 /** A four-corner "expand to fullscreen" glyph. */
@@ -166,8 +166,8 @@ export function eyeOffIcon(): SVGTemplateResult {
 /** A pinned conversation glyph. */
 export function pinIcon(): SVGTemplateResult {
   return iconFrame(svg`
-    <path d="M12 17v5"></path>
-    <path d="M9 3h6l1 6 3 3v2H5v-2l3-3Z"></path>
+    <path d="M12 16.5v5"></path>
+    <path d="M9 2.5h6l1 6 3 3v2H5v-2l3-3Z"></path>
   `);
 }
 
@@ -183,17 +183,17 @@ export function archiveIcon(): SVGTemplateResult {
 /** A trash bin glyph. */
 export function trashIcon(): SVGTemplateResult {
   return iconFrame(svg`
-    <path d="M4 7h16"></path>
-    <path d="M10 11v6"></path>
-    <path d="M14 11v6"></path>
-    <path d="M6 7l1 14h10l1-14"></path>
-    <path d="M9 7V4h6v3"></path>
+    <path d="M4 6.5h16"></path>
+    <path d="M10 10.5v6"></path>
+    <path d="M14 10.5v6"></path>
+    <path d="M6 6.5l1 14h10l1-14"></path>
+    <path d="M9 6.5V3.5h6v3"></path>
   `);
 }
 
 /** A pencil glyph. */
 export function pencilIcon(): SVGTemplateResult {
-  return iconFrame(svg`<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>`);
+  return iconFrame(svg`<path d="M12 20.56h9"></path><path d="M16.5 4.06a2.121 2.121 0 0 1 3 3L7 19.56l-4 1 1-4Z"></path>`);
 }
 
 /** A paper-plane send glyph. */
@@ -212,7 +212,7 @@ export function regenerateIcon(): SVGTemplateResult {
 
 /** A retry glyph. */
 export function retryIcon(): SVGTemplateResult {
-  return iconFrame(svg`<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>`);
+  return iconFrame(svg`<polyline points="2 4 2 10 8 10"></polyline><path d="M4.51 15a9 9 0 1 0 2.13-9.36L2 10"></path>`);
 }
 
 /** A filled square stop glyph. */
@@ -233,11 +233,11 @@ export function stopIcon(): SVGTemplateResult {
 /** A conversation feedback thumb, with `filled` reserved for the pressed state. */
 export function thumbIcon(direction: 'up' | 'down', filled: boolean): SVGTemplateResult {
   const cuff = direction === 'up'
-    ? 'M7 11v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3Z'
-    : 'M17 13V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v8h4Z';
+    ? 'M7.74 11v9a1 1 0 0 1-1 1H4.74a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3Z'
+    : 'M18.26 13V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v8h4Z';
   const hand = direction === 'up'
-    ? 'M7 11l3.5-7A2 2 0 0 1 12 3a1 1 0 0 1 1 1v6h4.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.3 21H9a2 2 0 0 1-2-2v-8Z'
-    : 'M17 13l-3.5 7A2 2 0 0 1 12 21a1 1 0 0 1-1-1v-6H6.5a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.7 3H15a2 2 0 0 1 2 2v8Z';
+    ? 'M7.74 11l3.5-7A2 2 0 0 1 12.74 3a1 1 0 0 1 1 1v6h4.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.04 21H9.74a2 2 0 0 1-2-2v-8Z'
+    : 'M18.26 13l-3.5 7A2 2 0 0 1 13.26 21a1 1 0 0 1-1-1v-6H7.76a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 8.96 3H16.26a2 2 0 0 1 2 2v8Z';
   return svg`
     <svg
       width="1em"
@@ -340,10 +340,10 @@ export function fitIcon(): SVGTemplateResult {
 
 /** A closed padlock. */
 export function lockClosedIcon(): SVGTemplateResult {
-  return iconFrame(svg`<rect x="4" y="11" width="16" height="9" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path>`);
+  return iconFrame(svg`<rect x="4" y="11.5" width="16" height="9" rx="2"></rect><path d="M8 11.5V7.5a4 4 0 0 1 8 0v4"></path>`);
 }
 
 /** An open padlock. */
 export function lockOpenIcon(): SVGTemplateResult {
-  return iconFrame(svg`<rect x="4" y="11" width="16" height="9" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.4-2"></path>`);
+  return iconFrame(svg`<rect x="4" y="11.45" width="16" height="9" rx="2"></rect><path d="M8 11.45V7.45a4 4 0 0 1 7.4-2"></path>`);
 }

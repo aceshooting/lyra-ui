@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -147,8 +148,6 @@ export const styles = css`
     inset-block-start: var(--lr-space-s);
     inset-inline-end: var(--lr-space-s);
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     /* The shared minimum tappable size (--lr-icon-button-size), not the former 2rem/32px compact
        overlay cap: this button floats in a corner of the video's own canvas, which has ample room
        for the full floor. */
@@ -161,6 +160,7 @@ export const styles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part="open-button"]:not(:disabled):hover {
     background: var(--lr-color-surface);

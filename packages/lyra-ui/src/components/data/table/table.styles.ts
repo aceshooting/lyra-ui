@@ -1,5 +1,6 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
@@ -132,8 +133,6 @@ export const styles = css`
   [part='filter-clear'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: 0;
     border-radius: var(--lr-radius-xs);
@@ -142,6 +141,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     padding: var(--lr-space-xs);
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part='filter-clear']:hover {
     color: var(--lr-color-text);
@@ -604,8 +604,6 @@ export const styles = css`
   }
   [part='row-expand-toggle'] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     font: inherit;
     border: none;
     background: none;
@@ -613,6 +611,7 @@ export const styles = css`
     cursor: pointer;
     color: inherit;
     ${iconHitTarget}
+    ${iconCentring}
   }
   [part='row-expand-toggle']:hover {
     background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));

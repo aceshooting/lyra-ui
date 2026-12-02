@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { focusRing, focusRingOffsetInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
@@ -44,11 +45,10 @@ export const styles = css`
     flex: none;
     align-self: flex-start;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     margin: var(--lr-space-xs);
     ${mapOverlayCloseButton}
     transition: var(--lr-transition-interactive);
+    ${iconCentring}
   }
   [part~='close-button']:where(:hover) {
     ${mapOverlayCloseButtonHover}

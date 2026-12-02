@@ -1,6 +1,7 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, activeFillDoubled, disabledControl, focusRing, hoverFill, hoverFillDoubled, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -388,9 +389,14 @@ export const styles = css`
      filter: drop-shadow halo such as gemstoneSelectedGlyphStyles paints) was cut to the label's
      own rectangle and read as a square background behind the icon. Only this state releases paint
      overflow. A text label -- including one beside a glowing glyph -- keeps the clip, and the
-     label's box and the square control are unchanged, so hit area and focus ring are unaffected. */
+     label's box and the square control are unchanged, so hit area and focus ring are unaffected.
+     The same state centres the lone glyph in the label box through the shared icon centring, so
+     no inherited line box or baseline gap moves it off the square's centre; text labels keep
+     their line box. */
   [part~="base"][data-icon-button] [part="label"] {
     overflow: visible;
+    display: inline-flex;
+    ${iconCentring}
   }
   /* Decorative dropdown chevron. chevronIcon() points right, so the glyph -- not the wrapping part
      -- is rotated down, matching lr-select's expand-icon; a down caret is direction-neutral, so

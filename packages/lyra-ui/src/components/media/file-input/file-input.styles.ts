@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
@@ -263,8 +264,6 @@ export const styles = css`
   }
   [part~="remove-button"] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     padding: 0;
     border: none;
@@ -274,6 +273,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part~="remove-button"]:hover:where(:not(:disabled)) {
     background: var(--lr-file-input-remove-hover-bg, var(--lr-color-brand-quiet));

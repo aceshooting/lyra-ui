@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -150,13 +151,12 @@ export const styles = css`
     color: var(--lr-color-text);
     cursor: pointer;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     font-size: var(
       --lr-sequence-playback-icon-size,
       var(--_lr-sequence-playback-icon-size)
     );
     transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
+    ${iconCentring}
   }
   .icon {
     display: flex;

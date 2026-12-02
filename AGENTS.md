@@ -155,7 +155,8 @@ Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions
   union.
 - Single-quoted literals outside templates (`check:source-policy`); printed types feed
   `check:pinned-upstream-manifests` verbatim.
-- An interactive element with `part=` gets a `--lr-icon-button-size` min hit area.
+- An interactive element with `part=` gets a `--lr-icon-button-size` min hit area; an icon-only one
+  takes `iconCentring` (`check:icon-centring`).
 - `rel` is settable, but the `target`-derived guard is not removable: merge author tokens, always
   strip `opener`, and force-add `noopener noreferrer` whenever `target` is set (reverse-tabnabbing
   vector otherwise). Never let `target` alone produce an anchor with no guard. Call

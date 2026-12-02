@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing, focusRingRoom, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -216,8 +217,6 @@ export const styles = css`
     --_lr-composer-action-color: var(--lr-chat-composer-action-color, var(--lr-color-on-brand));
 
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     flex: 0 0 auto;
     box-sizing: border-box;
     ${iconHitTarget}
@@ -231,6 +230,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   /* Hover/press are a background mix, never filter: brightness(). brightness() multiplies every
      channel, so it lightens a dark fill and darkens a light one only by accident, does nothing to a

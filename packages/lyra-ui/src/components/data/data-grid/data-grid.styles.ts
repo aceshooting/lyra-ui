@@ -1,5 +1,6 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeTint, disabledControl, focusRingInset, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
@@ -160,8 +161,6 @@ export const styles = css`
   [part="filter-panel-clear"] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: 0;
     border-radius: var(--border-radius, var(--_lr-data-grid-border-radius));
@@ -170,6 +169,7 @@ export const styles = css`
     color: var(--text-color, var(--_lr-data-grid-text-color));
     padding: var(--lr-space-xs);
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part="search-clear"]:hover,
   [part="filter-panel-clear"]:hover {
@@ -577,9 +577,11 @@ export const styles = css`
   }
 
   [part="expand-button"] {
+    display: inline-flex;
     margin-inline-start: calc(
       var(--depth, 0) * var(--indent-size, var(--_lr-data-grid-indent-size))
     );
+    ${iconCentring}
   }
 
   [part="expand-button"] > span {

@@ -1,6 +1,7 @@
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
 import { activeFill, activeTint, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
@@ -304,8 +305,6 @@ export const styles = css`
      footprint and the row's layout box unchanged. */
   [part~="tag__remove-button"] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     margin: calc((var(--lr-icon-button-size) - var(--lr-size-1rem)) / -2);
     border: none;
@@ -314,9 +313,9 @@ export const styles = css`
     color: inherit;
     padding: 0;
     font: inherit;
-    line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
     ${interactiveTransition}
+    ${iconCentring}
   }
 
   [part="combobox-input"] {
@@ -346,14 +345,12 @@ export const styles = css`
   [part="expand-icon"] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     background: none;
     cursor: pointer;
     color: var(--lr-color-text-quiet);
     padding: var(--lr-space-xs);
-    line-height: var(--lr-line-height-none);
+    ${iconCentring}
   }
   /* Keeps its compact box rather than the interactive floor below: a decorative indicator nobody
      taps directly should not push every tier's trigger row taller. The row itself opens the listbox
@@ -379,7 +376,8 @@ export const styles = css`
     font: inherit;
     min-inline-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
     min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
-    line-height: var(--lr-line-height-none);
+    /* Again after the font shorthand above, which resets line-height. */
+    ${iconCentring}
   }
   [part="expand-icon"] svg {
     transform: rotate(90deg);

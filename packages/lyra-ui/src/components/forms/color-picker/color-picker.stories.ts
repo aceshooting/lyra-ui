@@ -288,7 +288,7 @@ export const RightToLeft: StoryObj = {
   `,
 };
 
-export const PositioningStrategy: Story = {
+export const PositioningStrategy: StoryObj = {
   parameters: { docs: { description: { story: '`positioning-strategy` is the one property every anchored surface in the library spells the same way. `<lr-color-picker>` keeps its mirrored `absolute` default; the retained `hoist` boolean is the exact alias of `positioning-strategy="fixed"`, and writing either spelling updates the other so the two attributes can never disagree.' } } },
   render: () => html`
     <div style="overflow: hidden; padding: 1rem; border: 1px solid currentColor;">

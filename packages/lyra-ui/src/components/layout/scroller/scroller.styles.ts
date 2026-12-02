@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingOffsetFrom, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -161,7 +162,6 @@ export const styles = css`
        which share this part. */
     font: inherit;
     display: inline-grid;
-    place-items: center;
     inline-size: var(--lr-scroller-control-size, var(--lr-size-2rem));
     block-size: var(--lr-scroller-control-size, var(--lr-size-2rem));
     ${iconHitTarget}
@@ -172,6 +172,7 @@ export const styles = css`
     color: var(--lr-color-text);
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
 
   [part~="control"]:hover:not(:disabled) {

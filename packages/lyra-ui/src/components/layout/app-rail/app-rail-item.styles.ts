@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
@@ -240,8 +241,6 @@ export const styles = css`
   [part="toggle"] {
     display: flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     /* The square follows the token, but its used size never drops below the minimum pointer
        target, however small the requested value. */
     inline-size: max(
@@ -265,6 +264,7 @@ export const styles = css`
        disclosure-only set -- both controls belong to the same item and one retheme should recolor
        both consistently. */
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part="toggle"]:hover {
     background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));

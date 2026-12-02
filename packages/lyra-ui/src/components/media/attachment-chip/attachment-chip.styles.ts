@@ -1,4 +1,5 @@
 import { activeFill, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -177,8 +178,6 @@ export const styles = css`
   [part='remove-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     /* Full --lr-icon-button-size floor, not the min()-capped --lr-size-1-75rem compromise some
        inline/dense controls use -- an attachment chip is wide enough for its action buttons to
        meet a standalone icon button's tappable floor, matching [part='thumbnail'] above, which
@@ -193,6 +192,7 @@ export const styles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: var(--lr-transition-interactive);
+    ${iconCentring}
   }
   [part='retry-button'] {
     color: var(--lr-color-danger);

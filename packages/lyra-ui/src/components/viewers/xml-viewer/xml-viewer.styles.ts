@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRingOffset, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -195,13 +196,12 @@ export const styles = css`
     ${iconHitTarget}
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     background: none;
     padding: 0;
     color: var(--lr-color-text-quiet);
     border-radius: var(--lr-radius);
+    ${iconCentring}
   }
   [part='toggle'] { cursor: pointer; background: var(--lr-xml-viewer-action-bg, transparent); }
   [part='toggle'] .chevron {

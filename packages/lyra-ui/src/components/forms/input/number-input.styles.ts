@@ -1,4 +1,5 @@
 import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 /**
@@ -13,8 +14,6 @@ export const styles = css`
   [part~='stepper-up'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     /* Invisible while the background is none; it exists so the pressed fill below (and the focus
        ring, which follows the same corner) is a rounded chip rather than a hard rectangle. */
@@ -29,6 +28,7 @@ export const styles = css`
     /* Hover/active below repaint color, and active also fills a background, so both channels
        need to ease; without this these buttons' paint snaps while lr-button/lr-icon-button ease. */
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part~='stepper-down']:not(:disabled):hover,
   [part~='stepper-up']:not(:disabled):hover {

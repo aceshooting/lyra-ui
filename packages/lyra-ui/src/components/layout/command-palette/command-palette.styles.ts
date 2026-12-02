@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
@@ -95,8 +96,6 @@ export const styles = css`
   [part="clear-button"] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: 0;
     border-radius: var(--lr-radius-xs);
@@ -108,6 +107,7 @@ export const styles = css`
        UA stylesheet default font size (not the icon scale) wins, undersizing the glyph. */
     font: inherit;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part="clear-button"]:hover {
     color: var(--lr-color-text);

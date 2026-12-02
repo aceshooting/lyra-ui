@@ -1,5 +1,6 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlTextDirection, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
@@ -183,8 +184,6 @@ export const styles = css`
   [part="clear-button"] {
     display: inline-flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     ${iconHitTarget}
     padding: var(--lr-space-2xs);
@@ -196,6 +195,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     cursor: pointer;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part="clear-button"]:hover {
     color: var(--lr-color-text);
@@ -261,8 +261,6 @@ export const styles = css`
   [part~="remove"] {
     display: inline-flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: 0;
     padding: 0;
@@ -273,6 +271,7 @@ export const styles = css`
     /* Hover/active below only repaint background, so that is all this needs; without it this
        button's fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part~="remove"]:hover {
     background: var(

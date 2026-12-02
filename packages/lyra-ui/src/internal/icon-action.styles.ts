@@ -7,16 +7,18 @@ import {
   iconHitTarget,
   interactiveTransition,
 } from './interactive-control.styles.js';
+import { iconCentring } from './icon-centring.styles.js';
 
 // Hover and press mix from the public resting fill when a theme sets one, so a retuned
 // `--lr-icon-button-bg` keeps its identity under the pointer.
 const restingFill = 'var(--lr-icon-button-bg, var(--lr-color-surface))';
 
-// line-height: 1 restores what font: inherit takes away: a glyph inside an inline wrapper sits in a
-// line box never shorter than the inherited line-height, which outgrows --lr-icon-button-size at
-// large root text sizes. The hit-area floor still pads a short glyph.
+// iconCentring (after font: inherit) drops the line box: a glyph inside an inline wrapper would
+// otherwise sit in one never shorter than the inherited line-height, which outgrows
+// --lr-icon-button-size at large root text sizes and leaves a baseline gap that moves the glyph off
+// centre. The hit-area floor still pads a short glyph.
 export const iconAction = css`
-  font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
+  font: inherit; display: inline-flex; ${iconCentring} padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
   ${interactiveTransition}
 `;
 

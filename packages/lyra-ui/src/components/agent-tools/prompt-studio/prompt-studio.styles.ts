@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -80,6 +81,13 @@ export const styles = css`
   }
   [part='move-message-up'] { transform: rotate(-90deg); }
   [part='move-message-down'] { transform: rotate(90deg); }
+  /* Glyph-only reorder actions. The data-agent-action qualifier outranks the shared action chrome,
+     whose font: inherit would otherwise restore the line box the centring rule removes. */
+  [part='move-message-up'][data-agent-action],
+  [part='move-message-down'][data-agent-action] {
+    display: inline-flex;
+    ${iconCentring}
+  }
   [part='version']:where([aria-pressed='true']) {
     border-color: var(--lr-prompt-studio-version-selected-border-color, var(--lr-color-brand));
     background: var(--lr-prompt-studio-version-selected-bg, var(--lr-color-brand-quiet));

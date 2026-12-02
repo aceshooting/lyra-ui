@@ -1,5 +1,6 @@
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 import { activeFill, focusRingInsetOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 
@@ -97,14 +98,13 @@ export const styles = css`
     min-block-size: var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)));
     padding: var(--lr-space-xs);
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     background: none;
     color: var(--lr-color-text-quiet);
     cursor: pointer;
     flex: 0 0 auto;
     ${interactiveTransition}
+    ${iconCentring}
   }
   :where([part='toggle']):hover:where(:not(:disabled)) {
     background: var(--lr-color-neutral-fill-quiet);
@@ -213,8 +213,6 @@ export const styles = css`
   }
   [part~='checkbox__control'] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     inline-size: var(--lr-size-1rem);
     block-size: var(--lr-size-1rem);
@@ -222,6 +220,7 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     color: var(--lr-color-on-brand);
     background: var(--lr-color-surface);
+    ${iconCentring}
   }
   [part~='checkbox__control--checked'] {
     border-color: var(--lr-tree-checkbox-checked-border-color, var(--lr-color-brand));
@@ -236,16 +235,15 @@ export const styles = css`
   [part='checkbox__checked-icon'],
   [part='checkbox__indeterminate-icon'] {
     display: none;
-    line-height: var(--lr-line-height-compact);
   }
   [part~='checkbox__control--checked'] [part='checkbox__checked-icon'] {
-    display: inline;
+    display: inline-flex;
   }
   [part~='checkbox__control--indeterminate'] [part='checkbox__checked-icon'] {
     display: none;
   }
   [part~='checkbox__control--indeterminate'] [part='checkbox__indeterminate-icon'] {
-    display: inline;
+    display: inline-flex;
   }
   [part='checkbox__label'] {
     display: contents;

@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -103,8 +104,6 @@ export const styles = css`
   [part='version-previous'],
   [part='version-next'] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: none;
     background: none;
@@ -113,6 +112,7 @@ export const styles = css`
     cursor: pointer;
     border-radius: var(--lr-radius);
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${iconCentring}
   }
   [part='version-previous']:hover:not(:disabled),
   [part='version-next']:hover:not(:disabled) {

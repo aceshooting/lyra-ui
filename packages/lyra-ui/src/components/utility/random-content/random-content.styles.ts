@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -37,6 +38,13 @@ export const styles = css`
     hoverBackground: 'var(--lr-random-content-action-hover-bg, var(--lr-color-surface))',
     activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-color-surface)').cssText})`,
   })}
+  /* The outlined-action recipe sets no display; the glyph-only actions centre their icon here,
+     after the recipe's font: inherit so the centring line-height wins at equal specificity. */
+  [part='pause-button'],
+  [part='next-button'] {
+    display: inline-flex;
+    ${iconCentring}
+  }
   :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):hover {
     border-color: var(--lr-color-brand);
     color: var(--lr-random-content-action-hover-color, var(--lr-color-brand));

@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeWash, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -30,8 +31,6 @@ export const styles = css`
   [part~='remove-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     margin: 0;
     padding: 0;
@@ -44,6 +43,7 @@ export const styles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}
+    ${iconCentring}
   }
   [part~='remove-button']:not(:disabled):hover {
     background: var(--lr-tag-remove-hover-bg, var(--_lr-tag-remove-hover-background));

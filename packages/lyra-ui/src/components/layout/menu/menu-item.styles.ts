@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
@@ -210,6 +211,11 @@ export const styles = css`
   /* Only in the DOM for a checked type="checkbox" item (see menu-item.class.ts's render()), so unlike
      [part='icon'] above it needs no [hidden] toggling -- there is no always-present <slot> child
      here to keep visually empty. */
+  [part='checked-icon'] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    ${iconCentring}
+  }
   [part='checkmark'] {
     display: inline-flex;
     flex: 0 0 auto;

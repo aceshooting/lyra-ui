@@ -1,3 +1,4 @@
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
@@ -22,8 +23,6 @@ export const styles = css`
 
   [part="toggle"] {
     display: none;
-    align-items: center;
-    justify-content: center;
     font: inherit;
     ${iconHitTarget}
     /* The size hook sets the box; the minimums above keep the pointer-target floor under it. */
@@ -36,6 +35,7 @@ export const styles = css`
     color: var(--lr-app-rail-toggle-color, var(--lr-color-text));
     cursor: pointer;
     transition: var(--lr-transition-interactive);
+    ${iconCentring}
   }
   /* Collapsed placement. Static by default, so the insets below are inert until a consumer sets
      --lr-app-rail-toggle-position (fixed to float over content). Each inset is the authored
@@ -357,8 +357,6 @@ export const styles = css`
     /* Pushed to the trailing edge with an auto margin rather than justify-content, so slotted
        header content keeps whatever alignment it had. Logical, so RTL flips it. */
     margin-inline-start: auto;
-    align-items: center;
-    justify-content: center;
     font: inherit;
     inline-size: var(--lr-app-rail-collapse-toggle-size, var(--lr-icon-button-size));
     block-size: var(--lr-app-rail-collapse-toggle-size, var(--lr-icon-button-size));
@@ -371,6 +369,7 @@ export const styles = css`
     color: var(--lr-app-rail-collapse-toggle-color, var(--lr-color-text));
     cursor: pointer;
     transition: var(--lr-transition-interactive);
+    ${iconCentring}
   }
   @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
     [part="collapse-toggle"] {
@@ -430,8 +429,6 @@ export const styles = css`
     display: inline-flex;
     flex: 0 0 auto;
     margin-inline-start: auto;
-    align-items: center;
-    justify-content: center;
     font: inherit;
     ${iconHitTarget}
     padding: 0;
@@ -441,6 +438,7 @@ export const styles = css`
     color: var(--lr-app-rail-pin-color, var(--lr-color-text));
     cursor: pointer;
     transition: var(--lr-transition-interactive);
+    ${iconCentring}
   }
   [part="pin-button"]:where([aria-pressed="true"]) {
     color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));

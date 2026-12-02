@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { anchoredPopupOpen, anchoredPopupReveal, overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
@@ -174,8 +175,6 @@ export const styles = css`
   [part="expand-button"] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border: none;
     background: none;
     cursor: pointer;
@@ -187,6 +186,7 @@ export const styles = css`
     min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
+    ${iconCentring}
   }
   [part='expand-icon'],
   [part='clear-button'] > span {

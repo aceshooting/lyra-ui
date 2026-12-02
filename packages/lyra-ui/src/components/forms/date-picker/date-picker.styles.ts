@@ -1,4 +1,5 @@
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlPresetButton } from '../../../internal/form-control/preset-button.styles.js';
 
@@ -198,8 +199,6 @@ export const styles = css`
   [part="previous"],
   [part="next"] {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     ${iconHitTarget}
     border: none;
     background: none;
@@ -212,6 +211,7 @@ export const styles = css`
     /* Hover/active below only repaint background, so that is all this needs; without it these
        buttons' fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
+    ${iconCentring}
   }
   /* :where() ties this with the pressed rule at (0,1,0), so source order hands that one the press
      while the arrow is held. The scoped cssprop retints this hover alone, not the shared
