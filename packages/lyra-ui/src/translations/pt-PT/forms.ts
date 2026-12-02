@@ -42,7 +42,7 @@ const strings: LyraLocaleStrings = {
   periodPickerLabel: 'Período',
   periodPickerPlaceholder: 'Selecionar período',
   periodPickerPrevious: 'Período anterior',
-  periodPickerNext: 'Próximo período',
+  periodPickerNext: 'Período seguinte',
   periodPickerAllTime: 'Todo o período',
   periodPickerYear: 'Anual',
   periodPickerMonth: 'Mensal',

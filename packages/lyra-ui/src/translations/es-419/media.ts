@@ -13,6 +13,7 @@ const strings: LyraLocaleStrings = {
   qrCodeGenerationFailed: 'Este valor no se pudo codificar como código QR.',
   mapInitializationFailed: 'No se pudo inicializar el mapa.',
   imageViewerFailedToLoad: 'No se pudo cargar la imagen.',
+  imageEditorMarkupKeyboard: 'Presiona Enter para iniciar una forma en el marcador, las teclas de flecha para mover el marcador, Mayús más las teclas de flecha para moverlo más lejos, Enter para terminar o Escape para cancelar.',
   imageViewerAnnotationHint: 'Modo de anotación activado. Enter coloca una región, las flechas la mueven, Mayús más las flechas la redimensionan, Enter la guarda y Escape cancela.',
   avPlayerFailedToLoad: 'No se pudo cargar el archivo multimedia.',
 };

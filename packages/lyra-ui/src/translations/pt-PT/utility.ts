@@ -46,7 +46,7 @@ const strings: LyraLocaleStrings = {
   randomContentResume: 'Retomar a rotação',
   randomContentNext: 'Mostrar outro',
   exportButtonLabel: 'Exportar',
-  elementPickerActive: 'Seletor de elementos ativado. Aponte para um elemento e clique para escolhê-lo, ou use as teclas de seta e pressione Enter. Pressione Esc para cancelar.',
+  elementPickerActive: 'Seletor de elementos ativado. Aponte para um elemento e clique para o escolher, ou utilize as teclas de seta e prima Enter. Prima Esc para cancelar.',
   elementPickerPicked: 'Selecionado: {label}',
   elementPickerCancelled: 'Seleção de elemento cancelada',
   knownDateDay: 'Dia',

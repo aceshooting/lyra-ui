@@ -322,6 +322,8 @@ it('does not resolve any of the fixed keys to their old Brazilian-only word', ()
   expect(resolveLyraString(host, 'documentPreviewUrlNotAllowed')).not.to.match(/^A URL\b/);
   expect(resolveLyraString(host, 'next')).not.to.equal('Próximo');
   expect(resolveLyraString(host, 'pdfViewerNextPage')).not.to.equal('Próxima página');
+  expect(resolveLyraString(host, 'periodPickerNext')).to.equal('Período seguinte');
+  expect(resolveLyraString(host, 'mapSceneNext')).to.equal('Página seguinte da cena');
 });
 
 // Catalog-wide guard: every message the pt-PT catalog registers, in every plural form it carries,

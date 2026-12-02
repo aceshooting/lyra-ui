@@ -7,6 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  elementPickerActive: 'Selector de elementos activado. Señala un elemento y haz clic para elegirlo, o usa las teclas de flecha y presiona Enter. Presiona Escape para cancelar.',
   iconLoadError: 'No se pudo cargar el icono.',
 };
 

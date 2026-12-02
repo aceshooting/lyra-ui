@@ -104,7 +104,7 @@ const strings: LyraLocaleStrings = {
   mapSceneInvalid: 'A atualização da cena é inválida. Os objetos aceitos anteriormente permanecem inalterados.',
   mapSceneLimit: 'A atualização da cena excede um limite. Os objetos aceitos anteriormente permanecem inalterados.',
   mapScenePrevious: 'Página anterior da cena',
-  mapSceneNext: 'Próxima página da cena',
+  mapSceneNext: 'Página seguinte da cena',
   mapScenePage: 'Página {page} de {pages}',
   mapSceneMarker: 'Marcador',
   mapScenePath: 'Caminho',
@@ -151,7 +151,7 @@ const strings: LyraLocaleStrings = {
   imageEditorToolRedactDescription: 'Cubra uma área com uma caixa opaca que fica gravada na imagem exportada.',
   imageEditorUndo: 'Desfazer',
   imageEditorRedo: 'Refazer',
-  imageEditorMarkupKeyboard: 'Pressione Enter para iniciar uma forma no marcador, as setas para mover o marcador, Shift mais as setas para movê-lo mais longe, Enter para concluir ou Escape para cancelar.',
+  imageEditorMarkupKeyboard: 'Prima Enter para iniciar uma forma no marcador, as setas para mover o marcador, Shift mais as setas para o mover mais longe, Enter para concluir ou Escape para cancelar.',
   imageEditorAnnotationCount: {
     one: '{count} anotação',
     many: '{count} de anotações',
