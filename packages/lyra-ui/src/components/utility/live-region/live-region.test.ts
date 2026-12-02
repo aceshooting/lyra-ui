@@ -32,6 +32,7 @@ it('is accessible once it has announced text', async () => {
   el.announce(text, { force: true });
   const sink = sinkElement('polite');
   expect(sink?.textContent).to.include(text);
+  await expect(el).to.be.accessible();
   await expect(sink!).to.be.accessible();
 });
 
