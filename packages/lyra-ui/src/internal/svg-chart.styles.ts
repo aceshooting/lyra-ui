@@ -52,6 +52,7 @@ export const svgChartStyles = css`
   }
   [part='legend-item'] { display: inline-flex; align-items: baseline; gap: var(--lr-space-xs); }
   [part='legend-swatch'] {
+    background-color: var(--_lr-svg-chart-swatch-color);
     display: inline-block;
     flex: none;
     inline-size: var(--lr-size-0-75rem);

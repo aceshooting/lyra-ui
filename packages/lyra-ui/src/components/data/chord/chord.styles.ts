@@ -20,7 +20,7 @@ export const styles = css`
     fill: color-mix(in oklab, var(--_lr-chord-mark-color) 40%, var(--lr-color-surface));
   }
 
-  .ribbon-shape:where([data-highlighted]) {
+  [part='ribbon']:where([data-highlighted]) .ribbon-shape {
     fill: color-mix(in oklab, var(--_lr-chord-mark-color) 80%, var(--lr-color-surface));
   }
 
@@ -73,7 +73,7 @@ export const styles = css`
       stroke: CanvasText;
     }
 
-    .ribbon-shape:where([data-highlighted]) {
+    [part='ribbon']:where([data-highlighted]) .ribbon-shape {
       stroke: Highlight;
     }
 

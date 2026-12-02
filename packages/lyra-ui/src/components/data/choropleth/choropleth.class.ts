@@ -1,4 +1,4 @@
-import { nothing, svg, type TemplateResult } from 'lit';
+import { nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -247,7 +247,16 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     return undefined;
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this.chart.prepareProjection(changed);
+  }
+
   override render(): TemplateResult {
+    return this.chart.renderProjection(() => this.projectChart());
+  }
+
+  private projectChart(): SvgChartOptions {
     const decoded = this.decode();
     const palette = this.palette === 'diverging' ? 'diverging' : 'sequential';
     const layout = !this.loading && decoded.status === 'ready' ? this.project(decoded.regions, palette) : undefined;
@@ -285,7 +294,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
         rows.push([region.label, value]);
       }
     }
-    return this.chart.render({
+    return {
       name: hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('map'),
       description: normalizeLabel(this.description) ?? '',
       status,
@@ -307,7 +316,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
           this.emit('lr-datum-activate', { id, label, value });
         }
       },
-    });
+    };
   }
 }
 

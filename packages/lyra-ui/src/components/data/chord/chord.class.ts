@@ -1,4 +1,4 @@
-import { nothing, svg, type TemplateResult } from 'lit';
+import { nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -8,7 +8,7 @@ import { formatCallerChartValue } from '../../../internal/chart-number-format.js
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { SvgChartInteraction, svgChartColor, type SvgChartPlotSize } from '../../../internal/svg-chart.js';
+import { type SvgChartOptions, SvgChartInteraction, svgChartColor, type SvgChartPlotSize } from '../../../internal/svg-chart.js';
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import { layoutChord, type ChordArc, type ChordLayoutResult, type ChordRibbon, type LyraChordEntity } from './chord-layout.js';
 import { styles } from './chord.styles.js';
@@ -256,16 +256,25 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
       : nothing}`;
   }
 
-  private ribbonShape(ribbon: ChordRibbon, radius: number, rtl: boolean, highlighted: boolean): TemplateResult {
+  private ribbonShape(ribbon: ChordRibbon, radius: number, rtl: boolean): TemplateResult {
     const { sourceStartAngle, sourceEndAngle, targetStartAngle, targetEndAngle } = ribbon;
     const path = `M ${pointText(sourceStartAngle, radius, rtl)} ${arcTo(sourceStartAngle, sourceEndAngle, radius, rtl)}
       Q 0 0 ${pointText(targetStartAngle, radius, rtl)} ${arcTo(targetStartAngle, targetEndAngle, radius, rtl)}
       Q 0 0 ${pointText(sourceStartAngle, radius, rtl)} Z`;
-    return svg`<path class="ribbon-shape" ?data-highlighted=${highlighted} d=${path} aria-hidden="true"
+    return svg`<path class="ribbon-shape" d=${path} aria-hidden="true"
       style=${styleMap({ '--_lr-chord-mark-color': svgChartColor(ribbon.sourceIndex) })}></path>`;
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this.chart.prepareProjection(changed);
+  }
+
   override render(): TemplateResult {
+    return this.chart.renderProjection(() => this.projectChart());
+  }
+
+  private projectChart(): SvgChartOptions {
     const view = this.loading ? undefined : this.resolveView();
     const arcs = view?.layout.arcs ?? [];
     const ribbons = view?.layout.ribbons ?? [];
@@ -275,10 +284,6 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
     const size = this.chart.plotSize;
     const radii = chordRadii(size);
     const labelValue = (label: string, value: string) => this.localize('chartValueLabel', undefined, { label, value });
-    const detailId = this.chart.detailId;
-    const active = arcs.find(arc => arcMarkId(arc.id) === detailId)?.id;
-    const activeRibbon = ribbons.some(({ source, target }) => ribbonMarkId(source, target) === detailId)
-      ? detailId : undefined;
     const labelBoxes: LabelBox[] = [];
     const pairs = ribbons.map(ribbon => {
       const { source, target, value } = ribbon;
@@ -286,14 +291,13 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
       const targetLabel = arcs[view!.byId.get(target)!]!.label;
       const valueText = format(value);
       const id = ribbonMarkId(source, target);
-      const highlighted = activeRibbon ? activeRibbon === id : active === source || active === target;
       return {
         mark: {
           id,
           part: 'ribbon',
           label: labelValue(this.localize('chordPairLabel', undefined, { source: sourceLabel, target: targetLabel }), valueText),
-          muted: (active ?? activeRibbon) !== undefined && !highlighted,
-          shape: this.ribbonShape(ribbon, radii.inner, rtl, highlighted),
+          highlightWhen: [id, arcMarkId(source), arcMarkId(target)],
+          shape: this.ribbonShape(ribbon, radii.inner, rtl),
         },
         row: [sourceLabel, targetLabel, valueText],
       };
@@ -307,7 +311,7 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
     const status = view?.layout.status;
     const collectionTruncated = publicCollectionTruncation(this, 'entities') || publicCollectionTruncation(this, 'matrix');
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
-    return this.chart.render({
+    return {
       name,
       description: normalizeLabel(this.description) ?? '',
       status: this.loading
@@ -350,7 +354,7 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
           this.emit('lr-datum-activate', { kind: 'entity', id, label, value });
         }
       },
-    });
+    };
   }
 }
 

@@ -1,4 +1,4 @@
-import { nothing, svg, type TemplateResult } from 'lit';
+import { nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -9,7 +9,7 @@ import { getListFormat } from '../../../internal/intl-cache.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { SvgChartInteraction, svgChartColor } from '../../../internal/svg-chart.js';
+import { type SvgChartOptions, SvgChartInteraction, svgChartColor } from '../../../internal/svg-chart.js';
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import {
   layoutSankey,
@@ -206,7 +206,16 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       : nothing}`;
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this.chart.prepareProjection(changed);
+  }
+
   override render(): TemplateResult {
+    return this.chart.renderProjection(() => this.projectChart());
+  }
+
+  private projectChart(): SvgChartOptions {
     const layout = this.loading ? undefined : this.resolveLayout();
     const nodes = layout?.nodes ?? [];
     const links = layout?.links ?? [];
@@ -246,7 +255,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     // Paint ribbons behind node targets while exposing keyboard order from the first node.
     const marks = [...flows.map(flow => flow.mark), ...nodeMarks];
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
-    return this.chart.render({
+    return {
       name,
       description: normalizeLabel(this.description) ?? '',
       status: this.loading
@@ -295,7 +304,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
         if (flow) this.emit('lr-datum-activate', { ...flow.detail });
         else if (node) this.emit('lr-datum-activate', { kind: 'node', id: node.id, label: node.label, value: node.value });
       },
-    });
+    };
   }
 }
 

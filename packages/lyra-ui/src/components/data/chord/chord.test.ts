@@ -407,7 +407,7 @@ describe('<lr-chord>', () => {
     await waitUntil(() => emphasized().length === 1);
     expect(emphasized()).to.deep.equal(['Product and Design: 4 requests']);
     const shape = (mark: SVGGElement) => mark.querySelector('path.ribbon-shape')!;
-    expect(shape(pair).hasAttribute('data-highlighted')).to.equal(true);
+    expect(pair.hasAttribute('data-highlighted')).to.equal(true);
     const other = marks(el, 'ribbon').find((mark) => mark.hasAttribute('data-muted'))!;
     expect(Number(getComputedStyle(other).opacity)).to.be.lessThan(1);
     expect(getComputedStyle(shape(pair)).fill).to.not.equal(getComputedStyle(shape(other)).fill);
@@ -430,4 +430,26 @@ describe('<lr-chord>', () => {
     expect(parseFloat(getComputedStyle(label).fontSize)).to.equal(token);
     expect(parseFloat(getComputedStyle(label).fontSize) * scale).to.be.at.least(token * 0.95);
   });
+});
+
+it('reuses the chart projection for table disclosure and refreshes on explicit requestUpdate', async () => {
+  let calls = 0;
+  let unit = 'credits';
+  const formatter = (value: number) => { calls++; return `${value} ${unit}`; };
+  const el = await fixture<LyraChord>(html`<lr-chord data-table-toggle
+    .entities=${ENTITIES} .matrix=${MATRIX} .valueFormatter=${formatter}></lr-chord>`);
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+  expect(calls).to.be.greaterThan(0);
+  calls = 0;
+  toggle.click();
+  await el.updateComplete;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+  expect(calls).to.equal(0);
+
+  unit = 'points';
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(calls).to.be.greaterThan(0);
+  expect(el.shadowRoot!.querySelector('tbody')?.textContent).to.include('points');
 });

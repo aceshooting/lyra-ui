@@ -507,3 +507,25 @@ describe('<lr-choropleth>', () => {
     expect(partText(el, 'error')).to.include('longitude and latitude');
   });
 });
+
+it('reuses the chart projection for table disclosure and refreshes on explicit requestUpdate', async () => {
+  let calls = 0;
+  let unit = 'credits';
+  const formatter = (value: number) => { calls++; return `${value} ${unit}`; };
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth data-table-toggle
+    field="value" .geography=${GEOGRAPHY} .valueFormatter=${formatter}></lr-choropleth>`);
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+  expect(calls).to.be.greaterThan(0);
+  calls = 0;
+  toggle.click();
+  await el.updateComplete;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+  expect(calls).to.equal(0);
+
+  unit = 'points';
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(calls).to.be.greaterThan(0);
+  expect(el.shadowRoot!.querySelector('tbody')?.textContent).to.include('points');
+});
