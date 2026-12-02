@@ -122,10 +122,10 @@ it('renames the overflowing metadata region in place and releases its tab stop a
   expect(metadata.tabIndex).to.equal(0);
   expect(metadata.getAttribute('role')).to.equal('region');
 
-  el.strings = { scrollerLabel: 'Métadonnées des objets' };
+  el.strings = { scrollerLabel: 'Métadonnées géographiques' };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="metadata"]') === metadata).to.equal(true);
-  expect(metadata.getAttribute('aria-label')).to.equal('Métadonnées des objets');
+  expect(metadata.getAttribute('aria-label')).to.equal('Métadonnées géographiques');
   expect(metadata.tabIndex).to.equal(0);
   expect(metadata.textContent).to.equal(content);
 

@@ -2507,6 +2507,7 @@
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
           "src/components/layout/app-rail/app-rail-mobile-shadow.test.ts",
+          "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
@@ -2974,6 +2975,7 @@
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
           "src/components/layout/app-rail/app-rail-mobile-shadow.test.ts",
+          "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
@@ -5323,6 +5325,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -5382,6 +5385,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -5852,6 +5856,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -5911,6 +5916,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -6931,6 +6937,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -6990,6 +6997,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -9595,6 +9603,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -9654,6 +9663,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -20528,6 +20538,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -20587,6 +20598,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -21658,6 +21670,7 @@
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
+          "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
           "src/components/layout/menu/menu.test.ts",
           "src/components/layout/menu/positioning-strategy.test.ts"
@@ -21910,7 +21923,7 @@
           "evidence": [
             {
               "file": "src/components/utility/element-picker/element-picker.test.ts",
-              "line": 67,
+              "line": 68,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -28833,7 +28846,7 @@
           "evidence": [
             {
               "file": "src/components/data/heatmap/heatmap-source-view.ts",
-              "line": 139,
+              "line": 138,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29512,6 +29525,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -29571,6 +29585,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -33558,6 +33573,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -33617,6 +33633,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -33960,6 +33977,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -34019,6 +34037,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -36947,6 +36966,7 @@
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
+          "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
           "src/components/layout/menu/menu.test.ts",
           "src/components/layout/menu/positioning-strategy.test.ts"
@@ -37208,6 +37228,7 @@
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
+          "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
           "src/components/layout/menu/menu.test.ts",
           "src/components/layout/menu/positioning-strategy.test.ts"
@@ -37413,6 +37434,7 @@
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
+          "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
           "src/components/layout/menu/menu.test.ts",
           "src/components/layout/menu/positioning-strategy.test.ts"
@@ -42867,7 +42889,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
-              "line": 5482,
+              "line": 5570,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -42964,7 +42986,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 1764,
+              "line": 1761,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43978,6 +44000,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -44037,6 +44060,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -44296,6 +44320,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -44355,6 +44380,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -46573,8 +46599,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/push-to-talk/push-to-talk.test.ts",
-              "test": "ignores a repeated (auto-repeat) Enter keydown -- only the first keydown starts a take",
+              "file": "src/components/conversation/push-to-talk/push-to-talk-state-reentry.test.ts",
+              "test": "keeps a keyboard hold recording until the same activation key is released",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -47143,6 +47169,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -47202,6 +47229,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -51854,6 +51882,7 @@
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/chart-prepared-data.test.ts",
           "src/components/charts/chart/chart-prepared-protocol.test.ts",
+          "src/components/charts/chart/chart-prepared-summary.test.ts",
           "src/components/charts/chart/chart-preprocessing.test.ts",
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
@@ -51913,6 +51942,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
@@ -61970,7 +62000,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item-focus-return.test.ts",
-              "test": "returns focus to the control focus arrived from when the only toast is dismissed",
+              "test": "pauses timeout across real focus moves within the toast and resumes after blur",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -61981,7 +62011,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2278,
+              "line": 2300,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -62170,7 +62200,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item-focus-return.test.ts",
-              "test": "returns focus to the control focus arrived from when the only toast is dismissed",
+              "test": "pauses timeout across real focus moves within the toast and resumes after blur",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -62181,7 +62211,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2278,
+              "line": 2300,
               "kind": "rendered RTL test signal"
             }
           ]
