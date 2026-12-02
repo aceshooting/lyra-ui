@@ -95,3 +95,36 @@ it('reverts to capacity by default and when the proportion attribute is removed'
   expect(root.querySelector('[role="meter"]')?.getAttribute('aria-valuemax')).to.equal('100');
   expect(root.querySelectorAll('[part="summary"], [part="legend-percent"]').length).to.equal(0);
 });
+
+it('formats only the legend with the unrounded painted share and effective locale', async () => {
+  const calls: [number, string][] = [];
+  const el = await fixture<LyraContextMeter>(html`
+    <lr-context-meter lang="de-DE" mode="proportion" with-legend interactive
+      .strings=${{ contextMeterUsedOfTotal: '{used} of {total} used', contextMeterSegmentLabel: '{label}: {count}' }}
+      .segments=${[
+      { label: 'Rare', value: 1 }, { label: 'Common', value: 199 },
+    ]} .proportionFormatter=${(share: number, { locale }: { locale: string }) => {
+      calls.push([share, locale]);
+      const format = new Intl.NumberFormat(locale, { style: 'percent' });
+      return share > 0 && share < 0.01 ? `<${format.format(0.01)}` : format.format(share);
+    }}></lr-context-meter>
+  `);
+  const root = el.shadowRoot!;
+  const percentages = () => [...root.querySelectorAll('[part="legend-percent"]')].map(part => part.textContent);
+  const localPercent = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 });
+  expect(calls).to.deep.equal([[0.005, 'de-DE'], [0.995, 'de-DE']]);
+  expect(percentages()).to.deep.equal(['<1 %', '100 %']);
+  expect(root.querySelector('[part="segment"]')?.getAttribute('aria-label')).to.include(localPercent.format(0.005));
+  el.mode = 'capacity';
+  el.total = 100;
+  el.legendDisplay = 'label-percent';
+  calls.length = 0;
+  await el.updateComplete;
+  expect(calls).to.deep.equal([[0.01, 'de-DE'], [0.99, 'de-DE']]);
+  el.proportionFormatter = () => { throw new Error('formatter failed'); };
+  await el.updateComplete;
+  expect(percentages()).to.deep.equal(['1 %', '99 %']);
+  el.proportionFormatter = undefined;
+  await el.updateComplete;
+  expect(percentages()).to.deep.equal(['1 %', '99 %']);
+});

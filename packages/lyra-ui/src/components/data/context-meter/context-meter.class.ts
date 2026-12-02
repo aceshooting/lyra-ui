@@ -339,6 +339,11 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
    *  default) uses the locale number format. */
   @property({ attribute: false }) valueFormatter?: (value: number, context: { readonly locale: string }) => string;
 
+  /** Formats the share shown in each percentage-bearing legend row. Receives the same
+   *  unrounded fraction the meter paints and the effective locale. Unset, throwing or
+   *  nullish results use the default locale percentage. */
+  @property({ attribute: false }) proportionFormatter?: ((share: number, context: { readonly locale: string }) => string) | undefined;
+
   /**
    * What each legend row shows beside its swatch. `label` (the default) is exactly the output this
    * component has always produced. The other three add the segment's own count, its share of
@@ -717,6 +722,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
         ${this.effectiveSegments.map((segment, index) => {
           const color = this.segmentColor(segment);
           const selected = this.isSelected(index);
+          const share = ratios[index]?.ratio ?? 0;
           const swatch = html`<span
             part="legend-swatch"
             data-tone=${segment.tone ?? 'neutral'}
@@ -733,7 +739,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
               : nothing}
             ${showsPercent
               ? html`<span part="legend-percent"
-                  >${this.formatShare(ratios[index]?.ratio ?? 0)}</span
+                  >${callerFormatterText(this.proportionFormatter, share, { locale: this.effectiveLocale }) ?? this.formatShare(share)}</span
                 >`
               : nothing}`;
           return this.interactive

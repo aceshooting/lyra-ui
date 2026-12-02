@@ -4914,7 +4914,14 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   false) — formats every token count: the used/total summary, each segment's title and breakdown
   entry, and `[part="legend-value"]`. Same shape as `lr-budget-meter`'s `valueFormatter`; receives
   `effectiveLocale`. A throwing formatter or a `null`/`undefined` result falls back to the locale
-  number format; any other result is converted to text. Shares stay percentages.
+  number format; any other result is converted to text.
+- `proportionFormatter?: (share: number, context: { readonly locale: string }) => string`
+  (property only) — formats the share in each visible `legend-percent` span. The share is the
+  same unrounded fraction (0 to 1) the segment paints, and `locale` is the effective locale.
+  Use it to display positive shares below 1% as `<1%` while rounding larger shares to whole
+  percentages. When unset, throwing, or returning a nullish value, the legend uses its
+  default locale percentage. Counts, segment geometry, tooltips and the hidden breakdown
+  continue to use their normal formats.
 - `interactive: boolean = false` (reflected) — opt-in filter mode. Every band, and every legend row,
   becomes a real `<button>` emitting the cancelable `lr-segment-activate-request`; the ring's arcs carry
   `role="button"` with their own tab stop and Enter/Space handling, since an SVG shape cannot be a

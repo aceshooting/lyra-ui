@@ -276,3 +276,13 @@ export const FormattedCounts: Story = {
     withSegments(canvasElement.querySelector('lr-context-meter')!, CONTEXT_SEGMENTS);
   },
 };
+
+/** The legend can display very small shares without changing the segments or totals. */
+export const FormattedShares: Story = {
+  render: () => html`<lr-context-meter mode="proportion" with-legend label="Distribution"
+    .segments=${[{ label: 'Rare', value: 1 }, { label: 'Common', value: 199 }]}
+    .proportionFormatter=${(share: number, { locale }: { locale: string }) => {
+      const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+      return share > 0 && share < 0.01 ? `<${percent.format(0.01)}` : percent.format(share);
+    }}></lr-context-meter>`,
+};
