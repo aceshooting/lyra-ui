@@ -470,11 +470,11 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   private renderEndpoints(): TemplateResult {
     const [start = '', end = ''] = this.customDraft.split('/');
     return html`<div class="endpoints" @change=${this.stopPickerEvent}>
-      <label>${this.localize('rangeStart')}<input type="date" .value=${start}
-        min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+      <label>${this.localize('rangeStart')}<input type="date" min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+        .value=${start}
         @input=${(event: Event) => this.editEndpoint(event, true)} /></label>
-      <label>${this.localize('rangeEnd')}<input type="date" .value=${end}
-        min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+      <label>${this.localize('rangeEnd')}<input type="date" min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+        .value=${end}
         @input=${(event: Event) => this.editEndpoint(event, false)} /></label>
     </div>`;
   }
