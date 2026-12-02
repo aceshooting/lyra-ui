@@ -272,7 +272,9 @@ it('uses an adopted document preview owner realm for reduced-motion scrolling', 
   (ownerWindow.CSS as unknown as { escape?: typeof CSS.escape }).escape = undefined;
 
   try {
-    iframe.contentDocument!.adoptNode(element);
+    const beforeAdoption = element.scrollToAnchor(specialId);
+    iframe.contentDocument!.body.append(element);
+    expect(await beforeAdoption).to.equal(false);
     expect(await element.scrollToAnchor(specialId)).to.equal(true);
     expect(behavior).to.equal('instant');
     expect(parentQueries).to.equal(0);

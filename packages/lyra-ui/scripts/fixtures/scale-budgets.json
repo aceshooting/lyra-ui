@@ -1406,6 +1406,11 @@
         "sourceTotal": 1100000
       }
     },
+    "lr-time-strip": {
+      "packed 400 rows, 24 pointer moves": {
+        "formatterCalls": 0
+      }
+    },
     "lr-time-zone-picker": {
       "closed@1000": {
         "rows": 0
