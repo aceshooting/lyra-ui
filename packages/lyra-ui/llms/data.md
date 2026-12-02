@@ -1422,7 +1422,13 @@ reveal-columns button for a larger touch target. `--lr-table-header-bg` fills he
 layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
 
 `--lr-table-more-button-bg` / `--lr-table-reveal-columns-bg` set the resting fill of those two buttons
-(default none; hover and press keep their own fills). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
+(default none). `--lr-table-more-button-hover-bg` and `--lr-table-reveal-columns-hover-bg` set their
+individual hover fills, falling back to `--lr-table-control-hover-bg`. The chosen hover fill also
+serves as the basis for the pressed fill unless `--lr-table-control-active-bg` is set. Use
+`--lr-table-more-button-border` and `--lr-table-reveal-columns-border` for their
+block-start rules (default `var(--lr-border-width-thin) solid var(--lr-color-border)`). `--lr-table-expanded-cell-bg` sets the detail
+cell fill (default table surface), and `--lr-table-pagination-padding` pads the pagination footer
+(default `0`). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
 the padding of a header cell, a body cell, and the row-total cell; `--lr-table-cell-padding-compact`
 (default `var(--lr-space-xs) var(--lr-space-s)`) is the same hook for the group-header cell and the
 footer cell, which default to a tighter block/inline shorthand rather than sharing the first token

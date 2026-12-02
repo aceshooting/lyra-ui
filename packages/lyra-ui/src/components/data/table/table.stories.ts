@@ -1264,3 +1264,39 @@ export const ColumnWrapAndFrameTokens: Story = {
     style="--lr-table-border: var(--lr-border-width-thin) solid var(--lr-color-border); --lr-table-cell-line-height: 1.3; --lr-table-sort-icon-vertical-align: text-bottom"
     .columns=${wrapColumns} .rows=${rows} .rowKey=${(r: DemoRow) => r.id}></lr-table>`,
 };
+
+/** Detail cells, pagination and narrow-table actions can each follow a surface theme. */
+export const DetailAndFooterTokens: Story = {
+  render: () => html`
+    <style>
+      .table-footer-tokens {
+        --lr-table-expanded-cell-bg: var(--lr-color-surface-raised);
+        --lr-table-pagination-padding: var(--lr-space-s) var(--lr-space-m);
+        --lr-table-more-button-hover-bg: var(--lr-color-surface-raised);
+        --lr-table-more-button-border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+        --lr-table-reveal-columns-hover-bg: var(--lr-color-brand-quiet);
+        --lr-table-reveal-columns-border: var(--lr-border-width-thin) solid var(--lr-color-brand);
+      }
+    </style>
+    <lr-table
+      class="table-footer-tokens"
+      aria-label="Accounts and details"
+      page-size="1"
+      pagination-with-summary
+      .columns=${columns}
+      .rows=${rows}
+      .rowKey=${(row: DemoRow) => row.id}
+      .expandedRowKeys=${new Set([rows[0]!.id])}
+      .expandedContent=${(row: DemoRow) => html`Details for ${row.name}`}
+    ></lr-table>
+    ${narrowStoryFrames((direction) => html`
+      <lr-table
+        class="table-footer-tokens"
+        aria-label=${direction === 'rtl' ? 'موارد النشر' : 'Deployment resources'}
+        has-more
+        .columns=${narrowPriorityActionColumns}
+        .rows=${detailRows}
+      ></lr-table>
+    `)}
+  `,
+};

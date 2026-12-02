@@ -2,6 +2,7 @@ import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { installTableTestHooks, type Row, columns, rows, priorityColumns } from '../../../../test/table.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 installTableTestHooks();
 
 async function make(style: string, cols: TableColumn<Row>[] = columns, extra = '', width = ''): Promise<LyraTable<Row>> {
@@ -51,5 +52,58 @@ describe('lr-table header, group and button fill tokens', () => {
     const button = el.shadowRoot!.querySelector('[part="more-button"]');
     expect(button, 'more button renders').to.exist;
     expect(getComputedStyle(button!).backgroundColor).to.equal('rgb(14, 15, 16)');
+  });
+
+  it('applies the expanded-cell fill without recoloring ordinary cells', async () => {
+    const el = await make('--lr-table-surface: rgb(21, 22, 23); --lr-table-expanded-cell-bg: rgb(31, 32, 33)');
+    el.expandedContent = () => html`Details`;
+    el.expandedRowKeys = new Set([rows[0]!.id]);
+    await el.updateComplete;
+    expect(cs(el, '[part="expanded-cell"]').backgroundColor).to.equal('rgb(31, 32, 33)');
+    expect(cs(el, '[part="cell"]').backgroundColor).not.to.equal('rgb(31, 32, 33)');
+    el.style.removeProperty('--lr-table-expanded-cell-bg');
+    expect(cs(el, '[part="expanded-cell"]').backgroundColor).to.equal('rgb(21, 22, 23)');
+  });
+
+  it('applies padding to the pagination part and keeps zero padding when unset', async () => {
+    const el = await make('--lr-table-pagination-padding: 7px 13px', columns, 'page-size="1"');
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="pagination"]') !== null);
+    expect(cs(el, '[part="pagination"]').padding).to.equal('7px 13px');
+    el.style.removeProperty('--lr-table-pagination-padding');
+    expect(cs(el, '[part="pagination"]').padding).to.equal('0px');
+  });
+
+  it('styles the more and reveal actions independently and preserves shared fallbacks', async () => {
+    const el = await make([
+      '--lr-transition-interactive: none',
+      '--lr-color-border: rgb(40, 41, 42)',
+      '--lr-table-control-hover-bg: rgb(43, 44, 45)',
+      '--lr-table-more-button-hover-bg: rgb(46, 47, 48)',
+      '--lr-table-reveal-columns-hover-bg: rgb(49, 50, 51)',
+      '--lr-table-more-button-border: 3px dashed rgb(52, 53, 54)',
+      '--lr-table-reveal-columns-border: 3px dashed rgb(55, 56, 57)',
+    ].join('; '), priorityColumns, 'has-more', 'width: 300px');
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="reveal-columns-button"]') !== null);
+    try {
+      for (const [part, hover, border] of [
+        ['more-button', 'rgb(46, 47, 48)', 'rgb(52, 53, 54)'],
+        ['reveal-columns-button', 'rgb(49, 50, 51)', 'rgb(55, 56, 57)'],
+      ] as const) {
+        const button = el.shadowRoot!.querySelector(`[part="${part}"]`)!;
+        const prefix = part === 'more-button' ? part : 'reveal-columns';
+        expect(getComputedStyle(button).borderBlockStartColor).to.equal(border);
+        expect(getComputedStyle(button).borderBlockStartWidth).to.equal('3px');
+        expect(getComputedStyle(button).borderBlockStartStyle).to.equal('dashed');
+        await hoverUntilMatched(button, `Hover the ${part}`);
+        expect(getComputedStyle(button).backgroundColor).to.equal(hover);
+        el.style.removeProperty(`--lr-table-${prefix}-hover-bg`);
+        el.style.removeProperty(`--lr-table-${prefix}-border`);
+        expect(getComputedStyle(button).backgroundColor).to.equal('rgb(43, 44, 45)');
+        expect(getComputedStyle(button).borderBlockStartColor).to.equal('rgb(40, 41, 42)');
+        expect(getComputedStyle(button).borderBlockStartStyle).to.equal('solid');
+      }
+    } finally {
+      await resetMouse();
+    }
   });
 });

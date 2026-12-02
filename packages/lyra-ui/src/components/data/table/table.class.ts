@@ -321,6 +321,14 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-more-button-bg=none] - Resting fill of the "load more" button; hover and press
  *   keep their own fills.
  * @cssprop [--lr-table-reveal-columns-bg=none] - Resting fill of the reveal-columns button.
+ * @cssprop [--lr-table-expanded-cell-bg=var(--lr-table-surface,var(--lr-color-surface))] - Fill of an expanded detail cell.
+ * @cssprop [--lr-table-pagination-padding=0] - Padding shorthand of the optional pagination footer.
+ * @cssprop [--lr-table-more-button-hover-bg=var(--lr-table-control-hover-bg,var(--lr-color-brand-quiet))] -
+ *   Hover fill of the "load more" button and basis for its derived press fill.
+ * @cssprop [--lr-table-reveal-columns-hover-bg=var(--lr-table-control-hover-bg,var(--lr-color-brand-quiet))] -
+ *   Hover fill of the reveal-columns button and basis for its derived press fill.
+ * @cssprop [--lr-table-more-button-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Shorthand for the "load more" button's block-start rule.
+ * @cssprop [--lr-table-reveal-columns-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Shorthand for the reveal-columns button's block-start rule.
  * @cssprop [--lr-table-cell-padding=var(--lr-space-s)] - Padding of a header cell, a body cell, and
  *   the row-total cell.
  * @cssprop [--lr-table-cell-padding-compact=var(--lr-space-xs) var(--lr-space-s)] - Padding of a

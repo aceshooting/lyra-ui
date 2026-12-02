@@ -164,6 +164,7 @@ export const styles = css`
   }
   [part='pagination'] {
     display: block;
+    padding: var(--lr-table-pagination-padding, 0);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
   /* columns[].priority hides [data-priority='low'] and ['medium'] header/cells/<col> once table.class.ts's
@@ -646,7 +647,7 @@ export const styles = css`
   [part='expanded-row'] [part='expanded-cell'] {
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
-    background: var(--lr-table-surface, var(--lr-color-surface));
+    background: var(--lr-table-expanded-cell-bg, var(--lr-table-surface, var(--lr-color-surface)));
   }
   /* columns[].sticky pins a column's header/cells to the inline-start edge during horizontal scroll
      -- the [part='header-cell'] inset-block-start pattern above, on the other axis. The box-shadow
@@ -758,22 +759,26 @@ export const styles = css`
     /* The control tier, not --lr-color-border-subtle: this rule is the only edge the full-width
        button draws, and under a monochrome theme its brand-coloured label no longer sets it apart
        from the data rows above. */
-    border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-block-start: var(--_lr-table-row-action-border);
   }
   /* Resting fills; the hover and pressed rules below out-rank these (0,2,0 vs 0,1,0). */
   [part='more-button'] {
     background: var(--lr-table-more-button-bg, none);
+    --_lr-table-row-action-hover-bg: var(--lr-table-more-button-hover-bg, var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet)));
+    --_lr-table-row-action-border: var(--lr-table-more-button-border, var(--lr-border-width-thin) solid var(--lr-color-border));
   }
   [part='reveal-columns-button'] {
     background: var(--lr-table-reveal-columns-bg, none);
+    --_lr-table-row-action-hover-bg: var(--lr-table-reveal-columns-hover-bg, var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet)));
+    --_lr-table-row-action-border: var(--lr-table-reveal-columns-border, var(--lr-border-width-thin) solid var(--lr-color-border));
   }
   [part='more-button']:hover:where(:not([aria-disabled='true'])),
   [part='reveal-columns-button']:hover {
-    background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-table-row-action-hover-bg);
   }
   [part='more-button']:active:where(:not([aria-disabled='true'])),
   [part='reveal-columns-button']:active {
-    background: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
+    background: var(--lr-table-control-active-bg, ${activeFill('var(--_lr-table-row-action-hover-bg)')});
   }
   [part='more-button']:focus-visible,
   [part='reveal-columns-button']:focus-visible {
