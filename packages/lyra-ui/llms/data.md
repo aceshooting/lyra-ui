@@ -3360,6 +3360,7 @@ cell, or pressing Enter/Space on the roving cell, emits `lr-item-activate`. Sele
 so the consumer updates `selectedIndex` when it accepts that activation. Setting `withLegend`
 additionally renders a static `[part="legend"]` key below the strip, so the color-to-category
 mapping is readable without visiting each cell.
+After a data refresh disables the focused item, focus moves to the nearest enabled cell.
 
 A standard host `aria-label` names the internal list and wins by presence, including empty. With
 no host label, a nonblank `label` names it, and otherwise the generated category-count summary does. When an

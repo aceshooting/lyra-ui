@@ -16,7 +16,7 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_pathNodeStatus, LYRA_DEFAULT_pathRelationForward, LYRA_DEFAULT_pathRelationReverse, LYRA_DEFAULT_pathRelationStatus, LYRA_DEFAULT_pathStripLabel } from '../../../internal/default-strings/retrieval.generated.js';
@@ -44,6 +44,20 @@ interface PathOccurrence {
   readonly element: LyraPathElement;
   /** Index in the caller's original path, retained so repeated identities stay addressable. */
   readonly occurrenceIndex: number;
+}
+
+function adjacentNodeId(path: readonly PathOccurrence[], index: number): string | undefined {
+  const element = path[index]?.element;
+  return element?.kind === 'node' ? element.node.id : undefined;
+}
+
+function pathElementIdentity(path: readonly PathOccurrence[], index: number): string | undefined {
+  const element = path[index]?.element;
+  if (!element) return undefined;
+  return JSON.stringify(element.kind === 'node'
+    ? ['node', element.node.id]
+    : ['edge', element.relation, adjacentNodeId(path, index - 1), adjacentNodeId(path, index + 1),
+      Boolean(element.directed), Boolean(element.reverse)]);
 }
 
 /**
@@ -98,9 +112,10 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
   @property() label?: string;
 
   @state() private activeIndex = 0;
-  private restoreFocusAfterPathChange = false;
+  private restoreFocusAfterPathChange?: () => boolean;
   private pathOccurrenceSource?: readonly LyraPathElement[];
   private pathOccurrenceSnapshot: readonly PathOccurrence[] = [];
+  private renderedOccurrences: readonly PathOccurrence[] = [];
   private pathOccurrenceTotal = 0;
 
   private get pathOccurrences(): readonly PathOccurrence[] {
@@ -134,19 +149,30 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
     this.restoreFocusAfterPathChange =
       shadowFocusTarget(this)?.matches(
         '[part="node"], [part="relation"]'
-      ) ?? false;
-    this.activeIndex = Math.min(
-      this.activeIndex,
-      Math.max(0, this.pathOccurrences.length - 1)
-    );
+      ) ? captureFocusContinuity(this) : undefined;
+    const path = this.pathOccurrences;
+    const previousIndex = this.activeIndex;
+    const identity = pathElementIdentity(this.renderedOccurrences, previousIndex);
+    let closest = -1;
+    if (identity !== undefined) {
+      for (let index = 0; index < path.length; index++) {
+        if (pathElementIdentity(path, index) === identity &&
+            (closest < 0 || Math.abs(index - previousIndex) < Math.abs(closest - previousIndex))) {
+          closest = index;
+        }
+      }
+    }
+    this.activeIndex = closest >= 0 ? closest : Math.min(previousIndex, Math.max(0, path.length - 1));
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (!changed.has('path') || !this.restoreFocusAfterPathChange) return;
-    this.restoreFocusAfterPathChange = false;
+    const retainsFocus = this.restoreFocusAfterPathChange;
+    this.restoreFocusAfterPathChange = undefined;
     // Wait until the update completes because focusing also triggers a reactive announcement.
     this.scheduleAfterUpdate(() => {
+      if (!retainsFocus()) return;
       if (this.pathOccurrences.length === 0) {
         this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')?.focus();
         return;
@@ -171,12 +197,10 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
       });
       return;
     }
-    const source = path[index - 1]?.element;
-    const target = path[index + 1]?.element;
     this.emit('lr-relation-activate', {
       relation: el.relation,
-      sourceNodeId: source?.kind === 'node' ? source.node.id : undefined,
-      targetNodeId: target?.kind === 'node' ? target.node.id : undefined,
+      sourceNodeId: adjacentNodeId(path, index - 1),
+      targetNodeId: adjacentNodeId(path, index + 1),
       occurrenceIndex: occurrence.occurrenceIndex,
     });
   }
@@ -186,8 +210,11 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
   }
 
   private focusIndex(index: number): void {
+    const retainsFocus = captureFocusContinuity(this);
+    const path = this.pathOccurrences;
     this.activeIndex = index;
     void this.updateComplete.then(() => {
+      if (!retainsFocus() || path !== this.pathOccurrences || index !== this.activeIndex) return;
       const controls = this.renderRoot.querySelectorAll(
         '[part="node"], [part="relation"]'
       );
@@ -271,6 +298,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
 
   override render(): TemplateResult {
     const path = this.pathOccurrences;
+    this.renderedOccurrences = path;
     const label = retrievalSemanticLabel(
       this,
       this.label == null ? this.localize('pathStripLabel') : this.label

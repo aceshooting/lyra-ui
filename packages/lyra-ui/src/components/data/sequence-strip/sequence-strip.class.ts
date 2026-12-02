@@ -16,7 +16,7 @@ import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/n
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { finiteCount, finiteInteger, nearestEnabledIndex } from '../../../internal/numbers.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styles } from './sequence-strip.styles.js';
@@ -569,8 +569,9 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         : cells.length
           ? Math.min(focusedCellIndex, cells.length - 1)
           : -1;
-      this.keyboardIndex = nextIndex >= 0 ? nextIndex : null;
-      this.pendingFocusTarget = nextIndex >= 0 ? nextIndex : 'base';
+      const reachableIndex = nextIndex >= 0 ? this.nearestEnabledCellIndex(cells, nextIndex) : -1;
+      this.keyboardIndex = reachableIndex >= 0 ? reachableIndex : null;
+      this.pendingFocusTarget = reachableIndex >= 0 ? reachableIndex : 'base';
       this.restoringOwnedFocus = true;
     }
   }
@@ -837,12 +838,13 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const targetId = targetStart === undefined ? undefined : items[targetStart]?.id;
     if (targetId === undefined) return;
     const generation = this.focusRestoreGeneration;
+    const retainsFocus = captureFocusContinuity(this);
     this.keyboardIndex = next;
     this.keyboardTooltip = true;
     void this.updateComplete.then(() => {
       if (
         generation !== this.focusRestoreGeneration ||
-        !this.isConnected ||
+        !retainsFocus() ||
         this.items !== items
       ) {
         return;
@@ -976,7 +978,10 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
               const next = resolveListMove(event, { count: ranges.length, current: index, orientation: 'horizontal', direction: this.effectiveDirection, wrap: false, isAvailable: target => ranges[target]!.enabledCount > 0 });
               if (next !== null && next !== undefined) {
                 event.preventDefault(); this.keyboardIndex = next; this.keyboardTooltip = true;
-                void this.updateComplete.then(() => { if (current()) this.shadowRoot?.querySelector<HTMLElement>(`[part="cell"][data-index="${next}"]`)?.focus(); });
+                const retainsFocus = captureFocusContinuity(this);
+                void this.updateComplete.then(() => {
+                  if (current() && retainsFocus()) this.shadowRoot?.querySelector<HTMLElement>(`[part="cell"][data-index="${next}"]`)?.focus();
+                });
               }
             }}>${range.markerCount ? html`<span part="marker"></span>` : nothing}
             </span>

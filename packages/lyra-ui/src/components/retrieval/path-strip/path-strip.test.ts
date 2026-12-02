@@ -5,6 +5,7 @@ import '../../lr-path-strip.js';
 import type { LyraPathStrip, LyraPathElement } from '../../lr-path-strip.js';
 import { hoverUntilMatched,  resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const motionMatchMedia = (ownerWindow: Window, matches: boolean): typeof window.matchMedia => {
   const originalMatchMedia = ownerWindow.matchMedia;
@@ -346,6 +347,19 @@ it('skips entries that are not keyed path elements while keeping original occurr
   ]);
 });
 
+it('preserves a newer focus destination while a removed path entry is being replaced', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-path-strip .path=${path}></lr-path-strip><button>Outside</button></div>`);
+  const el = wrapper.querySelector<LyraPathStrip>('lr-path-strip')!;
+  const outside = wrapper.querySelector('button')!;
+  const controls = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"], [part="relation"]');
+  await focusByKeyboard(controls[2]!);
+  el.path = path.slice(0, 1);
+  queueMicrotask(() => outside.focus());
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(document.activeElement === outside).to.equal(true);
+});
+
 it('settles focus on the surviving control when the focused entry is removed, announcing nothing', async () => {
   const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
   const controls = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"], [part="relation"]')];
@@ -470,6 +484,19 @@ it('moves focus to a surviving path control when the focused item is removed', a
   el.path = path.slice(0, 1);
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('node');
+});
+
+it('retains a surviving node when its position in a path changes', async () => {
+  const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
+  const first = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="node"]')!;
+  const label = first.textContent?.trim();
+  await focusByKeyboard(first);
+  el.path = [...path].reverse();
+  await el.updateComplete;
+
+  const focused = el.shadowRoot!.activeElement;
+  expect(focused?.textContent?.trim()).to.equal(label);
+  expect(focused?.getAttribute('tabindex')).to.equal('0');
 });
 
 it('moves focus to the empty base when the focused path is cleared', async () => {

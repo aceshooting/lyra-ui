@@ -620,6 +620,21 @@ describe('hover tooltip', () => {
     expect(cells.filter((cell) => cell.tabIndex === 0).map((cell) => cell.dataset['itemId'])).to.deep.equal(['2']);
   });
 
+  it('moves real focus to the reachable roving stop when the retained item becomes disabled', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`
+      <lr-sequence-strip .items=${labeledItems} .categories=${categories}></lr-sequence-strip>
+    `);
+    const cells = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="cell"]')];
+    await focusByKeyboard(cells()[1]!);
+    el.items = labeledItems.map((item, index) => index === 1 ? { ...item, disabled: true } : item);
+    await el.updateComplete;
+
+    const focused = cells().find((cell) => cell === el.shadowRoot!.activeElement);
+    const roving = cells().find((cell) => cell.tabIndex === 0);
+    expect(focused?.dataset['itemId']).to.equal(roving?.dataset['itemId']);
+    expect(focused?.getAttribute('aria-disabled')).not.to.equal('true');
+  });
+
   it('leaves no tooltip behind a pointer-focused cell once the pointer leaves', async () => {
     const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .items=${labeledItems} .categories=${categories}></lr-sequence-strip>`);
     const cell = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="cell"]')[1]!;

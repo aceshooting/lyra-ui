@@ -1,5 +1,5 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -36,6 +36,9 @@ export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { tag } from '../../../internal/prefix.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_provenanceChunks, LYRA_DEFAULT_provenanceCommunities, LYRA_DEFAULT_provenanceEmpty, LYRA_DEFAULT_provenancePanelLabel, LYRA_DEFAULT_provenancePanelLimit, LYRA_DEFAULT_provenanceRelationships } from '../../../internal/default-strings/retrieval.generated.js';
@@ -78,6 +81,23 @@ function deriveSections(p: Readonly<LyraProvenance> | null) {
       (chunk) => chunk?.id
     ),
   };
+}
+
+function relationshipRows(relationships: ReturnType<typeof deriveSections>['relationships']) {
+  const occurrences = new Map<string, number>();
+  return relationships.slice(0, MAX_SECTION_ROWS).map((relationship) => {
+    // Only the visible path can own focus. Keep distinct occurrences for equivalent rows.
+    const identity = JSON.stringify(relationship.path.slice(0, 200).map((part) => {
+      if (part?.kind === 'node' && typeof part.node?.id === 'string') return ['node', part.node.id];
+      if (part?.kind === 'edge' && typeof part.relation === 'string') {
+        return ['edge', part.relation, Boolean(part.directed), Boolean(part.reverse)];
+      }
+      return null;
+    }));
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    return { key: `${identity}:${occurrence}`, path: relationship.path };
+  });
 }
 
 /** The panel is a conduit, so its event map is the union of every affordance it renders: its own
@@ -196,7 +216,25 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
     source: unknown;
     value: ReturnType<typeof deriveSections>;
     limitedChunks: readonly LyraChunk[];
+    relationshipRows: ReturnType<typeof relationshipRows>;
   };
+  private relationshipFocus: ReturnType<typeof captureComposedFocusRepair> = null;
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (!changed.has('provenance')) return;
+    const row = shadowFocusTarget(this);
+    if (row?.localName !== tag('path-strip')) return;
+    const control = shadowFocusTarget(row) as HTMLElement | null;
+    this.relationshipFocus = captureComposedFocusRepair(row, control);
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const repair = this.relationshipFocus;
+    this.relationshipFocus = null;
+    if (repair?.candidate.isConnected) applyComposedFocusRepair(repair);
+  }
 
   private toggleSection(section: Section): void {
     const expanded = !this.expandedSections[section];
@@ -242,7 +280,12 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
     const p = this.provenance;
     if (this.sectionsCache?.source !== p) {
       const value = deriveSections(p);
-      this.sectionsCache = { source: p, value, limitedChunks: value.chunks.slice(0, MAX_SECTION_ROWS) };
+      this.sectionsCache = {
+        source: p,
+        value,
+        limitedChunks: value.chunks.slice(0, MAX_SECTION_ROWS),
+        relationshipRows: relationshipRows(value.relationships),
+      };
     }
     const sections = this.sectionsCache;
     const { entities, relationships, communities, chunks } = sections.value;
@@ -304,7 +347,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           'provenanceRelationships',
           relationships.length,
           () => html`<div class="stack">
-            ${relationships.slice(0, MAX_SECTION_ROWS).map(
+            ${repeat(sections.relationshipRows, (row) => row.key,
               (r) => html`<lr-path-strip .path=${r.path}></lr-path-strip>`
             )}
           </div>`

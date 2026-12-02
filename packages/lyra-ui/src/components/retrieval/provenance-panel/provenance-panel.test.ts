@@ -2,6 +2,7 @@ import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-provenance-panel.js';
 import type {
   LyraProvenancePanel,
@@ -24,6 +25,26 @@ const provenance: LyraProvenance = {
   communities: [{ id: 'c1', label: 'Nobel laureates', memberCount: 3 }],
   chunks: [{ id: 'ch1', text: 'chunk text', score: 0.8, sourceId: 's1' }],
 };
+
+it('keeps focus and activation with a relationship that moves to another row', async () => {
+  const first = provenance.relationships![0]!;
+  const second = { path: [{ kind: 'node' as const, node: { id: 'other', label: 'Other entity' } }] };
+  const panel = await fixture<LyraProvenancePanel>(html`
+    <lr-provenance-panel .provenance=${{ relationships: [first, second] }}></lr-provenance-panel>
+  `);
+  const rows = () => [...panel.shadowRoot!.querySelectorAll('lr-path-strip')];
+  const entity = (row: HTMLElement) => row.shadowRoot!.querySelector<HTMLElement>('[part="node"]')!;
+  await focusByKeyboard(entity(rows()[0]!));
+
+  panel.provenance = { relationships: [second, first] };
+  await panel.updateComplete;
+
+  expect(panel.shadowRoot!.activeElement === rows()[1]).to.equal(true);
+  expect(rows()[1]!.shadowRoot!.activeElement === entity(rows()[1]!)).to.equal(true);
+  const selected = oneEvent(panel, 'lr-entity-select');
+  await sendKeys({ press: 'Enter' });
+  expect((await selected).detail.entityId).to.equal('e1');
+});
 
 // Locale/numbering fixtures intentionally use English fallback text.
 expectLocaleFallback('ar-u-nu-arab', [

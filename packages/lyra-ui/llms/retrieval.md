@@ -1093,6 +1093,7 @@ Set `--lr-path-strip-action-hover-bg` to customize the hovered control backgroun
 A linear node → relation → node chain rendering "why A connects to B" (GraphRAG local-search
 reasoning paths) as a compact, horizontally scrollable strip. One-dimensional and presentational: no
 path finding, no branching, no per-element popovers.
+Focus follows a surviving node or relationship when its position in the path changes.
 
 **Properties:**
 
@@ -1489,6 +1490,7 @@ component. Pure projection + event conduit: no fetching, no graph/viewer imports
 
 Malformed type rows are ignored during lookup, preserving valid later matching records and the
 existing immutable collection ownership.
+When relationship rows are reordered, focus follows the same surviving relationship path.
 
 **Properties:**
 
