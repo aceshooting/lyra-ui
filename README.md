@@ -33,11 +33,18 @@ actually proves for each:
   </a>
 </p>
 
-**The best UI library for agentic AI, chatbots, generative dashboards, document editors, and interactive maps.**
+**Build live dashboards for AI agents with Lyra Gen.**
 
-Stream a chat reply, let a user approve a tool call, or plot the results on a chart. Lyra UI gives you
-330 free web components, including accessible forms, and supports 72 languages. Build with Lit,
-React, Vue, Angular, Svelte, or plain JavaScript.
+An agent can answer a question with a dashboard people can use. Ask for sales by region, then
+change the date range to refresh the chart and table from your application's data. Lyra Gen
+validates generated views against the components you choose. Your application connects the model,
+authorizes data access and actions, and decides which dashboards to save.
+
+[Build a live dashboard](./packages/lyra-gen/docs/dashboard-composition.md) ·
+[Try the scripted demo with sample data](./packages/lyra-gen/docs/guided-demo.md)
+
+Lyra UI provides 330 free web components for dashboards, chat, tool approvals, document workflows,
+maps, and accessible forms. Build with Lit, React, Vue, Angular, Svelte, or plain JavaScript.
 
 **[Browse the live docs site →](https://aceshooting.github.io/lyra-ui/)** — every component with
 a live example, source code, and API reference.
@@ -161,9 +168,9 @@ Contributors and AI coding agents working on this repo: see [AGENTS.md](./AGENTS
 
 The [feature guide](./packages/lyra-ui/README.md#highlights) has APIs and examples; the [roadmap](./docs/roadmap.md)
 records shipped releases and open work, including [native document editing](./docs/roadmap/document-editing.md).
-Upgrading across a major? The [upgrade table](./packages/lyra-ui/README.md#upgrading) lists what
-breaks in each major since v22, with the matching `lyra-ui-migrate` profile; full history is in the
-[package changelog](./packages/lyra-ui/CHANGELOG.md) and [archive](./docs/changelog).
+The [upgrade guide](./packages/lyra-ui/README.md#upgrading) covers v28 onward and links to the
+applicable migration profiles. See the [package changelog](./packages/lyra-ui/CHANGELOG.md)
+and [archive](./docs/changelog) for the full release history.
 
 ## Principles & Guidelines
 

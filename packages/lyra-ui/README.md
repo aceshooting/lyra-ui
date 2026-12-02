@@ -23,15 +23,23 @@
   </a>
 </p>
 
-**The best UI library for agentic AI, chatbots, generative dashboards, document editors, and interactive maps.**
+**Build live dashboards for AI agents with Lyra Gen.**
+
+Add the optional `@aceshooting/lyra-gen` companion to turn an agent's answer into a dashboard with
+charts, tables, and filters. For example, changing a date range can refresh a sales chart and
+table from an approved query. Lyra Gen checks the generated view before rendering it. Your
+application connects the model, authorizes data access and actions, and decides which dashboards
+to save.
+
+[Build a live dashboard](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md) ·
+[Try the scripted demo with sample data](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
 
 `@aceshooting/lyra-ui` gives you 330 free, MIT-licensed web components, from accessible forms and
 charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
-Vue, Angular, Svelte, or plain JavaScript. Lyra supports 72 languages, right-to-left layouts, and
-theming with `--lr-*` design tokens.
+Vue, Angular, Svelte, or plain JavaScript. Lyra supports right-to-left layouts and theming with
+`--lr-*` design tokens.
 
-Add `@aceshooting/lyra-gen` for generative dashboards, `@aceshooting/lyra-docs` for DOCX editing,
-or `@aceshooting/lyra-map` for the map renderer.
+Add `@aceshooting/lyra-docs` for DOCX editing or `@aceshooting/lyra-map` for the map renderer.
 
 > **Independent implementation.** Lyra is not affiliated with, endorsed by, or a fork or rebrand of
 > Shoelace or Web Awesome. Selected Web Awesome-compatible components retain documented public names
@@ -52,14 +60,15 @@ or `@aceshooting/lyra-map` for the map renderer.
   ([`locales.json`](./locales.json), [import guide](./llms/shared/localization-and-rtl.md#ready-made-catalogs-aceshootinglyra-translationslocalejs)) and
   [typography utilities](./llms/shared.md#typography).
 
-The [roadmap](../../docs/roadmap.md#version-plan) tracks upcoming work; the
-[changelog](CHANGELOG.md) and [archive](../../docs/changelog) hold per-version changes and older upgrade notes.
+The [roadmap](https://github.com/aceshooting/lyra-ui/blob/main/docs/roadmap.md#version-plan) tracks
+upcoming work. See the [changelog](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/CHANGELOG.md)
+and [archive](https://github.com/aceshooting/lyra-ui/tree/main/docs/changelog) for the full release history.
 
 ## Upgrading
 
-Every major release has notes. This list covers all of them since v22; older ones are in the
-[archive](../../docs/changelog). Moving across several majors? Do them one at a time, oldest first:
-each `--origin` profile below needs the CLI from the version it upgrades to
+This table covers v28 onward. See the [archive](https://github.com/aceshooting/lyra-ui/tree/main/docs/changelog)
+for earlier releases. When crossing several majors, upgrade one major at a time, starting with
+the oldest. Each `--origin` profile below needs the CLI from the version it upgrades to
 (`npx --package @aceshooting/lyra-ui@<version> lyra-ui-migrate`). The [migration guide](./llms/migration.md)
 has the full rules, and `--check` lists what's left without changing any files.
 
@@ -68,16 +77,10 @@ has the full rules, and `--check` lists what's left without changing any files.
 | **v34** | Some string reads are nullable in TypeScript. Import standalone renderers explicitly where their parent defers registration. Custom `LyraThemeBootstrapPlugin` declarations must accept explicit `undefined` | [v33→v34 guide](#upgrading-from-lyra-33-to-34) |
 | **v33** | `lr-table` `lr-page-change` always types `pageSize`/`offset`; `lr-token-input` treats a multi-character `delimiter` as a set; `lr-lightbox` after-events wait for the animation; form labels: `--lr-form-control-label-gap` also applies on top and the start column sizes to its content; `lr-slider` label follows the form-control size; `lr-copy-button` `feedback-duration` defaults to 1000; `lr-timeline` accepts `orientation="auto"` | `--origin=lyra-v32`, [v32→v33 guide](./llms/migration.md#migrating-from-lyra-32-to-lyra-33---originlyra-v32) |
 | **v32** | Deprecated component events, detail fields and implicit defaults are removed; view events get component-specific names; composites register some optional children on first use; data collections are frozen snapshots | `--origin=lyra-v31`, [v31→v32 guide](./llms/migration.md#migrating-from-lyra-31-to-lyra-32---originlyra-v31) |
-| **v31** | `lr-files` `capability` adds `'camera'`; `lr-json-viewer` defaults to `layout="auto"`; chat viewport message margins no longer collapse | [notes](../../docs/changelog/v31.md#3100) |
+| **v31** | `lr-files` `capability` adds `'camera'`; `lr-json-viewer` defaults to `layout="auto"`; chat viewport message margins no longer collapse | [notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v31.md#3100) |
 | **v30** | Item-identity collections (feeds, queues, traces, task lists, virtual lists) ignore a same-array assignment: assign a new array to update | `--rule=immutable-collections`, [v29→v30 guide](./llms/shared/v29-to-v30-migration.md) |
-| **v29** | `lr-map` now uses the optional `@aceshooting/lyra-map` renderer (or set `engine="maplibre"`); the DOCX editor bundles its engine and `execute()` returns a promise | [notes](../../docs/changelog/v29.md#2900), [map setup](../lyra-map/README.md) |
-| **v28** | Shared `--lr-*` tokens are declared once per document; a `--lr-theme-*` input set on a plain element needs `data-lr-theme-scope` | `--rule=theme-scopes`, [notes](../../docs/changelog/v28.md) |
-| **v27** | Locales moved to `@aceshooting/lyra-translations`, editor data to `@aceshooting/lyra-ide`; one `ToolStatus` union; some changed defaults | `--origin=lyra-v26`, [notes](../../docs/changelog/v27.md) |
-| **v26** | Form events use native `input`/`change` plus typed `lr-input`/`lr-change`; resize, focus and viewer-diagnostic events changed | `--origin=lyra-v25`, [notes](../../docs/changelog/v26.md) |
-| **v25** | Built-in look is now Shadcn, Glass, Emerald and System mode | Set the look you want explicitly, [notes](../../docs/changelog/v25.md) |
-| **v24** | Theme/preset facade, nested registration routes and `ssr-loader.js` removed | `--origin=lyra-v22`, [archived v23→v24 guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md), [notes](../../docs/changelog/v24.md) |
-| **v23** | APIs deprecated before v22 removed | `--origin=lyra-v21`, [notes](../../docs/changelog/v23.md) |
-| **v22** | Requires Node 22 and the Popover API; Lyra-only events and defaults normalized | `--origin=lyra-v21`, [notes](../../docs/changelog/v22.md) |
+| **v29** | `lr-map` now uses the optional `@aceshooting/lyra-map` renderer (or set `engine="maplibre"`); the DOCX editor bundles its engine and `execute()` returns a promise | [notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v29.md#2900), [map setup](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-map/README.md) |
+| **v28** | Shared `--lr-*` tokens are declared once per document; a `--lr-theme-*` input set on a plain element needs `data-lr-theme-scope` | `--rule=theme-scopes`, [notes](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v28.md) |
 
 ### Upgrading from Lyra 33 to 34
 
