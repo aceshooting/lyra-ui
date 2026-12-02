@@ -2,7 +2,8 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { normalizeShikiLanguage } from '../code-block/shiki-types.js';
-import { state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { parseLinkSchemes } from '../../../internal/safe-url.js';
@@ -218,32 +219,137 @@ function highlightGrammarKey(languages: object | undefined, key: string): string
 }
 
 /**
- * Peer-neutral implementation shared by the full and core Markdown tags. Public reactive fields
- * remain declared on each concrete class so their CEM/JSDoc surfaces stay explicit; all state,
- * parsing, streaming, highlighting, theme, anchor, selection, and render orchestration lives here.
- * The only injected axis is how a fenced block obtains a Shiki highlighter, keeping the full
- * language-table imports unreachable from the core route.
+ * Peer-neutral implementation shared by both Markdown tags. It owns the common reactive fields
+ * and render lifecycle. Concrete tags own source and grammar configuration, with the full language
+ * table loaded only from the full variant.
  */
 export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   LyraMarkdownRuntimeElement
 ) {
   abstract content: string;
-  abstract tabSize: number;
-  abstract htmlMode: MarkdownHtmlMode;
-  abstract withoutGfm: boolean;
-  abstract withoutImages: boolean;
-  abstract linkTarget: string | null;
-  abstract linkSchemes?: string;
-  abstract internalLinkPrefix: string;
-  abstract headingOffset: number;
-  abstract streaming: boolean;
-  abstract streamingRender: MarkdownStreamingRenderMode;
-  abstract codeBlockHeader: boolean;
-  abstract withoutSyntaxHighlighting: boolean;
   abstract languages?: Readonly<Record<string, ShikiLanguageSource>>;
-  abstract headingAnchors: boolean;
-  abstract math: boolean;
-  abstract maxHeight: string;
+
+  /** Tab-stop width used when converting tabs in leading indentation to spaces before parsing.
+   *  Defaults to `4`; non-finite values fall back to that default and finite values are truncated
+   *  and clamped to `[1, 32]` before use. This does not change tabs inside ordinary text or the
+   *  separate `--lr-code-block-tab-size` used to display rendered code. */
+  @property({ attribute: 'tab-size', converter: blankNumberConverter(4) }) tabSize = 4;
+
+  /** How authored raw HTML is handled: sanitized through DOMPurify (default), escaped as visible
+   * text, or deliberately trusted. In escape mode, a consumer `renderer.text` or `renderer.html`
+   * override replaces the escaping and is the consumer's responsibility. Independently of this,
+   * every markdown-native link/image `href`/`src` is always scheme-validated
+   * (`http:`/`https:`/`blob:`/`mailto:`, plus `data:` for images) unless `htmlMode` is `trusted`
+   * -- a rejected scheme drops the anchor/image, rendering only its text/alt content. The scheme
+   * allowlist still admits any http(s), relative or `data:` image; set `withoutImages` for untrusted
+   * content that must not load images at all. */
+  @property({ attribute: 'html-mode' }) htmlMode: MarkdownHtmlMode =
+    'sanitize';
+
+  /** Disables GitHub-flavored Markdown (tables, strikethrough, autolinks, task lists). */
+  @property({ type: Boolean, attribute: 'without-gfm' }) withoutGfm = false;
+
+  /** Untrusted-content switch for every `htmlMode`: renders each image as its alt text, exactly as
+   *  a refused `src` is rendered, so displaying the document never loads an image element.
+   *  It covers Markdown images and, after sanitization, raw HTML: `<img>` and
+   *  `<input type="image">` become their alt text, `<picture>` sources and SVG `<image>`/`<feImage>`
+   *  are removed, and `<video>` loses its `poster`. In `sanitize` mode authored `<style>` elements
+   *  are removed too; `trusted` mode does not inspect authored CSS. Set it for language-model output
+   *  or other content that should not trigger requests to arbitrary URLs. */
+  @property({ type: Boolean, attribute: 'without-images' }) withoutImages = false;
+
+  /** `target` applied to every rendered `<a>`, with `rel="noopener
+   *  noreferrer"` always added alongside it whenever a `target` is emitted.
+   *  `'_blank'` (the default) emits `target="_blank"`. Set to `null`
+   *  (or the empty string, e.g. via the `link-target=""` attribute) to omit
+   *  `target`/`rel` entirely, so rendered links open in the same tab. */
+  @property({ attribute: 'link-target' }) linkTarget: string | null =
+    '_blank';
+
+  /** Narrows which link destinations may become anchors: a space- or comma-separated list of
+   *  `http`, `https`, `blob`, `mailto` and `relative` (a URL with no scheme of its own: a path,
+   *  query, fragment or scheme-relative `//host` URL), e.g. `link-schemes="https"`. Unset (the
+   *  default) keeps the standard allowlist. Tokens are case-insensitive and may end in `:`; any
+   *  other token is ignored, so this can only narrow that allowlist, never widen it, and a list with
+   *  no recognised token (including the empty string) allows no link at all. A refused link fails
+   *  closed: it renders as its plain text, never as an anchor. When set, it applies in every
+   *  `htmlMode` (`trusted` included) to Markdown links, autolinks and, after sanitization, raw HTML
+   *  `<a>`/`<area>` elements. Images are governed separately by `withoutImages`. */
+  @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+
+  /** When set, a rendered link whose `href` starts with this prefix is
+   *  treated as internal — its click is intercepted and reported via
+   *  `lr-link-activate` instead of navigating. Empty (the default) means
+   *  every link is treated as external. */
+  @property({ attribute: 'internal-link-prefix' }) internalLinkPrefix =
+    '';
+
+  /** Added to every rendered heading's source `token.depth` before emitting
+   *  `<h${depth}>` — e.g. `heading-offset="2"` renders a source `#` as
+   *  `<h3>` and a source `##` as `<h4>`. The result is clamped to `[1, 6]`
+   *  (a source `######` with a positive offset stays at `<h6>` rather than
+   *  overflowing past the HTML heading levels; the floor at `1` is
+   *  defensive, since this property is meant to be additive-only). `0`
+   *  (the default) emits plain `<h${token.depth}>`. */
+  @property({ converter: blankNumberConverter(0), attribute: 'heading-offset' })
+  headingOffset = 0;
+
+  /** Signals that `content` is still arriving incrementally. The default plain mode keeps
+   *  accumulated source as text; progressive mode renders settled Markdown groups;
+   *  the host remains `aria-busy="true"` so assistive technology knows the rendered document is
+   *  not final.
+   *  Reflects for styling either tag through its `[streaming]` attribute. */
+  @property({ type: Boolean, reflect: true }) streaming = false;
+
+  /** How content is displayed while `streaming` is true. `plain` (the default) keeps the current
+   * accumulated source as plain text. `progressive` parses complete top-level Markdown blocks as
+   * they settle, keeps only the mutable trailing block as text, and renders an open fenced block
+   * as unhighlighted code. The offscreen plain-text tail reserves an estimated height until
+   * revealed, while its complete text remains in the DOM. Once `streaming` becomes false the
+   * component performs its regular full document parse, including cross-block reference links. */
+  @property({ attribute: 'streaming-render' })
+  streamingRender: MarkdownStreamingRenderMode = 'plain';
+
+  /** Adds a language label and source-copy button to the first 200 non-empty built-in code blocks.
+   * Custom code renderers and pre-escaped code bypass the header. In sanitize mode this also strips
+   * authored style elements; trusted mode has no guarantee against authored visual copy deception. */
+  @property({ type: Boolean, attribute: 'code-block-header' })
+  codeBlockHeader = false;
+
+  /** Syntax highlighting admits the first 100 distinct language/code pairs per document and
+   *  blocks of at most 8,192 UTF-16 code units (including their terminal newline). Later or larger
+   *  blocks remain readable plain code. The shared page cache holds at most 100 entries / 2 MiB.
+   *  Output evicted by the byte budget stays plain until the highlighting configuration changes.
+   *  Turns off syntax highlighting of fenced code blocks, keeping plain output even when `shiki`
+   *  is installed. Unset (the default), eligible fenced blocks are upgraded from plain `<pre><code>`
+   *  through Shiki when a grammar is available. The full tag can use the default loader; the core
+   *  tag requires a matching entry in its map. Plain streaming defers highlighting until
+   *  completion; progressive mode highlights settled blocks. */
+  @property({ type: Boolean, attribute: 'without-syntax-highlighting' })
+  withoutSyntaxHighlighting = false;
+
+  /** Stamps a computed slug as `id` on every rendered heading. `getHeadingTree()` computes the
+   *  same slugs regardless of this property -- it only controls whether the `id` attribute is
+   *  emitted into the rendered DOM. `false` (the default) emits no heading `id`.
+   *
+   *  When `htmlMode` is `sanitize` (the default), a slug whose *value* collides with a real
+   *  `document` property name (e.g. a heading literally titled "Title", "Location", or "Forms"
+   *  slugs to `title`/`location`/`forms`) has its `id` silently stripped by DOMPurify's DOM-
+   *  clobbering protection (`SANITIZE_DOM`) -- `getHeadingTree()` still reports that heading's slug
+   *  either way, but `scrollToAnchor({ kind: 'fragment', id })` still resolves it correctly even
+   *  without a DOM `id` present, via its own position-based fallback lookup. */
+  @property({ type: Boolean, attribute: 'heading-anchors' })
+  headingAnchors = false;
+
+  /** Renders `$...$`/`$$...$$` TeX via the optional `katex` peer, as MathML. An inline `$` opens
+   *  only before a non-space and closes only after a non-space when no digit follows, so prose
+   *  such as `$500 and $200` stays text; `\$` escapes a literal dollar. `false` (the default)
+   *  renders `$...$` literally, unparsed. */
+  @property({ type: Boolean }) math = false;
+
+  /** A CSS length (e.g. `"20rem"`); once set, the rendered document scrolls internally past this
+   * height instead of growing the page. Invalid values are ignored. */
+  @property({ attribute: 'max-height' }) maxHeight = '';
 
   /** Anchor kinds resolved by both concrete Markdown tags. */
   override readonly anchorKinds: readonly LyraAnchorKind[] = [
@@ -791,9 +897,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const token = this.highlightToken;
     for (const { key } of work) this.inFlightHighlightKeys.set(key, token);
     const languages = this.languages;
+    const languageSources = this.highlightLanguageSources;
     const completed = new Map<string, string>();
     const isCurrent = (): boolean =>
-      token === this.highlightToken && this.isConnected;
+      token === this.highlightToken && this.isConnected && languageSources === this.highlightLanguageSources;
 
     const tokenizeOne = async (pending: PendingHighlight): Promise<void> => {
       const html = await this.tokenizePendingHighlight(

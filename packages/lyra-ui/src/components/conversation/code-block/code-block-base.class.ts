@@ -13,6 +13,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import type { LyraHighlight, LyraAnchor, TextSelectRect } from '../../../internal/document-anchors.js';
 import { SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighter } from './shiki-types.js';
 import { normalizeShikiLanguage } from '../../../internal/shiki/core.js';
@@ -65,7 +66,7 @@ export interface LyraCodeBlockBaseEventMap {
 }
 
 /** Owns the shared behavior and template for the regular and build-lean code blocks.
- *  Subclasses supply their optional-peer loading policy and retain decorated public properties. */
+ *  Subclasses supply their optional-peer loading policy. */
 export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
@@ -89,20 +90,76 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze(['lr-text-select']);
 
-  abstract code: string;
-  abstract language: string;
-  abstract filename: string;
-  abstract accessibleLabel: string | null;
-  abstract collapsible: boolean;
-  abstract withoutCopyButton: boolean;
-  abstract copyAppearance: LyraCodeBlockCopyAppearance;
-  abstract maxHeight: string;
-  abstract lineNumbers: boolean;
-  abstract highlightLines: string;
-  abstract activatableLines: boolean;
-  abstract get highlights(): readonly LyraHighlight[];
-  abstract set highlights(value: readonly LyraHighlight[]);
-  abstract activeHighlightId: string | null;
+  /** The raw source text. Removing the attribute renders an empty code block. Source above
+   *  8,192 UTF-16 code units renders in full as plain text with a localized `limit` notice;
+   *  the ceiling is checked before synchronous syntax tokenization. */
+  @property() code = '';
+
+  /** A shiki-recognized language id or alias (e.g. `"javascript"`,
+   *  `"python"`, `"json"`). The code renders as plain text when language is
+   *  unset or no matching grammar is available. The core tag uses its supplied
+   *  or registered grammars. */
+  @property() language = '';
+
+  /** Shown in the header above the code, when set. */
+  @property() filename = '';
+
+  /** Accessible-name override for the internal focusable code region. Maps
+   *  to the host's `aria-label` attribute and wins over `filename` and
+   *  `language`-derived defaults. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
+
+  /** Whether the code region can be collapsed via a header toggle. */
+  @property({ type: Boolean, reflect: true }) collapsible = false;
+
+  /** Hides the copy-to-clipboard button in the header. */
+  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true })
+  withoutCopyButton = false;
+
+  /** How the header's copy control presents itself. `'text'` (the default) is the labelled button
+   *  this component has always rendered -- unset, nothing about the header changes. `'icon'` swaps
+   *  the visible label for a compact glyph and promotes the same localized Copy/Copied/failure
+   *  string to the control's accessible name, for a dense header that already carries a filename,
+   *  a language chip and slotted `header-actions`. */
+  @property({ attribute: 'copy-appearance', reflect: true })
+  copyAppearance: LyraCodeBlockCopyAppearance = 'text';
+
+  /** A CSS length (e.g. `"20rem"`); once set, the code scrolls internally
+   *  past this height instead of growing the page. */
+  @property({ attribute: 'max-height' }) maxHeight = '';
+
+  /** Whether to display one-based line numbers beside the code. Highlighted gutters
+   *  follow live locale and line-label string changes. */
+  @property({ type: Boolean, attribute: 'line-numbers', reflect: true })
+  lineNumbers = false;
+
+  /** Comma-separated 1-based inclusive line ranges (e.g. `"3-5,7"`) to visually emphasize.
+   *  Removing the attribute clears these ranges. Declarative sugar over `highlights` — merges with, and renders identically to, any
+   *  `line-range` entries in `highlights`. */
+  @property({ attribute: 'highlight-lines' }) highlightLines = '';
+
+  /** Turns the (`line-numbers`-gated) gutter into a roving group of buttons emitting `lr-line-activate`. */
+  @property({ type: Boolean, attribute: 'activatable-lines' })
+  activatableLines = false;
+
+  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
+  /** Host-supplied highlights to paint over the code. Only `line-range` anchors are meaningful
+   *  here — every other `LyraAnchor` kind, and a highlight with a missing, malformed, or
+   *  non-discriminated anchor, is ignored (`snapshotLyraHighlights`).
+   * @default [] */
+  @property({ attribute: false })
+  get highlights(): readonly LyraHighlight[] { return this._highlights; }
+  set highlights(value: readonly LyraHighlight[]) {
+    const previous = this._highlights;
+    this._highlights = snapshotLyraHighlights(value);
+    this.requestUpdate('highlights', previous);
+  }
+
+  /** The `highlights` entry, if any, currently treated as active (`data-active` on its lines). */
+  @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;
+
+  /** Anchor kinds this component resolves via `scrollToAnchor()`. */
+  readonly anchorKinds: readonly LyraAnchor['kind'][] = ['line-range'];
 
   private readonly collapseWrites = new VetoWriteGuard();
   private collapsedValue = false;

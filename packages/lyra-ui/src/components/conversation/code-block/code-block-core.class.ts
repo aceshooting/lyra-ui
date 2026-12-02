@@ -1,10 +1,9 @@
+import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import {
-  ensureShikiLanguageLoaded,
   loadShikiHighlighterCore,
   normalizeShikiLanguage,
   resolvedShikiLanguages,
@@ -12,15 +11,10 @@ import {
 } from './shiki-types.js';
 import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
 import { styles } from './code-block.styles.js';
-import type { LyraCodeBlockCopyAppearance } from './code-block-shared.js';
 import { LyraCodeBlockBase, type LyraCodeBlockBaseEventMap } from './code-block-base.class.js';
 import { codeBlockPreSuppliedGrammar, codeBlockShowsSkeleton } from './code-block-shared.js';
 export type { LyraCodeBlockToggleDetail } from './code-block-shared.js';
 export type { LyraCodeBlockLoadDetail } from './code-block-base.class.js';
-import type {
-  LyraAnchor,
-  LyraHighlight,
-} from '../../../internal/document-anchors.js';
 import '../../overlays/skeleton/skeleton.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -249,82 +243,6 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** The raw source text. Removing the attribute renders an empty code block. Source above
-   *  8,192 UTF-16 code units renders in full as plain text with a localized `limit` notice;
-   *  the ceiling is checked before synchronous syntax tokenization. */
-  @property() override code = '';
-
-  /** A shiki-recognized language id or alias (e.g. `"javascript"`,
-   *  `"python"`, `"json"`). When unset, or when it isn't a key in
-   *  `languages`, the code renders as plain unhighlighted text — this
-   *  component has no default/full-table highlighter to fall back to. */
-  @property() override language = '';
-
-  /** Shown in the header above the code, when set. */
-  @property() override filename = '';
-
-  /** Accessible-name override for the internal focusable code region. Maps
-   *  to the host's `aria-label` attribute and wins over `filename` and
-   *  `language`-derived defaults. */
-  @property({ attribute: 'aria-label' }) override accessibleLabel: string | null = null;
-
-  /** Whether the code region can be collapsed via a header toggle. */
-  @property({ type: Boolean, reflect: true }) override collapsible = false;
-
-  /** Hides the copy-to-clipboard button in the header. */
-  @property({ type: Boolean, attribute: 'without-copy-button', reflect: true })
-  override withoutCopyButton = false;
-
-  /** How the header's copy control presents itself. `'text'` (the default) is the labelled button
-   *  this component has always rendered -- unset, nothing about the header changes. `'icon'` swaps
-   *  the visible label for a compact glyph and promotes the same localized Copy/Copied/failure
-   *  string to the control's accessible name, for a dense header that already carries a filename,
-   *  a language chip and slotted `header-actions`. */
-  @property({ attribute: 'copy-appearance', reflect: true })
-  override copyAppearance: LyraCodeBlockCopyAppearance = 'text';
-
-  /** A CSS length (e.g. `"20rem"`); once set, the code scrolls internally
-   *  past this height instead of growing the page. */
-  @property({ attribute: 'max-height' }) override maxHeight = '';
-
-  /** Whether to display one-based line numbers beside the code. Highlighted gutters
-   *  follow live locale and line-label string changes. */
-  @property({ type: Boolean, attribute: 'line-numbers', reflect: true })
-  override lineNumbers = false;
-
-  /** Comma-separated 1-based inclusive line ranges (e.g. `"3-5,7"`) to visually emphasize.
-   *  Removing the attribute clears these ranges. Declarative sugar over `highlights` — merges with, and renders identically to, any
-   *  `line-range` entries in `highlights`. */
-  @property({ attribute: 'highlight-lines' }) override highlightLines = '';
-
-  /** Turns the (`line-numbers`-gated) gutter into a roving-tabindex group of buttons emitting
-   *  `lr-line-activate`. Has no effect while `line-numbers` is unset. */
-  @property({ type: Boolean, attribute: 'activatable-lines' })
-  override activatableLines = false;
-
-  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
-  /** Host-supplied highlights to paint over the code. Only `line-range` anchors are meaningful
-   *  here — every other `LyraAnchor` kind, and a highlight with a missing, malformed, or
-   *  non-discriminated anchor, is ignored (`snapshotLyraHighlights`).
-   * @default [] */
-  @property({ attribute: false })
-  override get highlights(): readonly LyraHighlight[] { return this._highlights; }
-  override set highlights(value: readonly LyraHighlight[]) {
-    const previous = this._highlights;
-    this._highlights = snapshotLyraHighlights(value);
-    this.requestUpdate('highlights', previous);
-  }
-
-  /** The `highlights` entry, if any, currently treated as active (`data-active` on its lines). */
-  @property({ attribute: 'active-highlight-id' }) override activeHighlightId:
-    | string
-    | null = null;
-
-  /** Anchor kinds this component resolves via `scrollToAnchor()`. */
-  // Declaration quote style is part of the published API snapshot normalizer.
-  // prettier-ignore
-  readonly anchorKinds: readonly LyraAnchor['kind'][] = ['line-range'];
-
   /** Grammar definitions this instance can highlight, e.g. `{ json: jsonGrammar }` (import from
    *  `shiki/langs/<name>.mjs`), or a lazy loader per key, e.g.
    *  `{ bash: () => import('@shikijs/langs/bash') }` -- loaded on demand and memoized after success
@@ -453,50 +371,13 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
       return;
     }
 
-    // Mirrors <lr-code-block>'s own fine-grained branch: calls
-    // loadShikiHighlighterCore() directly rather than caching a highlighter
-    // on the instance -- `languages` may be supplied any time after
-    // `connectedCallback()` already ran (e.g. set as a property right after
-    // creation), so this can't rely solely on that one-time eager load.
-    // loadShikiHighlighterCore() itself caches by its (resolved-languages,
-    // engine) identity, so a call here that lands on the same map
-    // connectedCallback() already kicked off just resolves the shared
-    // cached promise instead of loading twice.
     this.highlightedHtml = null;
-    void loadShikiHighlighterCore(resolvedShikiLanguages(languages)).then(async (hl) => {
-      if (token !== this.highlightToken) return; // superseded by a newer code/language/languages change
-      if (
-        generation !== this.highlighterGeneration ||
-        languages !== this.effectiveLanguages()
-      )
-        return;
-      if (!hl) {
-        if (!this.isConnected) return;
-        this.shikiReady = true;
-        this.highlightedHtml = null;
-        this.grammarUnavailable = true;
-        return;
-      }
-      // `source` may still be an unresolved lazy loader here -- a no-op, already-resolved promise
-      // when it is a plain grammar, since loadShikiHighlighterCore() already seeded that one into
-      // `hl` above.
-      const loaded = await ensureShikiLanguageLoaded(hl, lang, source);
-      if (token !== this.highlightToken) return; // superseded while the loader/loadLanguage() awaited
-      if (
-        generation !== this.highlighterGeneration ||
-        languages !== this.effectiveLanguages()
-      )
-        return;
-      // Lit's first update cycle (which is what calls syncHighlight() via
-      // willUpdate() for an element that had `language`/`languages` set
-      // before it ever connected) still runs even if the element disconnects
-      // in the same synchronous tick as connectedCallback(), before that
-      // first update's microtask fires -- so this needs its own isConnected
-      // guard alongside connectedCallback()'s, not just the staleness check
-      // above, to avoid mutating @state on a dead instance.
-      if (!this.isConnected) return;
+    const current = () => this.isConnected && token === this.highlightToken &&
+      generation === this.highlighterGeneration && languages === this.effectiveLanguages();
+    void acquireMappedShikiHighlighter(languages, lang, source, current).then((hl) => {
+      if (hl === undefined || !current()) return;
       this.shikiReady = true;
-      this.highlightedHtml = loaded ? this.tokenize(hl, lang) : null;
+      this.highlightedHtml = hl ? this.tokenize(hl, lang) : null;
       this.grammarUnavailable = this.highlightedHtml === null;
     });
   }
