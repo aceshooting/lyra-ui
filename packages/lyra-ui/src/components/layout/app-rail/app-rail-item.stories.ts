@@ -2,6 +2,7 @@ import '../../lr-app-rail.js';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-app-rail-item.js';
+import '../../lr-badge.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = { title: 'Navigation/App rail item', component: 'lr-app-rail-item', tags: ['autodocs'] };
@@ -309,5 +310,20 @@ export const RowHighlight: StoryObj = {
         <button slot="end" type="button" aria-label="More actions">…</button>
       </lr-app-rail-item>
     </nav>
+  `,
+};
+
+export const OverlayMeta: StoryObj = {
+  name: 'Unread count in icon-only mode',
+  render: () => html`
+    <div style="inline-size: var(--lr-icon-button-size)">
+      <lr-app-rail-item href="#inbox" icon-only overlay-meta tooltip>
+        <span slot="start">📥</span>Inbox
+        <span slot="meta">
+          <lr-badge aria-hidden="true">12</lr-badge>
+          <span class="lr-visually-hidden">12 unread messages</span>
+        </span>
+      </lr-app-rail-item>
+    </div>
   `,
 };

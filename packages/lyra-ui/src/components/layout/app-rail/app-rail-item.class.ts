@@ -99,10 +99,10 @@ export interface LyraAppRailItemEventMap {
  * @slot - The visible navigation label.
  * @slot start - The leading decorative icon. Its flattened subtree is inert and hidden from
  *   assistive technology; the default slot or host `aria-label` names the internal control.
- * @slot meta - Secondary trailing text -- an unread count, a keyboard shortcut. Rendered as a
- *   SIBLING of the internal link/button, never inside it, so it is not part of the item's
- *   accessible name and a pointer landing on it does not activate the item. Visually clipped in
- *   `icon-only` mode exactly as `[part="label"]` is, staying available to assistive technology.
+ * @slot meta - Secondary trailing text such as an unread count or a keyboard shortcut. A sibling
+ *   of the link or button, separate from its accessible name. Visually clipped in `icon-only`
+ *   mode unless `overlay-meta` is set. Use non-interactive content with text that explains the
+ *   count or status for assistive technology when opting into the overlay.
  * @slot end - Trailing controls or adornments -- an overflow menu trigger, a status badge. Also a
  *   sibling of the internal link/button (the same shape `<lr-details>` uses for its
  *   `header-actions`), so a slotted control keeps its own click, keyboard activation and focus
@@ -261,6 +261,10 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    *  `meta`, `end` and the disclosure; those keep their own activation and focus order, and the
    *  focus ring stays on the control that has focus. An unrecognized value behaves as `base`. */
   @property({ reflect: true }) highlight: LyraAppRailItemHighlight = 'base';
+
+  /** Places the `meta` slot at the icon tile's top inline-end corner in icon-only mode.
+   * In either mode, populated meta describes the native link or button. */
+  @property({ type: Boolean, attribute: 'overlay-meta', reflect: true }) overlayMeta = false;
 
   /** Prevents activation while retaining the item in the rail. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -589,6 +593,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   override render(): TemplateResult {
     const label = hostAriaLabel(this);
     const href = safeLinkHref(this.href);
+    const hasMeta = this.slots.has('meta');
+    const metaDescription = this.overlayMeta && hasMeta ? 'meta-description' : nothing;
     const content = html`
       ${this.current ? html`<span part="current-indicator" aria-hidden="true"></span>` : nothing}
       ${renderInertPresentation(
@@ -603,7 +609,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // Siblings of the activation target, never children of it: a control slotted here keeps its
     // own click/keyboard activation and focus order, and its text never joins the item's own
     // accessible name. Mirrors <lr-details>'s header-actions placement beside its native summary.
-    const adornments = html`<span part="meta" ?hidden=${!this.slots.has('meta')}
+    const adornments = html`<span part="meta" id=${metaDescription} ?hidden=${!hasMeta}
         ><slot name="meta"></slot></span
       ><span part="end" ?hidden=${!this.slots.has('end')}
         ><slot name="end"></slot></span
@@ -640,6 +646,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
             target=${this.target || nothing}
             rel=${resolveGuardedRel(this.rel, this.target) ?? nothing}
             aria-label=${label ?? nothing}
+            aria-describedby=${metaDescription}
             aria-disabled="false"
             aria-current=${this.current ? 'page' : 'false'}
             @mouseenter=${this.onFocusShow}
@@ -653,6 +660,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
             ?disabled=${this.disabled}
             aria-disabled=${this.disabled ? 'true' : 'false'}
             aria-label=${label ?? nothing}
+            aria-describedby=${metaDescription}
             aria-current=${this.current ? 'page' : 'false'}
             @mouseenter=${this.onFocusShow}
             @mouseleave=${this.onBlurHide}

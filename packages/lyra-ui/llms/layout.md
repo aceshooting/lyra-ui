@@ -3486,12 +3486,30 @@ is preserved. Returning full restores the list. If a disclosure or descendant ha
 to the outermost visible parent item's base control. The parent link remains operable. The `end`
 slot stays visible; reserve an icon-only rail width of at least twice the nav padding plus the icon
 square, item gap and end content. A 1.5rem badge requires 5.5rem with default tokens. Keep end actions
-out of default-width compact rails, or use a rail that never collapses.
+out of default-width compact rails, or use a rail that never collapses. Use `overlay-meta`
+for a compact count or status indicator within the existing icon tile:
+
+```html
+<lr-app-rail-item href="/inbox" overlay-meta>
+  <span slot="start">📥</span>Inbox
+  <span slot="meta">
+    <span aria-hidden="true">12</span><span class="lr-visually-hidden">12 unread messages</span>
+  </span>
+</lr-app-rail-item>
+```
+
+Supply non-interactive content in `meta`. Localize its descriptive text as part of your
+application. For a status dot, hide the visual dot from assistive technology and provide
+equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden`.
 
 **Properties:**
 
 - `href: string = ''` — optional destination. Without it, the item renders as a button.
 - `target: string = ''` — optional link target.
+- `overlayMeta: boolean = false` (attribute `overlay-meta`, reflected) — anchors populated
+  `meta` at the tile's top inline-end corner in icon-only mode, without using extra rail
+  width or intercepting pointer activation. Expanded meta stays inline. The same content
+  describes the native link or button in both modes. End-slot placement is unchanged.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;
   reflects `aria-current="page"` on `[part='base']` and drives the current visual treatment. The rail
@@ -3552,10 +3570,9 @@ external focus move is always preserved, and this repair dispatches no activatio
 assistive technology and inert across its flattened subtree; the default slot or host `aria-label`
 names the native control, which remains the sole action).
 
-- `meta` slot — secondary trailing text (an unread count, a keyboard shortcut). Rendered as a
-  SIBLING of the item's own link/button, so its text is not part of the item's accessible name and a
-  pointer landing on it does not activate the item. Visually clipped in `icon-only` mode exactly as
-  the label is, staying available to assistive technology.
+- `meta` slot — secondary trailing text (an unread count, a keyboard shortcut). It renders
+  as a sibling of the item's link or button and stays separate from its accessible name.
+  Visually clipped in `icon-only` mode unless `overlay-meta` is set.
 - `end` slot — trailing controls or adornments (an overflow-menu trigger, a status badge). Also a
   sibling of the link/button — the shape `<lr-details>` uses for `header-actions` — so a slotted
   control keeps its own click, keyboard activation and focus order instead of being swallowed.

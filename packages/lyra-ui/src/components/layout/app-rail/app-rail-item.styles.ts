@@ -235,6 +235,30 @@ export const styles = css`
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  :host([icon-only][overlay-meta]) .row:has(> [part="meta"]:not([hidden])) {
+    position: relative;
+    display: grid;
+    grid-auto-columns: max-content;
+  }
+  :host([icon-only][overlay-meta]) [part="base"] {
+    grid-area: 1 / 1;
+  }
+  :host([icon-only][overlay-meta]) [part="end"] {
+    grid-area: 1 / 2;
+  }
+  :host([icon-only][overlay-meta]) [part="meta"] {
+    /* Keep the same sibling slot and anchor its overlay to the base control's grid area. */
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: auto;
+    block-size: auto;
+    max-inline-size: 100%;
+    overflow: visible;
+    clip-path: none;
+    pointer-events: none;
+  }
   /* A sibling of [part="base"], never nested inside it (see the class doc). Always a fixed
      icon-button-sized square in BOTH presentations -- unlike [part="base"], it never carries a
      label to shrink around, so it needs no separate icon-only rule of its own. */
