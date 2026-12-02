@@ -242,6 +242,17 @@ describe('<lr-period-picker>', () => {
     expect(part<HTMLButtonElement>(el, 'next').disabled).to.equal(true);
   });
 
+  it('preserves external focus chosen while the popup is opening', async () => {
+    const el = await mount();
+    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+    part<HTMLButtonElement>(el, 'trigger').click();
+    outside.focus();
+    await el.updateComplete;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(el.matches(':state(open)')).to.equal(true);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('opens a dialog focused on the pressed granularity and commits a month pick', async () => {
     const el = await mount();
     const outside: string[] = [];

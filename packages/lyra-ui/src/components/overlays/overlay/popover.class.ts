@@ -35,7 +35,7 @@ import {
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { finiteDuration, finiteNumber } from '../../../internal/numbers.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import {
   declaredDefaultConverter,
@@ -325,6 +325,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
   static override styles = [LyraElement.styles, styles, glassPopoverStyles];
   private _open = false;
+  private openingFocus?: () => boolean;
   /** Whether the popover is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
    * @default false */
   @property({ type: Boolean, reflect: true })
@@ -1265,7 +1266,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
           ) {
             return;
           }
-          if (becamePositioned) this.onPopupPositioned();
+          if (becamePositioned && this.openingFocus?.()) this.onPopupPositioned();
         });
       },
     });
@@ -1592,6 +1593,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private setOpen(next: boolean): void {
     if (this._open === next) return;
     const old = this._open;
+    this.openingFocus = next ? captureFocusContinuity(this) : undefined;
     this._open = next;
     setCustomState(this.popoverInternals, 'open', next);
     this.requestUpdate('open', old);

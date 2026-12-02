@@ -37,7 +37,7 @@ import {
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hasCustomState } from '../../../internal/custom-states.js';
 import { swatchKeyTarget } from '../swatch-picker/swatch-keys.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
@@ -638,6 +638,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   placement: Placement = 'bottom-start';
 
   private _open = false;
+  private openingFocus?: () => boolean;
   /** Whether the popup is open. Its editor is mounted while open or inline. */
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
@@ -670,6 +671,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private applyOpenState(next: boolean): void {
     const old = this._open;
+    this.openingFocus = next ? captureFocusContinuity(this) : undefined;
     this._open = next;
     this.requestUpdate('open', old);
   }
@@ -1099,7 +1101,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       }
       const effects = this.pendingPlacementEffects;
       this.pendingPlacementEffects = 0;
-      if (effects & 2) this.overlayHandle?.focusInitial();
+      if ((effects & 2) && this.openingFocus?.()) this.overlayHandle?.focusInitial();
       if (effects & 1) this.emit('lr-after-show');
     });
   }

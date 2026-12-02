@@ -36,6 +36,19 @@ async function basic(): Promise<LyraPopover> {
   `) as Promise<LyraPopover>;
 }
 
+it('preserves external focus chosen while explicit popup autofocus is waiting for placement', async () => {
+  const el = await fixture<LyraPopover>(html`<lr-popover>
+    <button slot="trigger">Open</button><button autofocus>Popup action</button>
+  </lr-popover>`);
+  const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+  const shown = el.show();
+  outside.focus();
+  await shown;
+  await waitUntil(() => !popup(el).hasAttribute('data-hidden'), 'popup is placed');
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+});
+
 it('keeps a populated Lyra button popover accessible with one semantic trigger owner', async () => {
   const el = await fixture<LyraPopover>(html`
     <lr-popover style="--show-duration:0ms;--hide-duration:0ms">

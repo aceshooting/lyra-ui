@@ -2,7 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -233,6 +233,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   @property({ attribute: false }) formatLabel?: LyraPeriodLabelFormatter;
 
   @state() private open = false;
+  private openingFocus?: () => boolean;
   @state() private draftGranularity: LyraPeriodGranularity = 'month';
   @state() private customDraft = '';
 
@@ -421,6 +422,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         ? current.granularity
         : offered.find((granularity) => granularity !== 'all') ?? offered[0]!;
     this.customDraft = current?.granularity !== 'all' && current?.start ? `${current.start}/${current.end}` : '';
+    this.openingFocus = captureFocusContinuity(this);
     this.open = true;
   }
 
@@ -526,7 +528,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       onBackdrop: () => this.close(false),
     });
     void placement.ready.then((positioned) => {
-      if (positioned && this.placement === placement && this.open) this.overlayHandle?.focusInitial();
+      if (positioned && this.placement === placement && this.open && this.openingFocus?.()) this.overlayHandle?.focusInitial();
     });
   }
 

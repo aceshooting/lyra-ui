@@ -555,6 +555,12 @@ control) is a single tab stop using a roving `tabindex`; arrow keys move within 
 `Escape` dismisses the topmost dismissible overlay and returns focus to whatever opened it.
 `ArrowLeft`/`ArrowRight` mean previous/next and swap under `dir="rtl"`.
 
+During keyboard navigation and focused-row removal, a change listener can intentionally focus a
+different control. The calendar, select, playlist, highlight layer, condition and graph-query
+builders, sequence and path strips, and retrieval search, results, and source picker preserve that
+destination when their render settles. Explicit popover, dropdown, submenu, period-picker, and
+color-picker openings also preserve focus moved elsewhere while placement is pending.
+
 **Hover/focus surfaces open on keyboard focus.** The `focus` trigger of `lr-tooltip` (default
 `hover focus`), `lr-popover` and `lr-dropdown`, and the hover/focus surfaces of `lr-copy-button`,
 `lr-app-rail-item`, `lr-usage-badge`, `lr-tool-call-chip`, `lr-citation-badge` and

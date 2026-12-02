@@ -42,7 +42,7 @@ import {
 } from './menu-shared.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
-import { activeElementIn, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
+import { captureFocusContinuity, activeElementIn, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import './menu-item.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -378,9 +378,14 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       },
       async show(focus = 'first'): Promise<void> {
         if (!menu.submenuAnchor) return;
+        const anchor = menu.submenuAnchor;
+        const unchanged = captureFocusContinuity(menu);
+        // The enclosing menu may finish placing and focus this opener before its submenu settles.
+        const retainsFocus = () => unchanged() || safeDeepActiveElement(menu.ownerDocument) === anchor;
+        menu.openingFocus = retainsFocus;
         menu.openPresentation(focus);
         await menu.updateComplete;
-        await menu.focusAfterPlacement(focus);
+        await menu.focusAfterPlacement(focus, retainsFocus);
       },
       async hide(options): Promise<void> {
         menu.closePresentation(options);
@@ -628,18 +633,21 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     }
   }
 
-  private async focusAfterPlacement(focus: MenuFocusTarget): Promise<void> {
+  private openingFocus?: () => boolean;
+
+  private async focusAfterPlacement(focus: MenuFocusTarget, retainsFocus: () => boolean): Promise<void> {
     if (!this.presentationOpen || !this.submenuAnchor) return;
     const positioned = this.cleanup !== undefined &&
       (this.presentationPositioned || await waitForDeferredPlacement(() => this.cleanup));
     if (!this.presentationOpen || !this.submenuAnchor) return;
+    if (this.openingFocus !== retainsFocus) return;
     if (!positioned) {
       this.closePresentation();
       await this.updateComplete;
       return;
     }
     this.presentationPositioned = true;
-    this.focusRoving(focus);
+    if (retainsFocus()) this.focusRoving(focus);
   }
 
   override adoptedCallback(): void {
@@ -702,6 +710,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   }
 
   private closePresentation(options?: { focusTrigger?: boolean }): void {
+    this.openingFocus = undefined;
     if (this.dropdownContained && this.dropdownOwner) {
       void this.dropdownOwner.hide(options);
       return;
@@ -784,7 +793,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         // onTriggerSlotChange's reposition() call also covers).
         const successor = this.items.find((item) => this.isNavigable(item));
         if (previouslyActive && successor) this.setActiveItem(successor, activeItemLostFocus);
-        else this.focusRoving(this.pendingFocus);
+        else if (!this.submenuAnchor || this.openingFocus?.()) this.focusRoving(this.pendingFocus);
         if (
           activeItemLostFocus &&
           !this.items.some((item) => this.isNavigable(item))

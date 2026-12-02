@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -350,6 +351,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   };
   private items: HTMLElement[] = [];
   private openItem?: HTMLElement;
+  private panelEntryGeneration = 0;
   private showTimer?: PendingTimer;
   private hideTimer?: PendingTimer;
   private lastCloseAt = Number.NEGATIVE_INFINITY;
@@ -720,6 +722,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private itemChanged(item: HTMLElement, open: boolean, source: NavigationMenuToggleSource | null): void {
+    this.panelEntryGeneration++;
     if (open) {
       this.openItem = item;
       if (this.hideTimer?.item === item) this.cancelHide();
@@ -1040,8 +1043,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private async enterPanel(controller: NavigationMenuItemController): Promise<void> {
-    await controller.placementReady();
-    if (!controller.isOpen()) return;
+    const retainsFocus = captureFocusContinuity(this);
+    const generation = ++this.panelEntryGeneration;
+    if (!await controller.placementReady() || generation !== this.panelEntryGeneration ||
+      !controller.isOpen() || !retainsFocus()) return;
     const panel = controller.panel();
     if (!panel) return;
     collectFocusableElements(panel)[0]?.focus();
