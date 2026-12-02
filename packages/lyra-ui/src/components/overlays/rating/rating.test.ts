@@ -709,6 +709,10 @@ it("renders a distinct partial fill for a fractional value under a fractional pr
   expect(thirdFill.style.inlineSize, "fully filled star").to.equal("100%");
   expect(fourthFill.style.inlineSize, "half-filled star").to.equal("50%");
   expect(fifthFill.style.inlineSize, "empty star").to.equal("0%");
+  const outline = fourthStar.querySelector('svg')!;
+  const fill = fourthFill.querySelector('svg')!;
+  expect(fill.getBoundingClientRect().width).to.equal(outline.getBoundingClientRect().width);
+  expect(fourthFill.getBoundingClientRect().width).to.be.closeTo(outline.getBoundingClientRect().width / 2, 0.1);
   expect(thirdStar.hasAttribute("data-filled")).to.be.true;
   expect(fourthStar.hasAttribute("data-filled")).to.be.false;
 });
