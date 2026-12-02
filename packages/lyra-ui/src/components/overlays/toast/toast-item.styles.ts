@@ -3,6 +3,7 @@ import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { overlaySurfaceFill } from '../../../internal/overlay-surface.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -205,6 +206,7 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     padding: var(--lr-space-xs);
     ${iconHitTarget}
+    ${iconCentring}
   }
   [part="progress-ring"] {
     position: relative;

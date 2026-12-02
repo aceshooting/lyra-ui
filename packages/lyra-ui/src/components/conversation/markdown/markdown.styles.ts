@@ -3,6 +3,7 @@ import { activeFill, focusRingInsetOffset, focusRingInwardOffset, focusRingOffse
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -332,6 +333,7 @@ export const styles = css`
       var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand))
     );
     --_lr-icon-button-background-active-default: var(--lr-markdown-code-copy-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    ${iconCentring}
   }
   [part~='code-block-copy']:where([data-lr-code-chrome]) svg {
     inline-size: var(--lr-size-1em);

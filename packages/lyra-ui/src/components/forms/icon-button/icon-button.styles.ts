@@ -2,6 +2,7 @@ import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
 import { disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 export const styles = css`
   :host { display: inline-flex; --_lr-icon-button-radius-default: var(--lr-radius); }
   /* --lr-icon-button-size is a minimum tappable box, not a fixed one: flooring both axes pads a
@@ -14,7 +15,7 @@ export const styles = css`
   /* Paint tokens resolve public override -> private composing default -> local fallback. The
      private tier lets a composing parent provide defaults without reading and writing the same
      public token, which creates a custom-property cycle in scope-flattening test resolvers. */
-  [part~='button'] { ${iconHitTarget} ${iconAction} }
+  [part~='button'] { ${iconHitTarget} ${iconAction} ${iconCentring} }
   /* Inline padding only, after the shared action's padding reset. The default 0 keeps an icon-only
      button at exactly its hit-area floor; a short text label (a currency or unit code) opts into
      breathing room through the public property instead of a part rule. */

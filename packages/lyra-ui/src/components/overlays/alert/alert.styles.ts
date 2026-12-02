@@ -1,6 +1,7 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -197,6 +198,7 @@ export const styles = css`
       ${hoverFill('transparent')});
     --_lr-icon-button-background-active-default: var(--lr-alert-close-active-bg,
       ${activeFill('transparent')});
+    ${iconCentring}
   }
 
   [part~='close-button']:where(:hover) {

@@ -9,8 +9,8 @@ import { isMainModule } from './is-main-module.mjs';
 //    stays off-centre however carefully its box centres it.
 // 2. The box. An icon-only control (a `<button>`, `role="button"` or `tabindex="0"` element with a
 //    `part=` whose content is only a glyph) must take `iconCentring` from
-//    src/internal/icon-centring.styles.ts (directly, or through the shared `iconAction` recipe of
-//    src/internal/icon-action.styles.ts) in a rule for one of its part names. Flex alignment alone
+//    src/internal/icon-centring.styles.ts (directly, or through the icon-only `iconActionStyles`
+//    recipe of src/internal/icon-action.styles.ts) in a rule for one of its part names. Flex alignment alone
 //    is not enough: an inline wrapper around the svg keeps a line box whose inherited line-height
 //    and baseline gap move the glyph off the centre by a pixel or two.
 //
@@ -168,8 +168,9 @@ function escapeRegExp(text) {
 
 /**
  * Rewrites a stylesheet so each use of the shared centring rule becomes a plain marker
- * declaration the rule parser can see: `${iconCentring}`, `${iconAction}` (which interpolates it)
- * and the `iconActionStyles(selector)` recipe, under whatever local names the file imports them.
+ * declaration the rule parser can see: `${iconCentring}` and the icon-only `iconActionStyles(selector)`
+ * recipe (which applies it), under whatever local names the file imports them. The `iconAction`
+ * fragment does not count: it also styles labelled actions, which keep their line box.
  */
 export function markCentring(source) {
   const names = { fragment: new Set(), recipe: new Set() };
@@ -180,12 +181,11 @@ export function markCentring(source) {
     for (const specifier of specifiers.split(',')) {
       const [imported, local = imported] = specifier.trim().split(/\s+as\s+/).map((part) => part.trim());
       if (!imported) continue;
-      if ((isCentring && imported === 'iconCentring') || (isAction && imported === 'iconAction')) names.fragment.add(local);
-      if (isAction && (imported === 'iconActionStyles' || imported === 'outlinedActionStyles')) names.recipe.add(local);
+      if (isCentring && imported === 'iconCentring') names.fragment.add(local);
+      if (isAction && imported === 'iconActionStyles') names.recipe.add(local);
     }
   }
   if (/\bexport const iconCentring = css`/.test(source)) names.fragment.add('iconCentring');
-  if (/\bexport const iconAction = css`[\s\S]*?\$\{\s*iconCentring\s*\}/.test(source)) names.fragment.add('iconAction');
   let out = source;
   for (const name of names.fragment) out = out.replace(new RegExp(`\\$\\{\\s*${escapeRegExp(name)}\\s*\\}`, 'g'), MARKER);
   if (names.recipe.size === 0) return out;

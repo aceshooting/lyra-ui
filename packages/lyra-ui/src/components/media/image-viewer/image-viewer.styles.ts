@@ -2,6 +2,7 @@ import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaul
 import { activeFill, disabledControl, focusRingOffsetFrom, focusRingOutline, focusRingShorthand, focusRingShorthandInsetPastFrame, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   [part='panorama-engine'] { inline-size: 100%; block-size: 100%; }
@@ -50,11 +51,18 @@ export const styles = css`
   [part="fit-control"],
   [part="rotate-button"],
   [part="annotate-toggle"] {
+    ${iconHitTarget}
     ${outlinedIconActionDefaults('var(--lr-image-viewer-control-hover-bg, var(--lr-color-brand-quiet))')}
     ${iconAction}
-    ${iconHitTarget}
     ${interactiveTransition}
     padding: revert;
+  }
+  /* Rotate and annotate are glyph-only, so they drop the line box and centre the glyph; the fit
+     select keeps its text line box. */
+  [part="rotate-button"],
+  [part="annotate-toggle"] {
+    padding: 0;
+    ${iconCentring}
   }
   [part="fit-control"]:disabled,
   [part="rotate-button"]:disabled,

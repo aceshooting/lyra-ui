@@ -215,6 +215,11 @@ export function retryIcon(): SVGTemplateResult {
   return iconFrame(svg`<polyline points="2 4 2 10 8 10"></polyline><path d="M4.51 15a9 9 0 1 0 2.13-9.36L2 10"></path>`);
 }
 
+/** A clockwise circular arrow: rotate a quarter turn. The mirror of {@link retryIcon}. */
+export function rotateIcon(): SVGTemplateResult {
+  return iconFrame(svg`<polyline points="22 4 22 10 16 10"></polyline><path d="M19.49 15a9 9 0 1 1-2.12-9.36L22 10"></path>`);
+}
+
 /** A filled square stop glyph. */
 export function stopIcon(): SVGTemplateResult {
   return svg`

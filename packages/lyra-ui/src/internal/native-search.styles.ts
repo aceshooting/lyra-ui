@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { disabledControl, focusRing, iconHitTarget } from './interactive-control.styles.js';
 import { iconAction, iconActionHover, iconActionActive } from './icon-action.styles.js';
+import { iconCentring } from './icon-centring.styles.js';
 
 /** Filter fields share input theme hooks without registering a form control. */
 export const nativeSearchStyles = css`
@@ -46,6 +47,7 @@ export const nativeSearchStyles = css`
     --_lr-icon-button-color-hover-default: var(--lr-input-action-hover-color, var(--lr-color-text));
     ${iconHitTarget}
     ${iconAction}
+    ${iconCentring}
   }
   [part='search-clear']:hover:where(:not(:disabled)) { ${iconActionHover} }
   [part='search-clear']:active:where(:not(:disabled)) { ${iconActionActive} }

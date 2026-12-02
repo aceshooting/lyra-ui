@@ -91,6 +91,8 @@ const storyModules: ReadonlyArray<() => Promise<object>> = [
   () => import('./components/media/media-card/media-card.stories.js'),
   () => import('./components/media/sequence-playback/sequence-playback.stories.js'),
   () => import('./components/media/zoomable-frame/zoomable-frame.stories.js'),
+  () => import('./components/media/pan-zoom/pan-zoom.stories.js'),
+  () => import('./components/media/image-viewer/image-viewer.stories.js'),
   () => import('./components/media/animated-image/animated-image.stories.js'),
   () => import('./components/retrieval/neighbor-list/neighbor-list.stories.js'),
   () => import('./components/utility/poll-status/poll-status.stories.js'),

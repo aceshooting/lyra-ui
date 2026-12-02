@@ -735,3 +735,37 @@ it('applies zoom without inline style attribute writes (style-src CSP)', async (
   expect(writes).to.deep.equal([]);
   expect(el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!.style.getPropertyValue('--lr-pan-zoom-zoom').trim()).to.equal('1.5');
 });
+
+it('keeps the text reset button line box so a wrapped label never overlaps, while the zoom glyphs centre', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div>
+    <style>
+      .narrow lr-pan-zoom::part(reset) { white-space: normal; inline-size: 4.5rem; }
+    </style>
+    <div class="narrow"><lr-pan-zoom aria-label="Map" .strings=${{ pdfViewerCurrentZoom: 'Current zoom level is {percent} percent of the original size' }}
+      ><div style="inline-size: 200px; block-size: 120px"></div
+    ></lr-pan-zoom></div>
+  </div>`);
+  const el = wrap.querySelector<LyraPanZoom>('lr-pan-zoom')!;
+  await el.updateComplete;
+  const reset = el.shadowRoot!.querySelector<HTMLElement>('[part="reset"]')!;
+  const label = [...reset.querySelectorAll('span')].find((span) => !span.classList.contains('sr-only'))!;
+  expect(parseFloat(getComputedStyle(reset).lineHeight)).to.be.greaterThan(0);
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const lines = [...range.getClientRects()]
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .sort((a, b) => a.top - b.top);
+  const rows: DOMRect[] = [];
+  for (const rect of lines) if (!rows.some((row) => Math.abs(row.top - rect.top) < 1)) rows.push(rect);
+  expect(rows.length, 'the label wraps').to.be.at.least(2);
+  for (let i = 1; i < rows.length; i += 1) {
+    expect(rows[i]!.top, `line ${i + 1} starts below line ${i}`).to.be.at.least(rows[i - 1]!.bottom - 0.5);
+  }
+  for (const part of ['zoom-in', 'zoom-out']) {
+    const button = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    const glyph = button.querySelector('svg')!.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    expect(Math.abs(glyph.left + glyph.width / 2 - (box.left + box.width / 2)), `${part} x`).to.be.at.most(0.5);
+    expect(Math.abs(glyph.top + glyph.height / 2 - (box.top + box.height / 2)), `${part} y`).to.be.at.most(0.5);
+  }
+});

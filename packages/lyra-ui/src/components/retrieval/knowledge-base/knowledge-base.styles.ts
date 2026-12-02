@@ -1,6 +1,7 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
 import { iconHitTarget, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -81,6 +82,7 @@ export const styles = css`
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
     --_lr-icon-button-color-hover-default: var(--lr-color-text);
     --_lr-icon-button-color-active-default: var(--lr-color-text);
+    ${iconCentring}
   }
   [part='table']::part(actions-trigger):hover {
     ${iconActionHover}

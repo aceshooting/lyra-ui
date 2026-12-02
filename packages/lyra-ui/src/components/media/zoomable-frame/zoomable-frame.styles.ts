@@ -1,6 +1,7 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
 import { disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -64,6 +65,7 @@ export const styles = css`
     ${iconAction}
     ${iconHitTarget}
     ${interactiveTransition}
+    ${iconCentring}
   }
 
   [part='zoom-in-button']:not(:disabled):hover,

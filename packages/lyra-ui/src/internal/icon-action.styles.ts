@@ -13,12 +13,12 @@ import { iconCentring } from './icon-centring.styles.js';
 // `--lr-icon-button-bg` keeps its identity under the pointer.
 const restingFill = 'var(--lr-icon-button-bg, var(--lr-color-surface))';
 
-// iconCentring (after font: inherit) drops the line box: a glyph inside an inline wrapper would
-// otherwise sit in one never shorter than the inherited line-height, which outgrows
-// --lr-icon-button-size at large root text sizes and leaves a baseline gap that moves the glyph off
-// centre. The hit-area floor still pads a short glyph.
+// line-height: 1 restores what font: inherit takes away, so a labelled action (a zoom reset, a
+// status text) keeps a real line box and wrapped lines never overlap. An icon-only action adds
+// iconCentring after this fragment (iconActionStyles does so itself), which drops the line box so
+// no baseline gap moves the glyph off centre. The hit-area floor still pads a short glyph.
 export const iconAction = css`
-  font: inherit; display: inline-flex; ${iconCentring} padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
+  font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
   ${interactiveTransition}
 `;
 
@@ -70,9 +70,9 @@ const ICON_ACTION_DEFAULTS: ReadonlyArray<readonly [keyof IconActionFallbacks, s
 ];
 
 /**
- * The complete hand-rendered icon action recipe for `selector`: shared hit area, the
- * `--lr-icon-button-*` resting/hover/press tokens (the fragments above), focus ring and
- * disabled state, with optional per-control fallbacks written to the private default tier. Hover
+ * The complete hand-rendered icon-only action recipe for `selector`: shared hit area, the
+ * `--lr-icon-button-*` resting/hover/press tokens (the fragments above), the shared icon
+ * centring, focus ring and disabled state, with optional per-control fallbacks written to the private default tier. Hover
  * and press skip disabled controls. `selector` and fallbacks are author-controlled CSS.
  */
 export function iconActionStyles(selector: string, fallbacks: IconActionFallbacks = {}): CSSResult {
@@ -81,7 +81,7 @@ export function iconActionStyles(selector: string, fallbacks: IconActionFallback
     .map(([key, property]) => `${property}: ${fallbacks[key]};`)
     .join(' ');
   const enabled = `${selector}:not(:disabled):not([aria-disabled='true'])`;
-  return unsafeCSS(`${selector} { ${defaults} ${iconHitTarget.cssText} ${iconAction.cssText} }
+  return unsafeCSS(`${selector} { ${defaults} ${iconHitTarget.cssText} ${iconAction.cssText} ${iconCentring.cssText} }
   ${enabled}:hover { ${iconActionHover.cssText} }
   ${enabled}:active { ${iconActionActive.cssText} }
   ${selector}:focus-visible { ${focusRing.cssText} }

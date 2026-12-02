@@ -29,7 +29,7 @@ import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../int
 import { normalizeImageZoom } from '../../../internal/image-zoom.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './image-viewer.styles.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
@@ -1001,8 +1001,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
           </select>
           <span class="fit-control-chevron" aria-hidden="true">${chevronIcon()}</span>
         </span>
-        <button part="rotate-button" type="button" ?disabled=${!operable} aria-label=${this.localize('imageViewerRotate')} @click=${() => this.rotate()}>&#8635;</button>
-        <button part="annotate-toggle" type="button" ?disabled=${!operable} aria-pressed=${this.annotatable && operable ? 'true' : 'false'} aria-label=${this.localize('imageViewerAnnotate')} @click=${this.toggleAnnotatable}>&#9633;</button>
+        <button part="rotate-button" type="button" ?disabled=${!operable} aria-label=${this.localize('imageViewerRotate')} @click=${() => this.rotate()}>${rotateIcon()}</button>
+        <button part="annotate-toggle" type="button" ?disabled=${!operable} aria-pressed=${this.annotatable && operable ? 'true' : 'false'} aria-label=${this.localize('imageViewerAnnotate')} @click=${this.toggleAnnotatable}>${pencilIcon()}</button>
       </div>
       <div class="panorama-stack" ?data-panorama=${this.panoramaEnabled}>${this.panorama.renderViewport(label, this.panoramaEnabled)}${this.renderBody()}</div>
       ${this.panorama.renderHotspots(this.projection === 'equirectangular')}

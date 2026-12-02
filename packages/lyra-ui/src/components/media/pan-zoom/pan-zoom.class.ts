@@ -15,6 +15,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { normalizeImageFit, type LyraImageFit } from '../../../internal/image-fit.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { minusIcon, plusIcon } from '../../../internal/icons.js';
 import { styles } from './pan-zoom.styles.js';
 import { captureViewAnchor, pointerInViewport, restoreViewAnchor, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
 export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
@@ -430,13 +431,13 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
         </div>
       </div>
       ${this.withoutControls ? nothing : html`<div part="controls" role="group" aria-label=${this.localize('zoomControls')}>
-        <button part="zoom-out" type="button" aria-label=${this.localize('zoomOut')} ?disabled=${zoom <= this.safeMinZoom} @click=${() => this.zoomOut()}>−</button>
+        <button part="zoom-out" type="button" aria-label=${this.localize('zoomOut')} ?disabled=${zoom <= this.safeMinZoom} @click=${() => this.zoomOut()}>${minusIcon()}</button>
         <button part="reset" type="button" @click=${() => this.resetZoom()}>
           <span class="sr-only">${this.localize('resetZoom')} </span><span>${this.localize('pdfViewerCurrentZoom', undefined, {
             percent: getNumberFormat(this.effectiveLocale).format(Math.round(zoom * 100)),
           })}</span>
         </button>
-        <button part="zoom-in" type="button" aria-label=${this.localize('zoomIn')} ?disabled=${zoom >= this.safeMaxZoom} @click=${() => this.zoomIn()}>+</button>
+        <button part="zoom-in" type="button" aria-label=${this.localize('zoomIn')} ?disabled=${zoom >= this.safeMaxZoom} @click=${() => this.zoomIn()}>${plusIcon()}</button>
       </div>`}
     </div>`;
   }

@@ -1,6 +1,7 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
 import { disabledControl, focusRingShorthand, focusRingShorthandInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
 export const styles = css`
   :host {
@@ -125,7 +126,15 @@ export const styles = css`
     ${interactiveTransition}
     padding: revert;
   }
+  /* The zoom steps are glyph-only, so they drop the line box and centre the glyph; the reset
+     button carries text and keeps its line box, so a wrapped label never overlaps itself. */
+  [part='zoom-out'],
+  [part='zoom-in'] {
+    padding: 0;
+    ${iconCentring}
+  }
   [part='reset'] {
+    line-height: var(--lr-line-height-normal);
     position: relative;
     max-inline-size: 100%;
     overflow: hidden;

@@ -63,14 +63,18 @@ test('an icon-only control passes only when a rule for its part takes iconCentri
   assert.deepEqual(checkIconCentringFixture(control('', '${closeIcon()} Close'), [plain]).errors, []);
 });
 
-test('the shared icon action recipe and local aliases count as the rule', () => {
+test('the icon-only action recipe and local aliases count as the rule; the iconAction fragment does not', () => {
   const recipe = "import { iconActionStyles as action } from '../../../internal/icon-action.styles.js';\n" +
     'export const styles = css`${action(\'[part="close-button"]\')}`;';
   assert.deepEqual(checkIconCentringFixture(control(''), [recipe]).errors, []);
+  const aliased = "import { iconCentring as centred } from '../../../internal/icon-centring.styles.js';\n" +
+    'export const styles = css`[part="close-button"] { display: inline-flex; ${centred} }`;';
+  assert.match(markCentring(aliased), /\[part="close-button"\] \{ display: inline-flex; lr-icon-centring: applied; \}/);
+  assert.deepEqual(checkIconCentringFixture(control(''), [aliased]).errors, []);
+  // The fragment also styles labelled actions, so it keeps their line box and is not the rule.
   const fragment = "import { iconAction } from '../../../internal/icon-action.styles.js';\n" +
     'export const styles = css`[part="close-button"] { ${iconAction} }`;';
-  assert.match(markCentring(fragment), /\[part="close-button"\] \{ lr-icon-centring: applied; \}/);
-  assert.deepEqual(checkIconCentringFixture(control(''), [fragment]).errors, []);
+  assert.equal(checkIconCentringFixture(control(''), [fragment]).errors.length, 1);
 });
 
 test('an exempted control is counted, not reported', () => {
