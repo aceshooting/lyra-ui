@@ -86,6 +86,30 @@ let checks = 0;
 async function verify(name, work) { await work(); checks++; console.log(`PASS ${name}`); }
 const evaluate = (fn, data) => page.evaluate(fn, data);
 const wait = () => page.waitForTimeout(260);
+// Storybook's sidebar is a virtualized tree: only rows near the scrolled window are mounted, and a
+// row selects its entry on click rather than through a link. Scroll the real sidebar until the row
+// mounts; a collapsed component's stories never mount, which returns null.
+async function sidebarRow(id) {
+  const row = page.locator(`[data-item-id="${id}"]`);
+  const scroller = page.getByTestId('sidebar-scroll-area');
+  for (let top = 0; ; top += 400) {
+    if (await row.count()) { await row.scrollIntoViewIfNeeded(); return row; }
+    const max = await scroller.evaluate((element, y) => { element.scrollTop = y; return element.scrollHeight - element.clientHeight; }, top);
+    await page.evaluate(() => new Promise(resolveFrame => requestAnimationFrame(() => requestAnimationFrame(resolveFrame))));
+    if (top >= max) return await row.count() ? row : null;
+  }
+}
+async function selectSidebarStory(componentId, storyId) {
+  let story = await sidebarRow(storyId);
+  if (!story) {
+    const component = await sidebarRow(componentId);
+    assert.ok(component, `sidebar component ${componentId} is missing`);
+    await component.click();
+    story = await sidebarRow(storyId);
+    assert.ok(story, `sidebar story ${storyId} is missing`);
+  }
+  await story.click();
+}
 let failed = false;
 try {
   const inspectedModules = [];
@@ -752,17 +776,14 @@ try {
       await iframe.locator('[data-replay]').click();
       const before = await frame.evaluate(() => { globalThis.builderOld.animation = globalThis.builderOld.root.querySelector('[data-brand]').getAnimations()[0]; return { media: globalThis.builderMediaRows.filter(row => !row.removed).length, playing: globalThis.builderOld.animation?.playState }; });
       assert.deepEqual(before, { media: 4, playing: 'running' });
-      await page.locator('#theming-composable-styles').click();
-      await page.locator('a[href="/?path=/story/theming-composable-styles--playground"]').click(); await iframe.locator('[data-style-demo]').waitFor();
+      await selectSidebarStory('theming-composable-styles', 'theming-composable-styles--playground'); await iframe.locator('[data-style-demo]').waitFor();
       await frame.waitForFunction(() => globalThis.builderOld.disposed === 1);
       const after = await frame.evaluate(() => ({ disposed: globalThis.builderOld.disposed, connected: globalThis.builderOld.host.isConnected, article: Boolean(globalThis.builderOld.host.querySelector('.tb-builder')), media: globalThis.builderMediaRows.filter(row => !row.removed).length, playing: globalThis.builderOld.animation.playState, attachedController: Boolean(globalThis.builderOld.host.themeBuilder) }));
       assert.deepEqual(after, { disposed: 1, connected: false, article: false, media: 0, playing: 'idle', attachedController: false });
       await frame.evaluate(() => globalThis.builderOld.root.removeAttribute('data-lr-mode'));
       await page.emulateMedia({ colorScheme: 'dark' }); await wait();
       assert.equal(await frame.evaluate(() => globalThis.builderOld.root.getAttribute('data-lr-mode')), null, 'disposed canvas reacted to later media changes');
-      const editor = page.locator('a[href="/?path=/story/theming-theme-builder--editor"]');
-      if (!await editor.isVisible()) await page.locator('#theming-theme-builder').click();
-      await editor.click(); await frame.waitForFunction(() => Boolean(document.querySelector('[data-theme-builder]')?.themeBuilder));
+      await selectSidebarStory('theming-theme-builder', 'theming-theme-builder--editor'); await frame.waitForFunction(() => Boolean(document.querySelector('[data-theme-builder]')?.themeBuilder));
       const revisit = await frame.evaluate(() => ({ fresh: document.querySelector('[data-theme-builder]').themeBuilder !== globalThis.builderOld.controller, oldDisposed: globalThis.builderOld.disposed, media: globalThis.builderMediaRows.filter(row => !row.removed).length }));
       assert.deepEqual(revisit, { fresh: true, oldDisposed: 1, media: 4 }); assert.equal(documents, 0, 'manager transition reloaded its document');
     } finally {
