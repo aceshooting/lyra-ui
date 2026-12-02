@@ -206,3 +206,59 @@ describe('<lr-counter>', () => {
     expect(texts(el, 'value').every(value => value === '00')).to.equal(true);
   });
 });
+
+it('drops a finish when the final render moves the counter to another connection', async () => {
+  const el = await fixture<LyraCounter>(html`<lr-counter .duration=${300}></lr-counter>`);
+  const parent = el.parentElement!;
+  let finishes = 0;
+  let moved = false;
+  parent.addEventListener('lr-finish', () => finishes++);
+  el.valueFormatter = value => {
+    if (!moved && el.matches(':state(finished)')) {
+      moved = true;
+      el.remove();
+      parent.append(el);
+    }
+    return String(value);
+  };
+  await waitUntil(() => moved, 'final rendering reached the new connection');
+  await el.updateComplete;
+  expect(finishes).to.equal(0);
+});
+
+it('schedules coarse counters at the next visible boundary and keeps their timers during chrome updates', async () => {
+  const priorClock = Date.now;
+  const priorSchedule = window.setTimeout;
+  const now = new Date(2031, 0, 15, 12).getTime();
+  const day = 86_400_000;
+  const calls = new Map<number, number | undefined>();
+  Date.now = () => now;
+  window.setTimeout = new Proxy(priorSchedule, {
+    apply(target, receiver, args) {
+      const id = Reflect.apply(target, receiver, args) as number;
+      calls.set(id, args[1] as number | undefined);
+      return id;
+    },
+  });
+  try {
+    const countUp = await fixture<LyraCounter>(html`
+      <lr-counter direction="up" largest-unit="days" smallest-unit="days" .date=${now - day / 2}></lr-counter>
+    `);
+    const timerId = (counter: LyraCounter) => (counter as unknown as {timer: number}).timer;
+    const initialTimer = timerId(countUp);
+    expect(calls.get(initialTimer)).to.equal(day / 2);
+    countUp.label = 'Running time';
+    await countUp.updateComplete;
+    expect(timerId(countUp)).to.equal(initialTimer);
+
+    const countdown = await fixture<LyraCounter>(html`
+      <lr-counter largest-unit="months" smallest-unit="months" .date=${new Date(2031, 1, 28, 12)}></lr-counter>
+    `);
+    expect(calls.get(timerId(countdown))).to.equal(13 * day);
+    countUp.remove();
+    countdown.remove();
+  } finally {
+    Date.now = priorClock;
+    window.setTimeout = priorSchedule;
+  }
+});

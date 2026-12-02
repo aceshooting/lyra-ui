@@ -623,3 +623,19 @@ describe('tree declarative child model', () => {
     expect(internals.activeId).to.equal(alpha.nodeId);
   });
 });
+
+it('drops pending bulk collapse results from a prior connection', async () => {
+  const tree = await fixture<LyraTree>(html`
+    <lr-tree data-lr-motion="reduce" label="Topics">
+      <lr-tree-item label="Parent" expanded><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+    </lr-tree>
+  `);
+  const reported: boolean[] = [];
+  tree.addEventListener('lr-bulk-toggle', event => reported.push(event.detail.expanded));
+  const parent = tree.parentElement!;
+  const collapse = tree.collapseAll();
+  tree.remove();
+  parent.append(tree);
+  await collapse;
+  expect(reported).to.deep.equal([]);
+});

@@ -71,13 +71,13 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   /** The longest a count takes, in milliseconds. `0` skips the animation. */
   @property({ converter: blankNumberConverter(2000) }) duration = 2000;
 
-  /** Milliseconds to wait before the first run's count begins. Later value changes are not delayed. */
+  /** Milliseconds to wait before the first run and after `restart()`. Later value changes are not delayed. */
   @property({ converter: blankNumberConverter(0) }) delay = 0;
 
   /** Any CSS easing function (`linear`, `ease-in-out`, `cubic-bezier()`, `steps()`, `linear()`); an invalid one falls back to the default. */
   @property() easing = DEFAULT_EASING;
 
-  /** Starts counting right away instead of waiting until the ticker is half visible. */
+  /** Starts counting right away instead of waiting until the ticker is half visible. Without an IntersectionObserver, counting always starts immediately. */
   @property({ type: Boolean }) eager = false;
 
   /** The number style: `decimal` (the default), `currency` or `percent`. */
@@ -126,10 +126,11 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     const view = this.ownerDocument.defaultView;
-    if (view && 'IntersectionObserver' in view) {
+    if (typeof view?.IntersectionObserver === 'function') {
       // Half the ticker must be visible so a person scrolling to it sees the count.
-      this.observer = new view.IntersectionObserver(
+      const observer = new view.IntersectionObserver(
         entries => {
+          if (!this.isConnected || observer !== this.observer) return;
           const entry = entries[entries.length - 1];
           if (!entry) return;
           this.intersecting = entry.intersectionRatio >= 0.5;
@@ -137,13 +138,14 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
         },
         { threshold: 0.5 },
       );
-      this.observer.observe(this);
+      this.observer = observer;
+      observer.observe(this);
     }
     this.stopMotionWatch = observeReducedMotion(this, reduced => {
       if (reduced && this.animation) void this.finish();
     });
     // An eager ticker that was interrupted resumes without waiting to be seen.
-    if (this.eager && this.pending && this.hasUpdated) this.start();
+    if (this.canStart && this.pending && this.hasUpdated) this.start();
   }
 
   override disconnectedCallback(): void {
@@ -153,6 +155,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
     this.intersecting = false;
+    this.run++;
     // An interrupted run resumes on reconnect; a finished ticker stays finished.
     if (this.animation) this.pending = true;
     this.stop();
@@ -160,7 +163,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
 
   protected override firstUpdated(changed: PropertyValues<this>): void {
     super.firstUpdated(changed);
-    if (this.eager) this.startSoon();
+    if (this.canStart) this.startSoon();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -168,7 +171,11 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     if (!changed.has('value') || changed.get('value') === undefined) return;
     this.pending = true;
     // A run in progress picks up the new value even off screen.
-    if (this.eager || this.intersecting || this.animation) this.startSoon();
+    if (this.canStart || this.animation) this.startSoon();
+  }
+
+  private get canStart(): boolean {
+    return this.isConnected && (this.eager || this.intersecting || !this.observer);
   }
 
   /** Starts after the current update: a run writes `displayValue`, which must not re-enter `updated()`. */
@@ -184,7 +191,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     this.hasCounted = false;
     this.displayValue = null;
     this.pending = true;
-    if (this.eager || this.intersecting) this.start();
+    if (this.canStart) this.start();
   }
 
   private start(): void {
@@ -240,7 +247,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     this.displayValue = finiteNumber(this.value, 0);
     await this.updateComplete;
     // A newer run started while rendering, or the element left the page.
-    if (run !== this.run || this.animation || this.pending) return;
+    if (run !== this.run || !this.isConnected || this.animation || this.pending) return;
     // Announce before the event so a listener that changes the value cannot change what is spoken.
     if (this.hasCounted) this.announcer.announcePolite(this.format(this.displayValue ?? 0));
     if (this.value !== this.startValue) this.hasCounted = true;

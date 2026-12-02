@@ -520,7 +520,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   set treeSource(value: TreeSource | undefined) {
     const previous = this._treeSource;
     this._treeSource = value;
-    if (value !== undefined) this.bulkExpansionGeneration++;
+    if (value !== undefined) {
+      this.bulkExpansionGeneration++;
+      this.bulkCollapseGeneration++;
+    }
     this.hierarchy?.update(value, this.effectiveLocale, true);
     this.requestUpdate('treeSource', previous);
   }
@@ -1442,6 +1445,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private contextSyncPending = true;
   private bulkExpansions = 0;
   private bulkExpansionGeneration = 0;
+  private bulkCollapseGeneration = 0;
   private syncGeneration = 0;
   private syncRequested = false;
   private syncRunning = false;
@@ -1599,6 +1603,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     super.disconnectedCallback();
     this.sourceAnnouncement = undefined;
     this.bulkExpansionGeneration++;
+    this.bulkCollapseGeneration++;
     this.pendingReorder = undefined;
     this.activeNode = undefined;
     this.childObserver.clear();
@@ -2015,6 +2020,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   async expandAll(): Promise<void> {
     if (this.treeSource !== undefined) return;
     const generation = this.bulkExpansionGeneration;
+    this.bulkCollapseGeneration++;
     const changed = new Set<string>();
     let level = this.nodeElements.map(node => ({node, depth: 0}));
     const seen = new Set<LyraTreeItem>();
@@ -2063,6 +2069,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   async collapseAll(): Promise<void> {
     if (this.treeSource !== undefined) return;
     this.bulkExpansionGeneration++;
+    const priorCollapse = this.bulkCollapseGeneration;
     const changed = new Set<string>();
     const focused = this.deepFocusedNode();
     const topLevel = this.nodeElements;
@@ -2093,8 +2100,14 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         : this.firstEnabledId(this.data);
     }
     if (focused) this.pendingFocusId = this.activeId;
+    // A repeated no-op collapse should not erase the first effective report.
+    const generation = changed.size && priorCollapse === this.bulkCollapseGeneration
+      ? ++this.bulkCollapseGeneration
+      : undefined;
     await cascadeUpdateComplete(topLevel);
-    if (this.isConnected && this.treeSource === undefined) this.emitBulkToggle(false, changed);
+    if (generation === this.bulkCollapseGeneration && this.isConnected && this.treeSource === undefined) {
+      this.emitBulkToggle(false, changed);
+    }
   }
 
   private emitBulkToggle(expanded: boolean, changed: ReadonlySet<string>): void {

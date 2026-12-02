@@ -188,3 +188,45 @@ describe('<lr-number-ticker>', () => {
     expect(el.startValue).to.equal(0);
   });
 });
+
+it('drops an already-settled finish on synchronous reattachment', async () => {
+  const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="20" duration="0"></lr-number-ticker>`);
+  const parent = el.parentElement!;
+  let finishes = 0;
+  parent.addEventListener('lr-finish', () => finishes++);
+  el.restart();
+  el.remove();
+  parent.append(el);
+  await el.updateComplete;
+  expect(shownText(el)).to.equal('20');
+  expect(finishes).to.equal(0);
+});
+
+it('runs without an IntersectionObserver constructor', async () => {
+  const prior = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
+  try {
+    const ticker = document.createElement('lr-number-ticker');
+    ticker.duration = 0;
+    ticker.value = 20;
+    let finished = false;
+    ticker.addEventListener('lr-finish', () => { finished = true; }, { once: true });
+    await fixture(html`<div>${ticker}</div>`);
+    await waitUntil(() => finished, 'finishes without a visibility observer');
+    expect(shownText(ticker)).to.equal('20');
+  } finally {
+    if (prior) Object.defineProperty(window, 'IntersectionObserver', prior);
+    else Reflect.deleteProperty(window, 'IntersectionObserver');
+  }
+});
+
+it('uses the configured delay again on restart', async () => {
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker eager value="20" duration="100" delay="100"></lr-number-ticker>
+  `);
+  await oneEvent(el, 'lr-finish');
+  const restarted = oneEvent(el, 'lr-finish');
+  el.restart();
+  expect(el.getAnimations()[0]?.effect?.getTiming().delay).to.equal(100);
+  await restarted;
+});

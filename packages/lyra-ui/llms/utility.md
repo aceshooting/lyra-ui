@@ -2738,7 +2738,7 @@ Countdown or count-up clock. Counts down to `date` (or for `duration` ms from co
 `date` with `direction="up"`, ticking through years, months, days, hours, minutes and seconds. Years
 and months follow the local calendar; days and smaller are exact elapsed time. Unit labels and the
 spoken phrase come from `Intl.NumberFormat` units in the effective locale, so the element has no
-library strings to translate.
+library strings to translate. While running, the counter updates at the next displayed-unit boundary.
 
 **Properties:**
 
@@ -2779,14 +2779,14 @@ SSR and starts on the client.
 
 ## `lr-number-ticker`
 
-Counts to `value` when at least half of it scrolls into view (or at once with `eager`), formatting
-every frame with `Intl.NumberFormat` in the effective locale. It renders `startValue` before the
-count and during SSR.
+Counts to `value` when at least half of it scrolls into view. It starts immediately with `eager`
+or when `IntersectionObserver` is unavailable. Each frame uses `Intl.NumberFormat` in the
+effective locale. The ticker renders `startValue` before the count and during SSR.
 
 **Properties:**
 
 - `value: number = 0`; `startValue: number = 0` (`start-value`) — first run and `restart()` begin here
-- `duration: number = 2000` ms (`0` skips the animation); `delay: number = 0` ms (first run only);
+- `duration: number = 2000` ms (`0` skips the animation); `delay: number = 0` ms (first run and after `restart()`);
   `easing: string` — any CSS easing, an invalid one falls back to the default
 - `eager: boolean = false`
 - `type: 'decimal' | 'currency' | 'percent' = 'decimal'`; `currency: string = 'USD'`;

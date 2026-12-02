@@ -7,6 +7,8 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
+import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import { stepStyles } from './step.styles.js';
@@ -73,8 +75,8 @@ function authorStateNames(value: unknown): string[] {
  * `completed` shows a check mark in place of the number; `loading` shows a spinner and sets
  * `aria-busy`; `disabled` makes the step unreachable. `variant` colors the marker (a cosmetic
  * cue only: pair a failed or flagged step with an `icon` and a clear label). `attention`
- * (`pulse` or `bounce`) animates the marker to draw the eye and stops under
- * `prefers-reduced-motion: reduce`.
+ * (`pulse` or `bounce`) animates the marker to draw the eye. Both the attention animation
+ * and spinner stop when the application scope or system requests reduced motion.
  *
  * `custom-states` names extra states of the author's own (for example `custom-states="error"` on a
  * step whose server check failed); each one is published as a CSS custom state, so
@@ -166,7 +168,7 @@ export class LyraStep extends LyraElement {
   variant: LyraVariant = 'brand';
 
   /** Animates the marker (`pulse` or `bounce`) to draw attention to it, for example the step the
-   *  user should do next. Both stop under `prefers-reduced-motion: reduce`. */
+   *  user should do next. Both respect the scoped and system reduced-motion preferences. */
   @property({ reflect: true, converter: declaredDefaultConverter<LyraStepAttention>('none') })
   attention: LyraStepAttention = 'none';
 
@@ -205,14 +207,37 @@ export class LyraStep extends LyraElement {
   @state() connectorStartVariant?: LyraVariant;
 
   private publishedStates: readonly string[] = [];
+  private stopMotionWatch?: () => void;
+
+  private syncMotionWatch(): void {
+    if (!this.isConnected || (!this.loading && this.attention !== 'pulse' && this.attention !== 'bounce')) {
+      this.stopMotionWatch?.();
+      this.stopMotionWatch = undefined;
+      this.removeAttribute('data-step-reduced-motion');
+      return;
+    }
+    if (this.stopMotionWatch) return;
+    this.toggleAttribute('data-step-reduced-motion', prefersReducedMotion(this));
+    this.stopMotionWatch = observeReducedMotion(this, reduced => {
+      this.toggleAttribute('data-step-reduced-motion', reduced);
+    });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'listitem');
+    this.syncMotionWatch();
+  }
+
+  override disconnectedCallback(): void {
+    this.stopMotionWatch?.();
+    this.stopMotionWatch = undefined;
+    super.disconnectedCallback();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has('loading') || changed.has('attention')) this.syncMotionWatch();
     if (changed.has('loading')) this.setAttribute('aria-busy', this.loading ? 'true' : 'false');
     setCustomState(this.stepInternals, 'active', this.active);
     setCustomState(this.stepInternals, 'completed', this.completed);

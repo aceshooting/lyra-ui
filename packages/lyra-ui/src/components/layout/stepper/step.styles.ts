@@ -246,6 +246,9 @@ export const stepStyles = css`
   .marker[data-attention='bounce'] {
     animation: lr-step-bounce var(--lr-duration-ambient) ease-in-out infinite;
   }
+  :host([data-step-reduced-motion]) :is(.marker[data-attention], .spinner) {
+    animation: none;
+  }
   @media (prefers-reduced-motion: reduce) {
     .marker[data-attention],
     .spinner {

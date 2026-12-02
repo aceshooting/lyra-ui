@@ -5,10 +5,11 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { finiteNumber } from '../../../internal/numbers.js';
+import { finiteDuration } from '../../../internal/numbers.js';
 import {
   COUNTER_UNIT_MS,
   COUNTER_UNITS,
+  counterTickDelay,
   splitDuration,
   type LyraCounterUnit,
   type LyraCounterValues,
@@ -132,16 +133,21 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.generation++;
     this.stopTimer();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (this.hasUpdated && !changed.has('date') && !changed.has('duration') &&
+      !changed.has('direction') && !changed.has('paused') &&
+      !changed.has('largestUnit') && !changed.has('smallestUnit')) return;
     if (changed.has('duration')) this.startedAt = Date.now();
     if (changed.has('date') || changed.has('duration')) {
       this.shift = 0;
       this.pausedAt = null;
       this.counting = false;
+      this.generation++;
     }
     if (this.paused) {
       this.pausedAt ??= Date.now();
@@ -196,15 +202,15 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
 
     if (Number.isFinite(diff) && !finished && this.pausedAt === null && this.isConnected) {
       // Wake at the next whole step of the difference so the display changes on time.
-      const delay = down ? diff % step || step : 1000 - (((diff % 1000) + 1000) % 1000);
-      this.timer = setTimeout(() => this.tick(), Math.max(1, finiteNumber(delay, 1000)));
+      const delay = counterTickDelay(target, now, smallest, values, down);
+      this.timer = setTimeout(() => this.tick(), finiteDuration(delay, 1000, 1));
     }
 
     // Only a countdown that reaches zero while running finishes; one that starts at zero does not.
     if (finished && this.counting) {
       const generation = ++this.generation;
       void this.updateComplete.then(() => {
-        if (generation === this.generation && this.finished) this.emit('lr-finish', null);
+        if (generation === this.generation && this.isConnected && this.finished) this.emit('lr-finish', null);
       });
     }
     this.counting = down && shown > 0;

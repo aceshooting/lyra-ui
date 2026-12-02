@@ -72,3 +72,27 @@ export function splitDuration(
   }
   return result;
 }
+
+/** Time until the next display change, using the same fixed-end calendar arithmetic as splitting. */
+export function counterTickDelay(
+  target: number,
+  now: number,
+  smallest: LyraCounterUnit,
+  values: LyraCounterValues,
+  countdown: boolean,
+): number {
+  const step = COUNTER_UNIT_MS[smallest];
+  const months = (values.years ?? 0) * 12 + (values.months ?? 0);
+  if (step === undefined) {
+    const increment = smallest === 'years' ? 12 : 1;
+    const boundary = countdown ? increment - months : months + increment;
+    return addCalendarMonths(new Date(target), boundary).getTime() - now;
+  }
+  if (countdown) return (target - now) % step || step;
+  const calendar = values.years !== undefined || values.months !== undefined;
+  const date = new Date(target);
+  const anchor = calendar ? addCalendarMonths(date, months).getTime() : target;
+  const elapsed = Math.max(0, now - anchor);
+  const next = anchor + (Math.floor(elapsed / step) + 1) * step;
+  return (calendar ? Math.min(next, addCalendarMonths(date, months + 1).getTime()) : next) - now;
+}
