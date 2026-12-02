@@ -76,6 +76,16 @@ it('tracks real anchor motion and preserves native dismissal without ResizeObser
     expect(shows).to.equal(2);
     expect(hides).to.equal(2);
     expect(afterHides).to.equal(2);
+
+    const ancestor = root.appendChild(document.createElement('div'));
+    const external = ancestor.appendChild(document.createElement('span'));
+    const shownExternally = oneEvent(menu, 'lr-after-show');
+    menu.showAt({ x: rect.left, y: rect.bottom, contextElement: external });
+    await shownExternally;
+    const detached = oneEvent(menu, 'lr-after-hide');
+    ancestor.remove();
+    await detached;
+    expect(menu.open).to.equal(false);
   } finally {
     menu.remove();
     if (original) Object.defineProperty(owner, 'ResizeObserver', original);

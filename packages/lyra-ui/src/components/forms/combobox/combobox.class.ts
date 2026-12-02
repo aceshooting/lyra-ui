@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
@@ -3430,12 +3431,12 @@ export class LyraCombobox<
    * return is why the button used to be gated on the selection alone), while a selection-only clear
    * must stay silent on `lr-filter` (the filter text never moved).
    */
-  private clear(): void {
-    if (isLiveDisabled(this) || this.readonly) return;
+  private clear(): boolean {
+    if (isLiveDisabled(this) || this.readonly) return false;
     const hadSelection = this._selected.length > 0;
     const queryChanged = this.query !== '';
-    if (!hadSelection && !queryChanged) return;
-    if (hadSelection && !this.acceptsSelection([])) return;
+    if (!hadSelection && !queryChanged) return false;
+    if (hadSelection && !this.acceptsSelection([])) return false;
     if (hadSelection) {
       this.touched = true;
       this.assignValue([]);
@@ -3449,6 +3450,7 @@ export class LyraCombobox<
       this.emit('lr-clear');
     }
     if (queryChanged) this.emit('lr-filter', { value: this.query });
+    return true;
   }
 
   private onInput = (e: Event): void => {
@@ -3913,7 +3915,14 @@ export class LyraCombobox<
           // fired before Lit re-renders the tag row away, would otherwise remove whatever
           // occurrence now sits at `index` after the first click shifted the array.
           if (this._selected[index] !== value) return;
+          const button = event.currentTarget as HTMLButtonElement;
+          const retainsFocus = button.matches(':focus') ? captureFocusContinuity(this) : undefined;
           this.removeValueAt(index);
+          if (retainsFocus && !this._selected.length) {
+            void this.updateComplete.then(() => {
+              if (!this._selected.length && retainsFocus()) this.inputEl?.focus();
+            });
+          }
         }}
       >
         <span part="tag__remove-button__base">${closeIcon()}</span>
@@ -4058,7 +4067,8 @@ export class LyraCombobox<
                   @mousedown=${(e: MouseEvent) => e.preventDefault()}
                   @click=${(e: Event) => {
                     e.stopPropagation();
-                    this.clear();
+                    const retainsFocus = captureFocusContinuity(this);
+                    if (!this.clear() && !retainsFocus()) return;
                     // Clearing can remove this focused button; return focus without reopening
                     // a listbox that was already closed.
                     const restoringFocus = this.restoringOverlayFocus;

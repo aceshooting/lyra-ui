@@ -8,7 +8,7 @@ import { styles } from './highlight-layer.styles.js';
 import { maxPairedAnimationEndMs } from './highlight-layer-timing.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -362,8 +362,14 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     else if (e.key === 'End') nextIndex = renderedIndexes.at(-1);
     if (nextIndex === undefined || nextIndex === itemIndex) return;
     e.preventDefault();
-    this.focusedId = this.items[nextIndex]!.id;
-    this.scheduleAfterUpdate(() => this.focusRect(nextIndex));
+    const id = this.items[nextIndex]!.id;
+    const retainsFocus = captureFocusContinuity(this);
+    this.focusedId = id;
+    this.scheduleAfterUpdate(() => {
+      if (!retainsFocus() || this.focusedId !== id) return;
+      const index = this.items.findIndex(item => item.id === id);
+      if (index >= 0) this.focusRect(index);
+    });
   }
 
   private rectLabel(item: HighlightLayerItem, index: number, total: number): string {

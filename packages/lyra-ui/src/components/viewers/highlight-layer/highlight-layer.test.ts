@@ -415,6 +415,23 @@ describe('lr-highlight-layer', () => {
     expect(rects[0]!.getAttribute('tabindex')).to.equal('-1');
   });
 
+  it('follows the requested highlight through a same-turn reorder and respects external focus', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-highlight-layer .items=${ITEMS}></lr-highlight-layer><button>Next field</button></div>`);
+    const el = wrapper.querySelector<LyraHighlightLayer>('lr-highlight-layer')!;
+    const outside = wrapper.querySelector('button')!;
+    const first = itemActions(el)[0]!;
+    await focusByKeyboard(first);
+    const arrow = () => new KeyboardEvent('keydown', { key: 'ArrowDown', composed: true, bubbles: true });
+    el.addEventListener('keydown', () => { el.items = [...ITEMS].reverse(); }, { once: true });
+    first.dispatchEvent(arrow());
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement)?.dataset['id']).to.equal('b');
+    el.addEventListener('keydown', () => outside.focus(), { once: true });
+    itemActions(el)[0]!.dispatchEvent(arrow());
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('ArrowUp moves the roving tab stop back to the previous rect', async () => {
     const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
     const second = itemActions(el)[1]!;

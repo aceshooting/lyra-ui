@@ -738,13 +738,11 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     view?.addEventListener('resize', onResize, { passive: true });
     const visualViewport = view?.visualViewport;
     visualViewport?.addEventListener('resize', onResize, { passive: true });
-    const ResizeObserverCtor = view?.ResizeObserver;
-    const observer = ResizeObserverCtor
-      ? new ResizeObserverCtor(() => {
-          if (!anchor.isConnected) this.checkAnchor(anchor);
-        })
-      : undefined;
-    observer?.observe(anchor);
+    const Observer = view?.MutationObserver;
+    const observer = Observer ? new Observer(() => {
+      if (!anchor.isConnected) this.checkAnchor(anchor);
+    }) : undefined;
+    for (const root of roots) observer?.observe(root, { childList: true, subtree: true });
     this.watchCleanup = () => {
       for (const root of roots) root.removeEventListener('scroll', onScroll, listen);
       view?.removeEventListener('resize', onResize);

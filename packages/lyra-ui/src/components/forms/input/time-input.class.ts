@@ -22,7 +22,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   deferredPlaceReady as place,
   waitForDeferredPlacement,
@@ -1280,10 +1280,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   private onClear = (): void => {
     if (isLiveDisabled(this) || this.readonly || (!this.draftHasAny && this.value === '')) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.touched = true;
     this.commitUserValue('', 'deleteContentBackward', true);
     this.emit('lr-clear');
-    this.focus();
+    if (retainsFocus()) this.focus();
   };
 
   private onNow = (): void => {

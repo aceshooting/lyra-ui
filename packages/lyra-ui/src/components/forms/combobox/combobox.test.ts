@@ -554,6 +554,18 @@ it("removes a value via its tag button", async () => {
   expect(el.value).to.deep.equal(["b"]);
 });
 
+it('moves from the last focused tag removal button to the editing field', async () => {
+  const el = (await fixture(basic())) as LyraCombobox;
+  el.multiple = true;
+  el.value = ['a'];
+  await el.updateComplete;
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="tag__remove-button"]')!;
+  await focusByKeyboard(button);
+  button.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('combobox-input');
+});
+
 it("clears the value with the clear button", async () => {
   const el = (await fixture(basic())) as LyraCombobox;
   el.withClear = true;

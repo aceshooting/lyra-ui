@@ -12,7 +12,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   type ComposedFocusRepairSnapshot,
@@ -1065,6 +1065,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       input?.focus();
       return;
     }
+    const retainsFocus = captureFocusContinuity(this);
     const before = this.value;
     const kept = before.filter((token, index) =>
       this.emit('lr-token-remove-request', { value: token, index }, { cancelable: true }).defaultPrevented
@@ -1077,8 +1078,10 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.inputValue = '';
       this.updateValue(kept);
       this.emit('lr-clear', null);
+      this.inputEl?.focus();
+    } else if (retainsFocus()) {
+      this.inputEl?.focus();
     }
-    this.inputEl?.focus();
   }
 
   /** Clears lifecycle-only editing state before focus teardown can turn a blur into a commit. */
