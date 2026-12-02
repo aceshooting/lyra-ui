@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 33 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 8 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `editor`: `--lr-code-editor-radius`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -128,9 +128,14 @@ With no label text the element is hidden and no glyph is painted.
 
 **Themeable custom properties:** `--lr-code-editor-min-block-size` (default `--lr-size-8rem`, the
 frame's and textarea's height floor), `--lr-code-editor-padding` (default `--lr-form-control-padding-inline`, the
-gutter's block-side padding and the textarea's all-side padding), and `--lr-code-editor-font-size`
+scalar fallback for the text surfaces and the gutter's block padding), and `--lr-code-editor-font-size`
 (default `--lr-form-control-font-size`, the gutter's and textarea's font size) — all three come from the active
 `size` tier by default, and assigning one directly overrides that tier's value.
+Use `--lr-code-editor-padding-block-start`, `--lr-code-editor-padding-block-end`,
+`--lr-code-editor-padding-inline-start`, and `--lr-code-editor-padding-inline-end` to set each edge
+of the native textarea and its measuring layer. Unset edges use the scalar padding. The gutter
+follows the block edges and keeps its compact inline spacing. Inline start and end follow the
+code's left-to-right direction, while the gutter stays at the surrounding frame's inline start.
 `--lr-code-editor-font-family` (default `var(--lr-font-mono)`) sets the gutter's, measuring layer's and
 textarea's font family together so line numbers keep the text's metrics. Also
 `--lr-code-editor-line-height` (default `1.5`, applied to both gutter and textarea so line numbers

@@ -568,7 +568,9 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
   `[part="legend-swatch"]` element in the DOM at all — so a leading "0" or trailing "more" caption
   around a run of colored stops doesn't leave an empty swatch box in the row.
   A stop's label defaults to the component's own locale-aware numeric formatting of `value`, so an
-  explicit `label` is only needed when the number isn't the right caption ("none", "≥ 90%"). Exists
+  explicit `label` can replace the number ("none", "≥ 90%"). With a valid `color`, `label: ''`
+  renders only the swatch without a caption gap and uses the formatted value as its accessible
+  name. Exists
   for the consumer who supplies `cellColor`: because that callback overrides a cell's color
   entirely, the built-in two-endpoint bar can end up describing a ramp the grid no longer uses —
   supplying the same colors here keeps the legend honest instead of hiding `::part(legend)` and

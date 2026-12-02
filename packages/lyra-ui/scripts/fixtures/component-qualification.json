@@ -2502,6 +2502,7 @@
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
+          "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
@@ -2968,6 +2969,7 @@
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
+          "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
           "src/components/layout/app-rail/app-rail-item-top-layer.test.ts",
           "src/components/layout/app-rail/app-rail-item.test.ts",
@@ -12987,8 +12989,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/code-editor/code-editor-remediation.test.ts",
-              "line": 144,
+              "file": "src/components/forms/code-editor/code-editor-padding.test.ts",
+              "line": 10,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -13099,6 +13101,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/code-editor/code-editor-indent-fit.test.ts",
+          "src/components/forms/code-editor/code-editor-padding.test.ts",
           "src/components/forms/code-editor/code-editor-remediation.test.ts",
           "src/components/forms/code-editor/code-editor.test.ts"
         ],

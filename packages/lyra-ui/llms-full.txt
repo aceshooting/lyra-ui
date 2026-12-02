@@ -15662,9 +15662,14 @@ With no label text the element is hidden and no glyph is painted.
 
 **Themeable custom properties:** `--lr-code-editor-min-block-size` (default `--lr-size-8rem`, the
 frame's and textarea's height floor), `--lr-code-editor-padding` (default `--lr-form-control-padding-inline`, the
-gutter's block-side padding and the textarea's all-side padding), and `--lr-code-editor-font-size`
+scalar fallback for the text surfaces and the gutter's block padding), and `--lr-code-editor-font-size`
 (default `--lr-form-control-font-size`, the gutter's and textarea's font size) — all three come from the active
 `size` tier by default, and assigning one directly overrides that tier's value.
+Use `--lr-code-editor-padding-block-start`, `--lr-code-editor-padding-block-end`,
+`--lr-code-editor-padding-inline-start`, and `--lr-code-editor-padding-inline-end` to set each edge
+of the native textarea and its measuring layer. Unset edges use the scalar padding. The gutter
+follows the block edges and keeps its compact inline spacing. Inline start and end follow the
+code's left-to-right direction, while the gutter stays at the surrounding frame's inline start.
 `--lr-code-editor-font-family` (default `var(--lr-font-mono)`) sets the gutter's, measuring layer's and
 textarea's font family together so line numbers keep the text's metrics. Also
 `--lr-code-editor-line-height` (default `1.5`, applied to both gutter and textarea so line numbers
@@ -19575,7 +19580,13 @@ reveal-columns button for a larger touch target. `--lr-table-header-bg` fills he
 layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
 
 `--lr-table-more-button-bg` / `--lr-table-reveal-columns-bg` set the resting fill of those two buttons
-(default none; hover and press keep their own fills). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
+(default none). `--lr-table-more-button-hover-bg` and `--lr-table-reveal-columns-hover-bg` set their
+individual hover fills, falling back to `--lr-table-control-hover-bg`. The chosen hover fill also
+serves as the basis for the pressed fill unless `--lr-table-control-active-bg` is set. Use
+`--lr-table-more-button-border` and `--lr-table-reveal-columns-border` for their
+block-start rules (default `var(--lr-border-width-thin) solid var(--lr-color-border)`). `--lr-table-expanded-cell-bg` sets the detail
+cell fill (default table surface), and `--lr-table-pagination-padding` pads the pagination footer
+(default `0`). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
 the padding of a header cell, a body cell, and the row-total cell; `--lr-table-cell-padding-compact`
 (default `var(--lr-space-xs) var(--lr-space-s)`) is the same hook for the group-header cell and the
 footer cell, which default to a tighter block/inline shorthand rather than sharing the first token
@@ -21226,7 +21237,9 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
   `[part="legend-swatch"]` element in the DOM at all — so a leading "0" or trailing "more" caption
   around a run of colored stops doesn't leave an empty swatch box in the row.
   A stop's label defaults to the component's own locale-aware numeric formatting of `value`, so an
-  explicit `label` is only needed when the number isn't the right caption ("none", "≥ 90%"). Exists
+  explicit `label` can replace the number ("none", "≥ 90%"). With a valid `color`, `label: ''`
+  renders only the swatch without a caption gap and uses the formatted value as its accessible
+  name. Exists
   for the consumer who supplies `cellColor`: because that callback overrides a cell's color
   entirely, the built-in two-endpoint bar can end up describing a ramp the grid no longer uses —
   supplying the same colors here keeps the legend honest instead of hiding `::part(legend)` and
@@ -23067,7 +23080,14 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   false) — formats every token count: the used/total summary, each segment's title and breakdown
   entry, and `[part="legend-value"]`. Same shape as `lr-budget-meter`'s `valueFormatter`; receives
   `effectiveLocale`. A throwing formatter or a `null`/`undefined` result falls back to the locale
-  number format; any other result is converted to text. Shares stay percentages.
+  number format; any other result is converted to text.
+- `proportionFormatter?: (share: number, context: { readonly locale: string }) => string`
+  (property only) — formats the share in each visible `legend-percent` span. The share is the
+  same unrounded fraction (0 to 1) the segment paints, and `locale` is the effective locale.
+  Use it to display positive shares below 1% as `<1%` while rounding larger shares to whole
+  percentages. When unset, throwing, or returning a nullish value, the legend uses its
+  default locale percentage. Counts, segment geometry, tooltips and the hidden breakdown
+  continue to use their normal formats.
 - `interactive: boolean = false` (reflected) — opt-in filter mode. Every band, and every legend row,
   becomes a real `<button>` emitting the cancelable `lr-segment-activate-request`; the ring's arcs carry
   `role="button"` with their own tab stop and Enter/Space handling, since an SVG shape cannot be a
@@ -29178,12 +29198,30 @@ is preserved. Returning full restores the list. If a disclosure or descendant ha
 to the outermost visible parent item's base control. The parent link remains operable. The `end`
 slot stays visible; reserve an icon-only rail width of at least twice the nav padding plus the icon
 square, item gap and end content. A 1.5rem badge requires 5.5rem with default tokens. Keep end actions
-out of default-width compact rails, or use a rail that never collapses.
+out of default-width compact rails, or use a rail that never collapses. Use `overlay-meta`
+for a compact count or status indicator within the existing icon tile:
+
+```html
+<lr-app-rail-item href="/inbox" overlay-meta>
+  <span slot="start">📥</span>Inbox
+  <span slot="meta">
+    <span aria-hidden="true">12</span><span class="lr-visually-hidden">12 unread messages</span>
+  </span>
+</lr-app-rail-item>
+```
+
+Supply non-interactive content in `meta`. Localize its descriptive text as part of your
+application. For a status dot, hide the visual dot from assistive technology and provide
+equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden`.
 
 **Properties:**
 
 - `href: string = ''` — optional destination. Without it, the item renders as a button.
 - `target: string = ''` — optional link target.
+- `overlayMeta: boolean = false` (attribute `overlay-meta`, reflected) — anchors populated
+  `meta` at the tile's top inline-end corner in icon-only mode, without using extra rail
+  width or intercepting pointer activation. Expanded meta stays inline. The same content
+  describes the native link or button in both modes. End-slot placement is unchanged.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;
   reflects `aria-current="page"` on `[part='base']` and drives the current visual treatment. The rail
@@ -29244,10 +29282,9 @@ external focus move is always preserved, and this repair dispatches no activatio
 assistive technology and inert across its flattened subtree; the default slot or host `aria-label`
 names the native control, which remains the sole action).
 
-- `meta` slot — secondary trailing text (an unread count, a keyboard shortcut). Rendered as a
-  SIBLING of the item's own link/button, so its text is not part of the item's accessible name and a
-  pointer landing on it does not activate the item. Visually clipped in `icon-only` mode exactly as
-  the label is, staying available to assistive technology.
+- `meta` slot — secondary trailing text (an unread count, a keyboard shortcut). It renders
+  as a sibling of the item's link or button and stays separate from its accessible name.
+  Visually clipped in `icon-only` mode unless `overlay-meta` is set.
 - `end` slot — trailing controls or adornments (an overflow-menu trigger, a status badge). Also a
   sibling of the link/button — the shape `<lr-details>` uses for `header-actions` — so a slotted
   control keeps its own click, keyboard activation and focus order instead of being swallowed.

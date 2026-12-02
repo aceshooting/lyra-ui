@@ -8412,6 +8412,16 @@
             "default": ""
           },
           {
+            "name": "overlay-meta",
+            "property": "overlayMeta",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "rel",
             "property": "rel",
             "type": "string | undefined",
@@ -8521,6 +8531,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "overlayMeta",
+            "attribute": "overlay-meta",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "rel",
@@ -33982,6 +34002,26 @@
             "default": "var(--lr-form-control-padding-inline)"
           },
           {
+            "name": "--lr-code-editor-padding-block-end",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-code-editor-padding-block-start",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-code-editor-padding-inline-end",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-code-editor-padding-inline-start",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-code-editor-radius",
             "deprecated": null,
             "hasDefault": true,
@@ -41835,6 +41875,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "capacity"
+          },
+          {
+            "name": "proportionFormatter",
+            "attribute": null,
+            "type": "((share: number, context: { readonly locale: string }) => string) | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "segments",
@@ -160881,6 +160930,12 @@
             "default": "var(--lr-color-brand-quiet)"
           },
           {
+            "name": "--lr-table-expanded-cell-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-table-surface,var(--lr-color-surface))"
+          },
+          {
             "name": "--lr-table-filter-basis",
             "deprecated": null,
             "hasDefault": true,
@@ -160999,6 +161054,24 @@
             "default": "none"
           },
           {
+            "name": "--lr-table-more-button-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin) solid var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-table-more-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-table-control-hover-bg,var(--lr-color-brand-quiet))"
+          },
+          {
+            "name": "--lr-table-pagination-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "--lr-table-radius",
             "deprecated": null,
             "hasDefault": true,
@@ -161045,6 +161118,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "--lr-table-reveal-columns-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin) solid var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-table-reveal-columns-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-table-control-hover-bg,var(--lr-color-brand-quiet))"
           },
           {
             "name": "--lr-table-reveal-columns-min-size",

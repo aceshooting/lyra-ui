@@ -998,6 +998,7 @@ export interface LyraComponentTypeMap {
       | 'highlight'
       | 'href'
       | 'locale'
+      | 'overlayMeta'
       | 'rel'
       | 'strings'
       | 'target'
@@ -1041,6 +1042,7 @@ export interface LyraComponentTypeMap {
       | '--lr-positioning-strategy';
     attributeAliases: {
       'icon-only'?: LyraAttributeValue<boolean>;
+      'overlay-meta'?: LyraAppRailItem['overlayMeta'];
       'toggle-placement'?: LyraAppRailItem['togglePlacement'];
       'top-layer'?: LyraAppRailItem['topLayer'];
     };
@@ -3405,6 +3407,10 @@ export interface LyraComponentTypeMap {
       | '--lr-code-editor-line-height'
       | '--lr-code-editor-min-block-size'
       | '--lr-code-editor-padding'
+      | '--lr-code-editor-padding-block-end'
+      | '--lr-code-editor-padding-block-start'
+      | '--lr-code-editor-padding-inline-end'
+      | '--lr-code-editor-padding-inline-start'
       | '--lr-code-editor-radius'
       | '--lr-code-editor-tab-size'
       | '--lr-form-control-focus-shadow'
@@ -4051,6 +4057,7 @@ export interface LyraComponentTypeMap {
       | 'legendDisplay'
       | 'locale'
       | 'mode'
+      | 'proportionFormatter'
       | 'segments'
       | 'selectedIndices'
       | 'shape'
@@ -14748,6 +14755,7 @@ export interface LyraComponentTypeMap {
       | '--lr-table-cell-padding-compact'
       | '--lr-table-control-active-bg'
       | '--lr-table-control-hover-bg'
+      | '--lr-table-expanded-cell-bg'
       | '--lr-table-filter-basis'
       | '--lr-table-filter-font-size'
       | '--lr-table-filter-height'
@@ -14768,6 +14776,9 @@ export interface LyraComponentTypeMap {
       | '--lr-table-heat-tint-lo'
       | '--lr-table-max-height'
       | '--lr-table-more-button-bg'
+      | '--lr-table-more-button-border'
+      | '--lr-table-more-button-hover-bg'
+      | '--lr-table-pagination-padding'
       | '--lr-table-radius'
       | '--lr-table-resize-handle-active-bg'
       | '--lr-table-resize-handle-active-opacity'
@@ -14776,6 +14787,8 @@ export interface LyraComponentTypeMap {
       | '--lr-table-resize-handle-opacity'
       | '--lr-table-resize-min-width'
       | '--lr-table-reveal-columns-bg'
+      | '--lr-table-reveal-columns-border'
+      | '--lr-table-reveal-columns-hover-bg'
       | '--lr-table-reveal-columns-min-size'
       | '--lr-table-row-activation-bg'
       | '--lr-table-row-active-bg'

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 62 parts, 71 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 62 parts, 77 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -733,7 +733,13 @@ reveal-columns button for a larger touch target. `--lr-table-header-bg` fills he
 layouts. Unset, subtotals follow `--lr-table-cell-padding-compact` with a tighter block inset when stacked.
 
 `--lr-table-more-button-bg` / `--lr-table-reveal-columns-bg` set the resting fill of those two buttons
-(default none; hover and press keep their own fills). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
+(default none). `--lr-table-more-button-hover-bg` and `--lr-table-reveal-columns-hover-bg` set their
+individual hover fills, falling back to `--lr-table-control-hover-bg`. The chosen hover fill also
+serves as the basis for the pressed fill unless `--lr-table-control-active-bg` is set. Use
+`--lr-table-more-button-border` and `--lr-table-reveal-columns-border` for their
+block-start rules (default `var(--lr-border-width-thin) solid var(--lr-color-border)`). `--lr-table-expanded-cell-bg` sets the detail
+cell fill (default table surface), and `--lr-table-pagination-padding` pads the pagination footer
+(default `0`). `--lr-table-cell-padding` (default `var(--lr-space-s)`) sets
 the padding of a header cell, a body cell, and the row-total cell; `--lr-table-cell-padding-compact`
 (default `var(--lr-space-xs) var(--lr-space-s)`) is the same hook for the group-header cell and the
 footer cell, which default to a tighter block/inline shorthand rather than sharing the first token
