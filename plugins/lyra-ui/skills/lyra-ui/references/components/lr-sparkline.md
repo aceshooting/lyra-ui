@@ -37,7 +37,7 @@ to input length. Invalid samples are omitted, so plotted positions refer to fini
   stroke, `gradient` fades that fill toward the baseline, and `line` renders only the stroke
 - `curve: 'linear'|'natural'|'step' = 'linear'` (reflected) — straight segments, smooth cubic
   interpolation, or horizontal/vertical steps
-- `data: string = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
+- `data: string | null = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
   finite values are required. Invalid/non-finite tokens are dropped, and a remaining series shorter
   than two values renders the named empty wrapper without an invalid SVG path
 - `label: string = ''` — accessible name applied verbatim to the SVG

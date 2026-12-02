@@ -70,8 +70,8 @@ no longer reports work in progress: `aria-busy="true"` or `status="streaming"` o
 `lr-streaming-text`). The text is sampled every delay, so text rendered in a child's own shadow
 root is followed too; the announcement lands between one and two delays after the last change.
 Values below `50` are raised to `50`; a non-finite value uses `1000`. A child removed before it
-settles, or that never gains text, is not announced; switching `live` to `off`, clearing
-`liveSettle`, or disconnecting drops pending announcements. An `lr-chat-message` moving from
+settles, or that never gains text, is not announced. Changing `live`, switching between eager
+and settled mode, or disconnecting drops pending announcements from the old session. An `lr-chat-message` moving from
 `streaming` to `sent` still makes its own short "Message complete." announcement; the settled
 announcement follows with the reply text.
 `label?: string` — accessible name

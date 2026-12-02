@@ -56,6 +56,11 @@ function mapControls(customAttribution: string | undefined): LyraMapControls {
 }
 ```
 
+The same rule applies to optional fields of custom country, currency, time zone and unit catalog
+rows, palette entries, slider mark labels, and optional dimensions on virtual overlay anchors.
+An explicit `undefined` also clears supported writable overrides such as
+`toolSelectDialog.searchPlaceholder`, `table.rowKey`, and `imageEditor.cropBox`.
+
 Required inputs such as `LyraToastOptions.message` still need a value of their declared type.
 
 ### Reading a control in a Lit event handler

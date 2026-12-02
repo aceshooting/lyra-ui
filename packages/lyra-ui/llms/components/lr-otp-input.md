@@ -43,7 +43,8 @@ A whitespace-only host name falls back to the visible label or the localized ver
 name. An empty host name preserves an existing visible-label association.
 
 The segments are **presentational**. A single real `<input>` sits transparently across them and owns
-focus, selection and the value. It remains the native integration point for SMS autofill
+focus, selection and the value. A native edit reveals the active segment when the row scrolls.
+The input remains the native integration point for SMS autofill
 (`autocomplete` defaults to `one-time-code`), IME composition and mobile keyboards, and keeps the
 control to one tab stop rather than one per character. Fixed-cell keyboard and paste handlers map
 those native editing intents into the visual cells without exposing one input per character.

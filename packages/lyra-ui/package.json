@@ -936,6 +936,7 @@
     },
     "./components/lr-histogram.js": {
       "types": "./dist/components/lr-histogram.d.ts",
+      "node": "./dist/ssr/histogram.js",
       "default": "./dist/components/lr-histogram.js"
     },
     "./components/lr-html-viewer.js": {
@@ -1472,6 +1473,7 @@
     },
     "./components/lr-swatch-picker.js": {
       "types": "./dist/components/lr-swatch-picker.d.ts",
+      "node": "./dist/ssr/swatch-picker.js",
       "default": "./dist/components/lr-swatch-picker.js"
     },
     "./components/lr-switch.js": {
@@ -1576,6 +1578,7 @@
     },
     "./components/lr-tool-call-block.js": {
       "types": "./dist/components/lr-tool-call-block.d.ts",
+      "node": "./dist/ssr/tool-call-block.js",
       "default": "./dist/components/lr-tool-call-block.js"
     },
     "./components/lr-tool-call-chip.js": {
@@ -1592,6 +1595,7 @@
     },
     "./components/lr-tool-result-view.js": {
       "types": "./dist/components/lr-tool-result-view.d.ts",
+      "node": "./dist/ssr/tool-result-view.js",
       "default": "./dist/components/lr-tool-result-view.js"
     },
     "./components/lr-tool-select-dialog.js": {
@@ -2062,6 +2066,10 @@
     "./dist/looks/terminal.css",
     "./dist/preferences.css",
     "./dist/ssr/all.js",
+    "./dist/ssr/histogram.js",
+    "./dist/ssr/swatch-picker.js",
+    "./dist/ssr/tool-call-block.js",
+    "./dist/ssr/tool-result-view.js",
     "./dist/styles/design-tokens.css",
     "./dist/styles/native.css",
     "./dist/styles/palette.css",
@@ -2132,6 +2140,10 @@
     "./src/looks/terminal.css",
     "./src/preferences.css",
     "./src/ssr/all.ts",
+    "./src/ssr/histogram.ts",
+    "./src/ssr/swatch-picker.ts",
+    "./src/ssr/tool-call-block.ts",
+    "./src/ssr/tool-result-view.ts",
     "./src/styles/design-tokens.css",
     "./src/styles/native.css",
     "./src/styles/palette.css",

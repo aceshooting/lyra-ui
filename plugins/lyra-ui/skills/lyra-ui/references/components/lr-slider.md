@@ -99,7 +99,7 @@ single numeric string entry.
   unstepped grid (`step` ≤ 0) or for one implying more than 100 intervals — ten million ticks would
   be visually indistinguishable and would hang the page, so the grid is dropped rather than
   half-drawn
-- `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string }`) —
+- `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string | undefined }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
   are skipped. The control reserves room for labels below the track, or beside it when vertical.

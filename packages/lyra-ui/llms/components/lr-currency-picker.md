@@ -33,11 +33,12 @@ the application. Selecting a currency does not change the interface language.
 Set `value="EUR"` when your application wants euros by default. Valid three-letter codes are trimmed
 and uppercased. The default catalog contains the pinned ISO 4217 currency, fund and metal codes,
 excluding the testing/no-currency codes `XTS` and `XXX`. Use `.currencies` for an ordered everyday
-subset. Omitted, `undefined` or `null` restores the default catalog; `[]` means no options.
+subset. Omitted, `undefined` or `null` restores the default catalog; `[]` means no options. The
+getter reads `undefined` when the default catalog is active.
 
 `currencies` accepts `LyraCurrencyCatalog = readonly string[] | readonly LyraCurrencyEntry[]`.
-Each `LyraCurrencyEntry { readonly code: string; readonly label?: string; readonly symbol?: string;
-readonly group?: string; readonly disabled?: boolean }` supplies one option. Names and symbols come from `Intl` using the field's
+Each `LyraCurrencyEntry { readonly code: string; readonly label?: string | undefined; readonly symbol?: string | undefined;
+readonly group?: string | undefined; readonly disabled?: boolean | undefined }` supplies one option. Names and symbols come from `Intl` using the field's
 effective locale, with code fallbacks where display data is unavailable. Caller labels/symbols,
 including explicit empty strings, override that presentation. The catalog is copied; reassign it
 to change options. At most 1024 rows are examined, invalid rows are skipped, and the first valid

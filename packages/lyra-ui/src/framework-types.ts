@@ -135,7 +135,7 @@ import type { LyraColorPicker, LyraColorPickerEventMap } from './components/form
 import type { LyraCombobox, LyraComboboxEventMap } from './components/forms/combobox/combobox.class.js';
 import type { LyraOption, LyraOptionEventMap } from './components/forms/combobox/option.class.js';
 import type { LyraCountryCatalog, LyraCountryPicker, LyraCountryPickerEventMap } from './components/forms/country-picker/country-picker.class.js';
-import type { LyraCurrencyPicker, LyraCurrencyPickerEventMap } from './components/forms/currency-picker/currency-picker.class.js';
+import type { LyraCurrencyCatalog, LyraCurrencyPicker, LyraCurrencyPickerEventMap } from './components/forms/currency-picker/currency-picker.class.js';
 import type { LyraDateInput, LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
 import type { LyraDatePicker, LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
 import type { LyraEmojiPicker, LyraEmojiPickerEventMap } from './components/forms/emoji-picker/emoji-picker.class.js';
@@ -324,7 +324,7 @@ import type { LyraGeoJsonViewer, LyraGeoJsonViewerEventMap } from './components/
 import type { LyraHighlightLayer, LyraHighlightLayerEventMap } from './components/viewers/highlight-layer/highlight-layer.class.js';
 import type { LyraHtmlViewer, LyraHtmlViewerEventMap } from './components/viewers/html-viewer/html-viewer.class.js';
 import type { LyraInclude, LyraIncludeEventMap } from './components/viewers/include/include.class.js';
-import type { LyraModelViewer, LyraModelViewerEventMap } from './components/viewers/model-viewer/model-viewer.class.js';
+import type { LyraModelCamera, LyraModelViewer, LyraModelViewerEventMap } from './components/viewers/model-viewer/model-viewer.class.js';
 import type { LyraNotebookViewer, LyraNotebookViewerEventMap } from './components/viewers/notebook-viewer/notebook-viewer.class.js';
 import type { LyraPageRail, LyraPageRailEventMap } from './components/viewers/page-rail/page-rail.class.js';
 import type { LyraPdfViewer, LyraPdfViewerEventMap } from './components/viewers/pdf-viewer/pdf-viewer.class.js';
@@ -1378,7 +1378,9 @@ export interface LyraComponentTypeMap {
       | 'size'
       | 'strings'
       | 'variant',
-      {}
+      {
+        max: number | null | undefined;
+      }
     >;
     events: LyraAvatarGroupEventMap;
     eventNames:       | 'lr-overflow-activate';
@@ -2639,6 +2641,7 @@ export interface LyraComponentTypeMap {
       | '--lr-chat-composer-border-color'
       | '--lr-chat-composer-busy-bg'
       | '--lr-chat-composer-busy-color'
+      | '--lr-chat-composer-chips-gap'
       | '--lr-chat-composer-focus-border-color'
       | '--lr-chat-composer-focus-shadow'
       | '--lr-chat-composer-gap'
@@ -4370,6 +4373,7 @@ export interface LyraComponentTypeMap {
       | 'topLayer'
       | 'value',
       {
+        currencies: LyraCurrencyCatalog | null | undefined;
         form: HTMLFormElement | string | null;
       }
     >;
@@ -7279,7 +7283,10 @@ export interface LyraComponentTypeMap {
       | 'valueFormatter'
       | 'valueLabel'
       | 'withoutLegend',
-      {}
+      {
+        cellSize: number | null | undefined;
+        rowHeight: number | null | undefined;
+      }
     >;
     events: LyraHeatmapEventMap;
     eventNames:       | 'lr-calendar-geometry-change'
@@ -7759,7 +7766,9 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'tools'
       | 'withoutBuiltinPresets',
-      {}
+      {
+        cropBox: boolean | undefined;
+      }
     >;
     events: LyraImageEditorEventMap;
     eventNames:       | 'lr-annotation-change'
@@ -8629,6 +8638,8 @@ export interface LyraComponentTypeMap {
     element: LyraLiteChart;
     properties: LyraElementProperties<
       LyraLiteChart,
+      | 'annotations'
+      | 'axes'
       | 'axisLabelText'
       | 'barGapRatio'
       | 'barInteraction'
@@ -8642,6 +8653,7 @@ export interface LyraComponentTypeMap {
       | 'dataTableToggle'
       | 'description'
       | 'formatter'
+      | 'grid'
       | 'height'
       | 'hiddenDatasets'
       | 'label'
@@ -8672,6 +8684,7 @@ export interface LyraComponentTypeMap {
       | 'valueAxisGutter'
       | 'withDataTable'
       | 'withLegend'
+      | 'withoutTooltip'
       | 'withoutValueAxis'
       | 'withoutZeroBaseline'
       | 'xLabel'
@@ -8749,6 +8762,7 @@ export interface LyraComponentTypeMap {
       'value-axis-gutter'?: LyraLiteChart['valueAxisGutter'];
       'with-data-table'?: LyraLiteChart['withDataTable'];
       'with-legend'?: LyraLiteChart['withLegend'];
+      'without-tooltip'?: LyraLiteChart['withoutTooltip'];
       'without-value-axis'?: LyraLiteChart['withoutValueAxis'];
       'without-zero-baseline'?: LyraLiteChart['withoutZeroBaseline'];
       'x-label'?: LyraLiteChart['xLabel'];
@@ -10002,7 +10016,9 @@ export interface LyraComponentTypeMap {
       | 'src'
       | 'strings'
       | 'target',
-      {}
+      {
+        camera: LyraModelCamera | null | undefined;
+      }
     >;
     events: LyraModelViewerEventMap;
     eventNames:       | 'lr-camera-change'
@@ -15197,6 +15213,7 @@ export interface LyraComponentTypeMap {
       | 'renderRowContent'
       | 'renderStart'
       | 'rowActions'
+      | 'rowsDraggable'
       | 'searchable'
       | 'size'
       | 'sourcePage'
@@ -15224,6 +15241,8 @@ export interface LyraComponentTypeMap {
       | 'lr-source-page-change-request'
       | 'lr-thread-archive'
       | 'lr-thread-delete'
+      | 'lr-thread-drag-end'
+      | 'lr-thread-drag-start'
       | 'lr-thread-pin'
       | 'lr-thread-rename';
     cssNames:       | '--lr-icon-button-active-bg'
@@ -15270,6 +15289,7 @@ export interface LyraComponentTypeMap {
       'active-conversation-id'?: LyraThreadList['activeConversationId'];
       'error-description'?: LyraThreadList['errorDescription'];
       'error-heading'?: LyraThreadList['errorHeading'];
+      'rows-draggable'?: LyraThreadList['rowsDraggable'];
       'source-page'?: LyraThreadList['sourcePage'];
       'source-page-size'?: LyraThreadList['sourcePageSize'];
       'sticky-groups'?: LyraThreadList['stickyGroups'];

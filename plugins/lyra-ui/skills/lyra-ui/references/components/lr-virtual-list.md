@@ -88,8 +88,8 @@ those extra lines. This is direction-neutral: LTR and RTL use the same inline-si
 intentionally preserve an unbroken row, set `white-space: nowrap` on the caller-rendered content; the
 list's `base` scroll container exposes horizontal scrolling for that explicit opt-out.
 
-- `keyFunction?: (item: T, index: number) => string | number` (attribute: false) — derives a
-  row's stable reconciliation key. JS-only. Falls back to the effective source index when omitted,
+- `keyFunction?: ((item: T, index: number) => string | number) | undefined` (attribute: false) — derives a
+  row's stable reconciliation key. JS-only. Omitting it or assigning `undefined` uses the source index,
   which is only a safe identity while a collection never reorders/inserts/removes — provide this
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
   position) can attach to the wrong row across a mutation.
@@ -213,7 +213,7 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
 `LyraVirtualListSource<T> = readonly T[] | LyraVirtualListIndexedSource<T>` and
 `LyraVirtualListIndexedSource<T> { readonly count: number; itemAt(index): T; keyAt?(index): string |
 number; indexOfKey?(key: string | number): number }`; `LyraVirtualListRange { start: number; end: number }` (the `lr-visible-range-change`
-detail shape); `LyraVirtualListGroup { key: string | number; label?: string; startIndex: number }` — the
+detail shape); `LyraVirtualListGroup { key: string | number; label?: string | undefined; startIndex: number }` — the
 shape consumed by `groups` above; `LyraVirtualListScroll { scrollTop: number; viewportHeight: number }` —
 the `lr-virtual-scroll` detail shape.
 `groupByRecency(items, options?)` is a DOM-free helper that returns non-empty

@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `action-button`: `--lr-chat-composer-busy-bg`; `base`: `--lr-chat-composer-bg`, `--lr-chat-composer-padding`, `--lr-chat-composer-gap`, `--lr-chat-composer-focus-shadow`; `chips`: `--lr-chat-composer-gap`; `row`: `--lr-chat-composer-gap`; `textarea`: `--lr-chat-composer-busy-bg`; `toolbar`: `--lr-chat-composer-gap`
+- **Themeable via** 10 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `action-button`: `--lr-chat-composer-busy-bg`; `base`: `--lr-chat-composer-bg`, `--lr-chat-composer-padding`, `--lr-chat-composer-gap`, `--lr-chat-composer-focus-shadow`; `chips`: `--lr-chat-composer-chips-gap`; `textarea`: `--lr-chat-composer-busy-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -145,10 +145,15 @@ button, not the placeholder too (the same shared-token-collision fix `<lr-chat-m
 user-bubble background pair documents). `--lr-chat-composer-bg` (default
 `var(--lr-color-surface)`), `--lr-chat-composer-border-color` (default `var(--lr-color-border)`) and
 `--lr-chat-composer-radius` (default `var(--lr-radius)`) retune `[part="base"]`'s card chrome so a
-composer docked into a themed panel can match it, with no `::part(base)` override. `--lr-chat-composer-padding`
-(default `var(--lr-space-s)`) and `--lr-chat-composer-gap` (default `var(--lr-space-xs)`) retune
-`[part="base"]`'s padding and the row gap between its stacked `toolbar`/`chips`/`row` sections; like
-the chrome hooks above, `frame="plain"` still zeroes the padding. `--lr-chat-composer-focus-shadow`
+composer docked into a themed panel can match it. `--lr-chat-composer-padding` defaults to
+`var(--lr-space-s)` and `frame="plain"` sets the padding to zero.
+`--lr-chat-composer-gap` (default `var(--lr-space-xs)`) spaces visible sections stacked inside
+`base`, including the toolbar when it sits above the draft.
+`--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
+tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
+between wrapped chip rows and the gap between chips on a row. Toolbar items use
+`var(--lr-space-xs)` in both toolbar placements. Spacing inside the draft and action row follows
+its own layout. `--lr-chat-composer-focus-shadow`
 (default `inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)`) is the
 `frame="plain"` focus underline painted on `[part="base"]:focus-within` — override it to reshape the
 underline, or set it to `none` to cede focus chrome entirely to a wrapper you draw yourself. The focused card uses `--lr-chat-composer-focus-border-color`, which defaults to `var(--lr-color-brand)`.

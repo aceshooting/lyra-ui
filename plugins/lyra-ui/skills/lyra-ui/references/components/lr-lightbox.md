@@ -248,21 +248,26 @@ when set. With items the host stays inline and the viewer opens over the page.
 ```
 
 **`lr-lightbox-item`** — `type: 'image' | 'video' = 'image'` (reflected; video shows a play button),
-`src` (the link target, so the gallery works without JavaScript and can be opened in a new tab; a modified
-click is left to the browser), `srcset`/`sizes` (the lightbox loads the smallest candidate covering
+`src` (the link target, which the browser follows on a modified click), `srcset`/`sizes` (the lightbox loads the smallest candidate covering
 the viewport or a single `px`/`vw` `sizes` length, else the largest), `alt` (defaults to the slotted
 `img` alt), `caption`, `thumbnail` (strip image and the item's own image when nothing is slotted),
 `width`/`height` (reserve space). Slots: default thumbnail, `caption` (text shown in the viewer),
 `play-icon`. Parts: `trigger`, `thumbnail-image`, `play-button`. The `data-active` attribute marks the
 current item while open. URLs are validated: `src` for the link with `safeLinkHref()` and all media
 with `safeMediaSrc()`; a rejected `src` leaves a button-style trigger and the item out of the viewer.
-An item with no `src` is activated with Enter/Space.
+An item with no `src` is activated with Enter/Space. A nonblank host `aria-label` names the trigger.
+Otherwise it uses the visible thumbnail content or the item's alternative text, with the localized
+`open` label as a fallback. Use a descriptive `aria-label` on URL-only thumbnails to distinguish them.
+
+For navigation without client JavaScript, server-render the item with declarative shadow DOM so
+its link is present in the response. A gallery written as plain custom-element markup needs the
+component to render before the internal link is present.
 
 **Custom slides** — anything other than an image or a native video (an embed, a player, another
 component) goes in a `<template>` that is a direct child of the item. The lightbox copies the
 template's content only while that slide is shown, into a `<div slot="slide-content">` it appends to
 itself (light DOM, so page styles apply), and removes the copy on any other slide or once the close
-motion ends. `src` is optional (it stays the no-JavaScript link when set); `width`/`height` give the
+motion ends. `src` is optional (it supplies the server-rendered link when set); `width`/`height` give the
 slide its proportions; custom content cannot be zoomed; the slotted `img` or `thumbnail` stays the
 page and strip thumbnail. Slotted controls in the copy keep their arrow keys, and content that
 handles its own dragging should call `preventDefault()` on `pointerdown` so no swipe starts there.

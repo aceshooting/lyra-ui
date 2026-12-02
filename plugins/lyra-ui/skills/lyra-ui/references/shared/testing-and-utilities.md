@@ -758,6 +758,11 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   // release() restores the previous registration.
   ```
 
+- **`FocusReturnTarget`** — type-only export from `@aceshooting/lyra-ui` for the
+  `returnFocusTo` property and options of dialog, drawer, popover and tooltip. Supply an
+  `HTMLElement` or a callback returning `HTMLElement | null | undefined`. The overlay calls the
+  callback when returning focus, so it can find a replacement element.
+
 - **`overlay-manager` → `activateOverlay(options): OverlayHandle` and
   `suspendLyraModalsFor(externalModal): () => void`** — per-`Document` coordination used by Lyra's
   modal and focus-returning overlay surfaces, including dialogs/drawers, Page/app navigation,

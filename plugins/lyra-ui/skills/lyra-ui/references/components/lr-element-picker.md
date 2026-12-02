@@ -20,6 +20,8 @@ Experimental. Lets a user pick an element on the page, the way browser developer
 `active`, an outline and a label tooltip follow the deepest element under the pointer, found through
 open shadow roots and slots. A click or tap picks it; Escape cancels. Use it for "report this
 element" feedback, visual editors, guided-tour authoring and annotation tools.
+Near a viewport inline edge, the tooltip aligns with the opposite side of the outlined target
+to stay readable in both writing directions.
 
 **Properties:**
 

@@ -111,7 +111,7 @@ and:
 - `swatches: string | string[] | LyraColorPickerSwatch[] = ''` — a predefined palette (the first 512
   entries, each parsed once when assigned), given as a
   `;`-separated string, an array of colour strings, or an array of
-  `{ color: string; label?: string; disabled?: boolean; icon?: unknown }` objects. Any colour the
+  `{ color: string; label?: string | undefined; disabled?: boolean | undefined; icon?: unknown }` objects. Any colour the
   picker can parse is accepted; blank entries are dropped. An entry that is _not_ parseable is kept
   in the list and still renders a swatch — it just paints no colour (the bare checkerboard) and
   clicking it does nothing, so filter the palette yourself if that matters. `label` becomes the

@@ -3685,6 +3685,18 @@ export type LyraThreadArchiveEvent = LyraThreadListEventMap['lr-thread-archive']
 export type LyraThreadDeleteEvent = LyraThreadListEventMap['lr-thread-delete'];
 
 /**
+ * `lr-thread-drag-end` — dispatched by `<lr-thread-list>`; detail
+ * `LyraThreadListEventMap['lr-thread-drag-end']`.
+ */
+export type LyraThreadDragEndEvent = LyraThreadListEventMap['lr-thread-drag-end'];
+
+/**
+ * `lr-thread-drag-start` — dispatched by `<lr-thread-list>`; detail
+ * `LyraThreadListEventMap['lr-thread-drag-start']`.
+ */
+export type LyraThreadDragStartEvent = LyraThreadListEventMap['lr-thread-drag-start'];
+
+/**
  * `lr-thread-pin` — dispatched by `<lr-thread-list>`; detail
  * `LyraThreadListEventMap['lr-thread-pin']`.
  */
@@ -4533,6 +4545,8 @@ export interface LyraGlobalEventMap {
   'lr-text-select': LyraTextSelectEvent;
   'lr-thread-archive': LyraThreadArchiveEvent;
   'lr-thread-delete': LyraThreadDeleteEvent;
+  'lr-thread-drag-end': LyraThreadDragEndEvent;
+  'lr-thread-drag-start': LyraThreadDragStartEvent;
   'lr-thread-pin': LyraThreadPinEvent;
   'lr-thread-rename': LyraThreadRenameEvent;
   'lr-time-change': LyraTimeChangeEvent;

@@ -2,22 +2,17 @@
 
 ## Framework integration
 
-Plain custom elements, so they work anywhere — with the usual two caveats. React 19/JSX, Vue 3,
-and Svelte 5 projects can opt into the generated declarations shown under "TypeScript" without
-installing or shipping a wrapper; import the normal granular registration entry separately.
+React 19/JSX, Vue 3, and Svelte 5 can use the generated declarations in **TypeScript** below.
+Import each rendered element's granular registration.
 
-- **Complex values must be property-bound, not attribute-bound.** An attribute stringifies:
-  `rows="[object Object]"`. Use the framework's property syntax for anything that isn't a string,
-  number, or boolean: Lit `.rows=${rows}`, Vue `:rows.prop="rows"` (or `.rows="rows"`), Angular
-  `[rows]="rows"`, Svelte `bind:this` + assignment, React 19+ passes objects to custom-element
-  properties natively (earlier React needs a ref).
-- **Events are dashed custom events.** Lit `@lr-change=${…}`, React 19
-  `onlr-change={…}`, Vue `@lr-change="…"`, Angular `(lr-change)="…"`, and Svelte 5
-  `onlr-change={…}` (or the legacy `on:lr-change={…}`). Earlier React versions use
-  `ref.addEventListener('lr-change', …)`.
-- **Lit form handlers** can accept an `Event` and narrow the target with
-  `getLyraEventTarget(event, LyraInput)`. The [typed text input and switch examples](events-and-types.md#reading-a-control-in-a-lit-event-handler)
-  show `@lr-input` and native `@change`, including how to handle delegated events.
+- **Bind complex values as properties.** An attribute stringifies objects. Use Lit
+  `.rows=${rows}`, Vue `:rows.prop="rows"` (or `:rows="rows"`), Angular `[rows]="rows"`,
+  Svelte `bind:this` plus assignment, or React 19+ props. Earlier React needs a ref.
+- **Listen for dashed events** with Lit `@lr-change=${…}`, React 19 `onlr-change={…}`,
+  Vue `@lr-change="…"`, Angular `(lr-change)="…"`, or Svelte 5 `onlr-change={…}`
+  (legacy `on:lr-change={…}`). Earlier React uses `ref.addEventListener('lr-change', …)`.
+- [Lit form handlers](events-and-types.md#reading-a-control-in-a-lit-event-handler) use
+  `getLyraEventTarget(event, LyraInput)` to narrow delegated native and Lyra events.
 - **Angular** additionally needs `CUSTOM_ELEMENTS_SCHEMA` in the module/component that uses the tags.
 - In-DOM templates lower-case attribute names; camelCase property names only survive in framework
   templates and JS, never in hand-written HTML attributes.
@@ -34,11 +29,12 @@ installing or shipping a wrapper; import the normal granular registration entry 
   port or scheme is still refused, links and downloads keep their narrower allowlists, and
   `javascript:`, `vbscript:`, `file:` and `about:` never qualify, even as the page's own scheme.
 
-All three adapters use the generated `LyraComponentTypeMap` from
-`@aceshooting/lyra-ui/framework-types`. Its per-tag entries contain the element type, writable
-properties, event map and names, CSS property names, and attribute aliases. Existing per-component
-framework props aliases and shared attribute/CSS helper exports remain available. The common map
-and adapters emit empty JavaScript and do not register elements.
+The generated `LyraComponentTypeMap` from `@aceshooting/lyra-ui/framework-types` maps each
+tag to its element type, writable properties, event map and names, CSS property names, and
+attribute aliases. The adapters and common map are type-only. Per-component prop aliases and
+shared attribute/CSS helpers are also available. Bindings accept setter reset values, such as
+React's `<lr-heatmap cellSize={undefined} rowHeight={null} />` for default cell sizing and square
+rows. The element's `cellSize` getter resolves a number.
 
 ## SSR and declarative shadow DOM
 

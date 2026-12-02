@@ -194,6 +194,7 @@ file and validated again before reaching `<img>`; `#xywh=x,y,width,height` sprit
 supported. A generation token is checked after every await, and changing `thumbnails` or
 disconnecting prevents an older response from painting over newer state. Invalid, oversized,
 failed, or empty thumbnail files fail closed to no preview; no caught remote error text is shown.
+Wide previews scale to the player width while preserving the thumbnail or sprite crop’s aspect ratio.
 Under a Content-Security-Policy the thumbnail VTT is fetched, so its origin belongs in `connect-src`;
 the cue images it names load as `<img>` and need `img-src`.
 

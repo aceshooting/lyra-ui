@@ -33,6 +33,8 @@ An editable form-associated token list. Enter, comma, Tab, or blur commits a tok
 prevented, so focus still advances normally. Backspace removes the last token. `value` is a
 readonly owned `readonly string[]` snapshot and repeated values are submitted under `name`; mutate
 a new array and reassign it to change the list.
+String values and defaults use the delimiter supplied in the same update, regardless of binding
+or attribute order. Already committed token arrays keep their contents when the delimiter changes.
 
 Composing keyboard events (`isComposing` or legacy key code 229) remain with the native draft or
 inline editor without adding/removing tokens, committing an edit or closing the editor. Normal

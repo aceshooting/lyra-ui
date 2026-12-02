@@ -80,26 +80,30 @@ read, and neither is deprecated.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily
   yields focus/Escape ownership to a third-party modal; balanced `deactivateExternal()` resumes it
   without changing `open`
-- `returnFocusTo: HTMLElement | null = null` (property only) — persistent focus-return target for
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent focus-return target for
   every close (Escape, backdrop, close button, `close()`, `hide()`, `open = false`), for a dialog
   opened from an element that will not be focusable when it closes, such as a menu item hidden
   with its menu. It replaces the opener as the target and writes no ARIA on the element; a per-call
   `show({ returnFocusTo })` wins over it. A target that is disconnected, disabled, inert or
-  otherwise unfocusable at close falls back to the opener. Persists across close and reconnect.
+  otherwise unfocusable at close falls back to the opener. A callback can look up a replacement
+  element at close, and may run again on a deferred retry. Returning `null` or `undefined` also
+  falls back to the opener. The property persists across close and reconnect.
 
 A plain host `aria-label` is the strongest naming override. It changes naming only: mapped title
 chrome remains visible. The fallback order appears below.
 
 **Methods:**
 
-- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — opens the dialog and
+- `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>` — opens the dialog and
   resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
   property for this opening only and is forgotten on close; passed while already open, it re-targets
   the pending close.
 
 ```js
-menuItem.addEventListener('click', () => dialog.show({ returnFocusTo: menuTrigger }));
+menuItem.addEventListener('click', () => {
+  void dialog.show({ returnFocusTo: () => document.getElementById('menu-trigger') });
+});
 ```
 - `hide(): Promise<void>` — identical to `close('api')`, resolving after `lr-after-hide`
 - `close(reason: DialogCloseReason = 'api'): Promise<void>` — closes the dialog, returns focus to

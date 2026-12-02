@@ -32,7 +32,8 @@ For `lr-palette-place`, create the node and assign the updated array to the targ
 **Properties:**
 
 - `items: LyraPaletteItem[] = []` (attribute: false) — `LyraPaletteItem { type: string; label: string;
-description?: string; category?: string; keywords?: string[]; icon?: unknown; disabled?: boolean }`;
+description?: string | undefined; category?: string | undefined; keywords?: string[] | undefined;
+icon?: unknown; disabled?: boolean | undefined }`;
   `type` is the `FlowNode.type` a placement/drop creates, `category` groups items under
   first-appearance-ordered headings, `disabled` renders an item visible but not draggable/placeable.
   A non-array value is treated as empty. Rows require nonblank string `type` and `label` values;

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 31 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 32 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -112,6 +112,15 @@ with separate title/body/footer regions for several datasets sharing a hovered c
 is no "every item in the tooltip" surface to hook a title or footer formatter onto.
 
 **Properties:**
+- `withoutTooltip: boolean = false` (attribute `without-tooltip`) hides native mark titles and
+  synchronized tooltips. Mark accessible names and synchronized crosshairs remain.
+- `annotations` adds reference lines and ranges using the chart annotation record shape. Set
+  `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
+  continuous series accept y annotations. Polar charts do not have these axes.
+- `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
+  `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
+  The x grid applies to categorical charts.
+
 - `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
@@ -482,6 +491,7 @@ must be represented.
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
 `data-selected` when its category index is in `selectedIndices`), `category-target` (the named
 button surrounding a bar group in category mode, with explicit pressed state), `center` (slotted polar caption), `line`, `gap-mark` (noninteractive missing-value marker),
+`annotation` (a cartesian reference line or range, with its label when supplied),
 `category-gap` (keyboard-readable category placeholder), `category-band`,
 `category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after

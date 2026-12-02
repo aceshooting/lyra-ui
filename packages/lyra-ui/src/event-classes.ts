@@ -4712,6 +4712,28 @@ export class LyraThreadDeleteEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
 }
 
 /**
+ * Class of every `lr-thread-drag-end` event; `event instanceof LyraThreadDragEndEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraThreadDragEndEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-thread-drag-end']>> {
+  static override readonly eventName = 'lr-thread-drag-end';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-thread-drag-end']>, options?: LyraEventOptions) {
+    super('lr-thread-drag-end', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-thread-drag-start` event; `event instanceof LyraThreadDragStartEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraThreadDragStartEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-thread-drag-start']>> {
+  static override readonly eventName = 'lr-thread-drag-start';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-thread-drag-start']>, options?: LyraEventOptions) {
+    super('lr-thread-drag-start', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-thread-pin` event; `event instanceof LyraThreadPinEvent` is true for the
  * events components dispatch and narrows `detail`.
  */

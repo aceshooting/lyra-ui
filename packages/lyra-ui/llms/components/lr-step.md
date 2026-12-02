@@ -25,8 +25,8 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
 'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
 `neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier);
-`attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off under
-`prefers-reduced-motion`); `active` (reflected; the stepper keeps it in sync); `with-description`
+`attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off when the application scope or system requests reduced motion);
+`active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
 `clickable`; nothing else needs setting by hand.
 

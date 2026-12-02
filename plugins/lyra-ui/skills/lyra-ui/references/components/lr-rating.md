@@ -44,7 +44,9 @@ round-trip unchanged), plus two separate naming knobs:
 `label`). An authored host `aria-label` wins by attribute presence, including an explicitly empty
 value. Without one, a non-empty external `<label for>` names the host; `accessibleLabel`, `label`,
 then the localized name are the fallback order when no external label supplies text. Clicking an
-associated external label focuses the host-owned slider without changing its value. Set `with-label` (`withLabel`, default false) to display the supplied
+associated external label focuses the host-owned slider without changing its value. When a scale does
+not fit its allocation, the symbols wrap and retain their order from the inline start. Set `with-label`
+(`withLabel`, default false) to display the supplied
 `label` above the symbols. The visible text exposes the `label` CSS part.
 
 Set `clearable` (default false) to clear a rating by clicking the selected value again or pressing

@@ -301,7 +301,8 @@ canvas capability becomes available.
   under a horizontal `indexAxis`) has no entry of its own — it always mirrors the resolved `'y'`
   value, matching Chart.js's own paired index/value-scale stacking contract.
 - `withoutAnimation: boolean = false` (attribute `without-animation`, reflected) — disables Chart.js
-  construction animation; reduced-motion preference also disables it regardless of this value
+  construction animation. The reduced-motion preference also disables it. Both take precedence
+  over `config.options.animation`.
 - `syncGroup: string = ''` (attribute `sync-group`) — opt-in exact category coordination; see
   [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). Only effective vertical
   categorical bar/line configurations participate; other types, horizontal charts and continuous
@@ -351,6 +352,7 @@ canvas capability becomes available.
   As a declarative alternative, place one `<script type="application/json">` in the default slot;
   an explicitly assigned `config` property wins over the slotted object. Invalid/non-object JSON is
   ignored without evaluating script or exposing prototype-pollution keys to the merge.
+  The chart keeps the same configuration slot as its canvas renderer loads, including when hydrating.
   The copy is bounded per member: `config.data` keeps at most 10,000 entries per array and 100,000
   values in total, while `options` and `plugins` have their own bounds, so a large data set never
   displaces the caller's options.
@@ -700,7 +702,8 @@ checker), a `borderDash` stroke pattern, a `pointStyle` shape, and the matching 
 legend's `legend-swatch`, which carries a `data-encoding` attribute naming the variant (`solid`,
 `horizontal`, `vertical`, `diagonal`, `reverse-diagonal`, `crosshatch`, `dots`, `checker`). Nothing
 is opt-in and no author colour is substituted. Direct labels via `dataLabels` are still worth adding
-when a chart must stay readable with no legend at all.
+when a chart must stay readable with no legend at all. Prepared spatial scatter and bubble plots match the legend textures and add
+distinct point shapes.
 
 The instance method `seriesPalette(): string[]` resolves that ramp through `getComputedStyle` and
 returns the concrete, theme-aware colors — the exact same values the chart hands an uncolored

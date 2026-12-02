@@ -31,6 +31,11 @@ Details are deferred: a collapsed block renders an empty `body` and never reads 
 With no details yet the body reads the localized `Pending`/`Running` while the call is in
 progress, and `No data` only for a terminal status.
 
+In browser bundles, collapsed calls do not load detail views. An expanded call registers the JSON
+viewer only for supplied arguments and the result view only for a supplied result. On Node, the
+standard `@aceshooting/lyra-ui/components/lr-tool-call-block.js` entry registers both detail views
+before server rendering.
+
 **Properties:**
 
 - `name: string = ''` — tool name; an empty name renders the localized generic `Tool call` label

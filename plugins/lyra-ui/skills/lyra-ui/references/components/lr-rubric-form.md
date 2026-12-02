@@ -42,6 +42,8 @@ Replacing `value` after a multiple-category user edit reconciles the actual chec
 group value and submitted JSON, including when replacement happens in the same task. These parent
 writes use live child state, leave child reset-default/dirty semantics intact, and emit no user-edit
 events.
+When replacing `keys` together with `value` or `defaultValue`, the form applies the replacement
+schema regardless of the order of the bindings.
 
 **Properties:** `keys: readonly RubricKey[] = []` (attribute: false), where the exported immutable
 discriminated union is `ScoreRubricKey | CategoryRubricKey | CommentRubricKey`. Keys use nonblank

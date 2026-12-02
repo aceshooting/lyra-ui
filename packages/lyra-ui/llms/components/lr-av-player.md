@@ -166,7 +166,7 @@ These types are exported from the granular AV class entry shown above.
 }`
 
 **Properties:** `src: string = ''`, `name: string = ''`, `kind?: 'audio' | 'video'`
-(attribute-backed auto-detection override), `mimeType: string = ''` (attribute `mime-type`), `poster: string =
+(attribute-backed auto-detection override), `mimeType: string | null = ''` (attribute `mime-type`), `poster: string =
 ''`, `loop: boolean = false`, `muted: boolean = false`, `preload: 'none' | 'metadata' | 'auto' =
 'metadata'`, `playbackRate: number = 1` (attribute `playback-rate`, reflected),
 `volume: number = 1` (attribute `volume`, reflected; normalized to `0..1`),

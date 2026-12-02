@@ -30,7 +30,7 @@ similarly named component in another library.
 | Design tokens | `node_modules/@aceshooting/lyra-ui/llms/tokens.md` |
 | What to install (optional peers) | `node_modules/@aceshooting/lyra-ui/llms/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `node_modules/@aceshooting/lyra-ui/llms/migration.md` |
-| Lyra v33 to v34 upgrade | [Vite theme bootstrap plugin types](https://github.com/aceshooting/lyra-ui/blob/lyra-ui@33.11.0/packages/lyra-ui/llms/shared/styles-and-tokens.md#vite-theme-bootstrap-plugin-types-in-v34) |
+| Lyra v33 to v34 upgrade | [Nullable reads, deferred registration, and Vite plugin types](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34) |
 | Lyra v29 to v30 upgrade | `node_modules/@aceshooting/lyra-ui/llms/shared/v29-to-v30-migration.md` |
 | Any other version upgrade | `CHANGELOG.md` of the package (current major; it links older history) |
 

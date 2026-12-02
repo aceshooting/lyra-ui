@@ -64,7 +64,7 @@ image path — and the generic fallback simply omits `[part="download-link"]` en
   still in progress. Validated per-sink before use — see the URL-safety note above; an unsafe/
   malformed value is treated as if `src` were unusable for that sink, never passed to `fetch()`/
   `<img>`/the anchor.
-- `mimeType: string = ''` (attribute `mime-type`) — drives format dispatch using the case-insensitive
+- `mimeType: string | null = ''` (attribute `mime-type`) — drives format dispatch using the case-insensitive
   MIME essence before parameters. For example, `application/json; charset=utf-8` renders as text.
   Attribute removal retains `null` readback and is interpreted as an absent format by the renderer;
   an explicitly empty attribute remains empty, and later valid values restore dispatch.

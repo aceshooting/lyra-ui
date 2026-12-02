@@ -104,7 +104,7 @@ later text renders normally.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
   attribute presence, including an explicitly empty value. When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
-- `returnFocusTo: HTMLElement | null = null` (property only) — persistent target for the closes
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent target for the closes
   that return focus: Escape while focus is inside actionable content, a forced close that strands
   focus inside it, and any close of a `showAt()` tooltip. It replaces the trigger as the target,
   also applies to `showAt()`, and writes no ARIA on the element; a per-call `show()`/`showAt()`
@@ -117,17 +117,18 @@ origin-aware migration emits those tokens.
 
 **Methods:**
 
-- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — open immediately,
+- `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>` — open immediately,
   bypassing `show-delay` and interaction policy, then resolve after `lr-after-show`.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property, forgotten on close
 - `hide(): Promise<void>` — close immediately, bypassing `hide-delay`, then resolve after
   `lr-after-hide`
-- `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?: HTMLElement | null })`
+- `showAt(rect: OverlayVirtualRect, options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null | undefined })`
   — same virtual-anchor contract as `lr-popover.showAt()` (`llms/components/lr-popover.md`)
   (anchors to an arbitrary rectangle
   instead of any DOM anchor, `width`/`height` default to `0`, `contextElement` gives
   `autoUpdate()` something to observe, Escape returns focus to `options.returnFocusTo`, else the
-  `returnFocusTo` property, or skips focus-return, re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
+  `returnFocusTo` property, or skips focus-return. Omit the option or pass `null` or `undefined` to
+  use the normal focus-return fallback. Re-call with fresh coordinates to re-anchor a moving point). Opens immediately,
   bypassing `show-delay`/`trigger`/`manual` (all are interaction-debounce concerns for a slotted
   trigger, not a deliberate programmatic call); while active it removes every DOM interaction/ARIA
   owner. Close it with `hide()` or `open = false`. Non-finite coordinates or dimensions are a no-op.

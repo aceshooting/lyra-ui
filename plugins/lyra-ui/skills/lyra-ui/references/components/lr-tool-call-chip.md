@@ -57,7 +57,7 @@ its content.
   The tooltip stacks at the chip's leased `--lr-overlay-stack-index`, falling back to
   `--lr-layer-dropdown`
 
-**Events:** `lr-tool-call-chip-select` (`detail: { name: string; callId: string }`) — fired on
+**Events:** `lr-tool-call-chip-select` (`detail: { name: string; callId: string; invocationId: string }`) — fired on
 click or Enter/Space activation of the pill, exactly once per activation. `lr-tool-activate`
 (`detail: { invocationId: string }`) identifies the activated invocation.
 

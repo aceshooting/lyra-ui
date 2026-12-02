@@ -64,6 +64,13 @@ renderer's `matches()` predicate threw during dispatch, a renderer's `load()` re
 `render()` threw. `lr-status-change` (`detail: { status: ToolStatus }`) reports a committed
 status change with its normalized status.
 
+**Registration:** In browser bundles, the JSON viewer, standalone copy button, and loading skeleton
+register only when their corresponding fallback or loading view renders. A successful synchronous custom
+renderer and plain text with copying disabled load none of those children. The host's
+`updateComplete` waits for the deferred registration and its child's first update when needed. On Node,
+the standard `@aceshooting/lyra-ui/components/lr-tool-result-view.js` entry registers its fallback
+children before server rendering.
+
 **Slots:** none.
 
 **CSS parts:** `base` — the root wrapper around the resolved renderer's output (or the loading/

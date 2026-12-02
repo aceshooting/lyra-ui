@@ -33,7 +33,7 @@ export { binnedBuckets, type LyraHistogramSample } from './histogram-buckets.js'
 import { bidiStyles } from './chart-bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit } from '../../../internal/default-strings/charts.generated.js';
+import { LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit, LYRA_DEFAULT_liteChartBarLabel } from '../../../internal/default-strings/charts.generated.js';
 import { LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -87,11 +87,13 @@ export class LyraHistogram extends LyraChart {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartRenderUnavailable: LYRA_DEFAULT_chartRenderUnavailable,
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
     histogramDistributionRange: LYRA_DEFAULT_histogramDistributionRange,
     histogramDistributionSummary: LYRA_DEFAULT_histogramDistributionSummary,
     histogramFrequency: LYRA_DEFAULT_histogramFrequency,
     histogramInputLimit: LYRA_DEFAULT_histogramInputLimit,
+    liteChartBarLabel: LYRA_DEFAULT_liteChartBarLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;

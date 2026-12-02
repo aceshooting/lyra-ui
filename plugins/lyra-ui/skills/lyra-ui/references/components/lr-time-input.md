@@ -30,6 +30,7 @@ Locale changes segment order, separators, digits, and day-period labels — neve
 Typing accepts both ASCII digits and the active locale's digit glyphs, and validation-message
 bounds use the same localized time presentation rather than exposing the ASCII wire form.
 An incomplete draft remains visible for editing but submits `''` and raises `badInput`.
+Arrow keys, Home and End reveal wheel options within their own column as focus moves.
 The clear/expand actions sit directly in the shared outer height ladder: compact tiers grow only
 enough for their hit targets, while `l` and `xl` retain the shared 48px and 56px heights rather
 than adding outer padding around the buttons.

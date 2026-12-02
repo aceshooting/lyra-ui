@@ -33,7 +33,7 @@ values restore the image or fallback name.
 - `image: string = ''` — image URL; takes priority over the `icon` slot and `initials` when set and
   loads successfully, falling back to them on a load
   error. Matches `wa-avatar`'s `image`.
-- `label: string = ''` — upstream-compatible accessible description. A host `aria-label` wins.
+- `label: string | null = ''` — upstream-compatible accessible description. A host `aria-label` wins.
   The same resolved name reaches the image `alt` and every fallback tier.
 - host `aria-label` — overrides `label` as the image/fallback accessible name without changing the
   visible initials or image

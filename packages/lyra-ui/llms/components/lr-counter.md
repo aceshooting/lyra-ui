@@ -20,7 +20,7 @@ Countdown or count-up clock. Counts down to `date` (or for `duration` ms from co
 `date` with `direction="up"`, ticking through years, months, days, hours, minutes and seconds. Years
 and months follow the local calendar; days and smaller are exact elapsed time. Unit labels and the
 spoken phrase come from `Intl.NumberFormat` units in the effective locale, so the element has no
-library strings to translate.
+library strings to translate. While running, the counter updates at the next displayed-unit boundary.
 
 **Properties:**
 

@@ -91,8 +91,8 @@ labels and free-text behavior remain available.
 `topLayer: boolean = false` (attribute `top-layer`, reflected) — shows the open listbox in the
 browser top layer, with the same contract as `<lr-model-select>`'s `top-layer`.
 `withoutPreview: boolean = false` (attribute `without-preview`, reflected) — renders no preview
-affordances at all. `label: string = ''`,
-`hint: string = ''`, `errorText: string = ''` (attribute `error-text`), `placeholder: string = ''`,
+affordances at all. `label: string | null = ''`,
+`hint: string | null = ''`, `errorText: string | null = ''` (attribute `error-text`), `placeholder: string = ''`,
 `spellcheck: boolean = true` (string-aware converter, same as `lr-model-select`), `autocapitalize:
 string = ''`, `autocorrect: boolean = true`, `autocomplete: string = 'off'`,
 `inputMode: string = ''` (attribute `inputmode`), `enterKeyHint: string = ''` (attribute

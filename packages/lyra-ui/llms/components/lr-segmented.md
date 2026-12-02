@@ -36,7 +36,7 @@ controlled `value` write changed the selected or remembered roving item first.
 **Properties:**
 
 - `items: readonly LyraSegmentedItem[] = []` (attribute: false) — `LyraSegmentedItem { value:
-string; label: string; icon?: unknown; disabled?: boolean }`; `icon` renders as an inert,
+string; label: string; icon?: unknown; disabled?: boolean | undefined }`; `icon` renders as an inert,
   `aria-hidden` decorative leading
   visual inside `segment-icon`. It does not replace the required text label or provide an independent
   action or accessible name. Input is read through a realm-neutral bounded schema snapshot (at most

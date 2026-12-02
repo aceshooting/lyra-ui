@@ -33,7 +33,7 @@ and later MIME values restore detection.
   use (see below) — never trust it unsanitized even though it's typed as a plain string.
 - `kind?: LyraMediaCardKind` (`'image' | 'video' | 'file'`, reflected) — explicit format dispatch. Leave unset to
   auto-detect from `mimeType`.
-- `mimeType: string = ''` (attribute `mime-type`) — drives auto-detection when `kind` is unset.
+- `mimeType: string | null = ''` (attribute `mime-type`) — drives auto-detection when `kind` is unset.
 - `filename: string = ''` — shown in the file-chip fallback, used as the download link's suggested
   filename, and folded into the accessible name.
 - `alt?: string` — alt text for the image case (and reused as a video label fallback). Unset falls

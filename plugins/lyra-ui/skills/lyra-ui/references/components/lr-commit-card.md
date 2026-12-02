@@ -27,7 +27,7 @@ The file rows share one Tab stop. ArrowUp, ArrowDown, Home and End move between 
 Removing the `message` attribute clears the displayed subject and body; the property retains the
 normal `null` readback of a removed string attribute.
 
-**Properties:** `hash: string = ''`, `message: string = ''`, `author: string = ''`, `timestamp?:
+**Properties:** `hash: string = ''`, `message: string | null = ''`, `author: string = ''`, `timestamp?:
 number` (attribute: false, epoch milliseconds), `files: CommitFileChange[] = []` (attribute: false) —
 `CommitFileChange { path: string; additions: number; deletions: number; status?: GitStatus }`
 (exported here), where `GitStatus = 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked' |

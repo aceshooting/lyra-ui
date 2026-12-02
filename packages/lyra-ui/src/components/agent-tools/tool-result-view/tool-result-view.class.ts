@@ -18,15 +18,15 @@ import {
   type ToolStatus,
 } from './registry.js';
 import { styles } from './tool-result-view.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 // Retain the composed elements' tag-name types without loading their class modules.
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 export type {} from '../../utility/json-viewer/json-viewer.class.js';
 export type {} from '../../utility/copy-button/copy-button.class.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: START
-import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
-// GENERATED DEFAULT-STRING SLICE IMPORT: END
-
 
 /** What's currently in `[part="base"]` -- see `resolve()`. */
 type RenderState =
@@ -96,9 +96,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     loading: LYRA_DEFAULT_loading,
-    viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
-    viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
-    viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

@@ -38,8 +38,8 @@ left-to-right direction inside mixed-direction content.
 - `coalesceMs: number = 50` (attribute `coalesce-ms`) — trailing-edge coalesce window, in ms, for
   `content` updates (see prose below).
 - `contentMode: StreamingTextContentMode = 'auto'` (attribute `content-mode`, reflected) — `auto`
-  uses `looksLikeMarkdown`; `plain` and `markdown` force their named paths. Invalid values render as
-  `auto` without installing a stale memoized decision.
+  detects Markdown in the displayed content. Explicit `plain` and `markdown` skip autodetection.
+  Returning to `auto` checks the current displayed text, as do invalid modes.
 - `languages?: Readonly<Record<string, ShikiLanguageInput>>` (property only) — forwarded verbatim to
   the composed `<lr-markdown>`'s own `languages`, the same fine-grained language-grammar scoping
   `<lr-code-block>`/`<lr-markdown>` support. Unset leaves the composed element's own default
@@ -73,10 +73,10 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
   `<lr-markdown>`'s own `headingOffset`.
 - `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
-  and `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded to the composed
-  Markdown element as its own `codeBlockHeader`. Their
-  settled-block streaming behavior, code-copy behavior, and defaults match
-  `<lr-markdown>`; see its **Properties** section above.
+  — forwarded as `streamingRender` to control progressive rendering.
+- `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded as
+  `codeBlockHeader` to enable the code label and source-copy action. See the
+  `<lr-markdown>` **Properties** section for both options.
   Use `streaming-render="progressive"` with `content-mode="markdown"`: in `auto` mode the element
   switches from plain text to Markdown when detection first succeeds, which replaces the displayed
   reply once, mid-stream.

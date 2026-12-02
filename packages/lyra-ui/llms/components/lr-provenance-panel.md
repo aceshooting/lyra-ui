@@ -23,6 +23,7 @@ component. Pure projection + event conduit: no fetching, no graph/viewer imports
 
 Malformed type rows are ignored during lookup, preserving valid later matching records and the
 existing immutable collection ownership.
+When relationship rows are reordered, focus follows the same surviving relationship path.
 
 **Properties:**
 

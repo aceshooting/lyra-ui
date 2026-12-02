@@ -29,7 +29,9 @@ nonempty, supported, URL-policy-approved source: an empty `src`, an unsupported 
 URL or a browser without WebGL2 downloads neither the model nor the companion. The element has no
 built-in renderer, so a visible text alternative and, whenever `src` passes the safe-download
 policy, a guarded download link stay on screen in every state (idle, loading, ready, empty, failed
-and context lost). No Lyra UI entry point reaches the companion except through that lazy import.
+and context lost). The model viewer reaches the companion through the lazy model entry.
+Other opted-in 3D surfaces load their own companion entries for graph, point-cloud and panorama
+rendering.
 
 ```html
 <script type="module">

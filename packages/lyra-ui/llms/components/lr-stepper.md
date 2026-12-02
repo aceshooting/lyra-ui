@@ -63,7 +63,10 @@ step. A non-empty `steps` array always wins.
   `linear`) unreachable step. `data-stepper="next <id>"`, `"previous <id>"` and `"goto <id> <step name>"` on
   any element click-drive the stepper with that `id`; inside a stepper the `<id>` may be omitted.
 - Events: `lr-before-step-change` (cancelable) and `lr-step-change`, both
-  `detail: { name, previousName, step, previousStep }`. The new position ("Step 2 of 3") is announced politely.
+  `detail: { name, previousName, step, previousStep }`. A request listener can change
+  `active` or invalidate the destination before it commits. If multiple requests occur
+  before a render, the after-event reports the transition between the rendered steps.
+  The new position ("Step 2 of 3") is announced politely.
 - Slot: default (`<lr-step>` elements). Extra parts: `stepper`, `summary` (visually hidden "Step X of Y"),
   `steps` (the step list; the same node as `base`).
 - Custom properties for child mode: `--lr-stepper-marker-size`, `--lr-stepper-connector-color`,
@@ -80,7 +83,7 @@ step. A non-empty `steps` array always wins.
 **Properties:**
 
 - `steps: readonly LyraStepItem[] = []` (attribute: false) — `LyraStepItem { stepId: string; label:
-string; state: LyraStepState; disabled?: boolean; title?: string; icon?: unknown }`, where
+string; state: LyraStepState; disabled?: boolean | undefined; title?: string | undefined; icon?: unknown }`, where
   `LyraStepState` is `'pending' | 'current' | 'completed' | 'error'`. `disabled` independently gates
   activation and roving focus, so locking a current/completed/error step does not erase its progress.
   `title` is an optional native tooltip for the step's button (e.g. explaining why a `disabled` step
