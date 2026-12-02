@@ -107,6 +107,80 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
       expect(s.dialog.returnFocusTo === s.target, 'the property persists').to.equal(true);
     });
 
+    it('resolves a replacement only at close and gives the per-call resolver precedence', async () => {
+      const s = await scene();
+      let calls = 0;
+      s.dialog.returnFocusTo = () => s.target;
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show({
+        returnFocusTo: () => {
+          calls++;
+          return s.root.querySelector<HTMLButtonElement>('#replacement');
+        },
+      });
+      expect(calls).to.equal(0);
+
+      const replacement = document.createElement('button');
+      replacement.id = 'replacement';
+      replacement.textContent = 'Replacement';
+      s.target.replaceWith(replacement);
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'replacement', 'focus on the replacement');
+
+      s.dialog.returnFocusTo = () => replacement;
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'replacement', 'focus on the persistent resolver target');
+    });
+
+    it('still returns focus when the host replaces the target after hide', async () => {
+      const s = await scene();
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show({ returnFocusTo: () => s.root.querySelector<HTMLButtonElement>('#late-target') });
+      s.dialog.addEventListener('lr-after-hide', () => {
+        s.target.id = 'late-target';
+      }, { once: true });
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'late-target', 'the deferred return sees the host update');
+    });
+
+    it('leaves focus where the host moves it after hide', async () => {
+      const s = await scene();
+      const outside = document.createElement('button');
+      outside.id = 'outside';
+      outside.textContent = 'Outside';
+      s.root.append(outside);
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show({ returnFocusTo: () => s.target });
+      s.dialog.addEventListener('lr-after-hide', () => outside.focus(), { once: true });
+      await s.dialog.hide();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      expect(activeId()).to.equal('outside');
+    });
+
+    it('falls back to the opener when the winning resolver has no usable target', async () => {
+      const s = await scene();
+      s.dialog.returnFocusTo = s.target;
+      for (const candidate of ['disabled', 'removed', 'missing', 'error'] as const) {
+        const button = document.createElement('button');
+        button.textContent = 'Replacement';
+        s.root.append(button);
+        await focusByKeyboard(s.opener, s.root);
+        await s.dialog.show({
+          returnFocusTo: () => {
+            if (candidate === 'error') throw new Error('Resolver failed');
+            return candidate === 'missing' ? undefined : button;
+          },
+        });
+        if (candidate === 'disabled') button.disabled = true;
+        if (candidate === 'removed') button.remove();
+        await s.dialog.hide();
+        await waitUntil(() => activeId() === 'opener', `focus on the opener for a ${candidate} target`);
+        button.remove();
+      }
+    });
+
     it('rescues focus from a menu item hidden by the time the dialog closes', async () => {
       const s = await scene();
       const menu = document.createElement('div');

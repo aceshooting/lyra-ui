@@ -23,7 +23,9 @@ import {
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,
+  resolveFocusReturnTarget,
   scheduleDeferredFocusReturn,
+  type FocusReturnTarget,
 } from '../../../internal/deferred-focus-return.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -448,12 +450,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    * focus back -- a menu item hidden once its menu closes, a row removed by the action the dialog
    * confirms. It replaces the element that held focus when the dialog opened as the target and
    * writes no ARIA on the element. A per-call `show({ returnFocusTo })` wins over it for that
-   * opening. A target that is disconnected, disabled, inert or otherwise unfocusable at close
+   * opening. Pass a callback to look up a replacement during focus return. It is called when
+   * returning focus, including when a deferred retry is needed. A missing result or a target
+   * that is disconnected, disabled, inert or otherwise unfocusable at close
    * falls back to the element that held focus at opening. Persists across close and reconnect;
    * `null` (the default) keeps the opener as the only target.
    * @default null
    */
-  @property({ attribute: false }) returnFocusTo: HTMLElement | null = null;
+  @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;
 
   /** Releases the `fullscreen-narrow` breakpoint listener; set only while one is attached. */
   private releaseFullscreenQuery?: () => void;
@@ -473,7 +477,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private focusReturnOpener: HTMLElement | null = null;
   /** The per-call `show({ returnFocusTo })` of the current opening. Wins over the `returnFocusTo`
    *  property and is cleared whenever the dialog closes -- see `restoreFocusTarget()`. */
-  private callReturnFocusTo?: HTMLElement;
+  private callReturnFocusTo?: FocusReturnTarget;
   /** The pending close's `lr-after-hide` settle, awaited by the deferred focus return. */
   private hideSettled?: Promise<void>;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -580,15 +584,23 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         this.focusReturnOpener = captureFocusReturnOpener(this);
         if (this.isConnected && this.modalSurface) this.activateOverlay();
       } else {
+        const doc = this.ownerDocument;
+        const active = deepActiveElement(doc);
+        const explicit = this.explicitReturnFocusTarget();
+        const focusInside = composedContains(this, active);
+        // A live target must not reclaim focus already moved out of the closing surface.
+        const preserveExternalFocus =
+          typeof explicit === 'function' && active && active !== doc.body && active !== doc.documentElement &&
+          active !== this.focusReturnOpener && !focusInside;
         this.modalPresentation.beginClose();
         // A nonmodal surface has no synchronous return, so focus left inside it is returned here.
-        const returnsFocus =
-          this.overlay !== undefined || composedContains(this, deepActiveElement(this.ownerDocument));
-        this.pendingScrollLockRelease = this.deactivateOverlay({ deferScrollLockRelease: true });
-        // The synchronous return above keeps the established timing whenever the opener can
-        // already take focus; this covers an opener the host only re-shows afterward.
+        const returnsFocus = !preserveExternalFocus && (this.overlay !== undefined || focusInside);
+        this.pendingScrollLockRelease = this.deactivateOverlay({
+          deferScrollLockRelease: true,
+          ...(preserveExternalFocus ? { restoreFocus: false } : {}),
+        });
+        // Keep the synchronous timing for an available target and retry after the close has settled.
         const opener = this.focusReturnOpener;
-        const explicit = this.explicitReturnFocusTarget();
         this.focusReturnOpener = null;
         this.callReturnFocusTo = undefined;
         if (returnsFocus && (opener || explicit) && this.isConnected) {
@@ -884,11 +896,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *
    * `options.returnFocusTo` names where every close returns focus for this opening only -- for a
    * dialog opened from an element that will not be focusable when it closes, such as a menu item.
-   * It writes no ARIA on that element, wins over the `returnFocusTo` property and is forgotten once
-   * the dialog closes, so a later bare `show()` falls back to the property or the opener. Passed
-   * while already open, it re-targets the pending close. Omitted or `null`, nothing changes.
+   * Use a callback to find a replacement at close. This option wins over the `returnFocusTo`
+   * property for this opening and writes no ARIA on the target. Passed while already open, it
+   * re-targets the pending close. A later bare `show()` uses the property or the opener.
    */
-  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
+  show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (this.openRequest.coalesce(true)) return Promise.resolve();
     if (this._open) {
@@ -1117,14 +1129,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   /** The explicit focus-return target: the per-call `show()` option, then the property. */
-  private explicitReturnFocusTarget(): HTMLElement | undefined {
+  private explicitReturnFocusTarget(): FocusReturnTarget | undefined {
     return this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
   }
 
   /** `target` when it is connected in this document and can take focus right now, else `null`. */
-  private usableExplicitTarget(target: HTMLElement | undefined): HTMLElement | null {
-    if (!target?.isConnected || target.ownerDocument !== this.ownerDocument) return null;
-    return isComposedFocusAvailable(target) ? target : null;
+  private usableExplicitTarget(source: FocusReturnTarget | undefined): HTMLElement | null {
+    const target = resolveFocusReturnTarget(source, this.ownerDocument);
+    return target && isComposedFocusAvailable(target) ? target : null;
   }
 
   /**

@@ -1,10 +1,29 @@
 import { focusFirstAvailable } from './focus-navigation.js';
 import { composedContains } from './composed-tree.js';
+import { isHtmlElement } from './dom-guards.js';
 import { deepActiveElementIn } from './active-element.js';
 
 const deepActiveElement = (doc: Document): Element | null => deepActiveElementIn(doc);
 
 type FocusReturnCandidate = HTMLElement | null | undefined;
+
+/** An explicit element or a callback that finds its current replacement during focus return. */
+export type FocusReturnTarget = HTMLElement | (() => HTMLElement | null | undefined);
+
+/** Resolves a consumer target within the closing overlay's document. */
+export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, document: Document): HTMLElement | null {
+  let element: unknown;
+  try {
+    element = typeof target === 'function' ? target() : target;
+  } catch {
+    return null;
+  }
+  return isHtmlElement(element) &&
+    element.isConnected && element.ownerDocument === document &&
+    element !== document.body && element !== document.documentElement
+    ? element
+    : null;
+}
 
 /** The element that held focus outside `host` when it opened -- the component's return target --
  *  or `null` when focus was on nothing focusable or already inside `host`. */
@@ -98,6 +117,7 @@ class DeferredFocusReturn {
         // A resolver must not throw out of a deferred frame callback.
         return;
       }
+      if (!current() || deepActiveElement(doc) !== active) return;
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) => c !== doc.body && c !== doc.documentElement);

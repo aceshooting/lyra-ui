@@ -492,7 +492,10 @@ function rebaseReturnTargets(entry: OverlayEntry): void {
 }
 
 function restoreEntryFocus(entry: OverlayEntry): void {
-  if (tryFocus(resolveRestoreFocusTarget(entry))) return;
+  const doc = entry.state.document;
+  const active = deepActiveElement(doc);
+  const target = resolveRestoreFocusTarget(entry);
+  if (deepActiveElement(doc) !== active || tryFocus(target)) return;
   const next = entry.state.stack[entry.state.stack.length - 1];
   if (next) focusEntry(next, false);
 }

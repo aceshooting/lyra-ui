@@ -18,6 +18,7 @@ import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
+import { resolveFocusReturnTarget, type FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
 import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { imageMapImageFor } from '../../../internal/dom-guards.js';
 import {
@@ -225,7 +226,7 @@ export interface LyraTooltipEventMap {
  * @event lr-after-show - The tooltip is open and its transition has finished.
  * @event lr-hide - The tooltip is about to close. Cancelable — `preventDefault()` keeps it open.
  * @event lr-after-hide - The tooltip is closed and its transition has finished.
- * @method show - `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — open
+ * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` — open
  *   immediately and settle after `lr-after-show`. `options.returnFocusTo` sets where a
  *   focus-returning close sends focus for this opening only; it wins over the `returnFocusTo`
  *   property and is cleared on close.
@@ -440,9 +441,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    * ARIA on the element. A per-call `show()`/`showAt()` `options.returnFocusTo` wins over it for
    * that opening. A target that is disconnected, disabled, inert or otherwise unfocusable at close
    * falls back to the default target. Persists across close and reconnect.
+   * Pass a callback to look up a replacement during focus return. A missing result uses the default.
    * @default null
    */
-  @property({ attribute: false }) returnFocusTo: HTMLElement | null = null;
+  @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;
   private triggerElement?: HTMLElement;
   private slottedTriggerElement?: HTMLElement;
   /** True when the default slot is tooltip content (WA mode). False only when an explicit
@@ -476,7 +478,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   /** The per-call `options.returnFocusTo` from the `show()` or `showAt()` call that opened (or
    *  last re-targeted) the tooltip, if any. Wins over the `returnFocusTo` property and is cleared
    *  whenever the tooltip closes -- see `restoreFocusTarget()`. */
-  private callReturnFocusTo?: HTMLElement;
+  private callReturnFocusTo?: FocusReturnTarget;
   private cleanup?: DeferredOperationHandle;
   /** True only while the deferred runtime intentionally conceals an otherwise-open popup. */
   private placementPending = false;
@@ -839,9 +841,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const explicit = this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
     if (!explicit) return fallback();
     return () => {
-      const target = explicit.isConnected && explicit.ownerDocument === this.ownerDocument
-        ? resolveOverlayAccessibleTrigger(explicit)
-        : null;
+      const element = resolveFocusReturnTarget(explicit, this.ownerDocument);
+      const target = element ? resolveOverlayAccessibleTrigger(element) : null;
       return target && isComposedFocusAvailable(target) ? target : fallback();
     };
   }
@@ -884,7 +885,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement | null | undefined },
+    options?: { returnFocusTo?: FocusReturnTarget | null | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
@@ -912,7 +913,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    *  property) sends focus for this opening only. It writes no ARIA on that element, wins over
    *  the `returnFocusTo` property and is forgotten once the tooltip closes. Passed while already
    *  open, it re-targets the pending close. Omitted or `null`, nothing changes. */
-  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
+  show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
     if (this.disabled) return Promise.resolve();

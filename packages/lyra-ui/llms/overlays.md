@@ -633,7 +633,7 @@ the slide animation are its own.
 - `headingLevel: LyraHeadingLevel = '3'` (attribute `heading-level`, reflected) — semantic level of
   the generated title, from `1` through `6`, or `none` for visual-only title text. A direct slotted
   heading retains its own native level, and so does a heading element in the `label` slot.
-- `returnFocusTo: HTMLElement | null = null` (property only) — inherited from `lr-dialog`: an
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — inherited from `lr-dialog`: an
   explicit focus-return target for every close.
 - `size: LyraSize = 'm'` (reflected) — inherited unchanged from `lr-dialog`; caps the panel's
   `max-inline-size` on the same six-step ladder for `start`/`end` placements (`top`/`bottom` are
@@ -644,7 +644,7 @@ the slide animation are its own.
 
 More properties: `with-label`: see the component JSDoc.
 
-**Methods:** `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>`, `hide(): Promise<void>`,
+**Methods:** `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>`, `hide(): Promise<void>`,
 `close(reason?: DialogCloseReason): Promise<void>` — inherited unchanged from `lr-dialog`; each
 promise settles after the matching `lr-after-*` event.
 
@@ -808,26 +808,30 @@ read, and neither is deprecated.
 - `modal: LyraDialogModalController` (writable, property only) — `activateExternal()` temporarily
   yields focus/Escape ownership to a third-party modal; balanced `deactivateExternal()` resumes it
   without changing `open`
-- `returnFocusTo: HTMLElement | null = null` (property only) — persistent focus-return target for
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent focus-return target for
   every close (Escape, backdrop, close button, `close()`, `hide()`, `open = false`), for a dialog
   opened from an element that will not be focusable when it closes, such as a menu item hidden
   with its menu. It replaces the opener as the target and writes no ARIA on the element; a per-call
   `show({ returnFocusTo })` wins over it. A target that is disconnected, disabled, inert or
-  otherwise unfocusable at close falls back to the opener. Persists across close and reconnect.
+  otherwise unfocusable at close falls back to the opener. A callback can look up a replacement
+  element at close, and may run again on a deferred retry. Returning `null` or `undefined` also
+  falls back to the opener. The property persists across close and reconnect.
 
 A plain host `aria-label` is the strongest naming override. It changes naming only: mapped title
 chrome remains visible. The fallback order appears below.
 
 **Methods:**
 
-- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — opens the dialog and
+- `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>` — opens the dialog and
   resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
   property for this opening only and is forgotten on close; passed while already open, it re-targets
   the pending close.
 
 ```js
-menuItem.addEventListener('click', () => dialog.show({ returnFocusTo: menuTrigger }));
+menuItem.addEventListener('click', () => {
+  void dialog.show({ returnFocusTo: () => document.getElementById('menu-trigger') });
+});
 ```
 - `hide(): Promise<void>` — identical to `close('api')`, resolving after `lr-after-hide`
 - `close(reason: DialogCloseReason = 'api'): Promise<void>` — closes the dialog, returns focus to
@@ -1867,7 +1871,7 @@ If the import fails, leave the native disclosure visible and usable.
   collection lives inside a closed shadow tree, supply its exposed host. Unset, existing dismissal
   behavior is unchanged. Virtual `showAt()` anchors use only their independent per-call
   `options.interactionBoundary`.
-- `returnFocusTo: HTMLElement | null = null` (property only) — persistent focus-return target for
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent focus-return target for
   Escape, light dismiss and `hide()`, for a popover opened by code next to an element that is not
   its interaction owner (`.anchor` plus `trigger="manual"`), where focus would otherwise fall to
   the page. It writes no `aria-haspopup`/`aria-expanded`/`aria-controls` on the element (unlike
@@ -1875,7 +1879,8 @@ If the import fails, leave the native disclosure visible and usable.
   `lr-dropdown` trigger carrying `aria-haspopup="menu"`. It replaces the slotted/`for` owner as the
   target and also applies to `showAt()`. Precedence: a per-call `show()`/`showAt()`
   `options.returnFocusTo`, then this property, then the default target. A target that is
-  disconnected, disabled, inert or otherwise unfocusable at close falls back to the default;
+  disconnected, disabled, inert or otherwise unfocusable at close falls back to the default.
+  A callback looks up the current target at close; an empty result uses the same fallback.
   `hide({ focusTrigger: false })` still skips focus return. Persists across close and reconnect.
   Unset, focus return is unchanged.
 - `withoutArrow: boolean = false` (attribute `without-arrow`, reflected) — suppresses the arrow
@@ -1947,7 +1952,7 @@ when ownership moves or disconnects.
 An enabled, non-inert light-DOM descendant with `data-popover="close"` requests its closest owning
 popover to close when activated. Disabled/`aria-disabled` actions are inert, and a nested popover
 consumes its own action so the same click never closes an ancestor.
-**Methods:** `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` opens the
+**Methods:** `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>` opens the
 popover programmatically — identical to `el.open = true`, including the veto point — and resolves
 after `lr-after-show`. A no-op or vetoed transition returns an already-resolved promise.
 `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
@@ -1962,7 +1967,7 @@ await popover.show({ returnFocusTo: rowButton }); // Escape/light dismiss/hide()
 ```
 
 `showAt(rect: { x, y, width?, height?, contextElement? }, options?: { returnFocusTo?:
-HTMLElement; interactionBoundary?: Element })` opens the popover anchored to an arbitrary rectangle instead of any DOM anchor —
+HTMLElement | (() => HTMLElement | null | undefined); interactionBoundary?: Element })` opens the popover anchored to an arbitrary rectangle instead of any DOM anchor —
 for a graph node, a canvas pixel, a chart datum, or any other non-DOM location
 (`width` and `height` default to `0` when omitted or `undefined`). Escape and light-dismiss return focus to
 `options.returnFocusTo` when supplied, else to the `returnFocusTo` property when set, or skip
@@ -2194,7 +2199,7 @@ later text renders normally.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
   attribute presence, including an explicitly empty value. When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
-- `returnFocusTo: HTMLElement | null = null` (property only) — persistent target for the closes
+- `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent target for the closes
   that return focus: Escape while focus is inside actionable content, a forced close that strands
   focus inside it, and any close of a `showAt()` tooltip. It replaces the trigger as the target,
   also applies to `showAt()`, and writes no ARIA on the element; a per-call `show()`/`showAt()`
@@ -2207,12 +2212,12 @@ origin-aware migration emits those tokens.
 
 **Methods:**
 
-- `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` — open immediately,
+- `show(options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null }): Promise<void>` — open immediately,
   bypassing `show-delay` and interaction policy, then resolve after `lr-after-show`.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property, forgotten on close
 - `hide(): Promise<void>` — close immediately, bypassing `hide-delay`, then resolve after
   `lr-after-hide`
-- `showAt(rect: OverlayVirtualRect, options?: { returnFocusTo?: HTMLElement | null | undefined })`
+- `showAt(rect: OverlayVirtualRect, options?: { returnFocusTo?: HTMLElement | (() => HTMLElement | null | undefined) | null | undefined })`
   — same virtual-anchor contract as `lr-popover.showAt()` (`llms/components/lr-popover.md`)
   (anchors to an arbitrary rectangle
   instead of any DOM anchor, `width`/`height` default to `0`, `contextElement` gives

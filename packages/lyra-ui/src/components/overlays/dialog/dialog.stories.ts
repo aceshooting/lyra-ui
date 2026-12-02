@@ -528,9 +528,10 @@ function onMenuItemOpen(event: MouseEvent): void {
   const item = event.currentTarget as HTMLButtonElement;
   const root = item.closest('[data-story-root]')!;
   const menu = root.querySelector<HTMLElement>('[data-story-menu]')!;
-  const menuButton = root.querySelector<HTMLButtonElement>('[data-story-menu-button]')!;
   menu.hidden = true;
-  void root.querySelector<LyraDialog>('lr-dialog')!.show({ returnFocusTo: menuButton });
+  void root.querySelector<LyraDialog>('lr-dialog')!.show({
+    returnFocusTo: () => root.querySelector<HTMLButtonElement>('[data-story-menu-button]'),
+  });
 }
 
 function onMenuButtonClick(event: MouseEvent): void {
@@ -544,7 +545,7 @@ export const ReturnFocusTo: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'The menu item that opened this dialog is hidden by the time it closes, so focus would fall to the page. `show({ returnFocusTo })` returns focus to the menu button on every close for that opening only, without writing ARIA on it. The `returnFocusTo` property is the persistent form; a per-call option wins over it, and a target that cannot take focus falls back to the opener.',
+        story: 'The menu item that opened this dialog is hidden by the time it closes, so focus would fall to the page. `show({ returnFocusTo })` looks up the current menu button at close, so it can return focus even if a render has replaced that button. It writes no ARIA on the target. The `returnFocusTo` property is the persistent form; a per-call option wins over it, and a target that cannot take focus falls back to the opener.',
       },
     },
   },

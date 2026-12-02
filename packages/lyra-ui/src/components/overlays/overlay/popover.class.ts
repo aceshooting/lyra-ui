@@ -49,6 +49,7 @@ import {
   type NonmodalOverlayActivationOptions,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { resolveFocusReturnTarget, type FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -255,7 +256,7 @@ export interface LyraPopoverEventMap {
  * @event lr-hide - The popover is about to close, for every dismissal path (Escape, light
  *   dismiss, `hide()`, `open = false`). Cancelable — `preventDefault()` keeps it open.
  * @event lr-after-hide - The popover is closed and its transition has finished.
- * @method show - `show(options?: { returnFocusTo?: HTMLElement | null }): Promise<void>` —
+ * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` —
  *   programmatically open and resolve after `lr-after-show`. `options.returnFocusTo` sets where
  *   Escape, light dismiss and `hide()` return focus for this opening only, without writing ARIA on
  *   that element; it wins over the `returnFocusTo` property and is cleared on close.
@@ -460,9 +461,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    * A target that is disconnected, disabled, inert or otherwise unfocusable at close falls back to
    * the default target. `hide({ focusTrigger: false })` still skips focus return. Persists across
    * close and reconnect.
+   * Pass a callback to look up a replacement during focus return. A missing result uses the default.
    * @default null
    */
-  @property({ attribute: false }) returnFocusTo: HTMLElement | null = null;
+  @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;
   /** Suppresses the arrow that points at the anchor, wherever it would otherwise render. */
   @property({ type: Boolean, attribute: 'without-arrow', reflect: true }) withoutArrow = false;
   /** Where the arrow sits along the popup's edge. `anchor` tracks the anchor's centre. */
@@ -632,7 +634,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   /** The per-call `options.returnFocusTo` from the `show()` or `showAt()` call that opened (or
    *  last re-targeted) the popover, if any. Wins over the `returnFocusTo` property and is cleared
    *  whenever the popover closes -- see `restoreFocusTarget()`. */
-  private callReturnFocusTo?: HTMLElement;
+  private callReturnFocusTo?: FocusReturnTarget;
   /** Explicit light-dismiss containment for the current virtual anchor, without trigger ownership. */
   private virtualInteractionBoundary?: Element;
   private cleanup?: DeferredOperationHandle;
@@ -1087,9 +1089,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const explicit = this.callReturnFocusTo ?? this.returnFocusTo ?? undefined;
     if (!explicit) return fallback();
     return () => {
-      const target = explicit.isConnected && explicit.ownerDocument === this.ownerDocument
-        ? resolveOverlayAccessibleTrigger(explicit)
-        : null;
+      const element = resolveFocusReturnTarget(explicit, this.ownerDocument);
+      const target = element ? resolveOverlayAccessibleTrigger(element) : null;
       return target && isComposedFocusAvailable(target) ? target : fallback();
     };
   }
@@ -1134,7 +1135,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: HTMLElement | undefined; interactionBoundary?: Element | undefined },
+    options?: { returnFocusTo?: FocusReturnTarget | undefined; interactionBoundary?: Element | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
@@ -1614,7 +1615,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    *  over the `returnFocusTo` property and is forgotten once the popover closes, so a later bare
    *  `show()` falls back to the property or the default. Passed while already open, it re-targets
    *  the pending close. Omitted or `null`, nothing changes. */
-  show(options?: { returnFocusTo?: HTMLElement | null | undefined }): Promise<void> {
+  show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (!this.canOpen) return Promise.resolve();
     if (this.open) {

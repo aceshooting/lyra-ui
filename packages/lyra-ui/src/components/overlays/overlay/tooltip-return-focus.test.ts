@@ -41,6 +41,25 @@ async function escapeFromContent(s: Scene): Promise<void> {
 }
 
 describe('lr-tooltip returnFocusTo', () => {
+  it('resolves a replacement for a virtual anchor only when closing', async () => {
+    const s = await scene();
+    let calls = 0;
+    s.tooltip.showAt({ x: 40, y: 40 }, {
+      returnFocusTo: () => {
+        calls++;
+        return s.root.querySelector<HTMLButtonElement>('#replacement');
+      },
+    });
+    await s.tooltip.updateComplete;
+    expect(calls).to.equal(0);
+    const replacement = document.createElement('button');
+    replacement.id = 'replacement';
+    replacement.textContent = 'Replacement';
+    s.target.replaceWith(replacement);
+    await escapeFromContent(s);
+    expect(activeId()).to.equal('replacement');
+  });
+
   it('keeps returning Escape focus to the trigger when unset', async () => {
     const s = await scene();
     expect(s.tooltip.returnFocusTo === null, 'unset by default').to.equal(true);

@@ -299,8 +299,9 @@ export const IconButtonLabel: Story = {
 
 function onTooltipReturnFocusOpen(event: MouseEvent): void {
   const button = event.currentTarget as HTMLButtonElement;
-  const tooltip = button.parentElement!.querySelector<LyraTooltip>('lr-tooltip')!;
-  void tooltip.show({ returnFocusTo: button });
+  const root = button.parentElement!;
+  const tooltip = root.querySelector<LyraTooltip>('lr-tooltip')!;
+  void tooltip.show({ returnFocusTo: () => root.querySelector<HTMLButtonElement>('[data-return-focus]') });
 }
 
 export const ReturnFocusTo: Story = {
@@ -308,13 +309,13 @@ export const ReturnFocusTo: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Escape from a focused control inside the tooltip normally returns focus to the trigger. `show({ returnFocusTo })` sends it to another element for that opening only, without writing ARIA on it; the `returnFocusTo` property is the persistent form, also used by `showAt()`.',
+        story: 'Escape from a focused control inside the tooltip normally returns focus to the trigger. `show({ returnFocusTo })` looks up the current Show help button at close, without writing ARIA on it; the `returnFocusTo` property is the persistent form, also used by `showAt()`.',
       },
     },
   },
   render: () => html`
     <div>
-      <button type="button" @click=${onTooltipReturnFocusOpen}>Show help</button>
+      <button type="button" data-return-focus @click=${onTooltipReturnFocusOpen}>Show help</button>
       <lr-tooltip trigger="manual">
         <button type="button" slot="trigger">Help</button>
         <a href="#details">Read the details</a>

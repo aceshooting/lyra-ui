@@ -55,6 +55,25 @@ function activeId(): string {
 }
 
 describe('lr-popover returnFocusTo', () => {
+  it('resolves a replacement for a virtual anchor only when closing', async () => {
+    const s = await scene();
+    let calls = 0;
+    s.popover.showAt({ x: 40, y: 40 }, {
+      returnFocusTo: () => {
+        calls++;
+        return s.root.querySelector<HTMLButtonElement>('#replacement');
+      },
+    });
+    await s.popover.updateComplete;
+    expect(calls).to.equal(0);
+    const replacement = document.createElement('button');
+    replacement.id = 'replacement';
+    replacement.textContent = 'Replacement';
+    s.target.replaceWith(replacement);
+    await s.popover.hide();
+    expect(activeId()).to.equal('replacement');
+  });
+
   it('returns focus to show({ returnFocusTo }) on Escape without writing ARIA on anchor or target', async () => {
     const s = await scene();
     await openAndFocusInside(s, { returnFocusTo: s.target });
