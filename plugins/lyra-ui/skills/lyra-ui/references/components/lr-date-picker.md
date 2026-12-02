@@ -18,6 +18,12 @@
 
 ## `lr-date-picker` / `lr-date-input` (+ `calendar-core.ts`)
 
+Set `granularity="month"` or `"year"` on `lr-date-input` to type and submit a single
+`YYYY-MM` or `YYYY` period, or choose it in the popup. Bounds and disabled dates must leave
+at least one selectable day in the period. With `granularity="week"`, picking or entering a day
+in single mode submits the whole week as `YYYY-MM-DD/YYYY-MM-DD` using `first-day-of-week`.
+The default `day` granularity keeps the usual date and range fields.
+
 Style the `lr-date-input` label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
 
@@ -96,10 +102,10 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   (`[part="month-select"]`, named by `knownDateMonth`, "Month") and year select
   (`[part="year-select"]`, named by `knownDateYear`, "Year"); `dropdown-months` and `dropdown-years`
   show only that select, with the other part as `[part="month-label"]` text. The previous and next
-  buttons stay. A select moves the visible month and never the value or selection, like the
-  previous/next buttons, so it emits no value or `lr-view-change` event. Month names and year
-  numerals follow the effective locale. Years run from `min`'s year to `max`'s year, limited to 100
-  years either side of the shown year (201 years when unbounded); months and years with no
+  buttons stay. Changing a select moves the visible month and emits `lr-view-change` with the new view
+  and date. The selected value stays in place. Month names and year
+  numerals follow the effective locale. Years run from `min`'s year to `max`'s year, with each unbounded end extending
+  100 years from the shown year (201 years when unbounded); months and years with no
   selectable day are disabled. With `months="2"` only the first month gets the selects. The grid
   keeps its full month-and-year name. `granularity="month"` and `"year"` never show the days view,
   so the layout has no effect there.

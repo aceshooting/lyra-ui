@@ -39,7 +39,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-option` · lr-option.js · `stable` since `4.0.0` · ~34 KiB gzip — a selectable option for `<lr-combobox>` and `<lr-select>`.
 - `lr-select` · lr-select.js · `stable` since `4.0.0` · ~87 KiB gzip — a plain closed-list dropdown: a direct `<lr-*>` counterpart to `<wa-select>`/`<wa-option>`.
 - `lr-date-picker` · lr-date-picker.js · `experimental` since `4.0.0` · ~47 KiB gzip — an inline month-grid calendar for picking a single date or a date range.
-- `lr-date-input` · lr-date-input.js · `experimental` since `4.0.0` · ~94 KiB gzip — a date field with an attached calendar popover.
+- `lr-date-input` · lr-date-input.js · `experimental` since `4.0.0` · ~95 KiB gzip — a date field with an attached calendar popover.
 - `lr-textarea` · lr-textarea.js · `stable` since `4.0.0` · ~48 KiB gzip — a multiline plain-text input primitive, form-associated via the `FormAssociated` mixin (see `<lr-chat-composer>`/`<lr-date-input>` for...
 - `lr-button` · lr-button.js · `stable` since `4.0.0` · ~39 KiB gzip — a generic action-button primitive.
 - `lr-icon-button` · lr-icon-button.js · `stable` since `4.0.0` · ~42 KiB gzip — an accessible icon-only action button.
@@ -150,7 +150,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-breadcrumb-item` · lr-breadcrumb-item.js · `stable` since `4.0.0` · ~27 KiB gzip — one link, button, or current-page label in a breadcrumb.
 - `lr-dashboard-grid` · lr-dashboard-grid.js · `stable` since `4.1.0` · ~154 KiB gzip — a responsive, keyboard-accessible widget grid: positions `layout` entries (`LyraDashboardCell`: `x`/`y`/`w`/`h` grid units + a widget...
 - `lr-drilldown-panel` · lr-drilldown-panel.js · `stable` since `4.1.0` · ~123 KiB gzip — a controlled navigation and category shell for related evidence, documents, entities, and host-rendered agent runs.
-- `lr-filter-bar` · lr-filter-bar.js · `stable` since `4.1.0` · ~193 KiB gzip — a row of dashboard filters, each declared by the host (`filters`) rather than invented by this component: every filter composes an...
+- `lr-filter-bar` · lr-filter-bar.js · `stable` since `4.1.0` · ~194 KiB gzip — a row of dashboard filters, each declared by the host (`filters`) rather than invented by this component: every filter composes an...
 - `lr-page` · lr-page.js · `stable` since `8.0.0` · ~51 KiB gzip — a semantic application/page shell that derives its mobile or desktop presentation from its own allocated inline size.
 - `lr-navigation-menu` · lr-navigation-menu.js · `experimental` since `21.0.0` · ~71 KiB gzip — a site-header navigation bar following the WAI-ARIA disclosure navigation pattern: a `nav` landmark holding a list of...
 - `lr-navigation-menu-item` · lr-navigation-menu-item.js · `experimental` since `21.0.0` · ~58 KiB gzip — one entry of an `<lr-navigation-menu>` bar: a link, a disclosure trigger with a flyout panel, or a plain button.

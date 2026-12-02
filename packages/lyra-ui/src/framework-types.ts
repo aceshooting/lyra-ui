@@ -4666,6 +4666,7 @@ export interface LyraComponentTypeMap {
       | 'errorText'
       | 'firstDayOfWeek'
       | 'form'
+      | 'granularity'
       | 'hint'
       | 'inputmode'
       | 'inputMode'
@@ -15478,7 +15479,8 @@ export interface LyraComponentTypeMap {
       | 'segments'
       | 'strings'
       | 'summary'
-      | 'ticks',
+      | 'ticks'
+      | 'withEmptyAxis',
       {}
     >;
     events: {};
@@ -15490,6 +15492,7 @@ export interface LyraComponentTypeMap {
       'band-placement'?: LyraTimeStrip['bandPlacement'];
       'lane-mode'?: LyraTimeStrip['laneMode'];
       'mark-label-placement'?: LyraTimeStrip['markLabelPlacement'];
+      'with-empty-axis'?: LyraTimeStrip['withEmptyAxis'];
     };
   };
   'lr-time-zone-picker': {

@@ -17987,6 +17987,7 @@
           "src/components/forms/date-picker/date-input-closed-layout.test.ts",
           "src/components/forms/date-picker/date-input-form-lifecycle.test.ts",
           "src/components/forms/date-picker/date-input-format.test.ts",
+          "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
@@ -18003,6 +18004,7 @@
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -18252,6 +18254,7 @@
           "src/components/forms/date-picker/date-input-closed-layout.test.ts",
           "src/components/forms/date-picker/date-input-form-lifecycle.test.ts",
           "src/components/forms/date-picker/date-input-format.test.ts",
+          "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
@@ -18268,6 +18271,7 @@
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -52946,7 +52950,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 362,
+              "line": 363,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61064,6 +61068,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/data/time-strip/time-strip-layout.test.ts",
+              "test": "keeps an explicitly empty axis labeled and free of inspectable intervals",
+              "target": "strip",
+              "state": "populated"
+            },
             {
               "file": "src/components/data/time-strip/time-strip-marks.test.ts",
               "test": "opts into accessible text above or below the plot and formats unnamed marks",

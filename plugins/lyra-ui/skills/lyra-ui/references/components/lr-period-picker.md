@@ -20,7 +20,7 @@ A dashboard period navigator, `‹ November 2026 ›`: previous and next buttons
 names the current reporting period. The trigger opens a dialog with the granularity list on its
 start side (All time, Yearly, Monthly, Weekly, Daily, Custom range) and, beside it, an
 `lr-date-picker` matching the pressed granularity: a year grid, a month grid with year paging, a
-week-selecting day grid, a day grid, or a range calendar with an Apply button. The date picker
+week-selecting day grid, a day grid, or a range calendar with editable start and end dates and an Apply button. The day, week and custom views have month and year dropdowns. Both custom endpoints must be within bounds and the end must be on or after the start to apply. The date picker
 registers the first time the dialog opens. Not form-associated: like `lr-date-picker` it navigates
 a reporting period rather than filling a labelled field, so it has no label/hint/error chrome and
 emits only `lr-change-request`/`lr-change`; persist `value` and restore it by assignment.
@@ -78,7 +78,7 @@ The dialog focuses the pressed granularity on open; Escape and an outside press 
 focus to the trigger. The step chevrons mirror under RTL through their wrapping parts.
 
 **Methods:** `step(direction: -1 | 1): boolean` — steps as the buttons do (request, change,
-announcement); `false` when the step is unavailable or was vetoed.
+announcement); `false` when the step is unavailable or was vetoed. `focus(options?)` and `click()` forward to the trigger. `blur()` releases focus from the active control in the navigator.
 
 **Events:**
 
