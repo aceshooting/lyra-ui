@@ -3553,6 +3553,45 @@ describe('disconnect/reconnect', () => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   });
 
+  it('keeps the node observer and its measurement when presentation changes', async () => {
+    const el = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }]}>
+        <div node-id="a" style="width: 100px; height: 50px">Card</div>
+      </lr-flow-canvas>
+    `);
+    const internal = el as unknown as {
+      measuredSizes: Map<string, { width: number; height: number }>;
+      resizeObserver: { observe(element: Element): void; unobserve(element: Element): void };
+    };
+    const wrapper = el.shadowRoot!.querySelector('[data-node-id="a"]')!;
+    await waitUntil(() => internal.measuredSizes.has('a'));
+    const size = internal.measuredSizes.get('a');
+    const observer = internal.resizeObserver;
+    const { observe, unobserve } = observer;
+    let wrapperChanges = 0;
+    observer.observe = (element) => {
+      if (element === wrapper) wrapperChanges++;
+      observe.call(observer, element);
+    };
+    observer.unobserve = (element) => {
+      if (element === wrapper) wrapperChanges++;
+      unobserve.call(observer, element);
+    };
+    try {
+      el.selectedNodeIds = ['a'];
+      await el.updateComplete;
+      el.decorations = { a: { status: 'running' } };
+      await el.updateComplete;
+      expect(wrapper.hasAttribute('data-selected')).to.be.true;
+      expect(el.shadowRoot!.querySelector('[data-node-id="a"]') === wrapper).to.be.true;
+      expect(wrapperChanges).to.equal(0);
+      expect(internal.measuredSizes.get('a') === size).to.be.true;
+    } finally {
+      observer.observe = observe;
+      observer.unobserve = unobserve;
+    }
+  });
+
   it('re-observes node wrappers after a reconnect so later size changes still reach the snapshot geometry', async () => {
     const container = (await fixture(html`
       <div>

@@ -3149,6 +3149,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.renderedNodes,
       (node) => node.id,
       (node) => {
+        const nodeId = node.id;
         const resolved = resolvedById.get(node.id)!;
         const index = nodeIndex.get(node.id) ?? 0;
         const active = activeIndex === index;
@@ -3158,10 +3159,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           typeof node.data?.['description'] === 'string' ? node.data['description'] : '';
         const decoration = this.decorations?.[node.id];
         const typePart = nodeTypePart(node.type);
+        // Keep the ref stable so presentation changes do not detach the wrapper's observer.
         return guard([node, resolved, index, selected, decoration, this.orientation, connectTargetId === node.id, this.renderEpoch], () => html`<div
           part="node"
           data-node-id=${node.id}
-          ${ref(element => this.bindNodeWrapper(node.id, element))}
+          ${guard([nodeId], () => ref(element => this.bindNodeWrapper(nodeId, element)))}
           data-type=${node.type ?? nothing}
           data-connect-target=${node.id === connectTargetId ? '' : nothing}
           data-selected=${selected ? '' : nothing}
