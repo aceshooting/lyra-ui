@@ -1181,7 +1181,13 @@ of the resulting foreground/background still need checking. The snapshot and sto
 the normalized requested values. Inline style ownership records only properties Lyra wrote and
 restores an earlier author value when a choice is cleared.
 
-**Saved styles and the no-flash bootstrap.** getLyraStyle() re-reads storage on each call, so a value written by another tab is visible. If storage is unavailable, the runtime reports its last applied style and continues applying changes without persistence. lyraThemeBootstrap is a self-contained IIFE string for a script in head before stylesheets; it restores the saved style before first paint. createLyraThemeBootstrap({ storageKey }) produces the same string for an application-owned key. Both runtime and bootstrap safely read v1 records (with `version: 1` or no version) using mode: "auto", accent, surface, and tokens, translating them to the current style axes; a record with any other version restores the defaults. Keep this reader when migrating old saved preferences; new writes use the current style record.
+**Saved styles and the no-flash bootstrap.** `getLyraStyle()` re-reads storage on each call, so a
+value written by another tab is visible. If storage is unavailable, the runtime reports its last
+applied style and continues applying changes without persistence. Put the self-contained
+`lyraThemeBootstrap` script in the head before stylesheets to restore the saved style before first
+paint. `createLyraThemeBootstrap({ storageKey })` produces the same script for an application-owned
+key. Both readers accept the current v2 record and legacy v1 records with `version: 1` or no version.
+An unknown version restores the defaults. New writes use v2.
 
 Inline the bootstrap after an early UTF-8 declaration and before stylesheets, with the application's
 CSP nonce or hash. Keep the complete charset declaration within the HTML document's first 1024
@@ -1299,6 +1305,14 @@ Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstr
 static `public/` directory as part of the build (re-copy on every package upgrade), then reference
 it by hand after the charset declaration:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
+
+#### Vite theme bootstrap plugin types in v34
+
+`lyraThemeBootstrapPlugin()` can be used as a Vite `Plugin` with TypeScript's
+`exactOptionalPropertyTypes` enabled. The `defineConfig()` example above works as written.
+If you implement or redeclare `LyraThemeBootstrapPlugin`, update the optional request `url`
+and resolved config `base` and `build` fields to accept explicit `undefined`. This type
+change needs no migration command.
 
 #### Load optional look stylesheets on demand
 
@@ -1603,9 +1617,9 @@ requested and persisted accent color is retained.
 The runtime and no-flash bootstrap still read v1 records written by the retired theme API, whether
 they carry `version: 1` or no version, and restore the same style from both. Each field is
 validated as in a current record: `mode` must be light, dark, system, auto or unset, `accent` and
-`surface` must be valid colors or color maps, and an invalid field keeps its default. A record with any other version
-restores the defaults. On read, auto becomes system and the old accent reference surface becomes
-accentBackground. A saved
+`surface` must be valid colors or color maps, and an invalid field keeps its default. A record with
+an unknown version restores the defaults. On read, auto becomes system and the old accent
+reference surface becomes accentBackground. A saved
 `tokens` map remains runtime-look tokens (`lookForm: 'runtime'`), separate from public `overrides`;
 without a valid saved look id, the runtime look is named `custom`. A CSS color such as aquamarine
 remains a CSS color and is not converted into the named gemstone. New writes use the current style

@@ -36,6 +36,7 @@ similarly named component in another library.
 | Design tokens | `references/tokens.md` |
 | What to install (optional peers) | `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
+| Lyra v33 to v34 upgrade | [Vite theme bootstrap plugin types](references/shared/styles-and-tokens.md#vite-theme-bootstrap-plugin-types-in-v34) |
 | Lyra v29 to v30 upgrade | `references/shared/v29-to-v30-migration.md` |
 | Any other version upgrade | `CHANGELOG.md` of the package (current major; it links older history) |
 

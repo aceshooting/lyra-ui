@@ -132,8 +132,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   month or year granularity returns the picker to the days view. `presets`, `minRange` and
   `maxRange` apply to `day` granularity only. Every granularity commits through the cancelable
   `lr-change-request`, and its views keep the keyboard model below (Enter/Space commits a month or
-  year instead of drilling down). `lr-date-input` does not take `granularity`; its field and form
-  value stay day-based.
+  year instead of drilling down). For an editable field with the same day, week, month or year
+  selection, set `granularity` on `lr-date-input`.
 - `presets: LyraDateRangePreset[] = []` (JS only, new in 11.0.0) —
   `LyraDateRangePreset { label: string; start?: string; end?: string; id?: string }`, where
   `start`/`end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned

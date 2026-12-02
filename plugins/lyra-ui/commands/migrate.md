@@ -15,6 +15,8 @@ otherwise use the plugin copy.
 
 Upgrading between Lyra majors is a separate task for `/lyra-ui:update`: run
 `npx lyra-ui-migrate --origin=lyra-v31 --check <path>` for Lyra 31 to 32, `--origin=lyra-v32` for Lyra 32 to 33 (`--help` lists every profile).
+The Lyra 33 to 34 upgrade needs no migration command. See the Vite theme bootstrap plugin type
+notes in the target release's changelog.
 
 Migration is best-effort for both ecosystems. Resolve each occurrence against the source prefix and
 the installed package version that supplied it (installing both libraries does not change an
