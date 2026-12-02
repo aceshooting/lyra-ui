@@ -211,12 +211,16 @@
     },
     {
       "id": "form-color-picker--open",
-      "profile": "standard"
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Centering the eyedropper glyph changes the light, dark and RTL captures, which await human visual review."
     },
     {
       "id": "form-color-picker--inline-compatibility",
       "profile": "forced-colors-intrinsic",
-      "forcedColorsProbe": "intrinsic-color"
+      "forcedColorsProbe": "intrinsic-color",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Centering the eyedropper glyph changes the light, dark and RTL captures, which await human visual review."
     },
     {
       "id": "swatch-picker--forced-colors-intrinsic",
