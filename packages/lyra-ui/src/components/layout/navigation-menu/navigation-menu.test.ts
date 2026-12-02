@@ -1622,6 +1622,31 @@ describe('<lr-navigation-menu> collapse', () => {
     expect(part(menu, 'toggle') === null).to.equal(true);
   });
 
+  it('closes a stacked disclosure and repairs panel focus when the bar returns', async () => {
+    const menu = await menuFixture(html`
+      <div style="inline-size: 320px">
+        <lr-navigation-menu mobile-breakpoint="600px" expanded>${items()}</lr-navigation-menu>
+      </div>
+    `);
+    await waitUntil(() => menu.collapsed && part(menu, 'toggle') !== null);
+    const products = item(menu, 'products');
+    const trigger = base(products);
+    trigger.click();
+    await settle(menu);
+    expect(products.open).to.equal(true);
+    const link = menu.querySelector<HTMLElement>('#products-a')!;
+    await focusByKeyboard(link);
+    expect(document.activeElement === link).to.equal(true);
+
+    menu.parentElement!.style.inlineSize = '900px';
+    await waitUntil(() => !menu.collapsed && !products.open);
+    await settle(menu);
+    expect(menu.expanded).to.equal(false);
+    expect(activePart(products)).to.contain('base');
+    expect(base(products).getAttribute('aria-expanded')).to.equal('false');
+    expect(part(menu, 'toggle') === null).to.equal(true);
+  });
+
   it('handles stacked Escape from the open panel first, then the list', async () => {
     const menu = await menuFixture(html`
       <div style="inline-size: 320px">

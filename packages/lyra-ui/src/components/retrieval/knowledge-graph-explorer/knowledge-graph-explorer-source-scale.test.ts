@@ -336,3 +336,40 @@ it('paints the configured hover fill on its source-clear', async () => {
   await hoverUntilMatched(button, 'hover the control');
   await waitUntil(() => getComputedStyle(button).backgroundColor === 'rgb(32, 74, 96)', 'configured control hover fill');
 });
+
+it('preserves the open source dossier when a neighbor selection is vetoed', async () => {
+  const data = provider();
+  const el = await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list"
+    .graphSource=${data.source}></lr-knowledge-graph-explorer>`);
+  await ready(el);
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  const popover = el.shadowRoot!.querySelector<LyraPopover>('[part="detail-popover"]')!;
+  const shown = oneEvent(popover, 'lr-after-show');
+  base.dispatchEvent(new CustomEvent('lr-entity-select', {
+    detail: { entityId: '9' }, bubbles: true, composed: true,
+  }));
+  await shown;
+  await el.updateComplete;
+  const card = el.shadowRoot!.querySelector<LyraEntityCard>('[part="detail-card"]')!;
+  expect(card.entity?.id).to.equal('9');
+
+  const selections: unknown[] = [];
+  el.addEventListener('lr-selection-change', event => selections.push(event.detail));
+  el.addEventListener('lr-selection-change-request', event => event.preventDefault(), { once: true });
+  const requested = oneEvent(el, 'lr-selection-change-request');
+  card.dispatchEvent(new CustomEvent('lr-entity-select', {
+    detail: { entityId: '8' }, bubbles: true, composed: true,
+  }));
+  expect((await requested).detail).to.deep.equal({ selectedNodeId: '8', previousSelectedNodeId: '9' });
+  // Re-render the card after the proposal has resolved so its entity is read from the current source selection.
+  el.entityDetails = { '9': { description: 'Updated dossier' } };
+  await el.updateComplete;
+  await card.updateComplete;
+
+  expect(popover.open).to.equal(true);
+  expect(el.selectedNodeId).to.equal('9');
+  expect(card.entity).to.include({ id: '9', description: 'Updated dossier' });
+  expect(selections).to.deep.equal([]);
+  expect(data.scenes).to.equal(1);
+  expect(data.queries.some(request => request.query.centerKey === 'node:8')).to.equal(false);
+});

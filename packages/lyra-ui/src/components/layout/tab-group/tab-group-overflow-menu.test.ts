@@ -60,6 +60,53 @@ describe('lr-tab-group menu overflow', () => {
     }
   });
 
+  it('activates the focused collapsed link with Space after ignoring a repeated press', async () => {
+    const el = await mount();
+    const previousUrl = location.href;
+    const previousState: unknown = history.state;
+    try {
+      el.querySelector('lr-tab[panel="Exports"]')!.setAttribute('href', '#overflow-keyboard-link');
+      await open(el);
+      await sendKeys({ press: 'End' });
+      const link = focused(el)!;
+      expect(link.localName).to.equal('a');
+      expect(link.dataset['slot']).to.equal('Exports');
+      const repeat = new KeyboardEvent('keydown', {
+        key: ' ', repeat: true, bubbles: true, cancelable: true, composed: true,
+      });
+      link.dispatchEvent(repeat);
+      expect(repeat.defaultPrevented).to.equal(true);
+      expect(el.active).to.equal('Overview');
+      expect(Boolean(menu(el))).to.equal(true);
+
+      await sendKeys({ press: 'Space' });
+      await waitUntil(() => location.hash === '#overflow-keyboard-link' && !menu(el));
+      expect(el.active).to.equal('Exports');
+      expect(focused(el) === trigger(el)).to.equal(true);
+    } finally {
+      history.replaceState(previousState, '', previousUrl);
+    }
+  });
+
+  it('cancels the pending More menu on Escape and accepts a fresh open', async () => {
+    const el = await mount();
+    const more = trigger(el)!;
+    await focusByKeyboard(more);
+    more.click();
+    // Dispatch before yielding so the lazy import cannot complete before Escape.
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true, composed: true,
+    });
+    more.dispatchEvent(escape);
+    await import('./tab-group-overflow-menu.js');
+    await twoFrames();
+    expect(escape.defaultPrevented).to.equal(true);
+    expect(Boolean(menu(el))).to.equal(false);
+    expect(more.getAttribute('aria-expanded')).to.equal('false');
+    expect(focused(el) === more).to.equal(true);
+    await open(el);
+  });
+
   it('focuses More and selects a collapsed tab through focusTab()', async () => {
     const el = await mount();
     await waitUntil(() => Boolean(trigger(el)), 'overflow trigger is visible');
@@ -241,6 +288,38 @@ describe('lr-tab-group menu overflow', () => {
     expect(trigger(el)!.getAttribute('aria-expanded')).to.equal('false');
     expect(document.activeElement === outside).to.equal(true);
     await open(el);
+  });
+
+  it('preserves a tab focus request issued during the pending menu open', async () => {
+    const el = await mount();
+    const more = trigger(el)!;
+    await focusByKeyboard(more);
+    // An application listener requests a tab in the same click before the import can resume.
+    let moved = false;
+    el.addEventListener('click', () => { moved = el.focusTab('Overview'); }, { once: true });
+    more.click();
+    await import('./tab-group-overflow-menu.js');
+    await twoFrames();
+    expect(moved).to.equal(true);
+    expect(focused(el)?.dataset['slot']).to.equal('Overview');
+    expect(Boolean(menu(el))).to.equal(false);
+    expect(more.getAttribute('aria-expanded')).to.equal('false');
+    await open(el);
+  });
+
+  it('returns selected focus to its tab when overflow switches to scrolling', async () => {
+    const el = await mount();
+    expect(el.focusTab('Exports')).to.equal(true);
+    await open(el);
+    expect(focused(el)?.dataset['slot']).to.equal('Exports');
+
+    el.overflow = 'scroll';
+    await waitUntil(() => !menu(el) && !trigger(el) && focused(el)?.dataset['slot'] === 'Exports');
+    const selected = focused(el)!;
+    expect(selected.getAttribute('role')).to.equal('tab');
+    expect(selected.getAttribute('aria-selected')).to.equal('true');
+    expect(selected.tabIndex).to.equal(0);
+    expect(el.active).to.equal('Exports');
   });
 
   it('retains scroll controls by default and uses ordinary vertical navigation in menu mode', async () => {
@@ -475,4 +554,45 @@ describe('lr-tab-group menu overflow', () => {
     expect(items(el).map(text)).to.include('Exports');
     await expect(el).to.be.accessible();
   });
+});
+
+it('keeps focus and manual selection when a visible tab changes between a button and link', async () => {
+  const el = await mount();
+  el.activation = 'manual';
+  await el.updateComplete;
+  const activity = el.querySelector('lr-tab[panel="Activity"]')!;
+  const rendered = () => strip(el).find(tab => tab.dataset['slot'] === 'Activity');
+  expect(rendered()?.localName).to.equal('button');
+  expect(el.focusTab('Activity')).to.equal(true);
+
+  activity.setAttribute('href', '#activity-focus');
+  await waitUntil(() => rendered()?.localName === 'a' && focused(el) === rendered());
+  expect(rendered()?.getAttribute('href')).to.equal('#activity-focus');
+  expect(rendered()?.tabIndex).to.equal(0);
+  expect(el.active).to.equal('Overview');
+
+  activity.removeAttribute('href');
+  await waitUntil(() => rendered()?.localName === 'button' && focused(el) === rendered());
+  expect(rendered()?.hasAttribute('href')).to.equal(false);
+  expect(rendered()?.tabIndex).to.equal(0);
+  expect(el.active).to.equal('Overview');
+});
+
+it('focuses More’s menu itself when every collapsed choice is disabled', async () => {
+  const el = await mount();
+  const collapsed = names.filter(name => !strip(el).some(tab => tab.dataset['slot'] === name));
+  expect(collapsed.length).to.be.greaterThan(0);
+  for (const name of collapsed) el.querySelector(`lr-tab[panel="${name}"]`)!.setAttribute('disabled', '');
+  await twoFrames();
+  const more = trigger(el)!;
+  await focusByKeyboard(more);
+  more.click();
+  await waitUntil(() => Boolean(menu(el)) && focused(el) === menu(el));
+  expect(items(el).every(choice => choice.getAttribute('aria-disabled') === 'true')).to.equal(true);
+  await sendKeys({ press: 'ArrowDown' });
+  expect(focused(el) === menu(el)).to.equal(true);
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !menu(el));
+  expect(focused(el) === more).to.equal(true);
+  expect(el.active).to.equal('Overview');
 });

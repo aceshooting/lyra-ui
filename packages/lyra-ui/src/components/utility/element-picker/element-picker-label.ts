@@ -1,4 +1,4 @@
-import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+import { composedAccessibilityText, composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 
 /** Longest name or text snippet a label carries, in code points, before it is truncated. */
@@ -58,14 +58,16 @@ const TEXT_OPTIONS = {
 };
 
 function referencedText(element: Element): string {
-  const ids = element.getAttribute('aria-labelledby')?.trim().split(/\s+/u) ?? [];
-  const root = element.getRootNode() as Document | ShadowRoot;
-  const nodes: Element[] = [];
-  for (const id of ids) {
-    const target = typeof root.getElementById === 'function' ? root.getElementById(id) : null;
-    if (target && target !== element) nodes.push(target);
-  }
-  return nodes.length > 0 ? composedAccessibilityText(nodes, { ...TEXT_OPTIONS, requireRendered: false }) : '';
+  if (!element.hasAttribute('aria-labelledby')) return '';
+  const name = composedAccessibilityTextResult(element, {
+    ...TEXT_OPTIONS,
+    requireRendered: false,
+    shouldPrune: candidate => candidate !== element && isValueBearingElement(candidate),
+    // Follow the explicit relationship, including hidden labels, without treating the control's
+    // own descendants as a name when the relationship is empty or broken.
+    shouldPruneNode: node => node !== element,
+  });
+  return name.referencedElements.size > 0 ? name.text : '';
 }
 
 /**

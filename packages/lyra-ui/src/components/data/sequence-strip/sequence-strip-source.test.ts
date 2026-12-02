@@ -45,6 +45,24 @@ const smallSource = (): LyraSequenceSource<SequenceStripItem> => ({ revision: 1,
   summarize: () => [{ startIndex: 0, endIndex: 3, categoryCounts: { a: 3 }, markerCount: 0, enabledCount: 2 }],
 });
 
+it('retires a reveal requested before the first update when its source is replaced', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-sequence-strip');
+  const initial = smallSource();
+  const reads: number[] = [];
+  initial.getItem = (index) => { reads.push(index); return item(index); };
+  el.source = initial;
+  wrapper.append(el);
+  const reveal = el.revealSourceItem(2);
+  el.source = smallSource();
+
+  expect(await reveal).to.equal(false);
+  await ready(el);
+  expect(reads).to.deep.equal([]);
+  expect(await el.revealSourceItem(1)).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="source-exact"]')!.textContent).to.contain('Exact 1');
+});
+
 it('leaves modified exact navigation and range activation keys to the browser', async () => {
   const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .source=${smallSource()}></lr-sequence-strip>`);
   await ready(el);

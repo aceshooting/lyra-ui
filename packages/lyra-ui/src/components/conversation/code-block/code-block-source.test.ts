@@ -93,3 +93,20 @@ for (const tagName of ['lr-code-block', 'lr-code-block-core'] as const) {
     });
   });
 }
+
+it('reads source templates and ordinary light-DOM wrappers while excluding named slots', async () => {
+  const el = await fixture<LyraCodeBlockCore>(html`
+    <lr-code-block-core>
+      <template>const label = '&lt;item&gt;';</template>
+      <span>print(label);</span>
+      <button slot="header-actions">Extra action</button>
+    </lr-code-block-core>
+  `);
+  const source = () => el.shadowRoot!.querySelector('code')?.textContent ?? '';
+  await waitUntil(() => source().includes('print(label);'));
+  expect(source()).to.include("const label = '<item>';").and.not.include('Extra action');
+  expect(el.shadowRoot!.querySelectorAll('code item').length).to.equal(0);
+  el.querySelector('span')!.replaceChildren(document.createTextNode('print(summary);'));
+  await waitUntil(() => source().includes('print(summary);'));
+  expect(source()).not.to.include('print(label);');
+});

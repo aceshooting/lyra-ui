@@ -43,6 +43,23 @@ async function pngSize(dataUrl: string): Promise<[number, number]> {
 describe('<lr-signature-pad>', () => {
   afterEach(() => resetMouse());
 
+  it('focuses its drawing surface on host activation and leaves external focus alone when disabled', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button>Continue</button>
+      <lr-signature-pad label="Signature"></lr-signature-pad></div>`);
+    const el = wrapper.querySelector<LyraSignaturePad>('lr-signature-pad')!;
+    const outside = wrapper.querySelector('button')!;
+    await focusByKeyboard(outside);
+    const events = countEvents(el);
+    el.click();
+    expect(el.shadowRoot!.activeElement === part(el, 'surface')).to.equal(true);
+    expect(events).to.deep.equal({ change: 0, lrChange: 0 });
+    el.disabled = true;
+    await el.updateComplete;
+    await focusByKeyboard(outside);
+    el.click();
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('draws a stroke with a mouse and commits one change pair', async () => {
     const el = await fixture<LyraSignaturePad>(
       html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`,

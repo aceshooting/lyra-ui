@@ -3,6 +3,7 @@ import { resetNativeGetterCache } from './internal/rendered-tree-traversal.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { AUTOLOADER_PENDING_ATTRIBUTE, discover, start, stop, type AutoloadableTagName } from './autoloader.js';
 import { setAutoloaderDefinitionChildrenForTesting, setAutoloaderLoaderForTesting } from './internal/autoloader-loaders.js';
+import { installAutoloaderIntegrations } from './internal/autoloader-integrations.js';
 
 class ObservedButton extends LyraButton {
   onRemoveMarker?: () => void;
@@ -357,6 +358,63 @@ describe('autoloader', () => {
     } finally {
       delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
     }
+  });
+
+  it('preserves application child registrations and defines the host after a child name conflict', async () => {
+    const tag = 'lr-copy-button';
+    setAutoloaderDefinitionChildrenForTesting(true);
+    for (const name of [tag, 'lr-icon-button', 'lr-tooltip'] as const) {
+      override(name, async () => constructorForTag());
+    }
+    const host = await fixture<HTMLElement>(html`<section></section>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const registry = createScopedRegistry();
+    const appButton = constructorForTag();
+    registry.define('lr-icon-button', appButton);
+    const define = registry.define.bind(registry);
+    registry.define = (name, constructor) => {
+      if (name === 'lr-tooltip') throw new DOMException('Constructor already registered', 'NotSupportedError');
+      define(name, constructor);
+    };
+    Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
+    shadow.append(document.createElement(tag));
+
+    expect(await discover(host)).to.deep.equal([tag]);
+    expect(registry.get('lr-icon-button')).to.equal(appButton);
+    expect(typeof registry.get(tag)).to.equal('function');
+    expect(registry.get('lr-tooltip')).to.equal(undefined);
+  });
+
+  it('waits for a distribution component and discovers its rendered children in the owning document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Component preview"></iframe>`);
+    const doc = frame.contentDocument!;
+    const win = doc.defaultView!;
+    const companion = doc.createElement('lr-gen-view');
+    doc.body.append(companion);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const loaded: string[] = [];
+    override('lr-kbd', async () => class extends win.HTMLElement {});
+    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', async () => {
+      await pending;
+      companion.attachShadow({ mode: 'open' }).append(doc.createElement('lr-kbd'));
+      loaded.push('companion');
+    }]]));
+    const scopedHost = doc.createElement('div');
+    doc.body.append(scopedHost);
+    const shadow = scopedHost.attachShadow({ mode: 'open' });
+    Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: createScopedRegistry() });
+    const scoped = doc.createElement('lr-gen-view');
+    shadow.append(scoped);
+
+    const finished = discover(doc);
+    expect(companion.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(true);
+    expect(scoped.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
+    release();
+    expect(await finished).to.deep.equal(['lr-kbd']);
+    expect(loaded).to.deep.equal(['companion']);
+    expect(typeof win.customElements.get('lr-kbd')).to.equal('function');
+    expect(companion.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
   });
 
   it('still defines the host when one composed child fails to import', async () => {

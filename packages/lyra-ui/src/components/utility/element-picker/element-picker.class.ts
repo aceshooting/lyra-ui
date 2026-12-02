@@ -258,10 +258,15 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
     if (key === 'Enter') {
-      if (!this.highlighted) return;
+      const element = this.highlighted;
+      if (!element) return;
+      if (!element.isConnected) {
+        this.setHighlight(null, 'keyboard');
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
-      this.pick(this.highlighted);
+      this.pick(element);
       return;
     }
     if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;

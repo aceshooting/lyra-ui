@@ -187,3 +187,19 @@ describe('lr-chart range band series', () => {
     expect(ctx.getImageData(2, 2, 1, 1).data[3]).to.equal(0);
   });
 });
+
+it('keeps sampled band colors, bounds and an unlabelled tooltip aligned with source rows', async () => {
+  const lower = [1, 3, 5, 7];
+  const upper = [2, 4, 6, 8];
+  const colors = ['rgb(18, 30, 42)', 'rgb(27, 38, 49)', 'rgb(36, 46, 56)', 'rgb(45, 54, 63)'];
+  const el = await mount([
+    { label: '', type: 'band', lower, upper, color: colors, pointColors: colors },
+  ], { maxRecords: 2 });
+  const chart = runtime(el);
+  expect(chart.data.datasets[0]!['lyraBandLower']).to.deep.equal([1, 7]);
+  expect(chart.data.datasets[0]!['data']).to.deep.equal([2, 8]);
+  expect(chart.data.datasets[0]!['pointBorderColor']).to.deep.equal([colors[0], colors[3]]);
+  expect(chart.data.datasets[0]!['pointBackgroundColor']).to.deep.equal([colors[0], colors[3]]);
+  const label = chart.options.plugins.tooltip.callbacks!.label!;
+  expect(label({ datasetIndex: 0, dataIndex: 1, raw: 8, dataset: chart.data.datasets[0] })).to.equal('7 to 8');
+});

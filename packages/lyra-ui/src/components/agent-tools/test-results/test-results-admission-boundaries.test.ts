@@ -123,3 +123,21 @@ describe('test-results legacy admission boundaries', () => {
     expect(el.shadowRoot!.querySelector('[part="count"][data-status="passed"]')!.textContent).to.equal('0 successful results');
   });
 });
+
+it('keeps new results when a superseded suite throws during ingestion', async () => {
+  const el = await fixture<LyraTestResults>(html`<lr-test-results></lr-test-results>`);
+  let reads = 0;
+  el.suites = [{
+    get id(): string {
+      reads++;
+      el.suites = currentSuites();
+      throw new Error('Failure from a superseded collector');
+    },
+    name: 'Obsolete suite',
+    tests: [],
+  }];
+  await el.updateComplete;
+  expect(reads).to.equal(1);
+  expect(names(el)).to.deep.equal(['Current result']);
+  expect(el.shadowRoot!.querySelectorAll('[part="input-error"]').length).to.equal(0);
+});

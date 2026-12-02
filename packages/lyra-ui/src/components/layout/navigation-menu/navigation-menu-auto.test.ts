@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/
 import { nothing } from 'lit';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import type { LyraNavigationMenu } from './navigation-menu.class.js';
+import type { LyraNavigationMenuItem } from '../../lr-navigation-menu-item.js';
 import '../../lr-navigation-menu.js';
 import '../../lr-icon.js';
 
@@ -338,4 +339,32 @@ it('retains the label for an item without an icon and ignores compact mode outsi
   menu.mobileBreakpoint = '100';
   await waitUntil(() => !menu.matches(':state(compact)'));
   expect(menu.collapsed).to.equal(false);
+});
+
+it('reuses the measured bar width while a wide disclosure is open in the collapsed layout', async () => {
+  const frame = await fixture<HTMLDivElement>(html`
+    <div style="inline-size: 800px">
+      <lr-navigation-menu mobile-breakpoint="auto" style="--lr-navigation-menu-auto-collapse-margin: 0">
+        <lr-navigation-menu-item id="catalog">
+          Product catalog and documentation
+          <div slot="panel" style="inline-size: 1200px">Catalog panel</div>
+        </lr-navigation-menu-item>
+        <lr-navigation-menu-item href="#support">Support and account settings</lr-navigation-menu-item>
+      </lr-navigation-menu>
+    </div>
+  `);
+  const menu = frame.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+  const catalog = menu.querySelector<LyraNavigationMenuItem>('#catalog')!;
+  await settle();
+  frame.style.inlineSize = '140px';
+  await waitUntil(() => menu.collapsed);
+  menu.expanded = true;
+  await menu.updateComplete;
+  catalog.shadowRoot!.querySelector<HTMLButtonElement>('[part~="base"]')!.click();
+  await waitUntil(() => catalog.open);
+
+  frame.style.inlineSize = '800px';
+  await waitUntil(() => !menu.collapsed && !catalog.open);
+  expect(menu.expanded).to.equal(false);
+  expect(menu.shadowRoot!.querySelector('[part="toggle"]') === null).to.equal(true);
 });

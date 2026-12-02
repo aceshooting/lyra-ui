@@ -62,6 +62,108 @@ function drag(from: HTMLElement, to: PointerPoint, pointerType: 'mouse' | 'touch
 }
 
 describe('pointer reorder gesture edges', () => {
+  it('ignores a second pointer and cancels only when the tree loses capture', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable label="Outline" .data=${data}></lr-tree>`);
+    const [first, , last] = roots(tree);
+    const row = part(first!, 'row');
+    const target = point(part(last!, 'row'), 0.75);
+    const emitted = requests(tree);
+    const dispatch = (type: string, receiver: EventTarget, pointerId: number) => receiver.dispatchEvent(new PointerEvent(type, {
+      pointerId, bubbles: true, composed: true, cancelable: true, clientX: target[0], clientY: target[1],
+    }));
+
+    pointer(row, 'pointerdown', point(row));
+    pointer(window, 'pointermove', point(row));
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    dispatch('pointermove', window, 38);
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    pointer(window, 'pointermove', target);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+
+    dispatch('pointerup', window, 38);
+    dispatch('lostpointercapture', row, 37);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+    expect(emitted).to.have.length(0);
+
+    dispatch('lostpointercapture', tree, 37);
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    pointer(window, 'pointerup', target);
+    expect(emitted).to.have.length(0);
+
+    drag(row, target);
+    pointer(window, 'pointerup', target);
+    expect(emitted.map(result => result.targetNodeId)).to.deep.equal(['c']);
+  });
+
+  it('clears the painted target over a nested tree or outside the outline', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <lr-tree pointer-reorderable label="Outer outline">
+          <lr-tree-item>Source</lr-tree-item>
+          <lr-tree-item>Target</lr-tree-item>
+          <lr-tree-item>
+            <lr-tree label="Inner outline">
+              <lr-tree-item id="inner">Inner</lr-tree-item>
+            </lr-tree>
+          </lr-tree-item>
+        </lr-tree>
+        <button type="button">Outside</button>
+      </div>
+    `);
+    const tree = wrapper.querySelector<LyraTree>('lr-tree')!;
+    await tree.updateComplete;
+    const [source, target] = roots(tree);
+    const inner = wrapper.querySelector<LyraTreeItem>('[id="inner"]')!;
+    await inner.updateComplete;
+    const valid = point(part(target!, 'row'), 0.75);
+    const inNestedTree = point(part(inner, 'row'));
+    const outside = point(wrapper.querySelector('button')!);
+    const emitted = requests(tree);
+
+    drag(part(source!, 'row'), valid);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+    pointer(window, 'pointermove', inNestedTree);
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    pointer(window, 'pointermove', valid);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+    pointer(window, 'pointermove', outside);
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    pointer(window, 'pointerup', outside);
+    expect(emitted).to.have.length(0);
+  });
+
+  it('suppresses native selection only for the active row and cancels reorder when the window blurs', async () => {
+    const tree = await fixture<LyraTree>(html`
+      <lr-tree pointer-reorderable label="Outline">
+        <lr-tree-item>Alpha <button type="button">Action</button></lr-tree-item>
+        <lr-tree-item>Bravo</lr-tree-item>
+      </lr-tree>
+    `);
+    const [first, second] = roots(tree);
+    const row = part(first!, 'row');
+    const target = point(part(second!, 'row'), 0.75);
+    const action = first!.querySelector('button')!;
+    const emitted = requests(tree);
+    const permitted = (element: HTMLElement, type: string) =>
+      element.dispatchEvent(new Event(type, { bubbles: true, composed: true, cancelable: true }));
+
+    drag(row, target);
+    expect(Boolean(visibleIndicator(tree))).to.equal(true);
+    expect(permitted(row, 'selectstart')).to.equal(false);
+    expect(permitted(row, 'dragstart')).to.equal(false);
+    expect(permitted(action, 'dragstart')).to.equal(true);
+    window.dispatchEvent(new Event('blur'));
+
+    expect(Boolean(visibleIndicator(tree))).to.equal(false);
+    expect(permitted(row, 'selectstart')).to.equal(true);
+    pointer(window, 'pointerup', target);
+    expect(emitted.length).to.equal(0);
+
+    drag(row, target);
+    pointer(window, 'pointerup', target);
+    expect(emitted.map(result => result.targetNodeId)).to.deep.equal([second!.nodeId]);
+  });
+
   it('scrolls the nearest viewport at a stationary edge and follows the row that moves under the pointer', async () => {
     const rows = Array.from({ length: 20 }, (_, index) => ({
       id: `row-${index}`, label: `Outline row ${index}`,

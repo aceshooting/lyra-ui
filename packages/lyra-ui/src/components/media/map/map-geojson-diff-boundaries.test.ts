@@ -114,3 +114,16 @@ it('ignores enumerable members inherited from a foreign realm prototype', () => 
     expect(buildGeoJsonUpdateDiff(collection(1, foreign), collection(2))?.update).to.deep.equal([scoreUpdate('point', 2)]);
   } finally { frame.remove(); }
 });
+
+it('requests a full source update when comparing shared route geometry would exhaust the collection budget', () => {
+  // Features can represent different services travelling the same detailed route.
+  const routes = (count: number, score: number) => {
+    const geometry = lineGeometry(2400);
+    return collectionOf(...Array.from({ length: count }, (_, index) => featureOf(String(index), geometry, score)));
+  };
+  const before = routes(9, 10), after = routes(9, 20);
+  expect(projectGeoJson(before).collection?.ordered.length).to.equal(9);
+  expect(projectGeoJson(after).collection?.ordered.length).to.equal(9);
+  expect(buildGeoJsonUpdateDiff(before, after)).to.equal(null);
+  expect(buildGeoJsonUpdateDiff(routes(1, 10), routes(1, 20))?.update).to.deep.equal([scoreUpdate('0', 20)]);
+});

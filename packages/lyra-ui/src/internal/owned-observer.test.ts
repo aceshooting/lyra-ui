@@ -343,3 +343,52 @@ describe('watchDevicePixelRatio', () => {
     expect(() => watchDevicePixelRatio({} as Window, () => undefined)()).to.not.throw();
   });
 });
+
+it('observes default child changes and configured subtree character edits separately', async () => {
+  const host = document.createElement('lr-owned-observer-host') as HostElement;
+  const text = document.createTextNode('first');
+  const child = document.createElement('p');
+  child.append(text);
+  host.append(child);
+  const records: string[] = [];
+  const ownRecords: string[] = [];
+  new HostChildrenObserver(host, { characterData: true, subtree: true,
+    onChange: batch => records.push(...batch.map(record => record.type)) });
+  document.body.append(host);
+  const observer = new OwnedMutationObserver(host, batch => ownRecords.push(...batch.map(record => record.type)));
+  try {
+    observer.observe(host);
+    text.data = 'second';
+    host.append(document.createElement('span'));
+    await waitUntil(() => ownRecords.length > 0 && records.length > 0);
+    expect(records).to.deep.equal(['characterData', 'childList']);
+    expect(ownRecords).to.deep.equal(['childList']);
+  } finally { observer.clear(); host.remove(); }
+});
+
+it('keeps remaining resize targets after a native unobserve failure and reconnect', () => {
+  const host = document.createElement('div');
+  const first = document.createElement('p');
+  const second = document.createElement('p');
+  host.append(first, second);
+  document.body.append(host);
+  const observed: Element[] = [];
+  class FailingUnobserve {
+    observe(element: Element): void { observed.push(element); }
+    disconnect(): void {}
+    unobserve(): void { throw new DOMException('Observer detached', 'InvalidStateError'); }
+  }
+  const original = window.ResizeObserver;
+  const observer = new OwnedResizeObserver(host, () => undefined);
+  try {
+    window.ResizeObserver = FailingUnobserve;
+    observer.observe(first);
+    observer.observe(second);
+    observer.unobserve(first);
+    observed.length = 0;
+    observer.resume();
+    expect(observed.length).to.equal(1);
+    expect(observed[0] === second).to.equal(true);
+    expect(readInlineSize({ get contentBoxSize() { throw new Error('Retired entry'); } })).to.equal(undefined);
+  } finally { observer.clear(); window.ResizeObserver = original; host.remove(); }
+});

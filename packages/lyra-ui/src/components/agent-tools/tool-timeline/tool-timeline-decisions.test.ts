@@ -101,3 +101,40 @@ it('contains the nested dialog decision-settled notification', async () => {
   expect(seen).to.deep.equal([]);
   document.dispatchEvent(new CustomEvent('lr-decision-settled'));
 });
+
+it('isolates an unreadable entry while admitting the next approval and its decision', async () => {
+  const opaque = Proxy.revocable<ToolTimelineEntry>({ id: 'obsolete', name: 'Hidden', status: 'pending', needsApproval: true, args: {} }, {});
+  const entries: ToolTimelineEntry[] = [
+    opaque.proxy, { id: 'current', name: 'Search', status: 'pending', needsApproval: true, args: { query: 'docs' } },
+  ];
+  opaque.revoke();
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`);
+  const chips = [...el.shadowRoot!.querySelectorAll('lr-tool-call-chip')];
+  expect(chips.map(chip => chip.name)).to.deep.equal(['Search']);
+  await openReview(el);
+  expect(dialog(el).open).to.equal(true);
+  const decisions: boolean[] = [];
+  el.addEventListener('lr-tool-approval-decide-request', event => decisions.push(event.detail.approved));
+  dialog(el).dispatchEvent(request('lr-deny-request'));
+  expect(decisions).to.deep.equal([false]);
+});
+
+it('can deny an approval whose arguments cannot be serialized', async () => {
+  const args: { label: string; related?: unknown } = { label: 'Report' };
+  args.related = args;
+  const entries: ToolTimelineEntry[] = [{ id: 'report', name: 'Report', status: 'pending', needsApproval: true, args }];
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`);
+  await openReview(el);
+  const review = dialog(el);
+  expect(review.open).to.equal(true);
+  expect(review.args === args).to.equal(true);
+  const seen: string[] = [];
+  el.addEventListener('lr-tool-approval-decide-request', event => {
+    if (!event.detail.approved) seen.push(event.detail.invocationId);
+  });
+  await review.updateComplete;
+  review.shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
+  await el.updateComplete;
+  expect(seen).to.deep.equal(['report']);
+  expect(review.open).to.equal(false);
+});

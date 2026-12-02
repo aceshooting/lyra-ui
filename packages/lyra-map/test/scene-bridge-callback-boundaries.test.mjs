@@ -252,3 +252,42 @@ test('native redraw retirement during reconciliation cannot publish an installat
   assert.equal(item.nativeEvents.count(), 0);
   assert.equal(item.canvasEvents.count(), 0);
 });
+
+test('native layer removal during projection defers GPU cleanup and permits fresh installation', async () => {
+  const item = fixture({ input: packet({ markers: [absolute()] }) });
+  item.start();
+  try {
+    await item.ready(); await item.callback();
+    const { layer } = item.calls.add[0];
+    const project = item.args.getProjectionData;
+    const drawCount = item.gpu.draws.length;
+    const programs = ownedLive(item, 'Program');
+    assert.ok(programs.length > 0);
+    let removed = false, programsDuringRemoval;
+    item.args.getProjectionData = function (...args) {
+      item.args.getProjectionData = project;
+      removed = item.layers.delete(layer.id);
+      layer.onRemove(item.map, item.gl);
+      programsDuringRemoval = ownedLive(item, 'Program');
+      return project.apply(this, args);
+    };
+
+    await item.callback();
+    assert.equal(removed, true);
+    assert.deepEqual(programsDuringRemoval, programs, 'native callback still owns its programs');
+    assert.equal(item.gpu.draws.length, drawCount);
+    assert.equal(ownedLive(item, 'Program').length, 0);
+    assert.equal(item.layers.size, 0);
+    assert.equal(item.calls.remove.length, 0);
+
+    item.replace(packet({ acceptedSceneRevision: 2, presentationRevision: 2, markers: [absolute('replacement')] }));
+    await item.ready(); await item.callback();
+    assert.equal(item.calls.add.length, 2);
+    assert.equal(latest(item).state, 'installed');
+    assert.equal(latest(item).acceptedSceneRevision, 2);
+    assert.equal(item.gpu.draws.length, drawCount + 1);
+    sanitized(item);
+  } finally { item.stop(); }
+  assert.equal(ownedLive(item, 'Program').length, 0);
+  assert.equal(item.canvasEvents.count(), 0);
+});

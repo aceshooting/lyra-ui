@@ -490,3 +490,18 @@ it('clears a rejected source-cell color and accepts a later valid override witho
   expect(queries.length).to.equal(1);
   expect(reads.length).to.equal(4);
 });
+
+it('reveals an exact cell when called before the first source-mode update', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="width: 320px"></div>`);
+  const el = document.createElement('lr-heatmap');
+  const provider = matrixSource(4, 5);
+  el.matrixSource = provider.source;
+  wrapper.append(el);
+  const reveals: unknown[] = [];
+  el.addEventListener('lr-cell-activate', event => reveals.push(event.detail));
+
+  expect(await el.revealSourceCell(2, 3)).to.equal(true);
+  expect(provider.reads).to.deep.equal([[2, 3]]);
+  expect(el.shadowRoot?.activeElement?.getAttribute('part')).to.equal('canvas');
+  expect(reveals).to.deep.equal([]);
+});

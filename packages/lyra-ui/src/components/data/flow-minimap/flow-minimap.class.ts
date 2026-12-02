@@ -411,9 +411,9 @@ export class LyraFlowMinimap extends LyraElement {
     };
   }
 
-  private clientToContentPoint(svgEl: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
+  private clientToContentPoint(svgEl: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } | null {
     const ctm = svgEl.getScreenCTM();
-    if (!ctm) return { x: 0, y: 0 };
+    if (!ctm) return null;
     const pt = svgEl.createSVGPoint();
     pt.x = clientX;
     pt.y = clientY;
@@ -458,7 +458,7 @@ export class LyraFlowMinimap extends LyraElement {
     const action = this.captureInteraction(e);
     if (!action) return;
     const point = this.clientToContentPoint(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
-    if (!action.current()) return;
+    if (!point || !action.current()) return;
     const { zoom, width, height } = action.snapshot.viewport;
     this.invokeCanvas(action, 'setViewport', [{ x: width / 2 - point.x * zoom, y: height / 2 - point.y * zoom, zoom }]);
   };

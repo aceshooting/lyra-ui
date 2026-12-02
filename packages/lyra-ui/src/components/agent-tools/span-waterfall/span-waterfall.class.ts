@@ -387,6 +387,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     super.connectedCallback();
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.sortedCacheTruncated;
+    // Disconnect invalidates the listeners captured by the previous legacy render.
+    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
     if (this.hasUpdated) {
       this.observeAxis();
       this.fitAxisLabels();

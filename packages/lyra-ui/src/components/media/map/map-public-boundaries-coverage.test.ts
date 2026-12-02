@@ -120,6 +120,32 @@ describe('lr-map loaded style and camera boundaries', () => {
     if (contextDescriptor) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', contextDescriptor);
   });
 
+  it('ignores events replayed by a peer during listener registration until the peer is published', async () => {
+    const replay = ['error', 'load', 'mousemove', 'movestart', 'boxzoomstart', 'boxzoomend', 'move', 'moveend'];
+    const replayed: string[] = [], events: string[] = [];
+    class ReplayingMap extends PublicBoundaryMap {
+      override on(type: string, listener: (event: Record<string, unknown>) => void): this {
+        super.on(type, listener);
+        if (replay.includes(type) && !replayed.includes(type)) {
+          replayed.push(type);
+          listener({ type, lngLat: { lng: 4, lat: 5 }, point: { x: 2, y: 3 } });
+        }
+        return this;
+      }
+    }
+    const { element, peer } = await mount(el => {
+      (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: ReplayingMap });
+      for (const type of ['lr-map-load', 'lr-map-move', 'lr-map-view-change']) {
+        el.addEventListener(type, () => { events.push(type); });
+      }
+    });
+    expect(replayed).to.have.members(replay);
+    expect(events).to.deep.equal([]);
+    await load(element, peer);
+    userMove(peer);
+    expect(events).to.deep.equal(['lr-map-load', 'lr-map-move', 'lr-map-view-change']);
+  });
+
   // A URL style is inspected after the renderer loads it, independently of inline-style admission.
   for (const [name, faces] of [
     ['no font families', {}],

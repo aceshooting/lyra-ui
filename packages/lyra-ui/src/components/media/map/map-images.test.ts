@@ -71,6 +71,28 @@ describe('map image catalogs and signed distance fields', () => {
 });
 
 describe('map image preparation ownership', () => {
+  it('derives thumbnail viewports from the declared edge and viewBox before applying the square crop', async () => {
+    const ctx = { ...await context(), thumbnail: { shape: 'square' as const } };
+    const services = fakeServices();
+    for (const [attributes, viewport] of [
+      ['width="14" viewBox="0 0 2 3"', '0 0 14 21'],
+      ['height="9" viewBox="0 0 2 3"', '0 0 6 9'],
+      ['', '0 0 300 150'],
+    ]) {
+      let markup = '';
+      const result = await prepareMapImages([{ ...row(), source: { kind: 'svg',
+        markup: `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="1" height="1"/></svg>` } }], ctx, {
+        ...services, rasterize: async input => { markup = input.svg ?? ''; return services.rasterize!(input, ctx); },
+      });
+      expect(result.ok).to.equal(true);
+      if (result.ok) result.dispose();
+      const svg = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+      expect(svg.getAttribute('viewBox')).to.equal(viewport);
+      expect(svg.getAttribute('preserveAspectRatio')).to.equal('xMidYMid slice');
+      expect(svg.getAttribute('width')).to.equal('8');
+    }
+  });
+
   it('always sanitizes SVG, removes secondary resources, and owns idempotent disposal', async () => {
     const ctx = await context();
     let sanitized = 0;

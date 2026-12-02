@@ -50,3 +50,23 @@ describe('feedback toolbar ownership', () => {
     expect(element.shadowRoot!.querySelector('[part="comment"]')!.getAttribute('autocorrect')).to.equal('on');
   });
 });
+
+it('drops an open-panel clear when its feedback change immediately disables persistence', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`<lr-message-feedback .detail=${{ commentable: true }}></lr-message-feedback>`);
+  const down = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!;
+  down.click();
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector('[part="panel"]')!;
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  let requests = 0;
+  let changes = 0;
+  el.addEventListener('lr-feedback-submit-request', () => { requests++; });
+  el.addEventListener('lr-feedback-change', () => { changes++; el.disabled = true; }, { once: true });
+  down.click();
+  await el.updateComplete;
+  expect(changes).to.equal(1);
+  expect(el.rating).to.equal(null);
+  expect(el.pending).to.equal(false);
+  expect(panel.hasAttribute('data-open')).to.equal(false);
+  expect(requests).to.equal(0);
+});

@@ -194,3 +194,21 @@ it('places the builtin legend on the histogram’s configured edge and responds 
   el.withoutLegend = true;
   await waitUntil(() => placement() === null);
 });
+
+it('keeps the built-in logarithmic plot usable when every bin color zone is invalid', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" scale-type="logarithmic"
+    without-zero-baseline .bins=${3} .values=${[0, 1, 4, 4, 4, 5, 6, 8, 8, 8, 8, 8, 8, 9]}
+    .zones=${[{ from: Number.NaN, color: 'rgb(255, 0, 0)' }, { from: 0, color: 'not-a-color' }]}
+    .valueFormatter=${(value: number, surface: string) => `${surface} ${value} visits`}></lr-histogram>`);
+  const root = el.shadowRoot!.querySelector('lr-lite-chart')!.shadowRoot!;
+  const bars = () => [...root.querySelectorAll<SVGRectElement>('[part="bar"]')];
+  await waitUntil(() => bars().length === 3);
+  const heights = bars().map(bar => bar.height.baseVal.value);
+  expect(heights.every(Number.isFinite)).to.equal(true);
+  expect(heights[2]).to.be.greaterThan(heights[1]!);
+  expect(bars()[0]!.querySelector('title')?.textContent).to.include('tooltip 2 visits');
+
+  el.zones = [{ from: 0, color: 'rgb(20, 79, 181)' }];
+  await waitUntil(() => getComputedStyle(bars()[0]!).fill === 'rgb(20, 79, 181)');
+  expect(bars().map(bar => bar.height.baseVal.value)).to.deep.equal(heights);
+});

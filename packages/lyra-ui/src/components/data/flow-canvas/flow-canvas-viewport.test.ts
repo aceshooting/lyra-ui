@@ -106,3 +106,34 @@ it('reserves an authored card containing the actual focused input', async () => 
   expect(canvas.shadowRoot!.querySelector('[data-node-id="b"]') !== null).to.equal(true);
   expect(document.activeElement === input).to.equal(true);
 });
+
+it('reserves a dragged node during viewport changes and culls it once the drag ends', async () => {
+  const canvas = await mount();
+  canvas.nodesDraggable = true;
+  canvas.setViewport({ x: -850, y: 0, zoom: 1 });
+  await canvas.updateComplete;
+  const root = canvas.shadowRoot!;
+  const node = root.querySelector<HTMLElement>('[data-node-id="n1"]')!;
+  expect(Boolean(node)).to.equal(true);
+  const moves: unknown[] = [];
+  canvas.addEventListener('lr-node-move', event => moves.push(event.detail));
+  const pointer = (target: EventTarget, type: string, clientX: number) => target.dispatchEvent(
+    new PointerEvent(type, { pointerId: 31, clientX, bubbles: true, isPrimary: true }),
+  );
+
+  pointer(node, 'pointerdown', 120);
+  try {
+    pointer(window, 'pointermove', 160);
+    canvas.setViewport({ x: -40_000, y: 0, zoom: 1 });
+    await canvas.updateComplete;
+    expect(root.querySelector('[data-node-id="n1"]') === node).to.equal(true);
+    expect(root.querySelectorAll('[data-node-id="n40"]').length).to.equal(1);
+    expect(moves).to.deep.equal([]);
+    pointer(window, 'pointerup', 160);
+  } finally {
+    pointer(window, 'pointercancel', 160);
+  }
+  await waitUntil(() => !node.isConnected);
+  expect(moves).to.deep.equal([{ nodeId: 'n1', previous: { x: 1000, y: 0 }, position: { x: 1040, y: 0 } }]);
+  expect(canvas.nodes[1]!.position).to.deep.equal({ x: 1000, y: 0 });
+});

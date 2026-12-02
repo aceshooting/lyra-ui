@@ -1033,29 +1033,27 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     // request below still sees only the survivors. When every candidate is rejected the draft stays.
     added = added.filter(token => !this.emit('lr-create', { inputValue: token }, { cancelable: true }).defaultPrevented);
     if (added.length === 0) return;
-    const next = [...this.value, ...added];
-    const before = this.value;
     const detail = Object.freeze({ value: added[added.length - 1]!, values: Object.freeze(added) });
     const request = this.emit('lr-token-add-request', detail, { cancelable: true });
     if (request.defaultPrevented) return;
-    // A listener may have written `value` itself (the controlled pattern), disabled the field or
-    // detached it; the commit rebuilds from the live list instead of overwriting that write.
     if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
-    if (this.value !== before) {
-      const live = [...this.value];
-      const liveSeen = this.allowDuplicates ? null : new Set(live);
-      const max = this.maxTagLimit;
-      for (const token of added) {
-        if (liveSeen?.has(token)) continue;
-        if (max !== null && live.length >= max) break;
-        liveSeen?.add(token);
-        live.push(token);
+
+    // Creation and add-request listeners can change the list or its constraints.
+    const live = [...this.value];
+    const liveSeen = this.allowDuplicates ? null : new Set(live);
+    const max = this.maxTagLimit;
+    const rejected: string[] = [];
+    for (const token of added) {
+      if (liveSeen?.has(token)) continue;
+      if (max !== null && live.length >= max) {
+        rejected.push(token);
+        continue;
       }
-      this.updateValue(live);
-    } else {
-      this.updateValue(next);
+      liveSeen?.add(token);
+      live.push(token);
     }
-    this.draft = overflow.join(Array.from(this.delimiter || ',')[0]);
+    if (live.length > this.value.length) this.updateValue(live);
+    this.draft = [...rejected, ...overflow].join(Array.from(this.delimiter || ',')[0]);
   }
 
   /** Removes every token the `lr-token-remove-request` listeners do not protect. */

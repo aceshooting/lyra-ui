@@ -238,3 +238,99 @@ it('retires queued provider work before invoking it and permits a fresh request'
     expect(test.control.state.rows.map(row => row.key)).to.deep.equal(['current']);
   } finally { test.disconnect(); }
 });
+
+it('refetches the oldest retained cursor after a long forward traversal', async () => {
+  const test = setup();
+  const calls: (string | null)[] = [];
+  const source: LyraCursorSource<Row, Query> = { revision: 1, scope: 'pages', query: async request => {
+    calls.push(request.cursor);
+    const index = Number(request.cursor ?? 0);
+    return page(String(index), index === 34 ? null : String(index + 1));
+  } };
+  try {
+    test.bind(source);
+    expect(await test.control.request(query, 1)).to.equal(true);
+    for (let index = 1; index <= 34; index++) expect(await test.control.next()).to.equal(true);
+    expect(test.control.state.navigation.atEnd).to.equal(true);
+    expect(test.control.state.navigation.historyTruncated).to.equal(true);
+    for (let index = 33; index >= 3; index--) {
+      expect(await test.control.previous()).to.equal(true);
+      expect(test.control.state.rows[0]?.key).to.equal(String(index));
+    }
+    expect(test.control.state.initial).to.equal(false);
+    expect(await test.control.previous()).to.equal(false);
+    expect(calls.slice(35)).to.deep.equal(Array.from({ length: 31 }, (_, i) => String(33 - i)));
+    expect(await test.control.request(query, 1)).to.equal(true);
+    expect(test.control.state.initial).to.equal(true);
+    expect(test.control.state.navigation.historyTruncated).to.equal(false);
+  } finally { test.disconnect(); }
+});
+
+it('rejects invalid limits before querying and permits recovery with a fresh binding', async () => {
+  const test = setup();
+  const limits: number[] = [];
+  const source: LyraCursorSource<Row, Query> = { revision: 1, scope: 'pages', query: async request => {
+    limits.push(request.limit);
+    return page('accepted');
+  } };
+  try {
+    for (const limit of [0, 501, NaN, 1.5]) {
+      test.bind(source);
+      expect(await test.control.request(query, limit)).to.equal(false);
+      expect(test.control.state.navigation.status).to.equal('error');
+      expect(await test.control.retry()).to.equal(false);
+    }
+    test.bind(source);
+    expect(await test.control.request(query, 500)).to.equal(true);
+    expect(limits).to.deep.equal([500]);
+  } finally { test.disconnect(); }
+});
+
+it('retains the replacement source installed by an abort listener during a competing request', async () => {
+  const test = setup();
+  const held = deferred<LyraCursorResult<Row>>();
+  const calls: string[] = [];
+  const replacement: LyraCursorSource<Row, Query> = { revision: 2, scope: 'replacement',
+    query: async () => { calls.push('replacement'); return page('replacement'); } };
+  const initial: LyraCursorSource<Row, Query> = { revision: 1, scope: 'initial', query: request => {
+    calls.push(request.query.search);
+    request.signal.addEventListener('abort', () => test.bind(replacement), { once: true });
+    return held.promise;
+  } };
+  try {
+    test.bind(initial);
+    const pending = test.control.request({ search: 'original' }, 1);
+    await tick();
+    const competing = test.control.request({ search: 'competing' }, 1);
+    expect(await pending).to.equal(false);
+    expect(await competing).to.equal(false);
+    held.resolve(page('obsolete'));
+    expect(await test.control.request(query, 1)).to.equal(true);
+    expect(test.control.state.rows.map(row => row.key)).to.deep.equal(['replacement']);
+    expect(calls).to.deep.equal(['original', 'replacement']);
+  } finally { held.resolve(page('obsolete')); test.disconnect(); }
+});
+
+it('rejects malformed bindings before reading the query method and preserves a valid identical binding', async () => {
+  const test = setup();
+  let reads = 0;
+  const source: LyraCursorSource<Row, Query> = { revision: 1, scope: 'scope',
+    get query() { reads++; return async () => page('current'); } };
+  try {
+    const binding = { source, revision: 1, scope: 'scope', epoch: 0, locale: 'en' };
+    for (const change of [{ epoch: -1 }, { scope: '' }]) {
+      test.control.bind({ ...binding, ...change });
+      expect(test.control.state.navigation.status).to.equal('error');
+      expect(await test.control.request(query, 1)).to.equal(false);
+    }
+    expect(reads).to.equal(0);
+    test.control.bind(binding);
+    expect(await test.control.request(query, 1)).to.equal(true);
+    test.control.bind({ ...binding });
+    expect(reads).to.equal(1);
+    expect(test.control.state.rows[0]?.key).to.equal('current');
+    test.control.bind(undefined);
+    expect(test.control.state.rows.length).to.equal(0);
+    expect(await test.control.request(query, 1)).to.equal(false);
+  } finally { test.disconnect(); }
+});

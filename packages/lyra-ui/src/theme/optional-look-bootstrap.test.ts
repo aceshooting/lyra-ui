@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { getLyraStyle, lyraThemeBootstrap, selectLyraLook, setLyraStyle } from './theme.js';
+import { getLyraStyle, lyraThemeBootstrap, selectLyraLook, setLyraStyle, startLyraStyle } from './theme.js';
 
 const loaderUrl = new URL('./optional-look-bootstrap.mjs', import.meta.url);
 const looks = new URL('../looks/', import.meta.url).href;
@@ -142,5 +142,52 @@ it('commits only the newest loaded look and preserves intervening style changes'
     if (cached === null) localStorage.removeItem('lyra-theme');
     else localStorage.setItem('lyra-theme', cached);
     document.adoptedStyleSheets = previousSheets;
+  }
+});
+
+
+it('keeps the bundled look after startup failure until a selection retry succeeds', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const oldRecord = localStorage.getItem('lyra-theme');
+  const previous = getLyraStyle();
+  const root = document.documentElement;
+  const previousSheets = document.adoptedStyleSheets;
+  const material = new CSSStyleSheet();
+  const response = await fetch(new URL('material.css', looks));
+  expect(response.ok).to.equal(true);
+  material.replaceSync(await response.text());
+  let loaded = false;
+  const loader: FixtureLoader = {
+    failed: 'material',
+    pending: '',
+    async ensure(look) {
+      if (look !== 'material' || !loaded) return false;
+      this.failed = '';
+      return true;
+    },
+  };
+  doc[loaderKey] = loader;
+  try {
+    localStorage.setItem('lyra-theme', JSON.stringify({ version: 2, look: 'material', mode: 'light' }));
+    startLyraStyle();
+    expect(root.getAttribute('data-lr-look')).to.equal('shadcn');
+    expect(await selectLyraLook('material')).to.equal(null);
+    expect(root.getAttribute('data-lr-look')).to.equal('shadcn');
+
+    loaded = true;
+    document.adoptedStyleSheets = [...previousSheets, material];
+    const retry = await selectLyraLook('material');
+    expect(retry?.changed).to.deep.equal(['look']);
+    expect(root.getAttribute('data-lr-look')).to.equal('material');
+    expect(getComputedStyle(root).getPropertyValue('--_lr-look-installed').trim()).to.equal('material-1');
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    setLyraStyle({ look: previous.look, mode: previous.mode });
+    if (oldRecord === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', oldRecord);
+    document.adoptedStyleSheets = previousSheets;
+    startLyraStyle();
   }
 });

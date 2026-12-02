@@ -67,3 +67,25 @@ it('leaves a drag unsnapped when a repeat expression ends after whitespace witho
   expect(el.positionInPixels).to.be.closeTo(294, 0.1);
   expect(el.position).to.be.closeTo(73.5, 0.1);
 });
+
+it('ignores negative string snap points instead of treating them as positive', async () => {
+  const el = await panel('-20px repeat(-30px) 25%');
+  await dragTo(el, 22);
+  expect(el.positionInPixels).to.be.closeTo(22, 0.1);
+
+  el.positionInPixels = 200;
+  await el.updateComplete;
+  await dragTo(el, 32);
+  expect(el.positionInPixels).to.be.closeTo(32, 0.1);
+
+  el.positionInPixels = 200;
+  await el.updateComplete;
+  await dragTo(el, 95);
+  expect(el.positionInPixels).to.be.closeTo(100, 0.1);
+});
+
+it('ignores overflowed percentage and zero-period candidates while retaining a valid snap point', async () => {
+  const el = await panel(`repeat(0px) ${'9'.repeat(308)}% 25%`);
+  await dragTo(el, 95);
+  expect(el.positionInPixels).to.be.closeTo(100, 0.1);
+});

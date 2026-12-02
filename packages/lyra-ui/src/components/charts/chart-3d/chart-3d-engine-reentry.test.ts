@@ -85,6 +85,26 @@ describe('lr-chart-3d renderer lifecycle re-entry', () => {
     });
   }
 
+  it('keeps the updated rows operable when a running renderer rejects replacement data', async () => {
+    const { el } = await mount();
+    const fallbacks: unknown[] = [];
+    el.addEventListener('lr-engine-fallback', event => fallbacks.push((event as CustomEvent).detail));
+    const fitButton = () => el.shadowRoot!.querySelector('[part~="fit-button"]');
+    await waitUntil(() => fitButton() !== null, 'the renderer did not become ready', { timeout: 5000 });
+
+    run.onStep = step => {
+      if (step === 'setData') throw new Error('in-place update failed');
+    };
+    el.data = { ...columns(), ids: ['new-a', 'new-b', 'new-c'] };
+    await waitUntil(() => fallbacks.length > 0 && fitButton() === null);
+    expect(fallbacks).to.deep.equal([{ from: 'webgl', to: 'list', reason: 'error' }]);
+    expect(run.disposed).to.equal(1);
+    expect(el.focusRow('b')).to.equal(false);
+    expect(el.focusRow('new-b')).to.equal(true);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="engine-notice"]')?.textContent?.trim().length).to.be.greaterThan(0);
+  });
+
   it('disposes a renderer the loader delivers after the element has already left', async () => {
     let deliver!: () => void;
     chart3dPointsLoader.override(() => new Promise((resolve) => { deliver = () => resolve({ createEngine: engine }); }));

@@ -446,6 +446,34 @@ describe('lr-multi-split per-panel collapse', () => {
     expect(Math.round(panel(split, 'b').getBoundingClientRect().height)).to.equal(Math.round(2.5 * rootFontSize()));
   });
 
+  it('uses the remembered expanded share when a folded pane becomes the floating drawer', async () => {
+    const split = await fourPanels();
+    split.sizes = [40, 30, 20, 10];
+    await split.updateComplete;
+    expect(split.collapsePanel('a')).to.equal(true);
+    await split.updateComplete;
+    expect(split.sizes[0]).to.equal(0);
+    const drawer = panel(split, 'a');
+    const control = document.createElement('button');
+    control.textContent = 'Drawer action';
+    drawer.append(control);
+
+    split.collapse = 'start';
+    split.collapseState = 'floating';
+    await waitUntil(() => drawer.hidden === true);
+    split.open = true;
+    await waitUntil(() => !drawer.hidden && drawer.getBoundingClientRect().width > 0);
+    const base = split.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    expect(drawer.getBoundingClientRect().width).to.be.closeTo(base.getBoundingClientRect().width * 0.4, 2);
+    expect(drawer.hasAttribute('data-panel-collapsed')).to.equal(true);
+
+    split.open = false;
+    split.collapseState = 'wide';
+    await waitUntil(() => !drawer.hidden && drawer.getAttribute('data-collapse-state') === null);
+    expect(drawer.hasAttribute('data-panel-collapsed')).to.equal(true);
+    expect(split.sizes[0]).to.equal(0);
+  });
+
   it('keeps the responsive collapse pane independent of per-panel folds', async () => {
     const split = await fixture<LyraMultiSplit>(html`<lr-multi-split
       collapse="start"

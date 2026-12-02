@@ -1,4 +1,6 @@
 import { expect } from '@open-wc/testing';
+import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
+import { warnThemeScopeUsage } from './dev-mode-attribute-warning.js';
 import { adoptLyraTokens, hasLyraTokens, lyraTokenLayerPending } from './document-tokens.js';
 import { DOCUMENT_TOKEN_CSS } from './document-token-css.generated.js';
 
@@ -111,4 +113,68 @@ describe('document token capability recovery', () => {
       expect(doc.adoptedStyleSheets.length).to.equal(count);
     } finally { restore(view, 'getComputedStyle', descriptor); element.remove(); }
   });
+});
+
+it('keeps the document themed when a static provider disappears before its pending root change', async () => {
+  const { element, doc } = frame();
+  try {
+    const provider = doc.createElement('style');
+    provider.textContent = DOCUMENT_TOKEN_CSS;
+    doc.head.append(provider);
+    adoptLyraTokens(doc);
+    expect(space(doc)).to.equal('0.75rem');
+    doc.documentElement.classList.add('app');
+    provider.remove();
+    adoptLyraTokens(doc);
+    const count = doc.adoptedStyleSheets.length;
+    expect(count).to.be.greaterThan(0);
+    await lyraTokenLayerPending();
+    expect(space(doc)).to.equal('0.75rem');
+    expect(doc.adoptedStyleSheets.length).to.equal(count);
+  } finally { element.remove(); }
+});
+
+it('uses imported application rules with static tokens and restores tokens after stylesheet removal', async () => {
+  const { element, doc } = frame();
+  const dependency = URL.createObjectURL(new Blob([':root { --app-gap: var(--lr-space-m); }'], { type: 'text/css' }));
+  const main = URL.createObjectURL(new Blob([`@import url("${dependency}");\n${DOCUMENT_TOKEN_CSS}`], { type: 'text/css' }));
+  try {
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = main;
+    const loaded = new Promise<void>((resolve, reject) => {
+      link.onload = () => resolve();
+      link.onerror = () => reject(new Error('Theme stylesheet did not load'));
+    });
+    doc.head.append(link);
+    await loaded;
+    adoptLyraTokens(doc);
+    doc.documentElement.setAttribute('data-lr-mode', 'dark');
+    await Promise.resolve();
+    expect(doc.defaultView!.getComputedStyle(doc.body).getPropertyValue('--app-gap').trim()).to.equal('0.75rem');
+    expect(space(doc)).to.equal('0.75rem');
+    link.remove();
+    adoptLyraTokens(doc);
+    await lyraTokenLayerPending();
+    expect(space(doc)).to.equal('0.75rem');
+    expect(doc.defaultView!.getComputedStyle(doc.body).getPropertyValue('--app-gap').trim()).to.equal('');
+  } finally { element.remove(); URL.revokeObjectURL(main); URL.revokeObjectURL(dependency); }
+});
+
+it('reports a missing token layer once and recognizes adoption on the next checkpoint', async () => {
+  const { element, doc } = frame();
+  try {
+    const host = doc.createElement('section');
+    doc.body.append(host);
+    const missing = await captureDevWarnings(() => {
+      warnThemeScopeUsage(host);
+      warnThemeScopeUsage(host);
+    });
+    expect(missing.filter(message => message.includes('document token layer is not adopted'))).to.have.length(1);
+    adoptLyraTokens(doc);
+    await lyraTokenLayerPending();
+    const restored = await captureDevWarnings(() => warnThemeScopeUsage(host));
+    expect(restored).to.deep.equal([]);
+    expect(space(doc)).to.equal('0.75rem');
+  } finally { element.remove(); }
 });

@@ -1,6 +1,9 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type { LyraVirtualList } from './virtual-list.class.js';
 import '../../lr-virtual-list.js';
+
+expectDevWarning('virtual-list-scroll-scaling');
 
 const TARGET = 100;
 const ROW_HEIGHT = 40;
@@ -126,4 +129,64 @@ describe('lr-virtual-list light projection recovery', () => {
     const comments = [...el.childNodes].filter((node) => node.nodeType === Node.COMMENT_NODE && /projection/.test(node.textContent ?? ''));
     expect(comments.length, 'exactly one projection anchor remains').to.equal(1);
   });
+});
+
+describe('lr-virtual-list native scroll after scaled navigation', () => {
+  it('retains the target alignment until the browser scrolls to a different position', async () => {
+    const count = 10_000_000;
+    const target = 3_456_789;
+    const list = await fixture<LyraVirtualList>(html`
+      <lr-virtual-list row-height="41" overscan="0" style="--lr-virtual-list-height:200px"
+        .source=${{ count, itemAt: (index: number) => index, keyAt: (index: number) => index }}
+        .renderItem=${(item: unknown) => html`Row ${item}`}
+      ></lr-virtual-list>
+    `);
+    await settle(list);
+    const scrollport = list.scrollContainer!;
+    const renderedTarget = () => list.renderedRows.find(row => row.dataset['rowIndex'] === String(target));
+    list.scrollToIndex(target, { align: 'start', behavior: 'auto' });
+    await waitUntil(() => Boolean(renderedTarget()));
+    await settle(list);
+    expect(renderedTarget()!.getBoundingClientRect().top).to.be.closeTo(scrollport.getBoundingClientRect().top, 1);
+    expect(list.offsetForIndex(target)).to.equal(target * 41);
+    const before = scrollport.scrollTop;
+    expect(before).to.be.lessThan(list.offsetForIndex(target));
+
+    scrollport.scrollTop = before + 1_000;
+    await waitUntil(() => !renderedTarget() && list.renderedRows.length > 0);
+    expect(list.renderedRows.every(row => Number(row.dataset['rowIndex']) > target)).to.equal(true);
+
+    list.scrollToIndex(target, { align: 'start', behavior: 'auto' });
+    await waitUntil(() => Boolean(renderedTarget()));
+    await settle(list);
+    expect(scrollport.scrollTop).to.be.closeTo(before, 1);
+    expect(renderedTarget()!.getBoundingClientRect().top).to.be.closeTo(scrollport.getBoundingClientRect().top, 1);
+  });
+});
+
+it('uses rendered scale across a slotted shadow host when navigating an external scroller', async () => {
+  const scroller = await fixture<HTMLElement>(html`
+    <div style="block-size:240px;overflow:auto;border:3px solid">
+      <div style="block-size:64px"></div>
+      <section style="scale:1.25 1.5;transform:scaleY(1.2);transform-origin:top left">
+        <lr-virtual-list overscan="2" row-height="40"
+          .items=${Array.from({ length: 200 }, (_, index) => index)}
+          .renderItem=${(item: unknown) => html`Row ${item}`}
+        ></lr-virtual-list>
+      </section>
+    </div>
+  `);
+  const host = scroller.querySelector('section')!;
+  const slot = document.createElement('slot');
+  slot.style.scale = '2';
+  host.attachShadow({ mode: 'open' }).append(slot);
+  const list = host.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  list.scrollElement = scroller;
+  await settle(list);
+  list.scrollToIndex(TARGET, { align: 'start', behavior: 'auto' });
+  const row = () => list.renderedRows.find(candidate => candidate.dataset['rowIndex'] === String(TARGET));
+  await waitUntil(() => Boolean(row()));
+  await settle(list);
+  expect(scroller.scrollTop).to.be.closeTo(64 + list.offsetForIndex(TARGET) * 1.8, 2);
+  expect(row()!.getBoundingClientRect().top).to.be.closeTo(scroller.getBoundingClientRect().top + scroller.clientTop, 2);
 });

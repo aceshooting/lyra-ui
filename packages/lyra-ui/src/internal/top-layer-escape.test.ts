@@ -523,3 +523,24 @@ it('keeps zero-specificity component styling above the lazy top-layer reset', as
     releaseTopLayer(surface);
   }
 });
+
+it('retires the bridge and popup when the native popup close reports it was already hidden', () => {
+  const popup = document.createElement('div');
+  const bridge = document.createElement('div');
+  document.body.append(bridge, popup);
+  try {
+    expect(promoteToTopLayer(bridge, popup)).to.equal(true);
+    expect(promoteToTopLayer(popup)).to.equal(true);
+    const hide = popup.hidePopover.bind(popup);
+    popup.hidePopover = () => {
+      hide();
+      throw new DOMException('Popover already hidden', 'InvalidStateError');
+    };
+    releaseTopLayer(popup);
+    for (const element of [popup, bridge]) {
+      expect(isOpen(element)).to.equal(false);
+      expect(element.hasAttribute('popover')).to.equal(false);
+      expect(element.hasAttribute(TOP_LAYER_ATTRIBUTE)).to.equal(false);
+    }
+  } finally { releaseTopLayer(popup); popup.remove(); bridge.remove(); }
+});

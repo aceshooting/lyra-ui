@@ -147,3 +147,28 @@ describe('lite-chart polar plots', () => {
     }
   });
 });
+
+it('names unlabeled slices and drops a queued legend focus when their data disappears', async () => {
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="doughnut" with-legend
+    .strings=${{ chartSeriesLabel: 'Unspecified count' }} .labels=${['', 'Other']}
+    .datasets=${[{ label: '', data: [4, 8] }]}></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  const items = () => [...root.querySelectorAll<HTMLButtonElement>('[part="legend-item"]')];
+  await waitUntil(() => slices(chart).length === 2);
+  expect(items().map(item => item.textContent?.trim())).to.deep.equal(['1', 'Other']);
+  expect(slices(chart)[0]!.getAttribute('aria-label')).to.include('Unspecified count');
+
+  await focusByKeyboard(items()[0]!);
+  items()[0]!.click();
+  chart.datasets = [];
+  await chart.updateComplete;
+  expect(slices(chart)).to.have.length(0);
+  expect(items()).to.have.length(0);
+  expect(root.activeElement?.matches('[part="slice"], [part="legend-item"]') ?? false).to.equal(false);
+
+  chart.datasets = [{ label: 'Count', data: [4, 8] }];
+  await waitUntil(() => items().length === 2);
+  items()[1]!.click();
+  await waitUntil(() => root.activeElement === slices(chart)[1]);
+  expect(slices(chart)[1]!.getAttribute('tabindex')).to.equal('0');
+});

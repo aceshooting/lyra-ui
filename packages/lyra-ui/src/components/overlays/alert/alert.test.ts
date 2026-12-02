@@ -1461,6 +1461,59 @@ for (const mountedAsToast of [false, true]) {
   });
 }
 
+it('checks document visibility at timeout even before the visibility event arrives', async () => {
+  const alert = await fixture<LyraAlert>(html`
+    <lr-alert duration="160" style=${motionless}>Saved</lr-alert>
+  `);
+  const previous = Object.getOwnPropertyDescriptor(document, 'hidden');
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  try {
+    await alert.show();
+    hidden = true;
+    // wait-reason: let the existing timer reach its deadline before delivering visibilitychange
+    await aTimeout(250);
+    expect(alert.open).to.equal(true);
+
+    const closed = oneEvent(alert, 'lr-close');
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect((await closed).detail.reason).to.equal('timeout');
+    expect(alert.open).to.equal(false);
+  } finally {
+    if (previous) Object.defineProperty(document, 'hidden', previous);
+    else Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+});
+
+it('ignores a queued expiry when the alert is hidden and reopened in the same turn', async () => {
+  const alert = await fixture<LyraAlert>(html`
+    <lr-alert duration="160" style=${motionless}>Saved</lr-alert>
+  `);
+  const previous = Object.getOwnPropertyDescriptor(document, 'hidden');
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  try {
+    await alert.show();
+    hidden = true;
+    // wait-reason: let the deadline pass while the document remains hidden
+    await aTimeout(250);
+    expect(alert.open).to.equal(true);
+
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    void alert.hide();
+    alert.duration = Infinity;
+    await alert.show();
+    expect(alert.open).to.equal(true);
+  } finally {
+    if (previous) Object.defineProperty(document, 'hidden', previous);
+    else Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+});
+
 it('keeps a hidden-start alert paused until hover and focus both leave', async () => {
   const original = Object.getOwnPropertyDescriptor(document, 'hidden');
   let hidden = true;

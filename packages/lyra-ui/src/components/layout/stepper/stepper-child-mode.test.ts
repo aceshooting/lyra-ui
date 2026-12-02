@@ -164,6 +164,46 @@ describe('lr-stepper child mode', () => {
     expect(el.active).to.equal('pay');
   });
 
+  it('reports the last rendered step when two synchronous requests skip an intermediate render', async () => {
+    const el = await fixture<LyraStepper>(three());
+    const requests: string[] = [];
+    const changes: string[] = [];
+    el.addEventListener('lr-before-step-change', ({ detail }) => {
+      requests.push(`${detail.previousName}>${detail.name}`);
+    });
+    el.addEventListener('lr-step-change', ({ detail }) => {
+      changes.push(`${detail.previousName}>${detail.name}`);
+    });
+
+    el.goTo('shipping');
+    el.goTo('pay');
+    await waitUntil(() => changes.length === 1);
+    expect(requests).to.deep.equal(['cart>shipping', 'shipping>pay']);
+    expect(changes).to.deep.equal(['cart>pay']);
+    expect(activeNames(el)).to.deep.equal(['pay']);
+  });
+
+  it('hides the current step without announcing a replacement when no visible step is reachable', async () => {
+    const el = await fixture<LyraStepper>(html`
+      <lr-stepper active="current" clickable>
+        <lr-step name="current">Current</lr-step>
+        <lr-step name="locked" disabled>Locked</lr-step>
+      </lr-stepper>
+    `);
+    const [current, locked] = stepsOf(el) as [LyraStep, LyraStep];
+    const changes: string[] = [];
+    el.addEventListener('lr-step-change', ({ detail }) => changes.push(detail.name));
+    current.hidden = true;
+    await waitUntil(() => !current.active && locked.active);
+    expect(stepsOf(el).map(step => step.tabStop)).to.deep.equal([false, false]);
+    expect(changes).to.deep.equal([]);
+
+    locked.disabled = false;
+    await waitUntil(() => locked.tabStop);
+    expect(activeNames(el)).to.deep.equal(['locked']);
+    expect(changes).to.deep.equal([]);
+  });
+
   it('renders status text and markers for each step state', async () => {
     const el = await fixture<LyraStepper>(html`
       <lr-stepper active="b">

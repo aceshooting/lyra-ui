@@ -85,3 +85,18 @@ it('accepts a programmatic accessibleLabel on the panel', async () => {
   const owner = el.shadowRoot!.querySelector('[part~="panel"]')!;
   expect(owner.getAttribute('aria-label')).to.equal('Quarterly results');
 });
+
+it('starts overlay focus management when opened while detached and then reinserted', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div><lr-responsive-panel mode="overlay" label="Reports"><button>Report action</button></lr-responsive-panel></div>
+  `);
+  const el = wrapper.querySelector<LyraResponsivePanel>('lr-responsive-panel')!;
+  const action = el.querySelector('button')!;
+  el.remove();
+  el.open = true;
+  wrapper.append(el);
+  await waitUntil(() => document.activeElement === action);
+  expect(el.open).to.equal(true);
+  el.close();
+  await waitUntil(() => !el.open);
+});

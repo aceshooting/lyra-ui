@@ -34,7 +34,8 @@ async function blobPixels(blob: Blob) {
   canvas.height = bitmap.height;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(bitmap, 0, 0);
-  return { width: bitmap.width, height: bitmap.height, at: (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data] };
+  bitmap.close();
+  return { width: canvas.width, height: canvas.height, at: (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data] };
 }
 
 function previewPixel(root: ShadowRoot, x: number, y: number): number[] {
@@ -221,6 +222,121 @@ describe('<lr-image-editor> markup', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+
+  it('previews a pointer shape, discards it on tool switch, and exports only the committed arrow and pen', async () => {
+    const { el, root } = await editor(html`<lr-image-editor .tools=${['rect', 'arrow', 'pen']}
+      style="--lr-image-editor-markup-color: rgb(255, 0, 255)" .src=${halves()}></lr-image-editor>`);
+    const canvas = root.querySelector('canvas')!;
+    const tool = (id: string) => root.querySelector<HTMLButtonElement>(`[data-tool="${id}"]`)!;
+    tool('rect').click();
+    await waitUntil(() => canvas.getAttribute('aria-description')?.includes('Press Enter'));
+    pointer(canvas, 'pointerdown', 0.125, 0.25);
+    pointer(canvas, 'pointermove', 0.375, 0.5);
+    await waitUntil(() => previewPixel(root, 100, 50)[2] === 255);
+    expect((await blobPixels(await el.exportBlob())).at(100, 50)).to.deep.equal([200, 0, 0, 255]);
+
+    canvas.style.setProperty('cursor', 'wait', 'important');
+    tool('arrow').click();
+    await el.updateComplete;
+    await waitUntil(() => previewPixel(root, 100, 50)[2] === 0);
+    pointer(canvas, 'pointerup', 0.375, 0.5);
+    expect(el.annotations).to.deep.equal([]);
+
+    pointer(canvas, 'pointerdown', 0.125, 0.5);
+    pointer(canvas, 'pointermove', 0.375, 0.5);
+    pointer(canvas, 'pointerup', 0.375, 0.5);
+    expect(el.annotations.map(({ tool }) => tool)).to.deep.equal(['arrow']);
+    tool('pen').click();
+    await el.updateComplete;
+    await nextFrame();
+    pointer(canvas, 'pointerdown', 0.625, 0.25);
+    pointer(canvas, 'pointermove', 0.75, 0.25);
+    pointer(canvas, 'pointerup', 0.875, 0.25);
+    expect(el.annotations.map(({ tool }) => tool)).to.deep.equal(['arrow', 'pen']);
+    const pixels = await blobPixels(await el.exportBlob());
+    expect(pixels.at(100, 100)).to.deep.equal([255, 0, 255, 255]);
+    expect(pixels.at(300, 50)).to.deep.equal([255, 0, 255, 255]);
+    expect(pixels.at(100, 50)).to.deep.equal([200, 0, 0, 255]);
+
+    tool('pen').click();
+    await el.updateComplete;
+    expect(canvas.hasAttribute('tabindex')).to.equal(false);
+    expect(canvas.hasAttribute('aria-description')).to.equal(false);
+    expect(canvas.style.getPropertyValue('cursor')).to.equal('wait');
+    expect(canvas.style.getPropertyPriority('cursor')).to.equal('important');
+  });
+
+  it('restores a caller preview when markup ends and exports a click-only pen dot', async () => {
+    const { el, root } = await editor(html`<lr-image-editor tools="pen" .src=${halves()}
+      style="--lr-image-editor-markup-color: rgb(255, 0, 255)"></lr-image-editor>`);
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Edited photo');
+    canvas.setAttribute('aria-description', 'Preview description');
+    canvas.tabIndex = -1;
+    canvas.style.setProperty('cursor', 'wait', 'important');
+    canvas.style.setProperty('touch-action', 'pan-y');
+    el.before(canvas);
+    try {
+      el.previewCanvas = canvas;
+      const pen = root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!;
+      pen.click();
+      await waitUntil(() => canvas.getAttribute('aria-description')?.includes('Press Enter'));
+      expect(canvas.tabIndex).to.equal(0);
+      expect(canvas.getAttribute('aria-description')).to.include('Preview description');
+      expect(canvas.style.getPropertyValue('touch-action')).to.equal('none');
+
+      pointer(canvas, 'pointerdown', 100.5 / 400, 100.5 / 200);
+      pointer(canvas, 'pointerup', 100.5 / 400, 100.5 / 200);
+      expect(el.annotations[0]?.points.length).to.equal(1);
+      const pixels = await blobPixels(await el.exportBlob());
+      expect(pixels.at(100, 100)[2]).to.be.greaterThan(100);
+      expect(pixels.at(110, 110)).to.deep.equal([200, 0, 0, 255]);
+
+      pen.click();
+      await waitUntil(() => canvas.getAttribute('aria-description') === 'Preview description');
+      expect(canvas.tabIndex).to.equal(-1);
+      expect(canvas.style.getPropertyValue('touch-action')).to.equal('pan-y');
+      expect(canvas.style.getPropertyValue('cursor')).to.equal('wait');
+      expect(canvas.style.getPropertyPriority('cursor')).to.equal('important');
+    } finally {
+      canvas.remove();
+    }
+  });
+
+  it('straightens an opaque redaction with the bitmap and restores it through toolbar history', async () => {
+    const { el, root } = await editor(html`<lr-image-editor tools="redact"
+      style="--lr-image-editor-redact-color: rgb(0 0 255 / 0.2)" .src=${halves()}></lr-image-editor>`);
+    el.annotations = [
+      { tool: 'redact', points: [[160, 70], [240, 130]] },
+      { tool: 'arrow', points: [[150, 100], [250, 100]] },
+    ];
+    el.editState = { ...el.editState, straighten: 8 };
+    await el.updateComplete;
+    const pixels = await blobPixels(await el.exportBlob());
+    const x = Math.floor(pixels.width / 2);
+    const y = Math.floor(pixels.height / 2);
+    expect(pixels.at(x - 15, y)).to.deep.equal([0, 0, 255, 255]);
+    expect(pixels.at(x + 15, y)).to.deep.equal([0, 0, 255, 255]);
+    expect(pixels.at(x + 80, y)).to.deep.equal([0, 200, 0, 255]);
+
+    const events: number[] = [];
+    el.addEventListener('lr-annotation-change', event => events.push(event.detail.annotations.length));
+    el.reset();
+    await el.updateComplete;
+    const undo = root.querySelector<HTMLButtonElement>('[data-history="undo"]')!;
+    const redo = root.querySelector<HTMLButtonElement>('[data-history="redo"]')!;
+    await focusByKeyboard(undo);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(undo.disabled).to.equal(true);
+    expect(root.activeElement?.getAttribute('data-tool')).to.equal('redact');
+    await sendKeys({ press: 'Control+y' });
+    await el.updateComplete;
+    expect(events).to.deep.equal([0, 2, 0]);
+    expect(redo.disabled).to.equal(true);
+    expect((await blobPixels(await el.exportBlob())).at(185, 100)).to.deep.equal([200, 0, 0, 255]);
   });
 
   it('disables drawing tools while the crop box is shown', async () => {

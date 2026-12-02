@@ -54,6 +54,46 @@ describe('lr-map camera reporting after native read retirement', () => {
   });
   afterEach(() => { fixtureCleanup(); restore(); });
 
+  it('ignores queued input and camera events from the previous peer after reconnection', async () => {
+    const { wrapper, element, peer } = await mount();
+    const events = ['click', 'mousemove', 'move', 'moveend', 'boxzoomend', 'load', 'error'];
+    const queued = events.map(type => ({ type, listeners: [...peer.listeners.get(type) ?? []] }));
+    expect(queued.every(entry => entry.listeners.length > 0)).to.equal(true);
+    element.remove();
+    await twoFrames();
+    wrapper.append(element);
+    const replacement = await ready(element);
+    const moves = reports(element, 'lr-map-move'), views = reports(element, 'lr-map-view-change');
+    let clicks = 0, loads = 0;
+    element.addEventListener('lr-map-click', () => { clicks++; });
+    element.addEventListener('lr-map-load', () => { loads++; });
+    for (const { type, listeners } of queued) {
+      for (const listener of listeners) listener({ type, point: { x: 1, y: 1 }, lngLat: { lng: 2, lat: 3 },
+        originalEvent: new MouseEvent('mouseup') });
+    }
+    await twoFrames();
+    expect([clicks, loads, moves.length, views.length]).to.deep.equal([0, 0, 0, 0]);
+    replacement.center = { lng: 7, lat: 9 };
+    settleUserCamera(replacement);
+    expect(views.map(view => view.center)).to.deep.equal([[7, 9]]);
+  });
+
+  it('retires old playback progress when a follow camera observer replaces the track', async () => {
+    const { element } = await mount();
+    element.playbackFollow = true;
+    element.playbackTrack = [{ time: 0, longitude: 1, latitude: 2 }, { time: 100, longitude: 4, latitude: 5 }];
+    await element.updateComplete; await twoFrames();
+    const times: number[] = [];
+    element.addEventListener('lr-map-playback-progress', event => { times.push(event.detail.time); });
+    element.addEventListener('lr-map-view-change', () => {
+      element.playbackTrack = [{ time: 1000, longitude: 6, latitude: 7 }, { time: 2000, longitude: 8, latitude: 9 }];
+    }, { once: true });
+    expect(element.seekTrack(100)).to.equal(true);
+    await element.updateComplete; await twoFrames();
+    expect(times).to.deep.equal([1000]);
+    expect(element.center).to.deep.equal([6, 7]);
+  });
+
   for (const method of ['getCenter', 'getBounds'] as const) {
     it(`does not publish a queued move when ${method} retires the peer while returning valid data`, async () => {
       const { wrapper, element, peer } = await mount();
@@ -83,6 +123,29 @@ describe('lr-map camera reporting after native read retirement', () => {
       replacement.center = { lng: 31, lat: 42 }; replacement.fire('move');
       await waitUntil(() => moves.length === 1, 'a replacement peer can report movement');
       expect(moves[0]!.center).to.deep.equal([31, 42]);
+    });
+  }
+
+  for (const edge of ['getWest', 'getSouth', 'getEast', 'getNorth'] as const) {
+    it(`stops reading and publishing bounds when ${edge} retires the peer`, async () => {
+      const { element, peer } = await mount();
+      const views = reports(element, 'lr-map-view-change');
+      const bounds = peer.getBounds();
+      const reads: string[] = [];
+      for (const method of ['getWest', 'getSouth', 'getEast', 'getNorth'] as const) {
+        const original = bounds[method];
+        bounds[method] = () => {
+          reads.push(method);
+          if (method === edge) element.remove();
+          return original();
+        };
+      }
+      peer.getBounds = () => bounds;
+      settleUserCamera(peer);
+      expect(reads.at(-1)).to.equal(edge);
+      expect(views.length).to.equal(0);
+      await Promise.resolve();
+      expect(peer.removed).to.equal(true);
     });
   }
 

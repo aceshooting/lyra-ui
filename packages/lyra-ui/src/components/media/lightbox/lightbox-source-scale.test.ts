@@ -231,6 +231,51 @@ it('shows a bounded thumbnail strip in source mode that reads only the strip win
   el.open = false;
 });
 
+it('clears loading strip descriptors when a source is replaced with the gallery open', async () => {
+  const count = 3;
+  let pending: { request: LyraSourceRangeRequest; settle: () => void } | undefined;
+  const source: Source = {
+    revision: 1,
+    images: {
+      count,
+      read: request => {
+        if (request.limit === 1) return Promise.resolve([record(request.offset, 'Original')]);
+        return new Promise(resolve => {
+          pending = { request, settle: () => resolve(Array.from({ length: request.limit },
+            (_, offset) => record(request.offset + offset, 'Obsolete'))) };
+        });
+      },
+    },
+  };
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox with-thumbnails .imageSource=${source}></lr-lightbox>`);
+  try {
+    await el.show();
+    await ready(el, 'Original 0');
+    await waitUntil(() => pending !== undefined, 'original strip read');
+    const strip = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="thumbnail"]')];
+    expect(strip().map(button => button.getAttribute('aria-label'))).to.deep.equal([
+      'Image 1 of 3', 'Image 2 of 3', 'Image 3 of 3',
+    ]);
+
+    el.imageSource = { revision: 2, images: { count, itemAt: index => record(index, 'Current') } };
+    expect(pending!.request.signal.aborted).to.equal(true);
+    pending!.settle();
+    await ready(el, 'Current 0');
+    await waitUntil(() => strip()[2]?.getAttribute('aria-label') === 'Current 2',
+      'replacement strip descriptors');
+    expect(strip().map(button => button.getAttribute('aria-label'))).to.deep.equal([
+      'Current 0', 'Current 1', 'Current 2',
+    ]);
+    strip()[1]!.click();
+    await ready(el, 'Current 1');
+    expect(el.index).to.equal(1);
+    expect(strip()[1]!.getAttribute('aria-current')).to.equal('true');
+  } finally {
+    pending?.settle();
+    await el.close();
+  }
+});
+
 it('uses a data-mode image thumbnail in the strip', async () => {
   const thumb = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="2" height="2"%3E%3C/svg%3E';
   const el = await fixture<LyraLightbox>(html`<lr-lightbox with-thumbnails .images=${[{ src, alt: 'A', thumbnail: thumb }, { src, alt: 'B' }]}></lr-lightbox>`);

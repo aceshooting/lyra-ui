@@ -55,6 +55,52 @@ describe('lr-flow-canvas keyboard connect boundaries', () => {
     expect(connectTargets(el)).to.deep.equal([]);
   });
 
+  it('announces the current target name when the connection listener renames it', async () => {
+    const el = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas connectable style="width: 600px; height: 300px" .nodes=${pair}
+        .strings=${{ flowConnectCommitted: 'Connected {source} to {target}' }}></lr-flow-canvas>
+    `);
+    const connects = countEvents(el, 'lr-connect');
+    el.addEventListener('lr-connect', () => {
+      el.nodes = [pair[0]!, { ...pair[1]!, data: { label: 'Review' } }];
+    });
+    const control = nodeControl(el, 'a');
+    key(control, 'c');
+    await el.updateComplete;
+    key(control, 'Enter');
+    const mirror = el.shadowRoot!.querySelector('[part="live-region"]')!;
+    await waitUntil(() => mirror.textContent?.startsWith('Connected') === true);
+    expect(mirror.textContent).to.equal('Connected Node Fetch to Node Review');
+    expect(connects.details).to.deep.equal([{ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }]);
+  });
+
+  it('ignores held connection shortcuts without losing the target or activating a node', async () => {
+    const el = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas connectable style="width: 600px; height: 300px" .nodes=${pair}></lr-flow-canvas>
+    `);
+    const connects = countEvents(el, 'lr-connect');
+    const activations = countEvents(el, 'lr-node-activate');
+    const control = nodeControl(el, 'a');
+
+    expect(key(control, 'c', { repeat: true }).defaultPrevented).to.equal(true);
+    await el.updateComplete;
+    expect(connectTargets(el)).to.deep.equal([]);
+    key(control, 'c');
+    await el.updateComplete;
+    expect(connectTargets(el)).to.deep.equal(['b']);
+    expect(key(control, 'Enter', { repeat: true }).defaultPrevented).to.equal(true);
+    await el.updateComplete;
+    expect(connectTargets(el)).to.deep.equal(['b']);
+    expect(connects.count).to.equal(0);
+
+    key(control, 'Enter');
+    key(control, 'Enter', { repeat: true });
+    await el.updateComplete;
+    expect(connects.count).to.equal(1);
+    expect(activations.count).to.equal(0);
+    expect(connectTargets(el)).to.deep.equal([]);
+  });
+
   it('does not enter connect mode when every other node is already linked from the source', async () => {
     const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable style="width:600px;height:300px"
       .nodes=${pair} .edges=${[{ id: 'a-b', source: 'a', target: 'b' }]}></lr-flow-canvas>`);

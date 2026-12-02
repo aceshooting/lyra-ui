@@ -73,6 +73,25 @@ describe('map overlays and data', () => {
       expect(fill.paint['fill-outline-color']).to.deep.equal(['case', hasValue, fill.paint['fill-color'], '#222222']);
     });
 
+    it('replaces its choropleth source without taking a basemap source with the requested name', async () => {
+      const harness = await liveScriptedMap(el => { el.choropleth = choropleth({ sourceId: 'original' }); });
+      await loadStyle(harness);
+      const { engine, el } = harness;
+      engine.addSource('next', { type: 'geojson', data: COLLECTION });
+      const foreign = engine.getSource('next');
+      el.choropleth = choropleth({ sourceId: 'next' });
+      await el.updateComplete;
+      await waitUntil(() => engine.layers.has('lr-choropleth-next-fill'));
+      expect(engine.sources.has('original')).to.equal(false);
+      expect(engine.layers.has('original-fill')).to.equal(false);
+      expect(engine.getSource('next') === foreign).to.equal(true);
+      el.choropleth = undefined;
+      await el.updateComplete;
+      await waitUntil(() => !engine.layers.has('lr-choropleth-next-fill'));
+      expect(engine.sources.has('lr-choropleth-next')).to.equal(false);
+      expect(engine.getSource('next') === foreign).to.equal(true);
+    });
+
     it('wraps a step ramp too, and falls back to the neutral tone for an empty noData record', async () => {
       const harness = await liveScriptedMap((el) => {
         el.choropleth = choropleth({ interpolation: 'step', noData: {} });
@@ -382,6 +401,28 @@ describe('map overlays and data', () => {
       expect(source!.leafRequests).to.deep.equal([]);
       source!.getClusterLeaves = () => Promise.reject(new Error('Cluster no longer exists.'));
       expect(await harness.el.getClusterLeaves('pins', 7)).to.deep.equal([]);
+    });
+
+    it('recovers from a callback lookup error and caps oversized worker pages', async () => {
+      const harness = await liveScriptedMap(el => {
+        el.dataLayers = [{ sourceId: 'pins', geojson: COLLECTION, cluster: {} }];
+      });
+      await loadStyle(harness);
+      const [source] = [...harness.engine.sources.values()];
+      if (!source) throw new Error('Expected the clustered source');
+      source.getClusterLeaves = (_id, _limit, _offset, callback) => {
+        callback?.(new Error('Cluster was evicted'), leaves);
+      };
+      expect(await harness.el.getClusterLeaves('pins', 7)).to.deep.equal([]);
+      source.getClusterLeaves = (_id, _limit, _offset, callback) => {
+        callback?.(null);
+      };
+      expect(await harness.el.getClusterLeaves('pins', 8)).to.deep.equal([]);
+      source.getClusterLeaves = (id, limit, offset, callback) => {
+        expect([id, limit, offset]).to.deep.equal([8, 2, 1]);
+        callback?.(null, leaves);
+      };
+      expect((await harness.el.getClusterLeaves(' pins ', 8, { limit: 2, offset: 1 })).map(leaf => leaf.id)).to.deep.equal([1, 2]);
     });
 
     for (const change of ['data', 'style', 'disconnect', 'imperative update'] as const) {

@@ -24,6 +24,31 @@ describe('treemap layout limits', () => {
     expect(rects.filter(rect => rect.width === 0).length).to.be.greaterThan(0);
   });
 
+  it('admits the scanned prefix and reports the node budget once', () => {
+    const nodes = Array.from({ length: 10_001 }, (_, index) => ({ id: String(index), label: 'Region', value: 1 }));
+    const reasons: TreemapOmission[] = [];
+    const rects = layoutTreemap(nodes, 600, 400, reason => reasons.push(reason));
+    expect(rects.length).to.equal(10_000);
+    expect(rects.some(rect => rect.id === '9999')).to.equal(true);
+    expect(rects.some(rect => rect.id === '10000')).to.equal(false);
+    expect(reasons).to.deep.equal(['input']);
+  });
+
+  it('preserves the data and hierarchy of a branch below coordinate precision', () => {
+    const large = [5, 4, 3, 2, 1].map((value, index) => ({ id: String(index), label: String(value), value }));
+    const tiny = { id: 'group', label: 'Small group', children: [{ id: 'child', label: 'Detail', value: 1e-16 }] };
+    const reasons: TreemapOmission[] = [];
+    const rects = layoutTreemap([...large, tiny], 120, 100, reason => reasons.push(reason));
+    const visible = rects.filter(rect => rect.width > 0 && rect.height > 0);
+    expect(visible.map(rect => rect.id)).to.deep.equal(large.map(node => node.id));
+    expect(visible.reduce((area, rect) => area + rect.width * rect.height, 0)).to.be.closeTo(12_000, 1e-8);
+    expect(rects.slice(-2).map(rect => [rect.id, rect.parentId, rect.depth, rect.value, rect.width, rect.height])).to.deep.equal([
+      ['group', null, 0, 1e-16, 0, 0],
+      ['child', 'group', 1, 1e-16, 0, 0],
+    ]);
+    expect(reasons).to.deep.equal(['size']);
+  });
+
   it('reports rejected IDs and leaf values as an invalid omission, but not a zero leaf', () => {
     const reasons: TreemapOmission[] = [];
     layoutTreemap([{ id: 'a', label: 'a', value: 1 }, { id: 'z', label: 'z', value: 0 }], 10, 10, reason => reasons.push(reason));

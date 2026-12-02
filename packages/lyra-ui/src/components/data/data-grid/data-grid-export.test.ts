@@ -614,6 +614,19 @@ it("copies and raises a context menu from the grid keyboard contract", async () 
     selection.selectAllChildren(note);
     expect(pressCopy(), "text selection keeps native copy").to.equal(false);
     expect(written).to.equal("");
+
+    const composedRanges = Object.getOwnPropertyDescriptor(selection, "getComposedRanges");
+    Object.defineProperty(selection, "getComposedRanges", {
+      configurable: true,
+      value: () => { throw new TypeError("Only positional shadow roots are supported"); },
+    });
+    try {
+      expect(pressCopy(), "legacy selection API preserves native copy").to.equal(false);
+      expect(written).to.equal("");
+    } finally {
+      if (composedRanges) Object.defineProperty(selection, "getComposedRanges", composedRanges);
+      else Reflect.deleteProperty(selection, "getComposedRanges");
+    }
     selection.removeAllRanges();
     note.remove();
     // So does a text selection made inside a cell of the grid's own shadow tree.

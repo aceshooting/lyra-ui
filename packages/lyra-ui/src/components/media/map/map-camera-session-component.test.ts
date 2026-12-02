@@ -99,6 +99,21 @@ describe('map camera session component attachment', () => {
     expect(() => acquire(element)).to.throw(); peer.getCanvas = original;
     expect(acquire(element).lease.current()).to.equal(true);
   });
+  for (const missing of ['canvas', 'addEventListener', 'removeEventListener'] as const) {
+    it(`rejects an incomplete context observer capability (${missing}) and releases the camera for another owner`, async () => {
+      const { element, peer } = await mount();
+      const original = peer.getCanvas;
+      const canvas = missing === 'canvas' ? null : Object.create(peer.canvas) as HTMLCanvasElement;
+      if (canvas) Object.defineProperty(canvas, missing, { value: undefined });
+      Reflect.set(peer, 'getCanvas', () => canvas);
+      expect(() => acquire(element)).to.throw('unavailable');
+      peer.getCanvas = original;
+      const { lease } = acquire(element);
+      expect(lease.capture().center).to.deep.equal([0, 0]);
+      lease.release();
+    });
+  }
+
   it('does not install context observers after acquisition disconnects reentrantly', async () => {
     const { wrapper, element, peer } = await mount(); let registrations = 0;
     Object.defineProperty(peer.canvas, 'addEventListener', { configurable: true, value: () => { registrations++; } });

@@ -251,6 +251,35 @@ describe('lr-lightbox slotted items', () => {
       el.open = false;
     });
 
+    it('leaves a zoomed slide in place and wraps the same drag after zoom resets', async () => {
+      const el = await gallery();
+      el.loop = true;
+      await el.show();
+      try {
+        const zoom = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-button"]')!;
+        const slide = slideOf(el);
+        const target = stage(el);
+        zoom.click();
+        await waitUntil(() => zoom.getAttribute('aria-label') !== 'Zoom in');
+        touch(target, 'pointerdown', 100);
+        touch(target, 'pointermove', 200);
+        touch(target, 'pointerup', 200);
+        expect(el.index).to.equal(0);
+        expect(offset(slide)).to.equal(0);
+
+        zoom.click();
+        await waitUntil(() => zoom.getAttribute('aria-label') === 'Zoom in');
+        const changed = oneEvent(el, 'lr-item-change');
+        touch(target, 'pointerdown', 100);
+        touch(target, 'pointermove', 200);
+        expect(offset(slide)).to.be.closeTo(100, 0.5);
+        touch(target, 'pointerup', 200);
+        expect((await changed).detail.index).to.equal(2);
+      } finally {
+        await el.close();
+      }
+    });
+
     it('settles back on pointercancel and on a mostly vertical drag', async () => {
       const el = await gallery();
       el.open = true;
@@ -443,6 +472,33 @@ describe('lr-lightbox slotted items', () => {
     await el.updateComplete;
     expect(el.index).to.equal(1);
     el.open = false;
+  });
+
+  it('shows a video fallback and image preview in the same thumbnail strip', async () => {
+    const el = await fixture<LyraLightbox>(html`
+      <lr-lightbox label="Mixed gallery" with-thumbnails>
+        <lr-lightbox-item type="video" src=${clip} alt="Tour clip"></lr-lightbox-item>
+        <lr-lightbox-item src=${svg('red')} alt="Gallery photo"></lr-lightbox-item>
+      </lr-lightbox>
+    `);
+    await el.show();
+    try {
+      const [video, photo] = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="thumbnail"]')];
+      expect(video!.getAttribute('aria-label')).to.equal('Tour clip');
+      expect(video!.getAttribute('aria-current')).to.equal('true');
+      expect(video!.querySelectorAll('img').length).to.equal(0);
+      expect(video!.querySelectorAll('svg').length).to.equal(1);
+      expect(photo!.getAttribute('aria-label')).to.equal('Gallery photo');
+      expect(photo!.querySelector('img')!.getAttribute('src')).to.equal(svg('red'));
+      photo!.click();
+      await el.updateComplete;
+      expect(el.index).to.equal(1);
+      expect(video!.getAttribute('aria-current')).to.equal('false');
+      expect(photo!.getAttribute('aria-current')).to.equal('true');
+      expect(el.shadowRoot!.querySelectorAll('[part="video"]').length).to.equal(0);
+    } finally {
+      await el.close();
+    }
   });
 
   it('plays a video item in a native video and pauses it when the slide changes or the viewer closes', async () => {

@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-chat-viewport.js';
 import '../../lr-chat-message.js';
 import '../../lr-streaming-text.js';
@@ -165,4 +165,31 @@ describe('lr-chat-viewport live-settle', () => {
     await viewport.updateComplete;
     expect(viewport.liveSettle).to.equal(null);
   });
+});
+
+it('settles a text-only append without requiring a message element', async () => {
+  const viewport = await fixture<LyraChatViewport>(
+    html`<lr-chat-viewport live="polite" live-settle=${SETTLE}></lr-chat-viewport>`,
+  );
+  const node = document.createTextNode('Plain reply');
+  viewport.append(node);
+  expect(sinkTexts('polite')).to.deep.equal([]);
+  await waitUntil(() => sinkTexts('polite').includes('Plain reply'), 'text-only reply settles');
+  expect(sinkTexts('polite')).to.deep.equal(['Plain reply']);
+});
+
+it('cancels the scheduled sample when a pending child leaves the viewport', async () => {
+  const viewport = await fixture<LyraChatViewport>(
+    html`<lr-chat-viewport live="polite" live-settle=${SETTLE}></lr-chat-viewport>`,
+  );
+  const obsolete = document.createElement('p');
+  obsolete.textContent = 'Former reply';
+  viewport.append(obsolete);
+  await nextFrame();
+  obsolete.remove();
+  const current = document.createElement('p');
+  current.textContent = 'Current reply';
+  viewport.append(current);
+  await waitUntil(() => sinkTexts('polite').includes('Current reply'), 'the surviving child settles');
+  expect(sinkTexts('polite')).to.deep.equal(['Current reply']);
 });

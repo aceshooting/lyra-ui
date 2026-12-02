@@ -715,6 +715,46 @@ describe('lr-video-playlist public contract', () => {
     expect(aPlayback.playCalls).to.equal(0);
   });
 
+  it('keeps the auto-advanced item selected after autoplay is refused and allows a retry', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist>
+        <lr-video title="A"></lr-video><lr-video title="B"></lr-video>
+        <lr-video title="C"></lr-video>
+      </lr-video-playlist>
+    `);
+    await settle(el);
+    const [a, b, c] = childVideos(el);
+    stubPlayback(a!);
+    const bPlayback = stubPlayback(b!);
+    const cPlayback = stubPlayback(c!);
+    const native = media(b!);
+    const play = native.play;
+    let attempts = 0;
+    Object.defineProperty(native, 'play', {
+      configurable: true,
+      value: () => {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.reject(new DOMException('Autoplay refused', 'NotAllowedError'))
+          : play.call(native);
+      },
+    });
+    const selections: number[] = [];
+    el.addEventListener('lr-video-change', event => selections.push(event.detail.currentIndex));
+    a!.dispatchEvent(new Event('ended'));
+    await settle(el);
+    expect(attempts).to.equal(1);
+    expect(b!.hidden).to.equal(false);
+    expect(bPlayback.paused).to.equal(true);
+    expect(cPlayback.playCalls).to.equal(0);
+    expect(selections).to.deep.equal([1]);
+
+    await b!.play();
+    expect(attempts).to.equal(2);
+    expect(bPlayback.paused).to.equal(false);
+    expect(selections).to.deep.equal([1]);
+  });
+
   it('supports explicit auto-advance and repeat-one/repeat-all modes', async () => {
     const el = await fixture<LyraVideoPlaylist>(html`
       <lr-video-playlist><lr-video title="A"></lr-video><lr-video title="B"></lr-video></lr-video-playlist>

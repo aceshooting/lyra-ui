@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-toast.js';
 import type { LyraToast } from '../../lr-toast.js';
@@ -11,6 +11,37 @@ function deepActive(): Element | null {
 }
 
 describe('lr-toast-item focus return', () => {
+  it('pauses timeout across real focus moves within the toast and resumes after blur', async () => {
+    const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+    const item = await region.create({
+      message: 'Saved',
+      duration: 2000,
+      action: { label: 'Undo', onClick: () => {} },
+    });
+    try {
+      await waitUntil(() => item.hasAttribute('data-visible'), 'toast visible');
+      const action = item.querySelector<HTMLButtonElement>('button')!;
+      const close = item.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+      await focusByKeyboard(action);
+      await sendKeys({ press: 'Tab' });
+      expect(deepActive() === close).to.equal(true);
+      item.duration = 200;
+      await item.updateComplete;
+      // wait-reason: exceed the full timeout while keyboard focus is inside the toast
+      await aTimeout(250);
+      expect(item.isConnected).to.equal(true);
+
+      const closed = oneEvent(item, 'lr-close');
+      const hidden = oneEvent(item, 'lr-after-hide');
+      close.blur();
+      expect((await closed).detail.reason).to.equal('timeout');
+      await hidden;
+      expect(item.isConnected).to.equal(false);
+    } finally {
+      if (item.isConnected) await item.hide();
+    }
+  });
+
   it('returns focus to the control focus arrived from when the only toast is dismissed', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div>

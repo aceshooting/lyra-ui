@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import type { LyraElementPickDetail, LyraElementPicker } from './element-picker.class.js';
 import { describePickedElement } from './element-picker-label.js';
 import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-element-picker.js';
 
@@ -254,6 +255,91 @@ describe('<lr-element-picker>', () => {
     expect(highlightedId(picker)).to.equal('card-head');
   });
 
+  it('navigates through boxed assigned and fallback slot content in rendered order', async () => {
+    const { picker, root } = await stage();
+    const host = document.createElement('section');
+    host.id = 'card';
+    host.attachShadow({ mode: 'open' }).innerHTML = `
+      <div style="display: contents">
+        <slot name="assigned"></slot>
+        <slot name="empty"><button id="fallback">Fallback action</button></slot>
+      </div>
+      <button style="display: none">Hidden action</button>
+      <button id="last-in-card">Last action</button>
+    `;
+    const assigned = document.createElement('button');
+    assigned.slot = 'assigned';
+    assigned.id = 'assigned';
+    assigned.textContent = 'Assigned action';
+    host.append(assigned);
+    root.prepend(host);
+    await activate(picker);
+    await moveTo(assigned);
+    await waitUntil(() => highlightedId(picker) === 'assigned');
+
+    await sendKeys({ press: 'ArrowUp' });
+    expect(highlightedId(picker)).to.equal('card');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('assigned');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('fallback');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('last-in-card');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('last-in-card');
+  });
+
+  it('flips the tooltip above a bottom-edge target, redraws it after a viewport event and clears it on removal', async () => {
+    const { picker, root } = await stage();
+    const target = root.querySelector<HTMLButtonElement>('#last')!;
+    target.style.position = 'fixed';
+    target.style.insetBlockEnd = '2px';
+    await activate(picker);
+    await moveTo(target);
+    await waitUntil(() => highlightedId(picker) === 'last');
+    await picker.updateComplete;
+
+    const tooltip = () => picker.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]');
+    expect(tooltip()?.dataset['placement']).to.equal('above');
+    expect(tooltip()!.getBoundingClientRect().bottom).to.be.at.most(target.getBoundingClientRect().top + 1);
+
+    target.style.insetBlockEnd = '160px';
+    window.dispatchEvent(new Event('resize'));
+    await picker.updateComplete;
+    expect(tooltip()?.dataset['placement']).to.equal('below');
+    await waitUntil(
+      () => Math.abs(outline(picker)!.getBoundingClientRect().top - target.getBoundingClientRect().top) < 1,
+      'outline reaches the moved target after its transition',
+    );
+
+    target.remove();
+    window.dispatchEvent(new Event('scroll'));
+    await picker.updateComplete;
+    expect(highlightedId(picker)).to.equal('');
+    expect(Boolean(outline(picker))).to.equal(false);
+  });
+
+  it('keeps picking when Enter is pressed after the highlighted element is removed', async () => {
+    const { picker, root } = await stage();
+    const target = root.querySelector('#last')!;
+    await activate(picker);
+    await moveTo(target);
+    await waitUntil(() => highlightedId(picker) === 'last');
+
+    let picks = 0;
+    picker.addEventListener('lr-element-pick', () => { picks += 1; });
+    target.remove();
+    await sendKeys({ press: 'Enter' });
+    expect(picks).to.equal(0);
+    expect(picker.active).to.equal(true);
+    expect(highlightedId(picker)).to.equal('');
+
+    const next = root.querySelector('#first')!;
+    const picked = oneEvent(picker, 'lr-element-pick');
+    await sendMouse({ type: 'click', position: center(next) });
+    expect((await picked).detail.element.id).to.equal('first');
+  });
+
   it('ignores elements matching exclude, with their composed subtrees', async () => {
     const { picker, root } = await stage('#section');
     await activate(picker);
@@ -278,6 +364,49 @@ describe('<lr-element-picker>', () => {
     expect(describePickedElement(root.querySelector('#editable')!)).to.equal('div');
     expect(describePickedElement(root)).to.not.include('Mango');
     expect(describePickedElement(root)).to.not.include('private');
+  });
+
+  it('names editable descendants from hidden labels without exposing the edited text', async () => {
+    const { picker, root } = await stage();
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    editor.innerHTML = '<span id="part-of-draft" aria-labelledby="unknown part-of-draft editor-label">Draft text</span>';
+    root.prepend(editor);
+    const label = document.createElement('span');
+    label.id = 'editor-label';
+    label.hidden = true;
+    label.textContent = 'Article title';
+    root.prepend(label);
+    const target = editor.querySelector('span')!;
+    await activate(picker);
+    await moveTo(target);
+    await waitUntil(() => highlightedId(picker) === 'part-of-draft');
+    expect(tooltipText(picker)).to.equal('span "Article title"');
+    const picked = oneEvent<CustomEvent<LyraElementPickDetail>>(picker, 'lr-element-pick');
+    await sendKeys({ press: 'Enter' });
+    expect((await picked).detail.label).to.equal('span "Article title"');
+  });
+
+  it('starts on the nearest included ancestor and leaves modified keys with the page', async () => {
+    const { picker, root } = await stage('#first');
+    await focusByKeyboard(root.querySelector<HTMLButtonElement>('#first')!);
+    await activate(picker);
+
+    await sendKeys({ press: 'Enter' });
+    expect(picker.active).to.equal(true);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('section');
+    await sendKeys({ press: 'Control+ArrowDown' });
+    expect(highlightedId(picker)).to.equal('section');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker)).to.equal('para');
+
+    // A selector being edited by the caller may briefly fail to parse.
+    picker.exclude = '[';
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(highlightedId(picker)).to.equal('first');
+    await sendKeys({ press: 'Escape' });
+    expect(picker.active).to.equal(false);
   });
 
   it('announces activation in English by default and honours a .strings override', async () => {

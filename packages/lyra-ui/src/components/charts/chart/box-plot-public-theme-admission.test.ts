@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { Chart } from 'chart.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraBoxPlot, LyraBoxPlotSeries } from './box-plot.class.js';
 import '../../lr-box-plot.js';
 
@@ -89,4 +91,42 @@ it('keeps source and owned-snapshot dataset rebinds inert until a new collection
   expect(element.datasets.length).to.equal(2);
   expect(element.exportData('csv')).to.include('Only,Later,1,2,3,4,5');
   expect(element.shadowRoot!.querySelector('table')?.textContent).to.include('Later');
+});
+
+it('activates an unlabelled box through its painted canvas and keeps its keyboard cue', async () => {
+  const element = await mounted();
+  element.labels = [''];
+  const canvas = element.shadowRoot!.querySelector('canvas')!;
+  const chart = Chart.getChart(canvas)!;
+  await element.updateComplete;
+  await waitUntil(() => chart.data.labels?.[0] === '');
+  const metadata = chart.getDatasetMeta(0);
+  const box = metadata.data[0];
+  if (!box || !('getCenterPoint' in box) || typeof box.getCenterPoint !== 'function') {
+    throw new Error('The rendered box must expose its center');
+  }
+  const position: unknown = box.getCenterPoint(true);
+  if (!position || typeof position !== 'object' ||
+      !('x' in position) || typeof position.x !== 'number' ||
+      !('y' in position) || typeof position.y !== 'number') {
+    throw new Error('The rendered box must have numeric center coordinates');
+  }
+  const bounds = canvas.getBoundingClientRect();
+  const x = Math.round(bounds.left + position.x * bounds.width / chart.width);
+  const y = Math.round(bounds.top + position.y * bounds.height / chart.height);
+  const activations: unknown[] = [];
+  element.addEventListener('lr-datum-activate', event => activations.push(event.detail));
+
+  try {
+    await sendMouse({ type: 'click', position: [x, y] });
+    await waitUntil(() => activations.length === 1);
+    expect(activations[0]).to.deep.equal({ datasetIndex: 0, index: 0, label: undefined, value: point, kind: 'box' });
+    await resetMouse();
+    await focusByKeyboard(canvas);
+    await waitUntil(() => chart.getActiveElements().length === 1);
+    const [active] = chart.getActiveElements();
+    expect([active?.datasetIndex, active?.index]).to.deep.equal([0, 0]);
+  } finally {
+    await resetMouse();
+  }
 });

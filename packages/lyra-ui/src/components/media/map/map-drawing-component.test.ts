@@ -163,6 +163,25 @@ describe('lr-map drawing integration', () => {
     click(peer, 0.6, 0); await element.updateComplete;
     expect(changes.length).to.equal(512); expect((changes.at(-1) as LyraMapDrawingSnapshot).vertices.length).to.equal(512); expect(element.drawMode).to.equal('line');
   }).timeout(30_000);
+  it('ignores a nested click and center action during the first drawing event', async () => {
+    const { element, peer } = await drawing();
+    const changes: LyraMapDrawingSnapshot[] = [];
+    const ordinaryClicks = capture(element, 'lr-map-click');
+    const add = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="drawing-add"]')!;
+    element.addEventListener('lr-map-draw-change', event => { changes.push((event as CustomEvent<LyraMapDrawingSnapshot>).detail); });
+    element.addEventListener('lr-map-draw-start', () => {
+      click(peer, 45, 50);
+      add.click();
+    }, { once: true });
+    await vertex(element, peer, 1, 2);
+    expect(changes.map(state => state.vertices)).to.deep.equal([[[1, 2]]]);
+    expect(ordinaryClicks.length).to.equal(0);
+    peer.center = { lng: 3, lat: 4 };
+    add.click();
+    await settle(element, peer);
+    expect(changes.map(state => state.vertices)).to.deep.equal([[[1, 2]], [[1, 2], [3, 4]]]);
+  });
+
   it('stops the first change when its start listener cancels drawing synchronously', async () => {
     const { element, peer } = await drawing(); const changes = capture(element, 'lr-map-draw-change'), cancels = capture(element, 'lr-map-draw-cancel');
     element.addEventListener('lr-map-draw-start', () => { expect(element.cancelDrawing()).to.equal(true); }); click(peer, 1, 2); await settle(element, peer);

@@ -121,7 +121,8 @@ function skipSnapWhitespace(source: string, start: number): number {
 /** Scans one decimal px/% length. A failed numeric run returns its furthest consumed index so the
  * caller never retries each suffix of a grammar-looking malformed token. */
 function scanSnapLength(source: string, start: number): SnapLengthScan {
-  let cursor = start;
+  // Read a minus sign with its length so recovery cannot reinterpret a negative as positive.
+  let cursor = source.charCodeAt(start) === 45 ? start + 1 : start;
   if (isAsciiDigit(source.charCodeAt(cursor))) {
     while (isAsciiDigit(source.charCodeAt(cursor))) cursor += 1;
     if (source.charCodeAt(cursor) === 46 && isAsciiDigit(source.charCodeAt(cursor + 1))) {
@@ -150,7 +151,7 @@ function scanSnapLength(source: string, start: number): SnapLengthScan {
   return {
     end: cursor,
     recognized: true,
-    token: Number.isFinite(numericValue) ? Object.freeze({ value: numericValue, unit }) : undefined,
+    token: Number.isFinite(numericValue) && numericValue >= 0 ? Object.freeze({ value: numericValue, unit }) : undefined,
   };
 }
 

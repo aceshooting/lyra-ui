@@ -1,8 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
+import '../../lr-bubble-chart.js';
 import '../../lr-histogram.js';
 import type { LyraChart } from './chart.class.js';
+import type { LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
 
 async function imagePixels(url: string) {
@@ -158,4 +160,180 @@ it('retains the assigned config slot when a hidden chart finishes loading its re
     release();
     chart.remove();
   }
+});
+
+it('rejects prepared data with inconsistent counts and captures the chart again after recovery', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation .labels=${['A']}
+    .datasets=${[{ label: 'Legacy', data: [8], color: '#f50902' }]}>
+    </lr-bar-chart>`);
+  const options = { width: 240, height: 120 };
+  el.preparedData = {
+    kind: 'categories',
+    revision: 'bad-counts',
+    counts: { sourceCount: 1, validCount: 2, invalidCount: 0 },
+    categories: [{ id: 'a', label: 'A' }],
+    categoryCounts: [2],
+    series: [{ id: 's', label: 'Prepared', values: [2] }],
+    aggregation: 'count',
+  };
+  expect(await failure(el.snapshotPng(options))).to.equal('InvalidStateError');
+  expect(el.shadowRoot!.querySelectorAll('[part="error"]')).to.have.length(1);
+  el.preparedData = null;
+  const { rgba } = await imagePixels(await el.snapshotPng(options));
+  expect(rgba.some((value, i) => i % 4 === 0 && value === 245 && rgba[i + 1] === 9 && rgba[i + 2] === 2)).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('[part="error"]')).to.have.length(0);
+});
+
+it('honors controlled box-plot visibility even before an offscreen plot is drawn', async () => {
+  const summary = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
+  const el = await fixture<LyraBoxPlot>(html`<lr-box-plot hidden .labels=${['A']} .hiddenDatasets=${[0]}
+    .datasets=${[{ label: 'Red', data: [summary], color: '#f50902' },
+      { label: 'Blue', data: [summary], color: '#0209f5' }]}></lr-box-plot>`);
+  const colors = async () => {
+    const { rgba } = await imagePixels(await el.snapshotPng({ width: 240, height: 160 }));
+    const contains = (red: number, blue: number) => rgba.some((value, index) =>
+      index % 4 === 0 && value === red && rgba[index + 1] === 9 && rgba[index + 2] === blue && rgba[index + 3] === 255);
+    return [contains(245, 2), contains(2, 245)];
+  };
+  expect(await colors()).to.deep.equal([false, true]);
+  el.hiddenDatasets = [1];
+  expect(await colors()).to.deep.equal([true, false]);
+  el.hiddenDatasets = undefined;
+  expect(await colors()).to.deep.equal([true, true]);
+  expect(el.exportData('png')).to.equal('');
+});
+
+it('rejects oversized dimensions and detached canvas failures without losing the live plot', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation .labels=${['A']}
+    .datasets=${[{ label: 'Count', data: [6] }]}></lr-bar-chart>`);
+  await waitUntil(() => el.chart !== undefined);
+  const live = el.chart;
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  let detachedAttempts = 0;
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { ...descriptor, value(this: HTMLCanvasElement, ...args: unknown[]) {
+    if (!this.isConnected && this.width === 180 && this.height === 100) {
+      detachedAttempts++;
+      return null;
+    }
+    return Reflect.apply(getContext, this, args);
+  } });
+  try {
+    expect(await failure(el.snapshotPng({ width: 16_385, height: 100 }))).to.equal('RangeError');
+    expect(await failure(el.snapshotPng({ width: 5_000, height: 5_000 }))).to.equal('RangeError');
+    expect(detachedAttempts).to.equal(0);
+    expect(await failure(el.snapshotPng({ width: 180, height: 100 }))).to.equal('OperationError');
+    expect(detachedAttempts).to.equal(1);
+    expect(el.chart === live).to.equal(true);
+  } finally {
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', descriptor);
+  }
+  const recovered = await imagePixels(await el.snapshotPng({ width: 180, height: 100 }));
+  expect([recovered.width, recovered.height]).to.deep.equal([180, 100]);
+  expect(el.chart === live).to.equal(true);
+});
+
+it('rejects a snapshot if the encoder disconnects its host, and captures again after reconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><lr-bar-chart without-animation
+    .labels=${['A']} .datasets=${[{ label: 'Count', data: [6] }]}></lr-bar-chart></div>`);
+  const el = wrapper.querySelector<LyraChart>('lr-bar-chart')!;
+  const encode = HTMLCanvasElement.prototype.toDataURL;
+  let encoded = false;
+  try {
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (!this.isConnected && this.width === 180 && this.height === 100) {
+        encoded = true;
+        el.remove();
+      }
+      return encode.apply(this, args);
+    };
+    expect(await failure(el.snapshotPng({ width: 180, height: 100 }))).to.equal('InvalidStateError');
+    expect(encoded).to.equal(true);
+  } finally {
+    HTMLCanvasElement.prototype.toDataURL = encode;
+  }
+  wrapper.append(el);
+  const image = await imagePixels(await el.snapshotPng({ width: 180, height: 100 }));
+  expect([image.width, image.height]).to.deep.equal([180, 100]);
+});
+
+it('waits for the initial spatial query and paints source bubbles at the requested offscreen size', async () => {
+  const bounds = { minX: 0, maxX: 10, minY: 0, maxY: 10 };
+  const point = { id: 'dot', seriesId: 'data', sourceIndex: 0, x: 5, y: 5, radius: 16 };
+  const result = { matchedCount: 1, points: [point], bins: [{ count: 1, bounds }] };
+  let release: (() => void) | undefined;
+  const source: LyraSpatialChartSource = {
+    kind: 'spatial', revision: 'loading', count: 1, bounds, radiusDomain: { min: 16, max: 16 },
+    series: [{ id: 'data', label: 'Readings', color: '#b41c59' }],
+    getPoint: () => point,
+    query: () => new Promise(resolve => { release = () => resolve(result); }),
+  };
+  const el = await fixture<LyraChart>(html`<lr-bubble-chart hidden without-animation .preparedData=${source}></lr-bubble-chart>`);
+  let settled = false;
+  const capturing = el.snapshotPng({ width: 180, height: 140 }).finally(() => { settled = true; });
+  try {
+    await waitUntil(() => release !== undefined);
+    expect(settled).to.equal(false);
+    expect(el.getAttribute('aria-busy')).to.equal('true');
+  } finally {
+    release?.();
+  }
+  const { width, height, rgba } = await imagePixels(await capturing);
+  expect([width, height]).to.deep.equal([180, 140]);
+  let painted = 0;
+  for (let index = 0; index < rgba.length; index += 4) {
+    if (rgba[index] === 180 && rgba[index + 1] === 28 && rgba[index + 2] === 89 && rgba[index + 3] === 255) painted++;
+  }
+  expect(painted).to.be.greaterThan(300);
+  expect(el.exportData('png')).to.equal('');
+  expect(el.exportData('csv')).to.include('dot,0,,5,5,16');
+});
+
+it('includes declared annotations and data labels when snapshotting a chart before its first draw', async () => {
+  const rendered: number[] = [];
+  const el = await fixture<LyraChart>(html`<lr-bar-chart hidden without-animation data-labels
+    .labels=${['A']} .datasets=${[{ label: 'Count', data: [6] }]}
+    .annotations=${[{ axis: 'y', value: 11, label: 'Target' }]}></lr-bar-chart>`);
+  el.formatter = ({ surface, value }) => {
+    if (surface !== 'visual') return '';
+    rendered.push(value);
+    return `Volume ${value}`;
+  };
+  const withFeatures = await el.snapshotPng({ width: 240, height: 160 });
+  expect(rendered).to.include(6);
+
+  el.annotations = [];
+  el.dataLabels = false;
+  rendered.length = 0;
+  const withoutFeatures = await el.snapshotPng({ width: 240, height: 160 });
+  expect(rendered).to.have.length(0);
+  expect(withFeatures === withoutFeatures).to.equal(false);
+  expect(el.exportData('png')).to.equal('');
+});
+
+it('recovers simplified snapshot data when the assigned config script becomes invalid', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart hidden without-animation
+    .labels=${['Legacy']} .datasets=${[{ label: 'Count', data: [6], color: '#b41c59' }]}>
+    </lr-bar-chart>`);
+  const assign = (source: string) => {
+    const script = document.createElement('script');
+    script.type = 'application/json';
+    script.textContent = source;
+    el.replaceChildren(script);
+  };
+  const renderedColors = async () => {
+    const { rgba } = await imagePixels(await el.snapshotPng({ width: 180, height: 140 }));
+    const contains = (red: number, green: number, blue: number) => rgba.some((value, index) =>
+      index % 4 === 0 && value === red && rgba[index + 1] === green && rgba[index + 2] === blue && rgba[index + 3] === 255);
+    return [contains(180, 28, 89), contains(25, 100, 172)];
+  };
+  assign(JSON.stringify({ data: {
+    labels: ['Configured'], datasets: [{ label: 'Override', data: [8], backgroundColor: '#1964ac' }],
+  } }));
+  await waitUntil(() => el.exportData('csv').includes('Configured,8'));
+  expect(await renderedColors()).to.deep.equal([false, true]);
+
+  assign('{');
+  await waitUntil(() => el.exportData('csv').includes('Legacy,6'));
+  expect(await renderedColors()).to.deep.equal([true, false]);
 });

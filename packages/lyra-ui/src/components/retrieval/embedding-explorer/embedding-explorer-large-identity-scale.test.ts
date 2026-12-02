@@ -68,3 +68,28 @@ it('activates the displayed completed point while a replacement is pending, then
   el.shadowRoot!.querySelector('[data-id="same"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(activated[1]!.label).to.equal('Replacement point'); expect(activated[1]!.x).to.equal(0);
 });
+
+it('keeps points assigned during a snapshot authoritative over the retired assignment', async () => {
+  const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer
+    .points=${[{ id: 'initial', x: 0, y: 0 }]}></lr-embedding-explorer>`);
+  let replaced = false;
+  const retired = new Proxy<EmbeddingPoint[]>([{ id: 'old', x: 1, y: 1 }], {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '0' && !replaced) {
+        replaced = true;
+        el.points = [{ id: 'new', x: 2, y: 2 }];
+      }
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  el.points = retired;
+  await el.updateComplete;
+  expect(replaced).to.equal(true);
+  expect(el.points.map(point => point.id)).to.deep.equal(['new']);
+  const point = el.shadowRoot!.querySelector('[part="point"]')!;
+  expect(point.getAttribute('data-id')).to.equal('new');
+  const activations: string[] = [];
+  el.addEventListener('lr-point-select', event => { activations.push(event.detail.id); });
+  point.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(activations).to.deep.equal(['new']);
+});

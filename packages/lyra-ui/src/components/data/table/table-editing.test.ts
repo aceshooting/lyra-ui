@@ -47,6 +47,10 @@ it('opens an editable cell on double-click and emits a typed edit intent', async
   input.value = 'שלום!';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   expect(getComputedStyle(input).direction).to.equal('rtl');
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(input.hasAttribute('dir')).to.equal(false);
+  expect(getComputedStyle(input).direction).to.equal('ltr');
   input.value = 'Renamed';
   const eventPromise = oneEvent(el, 'lr-cell-edit');
   input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));

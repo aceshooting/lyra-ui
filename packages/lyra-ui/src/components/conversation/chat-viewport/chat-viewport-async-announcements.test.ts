@@ -197,3 +197,25 @@ describe('deferred conversation announcements', () => {
     });
   }
 });
+
+it('drops an unupgraded message removed while its definition is pending', async () => {
+  const viewport = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite"></lr-chat-viewport>`);
+  const tagName = `lazy-conversation-message-${++lazyMessageId}`;
+  const message = document.createElement(tagName);
+  viewport.append(message);
+  await aTimeout(0);
+  expect(message.matches(':defined')).to.equal(false);
+  message.remove();
+  let completionReads = 0;
+  customElements.define(tagName, class extends HTMLElement {
+    get updateComplete(): Promise<void> {
+      completionReads++;
+      return Promise.resolve();
+    }
+  });
+  customElements.upgrade(message);
+  expect(message instanceof customElements.get(tagName)!).to.equal(true);
+  await aTimeout(0);
+  expect(completionReads).to.equal(0);
+  expect(announcements()).to.deep.equal([]);
+});

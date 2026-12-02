@@ -25,6 +25,59 @@ describe('lr-token-input request listeners', () => {
     expect(el.value).to.deep.equal(['a', 'controlled', 'b']);
   });
 
+  it('applies the live limit when an add listener lowers it without rewriting value', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-token-input name="tags"
+      .value=${['a']} max-tags="4"></lr-token-input></form>`);
+    const el = form.querySelector<LyraTokenInput>('lr-token-input')!;
+    const changes: string[][] = [];
+    el.addEventListener('lr-change', event => changes.push([...event.detail.value]));
+    el.addEventListener('lr-token-add-request', () => { el.maxTags = 2; });
+    el.inputValue = 'b,c';
+    press(draftOf(el), 'Enter');
+    await el.updateComplete;
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['a', 'b']);
+    expect(el.inputValue).to.equal('c');
+    expect(changes).to.deep.equal([['a', 'b']]);
+    press(draftOf(el), 'Enter');
+    expect(el.inputValue).to.equal('c');
+    expect(changes).to.have.lengthOf(1);
+  });
+
+  it('skips a token a create listener already committed and adds the other proposal', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['a']}></lr-token-input>`);
+    el.addEventListener('lr-create', event => {
+      if (event.detail.inputValue === 'b') el.value = ['a', 'b'];
+    });
+    el.inputValue = 'b,c';
+    press(draftOf(el), 'Enter');
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['a', 'b', 'c']);
+    expect(el.inputValue).to.equal('');
+  });
+
+  it('respects a clear-request listener that supplies a replacement list', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input clearable .value=${['a', 'b']}></lr-token-input>`);
+    el.addEventListener('lr-token-remove-request', () => { el.value = ['replacement']; }, { once: true });
+    const changes: string[] = [];
+    el.addEventListener('lr-change', () => changes.push('change'));
+    el.addEventListener('lr-clear', () => changes.push('clear'));
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="clear-button"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['replacement']);
+    expect(changes).to.deep.equal([]);
+  });
+
+  it('stays silent when a remove listener already removed the requested token', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['a', 'b']}></lr-token-input>`);
+    el.addEventListener('lr-token-remove-request', () => { el.value = ['b']; });
+    let changes = 0;
+    el.addEventListener('lr-change', () => { changes++; });
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="remove"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['b']);
+    expect(changes).to.equal(0);
+  });
+
   it('removes the right token when a remove-request listener rewrote the list', async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['a', 'b', 'c']}></lr-token-input>`);
     el.addEventListener('lr-token-remove-request', () => {

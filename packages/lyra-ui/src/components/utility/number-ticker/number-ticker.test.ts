@@ -230,3 +230,30 @@ it('uses the configured delay again on restart', async () => {
   expect(el.getAnimations()[0]?.effect?.getTiming().delay).to.equal(100);
   await restarted;
 });
+
+it('falls back from an invalid easing and completes when the browser finishes the animation', async () => {
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker eager value="20" duration="10000" easing="not-an-easing"></lr-number-ticker>
+  `);
+  const finished = oneEvent(el, 'lr-finish');
+  await waitUntil(() => el.getAnimations().length === 1, 'fallback animation');
+  expect(shownText(el)).not.to.equal('20');
+  el.getAnimations()[0]!.finish();
+  await finished;
+  expect(shownText(el)).to.equal('20');
+  expect(el.matches(':state(counting)')).to.equal(false);
+  expect(el.getAnimations().length).to.equal(0);
+});
+
+it('switches from a currency code to the default currency and display after attributes are removed', async () => {
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker eager type="currency" currency="EUR" currency-display="code"
+      value="12.5" duration="0" lang="en-US"></lr-number-ticker>
+  `);
+  const eur = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', currencyDisplay: 'code' });
+  await waitUntil(() => shownText(el) === eur.format(12.5), 'formatted with authored currency');
+  el.removeAttribute('currency');
+  el.removeAttribute('currency-display');
+  await el.updateComplete;
+  expect(shownText(el)).to.equal(new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(12.5));
+});

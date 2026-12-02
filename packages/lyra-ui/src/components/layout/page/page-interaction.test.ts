@@ -123,3 +123,61 @@ describe('lr-page disableSticky and nonce', () => {
     expect(el.shadowRoot!.querySelectorAll('style, script').length).to.equal(0);
   });
 });
+
+it('transfers custom-toggle ARIA to a new control inside the same shadow host', async () => {
+  const page = await fixture<LyraPage>(html`
+    <lr-page disable-navigation-toggle style="inline-size:320px">
+      <div id="trigger" slot="navigation-toggle"></div>
+      <button slot="navigation">Dashboard</button>
+    </lr-page>
+  `);
+  const trigger = page.querySelector<HTMLElement>('#trigger')!;
+  const root = trigger.attachShadow({ mode: 'open' });
+  const button = (label: string) => {
+    const control = document.createElement('button');
+    control.textContent = label;
+    control.setAttribute('aria-label', label);
+    return control;
+  };
+  const oldControl = button('Navigation');
+  root.append(oldControl);
+  page.accessibleLabel = 'Page navigation';
+  await waitUntil(() => page.view === 'mobile' && oldControl.getAttribute('aria-expanded') === 'false');
+
+  const newControl = button('Sections');
+  oldControl.replaceWith(newControl);
+  // A page update observes the changed target even though the slotted host is unchanged.
+  page.accessibleLabel = 'Dashboard navigation';
+  await page.updateComplete;
+  expect(oldControl.getAttribute('aria-expanded')).to.equal(null);
+  expect(oldControl.getAttribute('aria-label')).to.equal('Navigation');
+  expect(newControl.getAttribute('aria-label')).to.equal('Sections');
+  expect(newControl.getAttribute('aria-expanded')).to.equal('false');
+
+  newControl.click();
+  await waitUntil(() => page.navOpen && newControl.getAttribute('aria-expanded') === 'true');
+  page.hideNavigation();
+  await waitUntil(() => newControl.getAttribute('aria-expanded') === 'false');
+});
+
+it('cancels a navigation request when its listener moves the page', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div><lr-page style="inline-size:320px">Main</lr-page><section></section></div>
+  `);
+  const page = wrapper.querySelector('lr-page')!;
+  const destination = wrapper.querySelector('section')!;
+  const changes: boolean[] = [];
+  page.addEventListener('lr-nav-toggle-request', () => destination.append(page), { once: true });
+  page.addEventListener('lr-nav-open-change', ({ detail }) => changes.push(detail.open));
+
+  page.showNavigation();
+  await page.updateComplete;
+  expect(page.parentElement === destination).to.equal(true);
+  expect(page.navOpen).to.equal(false);
+  expect(changes).to.deep.equal([]);
+
+  page.showNavigation();
+  await page.updateComplete;
+  expect(page.navOpen).to.equal(true);
+  expect(changes).to.deep.equal([true]);
+});

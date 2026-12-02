@@ -85,3 +85,30 @@ it('preserves an outside focus transfer before a pending virtual boundary naviga
   await waitUntil(() => element.itemElement(lastId)?.shadowRoot!.activeElement?.getAttribute('part') === 'select-button',
     'a fresh boundary navigation can still focus the final thread', { timeout: 3000 });
 });
+
+it('starts list navigation from the directional edge when no slotted row owns focus', async () => {
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list>
+      <lr-conversation-item conversation-id="first" label="First"></lr-conversation-item>
+      <lr-conversation-item conversation-id="last" label="Last"></lr-conversation-item>
+    </lr-thread-list>
+  `);
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  const rows = [...el.querySelectorAll('lr-conversation-item')];
+  await Promise.all(rows.map(row => row.updateComplete));
+  const move = (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    list.dispatchEvent(event);
+    expect(event.defaultPrevented).to.equal(true);
+  };
+  move('ArrowDown');
+  expect(rows[0]!.shadowRoot!.activeElement?.getAttribute('part')).to.equal('select-button');
+  const outside = document.createElement('button');
+  outside.textContent = 'Outside the thread list';
+  el.after(outside);
+  try {
+    await focusByKeyboard(outside);
+    move('ArrowUp');
+    expect(rows[1]!.shadowRoot!.activeElement?.getAttribute('part')).to.equal('select-button');
+  } finally { outside.remove(); }
+});

@@ -66,6 +66,27 @@ it('shares a locale pattern across fields and releases older patterns as new loc
 });
 
 describe('lr-time-input show request', () => {
+  for (const [action, initial] of [['show', false], ['hide', true]] as const) {
+    for (const veto of [false, true]) {
+      it(`settles a nested ${action} call with its request (veto=${veto})`, async () => {
+        const el = await fixture<LyraTimeInput>(html`<lr-time-input style="--lr-duration-base: 0ms"></lr-time-input>`);
+        if (initial) await el.show();
+        const events: string[] = [];
+        let nested: Promise<void> | undefined;
+        el.addEventListener(`lr-${action}`, () => events.push('request'));
+        el.addEventListener(`lr-after-${action}`, () => events.push('after'));
+        el.addEventListener(`lr-${action}`, event => {
+          nested = el[action]().then(() => { events.push('nested'); });
+          if (veto) event.preventDefault();
+        }, { once: true });
+        await el[action]();
+        await nested;
+        expect(el.open).to.equal(veto ? initial : !initial);
+        expect(events).to.deep.equal(veto ? ['request', 'nested'] : ['request', 'after', 'nested']);
+      });
+    }
+  }
+
   it('does not open when the lr-show listener disabled it', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input></lr-time-input>`);
     el.addEventListener('lr-show', () => {

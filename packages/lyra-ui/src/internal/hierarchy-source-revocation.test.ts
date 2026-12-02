@@ -494,3 +494,27 @@ describe('hierarchy keyboard handling and row mounting', () => {
     expect(changes - before, 'only the first-row activation repaints; the unchanged mounted state does not').to.equal(1);
   });
 });
+
+it('keeps the replacement projection when aborting an active reveal switches the source', async () => {
+  for (const cancel of ['cancelPending', 'cancelSearch'] as const) {
+    const test = setup();
+    const source = provider('initial');
+    const replacement = provider('replacement');
+    const project = source.project;
+    let complete: (() => void) | undefined;
+    source.project = request => {
+      if (request.action.type !== 'reveal') return project(request);
+      request.signal.addEventListener('abort', () => test.control.update(replacement, 'fr'), { once: true });
+      return new Promise(resolve => { complete = () => resolve(projection('obsolete')); });
+    };
+    test.control.update(source, 'en');
+    expect(await test.control.whenReady()).to.equal(true);
+    const reveal = test.control.reveal('k0');
+    await waitUntil(() => complete !== undefined);
+    test.control[cancel]();
+    expect(await reveal).to.equal(false);
+    complete!();
+    await landed(test, 'replacement');
+    expect(test.control.loading).to.equal(false);
+  }
+});

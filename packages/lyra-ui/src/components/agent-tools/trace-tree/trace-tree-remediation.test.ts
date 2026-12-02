@@ -155,3 +155,67 @@ it('keeps the shortest span inside the timeline at its final timestamp in both d
     expect(bar.right).to.be.at.most(bounds.right + 0.1);
   }
 });
+
+it('expands the path to a newly active descendant while keeping row selection usable', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${[
+    { id: 'root', name: 'Root', kind: 'agent', startMs: 0, endMs: 10, status: 'success' },
+    { id: 'parent', parentId: 'root', name: 'Parent', kind: 'tool', startMs: 1, endMs: 6, status: 'success' },
+    { id: 'leaf', parentId: 'parent', name: 'Leaf', kind: 'tool', startMs: 2, endMs: 5, status: 'success' },
+    { id: 'other', name: 'Other', kind: 'agent', startMs: 10, endMs: 20, status: 'success' },
+  ]}></lr-trace-tree>`);
+  const keyStop = () => el.shadowRoot!.querySelector<HTMLElement>('[part="row"][tabindex="0"]')!;
+  el.collapseAll();
+  el.activeSpanId = 'other';
+  await el.updateComplete;
+  expect(keyStop().dataset['id']).to.equal('other');
+  el.activeSpanId = 'leaf';
+  await el.updateComplete;
+  expect(keyStop().dataset['id']).to.equal('leaf');
+  for (const id of ['root', 'parent']) {
+    expect(el.shadowRoot!.querySelector(`[data-id="${id}"]`)?.getAttribute('aria-expanded')).to.equal('true');
+  }
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', event => selected.push(event.detail.spanId));
+  keyStop().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  expect(selected).to.deep.equal(['leaf']);
+});
+
+it('uses the exact span id for scrolling even after adoption into a document without a window', async () => {
+  const id = 'trace["quoted"]';
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${[
+    { id, name: 'Quoted id', kind: 'tool', startMs: 0, endMs: 4, status: 'success' },
+  ]}></lr-trace-tree>`);
+  const owner = document.implementation.createHTMLDocument();
+  owner.body.append(el);
+  try {
+    expect(el.ownerDocument.defaultView).to.equal(null);
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+    const calls: Array<ScrollIntoViewOptions | boolean | undefined> = [];
+    row.scrollIntoView = options => { calls.push(options); };
+    el.activeSpanId = id;
+    await el.updateComplete;
+    expect(calls).to.deep.equal([{ block: 'nearest', behavior: 'instant' }]);
+    expect(row.dataset['id']).to.equal(id);
+  } finally { el.remove(); }
+});
+
+it('restores legacy row activation after disconnect and reconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-trace-tree .spans=${[
+      { id: 'tool', name: 'Search', kind: 'tool', startMs: 0, endMs: 4, status: 'success' },
+    ]}></lr-trace-tree></div>
+  `);
+  const el = wrapper.querySelector('lr-trace-tree')!;
+  const row = () => el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', event => selected.push(event.detail.spanId));
+  row().click();
+  expect(selected).to.deep.equal(['tool']);
+  el.remove();
+  row().click();
+  expect(selected).to.deep.equal(['tool']);
+  wrapper.append(el);
+  await el.updateComplete;
+  row().click();
+  expect(selected).to.deep.equal(['tool', 'tool']);
+});

@@ -81,3 +81,35 @@ it('ignores scroll deliveries while suspended and resumes from an explicit updat
     expect(placements, 'Scroll tracking resumes with the session').to.be.greaterThan(resumed);
   } finally { session(); }
 });
+
+it('continues placing a fixed surface when optional escape styles are unavailable', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><button>Reference</button><div id="popup" style="width:40px;height:20px"></div></div>
+  `);
+  const anchor = wrapper.querySelector('button')!;
+  const popup = wrapper.querySelector<HTMLElement>('#popup')!;
+  const reference = { contextElement: anchor, getBoundingClientRect: () => new DOMRect(-400, -400, 40, 20) };
+  const getter = popup.style.getPropertyValue.bind(popup.style);
+  const rejected = new Set<string>();
+  let block = true;
+  Object.defineProperty(popup.style, 'getPropertyValue', { configurable: true, value: (name: string) => {
+    if (block && (name === 'visibility' || name === 'zoom')) {
+      rejected.add(name);
+      throw new DOMException('Style unavailable', 'InvalidStateError');
+    }
+    return getter(name);
+  } });
+  let placed = 0;
+  let stop: ReturnType<typeof placeAnchoredSurfaceSession> | undefined;
+  try {
+    stop = placeAnchoredSurfaceSession(reference, popup, { placement: 'bottom', flip: false, shift: false,
+      onPlaced: () => { placed++; } });
+    await waitUntil(() => placed > 0);
+    expect([...rejected].sort()).to.deep.equal(['visibility', 'zoom']);
+    expect(popup.style.left).to.match(/px$/);
+    expect(popup.style.top).to.match(/px$/);
+    block = false;
+    stop.update();
+    await waitUntil(() => popup.style.visibility === 'hidden');
+  } finally { Reflect.deleteProperty(popup.style, 'getPropertyValue'); stop?.(); }
+});

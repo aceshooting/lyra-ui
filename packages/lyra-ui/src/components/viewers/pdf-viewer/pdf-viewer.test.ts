@@ -1640,6 +1640,35 @@ describe("anchor-target adoption", () => {
     }
   });
 
+  it('resolves a quote on a distant virtualized page after its text layer mounts', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px" data-lr-motion="reduce"></lr-pdf-viewer>`);
+    const doc = fakeDocument(40);
+    const getPage = doc.getPage;
+    const quote = 'Distant exhibit reference';
+    doc.getPage = async page => {
+      const current = await getPage(page);
+      return page === 30 ? { ...current, streamTextContent: () => fakeTextContentStream([{ str: quote }]) } : current;
+    };
+    installFakeLoader(el, doc);
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/distant-exhibit.pdf';
+      await waitFor(el, 'lr-virtual-list');
+      const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      list.overscan = 0;
+      await waitUntil(() => list.shadowRoot!.querySelector('[part="text-span"]')?.textContent === 'Overall');
+      const hasQuote = () => [...list.shadowRoot!.querySelectorAll('[part="text-layer"]')]
+        .some(layer => layer.textContent?.includes(quote));
+      expect(hasQuote()).to.equal(false);
+      const result = await el.scrollToAnchor({ kind: 'text-quote', page: 30, quote });
+      expect(result).to.equal(true);
+      expect(el.page).to.equal(30);
+      expect(hasQuote()).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
   it("scrollToAnchor with a hinted text-quote anchor checks the hinted page first", async () => {
     const el = (await fixture(
       html`<lr-pdf-viewer></lr-pdf-viewer>`
@@ -2694,6 +2723,34 @@ describe("anchor-target adoption", () => {
       expect(freshLayer.style.width).to.equal(canvas.style.width);
       expect(freshLayer.style.height).to.equal(canvas.style.height);
     } finally {
+      restore();
+    }
+  });
+
+  it('reports the text but no single-page citation for a selection across pages', async function () {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="720px"></lr-pdf-viewer>`);
+    installFakeLoader(el, fakeDocument(2));
+    const restore = stubFetch();
+    const selection = document.getSelection()!;
+    try {
+      el.src = 'https://example.test/two-page-selection.pdf';
+      await waitFor(el, 'lr-virtual-list');
+      const layers = () => [...listShadowRoot(el).querySelectorAll('[part="text-layer"]')];
+      await waitUntil(() => layers().filter(layer => layer.querySelector('span')).length === 2);
+      const first = layers()[0]!.querySelector('span:last-of-type')!.firstChild!;
+      const last = layers()[1]!.querySelector('span')!.firstChild!;
+      selection.setBaseAndExtent(first, 0, last, last.textContent!.length);
+      // Some engines reject programmatic ranges across shadow-tree text nodes.
+      if (selection.rangeCount === 0) this.skip();
+
+      const selected = oneEvent(el, 'lr-text-select');
+      last.parentElement!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+      const { text, anchor } = (await selected).detail;
+      expect(text).to.include('demand.');
+      expect(text).to.include('This');
+      expect(anchor).to.equal(null);
+    } finally {
+      selection.removeAllRanges();
       restore();
     }
   });
@@ -4691,41 +4748,72 @@ describe("search", () => {
   });
 
   it('keeps a replacement page-text promise when an evicted predecessor rejects late', async () => {
-    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
-    const doc = fakeDocument(1);
-    installFakeLoader(el, doc);
-    const restore = stubFetch();
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px"></lr-pdf-viewer>`);
     const firstPage = deferred<ReturnType<typeof fakePage>>();
     const secondPage = deferred<ReturnType<typeof fakePage>>();
     let getPageCalls = 0;
-    const internals = el as unknown as {
-      pageTextCache: Map<number, unknown>;
-    };
+    installFakeLoader(el, {
+      numPages: 65,
+      getPage(page) {
+        if (page !== 65) return Promise.resolve(fakePage(page));
+        return ++getPageCalls === 1 ? firstPage.promise : secondPage.promise;
+      },
+    });
+    const restore = stubFetch();
     try {
       el.src = 'https://example.test/cache-aba.pdf';
       await waitFor(el, '[part="toolbar"]');
-      await twoFrames();
-      doc.getPage = () => ++getPageCalls === 1 ? firstPage.promise : secondPage.promise;
-      const stale = el.getPageText(1);
-      await Promise.resolve();
-      internals.pageTextCache.delete(1);
-      const current = el.getPageText(1);
+      const stale = el.getPageText(65).catch((error: unknown) => error);
+      for (let page = 1; page <= 64; page++) await el.getPageText(page);
+
+      const current = el.getPageText(65);
+      expect(getPageCalls).to.equal(2);
       secondPage.resolve({
-        ...fakePage(1),
+        ...fakePage(65),
         streamTextContent: () => fakeTextContentStream([{ str: 'current' }]),
-        getTextContent: () => Promise.resolve({ items: [{ str: 'current', hasEOL: false }] }),
       });
       expect(await current).to.equal('current ');
-      firstPage.reject(new Error('stale'));
-      try {
-        await stale;
-      } catch {
-        // Expected: only the stale predecessor rejects.
-      }
-      await Promise.resolve();
-      expect(internals.pageTextCache.has(1)).to.be.true;
-      expect(await el.getPageText(1)).to.equal('current ');
+
+      const failure = new Error('retired page');
+      firstPage.reject(failure);
+      expect(await stale === failure).to.equal(true);
+      expect(await el.getPageText(65)).to.equal('current ');
       expect(getPageCalls).to.equal(2);
+    } finally {
+      restore();
+    }
+  });
+
+  it('does not open a stale page-text stream when an evicted page lookup resolves late', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px"></lr-pdf-viewer>`);
+    const pending = deferred<ReturnType<typeof fakePage>>();
+    let opens = 0;
+    installFakeLoader(el, {
+      numPages: 65,
+      getPage(page) {
+        return page === 65 ? pending.promise : Promise.resolve(fakePage(page));
+      },
+    });
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/retired-text.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const retired = el.getPageText(65).catch((error: unknown) => error);
+      for (let page = 1; page <= 64; page++) await el.getPageText(page);
+
+      pending.resolve({
+        ...fakePage(65),
+        streamTextContent: () => {
+          opens++;
+          return fakeTextContentStream([{ str: 'Fresh text' }]);
+        },
+      });
+      const failure = await retired;
+      expect(failure).to.be.instanceOf(DOMException);
+      expect((failure as DOMException).name).to.equal('AbortError');
+      expect(opens).to.equal(0);
+      expect(await el.getPageText(65)).to.equal('Fresh text ');
+      expect(opens).to.equal(1);
     } finally {
       restore();
     }
@@ -6726,6 +6814,113 @@ describe('lr-pdf-viewer remediation', () => {
     });
   }
 
+  it('does not draw a superseded thumbnail whose page arrives after its replacement', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px"></lr-pdf-viewer>`);
+    const canvas = document.createElement('canvas');
+    const pending = deferred<ReturnType<typeof fakePage>>();
+    let holdPage = false;
+    let lookupStarted = false;
+    let retiredDraws = 0;
+    const restore = stubFetch();
+    try {
+      installFakeLoader(el, {
+        numPages: 2,
+        getPage(page) {
+          if (holdPage && page === 2) {
+            lookupStarted = true;
+            return pending.promise;
+          }
+          return Promise.resolve(fakePage(page));
+        },
+      });
+      el.src = 'https://example.test/thumbnails.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      holdPage = true;
+      const retired = el.renderPageThumbnail(2, canvas, { width: 64 });
+      expect(lookupStarted).to.equal(true);
+      holdPage = false;
+      expect(await el.renderPageThumbnail(1, canvas, { width: 120 })).to.equal(true);
+
+      pending.resolve({
+        ...fakePage(2),
+        render: () => {
+          retiredDraws++;
+          return { promise: Promise.resolve(), cancel() {} };
+        },
+      });
+      expect(await retired).to.equal(false);
+      expect(retiredDraws).to.equal(0);
+      expect(canvas.style.width).to.equal('120px');
+    } finally {
+      restore();
+    }
+  });
+
+  it('renders thumbnails at CSS scale in a document without a browsing context', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    installFakeLoader(el, fakeDocument(1));
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/detached-thumbnail.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const canvas = document.implementation.createHTMLDocument().createElement('canvas');
+      expect(canvas.ownerDocument.defaultView).to.equal(null);
+      expect(await el.renderPageThumbnail(1, canvas, { width: 120 })).to.equal(true);
+      expect([canvas.width, canvas.height]).to.deep.equal([120, 180]);
+      expect([canvas.style.width, canvas.style.height]).to.deep.equal(['120px', '180px']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('returns false for a thumbnail whose caller-owned canvas cannot supply a 2D context', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    const unavailable = document.createElement('canvas');
+    unavailable.getContext = () => null;
+    const working = document.createElement('canvas');
+    installFakeLoader(el, fakeDocument(1));
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/thumbnail.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      expect(await el.renderPageThumbnail(1, unavailable)).to.equal(false);
+      expect(await el.renderPageThumbnail(1, working)).to.equal(true);
+      expect(el.pageViewerSnapshot.status).to.equal('ready');
+    } finally {
+      restore();
+    }
+  });
+
+  it('shows a page fallback when a 2D context is unavailable and clears it after recovery', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    const pending = deferred<ReturnType<typeof fakePage>>();
+    const doc = { numPages: 1, getPage: () => pending.promise };
+    installFakeLoader(el, doc);
+    const restore = stubFetch();
+    try {
+      const failure = oneEvent(el, 'lr-render-error');
+      el.src = 'https://example.test/page-context.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const canvas = () => listShadowRoot(el).querySelector('canvas');
+      await waitUntil(() => canvas() !== null, 'the page canvas is mounted');
+      const pageCanvas = canvas()!;
+      const getContext = pageCanvas.getContext;
+      pageCanvas.getContext = () => null;
+      pending.resolve(fakePage(1));
+      expect((await failure).detail.error.message).to.equal('Canvas 2D context is unavailable.');
+      const fallback = () => listShadowRoot(el).querySelector<HTMLElement>('[part~="page-error"]');
+      expect(fallback()?.hidden).to.equal(false);
+      expect(fallback()?.textContent).to.equal('Page 1 failed to load.');
+
+      pageCanvas.getContext = getContext;
+      el.zoomIn();
+      await waitUntil(() => fallback()?.hidden === true, 'zoom rerenders the page successfully');
+      expect(el.pageViewerSnapshot.status).to.equal('ready');
+    } finally {
+      restore();
+    }
+  });
+
   it('reports a current page render that fails with an AbortError instead of staying blank', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     installFakeLoader(el, docWithRender(1, () => ({
@@ -6754,6 +6949,47 @@ describe('lr-pdf-viewer remediation', () => {
       el.strings = { pdfViewerPageFailed: 'Seite {page} fehlgeschlagen' };
       await el.updateComplete;
       await waitUntil(() => listShadowRoot(el).querySelector('[part~="page-error-visible"]')?.textContent === 'Seite 1 fehlgeschlagen');
+    } finally {
+      restore();
+    }
+  });
+
+  it('releases failed page fallbacks when their pages leave the virtual list', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px"></lr-pdf-viewer>`);
+    const restore = stubFetch();
+    const registry = (el as unknown as { failedPageFallbacks: { readonly size: number } }).failedPageFallbacks;
+    const doc = fakeDocument(40);
+    const getPage = doc.getPage;
+    doc.getPage = async page => {
+      const current = await getPage(page);
+      if (page !== 1) return current;
+      return {
+        ...current,
+        render: () => ({ promise: Promise.reject<void>(new Error('bad page')), cancel() {} }),
+      };
+    };
+    installFakeLoader(el, doc);
+    try {
+      el.src = 'https://example.test/virtualized-error.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const visibleFallback = () => listShadowRoot(el).querySelector('[part~="page-error-visible"]');
+      await waitUntil(() => visibleFallback()?.textContent === 'Page 1 failed to load.');
+      expect(registry.size).to.equal(1);
+
+      const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      list.overscan = 0;
+      await twoFrames();
+      const scroller = list.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      expect(scroller.scrollHeight).to.be.greaterThan(scroller.clientHeight);
+      scroller.scrollTop = scroller.scrollHeight;
+      await waitUntil(() => visibleFallback() === null, 'the failed page leaves the virtual list');
+      expect(registry.size).to.equal(0);
+
+      scroller.scrollTop = 0;
+      await waitUntil(() => visibleFallback()?.textContent === 'Page 1 failed to load.');
+      el.strings = { pdfViewerPageFailed: 'Seite {page} fehlgeschlagen' };
+      await el.updateComplete;
+      expect(visibleFallback()?.textContent).to.equal('Seite 1 fehlgeschlagen');
     } finally {
       restore();
     }

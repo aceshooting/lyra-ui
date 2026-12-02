@@ -55,3 +55,53 @@ describe('lr-flow-minimap viewport drag boundaries', () => {
     }
   });
 });
+
+describe('lr-flow-minimap viewport geometry', () => {
+  it('resumes a drag after its temporarily unavailable screen transform returns', async () => {
+    const { canvas, hit } = await mounted();
+    const svg = hit.ownerSVGElement!;
+    await waitUntil(() => {
+      const viewport = svg.querySelector('[part="viewport"]');
+      return Number(viewport?.getAttribute('x')) === -canvas.viewport.x / canvas.viewport.zoom;
+    }, 'the minimap reflects the current canvas viewport');
+    const original = svg.getScreenCTM;
+    const start = { ...canvas.viewport };
+    hit.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 31, clientX: 20, clientY: 20, bubbles: true }));
+    try {
+      svg.getScreenCTM = () => null;
+      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: 40, clientY: 20 }));
+      expect(canvas.viewport).to.deep.equal(start);
+
+      svg.getScreenCTM = original;
+      const inverse = original.call(svg)!.inverse();
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: 40, clientY: 20 }));
+      expect(canvas.viewport.x).to.be.closeTo(start.x - 20 * inverse.a * start.zoom, 0.001);
+      expect(canvas.viewport.y).to.be.closeTo(start.y - 20 * inverse.b * start.zoom, 0.001);
+    } finally {
+      svg.getScreenCTM = original;
+      window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 31 }));
+    }
+    const canceled = { ...canvas.viewport };
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: 60, clientY: 20 }));
+    expect(canvas.viewport).to.deep.equal(canceled);
+  });
+});
+
+it('ignores a map click without a screen transform and accepts the next valid click', async () => {
+  const { canvas, minimap } = await mounted();
+  const svg = minimap.shadowRoot!.querySelector<SVGSVGElement>('[part="map"]')!;
+  const original = svg.getScreenCTM;
+  canvas.setViewport({ x: 120, y: -60, zoom: 1.5 });
+  const start = { ...canvas.viewport };
+  const click = () => svg.dispatchEvent(new MouseEvent('click', { clientX: 20, clientY: 20 }));
+  try {
+    svg.getScreenCTM = () => null;
+    click();
+    expect(canvas.viewport).to.deep.equal(start);
+  } finally {
+    svg.getScreenCTM = original;
+  }
+  click();
+  expect(canvas.viewport.x).to.not.equal(start.x);
+});

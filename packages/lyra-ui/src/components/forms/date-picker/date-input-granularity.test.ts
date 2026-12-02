@@ -85,4 +85,76 @@ describe('lr-date-input selection granularity', () => {
     expect(picker.value).to.equal(host.value);
   });
 
+  it('rebases dirty week ranges across first-day changes and resets to the authored date', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-date-input name="span" mode="range"
+      granularity="week" date-format="DD/MM/YYYY" value="2026-03-04" first-day-of-week="mon" required></lr-date-input></form>`);
+    const host = form.querySelector<LyraDateInput>('lr-date-input')!;
+    host.value = '2026-03-18';
+    await host.updateComplete;
+    expect(host.value).to.equal('2026-03-16');
+    expect(new FormData(form).get('span')).to.equal('');
+
+    host.firstDayOfWeek = 'thu';
+    await host.updateComplete;
+    expect(host.value).to.equal('2026-03-19');
+    expect(host.validity.valueMissing).to.equal(true);
+
+    host.input!.value = '03/04/2026 – 25/03/2026';
+    host.input!.dispatchEvent(new Event('change'));
+    await host.updateComplete;
+    expect(new FormData(form).get('span')).to.equal('2026-03-19/2026-04-08');
+    expect(host.valueAsRange.from?.getDate()).to.equal(19);
+
+    host.firstDayOfWeek = 'mon';
+    await host.updateComplete;
+    expect(host.value).to.equal('2026-03-16/2026-04-05');
+    expect(new FormData(form).get('span')).to.equal(host.value);
+    form.reset();
+    expect(host.value).to.equal('2026-03-02');
+    expect(new FormData(form).get('span')).to.equal('');
+  });
+
+  it('expands one typed date to a single week and round-trips its displayed range', async () => {
+    const host = await fixture<LyraDateInput>(html`<lr-date-input granularity="week" date-format="DD/MM/YYYY"
+      first-day-of-week="mon"></lr-date-input>`);
+    const input = host.input!;
+    input.value = '01/01/2026';
+    input.dispatchEvent(new Event('change'));
+    await host.updateComplete;
+    expect(host.value).to.equal('2025-12-29/2026-01-04');
+    expect(input.value).to.equal('29/12/2025 – 04/01/2026');
+
+    input.dispatchEvent(new Event('change'));
+    expect(host.validity.valid).to.equal(true);
+    input.value = '29/12/2025 – 35/01/2026';
+    input.dispatchEvent(new Event('change'));
+    expect(host.validity.badInput).to.equal(true);
+    expect(host.value).to.equal('2025-12-29/2026-01-04');
+    expect(input.value).to.equal('29/12/2025 – 04/01/2026');
+  });
+
+  it('validates a month by its available days inside the bounds and restores coarse values silently', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-date-input name="span" granularity="month"
+      min="2026-03-16" max="2026-03-18" value="2026-03-23"
+      disabled-days-of-week="mon tue wed"></lr-date-input></form>`);
+    const host = form.querySelector<LyraDateInput>('lr-date-input')!;
+    expect(host.value).to.equal('2026-03');
+    expect(host.validity.customError).to.equal(true);
+    expect(host.validity.rangeUnderflow).to.equal(false);
+    expect(host.validity.rangeOverflow).to.equal(false);
+    host.disabledDaysOfWeek = 'mon tue';
+    await host.updateComplete;
+    expect(host.validity.valid).to.equal(true);
+    expect(new FormData(form).get('span')).to.equal('2026-03');
+
+    host.value = '2026-04-04';
+    expect(host.value).to.equal('2026-04');
+    expect(host.validity.rangeOverflow).to.equal(true);
+    host.value = '2026-02-01';
+    expect(host.validity.rangeUnderflow).to.equal(true);
+    form.reset();
+    expect(host.value).to.equal('2026-03');
+    expect(host.validity.valid).to.equal(true);
+  });
+
 });

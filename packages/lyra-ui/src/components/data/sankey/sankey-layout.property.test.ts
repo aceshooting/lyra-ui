@@ -109,6 +109,17 @@ describe('Sankey layout', () => {
     expect(result.links.map(link => link.value)).to.deep.equal([Number.MAX_VALUE]);
   });
 
+  it('omits a route when its node bounds collapse at their laid-out coordinates', () => {
+    fc.assert(fc.property(fc.integer({ min: 18, max: 300 }), power => {
+      const result = layoutSankey(nodes, [flow('a', 'c'), flow('b', 'd', 10 ** -power)], 600, 400);
+      expect(result.status).to.equal('ready');
+      expect(result.truncated).to.equal(true);
+      expect(result.nodes.map(node => node.id)).to.deep.equal(['a', 'c']);
+      expect(result.links.map(link => [link.source, link.target, link.value])).to.deep.equal([['a', 'c', 1]]);
+      expect(result.links[0]!.thickness).to.be.greaterThan(0);
+    }), propertyRuns());
+  });
+
   it('caps scanned entries and preserves the admitted prefix', () => {
     const many = Array.from({ length: 1001 }, (_, i) => ({ id: String(i), label: '' }));
     const result = layoutSankey(many, []);

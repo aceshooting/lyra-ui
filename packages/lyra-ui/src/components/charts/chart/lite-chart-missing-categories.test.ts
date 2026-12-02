@@ -79,3 +79,19 @@ it('publishes one localized missing row when a peer navigates to an explicitly a
   expect([...b.querySelectorAll('[part="sync-tooltip"] bdi')].map(node => node.textContent)).to.deep.equal(['A', 'Unobserved']);
   expect(b.activeElement === null).to.equal(true);
 });
+
+for (const type of ['bar', 'line'] as const) {
+  it(`names an explicitly missing unlabeled ${type} category by its original position`, async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" type=${type} with-data-table
+      .labels=${['', 'Present']} .missingCategories=${[0]}
+      .datasets=${[{ label: 'Count', data: [null, 8] }]} .strings=${{ noData: 'Unmeasured' }}></lr-lite-chart>`);
+    const root = chart.shadowRoot!;
+    const gap = root.querySelector<SVGRectElement>('[part="category-gap"]')!;
+    expect(gap.getAttribute('aria-label')).to.include('1').and.include('Unmeasured');
+    expect(root.querySelector('tbody th')?.textContent?.trim()).to.equal('1');
+    expect(root.querySelector('tbody td')?.textContent?.trim()).to.equal('Unmeasured');
+    await focusByKeyboard(gap);
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => root.activeElement?.getAttribute('data-index') === '1');
+  });
+}

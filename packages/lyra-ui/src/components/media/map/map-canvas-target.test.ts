@@ -90,6 +90,18 @@ describe('lr-map canvas target allocation', () => {
     else Reflect.deleteProperty(window, 'IntersectionObserver');
   });
 
+  it('keeps the host canvas while individual transform properties invalidate its allocation', async () => {
+    const { stage, element, engine, container } = await mount('maplibre');
+    for (const [property, value] of [['rotate', '3deg'], ['scale', '-1 1'], ['perspective', '500px']] as const) {
+      stage.style[property] = value;
+      await waitUntil(() => sameRect(rect(container), rect(element)), `host allocation under ${property}`);
+      expect(engine.paddingCalls.at(-1)).to.deep.equal({ top: 0, right: 0, bottom: 0, left: 0 });
+      stage.style.removeProperty(property);
+      await waitUntil(() => sameRect(rect(container), rect(stage)), 'target allocation recovers');
+      expect(engine.paddingCalls.at(-1)?.left).to.equal(90);
+    }
+  });
+
   for (const choice of ['modular', 'maplibre'] as const) {
     it(`${choice}: leaves the existing host allocation and camera unchanged when unset`, async () => {
       const { element, engine, container } = await mount(choice, 'unset');

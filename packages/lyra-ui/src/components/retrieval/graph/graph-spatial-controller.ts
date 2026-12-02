@@ -254,8 +254,11 @@ export class GraphSpatialController {
       return;
     }
     this.releaseFences?.(); this.releaseFences = undefined;
-    this.enginePending = true; const epoch = ++this.engineEpoch, ownerDocument = this.host.ownerDocument;
-    const current = () => epoch === this.engineEpoch && this.host.ownerDocument === ownerDocument && this.host.isConnected;
+    this.enginePending = true;
+    const epoch = ++this.engineEpoch, ownerDocument = this.host.ownerDocument, preference = this.host.engine;
+    const current = () => epoch === this.engineEpoch && this.engineSurface === surface &&
+      this.host.ownerDocument === ownerDocument && this.host.isConnected &&
+      this.host.view === '3d' && this.host.engine === preference;
     this.options.afterUpdate(() => this.options.repaint(), 'graph-engine-loading');
     void this.adapter.open({ preference: this.preference, eligible: !this.options.sourceMode?.(), visible: this.visible, container: surface,
       host: {
@@ -269,14 +272,14 @@ export class GraphSpatialController {
         camera: (value) => { if (!current() || this.selection.renderer !== 'webgl') return; this.currentCamera = graphWebglCamera(value, this.currentCamera); this.notifyCamera = true; this.schedule(); },
         lost: (reason) => { if (!current() || this.selection.renderer !== 'webgl') return; if (reason === 'error') this.closeEngine(); this.failEngine(reason); },
         restored: () => { if (current() && this.selection.restore()) { this.fallback = undefined; this.enginePaintKey = undefined; this.options.repaint(); this.schedule(); } },
-      }, failure: (reason) => { if (epoch === this.engineEpoch) this.failEngine(reason); },
+      }, failure: (reason) => { if (current()) this.failEngine(reason); },
     }).then((engine) => {
-      if (epoch !== this.engineEpoch || !this.host.isConnected || this.engineSurface !== surface) return;
+      if (!current()) return;
       this.enginePending = false; this.engine = engine ?? undefined;
       if (engine) { this.observeMountedEligibility(surface); const canvas = surface.querySelector('canvas:not([data-graph-labels])'); canvas?.setAttribute('aria-hidden', 'true'); this.drawEngine(true); }
       this.options.repaint();
     }).catch(() => {
-      if (!current() || this.engineSurface !== surface) return;
+      if (!current()) return;
       this.closeEngine();
       this.failEngine('error');
       this.options.repaint();

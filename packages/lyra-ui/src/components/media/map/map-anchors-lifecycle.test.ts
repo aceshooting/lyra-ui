@@ -173,6 +173,28 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     expect(deepActive() === outside).to.equal(true);
   });
 
+  it('retains the map and its open anchor when moved through an inert subtree', async () => {
+    const { map, wrapper } = await mountMap();
+    const engine = map.map;
+    const anchor = addAnchor(map, { closable: true }), events = captureCloses(anchor);
+    const blocked = document.createElement('div');
+    blocked.inert = true;
+    wrapper.append(blocked);
+    await placed(anchor);
+
+    blocked.append(map);
+    await hidden(anchor);
+    expect(map.map === engine).to.equal(true);
+    expect(anchor.open).to.equal(true);
+    expect(anchor.focusContent()).to.equal(false);
+
+    wrapper.append(map);
+    await placed(anchor);
+    expect(map.map === engine).to.equal(true);
+    expect(anchor.focusContent()).to.equal(true);
+    expect(events.order).to.deep.equal([]);
+  });
+
   it('places 16 open attached anchors without counting a nested authored slot, and admits a later anchor when one closes', async () => {
     const { map } = await mountMap(element => {
       const legacy = content('Slot action'); legacy.slot = 'anchor';

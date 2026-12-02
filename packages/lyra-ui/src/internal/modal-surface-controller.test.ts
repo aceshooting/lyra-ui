@@ -163,3 +163,18 @@ describe('ModalSurfaceController.reconnect', () => {
     }
   });
 });
+
+it('restores the host popover declaration when modal presentation closes', async () => {
+  for (const baseline of [null, 'auto']) {
+    const host = await fixture<ModalHost>(baseline === null
+      ? fixtureHtml`<h3c-modal-host open></h3c-modal-host>`
+      : fixtureHtml`<h3c-modal-host open popover="auto" style="display:block"></h3c-modal-host>`);
+    await host.updateComplete;
+    expect(presented(host), baseline ?? 'no initial popover').to.equal(true);
+    expect(host.getAttribute('popover')).to.equal('manual');
+    host.open = false;
+    await host.updateComplete;
+    expect(presented(host)).to.equal(false);
+    expect(host.getAttribute('popover')).to.equal(baseline);
+  }
+});

@@ -173,3 +173,36 @@ it('ellipsizes a label wider than the plot and restores it when the chart grows'
   await waitUntil(() => label()?.textContent === full);
   expect(root.querySelectorAll('[part="category-band-label"]').length).to.equal(1);
 });
+
+it('keeps complete emoji when fitting a category-band label without a segmenter', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!;
+  const label = '🙂'.repeat(48);
+  Object.defineProperty(Intl, 'Segmenter', { ...descriptor, value: undefined });
+  try {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart style="inline-size:200px"
+      .labels=${['A', 'B']} .datasets=${[{ label: 'Visits', data: [1, 2] }]}
+      .categoryBands=${[{ start: 0, end: 1, label }]}></lr-lite-chart>`);
+    const root = chart.shadowRoot!;
+    const text = () => root.querySelector('[part="category-band-label"]')?.textContent;
+    await waitUntil(() => text()?.endsWith('…') === true);
+    expect(text()).to.match(/^(?:🙂)+…$/u);
+    expect(root.querySelector('[part="category-band"]')?.getAttribute('aria-label')).to.equal(label);
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', descriptor);
+  }
+});
+
+it('hides an unpaintable band label while preserving its name and restores it when the plot grows', async () => {
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" bar-width="4"
+    style="--lr-chart-tick-font-size: 32px" .labels=${['A', 'B']} .datasets=${[{ label: 'Visits', data: [1, 2] }]}
+    .categoryBands=${[{ start: 0, end: 1, label: 'Audit' }]}></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  const label = () => root.querySelector<SVGTextElement>('[part="category-band-label"]');
+  await waitUntil(() => label()?.getAttribute('visibility') === 'hidden');
+  expect(label()!.parentElement?.getAttribute('aria-label')).to.equal('Audit');
+  expect(label()!.parentElement?.querySelector('title')?.textContent).to.equal('Audit');
+
+  chart.barWidth = 100;
+  await waitUntil(() => label()?.textContent === 'Audit' && !label()?.hasAttribute('visibility'));
+  expect(label()!.getBBox().width).to.be.greaterThan(0);
+});

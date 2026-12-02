@@ -1978,3 +1978,24 @@ it('keeps capped paginated rows and expanded details from extending the outer pa
     expect(document.documentElement.scrollHeight).to.be.at.most(documentLimit());
   }
 });
+
+it('collapses and restores priority body columns without a header row', async () => {
+  const el = (await fixture(html`
+    <lr-table caption="Accounts" without-header-row style="display:block;width:250px"></lr-table>
+  `)) as LyraTable<Row>;
+  el.columns = [
+    { key: 'name', label: 'Name', width: '180px', cell: row => row.name },
+    { key: 'score', label: 'Score', width: '160px', priority: 'low', cell: row => row.score },
+  ];
+  el.rows = rows;
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const score = () => root.querySelector<HTMLElement>('tbody [data-col-key="score"]')!;
+  expect(root.querySelector('thead') === null).to.equal(true);
+  await waitUntil(() => el.hasHiddenPriorityColumns && getComputedStyle(score()).display === 'none');
+  expect(getComputedStyle(root.querySelector('tbody [data-col-key="name"]')!).display).to.equal('table-cell');
+
+  el.style.width = '500px';
+  await waitUntil(() => !el.hasHiddenPriorityColumns && getComputedStyle(score()).display === 'table-cell');
+  expect(root.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+});

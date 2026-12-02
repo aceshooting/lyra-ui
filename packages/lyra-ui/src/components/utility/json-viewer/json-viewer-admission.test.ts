@@ -30,6 +30,22 @@ describe('bounded descriptor admission', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
   });
 
+  it('bounds search through a deep alias of a shallow admitted object', async () => {
+    const shared = { value: 'shared needle' };
+    let deep: object = shared;
+    for (let depth = 1; depth < 100; depth += 1) deep = { child: deep };
+    const el = await fixture<LyraJsonViewer>(html`
+      <lr-json-viewer .data=${{ shallow: shared, deep }} expand-depth="0"></lr-json-viewer>
+    `);
+    let exact: boolean | undefined;
+    el.addEventListener('lr-search-change', event => { exact = event.detail.matchCountExact; });
+    expect(await el.runSearch('shared needle')).to.equal(1);
+    expect(exact).to.equal(false);
+    expect(await el.searchNext()).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[data-active]').length).to.equal(1);
+    expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
+  });
+
   it('retains safe array siblings after descriptor failure and unsupported symbol leaves', async () => {
     const data = new Proxy([0, Symbol('hidden'), 'kept'], {
       getOwnPropertyDescriptor(target, key) {

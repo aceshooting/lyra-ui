@@ -511,8 +511,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.slideOverlayWasOpen = this.slideOverlay.open;
       this.restartAutoplay();
     }
-    if (this.focusedNavButton?.disabled) {
-      const enabled = this.focusedNavButton.parentElement!.querySelector<HTMLElement>('button:not(:disabled)');
+    const focusedNavButton = this.focusedNavButton;
+    if (focusedNavButton && (focusedNavButton.disabled || !focusedNavButton.isConnected)) {
+      const enabled = this.renderRoot.querySelector<HTMLElement>('[part~="navigation-button"]:not(:disabled)');
       (enabled ?? this.viewport)?.focus();
     }
     if (changed.has('loop') && this.hasUpdated) this.armSlideContentObserver();

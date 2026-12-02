@@ -76,9 +76,9 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
 /** Matrix-source mode: provider-backed tiles, exact cell windows and their interaction. Loaded only
  *  once a `matrixSource` is assigned. */
   /** The source-mode share of the heatmap's `willUpdate()`. */
-export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues): void {
+export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, isMounting: boolean): void {
   const controller = h.matrixController!;
-  if (changed.has('locale') || changed.has('strings')) { h.sourceRevealIntent++; h.sourceNavigationIntent++; controller.cancelExact(); }
+  if (!isMounting && (changed.has('locale') || changed.has('strings'))) { h.sourceRevealIntent++; h.sourceNavigationIntent++; controller.cancelExact(); }
   if (changed.has('data') || changed.has('maxCells')) h.sourceNeedsConfigure = true;
   if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { controller.fail(); return; }
   if (changed.has('matrixReducer') && controller.error) h.sourceNeedsConfigure = true;
@@ -132,15 +132,15 @@ export function sourceUpdated(h: HeatmapSourceHost): void {
 
 /** Focus an exact source coordinate without selecting it. Pans an explicit viewport when needed. */
 export async function revealSource(h: HeatmapSourceHost, row: number, col: number): Promise<boolean> {
-  const controller = h.matrixController!;
   const source = h.matrixSource, intent = ++h.sourceRevealIntent;
   if (!source || !h.isConnected) return false;
   const owner = h.ownerDocument, generation = h.sourceBindingGeneration;
   const currentIntent = () => intent === h.sourceRevealIntent && generation === h.sourceBindingGeneration && h.matrixSource === source && h.isConnected && h.ownerDocument === owner;
   if (!h.matrixController) {
     await h.updateComplete;
-    if (!currentIntent() || !h.matrixController) return false;
   }
+  const controller = h.matrixController;
+  if (!controller || !currentIntent()) return false;
   controller.retainWindowFor(row, col);
   if (!currentIntent()) return false;
   await h.updateComplete;

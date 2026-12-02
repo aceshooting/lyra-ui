@@ -214,6 +214,39 @@ describe('graph spatial engine boundaries', () => {
     expect(transitions).to.deep.equal(['enter a', 'leave a']);
   });
 
+  for (const transition of ['list', 'builtin'] as const) {
+    it(`ignores pending WebGL input once the requested presentation switches to ${transition}`, async () => {
+      const value = setup();
+      await mount(value);
+      const old = value.callbacks();
+      const actions: string[] = [];
+      const events: LyraGraphCamera[] = [];
+      value.graph.addEventListener('lr-node-activate', event => { actions.push(event.detail.nodeId); });
+      value.graph.addEventListener('lr-node-enter', event => { actions.push(`enter:${event.detail.nodeId}`); });
+      value.graph.addEventListener('lr-camera-change', event => { events.push(event.detail.camera); });
+      old.pick(0, { ctrl: false, shift: false, double: false });
+      expect(actions.splice(0)).to.deep.equal(['a']);
+
+      if (transition === 'list') value.graph.view = 'list';
+      else value.graph.engine = 'builtin';
+
+      old.pick(1, { ctrl: false, shift: false, double: false });
+      old.hover(1);
+      old.camera({ ...camera(), yaw: 2 });
+      expect(actions).to.deep.equal([]);
+      await settle(value.graph);
+      expect(events.some(event => event.yaw === 2)).to.equal(false);
+
+      if (transition === 'list') value.graph.view = '3d';
+      else value.graph.engine = 'webgl';
+      await waitUntil(() => value.callbacks() !== old);
+      await settle(value.graph);
+      old.pick(1, { ctrl: false, shift: false, double: false });
+      value.callbacks().pick(0, { ctrl: false, shift: false, double: false });
+      expect(actions).to.deep.equal(['a']);
+    });
+  }
+
   it('maps local edge picks and rejects invalid indices without manufacturing node events', async () => {
     const value = setup(); const edges: unknown[] = []; let nodes = 0;
     value.graph.addEventListener('lr-edge-activate', event => edges.push(event.detail));
@@ -234,6 +267,42 @@ describe('graph spatial engine boundaries', () => {
     value.callbacks().pick(1, { ctrl: false, shift: false, double: false });
     value.callbacks().hover(1); await settle(value.graph);
     expect(actions).to.equal(0); expect(value.states.at(-1)!.hover).to.equal(-1);
+  });
+
+  it('does not apply an engine fit that changes the active presentation before returning', async () => {
+    const value = setup();
+    await mount(value);
+    const before = value.cameras.length;
+    value.engine.fit = () => {
+      value.graph.view = 'list';
+      return { ...camera(), distance: 217 };
+    };
+    value.graph.camera = undefined;
+    await settle(value.graph);
+    expect(value.graph.view).to.equal('list');
+    expect(value.graph.shadowRoot!.querySelectorAll('[part="spatial-list-item"]').length).to.equal(3);
+    expect(value.cameras).to.have.length(before);
+    expect(await value.graph.focusNode('a')).to.equal(true);
+  });
+
+  it('accepts vertical wheel zoom on the focused WebGL surface and releases it after blur', async () => {
+    const value = setup();
+    await mount(value);
+    const surface = value.graph.shadowRoot!.querySelector<HTMLElement>('[data-webgl-host]')!;
+    const control = value.graph.shadowRoot!.querySelector<HTMLButtonElement>('[data-spatial-action="fit"]')!;
+    await focusByKeyboard(surface);
+    const count = value.cameras.length;
+    const wheel = (deltaX: number, deltaY: number) => surface.dispatchEvent(
+      new WheelEvent('wheel', { deltaX, deltaY, bubbles: true, cancelable: true }),
+    );
+    expect(wheel(120, 0)).to.equal(true);
+    expect(value.cameras).to.have.length(count);
+    expect(wheel(0, -120)).to.equal(false);
+    expect(value.cameras.at(-1)!.distance).to.be.lessThan(camera().distance);
+    await focusByKeyboard(control);
+    const blurred = value.cameras.length;
+    expect(wheel(0, -120)).to.equal(true);
+    expect(value.cameras).to.have.length(blurred);
   });
 
   it('forwards fit padding and preserves its distance for a subsequent focus without zoom', async () => {

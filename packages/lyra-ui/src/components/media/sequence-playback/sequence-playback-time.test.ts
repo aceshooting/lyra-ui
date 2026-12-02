@@ -233,3 +233,71 @@ it('keeps a bound index-mode control on its index slider while still passing rat
   release();
   clock.dispose();
 });
+
+it('seeks to frame boundaries with transport and to fractional positions with the native range', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`
+    <lr-sequence-playback duration-ms="60000" item-count="6" current-time-ms="15000"
+      seek-step-ms="1000" with-transport></lr-sequence-playback>
+  `);
+  const steps: number[] = [];
+  const seeks: number[] = [];
+  el.addEventListener('lr-sequence-step', event => steps.push(event.detail.currentIndex));
+  el.addEventListener('lr-sequence-seek', event => seeks.push(event.detail.timeMs));
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="last-button"]')!.click();
+  expect(el.currentTimeMs).to.equal(50000);
+  expect(el.currentIndex).to.equal(5);
+  await el.updateComplete;
+
+  const range = slider(el);
+  range.value = '34500.5';
+  range.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(el.currentTimeMs).to.equal(34500.5);
+  expect(el.currentIndex).to.equal(3);
+  await el.updateComplete;
+  await focusByKeyboard(range);
+  for (const key of ['PageUp', 'ArrowDown', 'PageDown']) await sendKeys({ press: key });
+  expect(steps).to.deep.equal([5, 3, 4, 3]);
+  expect(seeks).to.deep.equal([50000, 34500.5, 40500.5, 39500.5, 33500.5]);
+  expect(range.value).to.equal('33500.5');
+});
+
+it('wraps time playback and restarts non-looping playback from its endpoint', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`
+    <lr-sequence-playback duration-ms="60000" item-count="6" current-time-ms="60000"></lr-sequence-playback>
+  `);
+  let wrappedTime: number | undefined;
+  el.addEventListener('lr-sequence-seek', event => {
+    wrappedTime = event.detail.timeMs;
+    el.pause();
+  }, { once: true });
+  el.play();
+  await waitUntil(() => wrappedTime !== undefined, 'time playback wraps past its duration');
+  expect(el.currentTimeMs).to.be.greaterThan(0).and.below(60000);
+  expect(el.playing).to.equal(false);
+
+  el.withoutLoop = true;
+  el.seek(60000);
+  const seeks: number[] = [];
+  el.addEventListener('lr-sequence-seek', event => seeks.push(event.detail.timeMs));
+  el.play();
+  expect(seeks).to.deep.equal([0]);
+  expect(el.currentIndex).to.equal(0);
+  expect(el.playing).to.equal(true);
+  el.pause();
+});
+
+for (const navigation of ['seek', 'next'] as const) {
+  it(`only reports the latest seek when a ${navigation} step listener seeks again`, async () => {
+    const el = await fixture<LyraSequencePlayback>(html`
+      <lr-sequence-playback duration-ms="6000" item-count="6"></lr-sequence-playback>
+    `);
+    const seeks: number[] = [];
+    el.addEventListener('lr-sequence-seek', event => seeks.push(event.detail.timeMs));
+    el.addEventListener('lr-sequence-step', () => el.seek(3500), { once: true });
+    if (navigation === 'seek') el.seek(1000);
+    else el.next();
+    expect(el.currentTimeMs).to.equal(3500);
+    expect(el.currentIndex).to.equal(3);
+    expect(seeks).to.deep.equal([3500]);
+  });
+}

@@ -157,3 +157,46 @@ it('drops the managed row ID on an application-owned target through a native mou
     await resetMouse();
   }
 });
+
+it('drops a row drag canceled by an ancestor handling the original native event', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-thread-list grouping="none" rows-draggable .threads=${threads}></lr-thread-list></div>
+  `);
+  const list = wrapper.querySelector('lr-thread-list')!;
+  const row = await item(list);
+  const started = oneEvent(list, 'lr-thread-drag-start');
+  let ends = 0;
+  list.addEventListener('lr-thread-drag-end', () => { ends++; });
+  wrapper.addEventListener('dragstart', event => event.preventDefault(), { once: true });
+  const transfer = new DataTransfer();
+  expect(drag(row, 'dragstart', transfer).defaultPrevented).to.equal(true);
+  expect((await started).detail.conversationId).to.equal('release:one');
+  drag(row, 'dragend', transfer);
+  expect(ends).to.equal(0);
+
+  const next = new DataTransfer();
+  const nextStart = oneEvent(list, 'lr-thread-drag-start');
+  expect(drag(row, 'dragstart', next).defaultPrevented).to.equal(false);
+  expect((await nextStart).detail.dataTransfer === next).to.equal(true);
+  const ended = oneEvent(list, 'lr-thread-drag-end');
+  drag(row, 'dragend', next);
+  expect((await ended).detail.dataTransfer === next).to.equal(true);
+});
+
+it('does not retain an active row drag when a consumer disconnects the list on start', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-thread-list grouping="none" rows-draggable .threads=${threads}></lr-thread-list></div>
+  `);
+  const list = wrapper.querySelector('lr-thread-list')!;
+  const row = await item(list);
+  let ends = 0;
+  list.addEventListener('lr-thread-drag-end', () => { ends++; });
+  list.addEventListener('lr-thread-drag-start', () => list.remove(), { once: true });
+  const transfer = new DataTransfer();
+  drag(row, 'dragstart', transfer);
+  expect(list.isConnected).to.equal(false);
+  wrapper.append(list);
+  expect(list.isConnected).to.equal(true);
+  drag(row, 'dragend', transfer);
+  expect(ends).to.equal(0);
+});

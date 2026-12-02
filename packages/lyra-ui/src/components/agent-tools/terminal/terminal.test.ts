@@ -402,6 +402,37 @@ describe('lr-terminal', () => {
     }
   });
 
+
+  it('lets a download listener reenter the button without opening a second request or download', async () => {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal downloadable filename="report.log"></lr-terminal>`);
+    el.write('Task completed');
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="download-button"]')!;
+    const createObjectURL = URL.createObjectURL;
+    const anchorClick = HTMLAnchorElement.prototype.click;
+    const blobs: Blob[] = [];
+    const downloads: string[] = [];
+    URL.createObjectURL = blob => { if (blob instanceof Blob) blobs.push(blob); return 'blob:terminal-request'; };
+    HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+    let requests = 0;
+    try {
+      el.addEventListener('lr-download-request', () => {
+        requests++;
+        if (requests !== 1) return;
+        // Use event dispatch because the platform suppresses a nested HTMLElement.click().
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      });
+      button.click();
+      expect(requests).to.equal(1);
+      expect(downloads).to.deep.equal(['report.log']);
+      expect(blobs.length).to.equal(1);
+      expect(await blobs[0]!.text()).to.equal('Task completed');
+    } finally {
+      URL.createObjectURL = createObjectURL;
+      HTMLAnchorElement.prototype.click = anchorClick;
+    }
+  });
+
   it('lr-download-request is cancelable; preventDefault() suppresses the built-in Blob download', async () => {
     const el = (await fixture(
       html`<lr-terminal downloadable filename="out.log"></lr-terminal>`,

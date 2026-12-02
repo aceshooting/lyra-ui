@@ -138,3 +138,57 @@ it('formats provider row tags with the active locale’s unit-list separator', a
   expect(expected).not.to.equal(tags.join(', '));
   expect(table.shadowRoot!.querySelector('td[data-col-key="tags"]')!.textContent!.trim()).to.equal(expected);
 });
+
+it('drops only unavailable selected facets and reloads the counted page with the surviving filter', async () => {
+  const queries: string[][] = [];
+  const provider: DocumentLibrarySource = {
+    revision: 1,
+    async query({ query }) {
+      queries.push([...query.tagFilter]);
+      const includesRetired = query.tagFilter.includes('retired');
+      return {
+        total: 1,
+        rows: [{ key: 'd0', order: 0, value: documentRecord() }],
+        tags: { ...facets, unavailableSelected: includesRetired ? ['retired'] : [] },
+      };
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+  const element = await fixture<LyraDocumentLibrary>(html`
+    <lr-document-library .dataSource=${provider} .tagFilter=${['retired', 'topic']}></lr-document-library>
+  `);
+  const grid = element.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!;
+  await waitUntil(() => queries.length === 2 && grid.rows[0]?.id === 'd0');
+  expect(queries.map(keys => keys.sort())).to.deep.equal([['retired', 'topic'], ['topic']]);
+  expect(element.tagFilter).to.deep.equal(['topic']);
+  expect(element.sourceTotal).to.equal(1);
+  expect(grid.error).to.equal(false);
+});
+
+it('rejects oversized counted facet filters before querying and resumes on a valid filter', async () => {
+  const calls: string[][] = [];
+  const provider: DocumentLibrarySource = {
+    revision: 1,
+    async query({ query }) {
+      calls.push([...query.tagFilter]);
+      return { total: 1, rows: [{ key: 'd0', order: 0, value: documentRecord() }], tags: facets };
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+  const filter = Array.from({ length: 501 }, (_, index) => `facet-${index}`);
+  const element = await fixture<LyraDocumentLibrary>(html`
+    <lr-document-library .dataSource=${provider} .tagFilter=${filter}></lr-document-library>
+  `);
+  const grid = element.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!;
+  await waitUntil(() => grid.error);
+  expect(calls).to.deep.equal([]);
+  expect(element.sourceTotal).to.equal(null);
+  expect(grid.rows.length).to.equal(0);
+
+  element.tagFilter = ['topic'];
+  await waitUntil(() => !grid.error && grid.rows[0]?.id === 'd0');
+  expect(calls).to.deep.equal([['topic']]);
+  expect(element.sourceTotal).to.equal(1);
+});

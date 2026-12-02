@@ -265,6 +265,22 @@ describe('lr-chart-3d selection and hidden categories', () => {
     expect(selections.length).to.equal(1);
   });
 
+  it('updates visible rows when a same-size category filter changes membership', async () => {
+    const el = await mount(columns(4, { category: Uint16Array.of(0, 1, 0, 1), categories: ['A', 'B'] }));
+    const selections = record<LyraChart3dSelectDetail>(el, 'lr-chart-row-select');
+    el.hiddenCategories = new Set([0]);
+    await el.updateComplete;
+    expect(buttonIds(el)).to.deep.equal(['row-1', 'row-3']);
+
+    el.hiddenCategories = new Set([1]);
+    await el.updateComplete;
+    expect(buttonIds(el)).to.deep.equal(['row-0', 'row-2']);
+    expect(el.focusRow('row-3')).to.equal(false);
+    expect(el.focusRow('row-2')).to.equal(true);
+    parts(el, 'row-button')[1]!.click();
+    expect(selections).to.deep.equal([{ id: 'row-2', index: 2 }]);
+  });
+
   it('ignores values that are not valid category indices and returns a detached copy', async () => {
     const el = await mount(columns(2, { category: Uint16Array.of(0, 1), categories: ['A', 'B'] }));
     el.hiddenCategories = new Set([-1, 1.5, 70000, Number.NaN, 0]);

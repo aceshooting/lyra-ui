@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-image-viewer.js';
@@ -223,6 +224,33 @@ describe('lr-image-viewer highlight painted geometry', () => {
     expect((el.shadowRoot!.activeElement as HTMLElement).dataset['highlightId']).to.equal('c');
     await sendKeys({ press: 'ArrowLeft' });
     expect((el.shadowRoot!.activeElement as HTMLElement).dataset['highlightId']).to.equal('b');
+  });
+
+  it('keeps valid highlights operable after malformed records and a data replacement', async () => {
+    const rect = { x: 20, y: 40, width: 5, height: 5 };
+    const el = await viewer([region('a', rect), region('b', rect)], { dir: 'rtl' });
+    el.highlights = [
+      { get id(): string { throw new Error('Failed to read highlight'); }, anchor: { kind: 'region', rect } },
+      region('a', rect),
+      region('a', { ...rect, x: 90 }),
+      region(' ', rect),
+      region('c', { ...rect, x: 60 }),
+    ];
+    await el.updateComplete;
+    const buttons = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="highlight"]')];
+    expect(buttons().map(button => button.dataset['highlightId'])).to.deep.equal(['a', 'c']);
+    await focusByKeyboard(box(el, 'a'));
+    await sendKeys({ press: 'ArrowLeft' });
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['highlightId']).to.equal('c');
+    expect(buttons().map(button => button.tabIndex)).to.deep.equal([-1, 0]);
+
+    const activated = oneEvent(el, 'lr-highlight-activate');
+    await sendKeys({ press: 'Enter' });
+    expect((await activated).detail.highlightId).to.equal('c');
+    el.highlights = [region('d', rect)];
+    await el.updateComplete;
+    expect(buttons().map(button => [button.dataset['highlightId'], button.tabIndex])).to.deep.equal([['d', 0]]);
   });
 
   it('keeps the same painted geometry and hit-testing under dir="rtl"', async () => {

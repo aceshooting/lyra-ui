@@ -1726,6 +1726,33 @@ it('repeats fallback highlight jumps through scrollToAnchor and reports missing 
   expect(results).to.deep.equal([true, true, false]);
 });
 
+it('drops a declarative fallback jump after a new anchor owns the same preview', async () => {
+  const el = await fixture<LyraDocumentViewer>(html`
+    <lr-document-viewer open name="chart.png" mime-type="image/png"
+      src="data:image/png;base64,iVBORw0KGgo="></lr-document-viewer>
+  `);
+  const preview = el.shadowRoot!.querySelector('lr-document-preview')!;
+  const calls: unknown[] = [];
+  let finishRetired!: (found: boolean) => void;
+  preview.scrollToAnchor = target => {
+    calls.push(target);
+    if (target === 'retired') return new Promise(resolve => { finishRetired = resolve; });
+    return Promise.resolve(true);
+  };
+  const results: boolean[] = [];
+  el.addEventListener('lr-anchor-result', event => { results.push(event.detail.found); });
+
+  el.anchor = 'retired';
+  await waitUntil(() => calls.length === 1);
+  el.anchor = 'current';
+  await waitUntil(() => results.length === 1);
+  expect(el.shadowRoot!.querySelector('lr-document-preview') === preview).to.equal(true);
+  finishRetired(false);
+  await twoFrames();
+  expect(calls).to.deep.equal(['retired', 'current']);
+  expect(results).to.deep.equal([true]);
+});
+
 it('drops an imperative fallback result that resolves after close', async () => {
   const el = await fixture<LyraDocumentViewer>(html`
     <lr-document-viewer open name="chart.png" mime-type="image/png"

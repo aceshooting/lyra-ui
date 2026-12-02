@@ -410,3 +410,39 @@ it('passes original provider rows to rendered footers and revokes retained foote
   expect(footer(grid.rows)).to.equal(undefined);
   expect(seen.length).to.equal(acceptedCalls);
 });
+
+it('contains source review events during disable and rebinding and reports the admitted run on Skip', async () => {
+  const prior = provider();
+  const next = provider();
+  const el = await fixture<LyraEvalResult>(html`
+    <lr-eval-result review-skippable .rubricKeys=${[{ key: 'notes', type: 'comment' }]} .dataSource=${prior.source}></lr-eval-result>
+  `);
+  const first = await review(el, 'r0');
+  await first.updateComplete;
+  const skips: string[] = [];
+  const inputs: string[] = [];
+  el.addEventListener('lr-review-skip', event => skips.push(event.detail!.runId));
+  el.addEventListener('lr-review-input', event => inputs.push(event.detail!.runId));
+  const child = (form: LyraRubricForm) => {
+    form.dispatchEvent(new CustomEvent('lr-skip', { bubbles: true, composed: true, detail: { itemId: 'stale' } }));
+    form.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: {} } }));
+  };
+
+  el.disabled = true;
+  child(first);
+  expect(skips).to.deep.equal([]);
+  expect(inputs).to.deep.equal([]);
+  el.disabled = false;
+  el.selectedRunId = 'r1';
+  el.dataSource = next.source;
+  child(first);
+  expect(skips).to.deep.equal([]);
+  expect(inputs).to.deep.equal([]);
+
+  const current = await review(el, 'r1');
+  await current.updateComplete;
+  const skip = current.shadowRoot!.querySelector<HTMLButtonElement>('[part="skip"]')!;
+  expect(skip.disabled).to.equal(false);
+  skip.click();
+  expect(skips).to.deep.equal(['r1']);
+});

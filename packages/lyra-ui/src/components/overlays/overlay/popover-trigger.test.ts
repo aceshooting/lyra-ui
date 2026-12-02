@@ -158,6 +158,68 @@ describe('lr-popover trigger modes', () => {
     outside.remove();
   });
 
+  for (const mode of ['hover', 'hover focus']) {
+    it(`closes a ${mode} popover after both the pointer and keyboard focus leave`, async () => {
+      const root = await fixture<HTMLDivElement>(`<div>
+        <lr-popover trigger="${mode}" hide-delay="0" style="--lr-duration-base: 0ms">
+          <button slot="trigger">Trigger</button>
+          <button>Inside</button>
+        </lr-popover>
+        <button id="outside">Outside</button>
+      </div>`);
+      const el = root.querySelector<LyraPopover>('lr-popover')!;
+      const trigger = triggerOf(el);
+      const inside = el.querySelector<HTMLButtonElement>('button:not([slot])')!;
+      const outside = root.querySelector<HTMLButtonElement>('#outside')!;
+      try {
+        const shown = oneEvent(el, 'lr-after-show');
+        await focusByKeyboard(trigger, root);
+        await hoverUntilMatched(trigger, 'the pointer reaches the trigger');
+        await shown;
+        await sendKeys({ press: 'Tab' });
+        expect(document.activeElement === inside, 'Tab reaches the popup content').to.equal(true);
+        await hoverUntilMatched(outside, 'the pointer leaves the popover');
+        await settlePointer();
+        expect(el.open).to.equal(true, 'focus inside retains the popup');
+        await sendKeys({ press: 'Tab' });
+        expect(document.activeElement?.id).to.equal('outside');
+        await waitUntil(() => !el.open, 'leaving the popup releases the last active interaction');
+      } finally {
+        await resetMouse();
+      }
+    });
+  }
+
+  it('keeps a hover-and-focus popover open while the pointer remains over its content', async () => {
+    const root = await fixture<HTMLDivElement>(`<div>
+      <lr-popover trigger="hover focus" hide-delay="0" style="--lr-duration-base: 0ms">
+        <button slot="trigger">Trigger</button>
+        <button>Inside</button>
+      </lr-popover>
+      <button style="margin-inline-start: 10rem">Outside</button>
+    </div>`);
+    const el = root.querySelector<LyraPopover>('lr-popover')!;
+    const inside = el.querySelector<HTMLButtonElement>('button:not([slot])')!;
+    const outside = root.querySelector<HTMLButtonElement>(':scope > button')!;
+    try {
+      const shown = oneEvent(el, 'lr-after-show');
+      await focusByKeyboard(triggerOf(el), root);
+      await hoverUntilMatched(triggerOf(el), 'the pointer reaches the trigger');
+      await shown;
+      await sendKeys({ press: 'Tab' });
+      expect(document.activeElement === inside, 'Tab reaches the popup content').to.equal(true);
+      await hoverUntilMatched(inside, 'the pointer moves into the popup');
+      await sendKeys({ press: 'Tab' });
+      expect(document.activeElement === outside).to.equal(true);
+      expect(el.open).to.equal(true, 'the pointer retains the popup after focus leaves');
+      await hoverUntilMatched(outside, 'the pointer leaves the popup');
+      await waitUntil(() => !el.open, 'the popup closes when the pointer leaves');
+      expect(document.activeElement === outside).to.equal(true);
+    } finally {
+      await resetMouse();
+    }
+  });
+
   it('pins a hover-opened popover on click and unpins on the next click', async () => {
     const el = await build('trigger="hover"');
     enter(triggerOf(el));

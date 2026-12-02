@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
 import type { LyraChart } from './chart.class.js';
@@ -91,4 +92,152 @@ it('rejects a legend taller than the bitmap limit before allocating the composit
   try { await el.snapshotPng({ width: 180, height: 16_384, includeLegend: true }); }
   catch (caught) { error = caught; }
   expect(error).to.be.instanceOf(RangeError);
+});
+
+it('wraps a long embedded legend value as independently readable RTL canvas lines', async () => {
+  const segment = 'W\u0301';
+  const unit = segment.repeat(14);
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation dir="rtl" legend-display="value"
+    style="--lr-chart-legend-color:rgb(18, 83, 171); --lr-chart-legend-swatch-size:12px"
+    .labels=${['Q1']} .datasets=${[{ label: 'الركاب', data: [4] }]}
+    .formatter=${({ value, surface }: { value: number; surface: string }) => surface === 'legend' ? `${value} ${unit}` : undefined}
+    ></lr-bar-chart>`);
+  const proto = CanvasRenderingContext2D.prototype;
+  const fillText = proto.fillText;
+  const painted: { text: string; y: number; direction: CanvasDirection }[] = [];
+  try {
+    proto.fillText = function (...args) {
+      if (this.canvas.height > 100 && this.canvas.width === 94 && !this.canvas.isConnected && this.fillStyle === '#1253ab') {
+        painted.push({ text: args[0], y: args[2], direction: this.direction });
+      }
+      fillText.apply(this, args);
+    };
+    await el.snapshotPng({ width: 94, height: 100, includeLegend: true });
+  } finally {
+    proto.fillText = fillText;
+  }
+  expect(painted.length).to.be.greaterThan(2);
+  expect(painted.every(line => line.direction === 'rtl')).to.equal(true);
+  expect(painted.every((line, index) => !index || line.y > painted[index - 1]!.y)).to.equal(true);
+  const valueLines = painted.filter(line => line.text.includes('W'));
+  expect(valueLines.length).to.be.greaterThan(1);
+  expect(valueLines.slice(1).every(line => /^\u202a(?:W\u0301)+\u202c$/u.test(line.text))).to.equal(true);
+  const rebuilt = valueLines.map(line => line.text.match(/W\u0301/gu)?.join('') ?? '').join('');
+  expect(rebuilt).to.equal(unit);
+});
+
+it('places the snapshot key at inline end and excludes CSS-hidden legend entries', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation legend-display="label"
+    style="--lr-chart-legend-swatch-size:12px"
+    .labels=${['Q1']} .datasets=${[{ label: 'First', color: '#f01e3c', data: [4] },
+      { label: 'Second', color: '#22b658', data: [7] }]}></lr-bar-chart>`);
+  const options = { width: 240, height: 100, includeLegend: true };
+  const swatchX = async (red: number, green: number) => {
+    const { canvas, context } = await bitmap(await el.snapshotPng(options));
+    const pixels = context.getImageData(0, 100, 240, canvas.height - 100).data;
+    const match = pixels.findIndex((value, i) => i % 4 === 0 && value === red && pixels[i + 1] === green && pixels[i + 3] === 255);
+    return match < 0 ? -1 : (match / 4) % 240;
+  };
+  expect(await swatchX(240, 30)).to.be.within(0, 59);
+  expect(await swatchX(34, 182)).to.be.greaterThan(59);
+  const items = el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="legend-item"]');
+  expect(items).to.have.length(2);
+  items[1]!.style.visibility = 'hidden';
+  el.style.setProperty('--lr-chart-legend-justify', 'end');
+  expect(await swatchX(240, 30)).to.be.within(150, 239);
+  expect(await swatchX(34, 182)).to.equal(-1);
+  items[0]!.style.display = 'none';
+  const { canvas } = await bitmap(await el.snapshotPng(options));
+  expect(canvas.height).to.equal(100);
+});
+
+it('rejects a snapshot legend whose swatch leaves no label space and allows a smaller swatch on retry', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation legend-display="label"
+    .labels=${['Q1']} .datasets=${[{ label: 'Annual revenue', data: [3] }]}></lr-bar-chart>`);
+  el.style.setProperty('--lr-chart-legend-swatch-size', '140px');
+  const options = { width: 120, height: 100, includeLegend: true };
+  let error: unknown;
+  try {
+    await el.snapshotPng(options);
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error).to.be.instanceOf(RangeError);
+  const plot = await bitmap(await el.snapshotPng({ ...options, includeLegend: false }));
+  expect([plot.canvas.width, plot.canvas.height]).to.deep.equal([120, 100]);
+  el.style.setProperty('--lr-chart-legend-swatch-size', '12px');
+  const withKey = await bitmap(await el.snapshotPng(options));
+  expect(withKey.canvas.width).to.equal(120);
+  expect(withKey.canvas.height).to.be.greaterThan(100);
+});
+
+it('centers a range-band legend and preserves its swatch outline in the PNG', async () => {
+  const width = 300;
+  const height = 120;
+  const el = await fixture<LyraChart>(html`<lr-chart type="line" without-animation legend-display="label"
+    style="--lr-chart-legend-justify:center; --lr-chart-legend-swatch-size:22px; --lr-border-width-thin:2px"
+    .labels=${['A', 'B']} .datasets=${[{ label: 'Range', type: 'band', lower: [2, 4], upper: [8, 10], color: '#b441d9' }]}>
+    </lr-chart>`);
+  const { canvas, context } = await bitmap(await el.snapshotPng({ width, height, includeLegend: true }));
+  expect(canvas.height).to.be.greaterThan(height);
+  const bytes = context.getImageData(0, height, width, canvas.height - height).data;
+  const outline = [];
+  for (let index = 0; index < bytes.length; index += 4) {
+    if (bytes[index] === 180 && bytes[index + 1] === 65 && bytes[index + 2] === 217 && bytes[index + 3] === 255) {
+      outline.push(index / 4);
+    }
+  }
+  expect(outline.length).to.be.greaterThan(30);
+  const xs = outline.map(offset => offset % width);
+  expect(Math.min(...xs)).to.be.within(85, 145);
+  expect(Math.max(...xs) - Math.min(...xs)).to.be.within(18, 30);
+});
+
+it('stops wrapping a label that cannot fit above the snapshot height limit', async () => {
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation legend-display="label"
+    .labels=${['A']} .datasets=${[{ label: 'Long observations '.repeat(24), data: [6] }]}></lr-bar-chart>`);
+  let error: unknown;
+  try {
+    await el.snapshotPng({ width: 110, height: 16_310, includeLegend: true });
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error).to.be.instanceOf(RangeError);
+  expect((error as Error).message).to.include('wrapped legend');
+  const recovered = await bitmap(await el.snapshotPng({ width: 110, height: 100, includeLegend: true }));
+  expect(recovered.canvas.height).to.be.greaterThan(100);
+});
+
+it('preserves distinct forced-color textures for same-color swatches in exported PNG pixels', async () => {
+  const matchMedia = window.matchMedia;
+  const roundRect = CanvasRenderingContext2D.prototype.roundRect;
+  const swatches: Array<{ x: number; y: number; w: number; h: number }> = [];
+  window.matchMedia = forcedColorsMatchMedia(matchMedia);
+  try {
+    const el = await fixture<LyraChart>(html`<lr-bar-chart data-lr-theme-scope without-animation legend-display="label"
+      style="--lr-chart-legend-swatch-size:32px; --lr-color-surface:rgb(255,255,255)"
+      .labels=${['A']} .datasets=${[{ label: 'East', color: '#14365a', data: [4] },
+        { label: 'West', color: '#14365a', data: [5] }]}></lr-bar-chart>`);
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii) {
+      if (!this.canvas.isConnected && this.canvas.width === 320 && this.canvas.height > 100 && y >= 100) {
+        swatches.push({ x, y, w, h });
+      }
+      roundRect.call(this, x, y, w, h, radii);
+    };
+    const { context } = await bitmap(await el.snapshotPng({ width: 320, height: 100, includeLegend: true }));
+    expect(swatches).to.have.length(2);
+    const colors = swatches.map(({ x, y, w, h }) => {
+      const area = context.getImageData(Math.ceil(x) + 5, Math.ceil(y) + 5, Math.floor(w) - 10, Math.floor(h) - 10).data;
+      const seen = new Set<string>();
+      for (let index = 0; index < area.length; index += 4) {
+        if (area[index + 3] === 255) seen.add(Array.from(area.slice(index, index + 3)).join(','));
+      }
+      return seen.size;
+    });
+    expect(colors[0]).to.equal(1);
+    expect(colors[1]).to.be.greaterThan(1);
+  } finally {
+    CanvasRenderingContext2D.prototype.roundRect = roundRect;
+    window.matchMedia = matchMedia;
+  }
 });

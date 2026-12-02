@@ -244,3 +244,33 @@ describe('push-to-talk lifecycle changes during state notifications', () => {
     });
   }
 });
+
+it('keeps a keyboard hold recording until the same activation key is released', async () => {
+  const capture = stubCapture();
+  let element: LyraPushToTalk | undefined;
+  try {
+    element = await fixture<LyraPushToTalk>(html`<lr-push-to-talk mode="hold"></lr-push-to-talk>`);
+    const host = element;
+    const trigger = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    const key = (type: 'keydown' | 'keyup', value: string) => {
+      const event = new KeyboardEvent(type, { key: value, bubbles: true, cancelable: true });
+      trigger.dispatchEvent(event);
+      return event;
+    };
+    const started = oneEvent(host, 'lr-record-start');
+    expect(key('keydown', ' ').defaultPrevented).to.equal(true);
+    await started;
+    expect(key('keyup', 'Enter').defaultPrevented).to.equal(false);
+    expect(host.state).to.equal('recording');
+    expect(capture.recorders[0]!.stopCalls).to.equal(0);
+    const stopped = oneEvent(host, 'lr-record-stop');
+    expect(key('keyup', ' ').defaultPrevented).to.equal(true);
+    await stopped;
+    host.stop();
+    expect(capture.recorders[0]!.stopCalls).to.equal(1);
+    expect(capture.streams[0]!.track.stopCalls).to.equal(1);
+  } finally {
+    element?.remove();
+    capture.restore();
+  }
+});

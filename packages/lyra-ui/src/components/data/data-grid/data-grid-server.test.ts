@@ -305,6 +305,39 @@ it("aborts stale server requests and applies only the latest response", async ()
   expect(element.data).to.deep.equal([rows[1]]);
 });
 
+it('ignores an obsolete fetch rejection while the new query is still loading', async () => {
+  const element = await dataGrid<Person>(html`<lr-data-grid label="People" .columns=${columns}
+    .data=${[rows[0]!]}></lr-data-grid>`);
+  const errors: unknown[] = [];
+  element.addEventListener('lr-data-error', event => errors.push(event.detail));
+  let rejectStale!: (error: Error) => void;
+  let resolveLatest!: (value: { rows: Person[]; total: number }) => void;
+  const stale = new Promise<never>((_resolve, reject) => { rejectStale = reject; });
+  const current = new Promise<{ rows: Person[]; total: number }>(resolve => { resolveLatest = resolve; });
+  const requests: string[] = [];
+  element.dataSource = request => {
+    requests.push(request.search);
+    return request.search === 'current' ? current : stale;
+  };
+
+  const outdated = element.reload();
+  element.searchTerm = 'current';
+  const latest = element.reload();
+  rejectStale(new Error('Obsolete query failed'));
+  await outdated;
+  expect(element.loading).to.equal(true);
+  expect(element.data.map(row => row.id)).to.deep.equal([rows[0]!.id]);
+  expect(errors).to.deep.equal([]);
+
+  resolveLatest({ rows: [rows[1]!], total: 1 });
+  await latest;
+  await element.updateComplete;
+  expect(requests).to.deep.equal(['', 'current']);
+  expect(element.loading).to.equal(false);
+  expect(element.data.map(row => row.id)).to.deep.equal([rows[1]!.id]);
+  expect(errors).to.deep.equal([]);
+});
+
 it("abandons an in-flight server request when the data source is replaced", async () => {
   let firstSignal: AbortSignal | undefined;
   const element = await dataGrid(html`

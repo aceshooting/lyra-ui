@@ -279,6 +279,30 @@ describe('<lr-chord>', () => {
     expect(el.shadowRoot!.querySelectorAll('[part~="entity-label"]').length).to.be.greaterThan(0);
   });
 
+  it('keeps entity focus, accessible names and navigation when resizing hides visual labels', async () => {
+    const el = await fixture<LyraChord>(html`
+      <lr-chord style="inline-size: 340px" .entities=${ENTITIES} .matrix=${MATRIX}
+        .valueFormatter=${formatValue}></lr-chord>
+    `);
+    const labels = () => el.shadowRoot!.querySelectorAll('[part~="entity-label"]').length;
+    await waitUntil(() => labels() > 0);
+    await focusByKeyboard(entity(el, 'Support'));
+
+    el.style.setProperty('--lr-chord-height', '180px');
+    await waitUntil(() => labels() === 0, 'the shorter plot omits visual labels');
+    expect(focusLabel(el)).to.equal('Support: 7 requests');
+    expect(marks(el, 'entity').length).to.equal(ENTITIES.length);
+    expect(tableRows(el, 'chart-data-totals')).to.include('Support|7 requests');
+    await sendKeys({ press: 'ArrowDown' });
+    expect(focusLabel(el)).to.include('Sales and Support');
+    await sendKeys({ press: 'ArrowUp' });
+    expect(focusLabel(el)).to.equal('Support: 7 requests');
+
+    el.style.removeProperty('--lr-chord-height');
+    await waitUntil(() => labels() > 0);
+    expect(focusLabel(el)).to.equal('Support: 7 requests');
+  });
+
   it('reports the entity limit without drawing a clipped matrix', async () => {
     const entities = Array.from({ length: 33 }, (_, index) => ({ id: String(index), label: `Team ${index}` }));
     const matrix = entities.map((_, row) => entities.map((_, column) => (row === column ? 1 : 0)));

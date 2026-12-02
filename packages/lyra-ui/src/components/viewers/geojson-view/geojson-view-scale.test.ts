@@ -111,3 +111,26 @@ it('bounds long metadata and gives the overflowing text a keyboard stop', async 
     expect(pre.scrollTop).to.be.greaterThan(0);
   } finally { window.fetch = previous; }
 });
+
+it('renames the overflowing metadata region in place and releases its tab stop after clearing the source', async () => {
+  const el = await viewer();
+  el.strings = { scrollerLabel: 'Feature metadata' };
+  el.data = data;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]')?.getAttribute('aria-label') === 'Feature metadata');
+  const metadata = el.shadowRoot!.querySelector<HTMLElement>('[part="metadata"]')!;
+  const content = metadata.textContent;
+  expect(metadata.tabIndex).to.equal(0);
+  expect(metadata.getAttribute('role')).to.equal('region');
+
+  el.strings = { scrollerLabel: 'Métadonnées des objets' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="metadata"]') === metadata).to.equal(true);
+  expect(metadata.getAttribute('aria-label')).to.equal('Métadonnées des objets');
+  expect(metadata.tabIndex).to.equal(0);
+  expect(metadata.textContent).to.equal(content);
+
+  el.data = undefined;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]') === null);
+  expect(metadata.hasAttribute('tabindex')).to.equal(false);
+  expect(metadata.hasAttribute('aria-label')).to.equal(false);
+});

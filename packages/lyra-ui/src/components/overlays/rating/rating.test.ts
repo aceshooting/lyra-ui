@@ -1230,6 +1230,31 @@ it("restores a numeric value through formStateRestoreCallback", async () => {
   expect(el.value).to.equal(0);
 });
 
+it('discards a keyboard rating if the request handler disables the control', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating value="2" label="Score"></lr-rating>`);
+  const outcomes: string[] = [];
+  el.addEventListener('lr-change-request', () => {
+    outcomes.push('request');
+    el.disabled = true;
+  }, { once: true });
+  for (const name of ['lr-input', 'lr-change', 'lr-activate'] as const) {
+    el.addEventListener(name, () => outcomes.push(name));
+  }
+
+  await focusByKeyboard(el);
+  await sendKeys({ press: 'ArrowRight' });
+  expect(el.disabled).to.equal(true);
+  expect(el.value).to.equal(2);
+  expect(outcomes).to.deep.equal(['request']);
+
+  el.disabled = false;
+  await el.updateComplete;
+  await focusByKeyboard(el);
+  await sendKeys({ press: 'ArrowRight' });
+  expect(el.value).to.equal(3);
+  expect(outcomes).to.deep.equal(['request', 'lr-input', 'lr-change', 'lr-activate']);
+});
+
 it("accepts max as an attribute input without reflecting property writes", async () => {
   const el = (await fixture(html`<lr-rating></lr-rating>`)) as LyraRating;
 
@@ -1730,6 +1755,22 @@ it("ends an interrupted hover on pointercancel and on disconnect", async () => {
       .inlineSize,
     "reconnect must not resume a stale hover preview"
   ).to.equal("0%");
+});
+
+it('does not commit when the pointer clicks between rating symbols', async () => {
+  const el = await fixture<LyraRating>(html`<lr-rating value="2" label="Score"></lr-rating>`);
+  const outcomes: string[] = [];
+  for (const name of ['lr-change-request', 'lr-activate'] as const) {
+    el.addEventListener(name, () => outcomes.push(name));
+  }
+  baseOf(el).click();
+  expect(el.value).to.equal(2);
+  expect(outcomes).to.deep.equal([]);
+
+  await focusByKeyboard(el);
+  await sendKeys({ press: 'ArrowRight' });
+  expect(el.value).to.equal(3);
+  expect(outcomes).to.deep.equal(['lr-change-request', 'lr-activate']);
 });
 
 it("recovers a hover after a missed enter without inventing gap updates or duplicate ends", async () => {

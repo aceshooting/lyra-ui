@@ -103,6 +103,23 @@ describe('<lr-period-picker>', () => {
     expect(labelText(el)).to.equal('All time');
   });
 
+  it('uses localized endpoint labels when Intl range formatting is unavailable', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'formatRange');
+    const format = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'formatRange', {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      const el = await mount(html`<lr-period-picker
+        value="custom:2026-04-04/2026-05-09" locale="en-GB"></lr-period-picker>`);
+      expect(labelText(el)).to.equal(`${format.format(new Date(2026, 3, 4))} – ${format.format(new Date(2026, 4, 9))}`);
+    } finally {
+      if (descriptor) Object.defineProperty(Intl.DateTimeFormat.prototype, 'formatRange', descriptor);
+      else Reflect.deleteProperty(Intl.DateTimeFormat.prototype, 'formatRange');
+    }
+  });
+
   it('renders the unregistered English fallback and lets .strings reach the DOM', async () => {
     const el = await fixture<LyraPeriodPicker>(html`<lr-period-picker></lr-period-picker>`);
     expect(labelText(el)).to.equal('Select period');
@@ -412,6 +429,82 @@ describe('<lr-period-picker>', () => {
     expect(el.value).to.equal('all');
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part~="popup"]') === null).to.equal(true);
+  });
+
+  for (const [value, granularity, selected] of [
+    ['year:2026', 'year', '2026'],
+    ['week:2026-11-26', 'week', '2026-11-23/2026-11-29'],
+    ['day:2026-11-26', 'day', '2026-11-26'],
+  ] as const) {
+    it(`preselects the committed ${granularity} when reopening the dialog`, async () => {
+      const el = await mount(html`<lr-period-picker .value=${value} first-day-of-week="mon"
+        granularities="unknown" locale="en-GB"></lr-period-picker>`);
+      const picker = (await openPopup(el))!;
+      expect(el.shadowRoot!.querySelectorAll('[data-granularity]').length).to.equal(6);
+      expect(part(el, 'granularity-pressed').getAttribute('data-granularity')).to.equal(granularity);
+      expect(picker.value).to.equal(selected);
+    });
+  }
+
+  it('stops imperative steps at the ISO year boundaries even without authored bounds', async () => {
+    const el = await mount();
+    const events: string[] = [];
+    el.addEventListener('lr-change-request', event => events.push(event.detail.value));
+    for (const [value, direction, button] of [
+      ['year:0000', -1, 'previous'],
+      ['month:9999-12', 1, 'next'],
+      ['day:9999-12-31', 1, 'next'],
+      ['custom:0000-01-01/0000-01-02', -1, 'previous'],
+    ] as const) {
+      el.value = value;
+      await el.updateComplete;
+      expect(part<HTMLButtonElement>(el, button).disabled).to.equal(true);
+      expect(el.step(direction)).to.equal(false);
+      expect(el.value).to.equal(value);
+    }
+    expect(events).to.deep.equal([]);
+  });
+
+  it('updates the calendar when its open dialog stops offering the current granularity', async () => {
+    const el = await mount();
+    const month = (await openPopup(el))!;
+    expect(month.value).to.equal('2026-11');
+    el.granularities = 'all day';
+    await el.updateComplete;
+    const day = part<LyraDatePicker>(el, 'date-picker');
+    await day.updateComplete;
+    expect(day.granularity).to.equal('day');
+    expect(part(el, 'granularity-pressed').getAttribute('data-granularity')).to.equal('day');
+    expect(el.value).to.equal('month:2026-11');
+
+    el.granularities = 'all';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part~="date-picker"]') === null).to.equal(true);
+    part(el, 'granularity-pressed').click();
+    expect(el.value).to.equal('all');
+  });
+
+  it('supports trigger activation and blur through the host facade', async () => {
+    const el = await mount();
+    const trigger = part(el, 'trigger');
+    await focusByKeyboard(el);
+    expect(deepActive() === trigger).to.equal(true);
+    el.blur();
+    expect(deepActive() === trigger).to.equal(false);
+
+    el.click();
+    await el.updateComplete;
+    expect(trigger.getAttribute('aria-expanded')).to.equal('true');
+    el.click();
+    await el.updateComplete;
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+
+    el.disabled = true;
+    el.click();
+    expect(el.step(1)).to.equal(false);
+    await el.updateComplete;
+    expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+    expect(el.value).to.equal('month:2026-11');
   });
 
   it('opens from the keyboard and closes on Escape, returning focus to the trigger', async () => {

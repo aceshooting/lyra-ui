@@ -102,6 +102,30 @@ describe('lr-popover returnFocusTo', () => {
     expect(activeId()).to.equal('target');
   });
 
+  it('retargets the pending close when show is called again while open', async () => {
+    const s = await scene();
+    let openings = 0;
+    s.popover.addEventListener('lr-show', () => { openings++; });
+    await openAndFocusInside(s, { returnFocusTo: s.anchor });
+    await s.popover.show({ returnFocusTo: s.target });
+    expect(activeId()).to.equal('inner');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !s.popover.open, 'Escape closes');
+    expect(activeId()).to.equal('target');
+    expect(openings).to.equal(1);
+  });
+
+  it('discards a per-call target when the opening is vetoed', async () => {
+    const s = await scene();
+    s.popover.returnFocusTo = s.anchor;
+    s.popover.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+    await s.popover.show({ returnFocusTo: s.target });
+    expect(s.popover.open).to.equal(false);
+    await openAndFocusInside(s);
+    await s.popover.hide();
+    expect(activeId()).to.equal('anchor');
+  });
+
   it('still honours hide({ focusTrigger: false })', async () => {
     const s = await scene();
     await openAndFocusInside(s, { returnFocusTo: s.target });

@@ -25,3 +25,15 @@ describe('lr-carousel navigation focus rehoming', () => {
     expect(focusedPart(el)).to.include('navigation-button-previous');
   });
 });
+
+it('hands focus to the viewport when shrinking to one page removes the navigation buttons', async () => {
+  const el = await fixture<LyraCarousel>(html`<lr-carousel navigation>
+    <div>One</div><div>Two</div>
+  </lr-carousel>`);
+  const next = part(el, 'navigation-button-next');
+  await focusByKeyboard(next);
+  el.slidesPerPage = 2;
+  await waitUntil(() => !next.isConnected);
+  expect(focusedPart(el)).to.include('scroll-container');
+  expect(el.currentSlide).to.equal(0);
+});

@@ -14,7 +14,7 @@ function pointer(target: EventTarget, type: string, pointerId: number, x: number
 }
 
 describe('lr-split-panel gesture edges', () => {
-  it('ignores moves and releases from a pointer other than the dragging one', async () => {
+  it('ignores moves, releases and cancellations from a pointer other than the dragging one', async () => {
     const element = await fixture<LyraSplitPanel>(html`<lr-split-panel style="inline-size: 400px; block-size: 100px"></lr-split-panel>`);
     await elementUpdated(element);
     const handle = divider(element);
@@ -24,6 +24,7 @@ describe('lr-split-panel gesture edges', () => {
     pointer(handle, 'pointerdown', 61, 200);
     pointer(window, 'pointermove', 62, 380);
     pointer(window, 'pointerup', 62, 380);
+    pointer(window, 'pointercancel', 62, 380);
     expect(handle.hasAttribute('data-dragging')).to.equal(true);
     expect(element.position).to.equal(50);
     expect(changes).to.deep.equal([]);

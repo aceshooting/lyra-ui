@@ -459,3 +459,19 @@ for (const ranged of [false, true]) it(`preserves provider and ${ranged ? 'range
   expect(calls).to.include(ranged ? 'read' : 'itemAt');
   if (!ranged) expect(calls).to.include('keyAt');
 });
+
+it('replays a reveal requested before the first source render and drops a removed source reveal', async () => {
+  const el = await fixture<TaskList>(html`<lr-task-list></lr-task-list>`);
+  const obsolete = provider();
+  const current = provider();
+  el.treeSource = obsolete.source;
+  const stale = el.revealSourceKey('task500000');
+  el.treeSource = undefined;
+  el.treeSource = current.source;
+  const wanted = el.revealSourceKey('task999999');
+  expect(await stale).to.equal(false);
+  expect(await wanted).to.equal(true);
+  await ready(el, 'task999999');
+  expect(obsolete.counters.projects).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[data-source-key="task999999"]')?.getAttribute('tabindex')).to.equal('0');
+});

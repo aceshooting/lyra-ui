@@ -77,6 +77,18 @@ describe('lr-date-picker granularity', () => {
     expect(el.value).to.equal('2026-05-10/2026-05-16');
   });
 
+  it('writes a week through the UTC date facade without emitting selection events', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker granularity="week" first-day-of-week="mon"
+      focused-date="2026-01-01" with-outside-days></lr-date-picker>`);
+    const log = recordEvents(el);
+    el.valueAsUTCDate = new Date(Date.UTC(2026, 0, 1));
+    await el.updateComplete;
+    expect(el.value).to.equal('2025-12-29/2026-01-04');
+    expect(el.valueAsUTCDate?.toISOString()).to.equal('2025-12-29T00:00:00.000Z');
+    expect(selectedDates(el)).to.include('2026-01-01');
+    expect(log).to.deep.equal([]);
+  });
+
   it('previews the hovered week row and clears the preview on leave', async () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker granularity="week" first-day-of-week="mon"
       value="2026-05-11/2026-05-17"></lr-date-picker>`);
@@ -135,6 +147,9 @@ describe('lr-date-picker granularity', () => {
 
     day(el, '2026-05-06').click();
     await el.updateComplete;
+    day(el, '2026-05-01').dispatchEvent(new PointerEvent('pointerenter'));
+    await el.updateComplete;
+    expect(datesWithPart(el, 'day-range-preview')).to.include('2026-05-03');
     day(el, '2026-05-01').click();
     await el.updateComplete;
     expect(el.value, 'an earlier second week becomes the start').to.equal('2026-04-27/2026-05-10');

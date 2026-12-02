@@ -450,6 +450,29 @@ it('anchors to a virtual rect and re-places when the rect moves', async () => {
   expect(popupOf(el).getBoundingClientRect().top).to.be.greaterThan(first);
 });
 
+it('publishes the replacement position when the virtual anchor changes during measurement', async () => {
+  const el = await fixture<LyraPopup>(html`
+    <lr-popup placement="bottom-start" strategy="fixed"><div>Content</div></lr-popup>
+  `);
+  const publishedTops: number[] = [];
+  el.addEventListener('lr-reposition', () => {
+    publishedTops.push(el.popup.getBoundingClientRect().top);
+  });
+  const replacement = { x: 120, y: 180 };
+  el.virtualAnchor = {
+    getBoundingClientRect() {
+      el.virtualAnchor = replacement;
+      return new DOMRect(30, 30, 0, 0);
+    },
+  };
+  el.active = true;
+  await waitUntil(() => el.popup.hasAttribute('data-active'), 'the replacement anchor becomes ready');
+  const top = el.popup.getBoundingClientRect().top;
+  expect(top).to.be.closeTo(180, 1);
+  expect(publishedTops.length).to.be.greaterThan(0);
+  expect(publishedTops.every(height => Math.abs(height - top) <= 1)).to.equal(true);
+});
+
 it('clamps negative virtual-anchor dimensions and ignores non-finite rects', async () => {
   const el = await fixture<LyraPopup>(html`
     <lr-popup active strategy="fixed" placement="bottom"><div style="inline-size: 80px;">Content</div></lr-popup>

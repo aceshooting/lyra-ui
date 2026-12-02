@@ -409,13 +409,17 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     return count < 1 ? 0 : (finiteCount(index, 0, count - 1) * duration) / count;
   }
 
-  /** Moves the standalone time-mode position, stepping the derived index when it changes. */
-  private setTime(timeMs: number, jumped: boolean): void {
+  private timeRevision = 0;
+
+  /** Moves the standalone time-mode position, emitting an explicit index step for transport. */
+  private setTime(timeMs: number, jumped: boolean, steppedIndex?: number): void {
+    const revision = ++this.timeRevision;
     const duration = this.timeDurationMs;
     this.currentTimeMs = finiteRange(timeMs, 0, 0, duration);
-    const index = this.indexAtTime(this.currentTimeMs, duration);
-    if (finiteCount(this.itemCount) > 0 && index !== this.currentIndex) this.setIndex(index);
-    if (jumped) this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
+    const index = steppedIndex ?? this.indexAtTime(this.currentTimeMs, duration);
+    if (steppedIndex !== undefined || (finiteCount(this.itemCount) > 0 && index !== this.currentIndex)) this.setIndex(index);
+    // A listener for the index step can seek again synchronously.
+    if (jumped && revision === this.timeRevision) this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
   }
 
   /** A same-task DOM move keeps playback running; a genuine disconnect pauses or releases the binding. */
@@ -645,9 +649,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   private stepTo(index: number): void {
     const duration = this.timeDurationMs;
     if (duration <= 0) { this.setIndex(index); return; }
-    this.currentTimeMs = this.timeAtIndex(index, duration);
-    this.setIndex(index);
-    this.emit('lr-sequence-seek', { timeMs: this.currentTimeMs });
+    this.setTime(this.timeAtIndex(index, duration), true, index);
   }
 
   private changeRate(value: number): void {

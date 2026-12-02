@@ -1146,15 +1146,33 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.toggleAttribute('open', this._open);
   }
 
+  private joinVisibilityRequest?: () => Promise<void>;
+
   private requestVisibility(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (this._open === next) return this.visibilityPromise;
+    if (this.joinVisibilityRequest) return this.joinVisibilityRequest();
     if (next && (isLiveDisabled(this) || this.readonly)) {
       this.syncOpenAttribute();
       return Promise.resolve();
     }
+    if (!announce) return this.applyVisibilityRequest(next, announce, restoreFocus);
+
+    // Event listeners run synchronously. A repeated request can take the same result after
+    // this dispatch returns and the original request either starts its transition or is vetoed.
+    let result: Promise<void> | undefined;
+    this.joinVisibilityRequest = () => Promise.resolve().then(() => result);
+    try {
+      result = this.applyVisibilityRequest(next, announce, restoreFocus);
+      return result;
+    } finally {
+      this.joinVisibilityRequest = undefined;
+    }
+  }
+
+  private applyVisibilityRequest(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (announce) {
-      const event = this.emit(next ? 'lr-show' : 'lr-hide', null, { cancelable: true });
-      if (event.defaultPrevented) {
+      const vetoed = this.emit(next ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented;
+      if (vetoed) {
         this.syncOpenAttribute();
         return Promise.resolve();
       }

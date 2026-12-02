@@ -209,9 +209,11 @@ describe('lr-map marker activation and popup focus', () => {
     const h = await mount();
     await focusByKeyboard(h.marker);
     await sendKeys({ press: 'Space' });
+    h.marker.dispatchEvent(new KeyboardEvent('keypress', { key: ' ', code: 'Space', bubbles: true }));
     expect(h.popup() !== null).to.equal(true);
     await focusByKeyboard(h.marker);
     await sendKeys({ press: 'Enter' });
+    h.marker.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', bubbles: true }));
     await settle();
     expect(h.events.length).to.equal(2);
     expect(h.popup() === null).to.equal(true);

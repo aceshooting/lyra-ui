@@ -634,6 +634,34 @@ describe('navigation lifecycle and theme sync', () => {
     expect((frameOf(el)) !== (oldFrame)).to.equal(true);
   });
 
+  it('resumes theme synchronization after reconnecting an opaque preview as a same-origin frame', async () => {
+    const root = document.documentElement;
+    const formerTheme = root.getAttribute('data-lr-theme');
+    root.setAttribute('data-lr-theme', 'dark');
+    try {
+      const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame with-theme-sync sandbox=""
+        .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>`);
+      await eventually(() => el.contentWindow !== null && el.contentDocument === null);
+      const oldFrame = frameOf(el);
+      const parent = el.parentElement!;
+      el.remove();
+      expect(el.contentWindow === null).to.equal(true);
+
+      el.sandbox = 'allow-same-origin';
+      parent.append(el);
+      await el.updateComplete;
+      expect(frameOf(el) === oldFrame).to.equal(false);
+      expect(frameOf(el).getAttribute('sandbox')).to.equal('allow-same-origin');
+      await eventually(() => el.contentDocument?.documentElement.getAttribute('data-lr-theme') === 'dark');
+      el.withThemeSync = false;
+      await el.updateComplete;
+      expect(el.contentDocument?.documentElement.getAttribute('data-lr-theme')).to.equal(null);
+    } finally {
+      if (formerTheme === null) root.removeAttribute('data-lr-theme');
+      else root.setAttribute('data-lr-theme', formerTheme);
+    }
+  });
+
   it('syncs Lyra theme selectors after load and later host-theme changes', async () => {
     const root = document.documentElement;
     const previousClass = root.getAttribute('class');

@@ -523,6 +523,24 @@ describe('lr-map interaction and retained state integration', () => {
     let stillFailed = false; try { await element.whenIdle(); } catch { stillFailed = true; } expect(stillFailed).to.equal(true);
     element.mapStyle = { ...LYRA_MAP_EMPTY_STYLE }; await restore(element); await idle(element, peer);
   });
+  it('retains the selected feature when the renderer fails to repaint an applied state', async () => {
+    const { element, peer } = await mount(el => { el.dataLayers = [row()]; });
+    let requests = 0;
+    peer.triggerRepaint = () => { requests++; throw new Error('Repaint unavailable'); };
+    expect(element.setFeatureState(address(), { selected: true })).to.equal(true);
+    expect(requests).to.equal(1);
+    expect(element.getFeatureState(address())).to.deep.equal({ selected: true });
+    expect(peer.stateCalls.some(call => call.kind === 'set')).to.equal(true);
+    let rejected = false;
+    try { await element.whenIdle(); } catch { rejected = true; }
+    expect(rejected).to.equal(true);
+    peer.triggerRepaint = () => { requests++; };
+    element.mapStyle = { ...LYRA_MAP_EMPTY_STYLE };
+    await restore(element); await idle(element, peer);
+    expect(element.getFeatureState(address())).to.deep.equal({ selected: true });
+    expect(requests).to.be.greaterThan(1);
+  });
+
   it('invalidates semantic state before the native source-removal callback runs', async () => {
     const { element, peer } = await mount(el => { el.dataLayers = [row()]; }); element.setFeatureState(address(), { selected: true }); let removals = 0;
     peer.beforeRemoveSource = () => { removals++; expect(element.getFeatureState(address())).to.equal(undefined); };

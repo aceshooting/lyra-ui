@@ -84,6 +84,61 @@ it('resolves the edited value from the confirm button and from Enter in the fiel
   expect(await second).to.equal('Q3 final');
 });
 
+it('ignores composing and already-consumed Enter presses before accepting a real submission', async () => {
+  const seen: string[] = [];
+  const result = prompt({ title: 'Rename', label: 'Name', value: 'Draft', validate: (value) => {
+    seen.push(value);
+    return null;
+  } });
+  const dialog = getMountedDialog();
+  try {
+    const field = await ready(dialog);
+    const input = nativeOf(field);
+    const enter = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
+    input.dispatchEvent(new KeyboardEvent('keydown', { ...enter, isComposing: true }));
+    const consumed = new KeyboardEvent('keydown', enter);
+    consumed.preventDefault();
+    input.dispatchEvent(consumed);
+    expect(seen).to.deep.equal([]);
+    expect(dialog.open).to.equal(true);
+
+    await sendKeys({ press: 'Enter' });
+    expect(await result).to.equal('Draft');
+    expect(seen).to.deep.equal(['Draft']);
+  } finally {
+    if (dialog.open) await dialog.hide();
+  }
+});
+
+it('keeps focus and completion with the nested dialog until control returns to the prompt', async () => {
+  const result = prompt({ title: 'Rename', label: 'Name', value: 'Draft' });
+  const dialog = getMountedDialog();
+  const field = await ready(dialog);
+  const child = document.createElement('lr-dialog');
+  child.label = 'Confirm a detail';
+  const action = document.createElement('button');
+  action.textContent = 'Continue';
+  child.append(action);
+  dialog.append(child);
+  let settled = false;
+  void result.then(() => { settled = true; });
+  try {
+    await child.show();
+    expect(deepActiveElement() === action).to.equal(true);
+    await child.close('confirm');
+    expect(dialog.open).to.equal(true);
+    expect(dialog.isConnected).to.equal(true);
+    expect(settled).to.equal(false);
+    await waitUntil(() => deepActiveElement() === nativeOf(field), 'focus returns to the prompt field');
+
+    await sendKeys({ press: 'Enter' });
+    expect(await result).to.equal('Draft');
+  } finally {
+    child.remove();
+    if (dialog.open) await dialog.hide();
+  }
+});
+
 it('resolves null on Escape, the backdrop and removal', async () => {
   const escaped = prompt({ title: 'Rename', label: 'Name', value: 'x' });
   await ready(getMountedDialog());

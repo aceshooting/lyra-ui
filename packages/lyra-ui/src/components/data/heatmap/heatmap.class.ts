@@ -1701,7 +1701,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (changed.has('matrixSource') && !this.matrixSource) changed.set('data', undefined);
     if (this.matrixSource) {
       this.clearGeneratedSemantics();
-      if (this.matrixController) sourceWillUpdate(this as unknown as HeatmapSourceHost, changed);
+      if (this.matrixController) sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
       return;
     }
     if (changed.size === 0 || [...changed.keys()].some(key => !['hoverCell', 'focusedCell', 'liveText'].includes(String(key)))) this.overlayRevision++;

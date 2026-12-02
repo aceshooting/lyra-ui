@@ -73,6 +73,30 @@ describe('lr-date-picker select request', () => {
     expect(log).to.deep.equal(['request:2026-05-15:2026-05-14']);
   });
 
+  for (const state of ['disabled', 'readonly'] as const) {
+    it(`drops a keyboard proposal when a request listener makes the calendar ${state}`, async () => {
+      const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-05-14"></lr-date-picker>`);
+      const proposed: string[] = [];
+      const changes: string[] = [];
+      el.addEventListener('lr-change-request', event => {
+        proposed.push(event.detail.value);
+        el[state] = true;
+      }, { once: true });
+      el.addEventListener('lr-change', event => changes.push(event.detail.value));
+      await focusByKeyboard(day(el, '2026-05-15'));
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      expect(proposed).to.deep.equal(['2026-05-15']);
+      expect(el.value).to.equal('2026-05-14');
+      expect(changes).to.deep.equal([]);
+
+      el[state] = false;
+      await el.updateComplete;
+      day(el, '2026-05-15').click();
+      expect(changes).to.deep.equal(['2026-05-15']);
+    });
+  }
+
   it('gates a range preset, keeping appliedPreset untouched on veto', async () => {
     const preset = { label: 'Week', start: '2026-05-04', end: '2026-05-10' };
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" today="2026-05-14"
@@ -98,6 +122,35 @@ describe('lr-date-picker select request', () => {
     expect(el.value).to.equal('2026-05-04/2026-05-10');
     expect(el.appliedPreset === preset).to.equal(true);
     expect(log).to.deep.equal(['request:2026-05-04/2026-05-10:2026-05-01/2026-05-02', 'lr-change']);
+  });
+
+  it('ignores a still-rendered preset when the minimum range changes in the same turn', async () => {
+    const preset = { label: 'Week', start: '2026-05-04', end: '2026-05-10' };
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range"
+      value="2026-05-01/2026-05-02" .presets=${[preset]}></lr-date-picker>`);
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="preset-button"]')!;
+    const log: string[] = [];
+    el.addEventListener('lr-change-request', () => log.push('request'));
+    el.addEventListener('lr-change', () => log.push('change'));
+
+    expect(button.disabled).to.equal(false);
+    el.minRange = 8;
+    button.click();
+    expect(el.value).to.equal('2026-05-01/2026-05-02');
+    expect(log).to.deep.equal([]);
+    await el.updateComplete;
+    expect(button.disabled).to.equal(true);
+
+    el.minRange = 0;
+    await el.updateComplete;
+    el.readonly = true;
+    button.click();
+    expect(log).to.deep.equal([]);
+    el.readonly = false;
+    await el.updateComplete;
+    button.click();
+    expect(el.value).to.equal('2026-05-04/2026-05-10');
+    expect(log).to.deep.equal(['request', 'change']);
   });
 
   it('keeps the nested picker request inside lr-date-input', async () => {

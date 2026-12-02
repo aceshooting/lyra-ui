@@ -479,3 +479,48 @@ it('restores focus from an open-fence preview to the committed code block, but n
     expect(document.activeElement === outside).to.equal(true);
   }
 });
+
+it('paints a lazy grammar that resolves after a committed fence while keeping the live tail', async () => {
+  await preloadMarkdown();
+  const el = document.createElement('lr-markdown-core');
+  let loadStarted = false;
+  let provideGrammar: (grammar: typeof jsonGrammar) => void = () => {};
+  const grammar = new Promise<typeof jsonGrammar>(resolve => { provideGrammar = resolve; });
+  el.languages = { 'lazy-stream-json': () => { loadStarted = true; return grammar; } };
+  el.streaming = true;
+  el.streamingRender = 'progressive';
+  el.content = '# Report\n\n';
+  mounted.push(el);
+  document.body.append(el);
+
+  await waitUntil(() => el.shadowRoot?.querySelector('[part="content"] h1')?.textContent === 'Report');
+  const root = el.shadowRoot!.querySelector('[part="content"]')!;
+  const heading = root.querySelector('h1');
+  el.content += '```lazy-stream-json\n{"ready": true}\n```\n\nLive tail';
+  await waitUntil(() => loadStarted, 'the committed fence requests its grammar');
+  expect(root.querySelector('pre code')?.textContent?.trim()).to.equal('{"ready": true}');
+  expect(root.querySelector('pre code span') === null).to.equal(true);
+  el.content += ' keeps growing';
+  await el.updateComplete;
+  provideGrammar(jsonGrammar);
+  await waitUntil(() => root.querySelector('pre code span') !== null, 'the committed fence receives token markup');
+  expect(root.querySelector('pre code')?.textContent?.trim()).to.equal('{"ready": true}');
+  expect(root.querySelector('h1') === heading).to.equal(true);
+  expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('Live tail keeps growing');
+});
+
+it('keeps committing progressive blocks after adoption into a document without a window', async () => {
+  await preloadMarkdown();
+  const el = mountMarkdown('lr-markdown-core', '# Before\n\n');
+  el.withoutSyntaxHighlighting = true;
+  await contentRoot(el);
+  const owner = document.implementation.createHTMLDocument();
+  owner.body.append(el);
+  expect(el.ownerDocument.defaultView).to.equal(null);
+  el.content += 'A **settled paragraph**.\n\nLive tail';
+  await el.updateComplete;
+  const root = el.shadowRoot!.querySelector('[part="content"]')!;
+  expect(root.querySelector('h1')?.textContent).to.equal('Before');
+  expect(root.querySelector('p strong')?.textContent).to.equal('settled paragraph');
+  expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('Live tail');
+});

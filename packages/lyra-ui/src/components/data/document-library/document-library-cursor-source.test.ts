@@ -873,3 +873,36 @@ it('does not call a detached provider and restarts at null after reconnect inste
     expect(element.cursorNavigation.canGoBack).to.equal(false);
   } finally { old.resolve(page([], null)); }
 });
+
+it('owns cursor dates and presents invalid dates as empty values', async () => {
+  const valid = new Date('2024-06-29T14:00:00Z');
+  const invalid = new Date(Number.NaN);
+  const provider = recordingSource(() => ({
+    rows: [
+      { key: 'valid', value: { id: 'valid', name: 'Valid date', updatedAt: valid } },
+      { key: 'invalid', value: { id: 'invalid', name: 'Invalid date', updatedAt: invalid } },
+    ],
+    nextCursor: null,
+  }));
+  const element = await mount(provider.source);
+  await ready(element, 'valid');
+  valid.setUTCFullYear(2030);
+  invalid.setTime(0);
+  expect(grid(element).rows.map(row => row.updatedAt)).to.deep.equal(['2024-06-29T14:00:00.000Z', '']);
+  expect(grid(element).rows.every(Object.isFrozen)).to.equal(true);
+  expect(element.cursorNavigation.atEnd).to.equal(true);
+  expect(provider.requests.length).to.equal(1);
+});
+
+it('restarts from the first batch of the same-turn replacement provider', async () => {
+  const first = recordingSource(() => page(['original'], 'more'));
+  const replacement = recordingSource(() => page(['replacement'], null));
+  const element = await mount(first.source);
+  await ready(element, 'original');
+
+  element.cursorSource = replacement.source;
+  expect(await element.restartCursorSource()).to.equal(true);
+  await ready(element, 'replacement');
+  expect(first.requests.map(request => request.cursor)).to.deep.equal([null]);
+  expect(replacement.requests.map(request => request.cursor)).to.deep.equal([null]);
+});

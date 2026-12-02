@@ -98,3 +98,24 @@ it('forwards keyboard and host link activation without opening slotted disclosur
   expect(base(item).hasAttribute('aria-expanded')).to.equal(false);
   expect(item.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')?.hidden ?? true).to.equal(true);
 });
+
+it('keeps focus when a link loses its destination and becomes a keyboard disclosure', async () => {
+  const item = await fixture<LyraNavigationMenuItem>(html`
+    <lr-navigation-menu-item href="/documentation">Documentation
+      <div slot="panel"><button>Details</button></div>
+    </lr-navigation-menu-item>
+  `);
+  const toggles: boolean[] = [];
+  item.addEventListener('lr-toggle', ({ detail }) => toggles.push(detail.expanded));
+  await focusByKeyboard(base(item));
+  expect(base(item).localName).to.equal('a');
+  expect(item.open).to.equal(false);
+
+  item.href = '';
+  await waitUntil(() => base(item).localName === 'button' && item.shadowRoot!.activeElement === base(item));
+  expect(base(item).getAttribute('aria-expanded')).to.equal('false');
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => item.open && toggles.length === 1);
+  expect(base(item).getAttribute('aria-expanded')).to.equal('true');
+  expect(toggles).to.deep.equal([true]);
+});

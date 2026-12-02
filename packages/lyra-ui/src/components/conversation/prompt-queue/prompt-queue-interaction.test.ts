@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-prompt-queue.js';
 
 it('lets the enclosing layout theme its item surface', async () => {
@@ -79,4 +80,40 @@ it('leaves editing space for translated actions at intermediate widths', async (
     expect(editor.getBoundingClientRect().width).to.be.at.least(item.clientWidth / 2);
     expect(item.scrollWidth).to.be.at.most(item.clientWidth + 1);
   }
+});
+
+it('repairs focus when an application disables a queue nested inside its shadow root', async () => {
+  const shell = await fixture<HTMLDivElement>(html`<div></div>`);
+  const root = shell.attachShadow({ mode: 'open' });
+  const el = document.createElement('lr-prompt-queue');
+  el.items = [{ id: 'draft', value: 'Draft' }];
+  root.append(el);
+  await el.updateComplete;
+  const send = el.shadowRoot!.querySelector<HTMLElement>('[data-action="send"]')!;
+  await focusByKeyboard(send);
+  expect(root.activeElement?.localName).to.equal('lr-prompt-queue');
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-action')).to.equal('send');
+
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+});
+
+it('carries Send now focus across controlled paging, then repairs it to the equivalent surviving action', async () => {
+  const items = Array.from({ length: 22 }, (_, index) => ({ id: `prompt-${index}`, value: `Prompt ${index}` }));
+  const el = await fixture<HTMLElementTagNameMap['lr-prompt-queue']>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const action = () => {
+    const active = el.shadowRoot!.activeElement;
+    return [active?.closest('[data-id]')?.getAttribute('data-id'), active?.getAttribute('data-action')];
+  };
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-id="prompt-1"] [data-action="send"]')!);
+  expect(action()).to.deep.equal(['prompt-1', 'send']);
+
+  const moved = [...items.slice(0, 1), ...items.slice(2), items[1]!];
+  el.items = moved;
+  await el.updateComplete;
+  expect(action()).to.deep.equal(['prompt-1', 'send']);
+  el.items = moved.slice(0, -1);
+  await el.updateComplete;
+  expect(action()).to.deep.equal(['prompt-21', 'send']);
 });

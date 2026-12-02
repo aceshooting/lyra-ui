@@ -1182,3 +1182,21 @@ it('keeps keyboard focus inside the studio when the focused message is removed',
   const active = el.shadowRoot!.activeElement as HTMLElement | null;
   expect(active?.getAttribute('part')).to.equal('remove-message');
 });
+
+it('preserves application focus transferred by a message reorder listener', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-prompt-studio reorderable .messages=${reorderMessages}></lr-prompt-studio>
+      <button type="button">Continue to review</button>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-prompt-studio')!;
+  const next = wrapper.querySelector('button')!;
+  const move = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-message-id="system"] [part="move-message-down"]')!;
+  await focusByKeyboard(move);
+  el.addEventListener('lr-change', () => next.focus({ preventScroll: true }), { once: true });
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(el.messages.map(message => message.id)).to.deep.equal(['user', 'system', 'assistant']);
+  expect(document.activeElement === next).to.equal(true);
+});

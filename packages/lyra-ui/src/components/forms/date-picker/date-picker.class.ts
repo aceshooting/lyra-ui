@@ -1138,7 +1138,7 @@ const active = shadowFocusTarget(this);
         this.emit('lr-change-request', request, init),
       guard: this.selectGuard,
       commit: () => {
-        if (this.readonly) return;
+        if (this.disabled || this.readonly) return;
         before();
         this.commit(from, to, fire);
       },

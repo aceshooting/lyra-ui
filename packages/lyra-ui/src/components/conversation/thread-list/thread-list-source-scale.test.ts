@@ -222,3 +222,81 @@ it('stops obsolete source descriptor capture when an early field navigates pages
   expect(laterReads).to.equal(0); expect(el.sourcePage).to.equal(1);
   expect(virtual.items.length).to.equal(1); expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);
 });
+
+it('reveals an active source row on the current page without querying again', async () => {
+  const provider = source();
+  const query = provider.query;
+  let queries = 0;
+  provider.query = request => { queries++; return query(request); };
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list grouping="none" style="block-size:240px" .dataSource=${provider}></lr-thread-list>
+  `);
+  const virtual = await list(el, 't0');
+  await waitUntil(() => el.itemElement('t0') !== null);
+  expect(el.itemElement('t99') === null).to.equal(true);
+  el.activeConversationId = 't99';
+  await waitUntil(() => el.itemElement('t99')?.active === true);
+  expect(virtual.scrollContainer!.scrollTop).to.be.greaterThan(0);
+  expect(el.sourcePage).to.equal(0);
+  expect(queries).to.equal(1);
+});
+
+it('does not retry the old provider when a retry request synchronously replaces it', async () => {
+  const failed = source();
+  let failedQueries = 0;
+  failed.query = () => { failedQueries++; return Promise.reject(undefined); };
+  const replacement = source();
+  const el = await fixture<LyraThreadList>(html`<lr-thread-list grouping="none" .dataSource=${failed}></lr-thread-list>`);
+  const retryButton = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]');
+  await waitUntil(() => retryButton() !== null);
+  const retry = retryButton()!;
+  let requests = 0;
+  el.addEventListener('lr-retry-request', () => { requests++; el.dataSource = replacement; }, { once: true });
+  retry.click();
+  await list(el, 't0');
+  expect(requests).to.equal(1);
+  expect(failedQueries).to.equal(1);
+  expect(el.dataSource === replacement).to.equal(true);
+  expect(retryButton() === null).to.equal(true);
+});
+
+it('drops a source page proposal and ignores the obsolete pager after the listener removes its source', async () => {
+  const data = source();
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list grouping="none" .threads=${[entry(500).value]} .dataSource=${data}></lr-thread-list>
+  `);
+  await list(el, 't0');
+  const pager = el.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!;
+  await pager.updateComplete;
+  const input = pager.shadowRoot!.querySelector<HTMLInputElement>('[part="page-input"]')!;
+  const requests: number[] = [];
+  const commits: number[] = [];
+  el.addEventListener('lr-source-page-change-request', event => {
+    requests.push(event.detail.page);
+    el.dataSource = undefined;
+  });
+  el.addEventListener('lr-source-page-change', event => commits.push(event.detail.page));
+  input.value = '2';
+  input.dispatchEvent(new Event('change'));
+  pager.dispatchEvent(new CustomEvent('lr-page-change', { detail: { page: 3 } }));
+  await waitUntil(() => el.itemElement('t500') !== null);
+  expect(requests).to.deep.equal([1]);
+  expect(commits).to.deep.equal([]);
+  expect(el.sourcePage).to.equal(0);
+});
+
+it('stops a rename from an obsolete provider row before the replacement paints', async () => {
+  const el = await fixture<LyraThreadList>(html`<lr-thread-list grouping="none" .dataSource=${source()}></lr-thread-list>`);
+  await list(el, 't0');
+  await waitUntil(() => el.itemElement('t0') !== null);
+  const rename = (row: HTMLElement) => row.dispatchEvent(new CustomEvent('lr-rename', {
+    detail: { conversationId: 'stale-id', label: 'Updated title' }, bubbles: true, composed: true,
+  }));
+  const events: Array<{ conversationId: string; label: string }> = [];
+  el.addEventListener('lr-thread-rename', event => events.push(event.detail));
+  const obsolete = el.itemElement('t0')!;
+  rename(obsolete);
+  el.dataSource = undefined;
+  rename(obsolete);
+  expect(events).to.deep.equal([{ conversationId: 't0', label: 'Updated title' }]);
+});

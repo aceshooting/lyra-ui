@@ -521,6 +521,52 @@ describe('lr-map external data layers and labels', () => {
     for (const layer of peer.layers.values()) expect(layer).to.include({ minzoom: 6, maxzoom: 8 });
   });
 
+  it('dims point photographs with their circles and restores both when a legend category returns', async () => {
+    const { element, peer } = await mount(el => {
+      el.style.setProperty('--lr-map-hidden-category-opacity', '0.25');
+      el.dataLayers = [{ sourceId: 'stations', geojson: POINTS, point: { field: 'category', image: { field: 'thumbnail' } } }];
+    });
+    await load(element, peer); await element.whenIdle();
+    const circle = peer.order.find(id => id.endsWith('-circle'));
+    const photo = peer.order.find(id => id.endsWith('-point-image'));
+    if (!circle || !photo) throw new Error('Expected the point and photo layers');
+    const before = peer.sourceWrites;
+    element.hiddenCategories = ['closed'];
+    await element.updateComplete; await element.whenIdle();
+    const muted = ['match', ['get', 'category'], 'closed', 0.25, 1];
+    expect(peer.getPaintProperty(circle, 'circle-opacity')).to.deep.equal(muted);
+    expect(peer.getPaintProperty(photo, 'icon-opacity')).to.deep.equal(muted);
+    element.hiddenCategories = [];
+    await element.updateComplete; await element.whenIdle();
+    expect(peer.getPaintProperty(circle, 'circle-opacity')).to.equal(1);
+    expect(peer.getPaintProperty(photo, 'icon-opacity')).to.equal(1);
+    expect(peer.sourceWrites).to.equal(before);
+  });
+
+  it('updates heatmap paint in place and resets authored weight and zoom scales when cleared', async () => {
+    const row = { sourceId: 'density', geojson: POINTS, kind: 'heatmap' as const };
+    const { element, peer } = await mount(el => { el.dataLayers = [row]; });
+    await load(element, peer); await element.whenIdle();
+    const [sourceId] = peer.sources.keys();
+    const layerId = `${sourceId}-heatmap`, layer = peer.layers.get(layerId);
+    if (!sourceId || !layer) throw new Error('Expected the heatmap source and layer');
+    const source = peer.sources.get(sourceId);
+    const paint = (key: string) => peer.paint.get(`${layerId}:heatmap-${key}`);
+    element.dataLayers = [{ ...row, heatmap: {
+      weightField: 'visits', weightRange: [10, 30], intensity: [[12, 4], [2, 0.5]],
+      radius: [[12, 60], [2, 8]], opacity: 0.4,
+    } }];
+    await element.updateComplete; await element.whenIdle();
+    expect(paint('weight')).to.deep.equal(['interpolate', ['linear'], ['get', 'visits'], 10, 0, 30, 1]);
+    expect(paint('intensity')).to.deep.equal(['interpolate', ['linear'], ['zoom'], 2, 0.5, 12, 4]);
+    expect(paint('radius')).to.deep.equal(['interpolate', ['linear'], ['zoom'], 2, 8, 12, 60]);
+    expect(paint('opacity')).to.equal(0.4);
+    element.dataLayers = [row];
+    await element.updateComplete; await element.whenIdle();
+    expect(['weight', 'intensity', 'radius', 'opacity'].map(paint)).to.deep.equal([1, 1, 30, 1]);
+    expect(peer.layers.get(layerId) === layer && peer.sources.get(sourceId) === source).to.equal(true);
+  });
+
   it('updates and removes label-specific zoom bounds in place while retaining the row bounds', async () => {
     const row = { sourceId: 'places', geojson: POINTS, minZoom: 2, maxZoom: 9,
       label: { field: 'name', minZoom: 4 } };
@@ -576,6 +622,37 @@ describe('lr-map external data layers and labels', () => {
     expect(retiredLabel).to.include({ minzoom: 4, maxzoom: 9 });
     await waitUntil(() => element.shadowRoot?.textContent?.includes('Label update unavailable') === true);
     expect(element.shadowRoot?.textContent?.includes('Renderer label update failed')).to.equal(false);
+  });
+
+  it('rolls back a newly added label offset when the native paint update fails', async () => {
+    const row = { sourceId: 'places', geojson: POINTS, label: { field: 'name', color: '#112233' } };
+    const { element, peer } = await mount(el => {
+      el.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, glyphs: 'https://example.test/{fontstack}/{range}.pbf' };
+      el.dataLayers = [row];
+    });
+    await load(element, peer); await element.whenIdle();
+    const id = peer.order.find(layer => layer.endsWith('-label'))!;
+    const label = peer.getLayer(id) as { layout: Record<string, unknown> };
+    const offsets: unknown[] = [], colors: unknown[] = [];
+    const layout = peer.setLayoutProperty.bind(peer), paint = peer.setPaintProperty.bind(peer);
+    peer.setLayoutProperty = (target, key, value) => {
+      if (target === id && key === 'text-offset') offsets.push(value);
+      return layout(target, key, value);
+    };
+    peer.setPaintProperty = (target, key, value) => {
+      paint(target, key, value);
+      if (target === id && key === 'text-color') {
+        colors.push(value);
+        if (colors.length === 1) throw new Error('Cannot apply new label color');
+      }
+      return peer;
+    };
+    element.dataLayers = [{ ...row, label: { ...row.label, offset: [1, 2], color: '#334455' } }];
+    await element.updateComplete;
+    await waitUntil(() => peer.removed, 'failed label transaction retired the engine');
+    expect(offsets).to.deep.equal([[1, 2], null]);
+    expect(colors).to.deep.equal(['#334455', '#112233']);
+    expect(Object.hasOwn(label.layout, 'text-offset')).to.equal(false);
   });
 
   it('repaints installed label colors after an inherited token change without replacing resources', async () => {

@@ -1226,14 +1226,20 @@ it("does not poison value with NaN when step is 0", async () => {
   expect(el.valueAsNumber).to.equal(21);
 });
 
-it("restores the mapped step default when the step attribute is removed", async () => {
-  const el = (await fixture(
-    html`<lr-slider step="0.25"></lr-slider>`
-  )) as LyraSlider;
+it('restores one-unit stepping and form submission when the fractional step is removed', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-slider name="allocation" value="20" step="0.25"></lr-slider>
+  </form>`);
+  const el = form.querySelector<LyraSlider>('lr-slider')!;
   expect(el.step).to.equal(0.25);
-  el.removeAttribute("step");
+  el.stepUp();
+  expect(new FormData(form).get('allocation')).to.equal('20.25');
+  el.removeAttribute('step');
   await elementUpdated(el);
   expect(el.step).to.equal(1);
+  expect(new FormData(form).get('allocation')).to.equal('20');
+  el.stepUp();
+  expect(new FormData(form).get('allocation')).to.equal('21');
 });
 
 it('does not poison the submitted value with the literal string "NaN" when valueAsNumber is written NaN', async () => {

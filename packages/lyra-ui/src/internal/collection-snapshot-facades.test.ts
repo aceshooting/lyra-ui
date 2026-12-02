@@ -56,3 +56,22 @@ describe('collection snapshot facades', () => {
     expect(order.at(-1)).to.equal('after');
   });
 });
+
+it('retains the detached map or set prefix after a later entry exceeds the depth limit', () => {
+  const first = { label: 'first' };
+  const last = { deep: { nested: { label: 'too far' } } };
+  const map = new Map<string, typeof first | typeof last>([['first', first], ['last', last]]);
+  const set = new Set([first, last]);
+  for (const source of [map, set]) {
+    const losses: unknown[] = [];
+    const results: unknown[] = [];
+    const saved = snapshotPublicCollection(source, undefined, { limits: { depth: 2 },
+      onTruncate: loss => losses.push(loss), onResult: result => results.push(result),
+    }) as ReadonlyMap<string, typeof first> | ReadonlySet<typeof first>;
+    expect(losses).to.deep.equal([{ kept: 'oldest', retained: 1, source: 2 }]);
+    expect(results).to.deep.equal([{ invalid: false, truncated: true }]);
+    expect(Array.from(saved.values()).map(value => value.label)).to.deep.equal(['first']);
+    expect(Array.from(saved.values())[0] === first).to.equal(false);
+    expect(Object.isFrozen(Array.from(saved.values())[0])).to.equal(true);
+  }
+});

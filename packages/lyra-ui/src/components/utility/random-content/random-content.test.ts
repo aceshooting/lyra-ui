@@ -439,6 +439,35 @@ it('selects flattened candidates from a direct forwarding slot and restores exte
   expect(second.hidden, 'the remaining forwarded candidate is selected').to.be.false;
 });
 
+it('updates the selection when a wrapper changes the forwarded pool during another slot assignment', async () => {
+  const wrapper = await fixture<RandomContentPoolForwardWrapper>(html`
+    <random-content-pool-forward-wrapper>
+      <span id="selected">Selected</span>
+      <span id="replacement">Replacement</span>
+    </random-content-pool-forward-wrapper>
+  `);
+  const el = wrapper.shadowRoot!.querySelector('lr-random-content') as LyraRandomContent;
+  await el.updateComplete;
+  const initial = wrapper.querySelector<HTMLElement>('#selected')!;
+  const replacement = wrapper.querySelector<HTMLElement>('#replacement')!;
+  expect(initial.hidden).to.equal(false);
+  expect(replacement.hidden).to.equal(true);
+
+  const metadataSlot = document.createElement('slot');
+  metadataSlot.name = 'metadata';
+  metadataSlot.slot = 'metadata';
+  el.append(metadataSlot);
+  metadataSlot.addEventListener('slotchange', () => initial.remove(), { once: true });
+  const metadata = document.createElement('span');
+  metadata.slot = 'metadata';
+  const changed = oneEvent(el, 'lr-content-change');
+  wrapper.append(metadata);
+
+  expect((await changed).detail.items.map((item: Element) => item.id)).to.deep.equal(['replacement']);
+  expect(replacement.hidden).to.equal(false);
+  expect(replacement.getAttribute('aria-hidden')).to.equal('false');
+});
+
 it('restarts autoplay after a disconnect/reconnect cycle instead of leaving it permanently stopped', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement;
   const el = document.createElement('lr-random-content') as LyraRandomContent;

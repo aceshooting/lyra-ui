@@ -158,4 +158,19 @@ describe('lr-number-input localized', () => {
     expect(nativeOf(el).value).to.equal('1.500');
     expect(el.validity.valid).to.equal(true);
   });
+
+  it('renders a leading decimal with a zero and keeps fractional precision through form reset', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-number-input name="amount"
+      lang="de" localized label="Betrag" value="-.50" step="any"></lr-number-input></form>`);
+    const el = form.querySelector<LyraNumberInput>('lr-number-input')!;
+    expect(nativeOf(el).value).to.equal('-0,50');
+    expect(new FormData(form).get('amount')).to.equal('-.50');
+    await typeInto(el, '1,250');
+    expect(new FormData(form).get('amount')).to.equal('1.250');
+
+    form.reset();
+    await el.updateComplete;
+    expect(nativeOf(el).value).to.equal('-0,50');
+    expect(new FormData(form).get('amount')).to.equal('-.50');
+  });
 });

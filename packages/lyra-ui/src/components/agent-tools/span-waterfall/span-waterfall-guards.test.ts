@@ -41,3 +41,49 @@ it('moves and selects only among bars inside a narrowed view window', async () =
   await sendKeys({ press: 'Enter' });
   expect((await selected).detail.spanId).to.equal('early');
 });
+
+it('keeps stale legacy bars inert across source assignment and disconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-span-waterfall .spans=${SPANS}></lr-span-waterfall></div>
+  `);
+  const el = wrapper.querySelector('lr-span-waterfall')!;
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', event => selected.push(event.detail.spanId));
+  bars(el)[0]!.click();
+  expect(selected).to.deep.equal(['early']);
+
+  // A click can arrive synchronously before Lit replaces the former row.
+  el.treeSource = { revision: 1, project: async () => { throw new Error('Unavailable source'); } };
+  bars(el)[1]!.click();
+  expect(selected).to.deep.equal(['early']);
+  el.treeSource = undefined;
+  await el.updateComplete;
+  const late = bars(el)[1]!;
+  el.remove();
+  late.click();
+  expect(selected).to.deep.equal(['early']);
+
+  wrapper.append(el);
+  await el.updateComplete;
+  bars(el)[1]!.click();
+  expect(selected).to.deep.equal(['early', 'late']);
+});
+
+it('matches a quoted span id when updating the active bar in a document without a window', async () => {
+  const id = 'tool["quoted"]';
+  const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${[
+    ...SPANS, { ...SPANS[0]!, id },
+  ]}></lr-span-waterfall>`);
+  const owner = document.implementation.createHTMLDocument();
+  owner.body.append(el);
+  try {
+    expect(el.ownerDocument.defaultView).to.equal(null);
+    const bar = bars(el).find(candidate => candidate.dataset['id'] === id)!;
+    const calls: Array<ScrollIntoViewOptions | boolean | undefined> = [];
+    bar.scrollIntoView = options => { calls.push(options); };
+    el.activeSpanId = id;
+    await el.updateComplete;
+    expect(calls).to.deep.equal([{ block: 'nearest', behavior: 'instant' }]);
+    expect(bar.tabIndex).to.equal(0);
+  } finally { el.remove(); }
+});

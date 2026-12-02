@@ -1922,6 +1922,33 @@ describe('lazy row source', () => {
     expect(sinkTexts('polite').length).to.be.greaterThan(0);
   });
 
+  it('drops a row-provider error from an export interrupted by reparenting and accepts a fresh download', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div>
+      <lr-export-button></lr-export-button>
+      <section></section>
+    </div>`);
+    const el = parent.querySelector<LyraExportButton>('lr-export-button')!;
+    const destination = parent.querySelector('section')!;
+    el.columns = columns;
+    const trigger = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.click();
+    const events: string[] = [];
+    el.addEventListener('lr-export-error', () => events.push('error'));
+    el.addEventListener('lr-export-complete', () => events.push('complete'));
+    el.getRows = () => {
+      destination.append(el);
+      throw new Error('Rows from the old mount are unavailable');
+    };
+    await el.updateComplete;
+    trigger();
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(el.parentElement?.localName).to.equal('section');
+
+    el.getRows = () => [{ id: 'new', name: 'Current rows' }];
+    expect(await captureDownload(el, trigger)).to.equal('ID,Name\r\nnew,Current rows');
+    expect(events).to.deep.equal(['complete']);
+  });
+
   it('treats a non-array getRows result as no rows rather than throwing', async () => {
     const el = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
     el.columns = columns;

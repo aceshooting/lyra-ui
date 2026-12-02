@@ -170,6 +170,26 @@ it('cancels before rendering when the request is superseded while waiting for id
   } finally { h.controller.cancel(); }
 });
 
+for (const name of ['isMoving', 'loaded'] as const) {
+  it(`releases the render listener when a native ${name} read throws and allows the next export`, async () => {
+    const h = await setup();
+    h.state.autoRender = false;
+    const original = h.map[name];
+    try {
+      const outcome = failure(h.export(), 'cancelled');
+      await waitUntil(() => h.state.renders === 1);
+      h.map[name] = () => { throw new Error('Renderer unavailable'); };
+      h.render();
+      await outcome;
+      expect([h.state.captures, h.state.releases]).to.deep.equal([0, 1]);
+      Reflect.set(h.map, name, original);
+      h.state.autoRender = true;
+      await png(h.export());
+      expect(h.state.releases).to.equal(2);
+    } finally { h.controller.cancel(); }
+  });
+}
+
 it('paints custom control attribution into the exported footer and omits the footer without credits', async () => {
   const h = await setup();
   try {

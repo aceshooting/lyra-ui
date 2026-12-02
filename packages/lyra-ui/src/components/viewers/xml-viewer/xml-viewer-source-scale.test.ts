@@ -372,6 +372,23 @@ it('resolves canonical element and exact attribute anchors and paints only their
   expect(await el.scrollToAnchor({ kind: 'node-path', path: [] })).to.equal(true);
 });
 
+it('counts a repeated source highlight once and keeps its first canonical path', async () => {
+  const { provider } = canonicalSource();
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .treeSource=${provider}
+    .strings=${{ highlightOfTotal: 'Citation {index} of {total}' }} .highlights=${[
+      { id: 'duplicate', anchor: { kind: 'node-path', path: [] } },
+      { id: 'duplicate', anchor: { kind: 'node-path', path: [0] } },
+      { id: 'attribute', anchor: { kind: 'node-path', path: [0, '@id'] } },
+    ]}></lr-xml-viewer>`);
+  await ready(el);
+
+  const actions = Array.from(el.shadowRoot!.querySelectorAll('[part="highlight-action"]'));
+  expect(actions.map(action => action.closest('[data-source-key]')?.getAttribute('data-source-key')))
+    .to.deep.equal(['[]', '[0,"@id"]']);
+  expect(actions.map(action => action.getAttribute('aria-label')))
+    .to.deep.equal(['Citation 1 of 2', 'Citation 2 of 2']);
+});
+
 it('cancels pending anchor retries on query, clear, replacement and direct provider reveal', async () => {
   for (const boundary of ['query', 'clear', 'replace', 'reveal']) {
     const { provider } = canonicalSource(); const project = provider.project; let pending = false;

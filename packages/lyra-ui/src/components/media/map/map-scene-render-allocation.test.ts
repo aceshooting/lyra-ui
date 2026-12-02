@@ -121,6 +121,33 @@ describe('lr-map scene native allocation', () => {
     } finally { peer.onRead = undefined; }
   });
 
+  it('remeasures viewport allocation after a transient padding failure during a camera move', async () => {
+    const { peer } = await env.mount(element => { element.scene = { objects: [sceneMarker()] }; });
+    const bridge = await env.bridge(peer);
+    env.visible(peer, true);
+    await waitUntil(() => bridge.visibility.at(-1) === true);
+    const previous = bridge.host.captureRenderInput().allocation;
+    const getPadding = peer.getPadding.bind(peer);
+    let attempts = 0;
+    Object.defineProperty(peer, 'getPadding', { configurable: true, value: () => {
+      if (++attempts === 1) throw new Error('Padding temporarily unavailable');
+      return getPadding();
+    } });
+    try {
+      peer.width = 700;
+      peer.padding = { ...peer.padding, left: 21 };
+      peer.syncBacking();
+      peer.fire('move');
+      await renderTurns();
+      const allocation = bridge.host.captureRenderInput().allocation;
+      expect(attempts).to.be.greaterThan(1);
+      expect(allocation?.width).to.equal(700);
+      expect(allocation?.padding.left).to.equal(21);
+      expect(allocation?.revision).to.be.greaterThan(previous!.revision);
+      expect(bridge.visibility.at(-1)).to.equal(true);
+    } finally { Reflect.deleteProperty(peer, 'getPadding'); }
+  });
+
   it('prevents an outer allocation read from overwriting a nested read on the same native objects', async () => {
     const { element, peer } = await env.mount(element => { element.scene = { objects: [sceneMarker()] }; });
     const bridge = await env.bridge(peer), widths: number[] = [];

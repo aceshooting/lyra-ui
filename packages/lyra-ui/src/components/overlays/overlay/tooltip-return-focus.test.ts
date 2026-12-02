@@ -79,6 +79,20 @@ describe('lr-tooltip returnFocusTo', () => {
     expect(activeId(), 'a bare show() forgets the per-call target').to.equal('trigger');
   });
 
+  it('retargets Escape focus while already open without replaying the opening lifecycle', async () => {
+    const s = await scene();
+    let openings = 0;
+    s.tooltip.addEventListener('lr-show', () => { openings++; });
+    await s.tooltip.show({ returnFocusTo: s.trigger });
+    await focusByKeyboard(s.inner, s.root);
+    await s.tooltip.show({ returnFocusTo: s.target });
+    expect(activeId()).to.equal('inner');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !s.tooltip.open, 'Escape closes');
+    expect(activeId()).to.equal('target');
+    expect(openings).to.equal(1);
+  });
+
   it('returns focus to the property, falling back to the trigger when it cannot take focus', async () => {
     const s = await scene();
     s.tooltip.returnFocusTo = s.target;

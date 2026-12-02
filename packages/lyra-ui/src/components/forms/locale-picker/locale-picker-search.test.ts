@@ -281,6 +281,26 @@ describe('lr-locale-picker optional text filtering', () => {
     expect(changes).to.equal(0);
   });
 
+  it('ignores a held Enter in the filter and commits once when deliberately pressed', async () => {
+    const el = await create();
+    const changes: string[] = [];
+    el.addEventListener('lr-change', event => changes.push(event.detail.value));
+    const field = await openSearch(el);
+    await filter(el, 'fr');
+    const repeat = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    field.dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).to.equal(true);
+    expect(el.value).to.equal('en');
+    expect(el.open).to.equal(true);
+    expect(changes).to.deep.equal([]);
+
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(el.value).to.equal('fr');
+    expect(el.open).to.equal(false);
+    expect(changes).to.deep.equal(['fr']);
+  });
+
   it('keeps internal focus moves pristine and lets public blur leave the focused filter', async () => {
     const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker searchable required
       spellcheck="true" autocapitalize="words" autocorrect="on" .locales=${CATALOG}></lr-locale-picker>`);

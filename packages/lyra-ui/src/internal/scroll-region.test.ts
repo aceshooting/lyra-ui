@@ -85,3 +85,23 @@ describe('scroll region slotted content', () => {
     expect(aside.hasAttribute('tabindex')).to.equal(false);
   });
 });
+
+it('reveals both inline edges across a shadow boundary without moving the outer scroller', async () => {
+  const outer = await fixture<HTMLElement>(html`<div style="width:160px;overflow:auto"><div style="width:240px;overflow:auto"></div></div>`);
+  const inner = outer.firstElementChild as HTMLElement;
+  const root = inner.attachShadow({ mode: 'open' });
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;justify-content:space-between;width:640px';
+  const first = document.createElement('button');
+  first.textContent = 'First';
+  const last = document.createElement('button');
+  last.textContent = 'Last';
+  row.append(first, last);
+  root.append(row);
+  revealWithinScrollParent(last);
+  expect(inner.scrollLeft).to.be.greaterThan(0);
+  expect(last.getBoundingClientRect().right).to.be.at.most(inner.getBoundingClientRect().right + 1);
+  revealWithinScrollParent(first);
+  expect(inner.scrollLeft).to.equal(0);
+  expect(outer.scrollLeft).to.equal(0);
+});

@@ -181,3 +181,20 @@ it('replaces a running route with a paused route in a disjoint time range', asyn
   map.seekTrack(92_500);
   expect(updates.at(-1)).to.equal(92_500);
 });
+
+it('preserves a paused position on self-assignment and retires a replay replaced during rewind', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  const progress: number[] = [];
+  map.addEventListener('lr-map-playback-progress', event => { progress.push(event.detail.time); });
+  map.playbackTrack = track;
+  map.seekTrack(1250);
+  map.playbackTrack = map.playbackTrack;
+  expect(progress).to.deep.equal([1000, 1250]);
+  map.seekTrack(1300);
+  const replacement = [{ ...track[0]!, time: 2000 }, { ...track[1]!, time: 2200 }];
+  map.addEventListener('lr-map-playback-progress', () => { map.playbackTrack = replacement; }, { once: true });
+  expect(map.playTrack()).to.equal(false);
+  expect(map.playbackPlaying).to.equal(false);
+  expect(progress.slice(-2)).to.deep.equal([1000, 2000]);
+  expect(map.playbackTrack.map(point => point.time)).to.deep.equal([2000, 2200]);
+});

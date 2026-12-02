@@ -77,4 +77,60 @@ describe('lr-graph canvas renderer: per-tick geometry refresh', () => {
     internals.simulation!.on('tick')!();
     expect(scene.edgeLabels).to.deep.equal([]);
   });
+  it('updates and clears the canvas focus halo when only the focused node changes', async () => {
+    const { el, internals } = await settledCanvasGraph();
+    const scene = internals.canvasScene!;
+    const alpha = internals.simNodes.find(node => node.id === 'a')!;
+    const beta = internals.simNodes.find(node => node.id === 'b')!;
+    expect(scene.focusHalo).to.include({ x: alpha.x, y: alpha.y });
+
+    el.focusNodeId = 'b';
+    await el.updateComplete;
+    expect(internals.canvasScene === scene).to.equal(true);
+    expect(scene.focusHalo).to.include({ x: beta.x, y: beta.y });
+
+    el.focusNodeId = null;
+    await el.updateComplete;
+    expect(internals.canvasScene === scene).to.equal(true);
+    expect(scene.focusHalo).to.equal(undefined);
+  });
+});
+
+describe('lr-graph SVG renderer: per-tick geometry refresh', () => {
+  it('moves an expandable node and restores its edge label when its edge becomes long enough', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph with-edge-labels seed="3"
+      width="400" height="300" style="width:400px;height:300px"
+      .nodes=${[{ id: 'a', label: 'Alpha', expandable: true }, { id: 'b', label: 'Beta' }]}
+      .edges=${[{ source: 'a', target: 'b', label: 'Related' }]}
+    ></lr-graph>`);
+    const root = el.shadowRoot!;
+    await waitUntil(() => !!root.querySelector('[part="expand-indicator"]') && !!root.querySelector('[part="link-label"]'),
+      'the SVG scene has drawn an indicator and an edge label', { timeout: NODE_COUNT_TIMEOUT });
+    const internals = el as unknown as Internals;
+    internals.simulation!.stop();
+    const tick = internals.simulation!.on('tick')!;
+    const byId = new Map(internals.simNodes.map(node => [node.id, node]));
+    const indicator = root.querySelector('[part="expand-indicator"]')!;
+    const edgeLabel = root.querySelector('[part="link-label"]')!;
+    const edge = root.querySelector('[part="link"]')!;
+    const hit = root.querySelector('[data-hit-area="link"]')!;
+
+    Object.assign(byId.get('a')!, { x: 100, y: 120 });
+    Object.assign(byId.get('b')!, { x: 100.5, y: 120 });
+    tick();
+    expect(indicator.getAttribute('transform')).to.equal('translate(100,120)');
+    expect(edgeLabel.getAttribute('visibility')).to.equal('hidden');
+
+    Object.assign(byId.get('a')!, { x: 30, y: 180 });
+    Object.assign(byId.get('b')!, { x: 330, y: 180 });
+    tick();
+    expect(indicator.getAttribute('transform')).to.equal('translate(30,180)');
+    expect(edgeLabel.getAttribute('visibility')).to.equal('visible');
+    expect(edgeLabel.textContent).to.equal('Related');
+    expect(edgeLabel.getAttribute('x')).to.equal('180');
+    for (const coordinate of ['x1', 'y1', 'x2', 'y2']) {
+      expect(hit.getAttribute(coordinate)).to.equal(edge.getAttribute(coordinate));
+    }
+    expect(root.querySelector('[part="link-label"]') === edgeLabel).to.equal(true);
+  });
 });

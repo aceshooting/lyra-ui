@@ -1431,7 +1431,13 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   };
 
   private onSurfaceFocusOut = (event: FocusEvent): void => {
-    if (!this.opensOn('focus')) return;
+    const hover = this.opensOn('hover');
+    const popup = hover ? this.renderRoot.querySelector('[part~="popup"]') : null;
+    // Hover-only surfaces retain focus inside the popup after pointer exit. When that focus
+    // leaves, reconsider the close, while allowing a pointer still on the surface to retain it.
+    const leavingHoverContent = this.openedByInteraction && popup && event.composedPath().includes(popup);
+    if (!this.opensOn('focus') && !leavingHoverContent) return;
+    if (hover && (popup?.matches(':hover') || this.triggerElement?.matches(':hover'))) return;
     this.requestInteractionClose(event.relatedTarget);
   };
 
@@ -1489,7 +1495,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         this.openedByInteraction = true;
         void this.show();
       } else {
-        void this.hide();
+        // The user has already moved the pointer or focus away. Do not send focus back.
+        void this.hide({ focusTrigger: false });
       }
     };
     const delay = Math.max(

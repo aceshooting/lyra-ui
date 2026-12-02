@@ -389,3 +389,32 @@ it('preserves newer focus when a keyboard record request completes', async () =>
     finish?.();
   }
 });
+
+it('restores the focused record when later pages contain only disabled records', async () => {
+  const source = provider();
+  const query = source.records.query;
+  const visited: number[] = [];
+  source.records.query = async (request) => {
+    visited.push(request.page);
+    const response = await query(request);
+    return {
+      ...response,
+      rows: response.rows.map((row) => row.value.kind === 'node' && row.key !== 'node:0'
+        ? { ...row, value: { ...row.value, value: { ...row.value.value, disabled: true } } }
+        : row),
+    };
+  };
+  const el = await fixture<LyraFlowCanvas>(html`
+    <lr-flow-canvas .graphSource=${source} .sourcePageSize=${1}></lr-flow-canvas>
+  `);
+  const root = el.shadowRoot!;
+  const record = () => root.querySelector<HTMLButtonElement>('[data-source-key="node:0"]');
+  await waitUntil(() => record() !== null);
+  const original = record()!;
+  await focusByKeyboard(original);
+  await sendKeys({ press: 'ArrowDown' });
+  await waitUntil(() => visited.includes(1) && visited.at(-1) === 0 && record() !== null && root.activeElement === record());
+  expect(visited.at(-1)).to.equal(0);
+  expect(el.sourcePage).to.equal(0);
+  expect(el.selectedNodeIds).to.deep.equal([]);
+});

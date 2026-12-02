@@ -2419,3 +2419,18 @@ describe("lr-checkbox checked border under the pointer", () => {
     }
   });
 });
+
+it('does not relay focus from a stale checkbox target after same-turn disablement', async () => {
+  const el = await fixture<LyraCheckbox>(html`<lr-checkbox>Accept</lr-checkbox>`);
+  const control = el.shadowRoot!.querySelector<HTMLElement>('[role="checkbox"]')!;
+  let focuses = 0;
+  el.addEventListener('focus', () => { focuses++; });
+  el.disabled = true;
+  control.dispatchEvent(new FocusEvent('focus', { bubbles: true, composed: true }));
+  expect(focuses).to.equal(0);
+
+  el.disabled = false;
+  await el.updateComplete;
+  await focusByKeyboard(control);
+  expect(focuses).to.equal(1);
+});

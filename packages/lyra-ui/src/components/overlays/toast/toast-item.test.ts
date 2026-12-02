@@ -440,6 +440,28 @@ it('resolves hide() even if the element disconnects mid-hide-animation', async (
   await hidden; // must not hang forever
 });
 
+it('completes one accepted hide after the toast is moved during its exit', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <lr-toast-item duration="0" style="--lr-toast-hide-duration: 40ms linear">Saved</lr-toast-item>
+      <section></section>
+    </div>
+  `);
+  const item = wrapper.querySelector<LyraToastItem>('lr-toast-item')!;
+  const destination = wrapper.querySelector('section')!;
+  await waitUntil(() => item.hasAttribute('data-visible'), 'the toast shows before removal');
+  const lifecycle: string[] = [];
+  for (const name of ['lr-hide', 'lr-close', 'lr-after-hide'] as const) {
+    item.addEventListener(name, () => lifecycle.push(name));
+  }
+
+  const hiding = item.hide();
+  destination.append(item);
+  await hiding;
+  expect(lifecycle).to.deep.equal(['lr-hide', 'lr-close', 'lr-after-hide']);
+  expect(destination.childElementCount).to.equal(0);
+});
+
 it('resumes an interrupted hide after reconnect and completes exactly once', async () => {
   const el = (await fixture(
     html`<lr-toast-item duration="0" style="--lr-toast-hide-duration: 20ms linear">msg</lr-toast-item>`,

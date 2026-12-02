@@ -14,6 +14,7 @@ import {
   nearestExternalFocusTarget,
   nextHostUpdateOpportunity,
   repairComposedFocus,
+  repairUnavailableControlFocus,
 } from './focus-navigation.js';
 
 it('resolves a lazy repair candidate only while focus is inside the owner', async () => {
@@ -1429,4 +1430,22 @@ it('orders positive tabindex targets first by value, then zero targets in docume
   // Reverse the source order: the comparator sees each positive/zero pair the other way round.
   for (const element of [...root.children].reverse()) root.append(element);
   expect(ids()).to.deep.equal(['one', 'two', 'zero-c', 'zero-b', 'zero-a']);
+});
+
+it('repairs disabled pager focus past hidden choices and respects a later user focus change', async () => {
+  const panel = await fixture<HTMLElement>(html`
+    <div><button id="page">Current page</button><div inert><button id="inert">Unavailable</button></div>
+      <button id="hidden" style="visibility:hidden">Hidden</button>
+      <button id="next">Next page</button><button id="external">Elsewhere</button></div>
+  `);
+  const button = (id: string) => panel.querySelector<HTMLButtonElement>(`#${id}`)!;
+  const page = button('page');
+  const next = button('next');
+  await focusByKeyboard(page);
+  page.disabled = true;
+  expect(repairUnavailableControlFocus(page, [button('inert'), button('hidden'), next])).to.equal(true);
+  expect(document.activeElement === next).to.equal(true);
+  await focusByKeyboard(button('external'));
+  expect(repairUnavailableControlFocus(page, [next])).to.equal(false);
+  expect(document.activeElement === button('external')).to.equal(true);
 });

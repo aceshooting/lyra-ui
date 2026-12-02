@@ -3011,14 +3011,17 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const sourceOutputs = nodeById(this.modelNodes, sourceId)?.outputs ?? DEFAULT_FLOW_OUTPUTS;
     const targetInputs = target.inputs ?? DEFAULT_FLOW_INPUTS;
     if (this.sourceMode || !this.connectable || this.readonly) return;
-    this.commitConnection(sourceId, target.id, sourceOutputs[0]?.id ?? 'out', targetInputs[0]?.id ?? 'in', target);
+    this.commitConnection(sourceId, target.id, sourceOutputs[0]?.id ?? 'out', targetInputs[0]?.id ?? 'in');
   }
 
   /** Emits `lr-connect` and announces it; names read after the event, as listeners may rename nodes. */
-  private commitConnection(source: string, target: string, sourceHandle: string, targetHandle: string, targetNode?: FlowNode): void {
+  private commitConnection(source: string, target: string, sourceHandle: string, targetHandle: string): void {
     this.emit('lr-connect', Object.freeze({ source, target, sourceHandle, targetHandle }));
-    const name = (id: string, node = nodeById(this.modelNodes, id)): string => node ? this.nodeAccessibleText(node) : id;
-    this.announcer.announce(this.localize('flowConnectCommitted', undefined, { source: name(source), target: name(target, targetNode) }));
+    const name = (id: string): string => {
+      const node = nodeById(this.modelNodes, id);
+      return node ? this.nodeAccessibleText(node) : id;
+    };
+    this.announcer.announce(this.localize('flowConnectCommitted', undefined, { source: name(source), target: name(target) }));
   }
 
   private cancelKeyboardConnect(): void {

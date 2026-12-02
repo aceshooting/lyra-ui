@@ -1649,6 +1649,22 @@ describe('lr-video public contract', () => {
     expect(second.mode).to.equal('hidden');
   });
 
+  it('names unlabeled caption tracks in the current locale and keeps an invalid language selectable', async () => {
+    const el = await fixture<LyraVideo>(html`<lr-video lang="en"></lr-video>`);
+    const media = nativeVideo(el);
+    const french = media.addTextTrack('captions', '', 'fr');
+    const invalid = media.addTextTrack('subtitles', '', 'unknown language');
+    media.dispatchEvent(new Event('loadedmetadata'));
+    await el.updateComplete;
+    const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[data-control="captions"]')!;
+    expect(select.options[1]?.textContent?.trim()).to.equal(new Intl.DisplayNames('en', { type: 'language' }).of('fr'));
+    expect(select.options[2]?.textContent?.trim()).to.equal('unknown language');
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    expect(french.mode).to.equal('disabled');
+    expect(invalid.mode).to.equal('hidden');
+  });
+
   it('keeps the chosen caption track after the element is moved', async () => {
     const el = await fixture<LyraVideo>(html`<lr-video></lr-video>`);
     const media = nativeVideo(el);

@@ -587,7 +587,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private readonly pageTextCache = new Map<number, PdfPageTextCacheEntry>();
   private readonly pageTextTruncated = new Set<number>();
   private readonly pageSearchIndexes = new Map<number, PdfPageTextIndex>();
-  private readonly failedPageFallbacks = new Set<HTMLElement>();
+  private readonly failedPageFallbacks = new Map<number, HTMLElement>();
   /** Page numbers whose current-document failure has already been announced. */
   private readonly announcedPageFailures = new Set<number>();
   /** Raw page text kept for search across queries; getPageText()'s own 64-page cache is not. */
@@ -695,12 +695,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.searchCorpusCodeUnits = 0;
     }
     if (localeChanged || changed.has('strings')) {
-      for (const fallback of this.failedPageFallbacks) {
-        if (!fallback.isConnected) {
-          this.failedPageFallbacks.delete(fallback);
-          continue;
-        }
-        fallback.textContent = this.pageFailedText(Number(fallback.dataset['page']));
+      for (const [pageNumber, fallback] of this.failedPageFallbacks) {
+        fallback.textContent = this.pageFailedText(pageNumber);
       }
     }
     this.announcements.transition(
@@ -818,6 +814,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.pageRenderVersions.clear();
     this.textLayers.clear();
     this.pageCanvases.clear();
+    this.failedPageFallbacks.clear();
     this.textLayerContainers.clear();
     this.textLayerReadyPromises.clear();
     this.clearPageTextCache();
@@ -1289,7 +1286,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const pageNumber = this.pageForNode(range.startContainer);
     if (pageNumber == null) return null;
     const container = this.textLayerContainers.get(pageNumber);
-    if (!container) return null;
+    if (!container?.contains(range.endContainer)) return null;
     if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
     const mounted = this.mountedPageTextIndex(pageNumber);
     if (!mounted) return null;
@@ -2235,7 +2232,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const doc = this.loadState.doc;
     const zoom = this.zoom;
     let renderTask: { promise: Promise<void>; cancel(): void } | undefined;
-    this.setPageError(canvas, false);
+    this.setPageError(canvas, pageNumber, false);
     this.pageRenderTasks.get(pageNumber)?.cancel();
     this.pageRenderTasks.delete(pageNumber);
     this.textLayers.get(pageNumber)?.cancel();
@@ -2292,7 +2289,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         || this.pageRenderVersions.get(pageNumber) !== version
         || this.pageCanvases.get(pageNumber) !== canvas
       ) return;
-      this.setPageError(canvas, false);
+      this.setPageError(canvas, pageNumber, false);
       this.announcedPageFailures.delete(pageNumber);
     } catch (error) {
       if (
@@ -2302,7 +2299,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         && this.pageRenderVersions.get(pageNumber) === version
         && this.pageCanvases.get(pageNumber) === canvas
       ) {
-        this.setPageError(canvas, true, pageNumber);
+        this.setPageError(canvas, pageNumber, true);
         // Announce a page's failure once; re-renders of the same failing page (zoom, scrolling it
         // back into view) keep the visible note without repeating the announcement.
         if (!this.announcedPageFailures.has(pageNumber)) {
@@ -2324,15 +2321,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     });
   }
 
-  private setPageError(canvas: HTMLCanvasElement, failed: boolean, pageNumber = 0): void {
+  private setPageError(canvas: HTMLCanvasElement, pageNumber: number, failed: boolean): void {
     const fallback = canvas.parentElement?.querySelector<HTMLElement>('[part~="page-error"]');
     if (!fallback) return;
     fallback.setAttribute('part', failed ? 'page-error page-error-visible' : 'page-error');
     fallback.hidden = !failed;
-    fallback.dataset['page'] = String(pageNumber);
+    fallback.dataset['page'] = String(failed ? pageNumber : 0);
     fallback.textContent = failed ? this.pageFailedText(pageNumber) : '';
-    if (failed) this.failedPageFallbacks.add(fallback);
-    else this.failedPageFallbacks.delete(fallback);
+    if (failed) this.failedPageFallbacks.set(pageNumber, fallback);
+    else this.failedPageFallbacks.delete(pageNumber);
   }
 
   private async renderTextLayer(
@@ -2402,6 +2399,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           // never reuse an old call's token, so this per-page map need not retain every seen page.
           this.pageRenderVersions.delete(pageNumber);
           this.pageCanvases.delete(pageNumber);
+          this.failedPageFallbacks.delete(pageNumber);
           this.pageRenderTasks.get(pageNumber)?.cancel();
           this.pageRenderTasks.delete(pageNumber);
           this.pageHighlightItems.delete(pageNumber);

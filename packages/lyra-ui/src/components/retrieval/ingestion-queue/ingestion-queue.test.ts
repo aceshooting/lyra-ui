@@ -2,8 +2,9 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-ingestion-queue.js';
 import type {
   LyraIngestionQueue,
@@ -1225,4 +1226,28 @@ it('leaves a sibling queue focused action alone when only this queue updates', a
   b.items = [];
   await b.updateComplete;
   expect(a.shadowRoot!.activeElement === action).to.equal(true);
+});
+
+it('repairs focus to the next mounted action after a keyboard retry removes its virtual row action', async () => {
+  const running = item({ id: 'retrying', stage: 'embedding', actions: [] });
+  const neighbor = item({ id: 'neighbor', stage: 'failed' });
+  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue virtualize-at="1"
+    .items=${[item({ id: 'retrying', stage: 'failed', attempts: 2 }), neighbor]}
+  ></lr-ingestion-queue>`);
+  const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  const actions = (id: string) => list.shadowRoot!.querySelector<HTMLButtonElement>(
+    `[data-ingestion-item="${id}"][part="retry-button"]`,
+  );
+  await waitUntil(() => actions('retrying') !== null && actions('neighbor') !== null);
+
+  await focusByKeyboard(actions('retrying')!);
+  el.addEventListener('lr-retry', () => { el.items = [running, neighbor]; }, { once: true });
+  const retried = oneEvent(el, 'lr-retry');
+  await sendKeys({ press: 'Enter' });
+  expect((await retried).detail).to.deep.equal({ itemId: 'retrying', attempt: 3 });
+
+  await waitUntil(() => actions('retrying') === null && list.shadowRoot!.activeElement === actions('neighbor'));
+  const next = oneEvent(el, 'lr-retry');
+  await sendKeys({ press: 'Enter' });
+  expect((await next).detail).to.deep.equal({ itemId: 'neighbor', attempt: 1 });
 });

@@ -591,3 +591,29 @@ it('preserves a synchronous same-value author write when an attribute owner rele
     lease.release();
   }
 });
+
+it('restores authored ARIA values and releases attribute observation when an owner keeps only descriptions', async () => {
+  const root = await fixture<HTMLElement>(html`
+    <div><button aria-expanded="false" aria-haspopup="menu">Choose</button><span id="choose-hint">Options</span></div>
+  `);
+  const target = root.querySelector('button')!;
+  const hint = root.querySelector('span')!;
+  const lease = acquireAriaOwnership(target, {
+    attributes: { 'aria-expanded': 'true', 'aria-haspopup': 'listbox' }, descriptions: [hint],
+  });
+  const peer = acquireAriaOwnership(target, { attributes: { 'aria-pressed': 'true' } });
+  try {
+    expect(target.getAttribute('aria-expanded')).to.equal('true');
+    lease.update(target, { descriptions: [hint] });
+    expect(target.getAttribute('aria-expanded')).to.equal('false');
+    expect(target.getAttribute('aria-haspopup')).to.equal('menu');
+    expect(target.getAttribute('aria-pressed')).to.equal('true');
+    peer.release();
+    expect(target.hasAttribute('aria-pressed')).to.equal(false);
+    expect(target.getAttribute('aria-describedby')).to.equal(hint.id);
+    target.setAttribute('aria-expanded', 'true');
+    lease.release();
+    expect(target.getAttribute('aria-expanded')).to.equal('true');
+    expect(target.hasAttribute('aria-describedby')).to.equal(false);
+  } finally { lease.release(); peer.release(); }
+});

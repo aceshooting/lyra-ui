@@ -1721,6 +1721,23 @@ describe('host-supplied highlights', () => {
     expect(event.cancelable).to.be.false;
   });
 
+  it('counts each highlight id once even when a duplicate addresses another row', async () => {
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${HIGHLIGHT_XML}></lr-xml-viewer>`);
+    el.highlights = [
+      { id: 'finding', anchor: { kind: 'node-path', path: [0] } },
+      { id: 'finding', anchor: { kind: 'node-path', path: [1] } },
+      { id: 'next', anchor: { kind: 'node-path', path: [2] } },
+    ];
+    await el.updateComplete;
+
+    const actions = Array.from(el.shadowRoot!.querySelectorAll('[part="highlight-action"]'));
+    expect(actions.map(action => action.getAttribute('data-highlight-id'))).to.deep.equal(['finding', 'next']);
+    expect(actions.map(action => action.getAttribute('aria-label'))).to.deep.equal(['Highlight 1 of 2', 'Highlight 2 of 2']);
+    const highlightedTags = nodeRows(el).filter(row => row.hasAttribute('data-highlight'))
+      .map(row => row.querySelector('[part="tag"]')?.textContent);
+    expect(highlightedTags).to.deep.equal(['alpha', 'gamma']);
+  });
+
   it('marks the activeHighlightId row so a host can show which citation is current', async () => {
     const el = (await fixture(html`<lr-xml-viewer .xml=${HIGHLIGHT_XML}></lr-xml-viewer>`)) as LyraXmlViewer;
     await el.updateComplete;

@@ -1,12 +1,13 @@
 import { expect } from '@open-wc/testing';
 import { applyLyraThemeBootstrapForTesting } from './theme.js';
+import { setColorScheme } from '../../test/wtr-media.js';
 
 const STORAGE_KEYS = ['lyra-theme', 'bootstrap-script-preferences'];
 const OWNERSHIP = Symbol.for('@aceshooting/lyra-ui.style-ownership.v1');
 const LEGACY_OWNERSHIP = Symbol.for('@aceshooting/lyra-ui.theme-tokens.v1');
 
 /** Call the module entry while the browser exposes a real currentScript. */
-function boot(attributes: Record<string, string> = {}): void {
+function boot(attributes: Record<string, string> = {}): boolean {
   const callback = '__lyraBootstrapScriptContract';
   const previous = Object.getOwnPropertyDescriptor(window, callback);
   const script = document.createElement('script');
@@ -20,6 +21,7 @@ function boot(attributes: Record<string, string> = {}): void {
   try {
     document.head.append(script);
     expect(called).to.equal(1);
+    return script.hasAttribute('data-lr-look-runtime');
   } finally {
     script.remove();
     if (previous) Object.defineProperty(window, callback, previous);
@@ -71,6 +73,41 @@ describe('theme bootstrap script configuration and ownership', () => {
     expect(root.getAttribute('data-app-color')).to.equal('dark');
     expect(root.hasAttribute('data-theme')).to.equal(false);
     expect(root.hasAttribute('data-lr-theme')).to.equal(false);
+  });
+
+  it('paints a legacy token-only look before optional CSS can claim it', () => {
+    store({ mode: 'dark', tokens: { '--lr-theme-font-sans': 'serif' } });
+    const runtime = boot({ 'data-lr-look-styles-base': '/looks/' });
+    const root = document.documentElement;
+    expect(runtime).to.equal(true);
+    expect(root.getAttribute('data-lr-look')).to.equal('custom');
+    expect(root.style.getPropertyValue('--lr-theme-font-sans')).to.equal('serif');
+  });
+
+  it('resolves a stored system mode in both OS schemes before first rendering', async () => {
+    store({ mode: 'system', overrides: { '--lr-theme-space-m': { light: '1rem', dark: '2rem' } } });
+    const root = document.documentElement;
+    try {
+      await setColorScheme('dark');
+      boot();
+      expect(root.getAttribute('data-lr-mode')).to.equal('system');
+      expect(root.getAttribute('data-lr-theme')).to.equal('dark');
+      expect(root.style.getPropertyValue('--lr-theme-space-m')).to.equal('2rem');
+      await setColorScheme('light');
+      boot();
+      expect(root.getAttribute('data-lr-theme')).to.equal('light');
+      expect(root.style.getPropertyValue('--lr-theme-space-m')).to.equal('1rem');
+    } finally {
+      await setColorScheme('light');
+    }
+  });
+
+  it('clears a saved accent made only of empty role branches', () => {
+    store({ mode: 'dark', accent: { brand: null, danger: { light: null, dark: null } } });
+    boot();
+    const root = document.documentElement;
+    expect(root.getAttribute('data-lr-accent')).to.equal('none');
+    expect(root.style.getPropertyValue('--lr-theme-color-brand-fill-loud')).to.equal('');
   });
 
   it('falls back to the default storage key when the script key exceeds its bound', () => {

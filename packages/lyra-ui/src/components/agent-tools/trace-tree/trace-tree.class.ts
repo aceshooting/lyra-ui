@@ -472,6 +472,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     super.connectedCallback();
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.renderedProjectionTruncated;
+    // Disconnect invalidates the listeners captured by the previous legacy render.
+    if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
   }
 
   override adoptedCallback(): void {

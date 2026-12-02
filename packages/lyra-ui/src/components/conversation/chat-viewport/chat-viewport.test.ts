@@ -1689,6 +1689,20 @@ describe("virtual mode", () => {
     await waitUntil(() => !el.follow, "follow was not released");
   });
 
+  it('moves jump-button focus to the virtual transcript scroll container', async () => {
+    const viewport = await fixture<LyraChatViewport>(virtualFixtureMarkup(20));
+    const list = viewport.querySelector('lr-virtual-list')!;
+    await list.updateComplete;
+    viewport.follow = false;
+    await viewport.updateComplete;
+    const jump = viewport.shadowRoot!.querySelector<HTMLButtonElement>('[part="jump-pill"]')!;
+    await focusByKeyboard(jump);
+    await sendKeys({ press: 'Enter' });
+    await viewport.updateComplete;
+    expect(viewport.follow).to.equal(true);
+    expect(list.shadowRoot!.activeElement === list.scrollContainer).to.equal(true);
+  });
+
   it("counts and scrolls a list fed through source", async () => {
     const el = (await fixture(html`
       <lr-chat-viewport style="block-size:120px" unread-start-index="45">
@@ -2115,4 +2129,26 @@ it('leaves a late virtual spacer unobserved after switching to ordinary messages
 it('names the log with the localized default for a whitespace-only label', async () => {
   const el = (await fixture(html`<lr-chat-viewport label="   "></lr-chat-viewport>`)) as LyraChatViewport;
   expect(el.shadowRoot!.querySelector('[role="log"]')!.getAttribute('aria-label')).to.equal('Conversation');
+});
+
+it('lets a nested overflowing region own the transcript scroll keys', async () => {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:240px">
+    ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    <section tabindex="0" aria-label="Message detail" style="block-size:80px;overflow:auto">
+      <div style="block-size:300px">Long message detail</div>
+    </section>
+  </lr-chat-viewport>`);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  const detail = el.querySelector('section')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  expect(detail.scrollHeight).to.be.greaterThan(detail.clientHeight);
+  await focusByKeyboard(detail);
+  detail.scrollTop = detail.scrollHeight;
+  const start = detail.scrollTop;
+  detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, composed: true }));
+  // A concurrent scroll to a message is programmatic and must not consume this key.
+  scroll.scrollTop = 0;
+  scroll.dispatchEvent(new Event('scroll'));
+  expect(el.follow).to.equal(true);
+  expect(detail.scrollTop).to.equal(start);
 });

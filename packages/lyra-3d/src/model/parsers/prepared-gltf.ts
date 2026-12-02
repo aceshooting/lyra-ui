@@ -85,13 +85,17 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     const start = interleaved ? Math.floor(definition.offset / source.stride!) * source.stride! : definition.offset;
     const offset = interleaved ? definition.offset % source.stride! / layout.size : 0;
     const length = definition.count * stride;
-    if (start + length * layout.size > source.length) throw new ModelAdmissionError('invalid');
+    const end = definition.offset + ((definition.count - 1) * stride + definition.components) * layout.size;
+    if (end > source.length) throw new ModelAdmissionError('invalid');
     const key = interleaved ? `${definition.view}:${definition.component}:${start}:${definition.count}` : `accessor:${index}`;
     let array = storageCache.get(key);
     if (!array) {
       array = services.allocateAttribute(layout.kind, length); storageCache.set(key, array);
-      const view = new DataView(resource.bytes.buffer, resource.bytes.byteOffset + source.offset + start, length * layout.size);
-      for (let scalar = 0; scalar < length; scalar++) {
+      // The final row can end before the stride boundary. Preserve the shared layout and
+      // leave any unprovided padding zeroed without reading beyond the buffer view.
+      const sourceLength = Math.min(length, Math.floor((source.length - start) / layout.size));
+      const view = new DataView(resource.bytes.buffer, resource.bytes.byteOffset + source.offset + start, sourceLength * layout.size);
+      for (let scalar = 0; scalar < sourceLength; scalar++) {
         for (let byte = 0; byte < layout.size; byte++) yield 'bytes';
         yield 'scalars'; array[scalar] = readScalar(view, scalar * layout.size, definition.component);
       }

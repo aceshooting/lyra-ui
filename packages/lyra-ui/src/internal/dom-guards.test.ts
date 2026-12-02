@@ -5,6 +5,7 @@ import {
   imageMapImageFor,
   isClosedDetailsBranchBounded,
   isDateObject,
+  isElementNode,
   isShadowRootNode,
   isHtmlElement,
   isSvgElement,
@@ -169,4 +170,21 @@ it('classifies closed details branches against the first summary under a work bu
   details.open = true;
   expect(isClosedDetailsBranchBounded(details, second, budget())).to.equal(false);
   expect(isClosedDetailsBranchBounded(before, first, budget())).to.equal(false);
+});
+
+it('recognizes retained elements and shadow roots after adoption into a document without a window', () => {
+  const inertDocument = document.implementation.createHTMLDocument();
+  const host = document.createElement('section');
+  const root = host.attachShadow({ mode: 'open' });
+  const button = document.createElement('button');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  root.append(button, svg);
+  inertDocument.body.append(inertDocument.adoptNode(host));
+  expect(root.ownerDocument.defaultView).to.equal(null);
+  expect(isElementNode(button)).to.equal(true);
+  expect(isHtmlElement(button)).to.equal(true);
+  expect(isSvgElement(svg)).to.equal(true);
+  expect(isShadowRootNode(root)).to.equal(true);
+  expect(isShadowRootNode(inertDocument.createDocumentFragment())).to.equal(false);
+  expect(isShadowRootNode(null)).to.equal(false);
 });

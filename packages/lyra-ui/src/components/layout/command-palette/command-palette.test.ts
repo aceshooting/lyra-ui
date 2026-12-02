@@ -2304,3 +2304,18 @@ it('renders grouped virtual rows without inline style attribute writes (style-sr
   expect(groups.length).to.be.greaterThan(0);
   expect(groups.every((group) => group.style.transform.startsWith('translateY('))).to.equal(true);
 });
+
+it('clears and reports the query only once when two activations reach the same button', async () => {
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette open></lr-command-palette>`);
+  el.query = 'reports';
+  await el.updateComplete;
+  const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+  const queries: string[] = [];
+  el.addEventListener('lr-query-change', ({ detail }) => queries.push(detail.query));
+  clear.click();
+  clear.click();
+  await el.updateComplete;
+  expect(el.query).to.equal('');
+  expect(queries).to.deep.equal(['']);
+  expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null).to.equal(true);
+});

@@ -71,6 +71,21 @@ for (const direction of ['next', 'previous'] as const) {
   }
 }
 
+it('lets a search-change listener replace the initial search before scrolling', async () => {
+  const text = 'initial match\nplain middle\nreplacement match';
+  const viewer = await fixture<LyraDiffView>(html`<lr-diff-view max-height="32px" .oldText=${text} .newText=${text}></lr-diff-view>`);
+  const body = viewer.shadowRoot!.querySelector<HTMLElement>('[part=base]')!;
+  const scrollWrites = trackScrollWrites(body);
+  let replacement: Promise<number> | undefined;
+  viewer.addEventListener('lr-search-change', () => {
+    replacement = viewer.search('replacement');
+  }, { once: true });
+  expect(await viewer.search('initial')).to.equal(0);
+  expect(await replacement).to.equal(1);
+  expect(scrollWrites()).to.equal(1);
+  assertVisibleMatch(viewer, body, 'replacement');
+});
+
 const hiddenIndex = 22;
 const sharedLines = Array.from({ length: 40 }, (_, index) => index === 20 ? 'needle hidden' : `shared-${index}`);
 

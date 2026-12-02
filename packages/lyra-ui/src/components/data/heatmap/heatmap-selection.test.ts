@@ -177,6 +177,20 @@ describe('lr-heatmap controlled multiple selection', () => {
     expect(details[1]!.selectedCells.length).to.equal(0);
   });
 
+  it('skips non-interactive cells when a pointer drag crosses them', async () => {
+    const el = await matrix();
+    el.cellInteractive = (pos) => !('row' in pos && pos.row === 0 && pos.col === 1);
+    await el.updateComplete;
+    const details = changes(el);
+    await point(cell(el, 0, 0));
+    await sendMouse({ type: 'down' });
+    const end = cell(el, 0, 2).getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(end.x + end.width / 2), Math.round(end.y + end.height / 2)] });
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => details.length === 1);
+    expect(details[0]!.selectedCells).to.deep.equal([{ row: 0, col: 0 }, { row: 0, col: 2 }]);
+  });
+
   it('discards a cancelled drag and does not resume it after reconnect', async () => {
     const el = await matrix();
     const details = changes(el);

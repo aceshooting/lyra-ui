@@ -57,4 +57,23 @@ describe('graph spatial wheel ownership', () => {
     expect(element.getNodePosition3d('point')).to.deep.equal(nodes[0]!.position);
     expect(element.getNodeScreenPosition('point')).not.to.equal(undefined);
   });
+
+  it('leaves horizontal wheel input available to the page even when the spatial canvas has focus', async () => {
+    const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" .nodes=${nodes} .camera=${camera}></lr-graph>`);
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('canvas[part="spatial-canvas"]')!;
+    await focusByKeyboard(canvas);
+    expect(graph.shadowRoot!.activeElement === canvas).to.equal(true);
+    const cameras: LyraGraphCamera[] = [];
+    graph.addEventListener('lr-camera-change', event => { cameras.push(event.detail.camera); });
+
+    const horizontal = new WheelEvent('wheel', { deltaX: 120, cancelable: true, bubbles: true });
+    expect(canvas.dispatchEvent(horizontal)).to.equal(true);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(cameras).to.deep.equal([]);
+
+    const changed = oneEvent(graph, 'lr-camera-change');
+    const vertical = new WheelEvent('wheel', { deltaY: -120, cancelable: true, bubbles: true });
+    expect(canvas.dispatchEvent(vertical)).to.equal(false);
+    expect((await changed).detail.camera.distance).to.be.lessThan(camera.distance);
+  });
 });

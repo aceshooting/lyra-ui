@@ -1,4 +1,4 @@
-import { elementUpdated, expect, fixture } from '@open-wc/testing';
+import { elementUpdated, expect, fixture, nextFrame } from '@open-wc/testing';
 import '../../lr-dock-panel.js';
 import type { LyraDockPanel, LyraDockPanelResizeDetail } from '../../lr-dock-panel.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -69,6 +69,29 @@ describe('lr-dock-panel gesture edges', () => {
       expect(el.extent).to.equal('300px');
     });
   }
+
+  it('abandons a preview when its container changes size and uses the new allocation on the next drag', async () => {
+    const el = await dockedFixture('extent="300px" min-extent="100px" max-extent="80%"');
+    const handle = handleOf(el);
+    const settled: string[] = [];
+    el.addEventListener('lr-resize-change', (event) => settled.push(event.detail.extent));
+    handle.dispatchEvent(new PointerEvent('pointerdown', pointer(33, { clientX: 200 })));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 33, clientX: 100 }));
+    expect(el.extent).to.equal('400px');
+
+    el.parentElement!.style.inlineSize = '500px';
+    await nextFrame();
+    await nextFrame();
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 33, clientX: 150 }));
+    window.dispatchEvent(new PointerEvent('pointerup', pointer(33)));
+    expect(el.extent).to.equal('400px');
+    expect(settled).to.deep.equal([]);
+
+    handle.dispatchEvent(new PointerEvent('pointerdown', pointer(34, { clientX: 200 })));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 34, clientX: 240 }));
+    window.dispatchEvent(new PointerEvent('pointerup', pointer(34)));
+    expect(settled).to.deep.equal(['360px']);
+  });
 
   it('ignores a toggle requested from inside its own toggle-request listener', async () => {
     const el = await dockedFixture('extent="300px" collapsible');

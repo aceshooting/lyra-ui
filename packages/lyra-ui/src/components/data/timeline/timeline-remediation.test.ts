@@ -96,3 +96,23 @@ it('does not schedule an update for an equal-instant Date assigned to rangeStart
   element.rangeStart = new Date('2001-01-01T00:00:00Z');
   expect(element.isUpdatePending).to.equal(true);
 });
+
+it('places time items and responds to a timestamp edit without ResizeObserver', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'ResizeObserver')!;
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: undefined });
+  try {
+    const timeline = await fixture<LyraTimeline>(html`<lr-timeline scale="time"
+      .rangeStart=${0} .rangeEnd=${1000} style="--lr-timeline-time-extent: 320px">
+      <lr-timeline-item .timestamp=${0}>Start</lr-timeline-item>
+      <lr-timeline-item .timestamp=${500}>Middle</lr-timeline-item>
+    </lr-timeline>`);
+    const [start, middle] = timeline.querySelectorAll('lr-timeline-item');
+    const separation = () => middle!.getBoundingClientRect().top - start!.getBoundingClientRect().top;
+    await waitUntil(() => Math.abs(separation() - 160) <= 1, 'items are positioned by time');
+    middle!.timestamp = 750;
+    await waitUntil(() => Math.abs(separation() - 240) <= 1, 'the edited timestamp moves its item');
+    expect(timeline.effectiveOrientation).to.equal('vertical');
+  } finally {
+    Object.defineProperty(window, 'ResizeObserver', descriptor);
+  }
+});

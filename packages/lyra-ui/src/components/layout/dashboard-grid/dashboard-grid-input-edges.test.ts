@@ -234,3 +234,24 @@ describe('lr-dashboard-grid controlled layout follow-up', () => {
     expect(cellsOf(el).map((cell) => cell.getAttribute('tabindex'))).to.deep.equal(['-1', '0']);
   });
 });
+
+it('retains the roving stop by cell id when a layout update changes its visual row', async () => {
+  const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid></lr-dashboard-grid>`);
+  el.layout = threeInARow();
+  await el.updateComplete;
+  key(cellsOf(el)[0]!, { key: 'End' });
+  await el.updateComplete;
+  expect(cellsOf(el).find(cell => cell.tabIndex === 0)?.dataset['cellId']).to.equal('c');
+
+  el.layout = [
+    { cellId: 'c', x: 0, y: 0, w: 1, h: 1, label: 'Gamma' },
+    { cellId: 'a', x: 1, y: 0, w: 1, h: 1, label: 'Alpha' },
+    { cellId: 'b', x: 0, y: 1, w: 1, h: 1, label: 'Beta' },
+  ];
+  await el.updateComplete;
+  expect(cellsOf(el).map(cell => cell.dataset['cellId'])).to.deep.equal(['c', 'a', 'b']);
+  expect(cellsOf(el).map(cell => cell.tabIndex)).to.deep.equal([0, -1, -1]);
+  key(cellsOf(el)[0]!, { key: 'ArrowRight' });
+  await el.updateComplete;
+  expect(cellsOf(el).find(cell => cell.tabIndex === 0)?.dataset['cellId']).to.equal('a');
+});

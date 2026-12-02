@@ -1,5 +1,6 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-notebook-viewer.js';
+import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import type { LyraNotebookViewer } from '../../lr-notebook-viewer.js';
 
 /** Cells render inside lr-virtual-list's shadow root. */
@@ -42,6 +43,8 @@ describe('lr-notebook-viewer field fallbacks', () => {
     const payloads: Array<[string, string]> = [
       ['overflowing number literal', '1e999'],
       ['oversized serialized array', JSON.stringify(new Array(100_001).fill(0))],
+      ['oversized serialized object', `{${Array.from({ length: 100_001 }, (_, index) =>
+        `"${index.toString(36)}":0`).join(',')}}`],
     ];
     for (const [description, payload] of payloads) {
       const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer></lr-notebook-viewer>`);
@@ -55,4 +58,36 @@ describe('lr-notebook-viewer field fallbacks', () => {
       expect(el.shadowRoot!.querySelector('[part="error"]')?.textContent, description).to.equal(INVALID);
     }
   });
+});
+
+it('keeps sanitization failure from a superseded rich output out of the replacement notebook', async () => {
+  const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer></lr-notebook-viewer>`);
+  const notebook = (text: string): NonNullable<LyraNotebookViewer['notebook']> => ({
+    nbformat: 4, nbformat_minor: 5,
+    cells: [{ cell_type: 'code', source: 'result',
+      outputs: [{ output_type: 'display_data', data: { 'text/html': `<b>${text}</b>`, 'text/plain': text } }] }],
+  });
+  const calls: string[] = [];
+  const diagnostics: unknown[] = [];
+  el.addEventListener('lr-viewer-diagnostic', event => { diagnostics.push(event.detail.diagnostic); });
+  __setDompurifyImporterForTesting(async () => ({
+    sanitize(raw: string) {
+      calls.push(raw);
+      if (raw.includes('Retired output')) {
+        el.notebook = notebook('Current output');
+        throw new Error('Failure from the retired notebook');
+      }
+      return raw;
+    },
+  }));
+  try {
+    el.notebook = notebook('Retired output');
+    await el.updateComplete;
+    await waitUntil(() => rowRoot(el).querySelector('b')?.textContent === 'Current output');
+    expect(calls).to.deep.equal(['<b>Retired output</b>', '<b>Current output</b>']);
+    expect(diagnostics).to.deep.equal([]);
+    expect(rowRoot(el).textContent).not.to.include('Retired output');
+  } finally {
+    __setDompurifyImporterForTesting();
+  }
 });

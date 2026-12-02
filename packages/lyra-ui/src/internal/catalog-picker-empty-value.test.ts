@@ -103,3 +103,30 @@ describe('catalog-picker empty-value contract', () => {
     });
   }
 });
+
+it('keeps the picker closed when an opening listener disables or removes it', async () => {
+  for (const action of ['disable', 'remove'] as const) {
+    const picker = await catalogPicker('lr-model-select');
+    const parent = picker.parentNode!;
+    const events: string[] = [];
+    picker.addEventListener('lr-after-show', () => events.push('after-show'));
+    picker.addEventListener('lr-show', () => {
+      events.push('show');
+      if (action === 'disable') picker.disabled = true;
+      else picker.remove();
+    }, { once: true });
+    picker.setAttribute('open', '');
+    await picker.updateComplete;
+    expect(picker.open).to.equal(false);
+    expect(picker.hasAttribute('open')).to.equal(false);
+    expect(events).to.deep.equal(['show']);
+    picker.disabled = false;
+    if (!picker.isConnected) parent.appendChild(picker);
+    await picker.updateComplete;
+    picker.open = true;
+    await picker.updateComplete;
+    expect(picker.open).to.equal(true);
+    picker.open = false;
+    await picker.updateComplete;
+  }
+});

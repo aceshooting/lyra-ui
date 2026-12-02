@@ -82,6 +82,30 @@ describe('slider pending mode-change focus ownership', () => {
     expect(slider.value).to.equal(30);
   });
 
+  it('uses the upper thumb when focus moves there before a pending range transfer', async () => {
+    const { slider } = await mount();
+    slider.range = true;
+    const moved = new Promise<void>((resolve, reject) => {
+      queueMicrotask(() => {
+        try {
+          const upper = thumbs(slider)[1]!;
+          // Redirect focus in the same keyboard focus session, before the queued repair.
+          upper.focus();
+          expect(slider.shadowRoot!.activeElement === upper).to.equal(true);
+          resolve();
+        } catch (error) { reject(error); }
+      });
+    });
+    await moved;
+    await settled(slider);
+    const upper = thumbs(slider)[1]!;
+    expect(slider.shadowRoot!.activeElement === upper).to.equal(true);
+    expect(slider.matches(':state(focused)')).to.equal(true);
+    slider.stepDown();
+    expect(slider.minValue).to.equal(20);
+    expect(slider.maxValue).to.equal(79);
+  });
+
   it('retires an old transfer across reconnect and follows the subsequently focused upper thumb', async () => {
     const { slider, outside } = await mount();
     const parent = slider.parentElement!;

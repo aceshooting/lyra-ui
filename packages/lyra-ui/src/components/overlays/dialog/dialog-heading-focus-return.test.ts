@@ -1,4 +1,4 @@
-import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-dialog.js';
 import '../../lr-drawer.js';
@@ -32,6 +32,24 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
       expect(panel.getAttribute('aria-labelledby')).to.equal(wrapper.id);
       await expect(el).to.be.accessible();
       el.open = false;
+    });
+
+    it('updates the dialog name when the visible heading changes its aria-label', async () => {
+      const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}">
+        <h2 aria-label="Project settings">Settings</h2>
+      </${tag}>`);
+      try {
+        const panel = el.shadowRoot!.querySelector('[part~="panel"]')!;
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Project settings');
+        expect(panel.hasAttribute('aria-labelledby')).to.equal(false);
+        const heading = el.querySelector('h2')!;
+        heading.setAttribute('aria-label', 'Workspace settings');
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Workspace settings');
+        heading.removeAttribute('aria-label');
+        await waitUntil(() => panel.getAttribute('aria-label') === 'Settings');
+      } finally {
+        await el.hide();
+      }
     });
 
     it('re-derives the wrapper semantics when the label content is swapped', async () => {
@@ -89,6 +107,26 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
       await s.dialog.show();
       await s.dialog.hide();
       await waitUntil(() => activeId() === 'opener', 'a bare show() forgets the per-call target');
+    });
+
+    it('retargets an open dialog without replaying its opening lifecycle', async () => {
+      const s = await scene();
+      let openings = 0;
+      s.dialog.addEventListener('lr-show', () => { openings++; });
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      s.dialog.returnFocusTo = s.target;
+      await s.dialog.updateComplete;
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'target', 'the open dialog honours a new property target');
+
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      await s.dialog.show({ returnFocusTo: s.opener });
+      expect(activeId()).to.equal('inner');
+      await s.dialog.hide();
+      await waitUntil(() => activeId() === 'opener', 'the active opening honours a new call target');
+      expect(openings).to.equal(2);
     });
 
     it('returns focus to the property, and to the opener when that target cannot take focus', async () => {
@@ -197,3 +235,36 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
     });
   });
 }
+
+
+it('routes a native carrier cancel through the dialog request and honours its veto', async () => {
+  const root = await fixture<HTMLElement>(`<div>
+    <dialog aria-label="Underlying dialog"><button>Original action</button></dialog>
+    <lr-dialog label="Edit" style="${motionless}"><button>Save</button></lr-dialog>
+  </div>`);
+  const native = root.querySelector('dialog')!;
+  const dialog = root.querySelector<LyraDialog>('lr-dialog')!;
+  native.showModal();
+  try {
+    await dialog.show();
+    const carrier = dialog.shadowRoot!.querySelector('dialog')!;
+    expect(carrier.matches(':modal')).to.equal(true);
+    dialog.addEventListener('lr-request-close', (event) => event.preventDefault(), { once: true });
+    const vetoed = oneEvent(dialog, 'lr-request-close');
+    const first = new Event('cancel', { cancelable: true });
+    carrier.dispatchEvent(first);
+    expect((await vetoed).detail.source).to.equal('keyboard');
+    expect(first.defaultPrevented).to.equal(true);
+    expect(dialog.open).to.equal(true);
+
+    const closed = oneEvent(dialog, 'lr-close');
+    const hidden = oneEvent(dialog, 'lr-after-hide');
+    carrier.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect((await closed).detail.reason).to.equal('escape');
+    await hidden;
+    expect(native.matches(':modal')).to.equal(true);
+  } finally {
+    await dialog.hide();
+    native.close();
+  }
+});

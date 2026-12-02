@@ -2402,6 +2402,21 @@ describe('lr-menu-item link support (href/target/rel/download)', () => {
     expect(base(item).getAttribute('download')).to.equal('data.csv');
   });
 
+  it('reflects a bare download request and omits the anchor name without a label', async () => {
+    const item = await fixtureInMenu(html`<lr-menu-item href="/file.csv" download></lr-menu-item>`);
+    expect(base(item).tagName).to.equal('A');
+    expect(base(item).getAttribute('download')).to.equal('');
+    expect(base(item).hasAttribute('aria-label')).to.equal(false);
+
+    item.textContent = 'Export records';
+    await waitUntil(() => base(item).getAttribute('aria-label') === 'Export records');
+    item.download = undefined;
+    await item.updateComplete;
+    expect(base(item).hasAttribute('download')).to.equal(false);
+    expect(base(item).getAttribute('href')).to.equal('/file.csv');
+    expect(base(item).getAttribute('aria-label')).to.equal('Export records');
+  });
+
   it('drops a mailto: href when download is set, narrowing the safe-scheme allowlist', async () => {
     const item = await fixtureInMenu(
       html`<lr-menu-item href="mailto:a@b.com" download="x">Email</lr-menu-item>`

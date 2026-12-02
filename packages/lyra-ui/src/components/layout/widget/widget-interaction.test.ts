@@ -125,3 +125,63 @@ it('reports its own view switch under a widget-specific name a descendant view c
   el.shadowRoot!.querySelector<HTMLButtonElement>('[data-view-id="table"]')!.click();
   expect(seen).to.deep.equal(['table']);
 });
+
+it('drops an activation from a rendered view toggle after the view list is replaced', async () => {
+  const el = await fixture<LyraWidget>(html`<lr-widget></lr-widget>`);
+  el.views = [{ viewId: 'chart', label: 'Chart' }, { viewId: 'table', label: 'Table' }];
+  await el.updateComplete;
+  const oldToggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-view-id="table"]')!;
+  const requests: string[] = [];
+  const activations: string[] = [];
+  el.addEventListener('lr-widget-view-change-request', ({ detail }) => requests.push(detail.viewId));
+  el.addEventListener('lr-activate', ({ detail }) => activations.push(detail.value));
+
+  el.views = [{ viewId: 'chart', label: 'Chart' }, { viewId: 'summary', label: 'Summary' }];
+  oldToggle.click();
+  await el.updateComplete;
+  expect(el.activeViewId).to.equal('chart');
+  expect(requests).to.deep.equal([]);
+  expect(activations).to.deep.equal([]);
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-view-id="summary"]')!.click();
+  expect(el.activeViewId).to.equal('summary');
+  expect(requests).to.deep.equal(['summary']);
+  expect(activations).to.deep.equal(['summary']);
+});
+
+it('cancels a fullscreen request when its listener reparents the widget', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div><lr-widget expandable label="Sales">Body</lr-widget><section></section></div>
+  `);
+  const el = wrapper.querySelector<LyraWidget>('lr-widget')!;
+  const destination = wrapper.querySelector('section')!;
+  const changes: boolean[] = [];
+  el.addEventListener('lr-fullscreen-request', () => destination.append(el), { once: true });
+  el.addEventListener('lr-fullscreen-change', ({ detail }) => changes.push(detail.fullscreen));
+  const toggle = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]')!;
+
+  toggle().click();
+  await el.updateComplete;
+  expect(el.parentElement === destination).to.equal(true);
+  expect(el.fullscreen).to.equal(false);
+  expect(changes).to.deep.equal([]);
+
+  toggle().click();
+  await el.updateComplete;
+  expect(el.fullscreen).to.equal(true);
+  expect(changes).to.deep.equal([true]);
+});
+
+it('starts overlay focus management when opened while detached and then reinserted', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div><lr-widget expandable label="Reports"><button>Report action</button></lr-widget></div>
+  `);
+  const el = wrapper.querySelector<LyraWidget>('lr-widget')!;
+  el.remove();
+  el.fullscreen = true;
+  wrapper.append(el);
+  await waitUntil(() => document.activeElement === el || el.contains(document.activeElement));
+  expect(el.fullscreen).to.equal(true);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]')!.click();
+  await waitUntil(() => !el.fullscreen);
+});

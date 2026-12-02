@@ -146,6 +146,36 @@ describe('map anchor placement failure and recovery', () => {
     });
   }
 
+  it('places the newest coordinates when the request changes during positioner setup', async () => {
+    const runtime = await import('../../../internal/positioner.js');
+    const { map, engine } = await mountMap();
+    const anchor = addAnchor(map, { open: false, closable: true }), events = captureCloses(anchor);
+    let attempts = 0, initialX = 0;
+    __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
+      place: runtime.placeAnchoredSurface,
+      trackRect: runtime.trackRect,
+      placeSession: (...args) => {
+        const handle = runtime.placeAnchoredSurfaceSession(...args);
+        if (++attempts === 1) {
+          initialX = args[0].getBoundingClientRect().x;
+          anchor.lngLat = [5, 0];
+        }
+        return handle;
+      },
+    }));
+    anchor.open = true;
+    await waitUntil(() => attempts > 0, 'positioner reaches the first coordinate request');
+    await placed(anchor);
+    await waitUntil(() => Math.abs(base(anchor).getBoundingClientRect().x + base(anchor).offsetWidth / 2 - initialX - 50) < 2,
+      'anchor moves fifty pixels to the latest longitude');
+    expect(anchor.lngLat).to.deep.equal([5, 0]);
+    expect(anchor.focusContent()).to.equal(true);
+    const left = base(anchor).getBoundingClientRect().left;
+    engine.pan(1);
+    await waitUntil(() => base(anchor).getBoundingClientRect().left < left - 5, 'current placement follows the camera');
+    expect(events.order).to.deep.equal([]);
+  });
+
   for (const dimension of ['width', 'height'] as const) {
     it(`hides a panel when its clipping ${dimension} reaches the placement padding and recovers after expansion`, async () => {
       const { map, wrapper } = await mountMap();

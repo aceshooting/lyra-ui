@@ -267,6 +267,12 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     return parseGranularities(this.granularities);
   }
 
+  private resolveDraftGranularity(preferred?: LyraPeriodGranularity): LyraPeriodGranularity {
+    const offered = this.offered;
+    if (preferred && offered.includes(preferred)) return preferred;
+    return offered.find((granularity) => granularity !== 'all') ?? offered[0]!;
+  }
+
   private parse(value: string): LyraPeriod | null {
     return parsePeriodValue(value, this.firstDay);
   }
@@ -416,11 +422,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     }
     if (this.disabled) return;
     const current = this.parse(this.value);
-    const offered = this.offered;
-    this.draftGranularity =
-      current && offered.includes(current.granularity)
-        ? current.granularity
-        : offered.find((granularity) => granularity !== 'all') ?? offered[0]!;
+    this.draftGranularity = this.resolveDraftGranularity(current?.granularity);
     this.customDraft = current?.granularity !== 'all' && current?.start ? `${current.start}/${current.end}` : '';
     this.openingFocus = captureFocusContinuity(this);
     this.open = true;
@@ -495,6 +497,9 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.disabled && this.open) this.open = false;
+    if (this.open && changed.has('granularities')) {
+      this.draftGranularity = this.resolveDraftGranularity(this.draftGranularity);
+    }
   }
 
   protected override updated(changed: PropertyValues): void {

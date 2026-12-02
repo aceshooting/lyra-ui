@@ -74,3 +74,24 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
     expect(el.hiddenDatasetKeys).to.deep.equal(['beta', 'alpha']);
   });
 }
+
+for (const renderer of ['chartjs', 'builtin'] as const) {
+  it(`clears the mapped-category hide preference when moving to numeric bins in ${renderer}`, async () => {
+    const el = await fixture<LyraHistogram>(html`<lr-histogram renderer=${renderer} without-animation
+      .categoryColors=${[['A', 'red']]} .samples=${samples('A', 'B')}></lr-histogram>`);
+    const items = () => (el.shadowRoot!.querySelector('lr-lite-chart')?.shadowRoot ?? el.shadowRoot!)
+      .querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]');
+    await waitUntil(() => items().length === 2 && (renderer === 'builtin' || !!el.chart));
+    items()[0]!.click();
+    await waitUntil(() => items()[0]?.getAttribute('aria-pressed') === 'false');
+
+    el.samples = null;
+    el.values = [0, 1, 2];
+    await waitUntil(() => items().length === 1 && el.hiddenDatasets === undefined);
+    expect(items()[0]!.getAttribute('aria-pressed')).to.equal('true');
+
+    el.samples = samples('B', 'A');
+    await waitUntil(() => items().length === 2);
+    expect([...items()].map(item => item.getAttribute('aria-pressed'))).to.deep.equal(['true', 'true']);
+  });
+}

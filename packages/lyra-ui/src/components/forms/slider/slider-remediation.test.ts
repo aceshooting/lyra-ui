@@ -151,6 +151,42 @@ describe('slider terminal events', () => {
     }
   });
 
+  it('keeps form data at the last live point when a fieldset disables a captured drag before another move', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><fieldset>
+      <lr-slider name="allocation" value="20" style="inline-size: 300px"></lr-slider>
+    </fieldset></form>`);
+    const fieldset = form.querySelector('fieldset')!;
+    const slider = form.querySelector<LyraSlider>('lr-slider')!;
+    const events = recordEvents(slider);
+    const track = slider.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!;
+    const rect = track.getBoundingClientRect();
+    const point = (ratio: number): [number, number] => [
+      Math.round(rect.left + rect.width * ratio), Math.round(rect.top + rect.height / 2),
+    ];
+    try {
+      await hoverUntilMatched(thumb(slider), 'slider thumb did not receive hover');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => slider.matches(':state(dragging)'));
+      await sendMouse({ type: 'move', position: point(0.6) });
+      await waitUntil(() => slider.value > 20);
+      const live = slider.value;
+      const liveEvents = [...events];
+      expect(new FormData(form).get('allocation')).to.equal(String(live));
+      fieldset.disabled = true;
+      await sendMouse({ type: 'move', position: point(0.9) });
+      expect(new FormData(form).get('allocation')).to.equal(null);
+      fieldset.disabled = false;
+      await sendMouse({ type: 'move', position: point(0.2) });
+      await sendMouse({ type: 'up' });
+      expect(slider.value).to.equal(live);
+      expect(new FormData(form).get('allocation')).to.equal(String(live));
+      expect(events).to.deep.equal(liveEvents);
+      expect(slider.matches(':state(dragging)')).to.equal(false);
+    } finally {
+      await resetMouse();
+    }
+  });
+
   for (const channel of ['disabled', 'readonly'] as const) {
     it(`does not revive a pointer after ${channel} toggles back before release`, async () => {
       const slider = await fixture<LyraSlider>(html`<lr-slider value="20" style="inline-size: 300px"></lr-slider>`);

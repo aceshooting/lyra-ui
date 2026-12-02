@@ -118,8 +118,13 @@ export function drawEditorMarkup(context: CanvasRenderingContext2D, matrix: DOMM
     const [endX, endY] = points[points.length - 1]!;
     context.beginPath();
     if (annotation.tool === 'pen') {
+      if (points.length === 1) {
+        context.fillStyle = markup.paint.stroke;
+        context.arc(startX, startY, width / 2, 0, 2 * Math.PI);
+        context.fill();
+        continue;
+      }
       context.moveTo(startX, startY);
-      if (points.length === 1) context.lineTo(startX, startY);
       for (const [x, y] of points.slice(1)) context.lineTo(x, y);
     } else if (annotation.tool === 'rect') {
       context.rect(Math.min(startX, endX), Math.min(startY, endY), Math.abs(endX - startX), Math.abs(endY - startY));

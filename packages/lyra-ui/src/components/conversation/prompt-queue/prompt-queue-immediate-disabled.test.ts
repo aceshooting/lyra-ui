@@ -45,3 +45,25 @@ for (const action of ['next', 'last'] as const) {
     expect(host.items.length).to.equal(41);
   });
 }
+
+it('ignores a stale editor event when readonly is enabled before the editor is removed', async () => {
+  const items = [{ id: 'one', value: 'Original draft' }];
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const requests: string[] = [];
+  el.addEventListener('lr-queue-change', event => requests.push(event.detail.items[0]!.value));
+  const editor = () => el.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
+  const input = (target: HTMLElement, value: string) =>
+    target.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value } }));
+
+  const obsolete = editor();
+  el.readonly = true;
+  input(obsolete, 'Obsolete draft');
+  expect(requests).to.deep.equal([]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="value"]')?.textContent).to.equal('Original draft');
+
+  el.readonly = false;
+  await el.updateComplete;
+  input(editor(), 'Edited draft');
+  expect(requests).to.deep.equal(['Edited draft']);
+});

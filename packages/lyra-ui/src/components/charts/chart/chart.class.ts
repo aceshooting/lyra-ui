@@ -4560,6 +4560,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const series = binding?.chart?.series ?? [], groups = this.spatialSeriesPoints(true), bins = this.spatial.result?.bins ?? [];
     const current = this.spatialGuard(), theme = this.themeColors(), palette = this.seriesPalette();
     const type = binding?.chart?.type ?? 'scatter';
+    // Chart.js bubble parsing copies the per-point radius into the renderer's parsed data.
+    const parsing = type === 'bubble';
     const forcedColors = forcedColorsActive(this.ownerWindow);
     this.forcedColorPatterns = new Map();
     const color = (index: number) => this.canvasTokens.resolve(series[index]?.color ?? palette[index % palette.length] ?? theme.tick, theme.tick);
@@ -4609,7 +4611,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     };
     const generated: RuntimeChartConfiguration = { type, data: { labels: [], datasets }, plugins: [density, ...this.plugins], options: {
       responsive: true, maintainAspectRatio: false, animation: this.withoutAnimation || prefersReducedMotion(this) ? false : undefined,
-      locale: this.effectiveLocale, indexAxis: 'x', parsing: false, scales: { x: axis('x'), y: axis('y') },
+      locale: this.effectiveLocale, indexAxis: 'x', parsing, scales: { x: axis('x'), y: axis('y') },
       onResize: (chart: RuntimeChart) => { if (current()) this.updateChartArea(chart); },
       onClick: (event: { native?: Event; x?: number; y?: number }, _hits: unknown, chart: RuntimeChart) => {
         if (!current() || !view) return;
@@ -4668,7 +4670,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const merged = deepMerge(generated, config);
     if (generated.options['animation'] === false) merged.options['animation'] = false;
     merged.type = generated.type; merged.data = generated.data; merged.plugins = [...(merged.plugins ?? []).filter(plugin => plugin.id !== density.id), density];
-    merged.options = { ...merged.options, scales: generated.options['scales'], indexAxis: 'x', parsing: false, onClick: generated.options['onClick'], onResize: generated.options['onResize'],
+    merged.options = { ...merged.options, scales: generated.options['scales'], indexAxis: 'x', parsing, onClick: generated.options['onClick'], onResize: generated.options['onResize'],
       plugins: generated.options['plugins'] };
     return merged;
   }

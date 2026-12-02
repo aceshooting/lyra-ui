@@ -13,7 +13,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import type { ChatMessageRole } from '../../conversation/chat-message/chat-message.class.js';
 import { styles } from './prompt-studio.styles.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -226,7 +226,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   /** The moved row's next usable action. Lit retains keyed rows but native button focus is not
    * preserved when their position changes, so restore it after the new boundary state renders. */
-  private pendingMessageMoveFocus?: { messageId: string; part: PromptStudioMessageMovePart };
+  private pendingMessageMoveFocus?: {
+    messageId: string;
+    part: PromptStudioMessageMovePart;
+    focusIsCurrent: () => boolean;
+  };
 
   override disconnectedCallback(): void {
     this.pendingMessageMoveFocus = undefined;
@@ -432,6 +436,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       fromIndex,
       toIndex,
     });
+    const focusIsCurrent = captureFocusContinuity(this);
     this.changeRequestPending = true;
     try {
       const request = this.emit('lr-message-reorder-request', proposal(), { cancelable: true });
@@ -451,14 +456,14 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             ? 'move-message-up'
             : 'move-message-down';
     if (!this.emitNormalizedChange(nextMessages)) return;
-    this.pendingMessageMoveFocus = { messageId, part };
+    this.pendingMessageMoveFocus = { messageId, part, focusIsCurrent };
     this.scheduleAfterUpdate(() => this.restoreMessageMoveFocus(), 'prompt-studio-message-reorder-focus');
   }
 
   private restoreMessageMoveFocus(): void {
     const pending = this.pendingMessageMoveFocus;
     this.pendingMessageMoveFocus = undefined;
-    if (!pending || !this.isConnected) return;
+    if (!pending?.focusIsCurrent()) return;
     const rows = this.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [];
     const row = [...rows].find(
       (candidate) => candidate.dataset['messageId'] === pending.messageId,

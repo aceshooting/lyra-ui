@@ -2174,6 +2174,32 @@ describe('lr-tour', () => {
       otherContainer.remove();
     });
 
+    it('re-resolves an open step when its target disappears and returns across synchronous reparents', async () => {
+      const root = await fixture<HTMLDivElement>(html`<div>
+        <lr-tour .steps=${makeSteps(1)} open></lr-tour>
+        ${targetButtons(1)}
+        <div id="destination"></div>
+      </div>`);
+      const tour = root.querySelector<LyraTour>('lr-tour')!;
+      const destination = root.querySelector('#destination')!;
+      const target = root.querySelector('#tour-target-0')!;
+      const unanchored = () => tour.shadowRoot!.querySelector('[part="popover"]')?.hasAttribute('data-unanchored');
+      expect(unanchored()).to.equal(false);
+      const missing = oneEvent(tour, 'lr-tour-target-missing');
+      target.remove();
+      destination.append(tour);
+      expect((await missing).detail.index).to.equal(0);
+      expect(unanchored()).to.equal(true);
+      expect(tour.open).to.equal(true);
+
+      root.append(target, tour);
+      await waitUntil(() => unanchored() === false, 'restored target anchors the open step');
+      expect(tour.activeIndex).to.equal(0);
+      expect(tour.shadowRoot!.querySelector('[part="heading"]')?.textContent).to.equal('Heading 0');
+      tour.end('api');
+      await tour.updateComplete;
+    });
+
     it('reactivates the overlay fresh on reconnect when the previous handle is no longer active', async () => {
       const el = (await fixture(
         html`<div>

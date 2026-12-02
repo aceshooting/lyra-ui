@@ -463,3 +463,18 @@ for (const ranged of [false, true]) it(`preserves provider and ${ranged ? 'range
   expect(calls).to.include(ranged ? 'read' : 'itemAt');
   if (!ranged) expect(calls).to.include('keyAt');
 });
+
+it('replays a reveal requested before the first source render and drops a replaced source reveal', async () => {
+  const el = await fixture<Waterfall>(html`<lr-span-waterfall></lr-span-waterfall>`);
+  const obsolete = provider();
+  const current = provider();
+  el.treeSource = obsolete.source;
+  const stale = el.revealSourceKey('span500000');
+  el.treeSource = current.source;
+  const wanted = el.revealSourceKey('span999999');
+  expect(await stale).to.equal(false);
+  expect(await wanted).to.equal(true);
+  await ready(el, 'span999999');
+  expect(obsolete.counters.projects).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[data-source-key="span999999"]')?.getAttribute('tabindex')).to.equal('0');
+});

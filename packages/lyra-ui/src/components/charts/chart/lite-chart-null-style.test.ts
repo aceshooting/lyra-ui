@@ -56,3 +56,35 @@ it('shows the synchronized tooltip over an all-null category and honors series o
     await resetMouse();
   }
 });
+
+it('includes the peer’s missing series and band context when synchronizing a measured category', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-lite-chart layout="scroll" sync-group="mixed-observations"
+      .labels=${['Mar', 'Feb']} .datasets=${[{ label: 'Weekly', data: [1, 2] }]}></lr-lite-chart>
+    <lr-lite-chart layout="scroll" sync-group="mixed-observations" null-style="gap-mark"
+      .labels=${['Feb', 'Mar']} .datasets=${[{ label: '', data: [null, 8] }, { label: 'Confirmation', data: [9, 10] }]}
+      .categoryBands=${[{ start: 0, end: 0, label: 'Manual audit' }]}
+      .strings=${{ noData: 'Unmeasured', chartSeriesLabel: 'Unnamed records' }}></lr-lite-chart>
+  </div>`);
+  const [owner, recipient] = wrapper.querySelectorAll<LyraLiteChart>('lr-lite-chart');
+  const source = owner!.shadowRoot!;
+  const target = recipient!.shadowRoot!;
+  await waitUntil(() => source.querySelectorAll('[part="bar"]').length === 2 &&
+    source.querySelectorAll('[part="bar"] title').length === 0 &&
+    target.querySelectorAll('[part="gap-mark"]').length === 1 &&
+    target.querySelectorAll('[part="bar"] title').length === 0);
+  try {
+    await hoverUntilMatched(source.querySelector<SVGRectElement>('[part="bar"][data-index="1"]')!, 'hover the February observation');
+    const tooltip = () => target.querySelector('[part="sync-tooltip"]')?.textContent ?? '';
+    await waitUntil(() => tooltip().includes('Manual audit'));
+    expect(tooltip()).to.include('Confirmation');
+    expect(tooltip()).to.include('9');
+    expect(tooltip()).to.include('Unnamed records');
+    expect(tooltip()).to.include('Unmeasured');
+    expect(target.querySelectorAll('[part="sync-crosshair"]')).to.have.length(1);
+    recipient!.withoutTooltip = true;
+    await waitUntil(() => !tooltip() && target.querySelectorAll('[part="sync-crosshair"]').length === 1);
+  } finally {
+    await resetMouse();
+  }
+});

@@ -854,6 +854,30 @@ it('retires a native pick when its capability is withdrawn and lets a fresh pick
   expect(capabilities).to.deep.equal(['files']);
 });
 
+it('clears a replaced native input without consuming the new picker request', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`
+    <lr-attachment-trigger .capabilities=${['image']}></lr-attachment-trigger>
+  `);
+  const retiredInput = hiddenInput(el)!;
+  trigger(el).click();
+  el.capabilities = ['audio'];
+  await el.updateComplete;
+  expect(hiddenInput(el) === null).to.equal(true);
+
+  el.capabilities = ['files'];
+  await el.updateComplete;
+  const currentInput = hiddenInput(el)!;
+  expect(currentInput === retiredInput).to.equal(false);
+  const picks: string[][] = [];
+  el.addEventListener('lr-files', event => picks.push(event.detail.files.map(file => file.name)));
+  trigger(el).click();
+  selectFiles(retiredInput, [makeFile('retired.png', 'image/png')]);
+  expect(retiredInput.value).to.equal('');
+  expect(picks).to.deep.equal([]);
+  selectFiles(currentInput, [makeFile('current.txt')]);
+  expect(picks).to.deep.equal([['current.txt']]);
+});
+
 it('ignores a stale picker result after disconnect and reconnect', async () => {
   const el = (await fixture(html`<lr-attachment-trigger></lr-attachment-trigger>`)) as LyraAttachmentTrigger;
   const input = hiddenInput(el)!;

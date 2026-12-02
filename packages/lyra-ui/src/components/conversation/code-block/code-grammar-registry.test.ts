@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import jsonGrammar from 'shiki/langs/json.mjs';
 import '../../lr-code-block.js';
 import '../../lr-code-block-core.js';
@@ -7,6 +8,7 @@ import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
 import {
   getCodeGrammar,
   registerCodeGrammar,
+  subscribeCodeGrammars,
   unregisterCodeGrammar,
   withRegisteredCodeGrammars,
 } from './code-grammar-registry.js';
@@ -48,6 +50,64 @@ describe('code grammar registry', () => {
     expect(getCodeGrammar('zz-reg')).to.equal(undefined);
     expect(getCodeGrammar('zz-alias')).to.equal(undefined);
     unregisterCodeGrammar('never-registered');
+  });
+
+  it('removes expired aliases on replacement without deleting an alias claimed by another grammar', () => {
+    const loader = async () => jsonGrammar;
+    registerCodeGrammar('zz-reg', jsonGrammar, { aliases: ['zz-alias', 'zz-own'] });
+    registerCodeGrammar('zz-moved', loader, { aliases: ['zz-own'] });
+    registerCodeGrammar('ZZ-Reg', loader);
+    expect(getCodeGrammar('zz-reg')).to.equal(loader);
+    expect(getCodeGrammar('zz-alias')).to.equal(undefined);
+    expect(getCodeGrammar('zz-own')).to.equal(loader);
+    unregisterCodeGrammar('zz-reg');
+    expect(getCodeGrammar('zz-own')).to.equal(loader);
+    unregisterCodeGrammar('zz-moved');
+    expect(getCodeGrammar('zz-own')).to.equal(undefined);
+  });
+
+  it('uses own enumerable grammar values without evaluating accessors', () => {
+    const loader = async () => jsonGrammar;
+    registerCodeGrammar('zz-reg', loader);
+    registerCodeGrammar('zz-alias', loader);
+    const own = {
+      'ZZ-Reg': jsonGrammar,
+      get 'zz-alias'(): typeof jsonGrammar { throw new Error('Accessors must not run'); },
+    };
+    Object.defineProperty(own, 'zz-own', { value: jsonGrammar });
+    const merged = withRegisteredCodeGrammars(own)!;
+    expect(merged['zz-reg']).to.equal(jsonGrammar);
+    expect(merged['zz-alias']).to.equal(loader);
+    expect(Object.hasOwn(merged, 'zz-own')).to.equal(false);
+    expect(withRegisteredCodeGrammars({ 'ZZ-Reg': jsonGrammar, 'zz-reg': loader })?.['zz-reg']).to.equal(loader);
+  });
+
+
+  it('updates a connected code block even if an earlier grammar subscriber throws', async () => {
+    const stop = subscribeCodeGrammars(() => { throw new Error('Unrelated subscriber failure'); });
+    try {
+      const el = await fixture<LyraCodeBlockCore>(html`
+        <lr-code-block-core language="zz-reg" code='{"answer":42}'></lr-code-block-core>
+      `);
+      expect(highlighted(el)).to.equal(false);
+      const warnings = await captureDevWarnings(() => registerCodeGrammar('zz-reg', jsonGrammar));
+      expect(warnings).to.deep.equal(['<lr-code-block> ignored a throwing code grammar listener.']);
+      await waitUntil(() => highlighted(el), 'the connected subscriber still highlights', SLOW);
+    } finally { stop(); }
+  });
+
+  it('uses the registry when a local map cannot enumerate or inspect its entries', async () => {
+    registerCodeGrammar('zz-reg', jsonGrammar);
+    const ownKeysUnavailable = new Proxy({}, { ownKeys() { throw new Error('Cannot list grammar keys'); } });
+    const descriptorUnavailable = new Proxy({ 'zz-reg': jsonGrammar }, {
+      getOwnPropertyDescriptor() { throw new Error('Cannot inspect local grammar'); },
+    });
+    for (const languages of [ownKeysUnavailable, descriptorUnavailable]) {
+      const el = await fixture<LyraCodeBlockCore>(html`
+        <lr-code-block-core .languages=${languages} language="zz-reg" code='{"answer":42}'></lr-code-block-core>
+      `);
+      await waitUntil(() => highlighted(el), 'registry grammar survives inaccessible local map', SLOW);
+    }
   });
 
   it('keeps a stable merged map per registry version and lets element entries win', () => {

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { applyLyraStyleScope, defineLyraLook, lyraStyleAttributes, setLyraStyle, type LyraLook, type LyraThemeTokenValue } from './theme.js';
+import { applyLyraStyleScope, defineLyraLook, lyraStyleAttributes, parseLyraStyleRecord, setLyraStyle, type LyraLook, type LyraThemeTokenValue } from './theme.js';
 
 describe('theme validation and document ownership boundaries', () => {
   for (const mode of ['light', 'dark'] as const) {
@@ -65,6 +65,36 @@ describe('theme validation and document ownership boundaries', () => {
     document.adoptedStyleSheets = [...originalSheets, themeSheet];
   });
   afterEach(() => { document.adoptedStyleSheets = originalSheets; });
+
+  it('restores an authored reference surface when an override retires but an accent remains', () => {
+    const scope = document.createElement('section');
+    document.body.append(scope);
+    const background = '--_lr-ll-color-surface-default';
+    const fill = '--_lr-al-color-brand-fill-normal';
+    const accent = { mode: 'light', accent: '#2255aa' } as const;
+    scope.style.setProperty(background, '#000', 'important');
+    try {
+      applyLyraStyleScope(scope, accent);
+      const original = scope.style.getPropertyValue(fill);
+      expect(original.length).to.be.greaterThan(0);
+      applyLyraStyleScope(scope, { ...accent, overrides: { '--lr-theme-color-surface-default': '#fff' } });
+      expect(scope.style.getPropertyValue(fill)).to.not.equal(original);
+      expect(scope.style.getPropertyPriority(background)).to.equal('');
+      applyLyraStyleScope(scope, accent);
+      expect(scope.style.getPropertyValue(background)).to.equal('#000');
+      expect(scope.style.getPropertyPriority(background)).to.equal('important');
+      expect(scope.style.getPropertyValue(fill)).to.equal(original);
+    } finally {
+      applyLyraStyleScope(scope, null);
+      scope.remove();
+    }
+  });
+
+  it('migrates a saved token map without a valid look id to a custom look', () => {
+    const parsed = parseLyraStyleRecord({ version: 2, look: 'INVALID', tokens: { '--lr-theme-font-sans': 'serif' } });
+    expect(parsed.look).to.equal('custom');
+    expect(parsed.lookForm).to.equal('runtime');
+  });
 
   it('rejects missing, reserved, inherited and accessor look identifiers without invoking getters', () => {
     let reads = 0;

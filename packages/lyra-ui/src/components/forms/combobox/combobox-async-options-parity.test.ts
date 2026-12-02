@@ -77,6 +77,31 @@ describe('lr-combobox dataSource', () => {
     expect(el.shadowRoot!.querySelector('img, script') === null).to.equal(true);
   });
 
+  it('uses explicit markup labels and falls back to the option value for an empty label', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0" open></lr-combobox>`);
+    el.dataSource = () => '<option value="named" label="Visible label">Ignored text</option><lr-option value="fallback"></lr-option>';
+    await waitUntil(() => optionTexts(el).length === 2, 'both rows render');
+    expect(optionTexts(el)).to.deep.equal(['Visible label', 'fallback']);
+  });
+
+  it('reports an oversized markup response and recovers when the next query succeeds', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0" open></lr-combobox>`);
+    const errors: unknown[] = [];
+    el.addEventListener('lr-options-error', (event) => errors.push(event.detail.error));
+    await silenced(async () => {
+      el.dataSource = ({ query }) => query ? rows(query) : ' '.repeat(1_000_001);
+      await waitUntil(() => errors.length === 1, 'oversized markup is rejected');
+    });
+    expect(errors[0]).to.be.instanceOf(TypeError);
+    expect(el.shadowRoot!.querySelector('[part="source-error-row"]') !== null).to.equal(true);
+    expect(optionTexts(el)).to.deep.equal([]);
+
+    el.inputValue = 'Recovered';
+    await waitUntil(() => optionTexts(el).join() === 'Recovered', 'the next request replaces the failure');
+    expect(el.shadowRoot!.querySelector('[part="source-error-row"]') === null).to.equal(true);
+    expect(errors).to.have.lengthOf(1);
+  });
+
   it('replaces source and reads null once source is assigned', async () => {
     const legacy: ComboboxSource = async () => [{ value: 'y', label: 'Legacy' }];
     const el = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0" open></lr-combobox>`);
@@ -144,6 +169,29 @@ describe('lr-combobox lr-options-request', () => {
     expect(signals[1]!.aborted).to.equal(false);
     el.remove();
     expect(signals[1]!.aborted).to.equal(true);
+  });
+
+  it('skips the provider that an options-request listener replaced inline', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0"></lr-combobox>`);
+    const signals: AbortSignal[] = [];
+    const calls: string[] = [];
+    const replaced: ComboboxSource = async () => {
+      calls.push('old');
+      return rows('old');
+    };
+    const replacement: ComboboxSource = async () => {
+      calls.push('new');
+      return rows('new');
+    };
+    el.addEventListener('lr-options-request', event => {
+      signals.push(event.detail.signal);
+      if (el.source === replaced) el.source = replacement;
+    });
+    el.source = replaced;
+    el.open = true;
+    await waitUntil(() => optionTexts(el).join() === 'new', 'the replacement provider renders');
+    expect(calls).to.deep.equal(['new']);
+    expect(signals.map(signal => signal.aborted)).to.deep.equal([true, false]);
   });
 
   it('does not fire without a source or below the minimum query length', async () => {
