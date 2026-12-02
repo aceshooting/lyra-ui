@@ -124,6 +124,17 @@ const heatmap = <lr-heatmap cellSize={cellSize} rowHeight={null} />;
 const editor = <lr-image-editor cropBox={undefined} />;
 const avatars = <lr-avatar-group max={null} />;
 const currencies = <lr-currency-picker currencies={null} />;
+const dialog = <lr-dialog returnFocusTo={() => inputRef.current} />;
+const composer = <lr-chat-composer style={{ '--lr-chat-composer-chips-gap': '0.5rem' }} />;
+const threads = <lr-thread-list rowsDraggable
+  onlr-thread-drag-start={(event) => {
+    const id: string = event.detail.conversationId;
+    const transfer: DataTransfer = event.detail.dataTransfer;
+    void [id, transfer];
+  }}
+/>;
+// @ts-expect-error A focus resolver may not return a boolean.
+const badFocusResolver = <lr-dialog returnFocusTo={() => false} />;
 // @ts-expect-error A crop override remains a boolean when supplied.
 const badCropBox = <lr-image-editor cropBox="true" />;
 
@@ -136,7 +147,7 @@ const badStyle = <lr-input style={{ '--lr-not-an-input-token': 'red' }} />;
 // @ts-expect-error Complex element properties retain their class declaration type.
 const badRows = <lr-table rows="not-an-array" />;
 
-void [input, table, heatmap, editor, avatars, currencies, badCropBox, badProperty, badStyle, badRows];
+void [input, table, heatmap, editor, avatars, currencies, dialog, composer, threads, badFocusResolver, badCropBox, badProperty, badStyle, badRows];
 `,
   );
 

@@ -52,6 +52,11 @@ import type { LyraMediaCard } from '@aceshooting/lyra-ui/components/lr-media-car
 import type { LyraAvatar } from '@aceshooting/lyra-ui/components/lr-avatar.js';
 import type { LyraFileInput } from '@aceshooting/lyra-ui/components/lr-file-input.js';
 import type { LyraDocumentPreview } from '@aceshooting/lyra-ui/components/lr-document-preview.js';
+import type { LyraDialog } from '@aceshooting/lyra-ui/components/lr-dialog.js';
+import type { LyraDrawer } from '@aceshooting/lyra-ui/components/lr-drawer.js';
+import type { LyraThreadList, ThreadRowDragDetail } from '@aceshooting/lyra-ui/components/lr-thread-list.js';
+import type { ThreadRowDragDetail as RootThreadRowDragDetail } from '@aceshooting/lyra-ui';
+import { createLyraEvent } from '@aceshooting/lyra-ui/testing';
 
 declare const icon: LyraToastOptions['icon'];
 toast({ message: 'Saved', icon, duration: undefined });
@@ -235,6 +240,19 @@ declare const focusRef: HTMLElement | null;
 const optionalRect = { x: 10, y: 20, width: undefined, height: undefined, contextElement: undefined };
 void popover.showAt(optionalRect);
 void tooltip.showAt(optionalRect, { returnFocusTo: focusRef });
+declare const chooserDialog: LyraDialog;
+declare const drawer: LyraDrawer;
+const resolveFocusRef = () => focusRef ?? undefined;
+chooserDialog.returnFocusTo = resolveFocusRef;
+drawer.returnFocusTo = resolveFocusRef;
+popover.returnFocusTo = resolveFocusRef;
+tooltip.returnFocusTo = resolveFocusRef;
+void chooserDialog.show({ returnFocusTo: resolveFocusRef });
+void drawer.show({ returnFocusTo: resolveFocusRef });
+void popover.showAt(optionalRect, { returnFocusTo: resolveFocusRef });
+void tooltip.showAt(optionalRect, { returnFocusTo: resolveFocusRef });
+// @ts-expect-error A resolver must return an HTML element or a nullish value.
+chooserDialog.returnFocusTo = () => false;
 popup.virtualAnchor = optionalRect;
 contextMenu.showAt(optionalRect);
 // @ts-expect-error Virtual coordinates still require their numeric y position.
@@ -251,6 +269,21 @@ virtualList.keyFunction = undefined;
 nodePalette.items = [{ type: 'text', label: 'Text', description: undefined, category: undefined, keywords: undefined, disabled: undefined }];
 // @ts-expect-error Palette rows retain a string-array keyword type.
 nodePalette.items = [{ type: 'text', label: 'Text', keywords: 1 }];
+
+declare const threadList: LyraThreadList;
+declare const transfer: DataTransfer;
+threadList.rowsDraggable = true;
+const dragDetail: RootThreadRowDragDetail = { conversationId: 'draft', dataTransfer: transfer };
+const dragEvent: CustomEvent<ThreadRowDragDetail> =
+  createLyraEvent('lr-thread-list', 'lr-thread-drag-start', dragDetail);
+threadList.dispatchEvent(dragEvent);
+document.addEventListener('lr-thread-drag-end', (event) => {
+  const threadId: string = event.detail.conversationId;
+  const nativeTransfer: DataTransfer = event.detail.dataTransfer;
+  void [threadId, nativeTransfer];
+});
+// @ts-expect-error A thread drag test event requires the native transfer.
+createLyraEvent('lr-thread-list', 'lr-thread-drag-end', { conversationId: 'draft' });
 
 declare const commitCard: LyraCommitCard;
 declare const voicePicker: LyraVoicePicker;
