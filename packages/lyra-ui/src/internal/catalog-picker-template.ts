@@ -77,6 +77,7 @@ export function renderCatalogInput(o: CatalogInputOptions): TemplateResult {
     autocorrect=${nativeAutocorrectAttribute(o.host, e.autocorrect)}
     inputmode=${e.inputMode || nothing}
     enterkeyhint=${e.enterKeyHint || nothing}
+    dir=${o.value ? 'auto' : nothing}
     .value=${o.value}
     .readOnly=${e.readonly}
     placeholder=${e.placeholder}

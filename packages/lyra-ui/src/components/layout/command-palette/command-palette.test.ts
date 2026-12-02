@@ -128,6 +128,10 @@ it("opens, filters, and selects a command", async () => {
   el.openPalette();
   await el.updateComplete;
   const input = el.shadowRoot!.querySelector("input") as HTMLInputElement;
+  input.value = 'שלום!';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  expect(getComputedStyle(input).direction).to.equal('rtl');
   input.value = "save";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await el.updateComplete;

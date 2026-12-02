@@ -48,7 +48,8 @@ const attrs = (el: CatalogInputHost, names: string[]) => names.map(name => input
 
 describe('catalog picker templates', () => {
   it('renders the free-text combobox input with defaults omitted and state forwarded', async () => {
-    const el = await fixture<CatalogInputHost>(fixtureHtml`<h3c-catalog-input-host></h3c-catalog-input-host>`);
+    const el = await fixture<CatalogInputHost>(fixtureHtml`<h3c-catalog-input-host dir="rtl"></h3c-catalog-input-host>`);
+    expect(getComputedStyle(input(el)).direction).to.equal('ltr');
     const names = ['role', 'aria-label', 'aria-expanded', 'aria-controls', 'aria-activedescendant', 'aria-autocomplete',
       'aria-describedby', 'aria-required', 'aria-readonly', 'aria-invalid', 'autocomplete', 'spellcheck', 'autocapitalize',
       'autocorrect', 'inputmode', 'enterkeyhint', 'placeholder'];

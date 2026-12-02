@@ -1034,6 +1034,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
           ${searchIcon()}<input
             part="input"
             type="search"
+            dir=${this.query ? 'auto' : nothing}
             .value=${this.query}
             placeholder=${this.localize('commandPalettePlaceholder')}
             role="combobox"

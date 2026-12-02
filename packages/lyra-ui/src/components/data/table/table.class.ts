@@ -2167,6 +2167,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.emit('lr-filter-change', Object.freeze({ filterText: '' }));
     this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
   };
+  private onEditorInput = (event: Event): void => {
+    event.stopPropagation();
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.type === 'text') {
+      if (input.value) input.dir = 'auto';
+      else input.removeAttribute('dir');
+    }
+  };
   private stopOwnedEvent = (event: Event): void => {
     event.stopPropagation();
   };
@@ -3422,12 +3430,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       ? html`<input
           part="cell-editor"
           type=${type}
+          dir=${isText && value ? 'auto' : nothing}
           value=${value}
           aria-label=${label}
           spellcheck=${spellcheck}
           autocapitalize=${autocapitalize}
           autocorrect=${autocorrect}
-          @input=${this.stopOwnedEvent}
+          @input=${this.onEditorInput}
           @change=${onChange}
           @focus=${this.onNativeFocus}
           @blur=${this.onNativeBlur}
@@ -3436,12 +3445,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       : html`<input
           part="cell-editor"
           type=${type}
+          dir=${isText && value ? 'auto' : nothing}
           .value=${value}
           aria-label=${label}
           spellcheck=${spellcheck}
           autocapitalize=${autocapitalize}
           autocorrect=${autocorrect}
-          @input=${this.stopOwnedEvent}
+          @input=${this.onEditorInput}
           @change=${onChange}
           @focus=${this.onNativeFocus}
           @blur=${this.onNativeBlur}
@@ -3895,6 +3905,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               <input
                 part="filter"
                 type="search"
+                dir=${this.filterText ? 'auto' : nothing}
                 .value=${this.filterText}
                 placeholder=${filterPlaceholder}
                 aria-label=${filterLabel}

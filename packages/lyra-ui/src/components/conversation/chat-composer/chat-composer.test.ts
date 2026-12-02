@@ -16,6 +16,15 @@ function textareaOf(el: LyraChatComposer): HTMLTextAreaElement {
   ) as HTMLTextAreaElement;
 }
 
+it('lets the draft determine paragraph direction and inherits the shell when empty', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer dir="rtl"></lr-chat-composer>`);
+  for (const [value, direction] of [['', 'rtl'], ['Latin.', 'ltr'], ['שלום!', 'rtl'], ['', 'rtl']] as const) {
+    el.value = value;
+    await el.updateComplete;
+    expect(getComputedStyle(textareaOf(el)).direction).to.equal(direction);
+  }
+});
+
 function actionButtonOf(el: LyraChatComposer): HTMLButtonElement | null {
   return el.shadowRoot!.querySelector(
     '[part="action-button"]'

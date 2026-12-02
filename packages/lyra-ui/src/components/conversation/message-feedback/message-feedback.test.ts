@@ -612,10 +612,11 @@ describe('detail panel (reasons + commentable, detailFor "down")', () => {
     const textarea = el.shadowRoot!.querySelector(
       '[part="comment"]'
     ) as HTMLTextAreaElement;
-    textarea.value = "  too slow  ";
+    textarea.value = "  שלום!  ";
     textarea.dispatchEvent(new Event("input"));
     await el.updateComplete;
 
+    expect(getComputedStyle(textarea).direction).to.equal('rtl');
     const submitPromise = oneEvent(el, "lr-feedback-submit-request");
     (
       el.shadowRoot!.querySelector(
@@ -626,7 +627,7 @@ describe('detail panel (reasons + commentable, detailFor "down")', () => {
     expectFeedbackSubmission(ev.detail, {
       rating: "down",
       reasonIds: [],
-      comment: "too slow",
+      comment: "שלום!",
     });
   });
 

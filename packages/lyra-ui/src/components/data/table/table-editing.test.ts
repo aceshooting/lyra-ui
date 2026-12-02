@@ -44,6 +44,9 @@ it('opens an editable cell on double-click and emits a typed edit intent', async
   await el.updateComplete;
   const input = cell.querySelector('[part="cell-editor"]') as HTMLInputElement;
   expect(input != null).to.equal(true);
+  input.value = 'שלום!';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(getComputedStyle(input).direction).to.equal('rtl');
   input.value = 'Renamed';
   const eventPromise = oneEvent(el, 'lr-cell-edit');
   input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));

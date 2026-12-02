@@ -924,6 +924,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           maxlength=${this.currentDetailProjection.commentMaxLength ?? nothing}
                           aria-invalid=${this.commentLengthError ? 'true' : 'false'}
                           aria-describedby=${this.commentLengthError ? this.commentErrorId : nothing}
+                          dir=${this.commentDraft ? 'auto' : nothing}
                           .value=${this.commentDraft}
                           ?disabled=${this.disabled || this.pending}
                           @input=${this.onCommentInput}

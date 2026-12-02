@@ -811,6 +811,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             enterkeyhint=${this.enterKeyHint || nothing}
             minlength=${normalizeLengthLimit(this.minLength) ?? nothing}
             maxlength=${normalizeLengthLimit(this.maxLength) ?? nothing}
+            dir=${this.value ? 'auto' : nothing}
             .value=${this.value}
             placeholder=${this.placeholder}
             rows=${this.effectiveMinRows}
