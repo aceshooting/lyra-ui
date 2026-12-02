@@ -59,6 +59,21 @@ function attributionHarness() {
 const shown = (root: HTMLDetailsElement) => [root.open, root.classList.contains('maplibregl-compact-show')];
 
 describe('map controls lifecycle', () => {
+  it('keeps declared custom credits while source attribution is unavailable and refreshes the same control', async () => {
+    const h = attributionHarness();
+    const custom = ['Local survey', 'Regional records'];
+    const desired = options({ attribution: { attributionOrder: 'declared', customAttribution: custom } });
+    try {
+      await h.manager.sync(h.map, desired, h.context);
+      const read = () => h.created[0]!.options!['customAttribution'];
+      expect(read()).to.deep.equal(custom);
+      const source = { getStyle: () => ({ sources: { topo: { attribution: 'Contour survey' } } }), getSource: () => undefined };
+      await h.manager.sync(h.map, desired, { ...h.context, attribution: { map: source, document } });
+      expect(read()).to.equal('Local survey | Regional records | Contour survey');
+      expect(h.created.length).to.equal(1);
+    } finally { h.manager.dispose(); }
+  });
+
   it('retains unchanged installed controls and uses the exact callbacks for retirement', async () => {
     const h = harness(); const desired = options({ geolocate: true, attribution: true });
     await h.manager.sync(h.map, desired, h.context); await h.manager.sync(h.map, desired, h.context);

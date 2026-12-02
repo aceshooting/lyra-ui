@@ -268,6 +268,27 @@ it('installs a recursively frozen snapshot and never invokes caller accessors', 
   expect(el.dataTruncated).to.be.true;
 });
 
+it('reuses matched data when a refresh recreates equivalent decorative icon templates', async () => {
+  const icon = (mark: string) => html`<span aria-hidden="true">${mark}</span>`;
+  const input = (mark: string): LyraTreeNodeData[] => [{ id: 'task', label: 'Task', icon: icon(mark) }];
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Tasks" .data=${input('Queued')}></lr-tree>`);
+  const previous = tree.data[0];
+  const item = tree.querySelector<LyraTreeItem>('lr-tree-item')!;
+  const label = () => item.shadowRoot!.querySelector('[part="row"]')?.textContent;
+  expect(label()).to.contain('Queued');
+
+  tree.data = input('Queued');
+  await tree.updateComplete;
+  expect(tree.data[0] === previous).to.equal(true);
+  expect(tree.querySelector('lr-tree-item') === item).to.equal(true);
+
+  tree.data = input('Finished');
+  await tree.updateComplete;
+  expect(tree.data[0] === previous).to.equal(false);
+  expect(tree.querySelector('lr-tree-item') === item).to.equal(true);
+  expect(label()).to.contain('Finished');
+});
+
 it('caps total data work, keeps collapsed descendants unmounted, and preserves declared set size', async () => {
   const children = Array.from({ length: 2_000 }, (_, index) => ({
     id: `child-${index}`,

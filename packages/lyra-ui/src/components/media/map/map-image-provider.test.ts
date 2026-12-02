@@ -517,17 +517,41 @@ for (const missing of ['encodedBytes', 'decodedPixels'] as const) {
   });
 }
 
-for (const pendingStage of ['provider', 'preparation'] as const) {
+for (const failure of ['decode', 'runtime unavailable'] as const) {
+  it(`declines a current image after ${failure} and allows a new provider to supply it`, async () => {
+    const { context } = await harness();
+    const map = new ProviderMap(), provider = new MapImageProvider();
+    let attempts = 0;
+    const prepare: typeof prepareMapImages = async () => {
+      attempts++;
+      if (failure === 'decode') return { ok: false, issue: { code: 'decode', id: 'pin' } };
+      throw new Error('Image decoder unavailable');
+    };
+    provider.configure(asMap(map), descriptor, { ...context, prepare });
+    try {
+      const warnings = await captureDevWarnings(async () => { await map.resolver!('pin'); await map.resolver!('pin'); });
+      expect(warnings.join(' ')).to.include(failure);
+      expect(attempts).to.equal(1);
+      expect(map.images.size).to.equal(0);
+      provider.configure(asMap(map), (id: string) => descriptor(id), context);
+      await map.resolver!('pin');
+      expect([...map.images.keys()]).to.deep.equal(['pin']);
+    } finally { provider.dispose(); }
+  });
+}
+
+for (const pendingStage of ['provider', 'preparation', 'preparation rejection'] as const) {
   it(`silences an obsolete ${pendingStage} failure without declining the replacement's ID`, async () => {
     const { context } = await harness(); const map = new ProviderMap(); const provider = new MapImageProvider();
     let reject!: (reason: unknown) => void;
     let finish!: () => void;
-    const prepare: typeof prepareMapImages = () => new Promise(resolve => {
-      finish = () => resolve({ ok: false, issue: { code: 'decode', id: 'pin' } });
+    const prepare: typeof prepareMapImages = () => new Promise((resolve, rejectPreparation) => {
+      finish = () => pendingStage === 'preparation rejection' ? rejectPreparation(new Error('Decoder closed')) :
+        resolve({ ok: false, issue: { code: 'decode', id: 'pin' } });
     });
     const deferredProvider = () => new Promise<LyraMapImage>((_resolve, rejectPromise) => { reject = rejectPromise; });
     provider.configure(asMap(map), pendingStage === 'provider' ? deferredProvider : (id: string) => descriptor(id),
-      pendingStage === 'preparation' ? { ...context, prepare } : context);
+      pendingStage === 'provider' ? context : { ...context, prepare });
     try {
       const old = map.resolver!('pin'); await Promise.resolve();
       provider.configure(asMap(map), (id: string) => descriptor(id), context);

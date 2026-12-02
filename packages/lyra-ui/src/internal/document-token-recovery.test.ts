@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
 import { warnThemeScopeUsage } from './dev-mode-attribute-warning.js';
-import { adoptLyraTokens, hasLyraTokens, lyraTokenLayerPending } from './document-tokens.js';
+import { adoptLyraTokens, ensureLyraTokens, hasLyraTokens, lyraTokenLayerPending } from './document-tokens.js';
 import { DOCUMENT_TOKEN_CSS } from './document-token-css.generated.js';
 
 function frame() {
@@ -175,6 +175,96 @@ it('reports a missing token layer once and recognizes adoption on the next check
     await lyraTokenLayerPending();
     const restored = await captureDevWarnings(() => warnThemeScopeUsage(host));
     expect(restored).to.deep.equal([]);
+    expect(space(doc)).to.equal('0.75rem');
+  } finally { element.remove(); }
+});
+
+it('retains the active theme when its provider becomes unreadable between adoption and a root change', async () => {
+  const { element, doc } = frame();
+  try {
+    const provider = doc.createElement('style');
+    provider.textContent = DOCUMENT_TOKEN_CSS;
+    doc.head.append(provider);
+    adoptLyraTokens(doc);
+    expect(space(doc)).to.equal('0.75rem');
+    const sheet = provider.sheet!;
+    Object.defineProperty(sheet, 'cssRules', { configurable: true, get() {
+      throw new DOMException('Stylesheet no longer readable', 'SecurityError');
+    } });
+    try {
+      doc.documentElement.setAttribute('data-lr-mode', 'dark');
+      await Promise.resolve();
+      await lyraTokenLayerPending();
+      adoptLyraTokens(doc);
+      expect(hasLyraTokens(doc)).to.equal(true);
+      expect(space(doc)).to.equal('0.75rem');
+      provider.remove();
+      adoptLyraTokens(doc);
+      await lyraTokenLayerPending();
+      expect(space(doc)).to.equal('0.75rem');
+    } finally { Reflect.deleteProperty(sheet, 'cssRules'); }
+  } finally { element.remove(); }
+});
+
+it('adopts tokens when the document element arrives after initial setup', async () => {
+  const { element, doc } = frame();
+  try {
+    const root = doc.documentElement;
+    root.remove();
+    adoptLyraTokens(doc);
+    doc.append(root);
+    await lyraTokenLayerPending();
+    expect(hasLyraTokens(doc)).to.equal(true);
+    expect(space(doc)).to.equal('0.75rem');
+  } finally { element.remove(); }
+});
+
+it('does not adopt a late slot for an element moved into another document before the assignment settles', async () => {
+  const { element, doc } = frame();
+  const child = doc.createElement('div');
+  try {
+    const host = doc.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    host.append(child);
+    doc.body.append(host);
+    ensureLyraTokens(child);
+    document.body.append(child);
+    const slot = doc.createElement('slot');
+    slot.setAttribute('data-lr-theme-scope', '');
+    root.append(slot);
+    await Promise.resolve();
+    expect(hasLyraTokens(root)).to.equal(false);
+    host.append(child);
+    ensureLyraTokens(child);
+    await lyraTokenLayerPending();
+    expect(child.assignedSlot === slot).to.equal(true);
+    expect(hasLyraTokens(root)).to.equal(true);
+  } finally { child.remove(); element.remove(); }
+});
+
+it('keeps explicit token adoption working alongside a non-replaceable adopter from another copy', async () => {
+  const { element, doc, view } = frame();
+  try {
+    const moduleUrl = new URL('./document-tokens.ts', import.meta.url).href;
+    const script = doc.createElement('script');
+    script.type = 'module';
+    const result = new Promise<{ retained: boolean; tokens: boolean }>((resolve, reject) => {
+      view.addEventListener('message', event => resolve(event.data), { once: true });
+      script.onerror = () => reject(new Error('Could not load token adopter'));
+    });
+    script.textContent = `
+      import { ensureLyraTokens, adoptLyraTokens, hasLyraTokens, lyraTokenLayerPending } from ${JSON.stringify(moduleUrl)};
+      const key = Symbol.for('@aceshooting/lyra-ui.adopt-lyra-tokens.v1');
+      const earlier = Object.assign(() => {}, { layerId: 'earlier' });
+      Object.defineProperty(globalThis, key, { configurable: false, value: earlier });
+      ensureLyraTokens(document.body);
+      const root = document.body.attachShadow({ mode: 'open' });
+      adoptLyraTokens(root);
+      await lyraTokenLayerPending();
+      globalThis.postMessage({ retained: globalThis[key] === earlier, tokens: hasLyraTokens(root) });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ retained: true, tokens: true });
     expect(space(doc)).to.equal('0.75rem');
   } finally { element.remove(); }
 });

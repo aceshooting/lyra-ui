@@ -524,6 +524,63 @@ describe('pointer reorder gesture edges', () => {
     await waitUntil(() => liveText().includes('Alpha'), 'announce confirmed pointer move');
   });
 
+  it('confirms a cross-parent reorder only while the original anchor remains available', async () => {
+    const moved = { id: 'moved', label: 'Draft' };
+    const anchor = { id: 'anchor', label: 'Published' };
+    const left = { id: 'left', label: 'Work in progress', expanded: true, children: [moved] };
+    const right = { id: 'right', label: 'Archive', expanded: true, children: [anchor] };
+    const original = [left, right];
+    const accepted = [{ ...left, children: [] }, { ...right, children: [anchor, moved] }];
+    const tree = await fixture<LyraTree>(html`
+      <lr-tree pointer-reorderable allow-cross-parent-reorder label="Outline" .data=${original}
+        .strings=${{ treeNodeMoved: 'Moved {label} to {index} of {total}' }}></lr-tree>
+    `);
+    const region = tree.shadowRoot!.querySelector('lr-live-region')!;
+    const announcement = () => region.shadowRoot!.querySelector('[part="region"]')?.textContent?.trim() ?? '';
+    const emitted = requests(tree);
+    tree.canDrop = detail => detail.position === 'after';
+    const move = async () => {
+      const [source, target] = roots(tree);
+      source!.expand();
+      target!.expand();
+      await tree.updateComplete;
+      await waitUntil(() => source!.childItems().length === 1 && target!.childItems().length === 1);
+      const child = source!.childItems()[0]!;
+      const destination = point(part(target!.childItems()[0]!, 'row'), 0.75);
+      const row = part(child, 'row');
+      const start = point(row);
+      pointer(row, 'pointerdown', start);
+      pointer(window, 'pointerup', start);
+      expect(Boolean(visibleIndicator(tree))).to.equal(false);
+
+      drag(row, destination);
+      const modifier = new KeyboardEvent('keydown', { key: 'Shift', cancelable: true });
+      window.dispatchEvent(modifier);
+      expect(modifier.defaultPrevented).to.equal(false);
+      expect(Boolean(visibleIndicator(tree))).to.equal(true);
+      pointer(window, 'pointerup', destination);
+    };
+
+    await move();
+    expect(emitted).to.deep.equal([{
+      nodeId: 'moved', targetNodeId: 'anchor', fromParentNodeId: 'left', toParentNodeId: 'right',
+      fromIndex: 0, toIndex: 1, position: 'after',
+    }]);
+    tree.data = [left, { ...right, children: [] }];
+    await tree.updateComplete;
+    tree.data = accepted;
+    await tree.updateComplete;
+    expect(announcement()).to.equal('');
+
+    tree.data = original;
+    await tree.updateComplete;
+    await move();
+    tree.data = accepted;
+    await tree.updateComplete;
+    await waitUntil(() => announcement() === 'Moved Draft to 2 of 2');
+    expect(roots(tree)[1]!.childItems().map(item => item.nodeId)).to.deep.equal(['anchor', 'moved']);
+  });
+
   it('aligns the insertion line to RTL indentation and rejects label content outside its row', async () => {
     const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable dir="rtl" label="Outline">
       <lr-tree-item label="First"></lr-tree-item>

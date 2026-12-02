@@ -33,14 +33,15 @@ describe('lr-map loading-state ownership', () => {
       () => new Promise<Peer>(resolve => { resolvePeer = resolve; });
     const host = () => element.getAttribute('aria-busy');
     const base = () => element.shadowRoot?.querySelector('[part="base"]')?.getAttribute('aria-busy');
+    const prefetch = () => resolvePeer!({ Map: BusyTestMap });
     const finish = async () => {
-      resolvePeer!({ Map: BusyTestMap });
+      prefetch();
       await waitUntil(() => element.map !== undefined, 'the map engine did not finish loading');
       await element.updateComplete;
     };
     wrapper.append(element);
     await element.updateComplete;
-    return { wrapper, element, host, base, finish };
+    return { wrapper, element, host, base, finish, prefetch };
   }
   // wait-reason: asserting a deferred map stays not busy over time (nothing happens to await)
   const settle = () => new Promise(resolve => setTimeout(resolve, 100));
@@ -116,6 +117,36 @@ describe('lr-map loading-state ownership', () => {
     await finish();
     expect(host()).to.equal('false');
     expect(base()).to.equal('false');
+  });
+
+  it('recovers when the style is cleared between peer prefetch and interaction', async () => {
+    const { element, prefetch } = await deferredMap('interaction', '0px');
+    element.strings = { mapStyleRequired: 'Choose a map style' };
+    prefetch();
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="initialization-activate"]') !== null);
+    element.mapStyle = undefined;
+    element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="error"]')?.textContent?.trim() === 'Choose a map style');
+    expect(element.map === undefined).to.equal(true);
+    element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+    await waitUntil(() => element.map !== undefined, 'restoring the style constructs the prefetched engine');
+    expect(element.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(0);
+  });
+
+  it('follows a sought track before interaction admits the renderer', async () => {
+    const { element, finish } = await deferredMap('interaction', '0px');
+    element.zoom = 3;
+    element.playbackFollowMinZoom = 7;
+    element.playbackFollow = true;
+    element.playbackTrack = [{ time: 0, longitude: 1, latitude: 2 }, { time: 100, longitude: 4, latitude: 6 }];
+    await element.updateComplete;
+    expect(element.seekTrack(100)).to.equal(true);
+    expect(element.map === undefined).to.equal(true);
+    element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await finish();
+    const peer = element.map as unknown as BusyTestMap;
+    await waitUntil(() => peer.center.lng === 4 && peer.center.lat === 6 && peer.zoom === 7,
+      'renderer did not apply the most recent track position and zoom floor');
   });
 
   it('preserves an authored false while loading and across reconnect until the attribute is removed', async () => {

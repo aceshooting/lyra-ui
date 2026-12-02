@@ -183,6 +183,33 @@ describe('tree data expansion', () => {
     expect(requests).to.have.length(1);
   });
 
+  it('keeps the pending lazy request through a label refresh and expands when children arrive', async () => {
+    const pending = { id: 'lazy', label: 'Pending', lazy: true, expanded: true };
+    const tree = await fixture<LyraTree>(html`
+      <lr-tree label="Outline" data-lr-motion="reduce"></lr-tree>
+    `);
+    const requests: number[] = [];
+    tree.addEventListener('lr-lazy-load', event => requests.push(event.detail.generation));
+    tree.data = [pending];
+    await tree.updateComplete;
+    const row = node(tree, 'lazy');
+
+    tree.data = [{ ...pending, label: 'Refreshing' }];
+    await tree.updateComplete;
+    expect(row.nodeLabel).to.equal('Refreshing');
+    expect(row.loading).to.equal(true);
+    expect(row.expanded).to.equal(false);
+    expect(requests.length).to.equal(1);
+
+    tree.data = [{ ...pending, label: 'Loaded', children: [leaf] }];
+    await tree.updateComplete;
+    expect(row.nodeLabel).to.equal('Loaded');
+    expect(row.loading).to.equal(false);
+    expect(row.expanded).to.equal(true);
+    expect(row.childItems().map(item => item.nodeId)).to.deep.equal([leaf.id]);
+    expect(requests.length).to.equal(1);
+  });
+
   it('retries a pending authored lazy seed only once the row reconnects', async () => {
     const tree = await fixture<LyraTree>(html`<lr-tree label="Outline"></lr-tree>`);
     const requests: Array<{ generation: number; connected: boolean }> = [];

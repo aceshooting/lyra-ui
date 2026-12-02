@@ -50,6 +50,53 @@ describe('3D graph canvas rendering', () => {
     expect(surface()!.getAttribute('aria-label')).to.equal('3D view');
   });
 
+  it('uses the computed font family for built-in 3D labels when the graph font token is unset', async () => {
+    const el = await fixture<LyraGraph>(html`
+      <lr-graph view="3d" node-labels="always"
+        style="inline-size:320px;block-size:240px;--lr-font:initial;font-family:monospace"
+        .nodes=${[{ id: 'a', label: 'Alpha', position: { x: 0, y: 0, z: 0 } }]}
+      ></lr-graph>
+    `);
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!;
+    const context = canvas.getContext('2d')!;
+    const original = context.fillText;
+    const fonts: string[] = [];
+    context.fillText = function (this: CanvasRenderingContext2D, text, x, y, maxWidth) {
+      if (text === 'Alpha') fonts.push(this.font);
+      original.call(this, text, x, y, maxWidth);
+    };
+    try {
+      el.requestUpdate();
+      await waitUntil(() => fonts.at(-1)?.endsWith(' monospace') === true, 'the label uses the host font family');
+      expect(getComputedStyle(el).getPropertyValue('--lr-font').trim()).to.equal('');
+
+    } finally {
+      context.fillText = original;
+    }
+  });
+
+  it('counts explicit and declared community members once across a list filter change', async () => {
+    const el = await fixture<LyraGraph>(html`
+      <lr-graph view="list" .nodes=${[
+        { id: 'declared', communityId: 'mixed' },
+        { id: 'hidden', type: 'filtered' },
+        { id: 'explicit' },
+      ]} .communities=${[
+        { id: 'mixed', label: 'Mixed', memberIds: ['declared', 'hidden', 'missing'] },
+        { id: 'explicit-only', label: 'Explicit', memberIds: ['explicit', 'hidden'] },
+      ]} .strings=${{ graphCommunity: '{label}: {count}' }}></lr-graph>
+    `);
+    const buttons = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="spatial-list-item"]:not([data-node-id])')];
+    expect(buttons().map(button => button.textContent?.trim())).to.deep.equal(['Mixed: 2', 'Explicit: 2']);
+
+    el.hiddenTypes = ['filtered'];
+    await el.updateComplete;
+    expect(buttons().map(button => button.textContent?.trim())).to.deep.equal(['Mixed: 1', 'Explicit: 1']);
+    const activated = oneEvent(el, 'lr-community-activate');
+    buttons()[1]!.click();
+    expect((await activated).detail.communityId).to.equal('explicit-only');
+  });
+
   it('renders square and diamond node types with their distinct public shapes', async () => {
     const el = await fixture<LyraGraph>(html`
       <lr-graph view="3d" style="inline-size:640px;block-size:480px"

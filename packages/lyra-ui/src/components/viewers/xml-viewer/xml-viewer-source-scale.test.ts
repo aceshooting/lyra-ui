@@ -1,6 +1,6 @@
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
-import { expect, fixture, html, waitUntil, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil, nextFrame } from '@open-wc/testing';
 import type { LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraInspectionNode } from '../../../data-sources.js';
 import type { LyraXmlViewer } from './xml-viewer.class.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -321,6 +321,34 @@ it('suppresses a legacy clipboard completion after provider display takes author
     el.treeSource = source(1).provider; await ready(el); pending.resolve();
     await new Promise(resolve => setTimeout(resolve, 20)); expect(copies).to.equal(0);
   } finally { if (original) Object.defineProperty(navigator, 'clipboard', original); else Reflect.deleteProperty(navigator, 'clipboard'); }
+});
+
+it('revokes a retained inline copy action as soon as a provider takes authority', async () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const written: string[] = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: { writeText: async (value: string) => { written.push(value); } },
+  });
+  const { provider } = source(1);
+  provider.copy = async () => '<from-provider />';
+  try {
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .xml=${'<inline />'}></lr-xml-viewer>`);
+    const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!;
+    const retired = button();
+
+    el.treeSource = provider;
+    retired.click();
+    expect(written).to.deep.equal([]);
+    await ready(el);
+
+    const copied = oneEvent(el, 'lr-copy');
+    button().click();
+    await copied;
+    expect(written).to.deep.equal(['<from-provider />']);
+  } finally {
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });
 
 it('keeps inline XML parsing synchronous while provider display bypasses src fetch and restores current inline input', async () => {

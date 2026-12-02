@@ -55,3 +55,23 @@ describe('tool call block toggle request', () => {
     expect(clickTargets).to.deep.equal(['header']);
   });
 });
+
+it('queues host focus until the disclosure renders without replaying an early click', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-tool-call-block');
+  el.name = 'Search';
+  const events: string[] = [];
+  el.addEventListener('click', event => { events.push(event.composedPath()[0] === el ? 'host' : 'header'); });
+  el.addEventListener('lr-toggle', event => events.push(String(event.detail.expanded)));
+  el.click();
+  wrapper.append(el);
+  el.focus({ preventScroll: true });
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+  expect(events).to.deep.equal(['host']);
+  expect(el.expanded).to.equal(false);
+  el.click();
+  await el.updateComplete;
+  expect(events).to.deep.equal(['host', 'true', 'header']);
+  expect(el.expanded).to.equal(true);
+});

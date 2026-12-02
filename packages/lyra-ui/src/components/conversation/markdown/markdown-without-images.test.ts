@@ -210,3 +210,17 @@ describe('without-images helpers', () => {
     expect(finishMarkdownHtml(deps, null, markup, false)).to.equal(markup);
   });
 });
+
+it('drops an image with missing alt text and keeps an ordinary input in the document', async () => {
+  const el = mount('lr-markdown-core', host => {
+    host.withoutImages = true;
+    host.content = `<p>Before <img src="${beaconUrl()}"> after.</p>\n\n<p><input type="text" value="Draft"></p>`;
+  });
+  const root = await rendered(el, 'after.');
+  expect(imageLoaders(root)).to.equal(0);
+  expect(root.querySelector('p')?.textContent).to.equal('Before  after.');
+  expect(root.querySelector('input')?.value).to.equal('Draft');
+  el.content = '<p>Draft <input type="text" value="Ready"></p>';
+  const updated = await rendered(el, 'Draft');
+  expect(updated.querySelector('input')?.value).to.equal('Ready');
+});

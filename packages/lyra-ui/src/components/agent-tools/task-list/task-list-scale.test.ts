@@ -92,3 +92,18 @@ it('keeps valid task neighbors when revoked rows or child arrays cannot be inspe
   const el=await fixture<LyraTaskList>(html`<lr-task-list .items=${[row.proxy,{id:'safe',label:'Safe'},{id:'parent',label:'Parent',children:children.proxy},{id:'last',label:'Last'}]}></lr-task-list>`);
   expect([...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]')].map(item=>item.dataset['id'])).to.deep.equal(['safe','parent','last']);
 });
+
+it('keeps the task summary and renders a bounded window when one checklist exceeds its child budget', async () => {
+  const children = Array.from({ length: 10_001 }, (_, index) => ({
+    id: `check-${index}`, label: `Check ${index}`, status: 'pending' as const,
+  }));
+  const el = await fixture<LyraTaskList>(html`
+    <lr-task-list reorderable .items=${[{ id: 'plan', label: 'Plan', status: 'running', children }]}>
+    </lr-task-list>
+  `);
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll('[part="item"]').length).to.equal(500);
+  expect(root.querySelector('[part="item-label"]')?.textContent).to.equal('Plan');
+  expect(root.querySelector('[part="limit"]')?.getAttribute('role')).to.equal('note');
+  expect(root.querySelectorAll('[part="item"][tabindex="0"]').length).to.equal(0);
+});

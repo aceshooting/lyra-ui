@@ -1438,3 +1438,23 @@ it('isolates the label so leading and trailing punctuation keep their sides unde
   expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
   expect(label.textContent).to.equal('.gitignore');
 });
+
+it('collapses an expanded authored branch when disabled and can expand it again after enabling', async () => {
+  const el = await fixture<LyraTreeItem>(html`
+    <lr-tree-item label="Folder" expanded><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+  `);
+  const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+  expect(el.getAttribute('aria-expanded')).to.equal('true');
+
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.expanded).to.equal(false);
+  expect(el.getAttribute('aria-expanded')).to.equal('false');
+
+  el.disabled = false;
+  await el.updateComplete;
+  toggle.click();
+  await el.updateComplete;
+  expect(el.expanded).to.equal(true);
+  expect(el.getAttribute('aria-expanded')).to.equal('true');
+});

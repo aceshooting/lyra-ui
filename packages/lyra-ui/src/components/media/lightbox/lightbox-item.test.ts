@@ -127,6 +127,35 @@ describe('lr-lightbox slotted items', () => {
     expect(clicks).to.equal(1);
   });
 
+  it('focuses a newly inserted custom item and removes its slide when the item disappears', async () => {
+    const el = await fixture<LyraLightbox>(html`<lr-lightbox label="Custom gallery"></lr-lightbox>`);
+    const item = document.createElement('lr-lightbox-item');
+    item.id = 'custom-item';
+    item.thumbnail = svg('red');
+    const template = document.createElement('template');
+    template.innerHTML = '<p>Custom preview</p>';
+    item.append(template);
+    el.append(item);
+    item.focus();
+    await item.updateComplete;
+    const trigger = item.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    await waitUntil(() => item.shadowRoot!.activeElement === trigger, 'deferred focus reaches the item trigger');
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true, cancelable: true }));
+    await waitUntil(() => el.open && el.currentItem?.id === 'custom-item');
+    await el.updateComplete;
+    const slide = () => el.querySelector(':scope > [data-lightbox-slide]');
+    await waitUntil(() => slide()?.textContent?.trim() === 'Custom preview');
+
+    try {
+      item.remove();
+      await waitUntil(() => slide() === null, 'the removed item releases its projected slide');
+      expect(el.currentItem === undefined).to.equal(true);
+      expect(el.items.length).to.equal(0);
+    } finally {
+      await el.close();
+    }
+  });
+
   it('shows a thumbnail strip that jumps between items and marks the current one', async () => {
     const el = await gallery();
     el.withThumbnails = true;
@@ -275,6 +304,31 @@ describe('lr-lightbox slotted items', () => {
         expect(offset(slide)).to.be.closeTo(100, 0.5);
         touch(target, 'pointerup', 200);
         expect((await changed).detail.index).to.equal(2);
+      } finally {
+        await el.close();
+      }
+    });
+
+    it('settles an in-flight swipe when its destination items are removed', async () => {
+      const el = await gallery();
+      el.loop = true;
+      await el.show();
+      try {
+        const target = stage(el);
+        const slide = slideOf(el);
+        touch(target, 'pointerdown', 200);
+        touch(target, 'pointermove', 150);
+        expect(offset(slide)).to.be.closeTo(-50, 0.5);
+
+        for (const item of el.items.slice(1)) item.remove();
+        await el.updateComplete;
+        expect(el.items.length).to.equal(1);
+        touch(target, 'pointermove', 100);
+        expect(offset(slide)).to.be.closeTo(-30, 0.5);
+        touch(target, 'pointerup', 100);
+        await waitUntil(() => offset(slide) === 0, 'swipe settles against the single remaining item');
+        expect(el.index).to.equal(0);
+        expect(el.currentItem?.alt).to.equal('Red');
       } finally {
         await el.close();
       }
@@ -514,6 +568,12 @@ describe('lr-lightbox slotted items', () => {
     const video = el.shadowRoot!.querySelector<HTMLVideoElement>('[part="video"]')!;
     expect(video.getAttribute('src')).to.equal(clip);
     expect(el.shadowRoot!.querySelector('[part="zoom-button"]') === null).to.equal(true);
+    const seek = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true });
+    video.dispatchEvent(seek);
+    expect(seek.defaultPrevented).to.equal(false);
+    touch(video, 'pointerdown', 200);
+    touch(video, 'pointerup', 90);
+    expect(el.index).to.equal(0);
     let paused = 0;
     video.pause = () => { paused++; };
     el.next();

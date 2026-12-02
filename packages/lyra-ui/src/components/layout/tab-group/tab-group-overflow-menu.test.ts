@@ -596,3 +596,65 @@ it('focuses More’s menu itself when every collapsed choice is disabled', async
   expect(focused(el) === more).to.equal(true);
   expect(el.active).to.equal('Overview');
 });
+
+it('leaves a canceled choice and unhandled menu keys with the embedding app', async () => {
+  const el = await mount();
+  await open(el);
+  const item = focused(el)!;
+  await focusByKeyboard(item);
+  const before = item.dataset['slot'];
+  const composition = new KeyboardEvent('keydown', {
+    key: 'End', isComposing: true, bubbles: true, cancelable: true, composed: true,
+  });
+  item.dispatchEvent(composition);
+  expect(composition.defaultPrevented).to.equal(false);
+  expect(focused(el)?.dataset['slot']).to.equal(before);
+
+  const deleteKey = new KeyboardEvent('keydown', {
+    key: 'Delete', bubbles: true, cancelable: true, composed: true,
+  });
+  item.dispatchEvent(deleteKey);
+  expect(deleteKey.defaultPrevented).to.equal(false);
+  expect(focused(el)?.dataset['slot']).to.equal(before);
+
+  const cancel = (event: Event) => event.preventDefault();
+  el.addEventListener('click', cancel, { capture: true, once: true });
+  item.click();
+  await el.updateComplete;
+  expect(el.active).to.equal('Overview');
+  expect(Boolean(menu(el))).to.equal(true);
+  item.click();
+  await waitUntil(() => !menu(el));
+  expect(el.active).to.equal(before);
+});
+
+it('cancels the mounted menu when More is clicked again before positioning completes', async () => {
+  const el = await mount();
+  const more = trigger(el)!;
+  await focusByKeyboard(more);
+  let releasePositioning!: () => void;
+  const positioningGate = new Promise<void>(resolve => { releasePositioning = resolve; });
+  let loading = false;
+  __setAnchoredOverlayRuntimeLoaderForTesting(async () => {
+    loading = true;
+    await positioningGate;
+    const runtime = await import('../../../internal/positioner.js');
+    return { place: runtime.placeAnchoredSurface, trackRect: runtime.trackRect };
+  });
+  try {
+    more.click();
+    await waitUntil(() => loading && more.getAttribute('aria-expanded') === 'true');
+    more.click();
+    await el.updateComplete;
+    expect(more.getAttribute('aria-expanded')).to.equal('false');
+    expect(focused(el) === more).to.equal(true);
+    releasePositioning();
+    await twoFrames();
+    expect(Boolean(menu(el))).to.equal(false);
+    expect(focused(el) === more).to.equal(true);
+  } finally {
+    releasePositioning();
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+  await open(el);
+});

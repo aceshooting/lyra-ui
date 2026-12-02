@@ -100,6 +100,24 @@ describe('map owned feature integration controller', () => {
     } finally { h.features.dispose(); }
   });
 
+  it('refuses an oversized native layer inventory and retries without losing the basemap', async () => {
+    const h = await harness(), readStyle = h.peer.getStyle.bind(h.peer);
+    const input = { overlays, images: [descriptor()], styleOverrides: [] };
+    const layer = h.peer.getLayer('labels')!;
+    h.peer.getStyle = () => ({ layers: Array(20_001).fill(layer) });
+    try {
+      let failure: unknown;
+      try { await h.run(input); } catch (error) { failure = error; }
+      expect((failure as Error | undefined)?.name).to.equal('MapResourceError');
+      expect(h.peer.calls).to.deep.equal([]);
+      expect(h.prepare.disposals).to.equal(1);
+      h.peer.getStyle = readStyle;
+      await h.run(input);
+      expect(h.peer.order).to.deep.equal(['icons', 'labels']);
+      expect(h.peer.images.has('pin')).to.equal(true);
+    } finally { h.features.dispose(); }
+  });
+
   for (const capability of ['getStyle', 'moveLayer', 'hasImage', 'addImage', 'removeImage'] as const) {
     it(`refuses image installation without ${capability}, releases prepared pixels, and recovers when restored`, async () => {
       const h = await harness(), own = Object.getOwnPropertyDescriptor(h.peer, capability);

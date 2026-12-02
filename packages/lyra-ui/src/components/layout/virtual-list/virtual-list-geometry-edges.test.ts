@@ -190,3 +190,29 @@ it('uses rendered scale across a slotted shadow host when navigating an external
   expect(scroller.scrollTop).to.be.closeTo(64 + list.offsetForIndex(TARGET) * 1.8, 2);
   expect(row()!.getBoundingClientRect().top).to.be.closeTo(scroller.getBoundingClientRect().top + scroller.clientTop, 2);
 });
+
+it('skips loading after a range listener detaches the list and resumes after reinsertion', async () => {
+  const list = await fixture<LyraVirtualList>(html`
+    <lr-virtual-list row-height="40" overscan="0" style="--lr-virtual-list-height:120px"
+      .items=${Array.from({ length: 60 }, (_, index) => index)}
+      .renderItem=${(item: unknown) => html`Row ${item}`}
+      has-more
+    ></lr-virtual-list>
+  `);
+  await settle(list);
+  const parent = list.parentElement!;
+  let loads = 0;
+  list.addEventListener('lr-load-more', () => { loads += 1; });
+  list.addEventListener('lr-visible-range-change', ({ detail }) => {
+    if (detail.end === 59) list.remove();
+  }, { once: true });
+  list.scrollToIndex(59, { align: 'end', behavior: 'auto' });
+  await waitUntil(() => !list.isConnected);
+  expect(loads).to.equal(0);
+
+  parent.append(list);
+  await settle(list);
+  list.scrollToIndex(59, { align: 'end', behavior: 'auto' });
+  await waitUntil(() => loads === 1);
+  expect(list.renderedRows.at(-1)?.dataset['rowIndex']).to.equal('59');
+});

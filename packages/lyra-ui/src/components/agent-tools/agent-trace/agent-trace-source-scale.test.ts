@@ -239,3 +239,18 @@ it('revokes a legacy limit announcement if localization enters provider mode', a
     expect(text).not.to.include('Obsolete handoff limit marker');
   } finally { seam.localize = original; }
 });
+
+it('vetoes a filter proposal from the old legend before a provider replacement renders', async () => {
+  const first = provider();
+  const next = provider();
+  const el = await fixture<Trace>(html`<lr-agent-trace .treeSource=${first.source}></lr-agent-trace>`);
+  await ready(el);
+  const legend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  const request = new CustomEvent('lr-visibility-change-request', { bubbles: true, composed: true, cancelable: true });
+  el.treeSource = next.source;
+  legend.dispatchEvent(request);
+  expect(request.defaultPrevented).to.equal(true);
+  await waitUntil(() => next.queries.length === 1);
+  expect(next.queries).to.deep.equal([[]]);
+  expect(el.hiddenKinds).to.deep.equal([]);
+});

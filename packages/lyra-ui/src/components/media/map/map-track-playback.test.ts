@@ -198,3 +198,18 @@ it('preserves a paused position on self-assignment and retires a replay replaced
   expect(progress.slice(-2)).to.deep.equal([1000, 2000]);
   expect(map.playbackTrack.map(point => point.time)).to.deep.equal([2000, 2200]);
 });
+
+it('stops a running route on a missing observation and accepts a subsequent route', async () => {
+  const map = await fixture<LyraMap>(html`<lr-map></lr-map>`);
+  map.playbackTrack = track;
+  expect(map.playTrack()).to.equal(true);
+  expect(map.playTrack()).to.equal(true);
+  const sparse = track.slice();
+  delete sparse[1];
+  map.playbackTrack = sparse;
+  expect(map.playbackTrack.length).to.equal(0);
+  expect(map.playbackPlaying).to.equal(false);
+  expect(map.seekTrack(1100)).to.equal(false);
+  map.playbackTrack = track;
+  expect(map.seekTrack(1100)).to.equal(true);
+});

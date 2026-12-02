@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { IncrementalTextQuoteScope, boundedSelectionText, buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, scopeFromItems } from './text-quote.js';
+import { IncrementalTextQuoteScope, boundedSelectionText, buildQuoteAnchor, rangeFromOffsets, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, scopeFromItems } from './text-quote.js';
 import { createTextQuoteIndex, resolveTextQuote } from './text-quote-index.js';
 
 describe('text quote public boundary contracts', () => {
@@ -208,4 +208,43 @@ describe('text quote public boundary contracts', () => {
     expect(boundedSelectionText(range, 2)).to.equal('é');
     expect(boundedSelectionText(range)).to.equal('é end');
   });
+});
+
+it('rejects stale endpoints in offset-only scopes when text shrinks or moves before the start', () => {
+  const root = document.createElement('span');
+  const first = document.createTextNode('left');
+  const second = document.createTextNode('right');
+  root.append(first, second);
+  const scope = {
+    text: 'leftright', truncated: false,
+    segments: [first, second].map((node, index) => ({
+      node, normalizedStart: index === 0 ? 0 : first.length,
+      normalizedLength: node.length, rawOffsetRuns: new Uint32Array(),
+    })),
+  };
+  expect(rangeFromOffsets(scope, 2, 8)?.toString()).to.equal('ftrigh');
+  second.data = 'r';
+  expect(rangeFromOffsets(scope, 2, 8)).to.equal(null);
+  second.data = 'right';
+  first.before(second);
+  expect(rangeFromOffsets(scope, 2, 8)).to.equal(null);
+  root.append(second);
+  expect(rangeFromOffsets(scope, 2, 8)?.toString()).to.equal('ftrigh');
+});
+
+it('does not append a synthetic word separator when the following text cannot fit', () => {
+  const root = document.createElement('div');
+  const items = ['one', 'two'].map(text => {
+    const element = document.createElement('span');
+    element.textContent = text;
+    root.append(element);
+    return { element, text };
+  });
+  const limited = scopeFromItems(items, { maxCorpusCodeUnits: 4 });
+  expect(limited.text).to.equal('one');
+  expect(limited.truncated).to.equal(true);
+  expect(rangeFromOffsets(limited, 0, 3)?.toString()).to.equal('one');
+  const partial = scopeFromItems(items, { maxCorpusCodeUnits: 5 });
+  expect(partial.text).to.equal('one t');
+  expect(rangeFromOffsets(partial, 0, 5)?.toString()).to.equal('onet');
 });

@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
 import type { LyraFlowCanvas, FlowNode } from '../../lr-flow-canvas.js';
+import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { registerLyraLocale } from '../../../internal/localization-runtime.js';
 
@@ -136,4 +137,26 @@ it('reserves a dragged node during viewport changes and culls it once the drag e
   await waitUntil(() => !node.isConnected);
   expect(moves).to.deep.equal([{ nodeId: 'n1', previous: { x: 1000, y: 0 }, position: { x: 1040, y: 0 } }]);
   expect(canvas.nodes[1]!.position).to.deep.equal({ x: 1000, y: 0 });
+});
+
+it('accepts a focus call before the first viewport renders and can recenter the same node later', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+  const canvas = document.createElement('lr-flow-canvas');
+  canvas.style.inlineSize = '400px';
+  canvas.style.blockSize = '300px';
+  canvas.nodes = [{ id: 'target', position: { x: 220, y: 120 } }];
+  parent.append(canvas);
+  expect(canvas.shadowRoot?.querySelector('[part="viewport"]') != null).to.equal(false);
+  canvas.focusNode('target', { zoom: 1.25 });
+  expect(canvas.viewport.zoom).to.equal(1.25);
+  await canvas.updateComplete;
+
+  await twoFrames();
+  await canvas.updateComplete;
+  canvas.focusNode('target', { zoom: 1 });
+  await waitUntil(() => canvas.shadowRoot?.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id') === 'target');
+  const body = canvas.shadowRoot!.querySelector('[part="viewport"]')!.getBoundingClientRect();
+  const node = canvas.shadowRoot!.querySelector('[data-node-id="target"]')!.getBoundingClientRect();
+  expect(node.x + node.width / 2).to.be.closeTo(body.x + body.width / 2, 1);
+  expect(node.y + node.height / 2).to.be.closeTo(body.y + body.height / 2, 1);
 });

@@ -1,3 +1,5 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched } from '../../../../test/wtr-mouse.js';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
@@ -372,4 +374,35 @@ it('preserves the open source dossier when a neighbor selection is vetoed', asyn
   expect(selections).to.deep.equal([]);
   expect(data.scenes).to.equal(1);
   expect(data.queries.some(request => request.query.centerKey === 'node:8')).to.equal(false);
+});
+
+it('opens details from the source navigator with Enter and restores legacy navigation when the provider is unset', async () => {
+  const data = provider();
+  const el = await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list"
+    .graphSource=${data.source} .nodes=${[{ id: 'legacy', label: 'Legacy entity' }]}
+  ></lr-knowledge-graph-explorer>`);
+  await ready(el);
+  const child = graph(el);
+  const root = child.shadowRoot!;
+  const row = root.querySelector<HTMLButtonElement>('[data-source-key="node:9"]')!;
+  const popover = el.shadowRoot!.querySelector<LyraPopover>('[part="detail-popover"]')!;
+  await focusByKeyboard(row);
+  const shown = oneEvent(popover, 'lr-after-show');
+  await sendKeys({ press: 'Enter' });
+  await shown;
+  const card = () => el.shadowRoot!.querySelector<LyraEntityCard>('[part="detail-card"]');
+  expect(card()?.entity?.id).to.equal('9');
+  expect(el.selectedNodeId).to.equal('9');
+
+  el.graphSource = undefined;
+  await el.updateComplete;
+  await waitUntil(() => child.graphSource === undefined
+    && root.querySelector('[data-node-id="legacy"]') !== null);
+  const legacy = root.querySelector<HTMLButtonElement>('[data-node-id="legacy"]')!;
+  expect(root.querySelector('[data-source-key="node:9"]') === null).to.equal(true);
+  await focusByKeyboard(legacy);
+  const activated = oneEvent(el, 'lr-node-activate');
+  await sendKeys({ press: 'Enter' });
+  expect((await activated).detail.nodeId).to.equal('legacy');
+  await waitUntil(() => card()?.entity?.id === 'legacy');
 });

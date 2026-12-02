@@ -99,3 +99,18 @@ describe('lr-json-schema-viewer remediation', () => {
     expect(notice !== null && notice.getAttribute('role') === 'note').to.equal(true);
   });
 });
+
+it('renders indexed schema alternatives and tuple items without treating array metadata as children', async () => {
+  const shape = () => Object.assign([null, { type: 'string' }], { title: { type: 'boolean' }, '01': { type: 'number' } });
+  const el = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer selected-path="/items/1" .schema=${{ oneOf: shape(), items: shape() }}></lr-json-schema-viewer>
+  `);
+  const root = el.shadowRoot!;
+  const paths = () => [...root.querySelectorAll('[part~="node-trigger"]')].map(node => node.getAttribute('data-path'));
+  expect(paths()).to.deep.equal(['', '/oneOf/1', '/items/1']);
+  expect(root.querySelector('[aria-pressed="true"]')?.getAttribute('data-path')).to.equal('/items/1');
+  el.selectedPath = '/oneOf/01';
+  await el.updateComplete;
+  expect(root.querySelectorAll('[aria-pressed="true"]').length).to.equal(0);
+  expect(paths()).to.deep.equal(['', '/oneOf/1', '/items/1']);
+});

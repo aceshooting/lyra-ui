@@ -575,3 +575,21 @@ describe('lr-multi-split per-panel collapse', () => {
     await expect(split).to.be.accessible();
   });
 });
+
+it('shares a folded pane evenly when all other panes have zero width', async () => {
+  const split = await fourPanels();
+  split.min = 0;
+  split.sizes = [100, 0, 0, 0];
+  await split.updateComplete;
+  expect(split.sizes).to.deep.equal([100, 0, 0, 0]);
+  expect(split.collapsePanel('a')).to.equal(true);
+  await split.updateComplete;
+  expect(split.sizes[0]).to.equal(0);
+  for (const size of split.sizes.slice(1)) expect(size).to.be.closeTo(100 / 3, 0.001);
+  const widths = ['b', 'c', 'd'].map(id => panel(split, id).getBoundingClientRect().width);
+  expect(Math.min(...widths)).to.be.greaterThan(0);
+  expect(Math.max(...widths) - Math.min(...widths)).to.be.at.most(1);
+  expect(split.expandPanel('a')).to.equal(true);
+  await split.updateComplete;
+  expect(rounded(split.sizes)).to.deep.equal([100, 0, 0, 0]);
+});

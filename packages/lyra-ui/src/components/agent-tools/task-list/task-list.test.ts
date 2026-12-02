@@ -1049,3 +1049,23 @@ it('drops an immutable platform row whose identity getter throws and retains the
   expect([...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]')].map((row) => row.dataset['id'])).to.deep.equal(['safe-task']);
   expect(el.shadowRoot!.querySelector('[part="summary"]')?.textContent?.trim()).to.equal('0 of 1 completed');
 });
+
+it('ignores a queued disclosure activation after the host switches to a static heading', async () => {
+  const el = await fixture<LyraTaskList>(html`
+    <lr-task-list .items=${[{ id: 'check', label: 'Check the result', status: 'pending' }]}></lr-task-list>
+  `);
+  const previous = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!;
+  const events: string[] = [];
+  el.addEventListener('lr-toggle-request', () => events.push('request'));
+  el.addEventListener('lr-toggle', () => events.push('toggle'));
+  el.withoutCollapse = true;
+  previous.click();
+  await el.updateComplete;
+  expect(el.collapsed).to.equal(false);
+  expect(events).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector('[part="header"]')?.localName).to.equal('div');
+  el.withoutCollapse = false;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!.click();
+  expect(events).to.deep.equal(['request', 'toggle']);
+});
