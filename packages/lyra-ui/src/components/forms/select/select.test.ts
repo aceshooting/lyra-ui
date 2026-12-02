@@ -1,3 +1,5 @@
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { assertCallsBaseWillUpdate } from '../../../../test/contracts/form-lifecycle.js';
 import { assertNativeFocusBlurPair } from '../../../../test/contracts/native-focus-blur.js';
@@ -2694,5 +2696,22 @@ it('keeps a replacement positioning operation after the superseded one fails', a
     rejectOld?.(new Error('Test ended'));
     el.remove();
     __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+});
+
+it('derives the accent select pressed fallback from its configured hover fill', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-select appearance="accent" style="--lr-transition-interactive:none; --lr-select-trigger-hover-bg:rgb(8, 24, 40)"><lr-option value="a">A</lr-option></lr-select>`);
+  const control = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  const pressed = resolvedInShadow(el,
+    'background-color:color-mix(in oklab,var(--lr-select-trigger-hover-bg),var(--lr-color-mix-partner) var(--lr-color-mix-active))',
+    'background-color',
+  );
+  try {
+    await hoverUntilMatched(control, 'the accent trigger receives the pointer');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => control.matches(':active'));
+    expect(getComputedStyle(control).backgroundColor).to.equal(pressed);
+  } finally {
+    await resetMouse();
   }
 });

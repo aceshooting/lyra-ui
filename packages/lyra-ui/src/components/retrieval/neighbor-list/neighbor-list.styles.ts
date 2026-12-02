@@ -72,7 +72,7 @@ export const styles = css`
   }
   [part='node-label']:active,
   lr-virtual-list::part(node-label):active {
-    background: ${activeFill('var(--lr-color-brand-quiet)')};
+    background: ${activeFill('var(--lr-neighbor-list-node-hover-bg, var(--lr-color-brand-quiet))')};
   }
   [part='direction'],
   lr-virtual-list::part(direction) {

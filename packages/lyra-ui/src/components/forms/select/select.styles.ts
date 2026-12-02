@@ -279,7 +279,7 @@ export const styles = css`
     :where([part="trigger"]):active:where(:not(:disabled)) {
     background: var(
       --lr-select-trigger-active-bg,
-      ${activeFill('var(--lr-color-brand)')}
+      ${activeFill('var(--lr-select-trigger-hover-bg, var(--lr-color-brand))')}
     );
   }
   :host([open]) [part="trigger"] {

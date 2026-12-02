@@ -50,7 +50,7 @@ export const styles = css`
   }
   [part='node']:active,
   [part='relation']:active {
-    background: ${activeFill('var(--lr-color-brand-quiet)')};
+    background: ${activeFill('var(--lr-path-strip-action-hover-bg, var(--lr-color-brand-quiet))')};
   }
   [part='arrow'] {
     display: inline-flex;

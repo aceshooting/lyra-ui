@@ -220,7 +220,7 @@ export const styles = css`
     color: var(--lr-color-brand);
   }
   [part='toggle']:active {
-    background: var(--lr-xml-viewer-action-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(--lr-xml-viewer-action-active-bg, ${activeFill('var(--lr-xml-viewer-action-hover-bg, var(--lr-color-brand-quiet))')});
     color: var(--lr-color-brand);
   }
   [part='toggle']:focus-visible,
@@ -249,7 +249,7 @@ export const styles = css`
   /* Also the pressed state the row-reveal rule below needs: that rule only fades the button in, so
      the acknowledgement of the click itself lives here. */
   [part='copy-button']:active {
-    background: var(--lr-xml-viewer-action-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(--lr-xml-viewer-action-active-bg, ${activeFill('var(--lr-xml-viewer-action-hover-bg, var(--lr-color-brand-quiet))')});
     color: var(--lr-color-brand);
   }
   .row [part='copy-button'] {

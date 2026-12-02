@@ -1,3 +1,4 @@
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
@@ -943,5 +944,22 @@ it('mirrors the direction glyph under RTL so an outgoing arrow points toward the
     const transform = getComputedStyle(find()!).transform;
     const a = transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
     expect(a, direction).to.equal(direction === 'rtl' ? -1 : 1);
+  }
+});
+
+it('derives the neighbor control pressed fallback from its configured hover fill', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-neighbor-list .rows=${rows} style="--lr-transition-interactive:none; --lr-neighbor-list-node-hover-bg:rgb(8, 24, 40)"></lr-neighbor-list>`);
+  const control = el.shadowRoot!.querySelector<HTMLElement>('[part="node-label"]')!;
+  const pressed = resolvedInShadow(el,
+    'background-color:color-mix(in oklab,var(--lr-neighbor-list-node-hover-bg),var(--lr-color-mix-partner) var(--lr-color-mix-active))',
+    'background-color',
+  );
+  try {
+    await hoverUntilMatched(control, 'the neighbor control receives the pointer');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => control.matches(':active'));
+    expect(getComputedStyle(control).backgroundColor).to.equal(pressed);
+  } finally {
+    await resetMouse();
   }
 });

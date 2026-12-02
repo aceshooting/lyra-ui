@@ -1,3 +1,4 @@
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -103,6 +104,23 @@ it('themes the signature surface and both pointer states of its clear button', a
     pad.setCustomValidity('Invalid signature');
     expect(pad.reportValidity()).to.equal(false);
     await waitUntil(() => getComputedStyle(surface).borderTopColor === 'rgb(6, 7, 8)');
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('derives the clear button pressed fallback from its configured hover fill', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-signature-pad .strokes=${LINE} style="--lr-transition-interactive:none; --lr-signature-pad-clear-hover-bg:rgb(8, 24, 40)"></lr-signature-pad>`);
+  const control = el.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
+  const pressed = resolvedInShadow(el,
+    'background-color:color-mix(in oklab,var(--lr-signature-pad-clear-hover-bg),var(--lr-color-mix-partner) var(--lr-color-mix-active))',
+    'background-color',
+  );
+  try {
+    await hoverUntilMatched(control, 'the clear button receives the pointer');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => control.matches(':active'));
+    expect(getComputedStyle(control).backgroundColor).to.equal(pressed);
   } finally {
     await resetMouse();
   }

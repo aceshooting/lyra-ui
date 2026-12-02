@@ -141,7 +141,7 @@ export const styles = css`
     background: var(--lr-svg-viewer-action-hover-bg, var(--lr-color-surface-raised));
   }
   [part="region-highlight-action"]:active {
-    background: var(--lr-svg-viewer-action-active-bg, ${activeFill('var(--lr-color-surface-raised)')});
+    background: var(--lr-svg-viewer-action-active-bg, ${activeFill('var(--lr-svg-viewer-action-hover-bg, var(--lr-color-surface-raised))')});
   }
   [part="region-highlight-action"]:focus-visible {
     ${focusRingShorthand}

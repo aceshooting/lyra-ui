@@ -115,7 +115,7 @@ export const styles = css`
     background: var(--lr-email-viewer-action-hover-bg, ${hoverFill('var(--lr-email-viewer-action-bg, var(--lr-color-brand-quiet))')});
   }
   [part="attachment-button"]:active {
-    background: var(--lr-email-viewer-action-active-bg, ${activeFill('var(--lr-email-viewer-action-bg, var(--lr-color-brand-quiet))')});
+    background: var(--lr-email-viewer-action-active-bg, ${activeFill('var(--lr-email-viewer-action-hover-bg, var(--lr-email-viewer-action-bg, var(--lr-color-brand-quiet)))')});
   }
   [part="attachment-button"]:focus-visible {
     ${focusRingShorthand}
@@ -150,7 +150,7 @@ export const styles = css`
     background: var(--lr-email-viewer-action-hover-bg, var(--lr-color-brand-quiet));
   }
   [part="quote-toggle"]:active {
-    background: var(--lr-email-viewer-action-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(--lr-email-viewer-action-active-bg, ${activeFill('var(--lr-email-viewer-action-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part="quote-toggle"]:focus-visible {
     ${focusRingShorthand}

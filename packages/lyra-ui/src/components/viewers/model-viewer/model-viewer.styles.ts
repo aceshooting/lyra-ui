@@ -10,7 +10,7 @@ export const styles = css`
     min-inline-size: 0;
     --_lr-model-viewer-control-fill: var(--lr-model-viewer-action-bg, var(--lr-color-surface));
     --_lr-model-viewer-control-hover-fill: var(--lr-model-viewer-action-hover-bg, var(--lr-color-surface-raised));
-    --_lr-model-viewer-control-active-fill: var(--lr-model-viewer-action-active-bg, ${activeFill('var(--_lr-model-viewer-control-fill)')});
+    --_lr-model-viewer-control-active-fill: var(--lr-model-viewer-action-active-bg, ${activeFill('var(--lr-model-viewer-action-hover-bg, var(--_lr-model-viewer-control-fill))')});
   }
   [part='base'] {
     ${inlineSizeContainer}

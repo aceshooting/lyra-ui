@@ -91,7 +91,7 @@ export const styles = css`
     padding: false,
     extra: 'padding-inline: var(--lr-space-s);',
     hoverBackground: `var(--lr-signature-pad-clear-hover-bg, ${hoverFill('var(--lr-color-surface)').cssText})`,
-    activeBackground: `var(--lr-signature-pad-clear-active-bg, ${activeFill('var(--lr-color-surface)').cssText})`,
+    activeBackground: `var(--lr-signature-pad-clear-active-bg, ${activeFill('var(--lr-signature-pad-clear-hover-bg, var(--lr-color-surface))').cssText})`,
   })}
 
   [part='hint'],
