@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,19 +27,15 @@ try {
   mkdirSync(stylesDir, { recursive: true });
   mkdirSync(translationsDir, { recursive: true });
 
-  writeFileSync(
-    join(fixtureScripts, 'generate-side-effects.mjs'),
-    readFileSync(join(scriptDir, 'generate-side-effects.mjs'), 'utf8'),
-  );
-  writeFileSync(
-    join(fixtureScripts, 'is-main-module.mjs'),
-    readFileSync(join(scriptDir, 'is-main-module.mjs'), 'utf8'),
-  );
   mkdirSync(join(fixtureScripts, 'lib'), { recursive: true });
-  writeFileSync(
-    join(fixtureScripts, 'lib', 'fs-walk.mjs'),
-    readFileSync(join(scriptDir, 'lib', 'fs-walk.mjs'), 'utf8'),
-  );
+  for (const script of [
+    'generate-side-effects.mjs',
+    'is-main-module.mjs',
+    'lib/fs-walk.mjs',
+    'lib/ssr-component-registration.mjs',
+  ]) {
+    copyFileSync(join(scriptDir, script), join(fixtureScripts, script));
+  }
   // A bare top-level call in a `.class.ts` module must NOT, by itself, pull the file into
   // discovery: its class export is always referenced by its sibling registration entry's
   // `defineElement()` call, so it is never independently tree-shaken away in practice -- the
