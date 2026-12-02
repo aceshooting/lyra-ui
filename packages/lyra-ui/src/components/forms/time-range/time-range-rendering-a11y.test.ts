@@ -3,7 +3,6 @@ import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-time-range.js";
 import type { LyraTimeRange } from "../../lr-time-range.js";
-import { styles } from "./time-range.styles.js";
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from "../../../../test/wtr-mouse.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
 
@@ -248,16 +247,7 @@ describe("preset-button hover specificity", () => {
   });
 });
 
-it('targets the real preset-button part in the reduced-motion override, not a nonexistent "preset" part', async () => {
-  const reducedMotionBlock =
-    styles.cssText.match(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*/
-    )?.[0] ?? "";
-  expect(reducedMotionBlock).to.match(/\[part=["']preset-button["']\]/);
-  // The pre-fix selector was `[part='preset']`, which never matches the button's real
-  // `preset-button` part -- assert the exact broken selector string is gone.
-  expect(reducedMotionBlock).to.not.match(/\[part=["']preset["']\]/);
-
+it('disables the rendered preset button transition under reduced motion', async () => {
   try {
     await setReducedMotion("no-preference");
     const el = (await fixture(

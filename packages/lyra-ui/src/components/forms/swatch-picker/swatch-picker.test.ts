@@ -1048,16 +1048,6 @@ describe("lr-swatch-picker", () => {
     expect(wrapper.scrollLeft).to.equal(0);
   });
 
-  it("draws the selected ring through the --lr-swatch-picker-selected-color token", () => {
-    const css = normalizedStyles();
-    // The ring lives on [part='swatch-fill'], a descendant of the checked [part='swatch'] -- split
-    // out of the interactive hit target so the hit box can grow to the shared minimum tappable size
-    // without inflating the visible ring/fill (see [part='swatch']'s own styles.ts comment).
-    expect(css).to.match(
-      /\[part~='swatch'\]\[aria-checked='true'\]\s*\[part='swatch-fill'\]\s*\{[^}]*var\(--lr-swatch-picker-selected-color, var\(--_lr-swatch-picker-selected-color\)\)/
-    );
-  });
-
   it("draws an inherited selected ring, keeps it off unchecked fills, and lets the host override win", async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div style="--lr-swatch-picker-selected-color: rgb(10, 20, 30)">
@@ -1215,11 +1205,6 @@ describe("lr-swatch-picker", () => {
   });
 
   it("disables the shine animation outright under prefers-reduced-motion, independent of the transform-easing rule", async () => {
-    const css = normalizedStyles();
-    expect(css).to.match(
-      /@media \(prefers-reduced-motion: reduce\) \{[^]*\[part~='swatch'\]\[aria-checked='true'\]\s*\[part='swatch-fill'\][^]*\[part='swatch-icon'\]:not\(\[data-lr-gemstone-selected\]\)\s*\{[^}]*animation:\s*none[^}]*\}[^]*\}/
-    );
-
     try {
       await setReducedMotion("no-preference");
       const el = (await fixture(html`

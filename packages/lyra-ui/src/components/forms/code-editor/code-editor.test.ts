@@ -4,7 +4,6 @@ import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { assertInvalidAlias } from '../../../../test/contracts/invalid-alias.js';
 import '../../lr-code-editor.js';
 import type { LyraCodeEditor } from '../../lr-code-editor.js';
-import { styles } from './code-editor.styles.js';
 import {
   hoverUntilMatched,
   resetMouse,
@@ -1066,11 +1065,6 @@ it('bails out of the scroll-sync recompute without throwing when getComputedStyl
   // gutter still starts from line 1.
   const firstLine = el.shadowRoot!.querySelector('.gutter-line')!.textContent;
   expect(firstLine).to.equal('1');
-});
-
-it('gives the editor frame hover feedback matching the keyboard focus-visible cue', () => {
-  const css = styles.cssText.replace(/\s+/g, ' ');
-  expect(css).to.match(/\[part=["']editor["']\]:hover\s*\{[^}]*border-color:/);
 });
 
 it('dims and blocks the cursor via its own disabled property/attribute', async () => {

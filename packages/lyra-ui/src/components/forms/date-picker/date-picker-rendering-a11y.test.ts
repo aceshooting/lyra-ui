@@ -3,9 +3,9 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, oneEvent, html, waitUntil } from "@open-wc/testing";
 import "../../lr-date-picker.js";
 import type { LyraDatePicker } from "../../lr-date-picker.js";
-import { styles } from "./date-picker.styles.js";
 import { weekdayLabels, monthTitle, resolveFirstDayOfWeek } from "./calendar-core.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { focusByKeyboard } from "../../../../test/wtr-focus.js";
 import { accessibleName } from "../../../../test/accessible-name.js";
 import { expectLabelInName } from "../../../../test/reviewed-labels.js";
 
@@ -55,15 +55,6 @@ const HOVER_ACTIVE_DECLARATIONS = {
       "background: var(--lr-date-picker-nav-active-bg, color-mix(in oklab, var(--lr-date-picker-nav-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active)))",
   },
 } as const;
-
-it("gates enabled previous/next hover backgrounds behind :where() (regression)", () => {
-  const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-  expect(css).to.match(
-    /:where\(\[part='previous'\]\):hover:not\(:disabled\),\s*:where\(\[part='next'\]\):hover:not\(:disabled\)/
-  );
-  // The old over-specific, unwrapped shape must be gone, not merely joined by the new one.
-  expect(css).to.not.include("[part='previous']:hover,");
-});
 
 it("lets a consumer retint the previous/next hover background via the scoped --lr-date-picker-nav-hover-bg cssprop (regression)", async () => {
   const el = (await fixture(html`
@@ -730,11 +721,15 @@ it("renders a disabled day cell's opacity from the shared --lr-opacity-disabled 
   expect(getComputedStyle(day).opacity).to.equal("0.42");
 });
 
-it("gives the previous/next month-nav buttons a focus-visible ring, matching their existing hover", () => {
-  const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-  expect(css).to.match(
-    /\[part='previous'\]:focus-visible,\s*\[part='next'\]:focus-visible\s*\{[^}]*outline:/
-  );
+it("draws a keyboard focus ring on both month navigation buttons", async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-07-15"></lr-date-picker>`);
+  el.style.setProperty("--lr-focus-ring-color", "rgb(1, 2, 3)");
+  for (const part of ["previous", "next"]) {
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!;
+    await focusByKeyboard(button);
+    expect(getComputedStyle(button).outlineColor).to.equal("rgb(1, 2, 3)");
+    expect(getComputedStyle(button).outlineStyle).to.equal("solid");
+  }
 });
 
 it("wires locale, weekday-format and first-day-of-week through to the rendered weekday headers, month title and grid alignment", async () => {

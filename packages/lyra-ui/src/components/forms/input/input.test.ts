@@ -1,7 +1,7 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { assertInvalidAlias } from '../../../../test/contracts/invalid-alias.js';
 import { dispatchEnterKeyAndSettle } from '../../../../test/contracts/enter-submit.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { resolvedColorToken } from '../../../../test/color-contrast.js';
 import '../../lr-input.js';
 import '../../lr-button.js';
@@ -1051,28 +1051,43 @@ describe('lr-input', () => {
     await expect(el).to.be.accessible();
   });
 
-  it('gives the password-toggle button a :hover treatment, guarded by :not(:disabled)', () => {
-    const css = styles.cssText.replace(/\s+/g, ' ');
-    expect(css).to.match(/\[part='password-toggle'\]:not\(:disabled\):hover\s*\{[^}]+\}/);
-  });
+  it('paints hover and pressed feedback on both input action buttons', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="--lr-input-action-hover-color: rgb(1, 2, 3); --lr-input-action-active-bg: rgb(4, 5, 6)">
+        <lr-input type="password" password-toggle value="secret"></lr-input>
+        <lr-input clearable value="clear me"></lr-input>
+      </div>
+    `);
+    for (const [selector, part] of [
+      ['[password-toggle]', 'password-toggle'],
+      ['[clearable]', 'clear-button'],
+    ] as const) {
+      const el = wrapper.querySelector<LyraInput>(selector)!;
+      const action = el.shadowRoot!
+        .querySelector<HTMLButtonElement>(`[part="${part}"]`)!;
+      try {
+        el.disabled = true;
+        await el.updateComplete;
+        const restingColor = getComputedStyle(action).color;
+        const restingBackground = getComputedStyle(action).backgroundColor;
+        await hoverUntilMatched(action, `${part} must receive hover while disabled`);
+        await sendMouse({ type: 'down' });
+        await settlePointer();
+        expect(action.disabled).to.be.true;
+        expect(getComputedStyle(action).color).to.equal(restingColor);
+        expect(getComputedStyle(action).backgroundColor).to.equal(restingBackground);
+        await resetMouse();
 
-  it('gives the clear-button the same :hover treatment, also guarded by :not(:disabled)', () => {
-    // A disabled password-toggle/clear-button must not out-hover the input-wrapper's own
-    // :host(:disabled) dimming -- mirrors button.styles.ts's established
-    // `[part~='base']:not(:disabled):hover` pattern.
-    const css = styles.cssText.replace(/\s+/g, ' ');
-    expect(css).to.match(/\[part='clear-button'\]:not\(:disabled\):hover\s*\{[^}]+\}/);
-  });
-
-  it('guards the shared password-toggle/clear-button :active press feedback with :not(:disabled)', () => {
-    // Without the guard, a disabled action button still paints the pressed fill/text-color under
-    // a real pointerdown, contradicting the input-wrapper's own :host(:disabled) opacity dimming
-    // for the very same button. Mirrors button.styles.ts's established
-    // `[part~='base']:not(:disabled):active` pattern.
-    const css = styles.cssText.replace(/\s+/g, ' ');
-    expect(css).to.match(
-      /\[part='password-toggle'\]:not\(:disabled\):active,\s*\[part='clear-button'\]:not\(:disabled\):active\s*\{[^}]+\}/,
-    );
+        el.disabled = false;
+        await el.updateComplete;
+        await hoverUntilMatched(action, `${part} must receive hover`);
+        await waitUntil(() => getComputedStyle(action).color === 'rgb(1, 2, 3)');
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => getComputedStyle(action).backgroundColor === 'rgb(4, 5, 6)');
+      } finally {
+        await resetMouse();
+      }
+    }
   });
 
   it('declares a non-zero transition on the password-toggle/clear-button paint so hover/press ease like lr-button', async () => {

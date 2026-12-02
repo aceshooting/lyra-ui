@@ -4,8 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { fixture, expect, html, elementUpdated, waitUntil } from "@open-wc/testing";
 import "../../lr-slider.js";
 import type { LyraSlider } from "../../lr-slider.js";
-import { styles } from "./slider.styles.js";
-import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
 import "../../../translations/ar/forms.js";
 
@@ -474,31 +473,26 @@ it('flips the thumb and hit-area centering translate under dir="rtl"', async () 
   ).to.be.greaterThan(0);
 });
 
-it("gives every thumb a :hover rule alongside its :focus-visible ring, gated on neither disabled nor readonly", () => {
-  const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-  expect(css).to.match(
-    /:host\(:not\(:disabled\):not\(\[readonly\]\)\)\s*\[part~='thumb'\]:hover\s*\{[^}]*box-shadow:/
-  );
-});
-
-it("applies the thumb hover ring to both range handles, and withdraws the grab cursor while readonly", async () => {
-  const el = (await fixture(
-    html`<lr-slider range min-value="20" max-value="80"></lr-slider>`
-  )) as LyraSlider;
-  // Rendered result rather than stylesheet text: the [part~='thumb'] selector
-  // really reaches a handle whose part attribute is "thumb thumb-max".
-  for (const handle of handles(el)) {
-    expect(getComputedStyle(handle).cursor).to.equal("grab");
+it("paints the hover ring on both range thumbs and keeps readonly thumbs inert", async () => {
+  const el = await fixture<LyraSlider>(html`
+    <lr-slider range min-value="20" max-value="80"
+      style="--lr-slider-thumb-hover-ring-color: rgb(1, 2, 3)"></lr-slider>
+  `);
+  try {
+    for (const thumb of handles(el)) {
+      expect(getComputedStyle(thumb).cursor).to.equal("grab");
+      await hoverUntilMatched(thumb, "the range thumb must receive hover");
+      await waitUntil(() => getComputedStyle(thumb).boxShadow.includes("rgb(1, 2, 3)"));
+    }
+    el.readonly = true;
+    await el.updateComplete;
+    const thumb = handles(el)[1]!;
+    expect(getComputedStyle(thumb).cursor).to.equal("default");
+    await hoverUntilMatched(thumb, "the range thumb must receive hover");
+    await waitUntil(() => !getComputedStyle(thumb).boxShadow.includes("rgb(1, 2, 3)"));
+  } finally {
+    await resetMouse();
   }
-
-  const readonlySlider = (await fixture(
-    html`<lr-slider readonly></lr-slider>`
-  )) as LyraSlider;
-  expect(
-    getComputedStyle(
-      readonlySlider.shadowRoot!.querySelector('[part="thumb"]') as HTMLElement
-    ).cursor
-  ).to.equal("default");
 });
 
 it("is accessible in the default (unset value, no label) state", async () => {
@@ -838,11 +832,6 @@ it("keeps a numeric tooltip when valueFormatter intentionally omits aria-valuete
 });
 
 it("transitions the tooltip with motion tokens and stops under prefers-reduced-motion", async () => {
-  const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-  expect(css).to.match(
-    /@media \(prefers-reduced-motion: reduce\) \{[^]*\[part~='tooltip'\]\s*\{[^}]*transition: none/
-  );
-
   try {
     await setReducedMotion("no-preference");
     const el = (await fixture(

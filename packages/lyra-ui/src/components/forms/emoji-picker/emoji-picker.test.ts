@@ -7,7 +7,7 @@ import type { LyraEmojiPicker, EmojiPickerGroup, EmojiPickerItem } from '../../l
 import { styles } from './emoji-picker.styles.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 
@@ -1628,9 +1628,16 @@ it('resets the native search-cancel glyph on the search field', () => {
   expect(css).to.match(/\[part='search'\]::-webkit-search-cancel-button/);
 });
 
-it('gives the emoji grid buttons a focus-visible ring, matching their existing hover/active feedback', () => {
-  const css = styles.cssText.replace(/\s+/g, ' ');
-  expect(css).to.match(/\[part='emoji'\]:focus-visible\s*\{[^}]*outline:[^}]*outline-offset:[^}]*\}/);
+it('draws a focus ring on an emoji reached by keyboard', async () => {
+  const el = await connectEmojiPicker(async () => groups);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="emoji"]') !== null);
+  const emoji = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!;
+  el.style.setProperty('--lr-focus-ring-color', 'rgb(1, 2, 3)');
+  el.style.setProperty('--lr-focus-ring-offset', '2px');
+  await focusByKeyboard(emoji);
+  expect(getComputedStyle(emoji).outlineColor).to.equal('rgb(1, 2, 3)');
+  expect(getComputedStyle(emoji).outlineStyle).to.equal('solid');
+  expect(getComputedStyle(emoji).outlineOffset).to.equal('-2px');
 });
 
 describe('windowed geometry fallbacks', () => {
@@ -2427,6 +2434,7 @@ it('marks the active descendant on the selected emoji outside forced colors too'
   await el.updateComplete;
   const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="emoji"]')];
   const grid = el.shadowRoot!.querySelector('[part="grid"]') as HTMLElement;
+  await focusAfterPointer(grid);
   buttons[0]!.click();
   await el.updateComplete;
   grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));

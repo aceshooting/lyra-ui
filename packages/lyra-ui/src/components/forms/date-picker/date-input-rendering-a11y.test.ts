@@ -4,8 +4,7 @@ import "../../lr-date-input.js";
 import "../../lr-button.js";
 import type { LyraDateInput } from "../../lr-date-input.js";
 import type { LyraDatePicker } from "../../lr-date-picker.js";
-import { styles } from "./date-input.styles.js";
-import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
 import "../../../translations/ar/forms.js";
 import "../../../translations/ar/shared.js";
@@ -235,12 +234,6 @@ it("is accessible", async () => {
 });
 
 it("transitions the popup with the shared fast-transition token and respects reduced motion", async () => {
-  const css = styles.cssText;
-  const popupBlock = /\[part=['"]?popup['"]?]\s*{([^}]*)}/.exec(css);
-  expect(popupBlock, 'expected a base [part="popup"] rule').to.not.equal(null);
-  expect(popupBlock![1]).to.include("var(--lr-transition-fast)");
-  expect(css).to.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
-
   try {
     await setReducedMotion("no-preference");
     const el = (await fixture(
@@ -260,17 +253,6 @@ it("transitions the popup with the shared fast-transition token and respects red
 });
 
 it("gives the clear/expand buttons a real touch target instead of collapsing to bare glyph height", async () => {
-  const css = styles.cssText;
-  const btnBlock =
-    /\[part=['"]?clear-button['"]?],\s*\[part=['"]?expand-button['"]?]\s*{([^}]*)}/.exec(
-      css
-    );
-  expect(
-    btnBlock,
-    'expected a shared [part="clear-button"], [part="expand-button"] rule'
-  ).to.not.equal(null);
-  expect(btnBlock![1]).to.include("var(--lr-icon-button-size)");
-
   const el = (await fixture(
     html`<lr-date-input value="2026-07-15" with-clear></lr-date-input>`
   )) as LyraDateInput;
@@ -613,11 +595,17 @@ describe("blur/focus bubbling", () => {
     expect(ev.composed).to.be.true;
   });
 
-  it("gives enabled clear/expand buttons a :hover treatment", () => {
-    const css = styles.cssText.replace(/\s+/g, " ");
-    expect(css).to.match(
-      /\[part=["']clear-button["']\]:hover:not\(:disabled\),\s*\[part=["']expand-button["']\]:hover:not\(:disabled\)\s*\{[^}]+\}/
-    );
+  it("paints hover feedback on the calendar expand button", async () => {
+    const el = await fixture<LyraDateInput>(html`
+      <lr-date-input style="--lr-date-input-action-hover-bg: rgb(4, 5, 6)"></lr-date-input>
+    `);
+    const expand = el.shadowRoot!.querySelector<HTMLElement>('[part="expand-button"]')!;
+    try {
+      await hoverUntilMatched(expand, "the calendar expand button must receive hover");
+      await waitUntil(() => getComputedStyle(expand).backgroundColor === "rgb(4, 5, 6)");
+    } finally {
+      await resetMouse();
+    }
   });
 });
 

@@ -8,7 +8,6 @@ import '../../lr-option.js';
 import '../../lr-combobox.js';
 import type { LyraSelect } from '../../lr-select.js';
 import type { LyraCombobox } from '../../lr-combobox.js';
-import { styles } from './select.styles.js';
 import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
 
@@ -864,14 +863,6 @@ it("contains multiple long selected tags at 320px in LTR and RTL", async () => {
       `dir=${direction} tags`
     ).to.be.at.most(wrapper.getBoundingClientRect().width);
   }
-});
-
-
-it("gives the trigger a :hover rule alongside its :focus-visible ring", () => {
-  const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-  expect(css).to.match(
-    /:where\(\[part='trigger'\]\):hover:where\(:not\(:disabled\)\)\s*\{[^}]*background:\s*var\(--lr-select-trigger-hover-bg,\s*var\(--lr-color-brand-quiet\)\)/
-  );
 });
 
 

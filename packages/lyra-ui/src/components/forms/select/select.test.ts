@@ -24,7 +24,6 @@ import {
   RESET_OPTION_SELECTED_FROM_OWNER,
   SET_OPTION_SELECTED_FROM_OWNER,
 } from "../../../internal/option-selection.js";
-import { styles } from "./select.styles.js";
 import { registerLyraLocale } from "../../../internal/localization.js";
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import {
@@ -1439,12 +1438,23 @@ describe("with-clear", () => {
     );
   });
 
-  it("gives the clear button a :hover rule alongside its :focus-visible ring", () => {
-    const css = styles.cssText.replace(/"/g, "'").replace(/\s+/g, " ");
-    expect(css).to.match(/\[part='clear-button'\]:hover\s*\{[^}]*color:/);
-    expect(css).to.match(
-      /\[part='clear-button'\]:focus-visible\s*\{[^}]*outline:/
-    );
+  it("paints pointer and keyboard feedback on the clear button", async () => {
+    const el = await fixture<LyraSelect>(basic());
+    el.withClear = true;
+    el.value = "b";
+    el.style.setProperty("--lr-focus-ring-color", "rgb(7, 8, 9)");
+    await el.updateComplete;
+    const control = clearButton(el)!;
+    const rest = getComputedStyle(control).color;
+    try {
+      await hoverUntilMatched(control, "the clear button must receive hover");
+      await waitUntil(() => getComputedStyle(control).color !== rest);
+    } finally {
+      await resetMouse();
+    }
+    await focusByKeyboard(control);
+    expect(getComputedStyle(control).outlineColor).to.equal("rgb(7, 8, 9)");
+    expect(getComputedStyle(control).outlineStyle).to.equal("solid");
   });
 
   it("is accessible with the clear button rendered", async () => {

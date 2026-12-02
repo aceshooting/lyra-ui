@@ -5,7 +5,6 @@ import '../../lr-checkbox-group.js';
 import '../../lr-checkbox.js';
 import type { LyraCheckboxGroup } from '../../lr-checkbox-group.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
-import { styles } from './checkbox-group.styles.js';
 import { resolveValidityAnchor } from '../../../internal/anchored-validity.js';
 
 type DescribedFieldset = HTMLFieldSetElement & {
@@ -595,19 +594,14 @@ it('forwards a programmatic accessibleLabel property to the native fieldset', as
   expect(fieldset.getAttribute('aria-label')).to.equal('Programmatic group name');
 });
 
-it('uses the semibold font-weight design token for the label instead of a hardcoded value', () => {
-  expect(styles.cssText).to.include('var(--lr-font-weight-semibold)');
-  expect(styles.cssText).to.not.match(/\[part='form-control-label'\]\s*\{[^}]*font-weight:\s*600/);
-});
-
-it('actually renders the legend with the semibold font-weight token, not just declares it in the stylesheet source', async () => {
+it('renders the legend with the semibold font-weight token', async () => {
   const el = (await fixture(html`<lr-checkbox-group label="Topics"><lr-checkbox>A</lr-checkbox></lr-checkbox-group>`)) as LyraCheckboxGroup;
   const legend = el.shadowRoot!.querySelector('[part~="form-control-label"]') as HTMLElement;
-  // Compares against the token's own resolved value rather than a hardcoded '600', same idiom as
-  // notebook-viewer.test.ts's identical semibold-token assertion.
   expect(getComputedStyle(legend).fontWeight).to.equal(
     getComputedStyle(legend).getPropertyValue('--lr-font-weight-semibold').trim(),
   );
+  el.style.setProperty('--lr-font-weight-semibold', '650');
+  expect(getComputedStyle(legend).fontWeight).to.equal('650');
 });
 
 describe('ElementInternals availability', () => {

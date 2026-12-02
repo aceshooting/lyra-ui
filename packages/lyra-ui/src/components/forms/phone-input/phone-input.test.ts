@@ -8,8 +8,8 @@ import {
 } from '../../lr-phone-input.js';
 import '../../lr-phone-input.js';
 import '../../lr-button.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { styles } from './phone-input.styles.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
 // The fr slices keep the strict-console locale fallback warning out of the locale="fr" test.
 import '../../../translations/fr/shared.js';
@@ -1425,13 +1425,22 @@ it('renders aria-readonly="false" (not omitted) on the country select by default
   expect(select.getAttribute('aria-readonly')).to.equal('false');
 });
 
-it('encodes a non-color forced-colors affordance for country hover and press', () => {
-  const css = styles.cssText;
-  const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
-  expect(forced).to.include("[part='country-select']:not(:disabled):hover + [part='country-trigger']");
-  expect(forced).to.match(/hover[^}]*outline-style:\s*dashed/s);
-  expect(forced).to.match(/active[^}]*outline-style:\s*solid/s);
-  expect(forced).to.include('Highlight');
+it('draws distinct forced-colors outlines while the country select is hovered and pressed', async () => {
+  const el = await fixture<LyraPhoneInput>(html`
+    <lr-phone-input default-country="LU" .adapter=${adapter}></lr-phone-input>
+  `);
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="country-select"]')!;
+  const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="country-trigger"]')!;
+  try {
+    await setForcedColors('active');
+    await hoverUntilMatched(select, 'the country select must receive hover');
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('dashed');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(trigger).outlineStyle === 'solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });
 
 it('leaves selection getters and setters as safe no-ops before the internal input has rendered', () => {
