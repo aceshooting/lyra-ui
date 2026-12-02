@@ -1,5 +1,86 @@
 # Changelog
 
+## 1.6.0
+
+### Minor Changes
+
+- ce45e8e: Add role discovery and bounded per-role references to the prompt module. Model tools can find a role by name or chart type and load its generation schema and examples on demand.
+
+  Role discovery adds 1,489 bytes of JavaScript and 1,106 bytes of type declarations to the existing prompt module. The catalog guide grows by 1,257 bytes. Together these changes add 1,049 compressed bytes to the package and keep its file count at 225.
+- Add a `panel` dashboard role: a titled card (`lr-widget`) with a maximize toggle that opens it over the page and restores it in place. Its header is a single row: a one-line title that truncates with an ellipsis (the full text stays available as a tooltip and as the accessible name) beside the maximize control. A maximized panel fills the viewport, and the charts, tables, heatmaps, treemaps, Sankey diagrams, funnels and gauges inside it grow to the panel's width and height; restoring returns them to their previous size. The maximize and collapse controls are host policy (`dashboardCatalog(base, { panel: { expandable, collapsible } })`, maximize on and collapse off by default); generated content supplies only the title (`label`) and the card's content. `liveDashboardCatalog` includes the role, and `dashboardPanelRole()` returns it for host-assembled catalogs.
+
+  Fullscreen widget sizing and centred SVG control glyphs reach the UI chunks loaded by Gen. Lazy JavaScript measures 925,690 raw and 274,775 gzip bytes for gen-view and 1,120,158 raw and 324,486 gzip bytes for chat-composition. Chat-composition eager JavaScript measures 548,990 raw and 182,436 gzip bytes. The six exceeded ceilings advance to 64-byte boundaries.
+
+### Patch Changes
+
+- a303d65: Account for app rail metadata, context meter formatting, heatmap labels, table and editor styles, and modal keyboard navigation in browser bundle and package size limits.
+- a3ce3fd: Review package and browser bundle limits for chart hydration, attachment chip spacing, draggable conversation threads and focus restoration when an overlay closes.
+- 8b8f4fb: Update bundle limits for chart annotations, forced-colors rendering, form and focus behavior, and the separate browser and server registration paths. Generated views retain their existing optional dependency inventory.
+- Updated dependencies [5cbb5df]
+- Updated dependencies [ece86cd]
+- Updated dependencies [dccef6f]
+- Updated dependencies [ece86cd]
+- Updated dependencies [3beb2b7]
+- Updated dependencies [1675eb5]
+- Updated dependencies [bd8fd00]
+- Updated dependencies
+- Updated dependencies [e73b7a5]
+- Updated dependencies [e56959e]
+- Updated dependencies [fdf92a9]
+- Updated dependencies [b99a014]
+- Updated dependencies [6b87240]
+- Updated dependencies [9461214]
+- Updated dependencies [1586320]
+- Updated dependencies [a0dcf8d]
+- Updated dependencies
+- Updated dependencies [e30e030]
+- Updated dependencies [95067bb]
+- Updated dependencies [a303d65]
+- Updated dependencies [5ae7f63]
+- Updated dependencies [c73af78]
+- Updated dependencies [62e9327]
+- Updated dependencies [fe0a70e]
+- Updated dependencies [ece86cd]
+- Updated dependencies [a3ce3fd]
+- Updated dependencies [d03c22c]
+- Updated dependencies
+- Updated dependencies [a043e8b]
+- Updated dependencies [43c9018]
+- Updated dependencies [aa99437]
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies [c5bb38c]
+- Updated dependencies [e495e20]
+- Updated dependencies [bc50a56]
+- Updated dependencies [fbb0007]
+- Updated dependencies
+- Updated dependencies [b13df28]
+- Updated dependencies [8b8f4fb]
+- Updated dependencies
+- Updated dependencies [721b488]
+- Updated dependencies [d3f45a2]
+- Updated dependencies [1e2e8d3]
+- Updated dependencies [e4f8677]
+- Updated dependencies [c14069c]
+- Updated dependencies [8e2d830]
+- Updated dependencies [1c4da14]
+- Updated dependencies [800c4d7]
+- Updated dependencies [6327f06]
+- Updated dependencies
+- Updated dependencies [2f9195b]
+- Updated dependencies [583fa8e]
+- Updated dependencies
+- Updated dependencies [ee11c13]
+- Updated dependencies [d9ed037]
+- Updated dependencies [b99722b]
+- Updated dependencies [583fa8e]
+- Updated dependencies [38a58ab]
+- Updated dependencies [d0b9a11]
+- Updated dependencies [b5e9f4b]
+- Updated dependencies [fdb3e08]
+- Updated dependencies [849a701]
+  - @aceshooting/lyra-ui@34.0.0
+
 ## 1.5.1
 
 ### Patch Changes

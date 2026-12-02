@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-period-picker.js';` (stable tag alias; registers the tag)
 - **Class** `LyraPeriodPicker`, also available unregistered from `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `unreleased` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `experimental` since `34.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

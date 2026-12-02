@@ -76,7 +76,7 @@ const TOOLTIP_FLIP_MARGIN = 48;
  * @cssprop --lr-element-picker-outline-color - Outline colour. Defaults to the brand colour.
  * @cssprop --lr-element-picker-fill - Fill painted inside the outline. Defaults to a quiet brand tint.
  * @status experimental
- * @since unreleased
+ * @since 34.0.0
  */
 export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

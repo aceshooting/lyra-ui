@@ -161,7 +161,7 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  *   of the dialog.
  * @cssstate open - Matches while the dialog is open.
  * @status experimental
- * @since unreleased
+ * @since 34.0.0
  */
 export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

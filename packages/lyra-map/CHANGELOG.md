@@ -1,5 +1,11 @@
 # @aceshooting/lyra-map
 
+## 2.0.5
+
+### Patch Changes
+
+- 278fa49: The map worker plugin now type-checks in Vite 8 and Vite Plus configurations. Its declaration describes the hooks it implements, so each application can use its own Vite types.
+
 ## 2.0.4
 
 ### Patch Changes

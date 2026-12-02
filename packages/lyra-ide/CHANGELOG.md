@@ -1,5 +1,74 @@
 # @aceshooting/lyra-ide
 
+## 34.0.0
+
+### Patch Changes
+
+- Updated dependencies [5cbb5df]
+- Updated dependencies [ece86cd]
+- Updated dependencies [dccef6f]
+- Updated dependencies [ece86cd]
+- Updated dependencies [3beb2b7]
+- Updated dependencies [1675eb5]
+- Updated dependencies [bd8fd00]
+- Updated dependencies
+- Updated dependencies [e73b7a5]
+- Updated dependencies [e56959e]
+- Updated dependencies [fdf92a9]
+- Updated dependencies [b99a014]
+- Updated dependencies [6b87240]
+- Updated dependencies [9461214]
+- Updated dependencies [1586320]
+- Updated dependencies [a0dcf8d]
+- Updated dependencies
+- Updated dependencies [e30e030]
+- Updated dependencies [95067bb]
+- Updated dependencies [a303d65]
+- Updated dependencies [5ae7f63]
+- Updated dependencies [c73af78]
+- Updated dependencies [62e9327]
+- Updated dependencies [fe0a70e]
+- Updated dependencies [ece86cd]
+- Updated dependencies [a3ce3fd]
+- Updated dependencies [d03c22c]
+- Updated dependencies
+- Updated dependencies [a043e8b]
+- Updated dependencies [43c9018]
+- Updated dependencies [aa99437]
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies [c5bb38c]
+- Updated dependencies [e495e20]
+- Updated dependencies [bc50a56]
+- Updated dependencies [fbb0007]
+- Updated dependencies
+- Updated dependencies [b13df28]
+- Updated dependencies [8b8f4fb]
+- Updated dependencies
+- Updated dependencies [721b488]
+- Updated dependencies [d3f45a2]
+- Updated dependencies [1e2e8d3]
+- Updated dependencies [e4f8677]
+- Updated dependencies [c14069c]
+- Updated dependencies [8e2d830]
+- Updated dependencies [1c4da14]
+- Updated dependencies [800c4d7]
+- Updated dependencies [6327f06]
+- Updated dependencies
+- Updated dependencies [2f9195b]
+- Updated dependencies [583fa8e]
+- Updated dependencies
+- Updated dependencies [ee11c13]
+- Updated dependencies [d9ed037]
+- Updated dependencies [b99722b]
+- Updated dependencies [583fa8e]
+- Updated dependencies [38a58ab]
+- Updated dependencies [d0b9a11]
+- Updated dependencies [b5e9f4b]
+- Updated dependencies [fdb3e08]
+- Updated dependencies [849a701]
+  - @aceshooting/lyra-ui@34.0.0
+
 ## 33.11.0
 
 No changes in this release.

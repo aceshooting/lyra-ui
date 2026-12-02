@@ -1,5 +1,12 @@
 # @aceshooting/lyra-cdn
 
+## 34.0.0
+
+### Patch Changes
+
+- 124c34c: Discover companion elements in open shadow roots through the same autoloader that upgrades core components. A companion load failure leaves other elements usable. Flag assets load when discovery finds a flag, so text-only locale pickers skip the flag resolver.
+- 1675eb5: Document the utility stylesheet and class required to hide a container until its custom elements upgrade, and clarify how the loader clears cloak markers.
+
 ## 33.11.0
 
 No changes in this release.

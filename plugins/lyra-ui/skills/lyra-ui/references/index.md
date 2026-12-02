@@ -71,7 +71,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-time-zone-picker` · lr-time-zone-picker.js · `experimental` since `25.5.0` · ~123 KiB gzip — a form-associated time-zone identifier selector.
 - `lr-unit-picker` · lr-unit-picker.js · `experimental` since `25.5.0` · ~123 KiB gzip — a form-associated measurement-unit identifier selector.
 - `lr-signature-pad` · lr-signature-pad.js · `experimental` since `26.0.0` · ~44 KiB gzip — a form control that captures a drawn signature with a pointer, touch or the keyboard, and submits it as a PNG data URL.
-- `lr-period-picker` · lr-period-picker.js · `experimental` since `unreleased` · ~75 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
+- `lr-period-picker` · lr-period-picker.js · `experimental` since `34.0.0` · ~75 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
 
 ## Data display, dashboards & flow canvas — `components/data/` (35)
 
@@ -148,7 +148,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-accordion-item` · lr-accordion-item.js · `stable` since `4.0.0` · ~30 KiB gzip — an accessible expandable section for `<lr-accordion>`.
 - `lr-breadcrumb` · lr-breadcrumb.js · `stable` since `4.0.0` · ~29 KiB gzip — a responsive navigation trail.
 - `lr-breadcrumb-item` · lr-breadcrumb-item.js · `stable` since `4.0.0` · ~27 KiB gzip — one link, button, or current-page label in a breadcrumb.
-- `lr-dashboard-grid` · lr-dashboard-grid.js · `stable` since `4.1.0` · ~155 KiB gzip — a responsive, keyboard-accessible widget grid: positions `layout` entries (`LyraDashboardCell`: `x`/`y`/`w`/`h` grid units + a widget...
+- `lr-dashboard-grid` · lr-dashboard-grid.js · `stable` since `4.1.0` · ~154 KiB gzip — a responsive, keyboard-accessible widget grid: positions `layout` entries (`LyraDashboardCell`: `x`/`y`/`w`/`h` grid units + a widget...
 - `lr-drilldown-panel` · lr-drilldown-panel.js · `stable` since `4.1.0` · ~123 KiB gzip — a controlled navigation and category shell for related evidence, documents, entities, and host-rendered agent runs.
 - `lr-filter-bar` · lr-filter-bar.js · `stable` since `4.1.0` · ~194 KiB gzip — a row of dashboard filters, each declared by the host (`filters`) rather than invented by this component: every filter composes an...
 - `lr-page` · lr-page.js · `stable` since `8.0.0` · ~51 KiB gzip — a semantic application/page shell that derives its mobile or desktop presentation from its own allocated inline size.
@@ -207,7 +207,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-counter` · lr-counter.js · `experimental` since `32.1.0` · ~27 KiB gzip — counts down to a date (or for a duration) or up from one, ticking through years, months, days, hours, minutes and seconds with...
 - `lr-number-ticker` · lr-number-ticker.js · `experimental` since `32.1.0` · ~30 KiB gzip — counts to `value` when it scrolls into view, formatting every frame with `Intl.NumberFormat` in the effective locale.
 - `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~37 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
-- `lr-element-picker` · lr-element-picker.js · `experimental` since `unreleased` · ~42 KiB gzip — lets a user pick an element on the page, the way browser developer tools do.
+- `lr-element-picker` · lr-element-picker.js · `experimental` since `34.0.0` · ~42 KiB gzip — lets a user pick an element on the page, the way browser developer tools do.
 
 ## Media, files & maps — `components/media/` (25)
 
