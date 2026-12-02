@@ -41,7 +41,7 @@ its content.
   The tooltip stacks at the chip's leased `--lr-overlay-stack-index`, falling back to
   `--lr-layer-dropdown`
 
-**Events:** `lr-tool-call-chip-select` (`detail: { name: string; callId: string }`) — fired on
+**Events:** `lr-tool-call-chip-select` (`detail: { name: string; callId: string; invocationId: string }`) — fired on
 click or Enter/Space activation of the pill, exactly once per activation. `lr-tool-activate`
 (`detail: { invocationId: string }`) identifies the activated invocation.
 
@@ -455,14 +455,22 @@ tokens `--lr-color-surface/-border/-text-quiet/-brand/-brand-quiet/-success/-suc
 ```html
 <lr-tool-result-dialog tool-name="run_query" status="success" duration-ms="1240">
   <lr-tab-group slot="body">
-    <div slot="preview" label="Preview">…</div>
-    <div slot="json" label="JSON"><lr-json-viewer></lr-json-viewer></div>
+    <lr-tab panel="preview">Preview</lr-tab>
+    <lr-tab panel="json">JSON</lr-tab>
+    <lr-tab-panel name="preview">Query results</lr-tab-panel>
+    <lr-tab-panel name="json"><lr-json-viewer></lr-json-viewer></lr-tab-panel>
   </lr-tab-group>
   <button slot="footer">Rerun</button>
 </lr-tool-result-dialog>
 <script type="module">
+  import "@aceshooting/lyra-ui/components/lr-tool-result-dialog.js";
+  import "@aceshooting/lyra-ui/components/lr-tab-group.js";
+  import "@aceshooting/lyra-ui/components/lr-tab.js";
+  import "@aceshooting/lyra-ui/components/lr-tab-panel.js";
+  import "@aceshooting/lyra-ui/components/lr-json-viewer.js";
+
   const dialog = document.querySelector("lr-tool-result-dialog");
-  dialog.querySelector("lr-json-viewer").data = result;
+  dialog.querySelector("lr-json-viewer").data = { rows: [] };
   dialog.open = true;
   dialog.addEventListener("lr-close", () => (dialog.open = false));
   dialog.addEventListener("lr-maximize-change-request", (e) =>

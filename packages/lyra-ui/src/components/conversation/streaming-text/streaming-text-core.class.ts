@@ -25,7 +25,7 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
 
 /**
  * `<lr-streaming-text-core>` — a build-lean `<lr-streaming-text>` variant for a consumer whose
- * `languages` map already covers every fenced-code language it will ever stream, or who never
+ * `languages` and `languageLoaders` maps cover the fenced-code languages it streams, or who never
  * renders fenced code at all. Every capability is identical to `<lr-streaming-text>` -- token
  * coalescing, `contentMode` auto-detection, the blinking cursor, the `lr-content-settled` event,
  * and the full forwarded Markdown configuration surface (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`,
@@ -33,9 +33,8 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
  * `maxHeight`) -- only which Markdown element Markdown mode composes differs: this variant
  * renders `<lr-markdown-core>` (`../../lr-markdown-core.js`) instead of `<lr-markdown>`, so this
  * component's own module never textually contains a reference to `<lr-markdown>`'s ~200-language
- * dynamic-import table. A fenced code block whose language isn't a key in `languages` always
- * renders the plain-text fallback here -- there is no default/full-table highlighter to fall back
- * to, mirroring `<lr-markdown-core>`'s own contract.
+ * dynamic-import table. A fenced code block whose language is absent from both
+ * `languages` and `languageLoaders` renders as plain text, matching `<lr-markdown-core>`.
  *
  * Direction: Markdown mode inherits the composed Markdown element's code direction (code reads
  * left-to-right inside a right-to-left document; see that element's docs), and the forwarded

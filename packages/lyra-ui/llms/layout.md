@@ -3689,6 +3689,7 @@ never disagree with what is rendered inside it.
 
 ```html
 <script type="module">
+  import '@aceshooting/lyra-ui/components/lr-app-rail.js';
   import '@aceshooting/lyra-ui/components/lr-app-rail-group.js';
 </script>
 
@@ -3711,7 +3712,7 @@ never disagree with what is rendered inside it.
   part then drops its role and `aria-level`, re-checked whenever the slot's content changes.
 - `collapsible: boolean = false` (reflected) — opts in the built-in collapse control. The heading's
   own text becomes the button carrying `aria-expanded` and `aria-controls`, which is the accordion
-  pattern; an unnamed group falls back to a localized `Collapse`/`Expand` name.
+  pattern. An unnamed group uses the localized `appRailGroupToggle` name in both states.
 - `collapsed: boolean = false` (reflected) — whether the content is hidden. `collapsed` governs
   visibility whether or not `collapsible` is set, so a consumer can drive collapse entirely from its
   own chrome.

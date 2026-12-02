@@ -5429,7 +5429,6 @@ used when `--lr-timeline-marker-color` is unset),
 (defaults to the effective marker color). Item hooks inherit from theme
 ancestors; setting one directly on an item wins over both the inherited value and variant default.
 
-Version 9 removes the legacy item `icon` slot; migrate marker glyphs to `slot="marker-icon"`.
 Timeline orientation/rail coordination now uses private implementation-prefixed cross-shadow
 properties. The only supported spacing input remains `--lr-timeline-gap`; stop overriding the five
 former `--lr-timeline-item-*` plumbing names.

@@ -55,10 +55,13 @@ They share the loader's chunks, so a page still has one Lit and one element regi
 - `data-lyra-autoload-events`: emit the autoloader's lifecycle events.
 - `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`): load the module without starting it;
   it re-exports `start`, `stop` and `discover` for manual control.
-- `data-lyra-cloak-timeout="2000"`: the most a `lr-cloak` element stays hidden while the first scan runs.
+- `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak markers.
 
-The loader starts on `DOMContentLoaded`, injects no styles or inline script, and reveals elements
-carrying class or attribute `lr-cloak` once the first scan settles.
+Link `dist/utilities.css` and add `class="lr-cloak"` to hide a container while any descendant is
+undefined. The sheet also reveals the container after `--lr-cloak-timeout` (3s by default).
+The loader starts on `DOMContentLoaded`, injects no styles or inline script, and clears both the
+class and attribute markers after the first scan settles. The attribute alone needs an application
+stylesheet to hide content.
 
 ## Also published
 

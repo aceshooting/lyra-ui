@@ -1991,10 +1991,10 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
   `<lr-markdown>`'s own `headingOffset`.
 - `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
-  and `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded to the composed
-  Markdown element as its own `codeBlockHeader`. Their
-  settled-block streaming behavior, code-copy behavior, and defaults match
-  `<lr-markdown>`; see its **Properties** section above.
+  — forwarded as `streamingRender` to control progressive rendering.
+- `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded as
+  `codeBlockHeader` to enable the code label and source-copy action. See the
+  `<lr-markdown>` **Properties** section for both options.
   Use `streaming-render="progressive"` with `content-mode="markdown"`: in `auto` mode the element
   switches from plain text to Markdown when detection first succeeds, which replaces the displayed
   reply once, mid-stream.
