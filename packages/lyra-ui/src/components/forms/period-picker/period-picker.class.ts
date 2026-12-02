@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -601,7 +602,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
           >${this.localize(LABEL_KEYS[granularity])}</button>`;
         })}
       </div>
-      ${draft === 'all' ? nothing : this.renderPanel(draft)}
+      ${draft === 'all' ? nothing : keyed(draft, this.renderPanel(draft))}
     </div>`;
   }
 

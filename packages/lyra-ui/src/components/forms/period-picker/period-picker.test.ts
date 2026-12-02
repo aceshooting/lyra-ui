@@ -271,6 +271,20 @@ describe('<lr-period-picker>', () => {
     await waitUntil(() => deepActive() === part(el, 'trigger'), 'focus did not return to the trigger');
   });
 
+  it('switches directly from the year grid to the twelve selectable months', async () => {
+    const el = await mount();
+    await openPopup(el);
+    const year = (await pressGranularity(el, 'year'))!;
+    expect(year.view).to.equal('years');
+    const month = (await pressGranularity(el, 'month'))!;
+    const items = [...month.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="view-item"]')];
+    expect(items.map((item) => item.dataset.viewStart)).to.deep.equal(
+      Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}-01`),
+    );
+    items[7]!.click();
+    expect(el.value).to.equal('month:2026-08');
+  });
+
   for (const granularity of ['year', 'week', 'day', 'custom'] as const) {
     it(`shows an accessible ${granularity} picker`, async () => {
       const el = await mount();
