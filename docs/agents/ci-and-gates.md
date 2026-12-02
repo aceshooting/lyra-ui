@@ -635,10 +635,10 @@ an incompatible comparison is incomplete evidence. A material regression (more t
 in median or p95) requires an explanation in the changeset before release. Wall-clock measurements
 remain advisory evidence; the deterministic scale counters are the automated regression gate.
 
-For a hosted run, dispatch `release-quick-benchmark.yml` on pre-version-preparation `main` with
+For a hosted run, dispatch `release-quick-benchmark.yml` on `main` before version preparation and again on the versioned release commit using
 the preceding published UI version and verified tarball SHA-256. The job runs the same quick
 profile for both packages on one runner with the frozen comparison dependencies. Review the
-raw results, comparison and exact source receipt. The receipt records a compatible material
+raw results, comparison and exact source receipt. The receipt identifies both measured package versions and records a compatible material
 timing finding as `regression`, which still requires an explanation before release. This does
 not replace the separate Quality tools A/B job.
 

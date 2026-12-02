@@ -43,6 +43,13 @@ export function validateBaselineArchive(archive, { version, digest, candidateCom
   return baselineCommit;
 }
 
+export function validateCandidateVersion(source, checkout) {
+  const identity = parseReleaseTag(`lyra-ui@${source.version}`);
+  validateTarballIdentity(source, identity);
+  validateTarballIdentity(checkout, identity);
+  return identity.version;
+}
+
 export function validateComparison(comparison, exitCode) {
   assert.ok(exitCode === 0 || exitCode === 1, `Quick comparison exited with status ${exitCode}`);
   const expected = exitCode === 0 ? 'passed' : 'regression';
@@ -109,8 +116,10 @@ function main() {
   assert.equal(git('rev-parse', 'HEAD'), commit);
   assert.equal(git('status', '--porcelain'), '');
   const candidateDir = join(root, 'packages/lyra-ui');
-  assert.equal(readJson(join(candidateDir, 'package.json')).version, baselineVersion,
-    'Compare on the candidate before preparing its version');
+  const candidateVersion = validateCandidateVersion(
+    JSON.parse(git('show', `${commit}:packages/lyra-ui/package.json`)),
+    readJson(join(candidateDir, 'package.json')),
+  );
 
   const evidence = join(runnerTemp, 'lyra-release-quick-results');
   mkdirSync(evidence);
@@ -133,17 +142,20 @@ function main() {
     assert.deepEqual(baselinePaths, candidatePaths, 'Both packages must resolve the same installed Lit runtime');
     const runtimeVersions = Object.fromEntries(Object.entries(candidatePaths).map(([name, file]) => [name, ownerVersion(file, name)]));
     const metadata = {
-      commit, runId, runAttempt, baselineVersion, baselineCommit, baselineSha256, runtimeVersions,
+      commit, runId, runAttempt, baselineVersion, candidateVersion, baselineCommit, baselineSha256, runtimeVersions,
       lockfileSha256: sha256(join(root, 'pnpm-lock.yaml')),
     };
     writeFileSync(join(evidence, 'inputs.json'), `${JSON.stringify(metadata, null, 2)}\n`, { flag: 'wx' });
 
     const baseline = join(evidence, 'baseline.json');
     const candidate = join(evidence, 'candidate.json');
-    for (const [directory, report, publicCommit] of [[baselineDir, baseline, null], [candidateDir, candidate, commit]]) {
+    for (const [directory, report, publicCommit, version] of [
+      [baselineDir, baseline, null, baselineVersion],
+      [candidateDir, candidate, commit, candidateVersion],
+    ]) {
       run('pnpm', 'benchmark', '--profile', 'quick', '--browsers', 'chromium', '--package-dir', directory, '--output', report);
       run(process.execPath, 'benchmarks/schema.mjs', '--validate', report);
-      verifyMeasurement(readJson(report), publicCommit, baselineVersion);
+      verifyMeasurement(readJson(report), publicCommit, version);
     }
     assert.equal(sha256(archive), baselineSha256);
     assert.equal(git('status', '--porcelain'), '');

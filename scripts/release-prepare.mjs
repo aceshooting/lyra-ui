@@ -146,6 +146,8 @@ export function releaseNextSteps(released) {
     '  gh workflow run test-all-browsers.yml --ref main\n' +
     '  gh workflow run full-engine.yml --ref main\n' +
     '  gh workflow run quality-tools.yml --ref main\n' +
+    'Repeat the quick benchmark on this commit with the preceding published UI version and verified archive digest:\n' +
+    '  gh workflow run release-quick-benchmark.yml --ref main -f baseline_version="$BASELINE_VERSION" -f baseline_sha256="$BASELINE_SHA256"\n' +
     'After CI, Test All Browsers, the Full browser-engine suite, and Quality tools pass on that commit, run:\n' +
     '  gh workflow run release.yml --ref main'
   );

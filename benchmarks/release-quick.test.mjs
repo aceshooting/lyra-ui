@@ -6,7 +6,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { validatePublishedManifest } from '../scripts/release-integrity.mjs';
-import { validateBaselineArchive } from './release-quick.mjs';
+import { validateBaselineArchive, validateCandidateVersion } from './release-quick.mjs';
+
+test('quick benchmark reads the stable candidate version from the committed UI manifest', () => {
+  const name = '@aceshooting/lyra-ui';
+  for (const version of ['1.2.3', '2.0.0']) {
+    const source = { name, version };
+    assert.equal(validateCandidateVersion(source, { ...source }), version);
+  }
+  const bumped = { name, version: '2.0.0' };
+  assert.throws(() => validateCandidateVersion(bumped, { name, version: '1.2.3' }), /version/u);
+  assert.throws(() => validateCandidateVersion({ ...bumped, name: 'other' }, bumped), /package name/u);
+  assert.throws(() => validateCandidateVersion(bumped, { ...bumped, name: 'other' }), /package name/u);
+  assert.throws(() => validateCandidateVersion({ name, version: '2.0.0-beta.1' }, bumped), /stable/u);
+});
 
 test('quick benchmark verifies the published archive against the preceding release tag', (t) => {
   const scratch = mkdtempSync(join(tmpdir(), 'lyra-quick-baseline-'));
