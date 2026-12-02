@@ -242,6 +242,7 @@ const defaultDelay = (milliseconds) =>
 async function waitForSuccessfulWorkflow({
   sha,
   listRuns,
+  listRecentRunPages,
   listJobs,
   evaluateRun,
   workflowLabel,
@@ -256,19 +257,35 @@ async function waitForSuccessfulWorkflow({
   let lastStatus = `No ${workflowLabel} workflow run has been recorded for ${sha}.`;
 
   while (now() - startedAt <= timeoutMs) {
-    const runs = (await listRuns(sha))
-      .filter((run) => run.head_sha === sha)
-      .sort((left, right) => Number(right.id) - Number(left.id));
+    const checkedJobs = new Set();
+    let sawRun = false;
+    const checkRuns = async (runs) => {
+      const candidates = runs
+        .filter((run) => run.head_sha === sha)
+        .sort((left, right) => Number(right.id) - Number(left.id));
+      for (const run of candidates) {
+        sawRun = true;
+        const couldQualify = run.status === 'completed' && run.conclusion === 'success';
+        if (checkedJobs.has(run.id)) continue;
+        const jobs = couldQualify ? await listJobs(run.id) : [];
+        if (couldQualify) checkedJobs.add(run.id);
+        const result = evaluateRun({ run, jobs, sha });
+        lastStatus = result.message;
+        onStatus(result.message);
+        if (result.state === 'success') return { run, jobs, result };
+      }
+    };
 
-    for (const run of runs) {
-      const jobs = await listJobs(run.id);
-      const result = evaluateRun({ run, jobs, sha });
-      lastStatus = result.message;
-      onStatus(result.message);
-      if (result.state === 'success') return { run, jobs, result };
+    const indexedResult = await checkRuns(await listRuns(sha));
+    if (indexedResult) return indexedResult;
+    if (listRecentRunPages) {
+      for await (const page of listRecentRunPages()) {
+        const recentResult = await checkRuns(page);
+        if (recentResult) return recentResult;
+      }
     }
 
-    if (runs.length === 0) onStatus(lastStatus);
+    if (!sawRun) onStatus(lastStatus);
     await delay(pollMs);
   }
 
@@ -534,24 +551,31 @@ export async function collectGitHubPages(
   throw new Error(`GitHub pagination exceeded ${maxPages} pages; refusing a partial result.`);
 }
 
-async function githubArray(url, token, property) {
-  return collectGitHubPages(async (page) => {
-    const pageUrl = new URL(url);
-    pageUrl.searchParams.set('per_page', '100');
-    pageUrl.searchParams.set('page', String(page));
-    const data = await githubJson(pageUrl, token);
-    const items = data?.[property];
-    if (!Array.isArray(items)) {
-      throw new Error(`GitHub API response for ${pageUrl} has no ${property} array.`);
-    }
-    return items;
+const githubPageSize = 100;
+const recentWorkflowPageLimit = 3;
+
+async function githubArrayPage(url, token, property, page) {
+  const pageUrl = new URL(url);
+  pageUrl.searchParams.set('per_page', String(githubPageSize));
+  pageUrl.searchParams.set('page', String(page));
+  const data = await githubJson(pageUrl, token);
+  const items = data?.[property];
+  if (!Array.isArray(items)) {
+    throw new Error(`GitHub API response for ${pageUrl} has no ${property} array.`);
+  }
+  return items;
+}
+
+function githubArray(url, token, property) {
+  return collectGitHubPages((page) => githubArrayPage(url, token, property, page), {
+    pageSize: githubPageSize,
   });
 }
 
-async function waitWorkflowCli(options, { defaultWorkflow, waiter, workflowLabel }) {
+async function waitWorkflowCli(options, { qualification, waiter, workflowLabel }) {
   const repository = requireOption(options, 'repository');
   const sha = requireOption(options, 'sha');
-  const workflow = options.workflow ?? defaultWorkflow;
+  const workflow = options.workflow ?? path.posix.basename(qualification.path);
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
   if (!token) {
     throw new Error(`GH_TOKEN or GITHUB_TOKEN is required to inspect ${workflowLabel} runs.`);
@@ -567,17 +591,34 @@ async function waitWorkflowCli(options, { defaultWorkflow, waiter, workflowLabel
     throw new Error('--poll-seconds must be positive.');
   }
 
+  const runsUrl = `${base}/actions/workflows/${encodedWorkflow}/runs`;
+  const repositoryName = repository.toLowerCase();
+  const matchesRelease = (run) =>
+    run?.head_sha === sha &&
+    run.name === qualification.name &&
+    run.path === qualification.path &&
+    run.event === qualification.event &&
+    run.head_branch === qualification.headBranch &&
+    run.repository?.full_name?.toLowerCase() === repositoryName &&
+    run.head_repository?.full_name?.toLowerCase() === repositoryName;
+
   const result = await waiter({
     sha,
     timeoutMs,
     pollMs,
     listRuns: async () => {
       const query = new URLSearchParams({ head_sha: sha });
-      return githubArray(
-        `${base}/actions/workflows/${encodedWorkflow}/runs?${query}`,
-        token,
-        'workflow_runs',
-      );
+      const runs = await githubArray(`${runsUrl}?${query}`, token, 'workflow_runs');
+      return runs.filter(matchesRelease);
+    },
+    async *listRecentRunPages() {
+      // The SHA-filtered index can omit new runs. Try the recent workflow listing
+      // without server-side filters, validating the release identity on every page.
+      for (let page = 1; page <= recentWorkflowPageLimit; page += 1) {
+        const runs = await githubArrayPage(runsUrl, token, 'workflow_runs', page);
+        yield runs.filter(matchesRelease);
+        if (runs.length < githubPageSize) return;
+      }
     },
     listJobs: async (runId) =>
       githubArray(`${base}/actions/runs/${runId}/jobs`, token, 'jobs'),
@@ -588,7 +629,7 @@ async function waitWorkflowCli(options, { defaultWorkflow, waiter, workflowLabel
 
 function waitCiCli(options) {
   return waitWorkflowCli(options, {
-    defaultWorkflow: 'ci.yml',
+    qualification: ciQualification,
     waiter: waitForSuccessfulCi,
     workflowLabel: 'CI',
   });
@@ -596,7 +637,7 @@ function waitCiCli(options) {
 
 function waitFullEngineCli(options) {
   return waitWorkflowCli(options, {
-    defaultWorkflow: 'full-engine.yml',
+    qualification: fullEngineQualification,
     waiter: waitForSuccessfulFullEngine,
     workflowLabel: 'full-engine',
   });
@@ -604,7 +645,7 @@ function waitFullEngineCli(options) {
 
 function waitQualityToolsCli(options) {
   return waitWorkflowCli(options, {
-    defaultWorkflow: 'quality-tools.yml',
+    qualification: qualityToolsQualification,
     waiter: waitForSuccessfulQualityTools,
     workflowLabel: 'Quality tools',
   });
@@ -612,7 +653,7 @@ function waitQualityToolsCli(options) {
 
 function waitTestAllBrowsersCli(options) {
   return waitWorkflowCli(options, {
-    defaultWorkflow: 'test-all-browsers.yml',
+    qualification: testAllBrowsersQualification,
     waiter: waitForSuccessfulTestAllBrowsers,
     workflowLabel: 'Test All Browsers',
   });

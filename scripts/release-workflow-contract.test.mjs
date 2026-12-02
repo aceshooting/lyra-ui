@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -21,6 +21,50 @@ const stepScript = step => {
   assert.ok(start >= 0, 'Missing workflow script');
   return step.slice(start + marker.length).split('\n').map(line => line.startsWith('          ') ? line.slice(10) : line).join('\n');
 };
+
+test('release handoff restores exact source names and bytes before tagging', () => {
+  const workflow = read('.github/workflows/release.yml');
+  const compact = stepScript(workflowStep(workflow, 'Prepare shared source archive'));
+  const restore = stepScript(workflowStep(workflow, 'Restore package source archives'));
+  assert.ok(workflow.indexOf('Restore package source archives') < workflow.indexOf('Push annotated release tags atomically'));
+  const tags = ['lyra-ui@34.0.0', 'lyra-flags@2.1.0', 'lyra-gen@1.0.0'];
+  for (const plan of [tags.slice(-1), tags.slice(0, 2), tags]) {
+    const fixture = mkdtempSync(path.join(tmpdir(), 'lyra-source-handoff-'));
+    try {
+      const assets = path.join(fixture, 'release-assets');
+      const source = Buffer.from([0, 42, 255]);
+      const run = script => spawnSync('bash', ['-c', script], {
+        encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: fixture, TAGS: plan.join(' ') },
+      });
+      const names = plan.map(tag => {
+        const [name, version] = tag.split('@');
+        const directory = path.join(assets, name);
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(path.join(directory, 'CHANGELOG.md'), tag);
+        const file = path.join(directory, `${name}-${version}-source.tar`);
+        writeFileSync(file, source);
+        return file;
+      });
+      if (plan.length > 1) {
+        writeFileSync(names.at(-1), 'different archive');
+        assert.notEqual(run(compact).status, 0);
+        // Recreate the producer inputs for a fresh handoff.
+        for (const name of names) writeFileSync(name, source);
+        rmSync(path.join(assets, 'source.tar'));
+      }
+      const packed = run(compact);
+      assert.equal(packed.status, 0, packed.stderr);
+      for (const file of names) assert.deepEqual(readdirSync(path.dirname(file)), ['CHANGELOG.md']);
+      assert.deepEqual(readFileSync(path.join(assets, 'source.tar')), source);
+      const restored = run(restore);
+      assert.equal(restored.status, 0, restored.stderr);
+      for (const [index, file] of names.entries()) {
+        assert.deepEqual(readFileSync(file), source);
+        assert.equal(readFileSync(path.join(path.dirname(file), 'CHANGELOG.md'), 'utf8'), plan[index]);
+      }
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  }
+});
 
 test('named token authentication is explicit while default OIDC stays credential-free', () => {
   const publish = read('.github/workflows/publish.yml'), release = read('.github/workflows/release.yml');

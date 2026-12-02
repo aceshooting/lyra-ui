@@ -31,6 +31,7 @@ import {
   evaluateTestAllBrowsersRun,
   parseReleaseTag,
   planReleaseTags,
+  runCli,
   selectReleaseTarball,
   validateAnnotatedTag,
   validatePublishedManifest,
@@ -2019,6 +2020,112 @@ test('waits for a successful exact-SHA Test All Browsers run', async () => {
     delay: async () => {},
   });
   assert.equal(result.run.id, 126);
+});
+
+const releaseRepository = { full_name: 'example/components' };
+const releaseCiRun = {
+  id: 42,
+  name: 'CI',
+  path: '.github/workflows/ci.yml',
+  event: 'push',
+  head_branch: 'main',
+  head_sha: sha,
+  repository: releaseRepository,
+  head_repository: releaseRepository,
+  status: 'completed',
+  conclusion: 'success',
+};
+
+function waitCiWithMockGitHub(t, respond) {
+  const savedToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = 'test-token';
+  t.after(() => {
+    if (savedToken === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = savedToken;
+  });
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url.origin, 'https://api.github.com');
+    assert.equal(url.searchParams.get('per_page'), '100');
+    return respond(url);
+  });
+  return runCli([
+    'wait-ci', '--repository', releaseRepository.full_name, '--sha', sha,
+    '--timeout-seconds', '1', '--poll-seconds', '0.001',
+  ]);
+}
+
+for (const indexed of [[], [{ ...releaseCiRun, status: 'in_progress', conclusion: null }]]) {
+  test(`CI discovery uses recent workflow pages when the SHA index ${indexed.length ? 'lags' : 'is empty'}`, async (t) => {
+    const calls = [];
+    const nonqualifying = [
+      { head_repository: { full_name: 'fork/components' } },
+      { repository: { full_name: 'other/components' } },
+      { head_repository: null },
+      { head_sha: 'f'.repeat(40) },
+      { head_branch: 'feature' },
+      { event: 'pull_request' },
+      { path: '.github/workflows/other.yml' },
+      { name: 'Different workflow' },
+    ].map((fields, id) => ({ ...releaseCiRun, id: 50 + id, ...fields }));
+    await waitCiWithMockGitHub(t, (url) => {
+      const { pathname, searchParams } = url;
+      const page = searchParams.get('page');
+      calls.push([pathname, searchParams.get('head_sha'), page]);
+      if (pathname.endsWith('/jobs')) return Response.json({ jobs: successfulJobs() });
+      if (searchParams.has('head_sha')) return Response.json({ workflow_runs: indexed });
+      const runs = page === '1' ? Array.from({ length: 100 }, (_, index) =>
+        nonqualifying[index % nonqualifying.length]) : [releaseCiRun];
+      return Response.json({ workflow_runs: runs });
+    });
+    const runsPath = '/repos/example/components/actions/workflows/ci.yml/runs';
+    assert.deepEqual(calls, [
+      [runsPath, sha, '1'],
+      [runsPath, null, '1'],
+      [runsPath, null, '2'],
+      ['/repos/example/components/actions/runs/42/jobs', null, '1'],
+    ]);
+  });
+}
+
+test('CI discovery keeps the SHA-indexed success path and does not consult the fallback', async (t) => {
+  await waitCiWithMockGitHub(t, (url) => {
+    if (url.pathname.endsWith('/jobs')) return Response.json({ jobs: successfulJobs() });
+    assert.equal(url.searchParams.get('head_sha'), sha);
+    return Response.json({ workflow_runs: [releaseCiRun] });
+  });
+});
+
+test('CI discovery bounds the recent scan and propagates GitHub errors', async (t) => {
+  const pages = [];
+  let indexedCalls = 0;
+  await assert.rejects(waitCiWithMockGitHub(t, (url) => {
+    if (url.searchParams.has('head_sha')) {
+      indexedCalls += 1;
+      return indexedCalls === 1
+        ? Response.json({ workflow_runs: [] })
+        : new Response('API unavailable', { status: 503 });
+    }
+    pages.push(url.searchParams.get('page'));
+    return Response.json({
+      workflow_runs: Array(100).fill({ ...releaseCiRun, head_branch: 'other' }),
+    });
+  }), /GitHub API 503 .*API unavailable/u);
+  assert.deepEqual(pages, ['1', '2', '3']);
+});
+
+test('CI discovery requires every job when the run is found in the fallback', async (t) => {
+  const jobs = successfulJobs();
+  const missingJob = jobs.pop();
+  let timeReads = 0;
+  t.mock.method(Date, 'now', () => timeReads++ < 2 ? 0 : 1001);
+  await assert.rejects(waitCiWithMockGitHub(t, (url) => {
+    if (url.pathname.endsWith('/jobs')) return Response.json({ jobs });
+    if (url.searchParams.has('head_sha')) {
+      return Response.json({ workflow_runs: [] });
+    }
+    return Response.json({ workflow_runs: [releaseCiRun] });
+  }), (error) => error.message.includes(`missing required job '${missingJob.name}'`));
 });
 
 test('resolves only supported release tags', () => {

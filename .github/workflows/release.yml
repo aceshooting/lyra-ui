@@ -228,6 +228,23 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare shared source archive
+        env:
+          TAGS: ${{ needs.plan.outputs.tags }}
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/release-assets"
+          shared="$assets/source.tar"
+          for tag in $TAGS; do
+            source="$assets/${tag%@*}/${tag%@*}-${tag#*@}-source.tar"
+            if [[ -f "$shared" ]]; then
+              cmp "$source" "$shared"
+              rm -- "$source"
+            else
+              mv -- "$source" "$shared"
+            fi
+          done
+
       - name: Upload release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -249,6 +266,16 @@ jobs:
         with:
           name: release-assets
           path: ${{ runner.temp }}/release-assets
+
+      - name: Restore package source archives
+        env:
+          TAGS: ${{ needs.plan.outputs.tags }}
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/release-assets"
+          for tag in $TAGS; do
+            ln -T -- "$assets/source.tar" "$assets/${tag%@*}/${tag%@*}-${tag#*@}-source.tar"
+          done
 
       # No checkout: an empty repository fetches only the qualified commit, so no repository
       # script runs while the write token is present.
