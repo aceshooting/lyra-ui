@@ -110,6 +110,63 @@ it('preserves browser shortcuts in the picker wheel and keeps unmodified and Shi
   await input.hide();
 });
 
+it('reveals wheel keyboard destinations inside the column without scrolling an outer scrollport', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div
+    style="position:relative;block-size:240px;overflow:auto;--lr-positioning-strategy:absolute">
+    <div style="block-size:480px"></div>
+    <lr-time-input hour-format="24" value="08:14"></lr-time-input>
+    <div style="block-size:600px"></div>
+  </div>`);
+  const input = wrapper.querySelector('lr-time-input')!;
+  input.scrollIntoView({ block: 'center' });
+  await input.show();
+  const current = input.shadowRoot!.querySelector<HTMLButtonElement>('[data-column="minute"][data-value="14"]')!;
+  await focusByKeyboard(current);
+  const column = current.closest<HTMLElement>('[part="column"]')!;
+  wrapper.scrollTop += column.getBoundingClientRect().top - wrapper.getBoundingClientRect().top + 36;
+  expect(column.getBoundingClientRect().top).to.be.below(wrapper.getBoundingClientRect().top);
+  const outerPosition = wrapper.scrollTop;
+  const pagePosition = window.scrollY;
+
+  // Dispatch before the positioner responds to the scroll and relocates its clipped popup.
+  current.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+
+  const first = input.shadowRoot!.querySelector<HTMLButtonElement>('[data-column="minute"][data-value="0"]')!;
+  expect(input.shadowRoot!.activeElement === first).to.equal(true);
+  expect(first.getBoundingClientRect().top).to.be.at.least(column.getBoundingClientRect().top - 1);
+  expect(wrapper.scrollTop).to.equal(outerPosition);
+  expect(window.scrollY).to.equal(pagePosition);
+  await input.hide();
+});
+
+it('projects a bounded seconds grid once and reuses it on a chrome-only update', async () => {
+  const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="12" step="1"
+    min="00:00:01" max="23:59:58" value="08:14:30"></lr-time-input>`);
+  const seam = input as unknown as { validPickerGridMilliseconds(): number[] };
+  const original = seam.validPickerGridMilliseconds.bind(seam);
+  const candidates = original();
+  let visits = 0;
+  const observed = new Proxy(candidates, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) visits++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  seam.validPickerGridMilliseconds = () => observed;
+  await input.show();
+  expect(visits).to.equal(candidates.length);
+
+  input.label = 'Choose a time';
+  await input.updateComplete;
+
+  expect(visits).to.equal(candidates.length);
+  const options = (column: string) => input.shadowRoot!
+    .querySelectorAll(`[data-column="${column}"][role="option"]`).length;
+  expect([options('hour'), options('minute'), options('second'), options('dayPeriod')])
+    .to.deep.equal([12, 60, 60, 2]);
+  await input.hide();
+});
+
 it('opens the picker only on an available Alt+ArrowDown shortcut', async () => {
   const input = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="08:14"></lr-time-input>`);
   const root = input.shadowRoot!;

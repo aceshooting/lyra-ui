@@ -1,3 +1,4 @@
+import { revealRow } from '../../../internal/reveal-row.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
@@ -527,6 +528,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private segmentModelCache?: TimeSegmentModel;
   private pickerGridKey = '';
   private pickerGridMilliseconds: number[] = [];
+  private pickerColumnsCache?: { key: string; values: ReadonlyMap<SegmentName, (number | DayPeriod)[]> };
   private inputId = nextId('time-input');
   private labelId = nextId('time-input-label');
   private readonly supportingId = nextId('time');
@@ -1511,7 +1513,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       : this.renderSegment(part.type, invalid);
   }
 
-  private columnValues(name: SegmentName): Array<number | DayPeriod> {
+  private pickerColumns(order: readonly SegmentName[]): ReadonlyMap<SegmentName, (number | DayPeriod)[]> {
+    const selection = order.map((name) => name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name));
+    const key = JSON.stringify([this.step, this.min, this.max, this.defaultValue, this.value, order, selection]);
+    if (this.pickerColumnsCache?.key === key) return this.pickerColumnsCache.values;
+
     const numericStep = finiteNumber(Number(this.step), 60);
     const stepMilliseconds = numericStep > 0 ? numericStep * 1000 : 60_000;
     const stepBase = timeStepBaseMilliseconds(this.min, this.defaultValue);
@@ -1520,49 +1526,66 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       Math.abs(1000 % stepMilliseconds) <= 0.000_001 &&
       (baseRemainder <= 0.000_001 || stepMilliseconds - baseRemainder <= 0.000_001);
     const twelveHour = this.usesTwelveHour;
+    const columns = new Map<SegmentName, (number | DayPeriod)[]>();
     if (this.step === 'any' || (!parseTimeValue(this.min) && !parseTimeValue(this.max) && everyWholeSecondIsOnGrid)) {
-      if (name === 'dayPeriod') return ['am', 'pm'];
-      if (name === 'hour') {
-        return Array.from({ length: twelveHour ? 12 : 24 }, (_, index) => twelveHour ? index + 1 : index);
+      for (const name of order) {
+        columns.set(name, name === 'dayPeriod' ? ['am', 'pm'] : name === 'hour'
+          ? Array.from({ length: twelveHour ? 12 : 24 }, (_, index) => twelveHour ? index + 1 : index)
+          : Array.from({ length: 60 }, (_, value) => value));
       }
-      return Array.from({ length: 60 }, (_, value) => value);
+    } else {
+      this.projectPickerGrid(order, selection, twelveHour, columns);
     }
+    this.pickerColumnsCache = { key, values: columns };
+    return columns;
+  }
 
-    const candidates = this.validPickerGridMilliseconds();
-    const candidateValue = (segment: SegmentName, milliseconds: number): number | DayPeriod => {
+  private projectPickerGrid(
+    order: readonly SegmentName[],
+    selection: readonly (number | DayPeriod | null)[],
+    twelveHour: boolean,
+    columns: Map<SegmentName, (number | DayPeriod)[]>,
+  ): void {
+    const all = order.map(() => new Set<number | DayPeriod>());
+    const matching = order.map(() => new Set<number | DayPeriod>());
+    const values: (number | DayPeriod)[] = new Array(order.length);
+    const parts: Record<SegmentName, number | DayPeriod> = { hour: 0, minute: 0, second: 0, dayPeriod: 'am' };
+    for (const milliseconds of this.validPickerGridMilliseconds()) {
       const hour = Math.floor(milliseconds / 3_600_000);
-      if (segment === 'hour') return twelveHour ? hour % 12 || 12 : hour;
-      if (segment === 'minute') return Math.floor(milliseconds / 60_000) % 60;
-      if (segment === 'second') return Math.floor(milliseconds / 1000) % 60;
-      return hour >= 12 ? 'pm' : 'am';
-    };
-    const companions: [SegmentName, number | DayPeriod][] = [];
-    for (const companion of this.segmentOrder) {
-      if (companion === name) continue;
-      const current = companion === 'dayPeriod'
-        ? this.draft.dayPeriod
-        : this.segmentNumericValue(companion);
-      if (current !== null) companions.push([companion, current]);
+      parts.hour = twelveHour ? hour % 12 || 12 : hour;
+      parts.minute = Math.floor(milliseconds / 60_000) % 60;
+      parts.second = Math.floor(milliseconds / 1000) % 60;
+      parts.dayPeriod = hour >= 12 ? 'pm' : 'am';
+      // A candidate with one mismatched segment is valid only for that column. With more
+      // than one mismatch it can supply fallback choices but matches no column's companions.
+      let mismatch = -1;
+      let mismatches = 0;
+      for (let index = 0; index < order.length; index++) {
+        const part = parts[order[index]!];
+        values[index] = part;
+        all[index]!.add(part);
+        if (selection[index] !== null && selection[index] !== part) {
+          mismatch = index;
+          mismatches++;
+        }
+      }
+      if (mismatches === 0) {
+        for (let index = 0; index < order.length; index++) matching[index]!.add(values[index]!);
+      } else if (mismatches === 1) {
+        matching[mismatch]!.add(values[mismatch]!);
+      }
     }
-    const matching = candidates.filter((milliseconds) =>
-      companions.every(([companion, current]) => candidateValue(companion, milliseconds) === current)
-    );
-    const source = matching.length > 0 ? matching : candidates;
-    const values = new Set<number | DayPeriod>();
-    for (const milliseconds of source) {
-      values.add(candidateValue(name, milliseconds));
-    }
-
-    const selected = name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name);
-    if (
-      selected !== null &&
-      parseTimeValue(this.value) &&
+    const validSelection = parseTimeValue(this.value) &&
       isTimeInRange(this.value, this.min, this.max) &&
-      !hasTimeStepMismatch(this.value, this.step, this.min, this.defaultValue)
-    ) values.add(selected);
-    if (name === 'dayPeriod') return ['am', 'pm'].filter((period) => values.has(period as DayPeriod)) as DayPeriod[];
-    return [...values].filter((value): value is number => typeof value === 'number')
-      .sort((left, right) => left - right);
+      !hasTimeStepMismatch(this.value, this.step, this.min, this.defaultValue);
+    for (const [index, name] of order.entries()) {
+      const projected = matching[index]!.size ? matching[index]! : all[index]!;
+      const selected = selection[index];
+      if (selected != null && validSelection) projected.add(selected);
+      columns.set(name, name === 'dayPeriod'
+        ? (['am', 'pm'] as const).filter((period) => projected.has(period))
+        : [...projected].filter((value): value is number => typeof value === 'number').sort((left, right) => left - right));
+    }
   }
 
   /** Bounded projection of every whole-second point on the effective native time step grid. */
@@ -1606,7 +1629,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (isLiveDisabled(this) || shouldIgnoreNavigationKey(event)) return;
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     const current = event.currentTarget as HTMLButtonElement;
-    const column = current.closest('[role="listbox"]');
+    const column = current.closest<HTMLElement>('[role="listbox"]');
     const options = Array.from(column?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
       .filter((option) => !option.disabled);
     if (options.length === 0) return;
@@ -1618,12 +1641,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         ? options.length - 1
         : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
     for (const option of options) option.tabIndex = option === options[nextIndex] ? 0 : -1;
-    options[nextIndex]!.focus();
-    options[nextIndex]!.scrollIntoView({ block: 'nearest' });
+    const target = options[nextIndex]!;
+    target.focus({ preventScroll: true });
+    if (column) revealRow(column, target);
   };
 
-  private renderColumn(name: SegmentName): TemplateResult {
-    const values = this.columnValues(name);
+  private renderColumn(name: SegmentName, values: readonly (number | DayPeriod)[]): TemplateResult {
     const selectedValue = name === 'dayPeriod' ? this.draft.dayPeriod : this.segmentNumericValue(name);
     const hasSelection = selectedValue !== null && values.includes(selectedValue);
     const labels = name === 'dayPeriod' ? this.periodLabels : undefined;
@@ -1653,6 +1676,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   override render(): TemplateResult {
+    const columnOrder = this.popupHidden ? [] : this.segmentOrder;
+    const columns = columnOrder.length ? this.pickerColumns(columnOrder) : undefined;
     const visibleName = normalizeLabel(this.label);
     const hasNamedLabel = Boolean(visibleName) || this.hasLabelSlot;
     const hasLabel = hasNamedLabel || this.withLabel;
@@ -1723,7 +1748,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
           <div part="columns">
-            ${this.popupHidden ? nothing : this.segmentOrder.map((name) => this.renderColumn(name))}
+            ${columns ? columnOrder.map((name) => this.renderColumn(name, columns.get(name) ?? [])) : nothing}
           </div>
           ${this.hasFooterSlot
             ? html`<slot name="footer"></slot>`
