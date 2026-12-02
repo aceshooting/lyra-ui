@@ -1,3 +1,4 @@
+import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -8,7 +9,6 @@ import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { nextId } from '../../../internal/a11y.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import type { RetrievalChunk } from '../../../ai/types.js';
 import type { LyraChunk, LyraChunkInspectorEventMap } from '../chunk-inspector/chunk-inspector.class.js';
@@ -102,18 +102,6 @@ function validChunks(evidence: RetrievalStageEvidence | undefined): RetrievalChu
   return Array.isArray(evidence?.chunks)
     ? evidence.chunks.filter(isValidRetrievalChunk)
     : [];
-}
-
-function toLyraChunk(chunk: RetrievalChunk): LyraChunk {
-  return {
-    id: chunk.id,
-    text: chunk.text,
-    score: chunk.score,
-    sourceId: chunk.source.id,
-    title: normalizeLabel(chunk.source.name),
-    ...(chunk.locator ? { anchor: chunk.locator } : {}),
-    ...(chunk.locator?.kind === 'page' ? { page: chunk.locator.page } : {}),
-  };
 }
 
 export interface LyraRetrievalTraceEventMap {

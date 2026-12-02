@@ -7,7 +7,7 @@ import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { styles } from './commit-card.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
-import { GIT_STATUSES, type GitStatus } from '../../../internal/git-status.js';
+import { GIT_STATUS_KEY, GIT_STATUS_LETTER, GIT_STATUSES, type GitStatus } from '../../../internal/git-status.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
@@ -38,32 +38,8 @@ export interface CommitFileChange {
   status?: GitStatus;
 }
 
-const GIT_STATUS_LETTER: Partial<Record<GitStatus, string>> = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
-  untracked: 'U',
-  conflicted: 'C',
-  ignored: '!',
-};
-
 const MAX_DATE_EPOCH_MS = 8_640_000_000_000_000;
 const MAX_RENDERED_FILES = 500;
-
-/** The letters above are terse visual shorthand with no meaning to a screen reader, so each one
- *  also carries a localized expansion as its accessible name. Reuses `<lr-file-tree>`'s shared
- *  `gitStatus*` keys (the same `GitStatus` vocabulary) rather than minting commit-card-specific
- *  ones, so one `registerLyraLocale()` registration covers both components. */
-const GIT_STATUS_KEY: Record<GitStatus, string> = {
-  added: 'gitStatusAdded',
-  modified: 'gitStatusModified',
-  deleted: 'gitStatusDeleted',
-  renamed: 'gitStatusRenamed',
-  untracked: 'gitStatusUntracked',
-  conflicted: 'gitStatusConflicted',
-  ignored: 'gitStatusIgnored',
-};
 
 export interface LyraCommitCardEventMap {
   'lr-file-select': CustomEvent<{ filePath: string }>;

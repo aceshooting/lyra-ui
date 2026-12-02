@@ -14,7 +14,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
 import { styles } from './file-tree.styles.js';
-import { GIT_STATUSES, type GitStatus } from '../../../internal/git-status.js';
+import { GIT_STATUS_KEY, GIT_STATUS_LETTER, GIT_STATUSES, type GitStatus } from '../../../internal/git-status.js';
 export { GIT_STATUSES } from '../../../internal/git-status.js';
 export type { GitStatus } from '../../../internal/git-status.js';
 import type { LyraTree, LyraTreeNodeData, TreeBadge } from '../tree/tree.class.js';
@@ -196,16 +196,6 @@ function normalizeFileTreeSnapshot(value: unknown): {
   return { nodes: Object.freeze(rootDrafts.map((draft) => draft.normalized!)), truncated, limitReached };
 }
 
-const GIT_STATUS_LETTER: Record<GitStatus, string> = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
-  untracked: 'U',
-  conflicted: 'C',
-  ignored: '!',
-};
-
 const GIT_STATUS_TONE: Record<GitStatus, TreeBadge['tone']> = {
   added: 'success',
   untracked: 'success',
@@ -214,16 +204,6 @@ const GIT_STATUS_TONE: Record<GitStatus, TreeBadge['tone']> = {
   deleted: 'danger',
   conflicted: 'danger',
   ignored: 'neutral',
-};
-
-const GIT_STATUS_KEY: Record<GitStatus, string> = {
-  added: 'gitStatusAdded',
-  modified: 'gitStatusModified',
-  deleted: 'gitStatusDeleted',
-  renamed: 'gitStatusRenamed',
-  untracked: 'gitStatusUntracked',
-  conflicted: 'gitStatusConflicted',
-  ignored: 'gitStatusIgnored',
 };
 
 function baseName(path: string): string {

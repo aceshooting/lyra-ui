@@ -53,6 +53,17 @@ export class NativeModalCarrier {
     this.requested = modal !== null && !composedContains(modal, this.host);
   }
 
+  /** ARIA attributes for the ordinary panel. The native carrier owns them when requested. */
+  panelSemantics(open: boolean, label: string | null, titleId: string) {
+    const ownsDialogRole = open && !this.requested;
+    return {
+      role: ownsDialogRole ? 'dialog' : nothing,
+      modal: ownsDialogRole ? 'true' : nothing,
+      label: this.requested ? nothing : label ?? nothing,
+      labelledBy: !this.requested && label === null ? titleId : nothing,
+    };
+  }
+
   /** Wrap only the modal surface; the host and its authored children retain their ownership. */
   render(content: TemplateResult, semantics: NativeModalCarrierSemantics = {}): TemplateResult {
     if (!this.requested) {

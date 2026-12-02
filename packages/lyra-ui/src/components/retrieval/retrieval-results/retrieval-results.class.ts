@@ -1,3 +1,4 @@
+import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -29,7 +30,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { renderRetrievalMetadata } from '../retrieval-metadata.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -83,23 +84,6 @@ export interface RetrievalResultsSourceQuery {
   readonly groupOrder: LyraRetrievalResults['groupOrder'];
 }
 export type RetrievalResultsSource = LyraPageSource<RetrievalChunk, RetrievalResultsSourceQuery>;
-
-/** `RetrievalChunk` -> `lr-chunk-inspector`'s own `LyraChunk` display-row shape, per the mapping
- *  `RetrievalChunk`'s own doc comment (`src/ai/types.ts`) already specifies: `source.id -> sourceId`,
- *  `source.name -> title`. A structured `locator` is forwarded as `anchor`; page locators also
- *  supply the inspector's visible `page` without guessing at arbitrary metadata. */
-function toLyraChunk(chunk: RetrievalChunk): LyraChunk {
-  return {
-    id: chunk.id,
-    text: chunk.text,
-    score: chunk.score,
-    sourceId: chunk.source.id,
-    title: normalizeLabel(chunk.source.name),
-    anchor: chunk.locator,
-    page: chunk.locator?.kind === 'page' ? chunk.locator.page : undefined,
-  };
-}
-
 
 function safeScore(score: number): number {
   return finiteRange(score, 0, 0, 1);
@@ -645,7 +629,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   /** Chunk ids whose text is expanded, owned here so a row keeps it across scrolling and re-sorting. */
   @state() private expandedChunkIds: readonly string[] = [];
   /** A chunk id, or the literal `'base'` for the results container itself. */
-  private pendingFocusTarget: string | null | undefined;
+  private pendingFocusTarget?: { id: string | null; retainsFocus: () => boolean };
   private previousProcessedChunkIds: string[] = [];
   private focusRestoreGeneration = 0;
   private isMounting = true;
@@ -835,7 +819,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const focusedIndex = Math.max(0, previousIds.indexOf(focusedId));
     const nextChunks = this.errorText ? [] : this.processedChunks.chunks;
     if (nextChunks.length === 0) {
-      this.pendingFocusTarget = null;
+      this.pendingFocusTarget = { id: null, retainsFocus: captureFocusContinuity(this) };
       return;
     }
     const survivingIndex = nextChunks.findIndex(
@@ -845,7 +829,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       survivingIndex >= 0
         ? survivingIndex
         : Math.min(focusedIndex, nextChunks.length - 1);
-    this.pendingFocusTarget = nextChunks[nextIndex]!.id;
+    this.pendingFocusTarget = { id: nextChunks[nextIndex]!.id, retainsFocus: captureFocusContinuity(this) };
   }
 
   private sourceStatusInitialized = false;
@@ -922,7 +906,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const target = this.pendingFocusTarget;
     if (target === undefined) return;
     this.pendingFocusTarget = undefined;
-    void this.restoreControlledFocus(target, generation);
+    void this.restoreControlledFocus(target.id, generation, target.retainsFocus);
   }
 
   /** Announce whichever state this panel is presenting right now, at that state's own urgency.
@@ -942,10 +926,11 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   private async restoreControlledFocus(
     target: string | null,
-    generation: number
+    generation: number,
+    retainsFocus: () => boolean
   ): Promise<void> {
     await this.updateComplete;
-    if (generation !== this.focusRestoreGeneration || !this.isConnected) return;
+    if (generation !== this.focusRestoreGeneration || !retainsFocus()) return;
     if (target === null) {
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
       return;
@@ -954,7 +939,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       HTMLElement & { updateComplete?: Promise<unknown> }
     >(tag('virtual-list'));
     await virtualList?.updateComplete;
-    if (generation !== this.focusRestoreGeneration || !this.isConnected) return;
+    if (generation !== this.focusRestoreGeneration || !retainsFocus()) return;
     const roots: ParentNode[] = [this.renderRoot];
     if (virtualList?.shadowRoot) roots.push(virtualList.shadowRoot);
     const candidates = roots.flatMap((root) => [
@@ -975,7 +960,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
         element.getAttribute('data-chunk-id') === target
     ) as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
     await inspector?.updateComplete;
-    if (generation !== this.focusRestoreGeneration || !this.isConnected) return;
+    if (generation !== this.focusRestoreGeneration || !retainsFocus()) return;
     inspector?.shadowRoot
       ?.querySelector<HTMLButtonElement>('[part="open-button"]')
       ?.focus();

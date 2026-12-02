@@ -427,14 +427,15 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
       : typeof this.accessibleLabel === 'string' && this.accessibleLabel.trim()
         ? this.accessibleLabel
         : null;
+    const panelSemantics = this.nativeModal.panelSemantics(this.open, panelLabel, this.titleId);
     return this.nativeModal.render(html`
       <div part="backdrop" @click=${this.onBackdropClick}></div>
       <div
         part="panel"
-        role=${this.open && !this.nativeModal.requested ? 'dialog' : nothing}
-        aria-modal=${this.open && !this.nativeModal.requested ? 'true' : nothing}
-        aria-label=${!this.nativeModal.requested ? panelLabel ?? nothing : nothing}
-        aria-labelledby=${!this.nativeModal.requested && panelLabel === null ? this.titleId : nothing}
+        role=${panelSemantics.role}
+        aria-modal=${panelSemantics.modal}
+        aria-label=${panelSemantics.label}
+        aria-labelledby=${panelSemantics.labelledBy}
         tabindex="-1"
       >
         <div part="header">
