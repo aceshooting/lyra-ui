@@ -879,3 +879,16 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['temperature', 'temperatureMin', 'temperatureMax', 'temperatureStep'].map((key) => props[key])).to.deep.equal([1, 0, 2, 0.1]);
 });
+
+it('allows wrapped compact rows to shrink below their preferred minimum', async () => {
+  const el = await fixture<LyraModelSettingsPanel>(html`
+    <lr-model-settings-panel style="inline-size: 144px" layout="compact" .catalog=${CATALOG} model="mistral">
+    </lr-model-settings-panel>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  for (const part of ['model-row', 'temperature-row']) {
+    const row = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    expect(row.getBoundingClientRect().right, part).to.be.at.most(base.getBoundingClientRect().right);
+  }
+  expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
+});

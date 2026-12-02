@@ -110,6 +110,8 @@ export const styles = css`
     flex: 0 0 auto;
   }
   [part='confirm-prompt'] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }

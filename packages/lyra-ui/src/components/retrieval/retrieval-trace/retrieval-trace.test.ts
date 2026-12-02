@@ -1297,3 +1297,18 @@ it('reports first selection, chunk and stage changes once to a delegated disclos
     { kind: 'stage', stageId: 'retrieve', expanded: false },
   ]);
 });
+
+it('wraps a long unbroken disclosure label in both directions', async () => {
+  const stages: RetrievalStage[] = [
+    { id: 'retrieve', label: 'Retrieval'.repeat(60), kind: 'retrieve', startMs: 0, status: 'success', evidence: { text: 'Result' } },
+  ];
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await fixture<LyraRetrievalTrace>(html`
+      <lr-retrieval-trace dir=${dir} style="inline-size: 320px" .stages=${stages}></lr-retrieval-trace>
+    `);
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="evidence-toggle"]')!;
+    const label = toggle.lastElementChild!;
+    expect(label.getBoundingClientRect().width, dir).to.be.lessThan(toggle.clientWidth);
+    expect(toggle.scrollWidth, dir).to.be.at.most(toggle.clientWidth + 1);
+  }
+});

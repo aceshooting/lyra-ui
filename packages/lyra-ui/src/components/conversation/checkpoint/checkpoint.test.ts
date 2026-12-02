@@ -571,3 +571,14 @@ it('falls back to the default time when formatTimestamp throws', async () => {
   expect(el.shadowRoot!.querySelector('[part="timestamp"]')!.textContent).to.equal(expected);
   expect(expected!.trim().length).to.be.greaterThan(0);
 });
+
+it('wraps a long unbroken confirmation prompt in a narrow allocation', async () => {
+  const el = await fixture<LyraCheckpoint>(html`
+    <lr-checkpoint checkpoint-id="ck" style="inline-size: 180px"
+      .strings=${{ checkpointConfirmPrompt: 'Confirm'.repeat(60) }}></lr-checkpoint>
+  `);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!.click();
+  await el.updateComplete;
+  const group = el.shadowRoot!.querySelector<HTMLElement>('[part="confirm-group"]')!;
+  expect(group.scrollWidth).to.be.at.most(group.clientWidth + 1);
+});

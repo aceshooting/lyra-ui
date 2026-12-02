@@ -61,7 +61,13 @@ export const styles = css`
     ${focusRingInset}
   }
 
+  [part='evidence-toggle'] > :last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
   [part='evidence-toggle-icon'] {
+    flex: none;
     color: var(--lr-color-text-quiet);
   }
   ${disclosureChevron({

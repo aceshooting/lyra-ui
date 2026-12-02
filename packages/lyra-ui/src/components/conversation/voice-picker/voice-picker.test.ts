@@ -3593,3 +3593,29 @@ it('keeps a replacement preview playing when an unloaded resource rejects', asyn
     expect(previewButton(el).hasAttribute('data-playing')).to.equal(true);
   } finally { restore(); }
 });
+
+it('preserves the playing preview color and border while hovered and pressed', async () => {
+  const restore = stubMediaPlay(() => Promise.resolve());
+  try {
+    const el = await fixture<LyraVoicePicker>(html`
+      <lr-voice-picker .catalog=${PREVIEW_CATALOG} value="aria"
+        style="--lr-transition-interactive:none; --lr-voice-picker-preview-active-color:rgb(8, 24, 40); --lr-voice-picker-preview-active-border-color:rgb(16, 32, 48); --lr-voice-picker-preview-hover-color:rgb(72, 88, 104)">
+      </lr-voice-picker>
+    `);
+    const started = oneEvent(el, 'lr-preview-change');
+    const button = previewButton(el);
+    button.click();
+    await started;
+    await el.updateComplete;
+    await hoverUntilMatched(button, 'the playing preview receives the pointer');
+    expect(getComputedStyle(button).color).to.equal('rgb(8, 24, 40)');
+    expect(getComputedStyle(button).borderTopColor).to.equal('rgb(16, 32, 48)');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => button.matches(':active'));
+    expect(getComputedStyle(button).color).to.equal('rgb(8, 24, 40)');
+    expect(getComputedStyle(button).borderTopColor).to.equal('rgb(16, 32, 48)');
+  } finally {
+    await resetMouse();
+    restore();
+  }
+});

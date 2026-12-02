@@ -83,7 +83,7 @@ export const styles = css`
   :host([layout='compact']) [part='model-row'],
   :host([layout='compact']) [part='temperature-row'] {
     flex: 1 1 var(--lr-size-12rem);
-    min-inline-size: var(--lr-size-10rem);
+    min-inline-size: min(var(--lr-size-10rem), 100%);
   }
   :host([layout='compact']) [part='temperature-label'] {
     font-size: var(--lr-size-0-6875rem);

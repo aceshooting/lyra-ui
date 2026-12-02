@@ -39,12 +39,12 @@ export const styles = css`
     ${interactiveTransition}
     ${iconCentring}
   }
-  [part='preview-button']:hover:not(:disabled) {
+  [part='preview-button']:hover:where(:not(:disabled)) {
     border-color: var(--lr-voice-picker-trigger-hover-border-color, var(--lr-voice-picker-trigger-border-color, var(--lr-color-border)));
     background: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
   }
-  [part='preview-button']:active:not(:disabled) {
+  [part='preview-button']:active:where(:not(:disabled)) {
     background: ${activeFill('var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet))')};
     color: var(--lr-voice-picker-preview-hover-color, var(--lr-color-brand));
   }
