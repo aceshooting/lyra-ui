@@ -22,6 +22,8 @@ export const styles = css`
       'table-toggle'
       'table';
     grid-template-columns: minmax(0, 1fr);
+    /* The plot row (first unless the legend sits on top) takes what a maximized surface leaves. */
+    grid-template-rows: var(--_lr-fill-track, auto);
     align-items: start;
   }
   .config-slot {

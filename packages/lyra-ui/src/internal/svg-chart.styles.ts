@@ -11,15 +11,19 @@ export const svgChartStyles = css`
     min-inline-size: 0;
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-20rem);
+    block-size: var(--_lr-fill-block-size, auto);
   }
   [part='base'] {
     display: grid;
+    box-sizing: border-box;
+    block-size: var(--_lr-fill-stretch, auto);
+    grid-template-rows: var(--_lr-fill-track, auto);
     gap: var(--lr-space-s);
     min-inline-size: 0;
     color: var(--lr-color-text);
     overflow-wrap: anywhere;
   }
-  .graphic { position: relative; min-inline-size: 0; }
+  .graphic { position: relative; min-inline-size: 0; min-block-size: 0; }
   [part='plot'] { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
   g[role='button'] { cursor: pointer; }
   g[role='button']:where([data-muted]) { opacity: var(--lr-opacity-disabled); }

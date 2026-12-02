@@ -67971,8 +67971,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "keeps a constrained header fixed while the body owns deep-content scrolling",
+              "file": "src/components/layout/widget/widget-panel-geometry.test.ts",
+              "test": "keeps one header row with an ellipsized title at 320px",
               "kind": "320px allocation test signal"
             }
           ]
@@ -68066,6 +68066,7 @@
         "tests": [
           "src/components/layout/widget/viewport-modal-layering.test.ts",
           "src/components/layout/widget/widget-interaction.test.ts",
+          "src/components/layout/widget/widget-panel-geometry.test.ts",
           "src/components/layout/widget/widget-remediation.test.ts",
           "src/components/layout/widget/widget-views-normalization.test.ts",
           "src/components/layout/widget/widget-w13b-header-divider.test.ts",

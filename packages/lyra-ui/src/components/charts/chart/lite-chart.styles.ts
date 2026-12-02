@@ -11,7 +11,7 @@ export const styles = css`
     inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
-    block-size: auto;
+    block-size: var(--_lr-fill-block-size, auto);
     ${inlineSizeContainer}
     /* Same token names and fallback chain as chart.class.ts's --lr-chart-* set, so
        theming either component themes the other for free. Unlike chart.class.ts
@@ -37,6 +37,7 @@ export const styles = css`
     box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--_lr-fill-track, auto);
     grid-template-areas:
       'plot'
       'notice'
@@ -57,7 +58,7 @@ export const styles = css`
     grid-area: plot;
     display: block;
     inline-size: 100%;
-    block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
+    block-size: var(--_lr-fill-stretch, var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))));
     min-block-size: var(--lr-icon-button-size);
     overflow: hidden;
   }

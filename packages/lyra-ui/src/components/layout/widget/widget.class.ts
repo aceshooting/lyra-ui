@@ -182,6 +182,9 @@ export interface LyraWidgetEventMap {
  * an optional fullscreen-expand toggle. Fullscreen promotes the same host
  * element in place (a CSS state, not a clone/portal), so slotted content
  * (a chart, a running simulation, scroll position) survives the transition.
+ * A header without slotted actions or views stays one row: a long label truncates (its full text
+ * is the tooltip) beside the buttons. While fullscreen, charts, tables, heatmaps, treemaps, Sankey
+ * diagrams, funnels and gauges in the body fill its height as well as its width.
  *
  * @customElement lr-widget
  * @slot - The panel body.
@@ -898,14 +901,20 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         tabindex=${this.fullscreen ? '-1' : nothing}
         style=${styleMap(fullscreenInset ? { '--lr-widget-fullscreen-inset': fullscreenInset } : {})}
       >
-        <div part="header">
+        <div
+          part="header"
+          ?data-wraps=${this.slotPresence.has('actions') || views.length > 0}
+        >
           <div part="title">
             ${renderInertPresentation(
               html`<slot name="start"></slot>`,
               { part: 'icon', hidden: !this.slotPresence.has('start') },
             )}
             <div part="label-group">
-              <span part="label" ?hidden=${!hasLabel && !this.slotPresence.has('label')}
+              <span
+                part="label"
+                title=${hasLabel ? this.label : nothing}
+                ?hidden=${!hasLabel && !this.slotPresence.has('label')}
                 ><slot name="label" @slotchange=${this.onLabelSlotChange}
                   >${this.label}</slot
                 ></span

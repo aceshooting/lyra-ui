@@ -1,5 +1,6 @@
 import { activeFill, focusRing, focusRingInset, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
+import { fillAvailableProvider } from '../../../internal/fill-available.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -37,18 +38,32 @@ export const styles = css`
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     min-inline-size: 0;
     gap: var(--lr-widget-gap, var(--lr-space-s));
     padding: var(--lr-widget-header-padding, var(--lr-space-s) var(--lr-space-m));
     border-block-end: var(--lr-widget-header-divider, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
   }
+  /* A title-only header is one non-wrapping row: the title takes whatever the controls leave and
+     truncates; the built-in controls never shrink or move to a row of their own. Inline-size
+     containment keeps the nowrap label out of the card's min-content, so a long title truncates
+     instead of widening a grid track past its container. */
   [part="title"] {
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);
     flex: 1 1 auto;
+    min-inline-size: min(50%, var(--lr-size-8rem));
+    contain: inline-size;
+  }
+  /* Slotted actions or view toggles may need more room than one row leaves beside the title, so
+     that header wraps them onto a row of their own instead of squeezing them. */
+  [part="header"]:where([data-wraps]) {
+    flex-wrap: wrap;
+  }
+  [part="header"]:where([data-wraps]) [part="title"] {
     min-inline-size: 0;
+    contain: none;
   }
   [part="icon"] {
     display: inline-flex;
@@ -191,16 +206,29 @@ export const styles = css`
   [part="collapse-button"],
   [part="fullscreen-button"] {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     ${iconHitTarget}
     border: none;
+    padding: 0;
     background: transparent;
     color: var(--lr-color-text-quiet);
     border-radius: var(--lr-radius);
     font: inherit;
+    /* No line box: the glyph is the flex item itself (its inert wrapper is display: contents), so
+       no inherited line-height or baseline gap pushes it off the button's centre. */
+    line-height: 0;
     cursor: pointer;
     transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
+  }
+  [part="collapse-button"] > span,
+  [part="fullscreen-button"] > span {
+    display: contents;
+  }
+  [part="collapse-button"] svg,
+  [part="fullscreen-button"] svg {
+    display: block;
   }
   /* Each button's hover/active fill is scoped to its OWN --lr-widget-<part>-hover-* pair, mirroring
      the --lr-widget-view-toggle-hover-* pair above: a consumer retinting the shared
@@ -269,8 +297,12 @@ export const styles = css`
     background: var(--lr-widget-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-highest)));
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
   }
+  /* Maximized, the body hands its whole block size to the visuals it holds: each fill-aware
+     visual (charts, tables, diagrams, gauges) sizes to the height as well as the width. */
   :host([fullscreen]) [part="body"] {
     block-size: 100%;
+    box-sizing: border-box;
+    ${fillAvailableProvider}
   }
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part="header"] {
     padding: var(--lr-widget-header-padding, var(--lr-space-xs) var(--lr-space-s));

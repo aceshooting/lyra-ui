@@ -3,7 +3,8 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: inline-block;
-    inline-size: var(--lr-size-8em);
+    /* A maximized surface sizes the round gauge by its block size; max-inline-size keeps it square. */
+    inline-size: var(--_lr-fill-block-size, var(--lr-size-8em));
     aspect-ratio: 1;
     max-inline-size: 100%;
   }

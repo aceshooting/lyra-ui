@@ -3,6 +3,7 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: block;
+    block-size: var(--_lr-fill-block-size, auto);
     font-family: var(--lr-font);
     color: var(--lr-color-text);
   }

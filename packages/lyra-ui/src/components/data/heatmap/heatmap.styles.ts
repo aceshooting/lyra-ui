@@ -56,6 +56,11 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
   }
+  /* A maximized surface gives the heatmap its block size the way [fill] does: the scrollport takes
+     what the legend leaves. */
+  :host { block-size: var(--_lr-fill-block-size, auto); }
+  [part="base"] { block-size: var(--_lr-fill-stretch, auto); box-sizing: border-box; }
+  [part="grid"] { min-block-size: 0; }
   /* A suspended fitted bitmap can outlive its previous allocation. Keep that stale frame and
      its cell projection contained until the next visible draw restores their shared geometry. */
   /* fill: the host and base take a definite parent's block size, and the scrollport takes what the

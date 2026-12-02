@@ -106,14 +106,14 @@ export function dashboardPanelRole(options: LyraGenDashboardPanelOptions = {}): 
   const controls = Object.freeze({ expandable: options.expandable ?? true, collapsible: options.collapsible ?? false });
   return {
     tag: 'lr-widget',
-    properties: { label, sublabel: label },
+    properties: { label },
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
     children: true,
     hostProperties: ['expandable', 'collapsible'],
     prepareProperties: props => ({ ...props, ...controls }),
     useWhen: 'Frame one dashboard visual or a small group of them as a titled card; the host decides whether readers can maximize or collapse it.',
-    examples: [{ id: 'revenue-panel', type: 'panel', props: { label: 'Revenue', sublabel: 'Last 30 days' }, children: [{ id: 'revenue-text', type: 'text', text: 'Revenue grew 4% over the previous period.' }] }],
+    examples: [{ id: 'revenue-panel', type: 'panel', props: { label: 'Revenue' }, children: [{ id: 'revenue-text', type: 'text', text: 'Revenue grew 4% over the previous period.' }] }],
     load: () => import('@aceshooting/lyra-ui/components/lr-widget.js'),
     documentation: documentation('lr-widget'),
   };

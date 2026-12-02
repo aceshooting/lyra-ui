@@ -16,7 +16,7 @@ const overlayRoles = Object.keys(overlay.components).filter(role => !Object.hasO
 
 /** Authored independently of the reviewed examples; every overlay role needs one (checked below). */
 const scenarios: Readonly<Record<string, LyraGenNode>> = {
-  panel: { id: 'subject', type: 'panel', props: { label: 'Disk usage', sublabel: 'All volumes' }, children: [{ id: 'panel-text', type: 'text', text: '86% used across 4 volumes.' }] },
+  panel: { id: 'subject', type: 'panel', props: { label: 'Disk usage' }, children: [{ id: 'panel-text', type: 'text', text: '86% used across 4 volumes.' }] },
   gauge: { id: 'subject', type: 'gauge', props: { label: 'Disk usage', value: 86, min: 0, max: 100, valueText: '86%', thresholds: [{ at: 0, variant: 'success' }, { at: 70, variant: 'warning' }, { at: 85, variant: 'danger' }] } },
   sparkline: { id: 'subject', type: 'sparkline', props: { label: 'Error rate this week', values: [3, 2, 4, 1, 0, 2, 1], mark: 'bar', trend: 'negative' } },
   'progress-bar': { id: 'subject', type: 'progress-bar', props: { label: 'Backfill progress', value: 65, max: 100, withValue: true, variant: 'brand' } },

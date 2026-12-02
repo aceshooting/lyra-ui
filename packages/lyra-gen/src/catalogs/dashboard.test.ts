@@ -101,11 +101,12 @@ test('panel cards keep their maximize and collapse controls under host policy', 
   const overlay = dashboardCatalog();
   const panel = overlay.components['panel']!;
   assert.equal(panel.tag, 'lr-widget');
-  assert.deepEqual(Object.keys(panel.properties).sort(), ['label', 'sublabel']);
+  assert.deepEqual(Object.keys(panel.properties).sort(), ['label']);
   assert.deepEqual(panel.prepareProperties!({ label: 'Revenue' }), { label: 'Revenue', expandable: true, collapsible: false });
   const checked = (catalog: LyraGenCatalog, props: Record<string, unknown>) => validateView(view(catalog, { id: 'p', type: 'panel', props, children: [{ id: 't', type: 'text', text: 'Body' }] } as LyraGenNode), catalog).ok;
   assert.equal(checked(overlay, { label: 'Revenue' }), true);
   assert.equal(checked(overlay, {}), false, 'a panel needs its title');
+  assert.equal(checked(overlay, { label: 'Revenue', sublabel: 'Last 30 days' }), false, 'a panel header is one title line');
   assert.equal(checked(overlay, { label: 'Revenue', expandable: false }), false, 'generated content cannot remove maximize');
   assert.equal(checked(overlay, { label: 'Revenue', collapsible: true }), false, 'generated content cannot add collapse');
   const custom = dashboardCatalog(initialCatalog, { panel: { expandable: false, collapsible: true } }).components['panel']!;

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lyra-gen panel role - visual check</title>
+
+<style>
+  body { margin: 0; font-family: var(--lr-font-sans, system-ui); background: var(--lr-color-surface-lowered, var(--lr-color-surface)); color: var(--lr-color-text); }
+  header.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px; border-block-end: 1px solid var(--lr-color-border-subtle); }
+  header.bar h1 { font-size: 1.1rem; margin: 0; flex: 1 1 auto; }
+  main { padding: 20px; display: grid; gap: 28px; }
+  h2.section { font-size: 0.95rem; margin: 0 0 8px; color: var(--lr-color-text-quiet); text-transform: uppercase; letter-spacing: .04em; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .kpis { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+  .cell { min-inline-size: 0; }
+  .compare { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  .compare > div > h3 { font-size: .85rem; margin: 0 0 6px; color: var(--lr-color-text-quiet); }
+  @media (max-width: 700px) { .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Operations dashboard</h1>
+  <label><input type="checkbox" id="dark"> Dark</label>
+  <label><input type="checkbox" id="rtl"> RTL</label>
+</header>
+<main>
+  <section><h2 class="section">KPIs</h2><div class="kpis" id="kpis"></div></section>
+  <section><h2 class="section">New: panel role (lr-widget, maximize)</h2><div class="grid" id="panels"></div></section>
+  <section><h2 class="section">Side by side: current card + heading vs new panel</h2><div id="compare"></div></section>
+  <section><h2 class="section">Current (old) plain panel: card + heading</h2><div class="grid" id="old"></div></section>
+  <div style="block-size: 600px" aria-hidden="true"></div>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

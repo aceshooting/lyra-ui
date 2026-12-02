@@ -164,8 +164,8 @@ dashboards. Every role renders from plain bounded JSON; formatters, callbacks, c
 and row hooks stay host-owned and unreachable from generated content. It throws a `TypeError` when the
 base already defines one of the added roles.
 
-`panel` is the titled dashboard card (`lr-widget`): generated content supplies only `label`, an
-optional `sublabel` and its children. Every panel gets a maximize toggle that opens it fullscreen and
+`panel` is the titled dashboard card (`lr-widget`): generated content supplies only a one-line `label`
+and its children. Every panel gets a maximize toggle that opens it fullscreen and
 restores it in place (Escape and the backdrop also restore it); the collapse toggle is off. Both are
 host policy: `dashboardCatalog(base, { panel: { expandable, collapsible } })` changes them for every
 panel, and generated content can neither set them nor see them in the prompt. `dashboardPanelRole()`

@@ -3,7 +3,7 @@ import { css } from 'lit';
 export const styles = css`
   /* The viewBox follows this rendered box, so one user unit is one CSS pixel. */
   [part='plot'] {
-    block-size: var(--lr-sankey-height, clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem)));
+    block-size: var(--_lr-fill-stretch, var(--lr-sankey-height, clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))));
   }
 
   .node-shape,

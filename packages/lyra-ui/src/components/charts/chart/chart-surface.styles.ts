@@ -131,7 +131,7 @@ export const chartSurfaceStyles = css`
     inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
-    block-size: auto;
+    block-size: var(--_lr-fill-block-size, auto);
     ${inlineSizeContainer}
 
     --_lr-chart-grid-color: var(--lr-color-border-subtle);
@@ -146,7 +146,7 @@ export const chartSurfaceStyles = css`
     grid-area: plot;
     position: relative;
     inline-size: 100%;
-    block-size: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
+    block-size: var(--_lr-fill-stretch, var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px))));
     min-inline-size: 0;
   }
   ${chartDataTableStyles}
@@ -196,6 +196,7 @@ export function chartLegendPositionStyles(noticeArea: 'notice' | 'warning', comp
   const compactRows = unsafeCSS(compactToggle === undefined ? `'legend' '${noticeArea}'` : `'${noticeArea}' 'legend'`);
   return css`
   [part='base']:where(${toggle}[data-legend-position='top']) {
+    grid-template-rows: auto var(--_lr-fill-track, auto);
     grid-template-areas:
       'legend'
       'plot'

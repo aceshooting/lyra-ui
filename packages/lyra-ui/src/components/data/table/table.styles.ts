@@ -18,6 +18,7 @@ export const styles = css`
     min-inline-size: 0;
     display: block;
     inline-size: 100%;
+    block-size: var(--_lr-fill-block-size, auto);
     /* Public hooks stay undeclared on the host so a theme wrapper's values inherit through. The
        private defaults are consumed only as fallbacks below, and by minimumResizeWidth(). */
     --_lr-table-heat-tint-lo-default: var(--lr-color-brand-quiet);
@@ -27,7 +28,7 @@ export const styles = css`
   }
   [part='base'] {
     overflow: auto;
-    max-block-size: var(--lr-table-max-height, none);
+    max-block-size: var(--_lr-fill-stretch, var(--lr-table-max-height, none));
     /* Page flow below drops both; auto restores them only while inline content really overflows. */
     border: var(--lr-table-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-table-radius, var(--lr-radius-container));
