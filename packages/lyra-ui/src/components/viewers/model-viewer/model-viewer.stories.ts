@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-model-viewer.js';
+import type { LyraModelViewer } from '../../lr-model-viewer.js';
 import '../../lr-document-viewer.js';
 
 const meta: Meta = {
@@ -36,7 +37,12 @@ export const AuthoredCamera: Story = {
     name="Triangle"
     alt="One flat triangular face"
     .camera=${{ yaw: 0.6, pitch: 0.3, distance: 6, target: { x: 0, y: 0, z: 0 } }}
-  ></lr-model-viewer>`,
+  ></lr-model-viewer>
+  <button type="button" @click=${(event: Event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const viewer = button.previousElementSibling as LyraModelViewer;
+    viewer.camera = null;
+  }}>Reset to automatic fit</button>`,
 };
 export const Empty: Story = { render: () => html`<lr-model-viewer></lr-model-viewer>` };
 export const Unsupported: Story = {

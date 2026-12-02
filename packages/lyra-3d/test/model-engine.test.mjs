@@ -75,6 +75,25 @@ test('mesh fit, focus, selection and context restoration preserve owned model st
   h.engine.dispose(); assert.equal(h.frames.size, 0);
 });
 
+test('a host can own the initial fit without changing standalone engine defaults', { timeout: 5000 }, async () => {
+  const managed = harness();
+  const standalone = harness();
+  try {
+    await managed.engine.mount({}, managed.host, { fitOnLoad: false });
+    await standalone.engine.mount({}, standalone.host);
+    managed.engine.setData(input(), 0);
+    standalone.engine.setData(input(), 0);
+    await Promise.all([managed.whenLoaded(), standalone.whenLoaded()]);
+
+    assert.deepEqual(managed.viewport.orbit, DEFAULT_ORBIT_CAMERA);
+    assert.deepEqual(standalone.viewport.orbit.target, { x: 0.5, y: 0.5, z: 0 });
+    assert.deepEqual(managed.engine.fit().target, standalone.viewport.orbit.target);
+  } finally {
+    managed.engine.dispose();
+    standalone.engine.dispose();
+  }
+});
+
 test('pure point clouds delegate row picking and linear colors without disposing the shared viewport', { timeout: 5000 }, async () => {
   const h = harness(); await h.engine.mount({}, h.host);
   h.engine.setData({ format: 'xyz', bytes: utf8('0 0 0 128 128 128\n1 2 3 255 0 0\n') }, 0); await h.whenLoaded();

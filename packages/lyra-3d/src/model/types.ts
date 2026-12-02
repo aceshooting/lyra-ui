@@ -1,4 +1,4 @@
-import type { Lyra3dEngine } from '../core/contract.js';
+import type { Lyra3dEngine, Lyra3dHost } from '../core/contract.js';
 import type { Lyra3dOrbitCamera } from '../core/orbit.js';
 
 export type ModelFormat = 'gltf' | 'glb' | 'stl' | 'obj' | 'ply' | 'xyz' | 'pcd';
@@ -44,6 +44,12 @@ export interface ModelEngineData {
   readonly format: ModelFormat;
 }
 export interface ModelEngine extends Lyra3dEngine<ModelEngineData, Lyra3dOrbitCamera> {
+  /**
+   * Creates the viewport and mounts the engine. With `fitOnLoad: false`, the host owns the
+   * initial fit. By default the engine fits its first model when no camera has been set.
+   */
+  mount(container: HTMLElement, host: Lyra3dHost, options?: { readonly fitOnLoad?: boolean }): Promise<void>;
+
   /**
    * Prepare and atomically install owned input without changing setData's synchronous contract.
    * Always returns a Promise. Basic refusal reserves no revision; accepted deep failure does.

@@ -1114,32 +1114,28 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.thumbnailAbort = undefined;
     if (this.thumbnailCues.length) this.thumbnailCues = [];
     if (this.activeThumbnail) this.activeThumbnail = undefined;
-    const fetchTarget = resolveOwnerFetchTarget(this, this.thumbnails);
+    const source = this.thumbnails;
+    const fetchTarget = resolveOwnerFetchTarget(this, source);
     const AbortControllerCtor = fetchTarget?.view.AbortController;
     if (!fetchTarget || !AbortControllerCtor) return;
     const controller = new AbortControllerCtor();
     this.thumbnailAbort = controller;
+    const isCurrent = () => generation === this.thumbnailGeneration && this.isConnected
+      && this.thumbnails === source && this.ownerDocument.defaultView === fetchTarget.view;
     try {
       const response = await fetchTarget.view.fetch(fetchTarget.url, { signal: controller.signal });
-      if (
-        generation !== this.thumbnailGeneration ||
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== fetchTarget.view
-      ) return;
+      if (!isCurrent()) return;
       if (!response.ok) {
         discardBody(response);
         return;
       }
       const text = await readResponseText(response, MAX_THUMBNAIL_BYTES);
+      if (!isCurrent()) return;
       const { parseThumbnailVtt } = await import('./video-thumbnails.js');
-      if (
-        generation !== this.thumbnailGeneration ||
-        !this.isConnected ||
-        this.ownerDocument.defaultView !== fetchTarget.view
-      ) return;
+      if (!isCurrent()) return;
       this.thumbnailCues = parseThumbnailVtt(text, fetchTarget.url, fetchTarget.view.URL);
     } catch {
-      if (generation !== this.thumbnailGeneration || !this.isConnected) return;
+      if (!isCurrent()) return;
       this.thumbnailCues = [];
       this.activeThumbnail = undefined;
     } finally {

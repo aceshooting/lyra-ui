@@ -14,7 +14,7 @@ import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { isResourceLimitError, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { engine3dFailureReason, type Engine3dFallbackDetail, type Engine3dFallbackReason } from '../../../internal/engine-3d.js';
-import type { Engine3dInstance } from '../../../internal/engine-3d-loader.js';
+import type { Engine3dHost, Engine3dInstance } from '../../../internal/engine-3d-loader.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { modelEngineEnvironment, modelEngineLoader, supportsAsyncModelData } from './model-viewer-loader.js';
 import { MODEL_SOURCE_MAX_BYTES, DEFAULT_MODEL_CAMERA, readModelSource, resolveModelFormat, snapshotModelCamera, type LyraModelCamera, type LyraModelFormat, type LyraModelFormatPreference } from './model-viewer-source.js';
@@ -26,6 +26,10 @@ import { LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPrev
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraModelCamera, LyraModelFormat, LyraModelFormatPreference } from './model-viewer-source.js';
+
+interface ModelEngineInstance extends Engine3dInstance {
+  mount(container: HTMLElement, host: Engine3dHost, options?: { readonly fitOnLoad?: boolean }): Promise<void>;
+}
 
 type ModelStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error' | 'context-lost';
 
@@ -112,6 +116,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private _format: LyraModelFormatPreference = 'auto';
   private _camera?: LyraModelCamera;
   private authoredCamera = false;
+  private formatChangedByName = false;
 
   /**
    * URL of the model file. Fetched through the shared URL policy with a fixed 64 MiB ceiling; no parser may fetch dependencies.
@@ -137,7 +142,10 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
     const old = this._name;
     if (next === old) return;
     // A label-only rename keeps the loaded model; only a name that changes the detected format reloads.
-    if (this.nameChangesFormat(old, next)) this.retire();
+    if (this.nameChangesFormat(old, next)) {
+      this.formatChangedByName = true;
+      this.retire();
+    }
     this._name = next;
     this.requestUpdate('name', old);
   }
@@ -187,9 +195,9 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   /** Additional link relationships for the download link; `opener` is always removed. */
   @property() rel = '';
 
-  /** Orbit camera copied on assignment. Assigning a camera is silent; unsetting it returns to automatic fit. User camera changes emit `lr-camera-change`. */
+  /** Orbit camera copied on assignment. Assigning a camera is silent; assigning null or undefined returns to automatic fit. User camera changes emit `lr-camera-change`. */
   @property({ attribute: false, noAccessor: true }) get camera(): LyraModelCamera | undefined { return this._camera; }
-  set camera(value: LyraModelCamera | undefined) {
+  set camera(value: LyraModelCamera | null | undefined) {
     const next = value === undefined || value === null ? undefined : snapshotModelCamera(value);
     const old = this._camera;
     this._camera = next;
@@ -276,9 +284,12 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
         ? 'assertive'
         : this.status === 'ready' || this.status === 'empty' || this.status === 'loading' || this.status === 'context-lost' ? 'polite' : undefined,
     );
-    const nameOnly = changed.has('name') && !['src', 'mimeType', 'format'].some(key => changed.has(key))
-      && !this.nameChangesFormat(changed.get('name') as string, this.name);
-    if (!nameOnly && ['src', 'name', 'mimeType', 'format'].some(key => changed.has(key))) this.scheduleAfterUpdate(() => { void this.load(); });
+    // A format-changing write retires synchronously, even if a later write in this update
+    // restores the original filename. Reload based on that retirement, not the batched endpoints.
+    if (this.formatChangedByName || changed.has('src') || changed.has('mimeType') || changed.has('format')) {
+      this.formatChangedByName = false;
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
   }
 
   /** Whether swapping the display name changes the format the source would be parsed as. */
@@ -341,7 +352,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
       candidate = await modelEngineLoader.create();
       if (!current()) { candidate?.dispose(); return; }
       if (!candidate) { this.fail('engineUnavailable', 'unavailable'); return; }
-      const engine = candidate;
+      const engine: ModelEngineInstance = candidate;
       this.engine = engine;
       if (typeof engine.fit !== 'function') { this.fail('engineUnavailable', 'unavailable'); return; }
       this.lastStyle = undefined;
@@ -394,7 +405,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
             if (current()) this.fail('invalid', 'error', error);
           }
         },
-      });
+      }, { fitOnLoad: false });
       if (!current()) {
         if (this.engine === engine) { this.engine = undefined; engine.dispose(); }
         return;

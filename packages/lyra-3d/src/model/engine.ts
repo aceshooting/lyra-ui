@@ -100,6 +100,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
   let controller: AbortController | undefined; let mounted = false; let disposed = false; let pendingFailure = false; let pendingProgress: readonly [number, number] | undefined;
   let style: Lyra3dStyle = DEFAULT_LYRA_3D_STYLE; let state = emptyState();
   let camera: Lyra3dOrbitCamera = DEFAULT_ORBIT_CAMERA; let authoredCamera = false;
+  let fitOnLoad = true;
   let ambient: AmbientLight | undefined; let directional: DirectionalLight | undefined;
   const raycaster = new Raycaster(); const pointer = new Vector2(); const rayCamera = new PerspectiveCamera(LYRA_3D_FIELD_OF_VIEW * 180 / Math.PI);
   const paint = (): void => {
@@ -162,7 +163,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (disposed || (refreshing ? current !== refreshing : generation !== expected)) { release(candidate); return; }
       previous = current; current = candidate; committed = true;
       if (viewport && !candidate.points) viewport.world.add(parsed.object);
-      if ((!previous || refreshing) && !authoredCamera && viewport) fit();
+      if (fitOnLoad && (!previous || refreshing) && !authoredCamera && viewport) fit();
       paint(); completed?.(); if (previous?.parsed !== parsed) release(previous);
     } catch (error) {
       if (committed) current = previous;
@@ -178,9 +179,10 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
   };
   return {
     contract: LYRA_3D_CONTRACT,
-    async mount(container, nextHost) {
+    async mount(container, nextHost, options) {
       if (disposed || mounted) throw new Error('Model engine cannot be mounted twice');
       mounted = true; host = nextHost;
+      fitOnLoad = options?.fitOnLoad !== false;
       const created = (services.viewport ?? createLyra3dViewport)(container, {
         hover: (item) => { if (!disposed) host?.hover(item); },
         pick: (item, modifiers) => { if (!disposed) host?.pick(item, modifiers); },

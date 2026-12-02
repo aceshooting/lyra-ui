@@ -59,6 +59,30 @@ it('makes a host named by aria-label the region, honors instructions and strings
   viewer.setAttribute('aria-label', ''); await viewer.updateComplete;
   expect(viewer.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('');
 });
+it('lets the host own the automatic camera fit', async () => {
+  let options: unknown;
+  let fits = 0;
+  let host: Engine3dHost;
+  modelEngineLoader.override(async () => ({ createEngine: () => ({
+    contract: 1,
+    async mount(_container: HTMLElement, nextHost: Engine3dHost, mountOptions: unknown) {
+      host = nextHost;
+      options = mountOptions;
+    },
+    setData() { queueMicrotask(() => host.progress?.(1, 1)); },
+    setStyle() {},
+    setCamera() {},
+    resize() {},
+    fit() { fits++; return camera(); },
+    dispose() {},
+  }) }));
+  const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj"></lr-model-viewer>`);
+  await ready(viewer);
+  expect(options).to.deep.equal({ fitOnLoad: false });
+  expect(fits).to.equal(1);
+  expect(viewer.camera).to.deep.equal(camera());
+});
+
 it('marks the engine canvas decorative without making it focusable', async () => {
   const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj"></lr-model-viewer>`); await ready(viewer);
   const canvas = viewer.shadowRoot!.querySelector('[part="viewport"] canvas')!;
@@ -259,7 +283,7 @@ describe('public properties', () => {
     const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer></lr-model-viewer>`);
     viewer.camera = camera(); expect(viewer.camera!.distance).to.equal(10);
     expect(() => { viewer.camera = { ...camera(), target: { x: 0, y: Infinity, z: 0 } }; }).to.throw(TypeError); expect(viewer.camera!.distance).to.equal(10);
-    (viewer as { camera: unknown }).camera = null; expect(viewer.camera).to.equal(undefined);
+    viewer.camera = null; expect(viewer.camera).to.equal(undefined);
   });
   it('lets a strings override rename a reused key and a model key', async () => {
     const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj" .strings=${{ zoomIn: 'Rapprocher', modelViewerRotateLeft: 'Tourner à gauche', modelViewerViewport: 'Modèle interactif' }}></lr-model-viewer>`); await ready(viewer);
@@ -691,6 +715,17 @@ it('reloads when a name change alters the detected format', async () => {
   viewer.name = 'shape.stl';
   await viewer.updateComplete;
   expect((viewer as unknown as { status: string }).status).to.not.equal('ready');
+});
+
+it('reloads a retired model when the batched name returns to its original format', async () => {
+  const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} name="shape.obj"></lr-model-viewer>`);
+  await ready(viewer);
+  viewer.name = 'shape.stl';
+  viewer.name = 'shape.obj';
+  expect(disposed).to.equal(1);
+  await waitUntil(() => data.length === 2);
+  await ready(viewer);
+  expect(data.map(value => (value as { format: string }).format)).to.deep.equal(['obj', 'obj']);
 });
 
 describe('lr-model-viewer footer region', () => {
