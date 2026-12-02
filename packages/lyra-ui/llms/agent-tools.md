@@ -190,7 +190,9 @@ status change with its normalized status.
 **Registration:** In browser bundles, the JSON viewer, standalone copy button, and loading skeleton
 register only when their corresponding fallback or loading view renders. A successful synchronous custom
 renderer and plain text with copying disabled load none of those children. The host's
-`updateComplete` waits for the deferred registration and its child's first update when needed.
+`updateComplete` waits for the deferred registration and its child's first update when needed. On Node,
+the standard `@aceshooting/lyra-ui/components/lr-tool-result-view.js` entry registers its fallback
+children before server rendering.
 
 **Slots:** none.
 
@@ -5055,7 +5057,9 @@ With no details yet the body reads the localized `Pending`/`Running` while the c
 progress, and `No data` only for a terminal status.
 
 In browser bundles, collapsed calls do not load detail views. An expanded call registers the JSON
-viewer only for supplied arguments and the result view only for a supplied result.
+viewer only for supplied arguments and the result view only for a supplied result. On Node, the
+standard `@aceshooting/lyra-ui/components/lr-tool-call-block.js` entry registers both detail views
+before server rendering.
 
 **Properties:**
 
