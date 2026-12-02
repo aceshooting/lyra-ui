@@ -2400,8 +2400,10 @@ export class LyraSelect<
   private removeTag(value: string, index: number, event: Event): void {
     event.stopPropagation();
     if (this._selected[index] !== value) return;
+    const retainsFocus = captureFocusContinuity(this);
     if (!this.removeValueAt(index)) return;
     void this.updateComplete.then(() => {
+      if (!retainsFocus()) return;
       const buttons = [
         ...this.renderRoot.querySelectorAll<HTMLButtonElement>(
           '[part~="tag__remove-button"]'

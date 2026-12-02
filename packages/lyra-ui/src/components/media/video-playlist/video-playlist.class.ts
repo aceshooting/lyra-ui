@@ -8,7 +8,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -748,11 +748,13 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   };
 
   private focusItem(index: number): void {
-    if (!this.isEnabled(this.playlistVideos[index]!)) return;
+    const target = this.playlistVideos[index];
+    if (!target || !this.isEnabled(target)) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.navigationIndex = index;
     this.requestUpdate();
     void this.updateComplete.then(() => {
-      if (this.navigationIndex !== index) return;
+      if (this.navigationIndex !== index || this.playlistVideos[index] !== target || !retainsFocus()) return;
       this.shadowRoot?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)?.focus();
     });
   }

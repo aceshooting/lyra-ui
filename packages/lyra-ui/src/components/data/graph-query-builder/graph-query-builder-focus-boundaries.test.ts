@@ -22,6 +22,16 @@ function removeChip(chip: HTMLElement, value: string): void {
 }
 
 describe('lr-graph-query-builder removal focus', () => {
+  it('keeps the input listener’s chosen focus after a node chip is removed', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .nodeTypeOptions=${NODE_TYPE_OPTIONS}
+      .value=${query({ nodeTypes: ['person', 'organization'] })}></lr-graph-query-builder>`);
+    const outside = await fixture<HTMLButtonElement>(html`<button>Details</button>`);
+    el.addEventListener('lr-input', () => outside.focus());
+    removeChip(el.shadowRoot!.querySelector<HTMLElement>('[part="node-type-chips"] lr-chip')!, 'person');
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('moves focus to the adjacent node-type chip when the focused one is removed', async () => {
     const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder
       .nodeTypeOptions=${NODE_TYPE_OPTIONS} .value=${query({ nodeTypes: ['person', 'organization'] })}></lr-graph-query-builder>`);

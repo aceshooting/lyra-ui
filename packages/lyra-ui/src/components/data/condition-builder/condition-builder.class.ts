@@ -15,7 +15,7 @@ import type { LyraCombobox } from '../../forms/combobox/combobox.class.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraDateInput } from '../../forms/date-picker/date-input.class.js';
 import { styles } from './condition-builder.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -425,7 +425,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   private readonly fieldsSnapshot = new SnapshotProperty(EMPTY_FIELDS, normalizeFields);
   private readonly valueSnapshot = new SnapshotProperty(EMPTY_VALUE, normalizeConditionBuilderValue);
   private _disabled = false;
-  private pendingFocusAdd = false;
+  private pendingFocusAdd?: () => boolean;
   private editorRegistration?: Promise<unknown>;
 
   private get _fields(): readonly ConditionBuilderField[] {
@@ -635,7 +635,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     if (!this._value.conditions.some((c) => c.id === id)) return;
     const row = this.conditionElement(id);
     const active = shadowFocusTarget(this);
-    if (row && active && row.contains(active)) this.pendingFocusAdd = true;
+    if (row && active && row.contains(active)) this.pendingFocusAdd = captureFocusContinuity(this);
     const conditions = this._value.conditions.filter((c) => c.id !== id);
     this.commit({ ...this._value, conditions });
     this.emit('lr-remove-condition', Object.freeze({ conditionId: id }));
@@ -683,8 +683,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.editorRegistration = loadLazyChildren('condition-builder', this.renderRoot) ?? this.editorRegistration;
-    if (this.pendingFocusAdd) {
-      this.pendingFocusAdd = false;
+    const retainsFocus = this.pendingFocusAdd;
+    this.pendingFocusAdd = undefined;
+    if (retainsFocus?.()) {
       (this.renderRoot.querySelector('[part="add-button"]') as (HTMLElement & { focus(): void }) | null)?.focus();
     }
   }

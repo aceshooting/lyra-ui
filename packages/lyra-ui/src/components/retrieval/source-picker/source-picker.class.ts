@@ -23,7 +23,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -598,8 +598,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     if (!targetId) return;
     this.activeId = targetId;
     const generation = ++this.keyboardFocusGeneration;
+    const retainsFocus = captureFocusContinuity(this);
     void this.updateComplete.then(() => {
-      if (!this.isConnected || generation !== this.keyboardFocusGeneration)
+      if (!retainsFocus() || generation !== this.keyboardFocusGeneration)
         return;
       const currentIndex = this.visibleRows().findIndex(
         (row) => row.entry.id === targetId

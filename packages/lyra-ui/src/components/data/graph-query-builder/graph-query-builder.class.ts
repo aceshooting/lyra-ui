@@ -24,7 +24,7 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { styles } from './graph-query-builder.styles.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import {
@@ -543,10 +543,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   private pendingRemovalFocus?:
     | {
         kind: 'chip';
+        retainsFocus: () => boolean;
         group: 'relationship' | 'node-type';
         targetValue?: string;
       }
-    | { kind: 'saved'; targetId?: string };
+    | { kind: 'saved'; targetId?: string; retainsFocus: () => boolean };
   private removalFocusGeneration = 0;
   private readonly description = new HostDescriptionController(this, () => this.renderRoot.querySelector('[part="base"]'));
 
@@ -878,7 +879,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     const index = selected.indexOf(value);
     const survivors = selected.filter((candidate) => candidate !== value);
     const targetValue = survivors[Math.min(Math.max(index, 0), survivors.length - 1)];
-    this.pendingRemovalFocus = { kind: 'chip', group, targetValue };
+    this.pendingRemovalFocus = { kind: 'chip', group, targetValue, retainsFocus: captureFocusContinuity(this) };
     this.removalFocusGeneration++;
   }
 
@@ -950,7 +951,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         | readonly GraphQuerySavedItem[] | undefined) ?? [];
     const index = previous.findIndex((item) => item.id === focusedId);
     const target = this.savedQueries[Math.min(Math.max(index, 0), this.savedQueries.length - 1)];
-    this.pendingRemovalFocus = { kind: 'saved', targetId: target?.id };
+    this.pendingRemovalFocus = { kind: 'saved', targetId: target?.id, retainsFocus: captureFocusContinuity(this) };
     this.removalFocusGeneration++;
   }
 
@@ -962,7 +963,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     this.pendingRemovalFocus = undefined;
     const generation = this.removalFocusGeneration;
     this.scheduleAfterUpdate(() => {
-      if (generation !== this.removalFocusGeneration || !this.isConnected) return;
+      if (generation !== this.removalFocusGeneration || !pending.retainsFocus()) return;
       if (pending.kind === 'chip') {
         if (pending.targetValue) {
           const part = pending.group === 'relationship' ? 'relationship-chips' : 'node-type-chips';

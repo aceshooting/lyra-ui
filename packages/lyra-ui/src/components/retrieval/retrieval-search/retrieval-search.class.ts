@@ -32,7 +32,7 @@ import {
 } from '../../../internal/announcer.js';
 import { announceAfterFirstPaint } from '../retrieval-announcements.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { canonicalIdentityList, isRecord } from '../retrieval-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -388,12 +388,12 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
 
   private repairFocusAfterChipRemoval(
     index: number,
-    shouldRepair: boolean
+    retainsFocus: (() => boolean) | undefined
   ): void {
     const generation = ++this.chipFocusGeneration;
-    if (!shouldRepair) return;
+    if (!retainsFocus) return;
     void this.updateComplete.then(() => {
-      if (!this.isConnected || generation !== this.chipFocusGeneration) return;
+      if (!retainsFocus() || generation !== this.chipFocusGeneration) return;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>(
         `[part="filters"] ${tag('chip')}`
       );
@@ -407,14 +407,16 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   }
 
   private removeScope(value: string, shouldRepairFocus = false): void {
+    const retainsFocus = shouldRepairFocus ? captureFocusContinuity(this) : undefined;
     const scope = this.normalizedScope;
     const index = scope.indexOf(value);
     this.scope = scope.filter((s) => s !== value);
     this.emitFiltersChange();
-    this.repairFocusAfterChipRemoval(Math.max(0, index), shouldRepairFocus);
+    this.repairFocusAfterChipRemoval(Math.max(0, index), retainsFocus);
   }
 
   private removeFilter(key: string, shouldRepairFocus = false): void {
+    const retainsFocus = shouldRepairFocus ? captureFocusContinuity(this) : undefined;
     const filters = this.normalizedFilters;
     const index =
       this.normalizedScope.length + Object.keys(filters).indexOf(key);
@@ -422,7 +424,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     delete next[key];
     this.filters = next;
     this.emitFiltersChange();
-    this.repairFocusAfterChipRemoval(Math.max(0, index), shouldRepairFocus);
+    this.repairFocusAfterChipRemoval(Math.max(0, index), retainsFocus);
   }
 
   private onQueryInput = (e: CustomEvent<{ value: string }>): void => {
