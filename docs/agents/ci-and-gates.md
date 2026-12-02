@@ -534,21 +534,21 @@ other workspace packages' tests, i.e. what `full-engine.yml` covers weekly. It e
 per-commit equivalent, `test.sh` the pre-publish cross-browser sweep (not per commit).
 
 Five lanes (`chromium`, `firefox`, `webkit`, `visual`, `workspace`) run as parallel background
-processes after one shared `pnpm build`; `--serial` runs them one at a time. Lane steps keep their
+processes after one shared `pnpm build` when the host can fit them. A low page budget or
+`--serial` runs the lanes one at a time. Lane steps keep their
 order (the `chromium` lane is `check:component-quality:built` -> `test:ssr` -> `test:hydration` ->
 `test:hydration-fixtures` -> `test:coverage` -> `check:coverage-floors`). Each lane logs to its own file (path printed at start)
 and a failing lane's log is printed in full at the end.
 
 The `firefox`/`webkit` lanes run `test:full-engine-shard` with `WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=1`
 (the complete suite in one process) when the host affords one engine shard. The sweep budgets every
-core but two at two cores (and 1 GiB of available memory) per browser page; unset, it splits each
-engine into as many shard lanes as that budget leaves after the eight coverage shards, which run
-concurrently and are merged as in CI (`--serial` keeps one of each). `TEST_SH_ENGINE_SHARDS=<n>`
-pins `n` shard lanes, mirroring `full-engine.yml`, so a failing CI shard reproduces as the
-same-numbered local one; raising `WTR_LANE_CONCURRENCY` instead reintroduces the hover/paint
-flakiness above. **Shards multiply here and divide in CI:** locally every shard is another process
-on the same host, so the page count is `shards x (Firefox pages + WebKit pages)`; an over-large
-request is clamped to the budget with a warning rather than failing.
+core but two at two cores and 1 GiB of available memory per browser page. It reserves a page each
+for visual and workspace checks. Hydration fixtures use one page per engine and share the Chromium
+lane's capacity with coverage because the phases run in sequence. A two-page host runs the fixture
+engines one at a time. By default the sweep uses the remaining budget for Firefox and WebKit
+shards and runs up to eight coverage shards concurrently. `TEST_SH_ENGINE_SHARDS=<n>` sets the
+engine shard count and clamps oversized requests to the page budget. Match the count for the
+relevant CI engine to reproduce its shard numbering.
 
 ## Release integrity
 

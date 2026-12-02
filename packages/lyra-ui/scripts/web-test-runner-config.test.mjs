@@ -709,12 +709,12 @@ test('caps aggregate-sweep browser sessions independently of the host CPU count'
     const start = aggregateScript.indexOf(`lane_${lane}() {`);
     const end = aggregateScript.indexOf('\n}', start);
     assert.ok(start >= 0 && end > start, `scripts/test.sh must define lane_${lane}`);
+    const concurrency = lane === 'webkit'
+      ? 'WEBKIT_PAGES'
+      : `\\{WTR_LANE_CONCURRENCY\\[${lane}\\]\\}`;
     assert.match(
       aggregateScript.slice(start, end),
-      new RegExp(
-        `WTR_CONCURRENCY="\\$\\{WTR_LANE_CONCURRENCY\\[${lane}\\]\\}"`,
-        'u',
-      ),
+      new RegExp(`WTR_CONCURRENCY="\\$${concurrency}"`, 'u'),
       `${lane} must pass its assigned concurrency to Web Test Runner`,
     );
   }
@@ -725,23 +725,26 @@ test('sizes engine and coverage shards from the host page budget', () => {
   const script = readFileSync(resolve(packageDirectory, '../../scripts/test.sh'), 'utf8');
   assert.match(script, new RegExp(`\\nCOVERAGE_SHARDS=${COVERAGE_SHARD_TOTAL}\\n`, 'u'));
   assert.match(script, /local-parallelism\.mjs --cores-per-worker 2 --memory-per-worker-mb 1024\)/u);
-  const start = script.indexOf('if [[ -n "${TEST_SH_ENGINE_SHARDS:-}" ]]; then');
+  const start = script.indexOf('HYDRATION_FIXTURE_PAGES=3');
   const end = script.indexOf('\necho "page budget', start);
   assert.ok(start >= 0 && end > start, 'shard sizing must be available');
   const sizing = script.slice(start, end);
-  // [page budget, TEST_SH_ENGINE_SHARDS, serial, engine shards, concurrent coverage shards]
-  for (const [budget, requested, serial, shards, coverage] of [
-    [1, '', 0, 1, 1], [7, '', 0, 1, 2], [29, '', 0, 4, 8], [29, '', 1, 1, 1],
-    [7, '8', 0, 1, 2], [29, '8', 0, 5, 4], [39, '8', 0, 7, 4], [39, '2', 0, 2, 8], [4, '1', 0, 1, 1],
+  // [page budget, TEST_SH_ENGINE_SHARDS, serial, engine shards, coverage workers, serial result]
+  for (const [budget, requested, serial, shards, coverage, serialResult] of [
+    [1, '', 0, 1, 1, 1], [7, '', 0, 1, 1, 1], [10, '', 0, 1, 3, 0],
+    [29, '', 0, 3, 8, 0], [31, '', 0, 4, 8, 0], [29, '', 1, 1, 1, 1],
+    [7, '8', 0, 1, 1, 1], [29, '8', 0, 4, 7, 0], [39, '8', 0, 6, 7, 0],
+    [39, '2', 0, 2, 8, 0], [4, '1', 0, 1, 1, 1], [29, '2', 1, 2, 1, 1],
   ]) {
     const result = spawnSync('bash', ['-c', `
       PAGE_BUDGET=${budget} PER_SHARD_PAGES=5 COVERAGE_SHARDS=${COVERAGE_SHARD_TOTAL} SERIAL=${serial}
+      declare -A WTR_LANE_CONCURRENCY=([webkit]=4)
       TEST_SH_ENGINE_SHARDS='${requested}'
       ${sizing}
-      printf '%s %s\n' "$ENGINE_SHARDS" "$COVERAGE_PARALLEL"
+      printf '%s %s %s\n' "$ENGINE_SHARDS" "$COVERAGE_PARALLEL" "$SERIAL"
     `], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), `${shards} ${coverage}`, `budget ${budget}, requested ${requested || 'auto'}`);
+    assert.equal(result.stdout.trim().split('\n').at(-1), `${shards} ${coverage} ${serialResult}`, `budget ${budget}, requested ${requested || 'auto'}`);
   }
 });
 
@@ -753,7 +756,7 @@ function copyAggregateHelpers(directory) {
   }
 }
 
-function runAggregateFixture(script, serial, failure = '') {
+function runAggregateFixture(script, serial, failure = '', pageBudget) {
   const directory = mkdtempSync(join(tmpdir(), 'lyra-aggregate-'));
   try {
     for (const child of ['scripts', 'bin', 'logs']) mkdirSync(join(directory, child));
@@ -762,6 +765,9 @@ function runAggregateFixture(script, serial, failure = '') {
       join(directory, 'scripts', script),
     );
     copyAggregateHelpers(directory);
+    if (pageBudget !== undefined) {
+      writeFileSync(join(directory, 'packages/lyra-ui/scripts/local-parallelism.mjs'), `console.log(${pageBudget});\n`);
+    }
     const packageManager = JSON.parse(
       readFileSync(resolve(packageDirectory, '../../package.json'), 'utf8'),
     ).packageManager;
@@ -772,7 +778,7 @@ if [[ "$*" == '--version' ]]; then
   printf '%s\\n' '${packageManager.replace(/^pnpm@/u, '')}'
   exit 0
 fi
-printf '%s|%s|%s\\n' "$*" "\${WTR_BROWSER:-none}" "\${WTR_SHARD_INDEX:-0}" >> "$AGGREGATE_CALLS"
+printf '%s|%s|%s|%s|%s\\n' "$*" "\${WTR_BROWSER:-none}" "\${WTR_CONCURRENCY:-0}" "\${HYDRATION_FIXTURE_BROWSERS:-all}" "\${WTR_SHARD_INDEX:-0}" >> "$AGGREGATE_CALLS"
 if [[ -n "$AGGREGATE_FAILURE" && "$*" == *"$AGGREGATE_FAILURE"* && "\${WTR_SHARD_INDEX:-1}" == 1 ]]; then
   exit 23
 fi
@@ -803,6 +809,21 @@ fi
     rmSync(directory, { recursive: true, force: true });
   }
 }
+
+test('bounds hydration fixtures in normal and low-budget sweeps', () => {
+  for (const [pageBudget, fixtureBrowsers] of [[31, ['all']], [1, ['chromium', 'firefox', 'webkit']]]) {
+    const { status, output, calls } = runAggregateFixture('test.sh', false, '', pageBudget);
+    assert.equal(status, 0, output);
+    assert.deepEqual(
+      calls.filter(call => call.includes('test:hydration-fixtures')).map(call => call.split('|').slice(2, 4)),
+      fixtureBrowsers.map(browser => ['1', browser]),
+    );
+    if (pageBudget === 1) {
+      assert.match(output, /requires serial lanes/u);
+      assert.ok(calls.some(call => call.includes('test:full-engine-shard|webkit|2|')));
+    }
+  }
+});
 
 for (const serial of [false, true]) {
   const mode = serial ? 'serial' : 'parallel';

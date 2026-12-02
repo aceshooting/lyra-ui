@@ -22,16 +22,16 @@
 # printed in full at the end.
 #
 # Usage:
-#   ./scripts/test.sh                # run every lane in parallel (default)
+#   ./scripts/test.sh                # run in parallel when the host page budget permits
 #   ./scripts/test.sh --serial       # run lanes one at a time (lower-core machines)
 #   TEST_SH_SKIP_INSTALL=1 ./scripts/test.sh   # skip install + browser download
 #   TEST_SH_ENGINE_SHARDS=4 ./scripts/test.sh  # split each engine lane into exactly 4 parallel shards
 #                                              # (clamped to the host's page budget)
 #
-# Unset, the engine shard count and concurrent coverage shards are sized to the host: every core
-# but two at two cores per browser page (--serial keeps one shard). Set TEST_SH_ENGINE_SHARDS to
-# match a CI shard's numbering. Sharding is the ONLY safe way to spend
-# spare cores here. Raising a lane's own WTR_CONCURRENCY instead was measured to break
+# The sweep sizes engine and coverage shards to the host. The three single-page hydration
+# fixture workers share the Chromium lane's capacity with coverage. If the concurrent lanes
+# cannot fit, run serially. Set TEST_SH_ENGINE_SHARDS to match a CI shard's numbering.
+# Raising a lane's own WTR_CONCURRENCY was measured to break
 # native pointer capture isolation in Firefox and pointer/paint timing in WebKit. Firefox requires
 # one page per process; WebKit retains its bounded four-page allocation.
 # Sharding adds processes that each behave exactly like CI's, rather than fatter processes that
@@ -156,11 +156,24 @@ coverage_lane() {
   return "$failed"
 }
 
+hydration_fixture_lane() {
+  local -x WTR_CONCURRENCY="${WTR_LANE_CONCURRENCY[chromium]}" WTR_STRICT_CONSOLE=1
+  if (( PAGE_BUDGET >= HYDRATION_FIXTURE_PAGES )); then
+    pnpm --filter @aceshooting/lyra-ui test:hydration-fixtures
+    return
+  fi
+  local browser failed=0
+  for browser in chromium firefox webkit; do
+    HYDRATION_FIXTURE_BROWSERS="$browser" pnpm --filter @aceshooting/lyra-ui test:hydration-fixtures || failed=1
+  done
+  return "$failed"
+}
+
 lane_chromium() {
   pnpm --filter @aceshooting/lyra-ui check:component-quality:built
   pnpm --filter @aceshooting/lyra-ui test:ssr
   pnpm --filter @aceshooting/lyra-ui test:hydration
-  WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-ui test:hydration-fixtures
+  hydration_fixture_lane
   coverage_lane
   pnpm --filter @aceshooting/lyra-ui check:coverage-floors
   WTR_PORT="${WTR_LANE_PORTS[chromium]}" \
@@ -180,7 +193,7 @@ lane_firefox() {
 
 lane_webkit() {
   WTR_PORT="${WTR_LANE_PORTS[webkit]}" \
-    WTR_CONCURRENCY="${WTR_LANE_CONCURRENCY[webkit]}" \
+    WTR_CONCURRENCY="$WEBKIT_PAGES" \
     WTR_BROWSER=webkit WTR_STRICT_CONSOLE=1 \
     WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=1 \
     pnpm --filter @aceshooting/lyra-ui test:full-engine-shard
@@ -208,18 +221,30 @@ PER_SHARD_PAGES="$(( WTR_LANE_CONCURRENCY[firefox] + WTR_LANE_CONCURRENCY[webkit
 # coverage-shard-runner.mjs's COVERAGE_SHARD_TOTAL (a tooling test keeps them equal).
 COVERAGE_SHARDS=8
 
-# Shards MULTIPLY, they do not divide. In CI each shard owns its own runner, so its
-# WTR_CONCURRENCY is all that machine runs; here every shard is another process on the SAME host,
-# so the page count is shards x the sum of both engine allocations. Unset, the shard count is
-# whatever the page budget leaves after coverage; an explicit request is clamped to the budget
-# rather than failing, so it still runs at a size the machine can actually honor.
+HYDRATION_FIXTURE_PAGES=3
+AUXILIARY_PAGES=2 # One page each for the visual lane and the workspace CDN smoke test.
+# The hydration crawl has a two-page fallback probe. Prefer serial scheduling when the
+# full engine, hydration and auxiliary lanes cannot fit together.
+(( PAGE_BUDGET >= 2 )) || PAGE_BUDGET=2
+if (( !SERIAL && PAGE_BUDGET < PER_SHARD_PAGES + HYDRATION_FIXTURE_PAGES + AUXILIARY_PAGES )); then
+  echo "Page budget $PAGE_BUDGET requires serial lanes."
+  SERIAL=1
+fi
+
+# Hydration fixtures and coverage run sequentially in the Chromium lane, so they share the
+# same capacity. Keep the fixture minimum when clamping explicit engine shard requests.
+parallel_pages="$(( PAGE_BUDGET - AUXILIARY_PAGES ))"
 if [[ -n "${TEST_SH_ENGINE_SHARDS:-}" ]]; then
   ENGINE_SHARDS="$TEST_SH_ENGINE_SHARDS"
   if [[ ! "$ENGINE_SHARDS" =~ ^[1-9][0-9]*$ ]]; then
     echo "TEST_SH_ENGINE_SHARDS must be a positive integer; received: $ENGINE_SHARDS" >&2
     exit 2
   fi
-  max_shards="$(( PAGE_BUDGET / PER_SHARD_PAGES ))"
+  if (( SERIAL )); then
+    max_shards="$(( PAGE_BUDGET / PER_SHARD_PAGES ))"
+  else
+    max_shards="$(( (parallel_pages - HYDRATION_FIXTURE_PAGES) / PER_SHARD_PAGES ))"
+  fi
   (( max_shards < 1 )) && max_shards=1
   if (( ENGINE_SHARDS > max_shards )); then
     echo "TEST_SH_ENGINE_SHARDS=$ENGINE_SHARDS would run $((ENGINE_SHARDS * PER_SHARD_PAGES)) concurrent browser pages within a ${PAGE_BUDGET}-page budget; clamping to $max_shards to avoid timing-sensitive failures." >&2
@@ -228,16 +253,18 @@ if [[ -n "${TEST_SH_ENGINE_SHARDS:-}" ]]; then
 elif [[ "$SERIAL" == "1" ]]; then
   ENGINE_SHARDS=1
 else
-  ENGINE_SHARDS="$(( (PAGE_BUDGET - COVERAGE_SHARDS) / PER_SHARD_PAGES ))"
+  ENGINE_SHARDS="$(( (parallel_pages - COVERAGE_SHARDS) / PER_SHARD_PAGES ))"
   (( ENGINE_SHARDS < 1 )) && ENGINE_SHARDS=1
 fi
 COVERAGE_PARALLEL=1
 if [[ "$SERIAL" != "1" ]]; then
-  COVERAGE_PARALLEL="$(( PAGE_BUDGET - ENGINE_SHARDS * PER_SHARD_PAGES ))"
+  COVERAGE_PARALLEL="$(( parallel_pages - ENGINE_SHARDS * PER_SHARD_PAGES ))"
   (( COVERAGE_PARALLEL > COVERAGE_SHARDS )) && COVERAGE_PARALLEL="$COVERAGE_SHARDS"
   (( COVERAGE_PARALLEL < 1 )) && COVERAGE_PARALLEL=1
 fi
-echo "page budget $PAGE_BUDGET: $ENGINE_SHARDS engine shard(s) x $PER_SHARD_PAGES pages, $COVERAGE_PARALLEL concurrent coverage shard(s)"
+WEBKIT_PAGES="${WTR_LANE_CONCURRENCY[webkit]}"
+(( WEBKIT_PAGES <= PAGE_BUDGET )) || WEBKIT_PAGES="$PAGE_BUDGET"
+echo "page budget $PAGE_BUDGET: $ENGINE_SHARDS engine shard(s), $COVERAGE_PARALLEL concurrent coverage shard(s)"
 
 # One wtr process per engine shard. Ports stay deterministic and distinct for the same
 # EADDRINUSE reason the three base lanes do.
