@@ -164,8 +164,13 @@ describe('lr-code-editor rows', () => {
 });
 
 it('reads a live textarea line height without reacquiring computed styles on every scroll', async () => {
+  const blockStartPadding = 12;
   const el = await fixture<LyraCodeEditor>(html`
-    <lr-code-editor wrap="off" .value=${'code\n'.repeat(500)}></lr-code-editor>
+    <lr-code-editor
+      wrap="off"
+      style="--lr-code-editor-padding-block-start: ${blockStartPadding}px"
+      .value=${'code\n'.repeat(500)}
+    ></lr-code-editor>
   `);
   const editor = el.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
   const field = textareaOf(el);
@@ -178,7 +183,8 @@ it('reads a live textarea line height without reacquiring computed styles on eve
       return read.call(window, element, pseudo);
     };
     field.style.lineHeight = '20px';
-    editor.scrollTop = 1200;
+    // The line height calculations use the text origin inside the padded track.
+    editor.scrollTop = blockStartPadding + 1200;
     for (let i = 0; i < 4; i++) editor.dispatchEvent(new Event('scroll'));
     await el.updateComplete;
     expect(firstRow()).to.equal(41);
