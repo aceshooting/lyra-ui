@@ -3735,6 +3735,20 @@ focus. Home/End always resolve the first/last thread from that complete model, e
 starts in a middle window; group records, collapsed-group contents, and unavailable endpoint rows
 are skipped rather than becoming false boundaries.
 
+**Dragging managed rows.** Set `rows-draggable` (or `rowsDraggable = true`) to enable native
+drag-and-drop for rows rendered from `threads` or `dataSource`. The default is off. Slotted
+conversation items remain caller-owned. A managed row's native transfer carries its exact ID as
+`application/x-lyra-thread-id` and `text/plain` with `effectAllowed = 'copyMove'`. Read the
+custom format in the application's drop handler and use the ID to apply the drop. The list
+continues to handle selection, rename, and row actions as usual.
+
+- `lr-thread-drag-start` (cancelable) carries `ThreadRowDragDetail` with `conversationId` and `dataTransfer`.
+  The native transfer is already populated. The listener can customize it synchronously or
+  cancel the drag with `preventDefault()`.
+- `lr-thread-drag-end` carries the same detail shape when the original managed row receives the
+  native drag-end event. The ID is the one captured at drag start. The native transfer's
+  `dropEffect` reports the browser's final operation.
+
 **Full-source paging:** `dataSource: ThreadListSource | undefined` (attribute:
 false) takes display precedence over `threads` and the default slot. An invalid defined provider
 fails visibly; setting `undefined` restores the current legacy data/slotted precedence.
@@ -5906,6 +5920,10 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/conversation/thread-list/thread-list.class.js`.
   `ThreadListSourcePageChangeDetail {
     page: number;
+  }`
+  `ThreadRowDragDetail {
+    readonly conversationId: string;
+    readonly dataTransfer: DataTransfer;
   }`
 
 - **`components-conversation-transcript-feed-transcript-feed-contracts`** — Supporting data types and helpers for this component family.

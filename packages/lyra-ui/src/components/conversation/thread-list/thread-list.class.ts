@@ -99,10 +99,18 @@ export interface ThreadListSourcePageChangeDetail {
   page: number;
 }
 
+/** Identity and native transfer for a managed row's drag session. */
+export interface ThreadRowDragDetail {
+  readonly conversationId: string;
+  readonly dataTransfer: DataTransfer;
+}
+
 export interface LyraThreadListEventMap {
   'lr-source-page-change-request': CustomEvent<ThreadListSourcePageChangeDetail>;
   'lr-source-page-change': CustomEvent<ThreadListSourcePageChangeDetail>;
   'lr-select': CustomEvent<{ conversationId: string }>;
+  'lr-thread-drag-start': CustomEvent<ThreadRowDragDetail>;
+  'lr-thread-drag-end': CustomEvent<ThreadRowDragDetail>;
   'lr-thread-pin': CustomEvent<{ conversationId: string; pinned: boolean }>;
   'lr-thread-archive': CustomEvent<{
     conversationId: string;
@@ -232,6 +240,11 @@ const THREADS_AND_SLOTTED_CONTENT_WARNING =
  *   the component rather than by the host: an accepted pagination request, the reset to page 0
  *   after a query input changes, the provider's correction of an out-of-range page, or the jump
  *   to the page holding `activeConversationId`. A host assignment never fires it.
+ * @event lr-thread-drag-start - Cancelable native drag proposal from a managed row with `rows-draggable`.
+ *   `detail: { conversationId, dataTransfer }`. The native transfer already contains the exact ID
+ *   under `application/x-lyra-thread-id` and `text/plain`. Vetoing cancels the native drag.
+ * @event lr-thread-drag-end - The original row received the native drag-end event.
+ *   `detail: { conversationId, dataTransfer }` retains the drag-start conversation identity.
  * @event lr-retry-request - Cancelable retry proposal before the default retry action. `detail: null`.
  *   The built-in `[part='retry-button']` was activated, only rendered while
  *   `error` is set. Cancelable: the default action clears `error`; `preventDefault()` leaves it
@@ -415,6 +428,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   );
 
   override adoptedCallback(): void {
+    this.activeRowDrag = undefined;
     this.focusTaskGeneration++;
     this.stopPendingFocus?.();
     super.adoptedCallback();
@@ -641,6 +655,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Data mode only: built-in icon buttons rendered into each row's `actions` slot, in display order. */
   @property({ attribute: false }) rowActions: readonly ThreadRowAction[] = [];
+
+  /** Opts managed array and provider rows into native drag-and-drop. Slotted rows stay caller-owned. */
+  @property({ type: Boolean, attribute: 'rows-draggable' }) rowsDraggable = false;
 
   /** Data mode only: appended after any built-in `rowActions` buttons in the same row's `actions`
    *  slot -- the escape hatch for a fully custom per-row action surface (e.g. an `<lr-dropdown>`
@@ -952,6 +969,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.activeRowDrag = undefined;
     this.excerptObservationGeneration++;
     this.excerptObserver.clear();
     this.excerptRoot = undefined;
@@ -1559,6 +1577,41 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     `;
   }
 
+  private activeRowDrag?: { row: EventTarget; conversationId: string };
+
+  private startRowDrag(event: DragEvent, thread: LyraChatThread): void {
+    const row = event.currentTarget;
+    const transfer = event.dataTransfer;
+    if (!row || event.composedPath()[0] !== row || event.defaultPrevented || !transfer ||
+      !this.rowsDraggable || !this.canUseThread(thread)) return;
+    this.activeRowDrag = undefined;
+    const conversationId = thread.id;
+    transfer.setData('application/x-lyra-thread-id', conversationId);
+    transfer.setData('text/plain', conversationId);
+    transfer.effectAllowed = 'copyMove';
+    const detail = Object.freeze({ conversationId, dataTransfer: transfer });
+    if (this.emit('lr-thread-drag-start', detail, { cancelable: true }).defaultPrevented) {
+      event.preventDefault();
+      return;
+    }
+    if (!this.isConnected) return;
+    const active = this.activeRowDrag = { row, conversationId };
+    queueMicrotask(() => {
+      if (event.defaultPrevented && this.activeRowDrag === active) this.activeRowDrag = undefined;
+    });
+  }
+
+  private finishRowDrag = (event: DragEvent): void => {
+    const active = this.activeRowDrag;
+    if (!active || active.row !== event.currentTarget || event.composedPath()[0] !== active.row) return;
+    this.activeRowDrag = undefined;
+    if (!event.dataTransfer) return;
+    this.emit('lr-thread-drag-end', Object.freeze({
+      conversationId: active.conversationId,
+      dataTransfer: event.dataTransfer,
+    }));
+  };
+
   private renderRow = (item: unknown): unknown => {
     const thread = item as LyraChatThread;
     const source = sourceThread(thread);
@@ -1572,6 +1625,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         ?active=${thread.id === this.activeConversationId}
         size=${this.size ?? 'm'}
         .withoutRename=${this.withoutRename}
+        draggable=${this.rowsDraggable ? 'true' : nothing}
+        @dragstart=${this.rowsDraggable ? (event: DragEvent) => this.startRowDrag(event, thread) : nothing}
+        @dragend=${this.finishRowDrag}
         @lr-select=${(e: Event) => {
           e.stopPropagation();
           // Descendant controls can also dispatch selection events.
@@ -1840,7 +1896,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
                 ? guard([this.withoutGroupIcon], () => (group: LyraVirtualListGroup) => this.renderStickyGroup(group))
                 : undefined}
               .renderItem=${guard([
-                this.activeConversationId, this.size, this.withoutRename, this.withoutPinIcon, this.withoutGroupIcon, this.rowActions,
+                this.activeConversationId, this.size, this.withoutRename, this.withoutPinIcon, this.withoutGroupIcon, this.rowActions, this.rowsDraggable,
                 this.renderStart, this.renderRowContent, this.renderExcerpt, this.renderMeta,
                 this.renderActions, this.wrapRow, this.strings, this.effectiveLocale, this.effectiveDirection,
               ], () => (item: unknown) => this.renderItem(item))}

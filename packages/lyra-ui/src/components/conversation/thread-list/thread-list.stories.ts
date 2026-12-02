@@ -736,3 +736,25 @@ export const ThemedSearchField: Story = {
     </div>
   `,
 };
+
+export const DraggableRows: Story = {
+  render: () => html`
+    <div style="display:grid;gap:var(--lr-space-m);inline-size:320px;">
+      <div style="block-size:240px;">
+        <lr-thread-list rows-draggable .threads=${threads.slice(0, 3)}></lr-thread-list>
+      </div>
+      <div
+        @dragover=${(event: DragEvent) => {
+          if (event.dataTransfer?.types.includes('application/x-lyra-thread-id')) event.preventDefault();
+        }}
+        @drop=${(event: DragEvent) => {
+          const id = event.dataTransfer?.getData('application/x-lyra-thread-id');
+          if (!id) return;
+          event.preventDefault();
+          const target = event.currentTarget as HTMLElement;
+          target.querySelector('output')!.textContent = id;
+        }}
+      >Drop a thread here. Thread ID: <output>None</output></div>
+    </div>
+  `,
+};

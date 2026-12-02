@@ -1799,6 +1799,7 @@ export type {
   ThreadListSourcePageChangeDetail,
   ThreadListSourceQuery,
   ThreadRowAction,
+  ThreadRowDragDetail,
 } from './components/conversation/thread-list/thread-list.class.js';
 export type {
   LyraVoiceCatalogEntry,
