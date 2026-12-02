@@ -647,6 +647,24 @@ it('shows a mask-image edge fade on the horizontally-scrolling segment row once 
   expect(maskImage).to.contain('gradient');
 });
 
+it('reveals the projected caret after the native input commits text', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div style="inline-size: 320px">
+      <lr-otp-input style="--segment-size: 3rem" length="12"></lr-otp-input>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-otp-input') as LyraOtpInput;
+  const control = controlOf(el);
+  const row = fieldOf(el);
+  await focusByKeyboard(control);
+  expect(row.scrollWidth).to.be.greaterThan(row.clientWidth);
+  control.value = '123456789';
+  control.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  await el.updateComplete;
+  expect(activeIndexOf(el)).to.equal(9);
+  await waitUntil(() => segmentOf(el, 9).getBoundingClientRect().right <= row.getBoundingClientRect().right + 1);
+});
+
 it('leaves a segment row that fits completely unmasked', async () => {
   const el = await fixture<LyraOtpInput>(
     html`<lr-otp-input label="Code"></lr-otp-input>`

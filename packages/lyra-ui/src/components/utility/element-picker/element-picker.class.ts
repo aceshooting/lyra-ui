@@ -336,6 +336,8 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     const viewportBlock = doc.documentElement.clientHeight;
     const rtl = this.effectiveDirection === 'rtl';
     const start = rtl ? viewportInline - rect.right : rect.left;
+    const end = viewportInline - start - rect.width;
+    const alignEnd = end < start;
     const above = rect.bottom + TOOLTIP_FLIP_MARGIN > viewportBlock && rect.top > TOOLTIP_FLIP_MARGIN;
     const px = (value: number): string => `${Math.round(value * 100) / 100}px`;
     return {
@@ -347,7 +349,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
       },
       tooltip: {
         'inset-block-start': px(above ? rect.top : rect.bottom),
-        'inset-inline-start': px(Math.max(0, start)),
+        [alignEnd ? 'inset-inline-end' : 'inset-inline-start']: px(Math.max(0, alignEnd ? end : start)),
       },
       above,
     };

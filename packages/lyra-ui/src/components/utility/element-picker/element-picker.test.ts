@@ -64,6 +64,28 @@ describe('<lr-element-picker>', () => {
     await resetMouse();
   });
 
+  for (const dir of ['ltr', 'rtl']) {
+    it(`keeps a readable tooltip at the viewport inline end in ${dir}`, async () => {
+      const root = await fixture<HTMLElement>(html`
+        <div dir=${dir}>
+          <button type="button" aria-label="Identify this edge target"
+            style="position:fixed;inset-block-start:32px;inset-inline-end:2px;inline-size:24px;block-size:24px">
+          </button>
+          <lr-element-picker active></lr-element-picker>
+        </div>
+      `);
+      const picker = root.querySelector('lr-element-picker')!;
+      const target = root.querySelector('button')!;
+      await moveTo(target);
+      await waitUntil(() => picker.shadowRoot!.querySelector('[part="tooltip"]') !== null);
+      const tooltip = picker.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+      const box = tooltip.getBoundingClientRect();
+      expect(box.width).to.be.greaterThan(100);
+      expect(box.left).to.be.at.least(-1);
+      expect(box.right).to.be.at.most(document.documentElement.clientWidth + 1);
+    });
+  }
+
   it('renders nothing visible and binds nothing while inactive', async () => {
     const { picker, root } = await stage();
     expect(picker.active).to.equal(false);

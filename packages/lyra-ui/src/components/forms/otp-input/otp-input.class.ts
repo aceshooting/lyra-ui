@@ -494,8 +494,14 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.activeSegmentIndex = next;
     const caret = this.normalizedSegmentValues().slice(0, next).filter(Boolean).length;
     this.control?.setSelectionRange(caret, caret);
+    this.revealActiveSegment();
+  }
+
+  private revealActiveSegment(): void {
+    const index = this.activeSegmentIndex;
     void this.updateComplete.then(() => {
-      const segment = this.renderRoot.querySelectorAll<HTMLElement>('[part~="segment"]')[next];
+      if (!this.isConnected || this.activeSegmentIndex !== index) return;
+      const segment = this.renderRoot.querySelectorAll<HTMLElement>('[part~="segment"]')[index];
       segment?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }
@@ -811,6 +817,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     }
     this.touched = true;
     this.value = next;
+    this.revealActiveSegment();
     relayNativeEvent(this, event);
     this.emit('lr-input', { value: next });
     this.completeIfTransition(previousFilled);
