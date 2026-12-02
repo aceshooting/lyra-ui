@@ -90,6 +90,7 @@ it('keeps an explicitly empty axis labeled and free of inspectable intervals', a
   expect(parts(strip, 'base')[0]!.getAttribute('aria-label')).to.equal('Daily activity');
   expect(parts(strip, 'summary')[0]!.textContent).to.equal('No activity recorded');
   expect(strip.shadowRoot!.querySelectorAll('[role="listitem"], tbody tr').length).to.equal(0);
+  expect(parts(strip, 'legend').length).to.equal(0);
   await expect(strip).to.be.accessible();
   strip.max = 0;
   await strip.updateComplete;

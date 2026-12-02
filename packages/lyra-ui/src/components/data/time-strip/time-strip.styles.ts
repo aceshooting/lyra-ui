@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorTextureStyles } from '../../../internal/forced-color-chart.js';
 import { focusRing } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -58,9 +59,10 @@ export const styles = css`
     --_lr-time-strip-hatch-ink: var(--_lr-time-strip-hatch, var(--lr-color-text, CanvasText));
     /* Scale the stripes with the inherited type before the document theme loads. */
     --_lr-time-strip-hatch-stroke: var(--lr-border-width-thin, calc(1lh / 16));
-    background-image: repeating-linear-gradient(-45deg,
+    --_lr-time-strip-hatch-texture: repeating-linear-gradient(-45deg,
       var(--_lr-time-strip-hatch-ink) 0 var(--_lr-time-strip-hatch-stroke),
       transparent var(--_lr-time-strip-hatch-stroke) var(--lr-space-2xs, calc(1lh / 8)));
+    background-image: var(--_lr-time-strip-hatch-texture);
   }
   [part='segment'] {
     position: absolute;
@@ -173,12 +175,25 @@ export const styles = css`
     z-index: var(--lr-layer-popover);
   }
   @media (forced-colors: active) {
+    ${forcedColorTextureStyles}
     [part='segment'], .swatch {
       forced-color-adjust: none;
       color: CanvasText;
       box-shadow: none;
     }
-    :is([part='segment'], .swatch):where([data-hatch]) { --_lr-time-strip-hatch-ink: Canvas; }
+    :is([part='segment'], .swatch)[data-encoding] {
+      --_lr-chart-pattern-ink: Canvas;
+      --_lr-time-strip-hatch-ink: Canvas;
+      background-size: auto, var(--_lr-chart-pattern-step) var(--_lr-chart-pattern-step);
+      background-image: var(--_lr-time-strip-hatch-texture, none), var(--_lr-chart-pattern);
+    }
+    :is([part='segment'], .swatch)[data-encoding]:where([data-style='outline'], [data-style='pattern']) {
+      --_lr-chart-pattern-ink: CanvasText;
+    }
+    :is([part='segment'], .swatch)[data-encoding]:where([data-style='pattern']) {
+      --_lr-time-strip-hatch-texture: repeating-linear-gradient(45deg, CanvasText 0 var(--lr-border-width-thin),
+        transparent var(--lr-border-width-thin) var(--lr-space-2xs));
+    }
     [part='segment-label'] { color: CanvasText; background-color: Canvas; }
     [part='band'], .band-swatch { forced-color-adjust: none; background-color: CanvasText; }
     [part='mark'] { forced-color-adjust: none; border-inline-color: CanvasText Canvas; }

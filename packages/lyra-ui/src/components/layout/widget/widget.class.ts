@@ -877,7 +877,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   override render(): TemplateResult {
     const hasLabel = (this.label ?? '').length > 0;
     const hasSublabel = (this.sublabel ?? '').length > 0;
+    const hasTitle = hasLabel || hasSublabel || this.slotPresence.has('label') ||
+      this.slotPresence.has('sublabel') || this.slotPresence.has('start');
     const views = this.views;
+    const hasActions = this.slotPresence.has('actions') || views.length > 0;
     const fullscreenInset = sanitizeCssInset(this.fullscreenInset);
     const backdropInset = sanitizeCssInset(this.backdropInset);
     return this.nativeModal.render(html`
@@ -903,9 +906,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       >
         <div
           part="header"
-          ?data-wraps=${this.slotPresence.has('actions') || views.length > 0}
+          ?data-wraps=${hasActions}
+          ?hidden=${!(hasTitle || hasActions || this.collapsible || this.expandable)}
         >
-          <div part="title">
+          <div part="title" ?hidden=${!hasTitle}>
             ${renderInertPresentation(
               html`<slot name="start"></slot>`,
               { part: 'icon', hidden: !this.slotPresence.has('start') },

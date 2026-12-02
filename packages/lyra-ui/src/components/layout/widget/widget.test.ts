@@ -3493,3 +3493,18 @@ it("paints the fullscreen panel from the shared modal surface family", async () 
   expect(getComputedStyle(base).backgroundColor).to.equal("rgb(1, 2, 3)");
   expect(getComputedStyle(base).boxShadow).to.equal(resolvedInShadow(el, "box-shadow: 0 0 0 3px rgb(255, 0, 0)", "box-shadow"));
 });
+
+it('reserves no header height for body-only widgets and no title space for action-only headers', async () => {
+  const el = await fixture<LyraWidget>(html`<lr-widget><span>Body</span></lr-widget>`);
+  const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+  expect(part('header').getBoundingClientRect().height).to.equal(0);
+  const action = document.createElement('button');
+  action.slot = 'actions';
+  action.textContent = 'Action';
+  el.append(action);
+  await waitUntil(() => part('header').getBoundingClientRect().height > 0);
+  expect(part('title').getBoundingClientRect().width).to.equal(0);
+  el.label = 'Title';
+  await el.updateComplete;
+  expect(part('title').getBoundingClientRect().width).to.be.greaterThan(0);
+});

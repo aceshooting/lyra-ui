@@ -7383,7 +7383,8 @@ Use a numeric axis to display intervals. Choose the units and origin for
 `min`, `max`, and all positions. For a day measured in elapsed minutes, set `max`
 from its actual duration, including daylight-saving changes. Gaps stay empty.
 Set `withEmptyAxis` (`with-empty-axis`) to show the track, ticks and summary when a valid
-axis contains no intervals. By default an empty strip shows the localized empty state.
+axis contains no intervals. The legend appears when there are categories or bands to explain.
+By default an empty strip shows the localized empty state.
 Intervals intersecting the axis are clipped. Overlaps share a row by default.
 Set `laneMode` (`lane-mode`) to `pack` to separate overlapping segments into rows.
 Segments that touch at an endpoint can share a row. The table reports visible endpoints.
@@ -7428,7 +7429,8 @@ to overlay diagonal strokes. Give the hatch a localized label to describe its me
 The default stripe color is the theme text color. A segment can clear an inherited
 hatch with `hatch: null`. The legend counts visible segments and identifies the hatch.
 Hatch labels also appear in segment details and the table. The hatch remains visible
-with system colors in forced-colors mode.
+with system colors in forced-colors mode. Matching textures keep each kind identifiable in the
+strip and legend.
 
 Left and Right inspect adjacent segments in the reading direction. In packed mode,
 Up and Down move to the closest segment by midpoint in the adjacent row. Home and End

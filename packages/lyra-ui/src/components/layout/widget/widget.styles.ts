@@ -59,6 +59,10 @@ export const styles = css`
   }
   /* Slotted actions or view toggles may need more room than one row leaves beside the title, so
      that header wraps them onto a row of their own instead of squeezing them. */
+  [part="header"][hidden],
+  [part="title"][hidden] {
+    display: none;
+  }
   [part="header"]:where([data-wraps]) {
     flex-wrap: wrap;
   }

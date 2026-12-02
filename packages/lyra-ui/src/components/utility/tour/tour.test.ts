@@ -2739,3 +2739,19 @@ it('does not report a step activation while the tour is closed', async () => {
   await el.updateComplete;
   expect(events).to.deep.equal([]);
 });
+
+it('does not allocate optional body and heading rows without content', async () => {
+  const steps: LyraTourStep[] = [{ stepId: 'heading', target: '#optional-tour-target', heading: 'Heading' }];
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div><button id="optional-tour-target">Target</button><lr-tour .steps=${steps} open></lr-tour></div>
+  `);
+  const el = wrap.querySelector<LyraTour>('lr-tour')!;
+  const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+  await waitUntil(() => part('heading').getBoundingClientRect().height > 0);
+  expect(part('body').getBoundingClientRect().height).to.equal(0);
+  expect(getComputedStyle(part('body')).display).to.equal('none');
+  el.steps = [{ ...steps[0]!, heading: '', content: 'Body' }];
+  await el.updateComplete;
+  expect(getComputedStyle(part('heading')).display).to.equal('none');
+  expect(part('body').getBoundingClientRect().height).to.be.greaterThan(0);
+});

@@ -1162,8 +1162,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
             ?data-unanchored=${this.unanchored}
             @keydown=${this.onPopoverKeyDown}
           >
-            <span id=${this.headingId} part="heading">${step.heading ?? ''}</span>
-            <div id=${this.bodyId} part="body">
+            <span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading ?? ''}</span>
+            <div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}>
               <slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}
             </div>
             ${!this.withoutProgress

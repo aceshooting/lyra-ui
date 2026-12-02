@@ -561,7 +561,8 @@ First-party invention (no `wa-*`/`sl-*` counterpart). Fullscreen promotes the sa
 place (a CSS state, not a clone/portal), so slotted content (a chart, a running simulation, scroll
 position) survives the transition.
 
-A header without slotted `actions` or `views` stays one row: a long `label` truncates with an
+The header takes space only when it has title content, actions, views, or a built-in toggle. An action-only header leaves out the empty title area.
+A titled header without slotted `actions` or `views` stays one row: a long `label` truncates with an
 ellipsis (its full text is the label's tooltip and still the accessible name), and the collapse and
 fullscreen buttons keep their square size at the inline end. Slotted actions or view toggles let the
 header wrap as before. While fullscreen, the body hands its whole height to the visual it holds:

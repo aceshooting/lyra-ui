@@ -1,13 +1,16 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { guard } from 'lit/directives/guard.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
+import { forcedColorEncoding, type ForcedColorEncodingName } from '../../../internal/forced-color-chart.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
@@ -104,15 +107,20 @@ export interface TimeStripKind {
   readonly style?: TimeStripStyle;
 }
 
-function segmentAppearance(kind: TimeStripKind, fallbackColor: string | undefined, segment?: TimeStripSegment) {
+interface TimeStripPalette {
+  color: string;
+  encoding: ForcedColorEncodingName;
+}
+
+function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | undefined, segment?: TimeStripSegment) {
   const style = kind.style ?? 'solid';
   const hatch = segment?.hatch === undefined ? kind.hatch : segment.hatch;
   const hatchLabel = style === 'solid' ? normalizeLabel(hatch?.label) : undefined;
-  const fill = sanitizeCssColor(segment?.color) ?? sanitizeCssColor(kind.color) ?? fallbackColor;
+  const fill = sanitizeCssColor(segment?.color) ?? sanitizeCssColor(kind.color) ?? palette?.color;
   const edge = sanitizeCssColor(segment?.edgeColor) ?? sanitizeCssColor(kind.edgeColor);
   const hatchColor = hatchLabel ? sanitizeCssColor(hatch?.color) : undefined;
   return {
-    style, hatchLabel,
+    style, hatchLabel, encoding: palette?.encoding,
     swatchKey: JSON.stringify([hatchLabel || edge ? fill : undefined, edge, hatchLabel, hatchColor]),
     colors: {
       '--_lr-time-strip-paint': fill,
@@ -228,9 +236,15 @@ export class LyraTimeStrip extends LyraElement {
   }
 
   private restoreSegmentFocus = false;
+  private projection?: {
+    inputs: readonly unknown[];
+    value: ReturnType<LyraTimeStrip['project']>;
+  };
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    // A keyless update can refresh a position formatter that closes over host state.
+    if (changed.size === 0) this.projection = undefined;
     if (changed.has('segments') || changed.has('min') || changed.has('max')) {
       this.hovered = null;
       this.restoreSegmentFocus = this.shadowRoot?.activeElement?.getAttribute('part') === 'segment';
@@ -291,7 +305,7 @@ export class LyraTimeStrip extends LyraElement {
   }
 
   private renderSwatch(appearance: ReturnType<typeof segmentAppearance>): TemplateResult {
-    return html`<span class="swatch" aria-hidden="true" data-style=${appearance.style}
+    return html`<span class="swatch" aria-hidden="true" data-style=${appearance.style} data-encoding=${appearance.encoding ?? nothing}
       ?data-hatch=${Boolean(appearance.hatchLabel)} style=${styleMap(appearance.colors)}></span>`;
   }
 
@@ -342,7 +356,7 @@ export class LyraTimeStrip extends LyraElement {
     </div>`;
   }
 
-  override render(): TemplateResult {
+  private project() {
     const min = finiteNumber(this.min, this.max);
     const max = finiteNumber(this.max, min);
     const format = getNumberFormat(this.effectiveLocale);
@@ -357,10 +371,11 @@ export class LyraTimeStrip extends LyraElement {
       if (!kinds.has(segment.kind)) kinds.set(segment.kind, { kind: segment.kind });
       return [{ segment, range }];
     }).sort((a, b) => a.range.start - b.range.start);
-    const palette = new Map([...kinds.keys()].map((key, index) => [key, `var(--lr-color-chart-${index % 8 + 1})`]));
+    const palette = new Map<string, TimeStripPalette>([...kinds.keys()].map((key, index) => [key, {
+      color: `var(--lr-color-chart-${index % 8 + 1})`, encoding: forcedColorEncoding(index).name,
+    }]));
     const counts = new Map<string, number>();
     const swatches = new Map<string, Map<string, ReturnType<typeof segmentAppearance>>>();
-    const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chartData');
     const summary = normalizeLabel(this.summary) ?? this.localize('timeStripSummary', undefined, {
       count: format.format(rows.length), min: this.formatPosition(min), max: this.formatPosition(max),
     });
@@ -420,18 +435,60 @@ export class LyraTimeStrip extends LyraElement {
       return [{ label: label ?? start, start, category: '', end: '', offset: timeStripFraction(mark.value, min, max),
         detail: label ? this.localize('chartValueLabel', undefined, { label, value: start }) : start }];
     });
+    const hasPlot = Boolean(data.length || annotations.length || bands.length || marks.length || (this.withEmptyAxis && min < max));
     const markLabels = showMarkLabels && marks.length ? this.renderMarkLabels(marks) : nothing;
+    const edges = hasPlot ? entries(this.edges).map(edge => {
+      const range = edge && clipTimeStripRange(edge.start, edge.end, min, max);
+      return range ? html`<div part="edge" role="note" aria-label=${this.localize('timeStripSegment', undefined, {
+        label: normalizeLabel(edge.label) ?? this.localize('timeStripEdge'),
+        start: this.formatPosition(range.start), end: this.formatPosition(range.end),
+      })} style=${styleMap({
+        marginInlineStart: `${range.offset * 100}%`, inlineSize: `${range.width * 100}%`,
+      })}>${edge.label}</div>` : nothing;
+    }) : [];
+    const ticks = hasPlot ? this.renderTicks(min, max) : [];
+    const legend = hasPlot && (kinds.size > 0 || bands.length > 0) ? html`<ul part="legend">
+      ${[...kinds].map(([key, kind]) => {
+        const base = segmentAppearance(kind, palette.get(key));
+        return html`<li>
+          ${this.renderSwatch(base)}
+          ${this.localize('sequenceStripCategoryCount', undefined, {
+            label: normalizeLabel(kind.label) ?? normalizeLabel(key) ?? this.localize('sequenceStripUnnamedCategory'),
+            count: format.format(counts.get(key) ?? 0),
+          })}
+          ${this.renderLegendVariants(base, swatches.get(key))}</li>`;
+      })}
+      ${bands.length ? html`<li><span class="band-swatch" aria-hidden="true"></span>
+        ${this.localize('sequenceStripCategoryCount', undefined, { label: bandLabel, count: format.format(bands.length) })}
+      </li>` : nothing}</ul>` : nothing;
+
+    return { hasPlot, summary, data, annotations, bands, marks, markLabels, laneCount, edges, ticks, legend };
+  }
+
+  override render(): TemplateResult {
+    const locale = this.renderMessageLocale;
+    const inputs = [
+      this.min, this.max, this.segments, this.kinds, this.laneMode, this.positionFormatter,
+      this.summary, this.annotations, this.bands, this.bandLabel, this.marks, this.markLabelPlacement,
+      this.edges, this.ticks, this.withEmptyAxis, locale, lyraLocaleCatalogVersion(locale), this.strings,
+    ];
+    const previous = this.projection;
+    const projection = previous && inputs.every((value, index) => Object.is(value, previous.inputs[index]))
+      ? previous
+      : this.projection = { inputs, value: this.project() };
+    const { hasPlot, summary, data, annotations, bands, marks, markLabels, laneCount, edges, ticks, legend } = projection.value;
+    const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chartData');
     const tip = data[this.hovered ?? this.keyboard ?? -1];
     const active = Math.min(this.current, data.length - 1);
     return html`<div part="base" role="group" aria-label=${name}>
-      ${data.length || annotations.length || bands.length || marks.length || (this.withEmptyAxis && min < max) ? html`<p part="summary">${summary}</p>
-        ${this.markLabelPlacement === 'top' ? markLabels : nothing}
+      ${hasPlot ? html`<p part="summary">${summary}</p>
+        ${this.markLabelPlacement === 'top' ? guard([markLabels], () => markLabels) : nothing}
         <div class="plot"><div class="primary">
           <div part="track" style=${styleMap({ '--_lr-time-strip-lanes': String(laneCount) })} role=${data.length ? 'list' : nothing} aria-label=${data.length ? name : nothing}>
-          ${data.map((row, i) =>
+          ${guard([data, active], () => data.map((row, i) =>
             // hit-area-exempt: each inspectable mark must preserve its numeric width and intervening gaps.
             html`<div part="segment" role="listitem" tabindex=${i === active ? 0 : -1}
-            aria-label=${row.detail} data-style=${row.appearance.style} ?data-hatch=${Boolean(row.appearance.hatchLabel)} style=${styleMap(row.paint)}
+            aria-label=${row.detail} data-style=${row.appearance.style} data-encoding=${row.appearance.encoding ?? nothing} ?data-hatch=${Boolean(row.appearance.hatchLabel)} style=${styleMap(row.paint)}
             @pointerleave=${(event: PointerEvent) => {
               if (!event.relatedTarget || event.relatedTarget !== this.renderRoot.querySelector('[role="tooltip"]')) this.hovered = null;
             }}
@@ -441,13 +498,13 @@ export class LyraTimeStrip extends LyraElement {
               if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'segment') this.keyboard = null;
             })}
             @keydown=${(event: KeyboardEvent) => this.move(event, i, data)}>${row.shortLabel
-              ? html`<span part="segment-label">${row.shortLabel}</span>` : nothing}</div>`)}
+              ? html`<span part="segment-label">${row.shortLabel}</span>` : nothing}</div>`))}
           </div>
-          ${annotations.map(annotation => html`<span part="annotation" role="note" aria-label=${annotation.detail}
+          ${guard([annotations], () => annotations.map(annotation => html`<span part="annotation" role="note" aria-label=${annotation.detail}
             style=${styleMap({ insetInlineStart: `${annotation.range.offset * 100}%`, inlineSize: `${annotation.range.width * 100}%` })}>
-            <span>${annotation.label}</span></span>`)}
-          ${marks.map(mark => html`<span part="mark" role="img" aria-label=${mark.detail}
-            style=${styleMap({ '--_lr-time-strip-mark-offset': `${mark.offset * 100}%` })}></span>`)}
+            <span>${annotation.label}</span></span>`))}
+          ${guard([marks], () => marks.map(mark => html`<span part="mark" role="img" aria-label=${mark.detail}
+            style=${styleMap({ '--_lr-time-strip-mark-offset': `${mark.offset * 100}%` })}></span>`))}
         ${tip ? html`<div part="tooltip" role="tooltip" @pointerleave=${() => { this.hovered = null; }} style=${styleMap({
           insetInlineStart: tip.offset <= 0.5 ? tip.paint.insetInlineStart : undefined,
           insetInlineEnd: tip.offset > 0.5 ? `${100 - tip.offset * 100}%` : undefined,
@@ -455,40 +512,18 @@ export class LyraTimeStrip extends LyraElement {
         })}>${tip.detail}</div>` : nothing}
         </div>
         ${bands.length ? html`<div part="band-lane" data-placement=${this.bandPlacement}>
-          ${bands.map(band => html`<span part="band" role="img" aria-label=${band.detail}
-            style=${styleMap({ insetInlineStart: `${band.range.offset * 100}%`, inlineSize: `${band.range.width * 100}%` })}></span>`)}
+          ${guard([bands], () => bands.map(band => html`<span part="band" role="img" aria-label=${band.detail}
+            style=${styleMap({ insetInlineStart: `${band.range.offset * 100}%`, inlineSize: `${band.range.width * 100}%` })}></span>`))}
         </div>` : nothing}
         </div>
-        ${this.markLabelPlacement === 'bottom' ? markLabels : nothing}
-        ${entries(this.edges).map(edge => {
-          const range = edge && clipTimeStripRange(edge.start, edge.end, min, max);
-          return range ? html`<div part="edge" role="note" aria-label=${this.localize('timeStripSegment', undefined, {
-            label: normalizeLabel(edge.label) ?? this.localize('timeStripEdge'),
-            start: this.formatPosition(range.start), end: this.formatPosition(range.end),
-          })} style=${styleMap({
-            marginInlineStart: `${range.offset * 100}%`, inlineSize: `${range.width * 100}%`,
-          })}>${edge.label}</div>` : nothing;
-        })}
-        <div class="axis">${this.renderTicks(min, max)}</div>
-        <ul part="legend">${[...kinds].map(([key, kind]) => {
-          const base = segmentAppearance(kind, palette.get(key));
-          return html`<li>
-            ${this.renderSwatch(base)}
-            ${this.localize('sequenceStripCategoryCount', undefined, {
-              label: normalizeLabel(kind.label) ?? normalizeLabel(key) ?? this.localize('sequenceStripUnnamedCategory'),
-              count: format.format(counts.get(key) ?? 0),
-            })}
-            ${this.renderLegendVariants(base, swatches.get(key))}</li>`;
-        })}
-          ${bands.length ? html`<li><span class="band-swatch" aria-hidden="true"></span>
-            ${this.localize('sequenceStripCategoryCount', undefined, { label: bandLabel, count: format.format(bands.length) })}
-          </li>` : nothing}</ul>
+        ${this.markLabelPlacement === 'bottom' ? guard([markLabels], () => markLabels) : nothing}
+        ${guard([projection.value], () => html`${edges}<div class="axis">${ticks}</div>${legend}`)}
         <details><summary>${this.localize('chartData')}</summary>
-          <table part="table"><caption>${name}</caption><thead><tr>
+          ${guard([projection.value, name], () => html`<table part="table"><caption>${name}</caption><thead><tr>
             ${[this.localize('chartTableName'), this.localize('chartCategory'), this.localize('timeStripStart'),
               this.localize('timeStripEnd')].map(header => html`<th scope="col">${header}</th>`)}
           </tr></thead><tbody>${[...data, ...bands, ...marks, ...annotations].map(row => html`<tr><th scope="row">${row.label}</th><td>${row.category}</td>
-            <td>${row.start}</td><td>${row.end}</td></tr>`)}</tbody></table>
+            <td>${row.start}</td><td>${row.end}</td></tr>`)}</tbody></table>`)}
         </details>` : html`<p part="summary empty" tabindex="-1">${this.localize('noData')}</p>`}
     </div>`;
   }

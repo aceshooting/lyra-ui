@@ -94,3 +94,18 @@ it('renders a two-tone hatch over a solid system-color fill in forced colors', a
     await setForcedColors('none');
   }
 });
+
+it('keeps same-style categories distinguishable and matches their forced-colors legend swatches', async () => {
+  await setForcedColors('active');
+  try {
+    const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="20"
+      .segments=${[{ start: 0, end: 9, kind: 'work' }, { start: 10, end: 20, kind: 'travel' }]}></lr-time-strip>`);
+    const patterns = (selector: string) => [...strip.shadowRoot!.querySelectorAll(selector)]
+      .map(element => getComputedStyle(element).backgroundImage);
+    const marks = patterns('[part="segment"]');
+    expect(new Set(marks).size).to.equal(2);
+    expect(patterns('.swatch')).to.deep.equal(marks);
+  } finally {
+    await setForcedColors('none');
+  }
+});

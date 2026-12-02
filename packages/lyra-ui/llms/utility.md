@@ -2356,7 +2356,8 @@ A spotlight-and-step guided walkthrough for first-run onboarding: each step anch
 target element elsewhere in the page via the shared Floating UI positioner, over a dimmed
 full-viewport backdrop with a cutout/ring around the current target, with Next/Previous/Skip
 controls and a step-progress indicator. Controlled component — `steps` is never mutated; only
-`activeIndex` and `open` are self-managed.
+`activeIndex` and `open` are self-managed. Blank headings and steps without body content
+leave those rows out of the panel layout.
 
 When the tour ends, focus returns to the element that held it when the tour started, including one the host re-shows only after the tour ends.
 
