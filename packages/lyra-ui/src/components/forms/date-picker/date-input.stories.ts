@@ -410,3 +410,11 @@ export const ValueEvents: Story = {
     </div>
   `,
 };
+
+export const PeriodFields: Story = {
+  render: () => html`
+    <lr-date-input label="Reporting year" granularity="year" value="2026"></lr-date-input>
+    <lr-date-input label="Billing month" granularity="month" value="2026-03"></lr-date-input>
+    <lr-date-input label="Week beginning Monday" granularity="week" first-day-of-week="mon" value="2026-03-02"></lr-date-input>
+  `,
+};

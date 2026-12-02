@@ -389,7 +389,7 @@ export const CaptionLayouts: Story = {
     docs: {
       description: {
         story:
-          "`caption-layout` swaps the days-view title for native month and year selects that move the view without changing the value. `dropdown` shows both; `dropdown-months` and `dropdown-years` show one select next to the other part as text. Years run from `min` to `max` (within 100 years of the shown year), and months or years with no selectable day are disabled. The default `label` layout keeps the title button, which shows a caret and opens the months view.",
+          "`caption-layout` swaps the days-view title for native month and year selects that move the view and emit `lr-view-change` without changing the value. `dropdown` shows both; `dropdown-months` and `dropdown-years` show one select next to the other part as text. Years run from `min` to `max` (an unbounded end extends 100 years from the shown year), and months or years with no selectable day are disabled. The default `label` layout keeps the title button, which shows a caret and opens the months view.",
       },
     },
   },

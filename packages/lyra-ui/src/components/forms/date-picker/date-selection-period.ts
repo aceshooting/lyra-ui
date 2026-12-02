@@ -1,0 +1,33 @@
+import type { ComplexAttributeConverter } from 'lit';
+import { clampDate, localDate } from './calendar-core.js';
+
+/** What one pick selects: a day, the week containing a day, a month, or a year. */
+export type LyraDatePickerGranularity = 'day' | 'week' | 'month' | 'year';
+
+export function normalizeGranularity(value: unknown): LyraDatePickerGranularity {
+  return value === 'week' || value === 'month' || value === 'year' ? value : 'day';
+}
+
+export const granularityConverter: ComplexAttributeConverter<LyraDatePickerGranularity> = {
+  fromAttribute: normalizeGranularity,
+  toAttribute: normalizeGranularity,
+};
+
+/** Reads an ISO `YYYY` or `YYYY-MM` period as its first day. */
+export function parseCoarsePeriod(text: string): Date | null {
+  const match = /^(\d{4})(?:-(\d{2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const month = match[2] === undefined ? 1 : Number.parseInt(match[2], 10);
+  if (month < 1 || month > 12) return null;
+  return localDate(Number.parseInt(match[1]!, 10), month - 1, 1);
+}
+
+export function selectionWeekStart(date: Date, firstDay: number): Date {
+  const offset = (date.getDay() - firstDay + 7) % 7;
+  return clampDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() - offset), localDate(0), null);
+}
+
+export function selectionWeekEnd(date: Date, firstDay: number): Date {
+  const start = selectionWeekStart(date, firstDay);
+  return clampDate(localDate(start.getFullYear(), start.getMonth(), start.getDate() + 6), null, localDate(9999, 11, 31));
+}

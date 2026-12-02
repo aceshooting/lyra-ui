@@ -1,3 +1,4 @@
+import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
 import { formatIsoDate, isValidIsoDate } from '../../../internal/calendar-date.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -64,6 +65,7 @@ import {
   formatISO,
   localDate,
   utcDate,
+  resolveFirstDayOfWeek,
   normalizeCalendarMonths,
   normalizeWeekdayFormat,
   type WeekdayFormat,
@@ -380,7 +382,8 @@ const DATE_PICKER_EXPORT_PARTS = [
 /**
  * `<lr-date-input>` — a date field with an attached calendar popover.
  * Mirrors the core `<wa-date-input>` API under `lr-`. Value is ISO 8601
- * (`YYYY-MM-DD`, or `YYYY-MM-DD/YYYY-MM-DD` in range mode). Form-associated.
+ * (`YYYY-MM-DD`, or `YYYY-MM-DD/YYYY-MM-DD` in range mode). Week granularity submits a day range.
+ * Month and year granularities display and submit `YYYY-MM` and `YYYY`. Form-associated.
  * Its `strings` reach the nested calendar, so `previousMonth`/`nextMonth` (and the other
  * calendar keys) relabel the popup's navigation; the popup's `view` and `focused-date` stay
  * internal to each opening.
@@ -974,6 +977,39 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Clock seam for temporal validity and deterministic day-boundary tests. */
   private now = (): Date => new Date();
 
+  private _granularity: LyraDatePickerGranularity = 'day';
+
+  /** Select one day, whole week, month (YYYY-MM) or year (YYYY). Month and year select one period in either mode.
+   * @default 'day'
+   */
+  @property({ converter: granularityConverter })
+  get granularity(): LyraDatePickerGranularity {
+    return this._granularity;
+  }
+
+  set granularity(next: LyraDatePickerGranularity) {
+    const old = this._granularity;
+    this._granularity = normalizeGranularity(next);
+    if (this._granularity === old) return;
+    this.reconcilePeriodValue();
+    this.requestUpdate('granularity', old);
+  }
+
+  private reconcilePeriodValue(): void {
+    const { dirty } = this.captureLiveValueCheckpoint();
+    const value = this.normalizeCommittedValue(dirty ? this.value : this.defaultValue);
+    this.restoreLiveValueCheckpoint({ dirty, value });
+    this.internals.setFormValue(this.isIncompleteRangeValue(value) ? '' : value);
+  }
+
+  private get coarsePeriod(): boolean {
+    return this.granularity === 'month' || this.granularity === 'year';
+  }
+
+  private get rangeMode(): boolean {
+    return !this.coarsePeriod && this.mode === 'range';
+  }
+
   /** Selection mode: `single` date or `range` of two dates; any other value becomes `single`. */
   get mode(): 'single' | 'range' {
     return this._mode;
@@ -1100,7 +1136,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** The value as a `Date` in single mode, or `null` for an empty/invalid value or in range mode; setting a valid `Date` writes its ISO date to `value`, anything else clears it. */
   get valueAsDate(): Date | null {
-    return this.mode === 'single' ? this.parseStrictISO(this.value) : null;
+    return this.rangeMode ? null : this.valueDates(this.value)?.[0] ?? null;
   }
 
   set valueAsDate(next: Date | null) {
@@ -1133,7 +1169,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** Date-range projection of `value`; writes normalize reversed endpoints and remain event-silent. */
   get valueAsRange(): DateRange {
-    if (this.mode !== 'range') return { from: null, to: null };
+    if (!this.rangeMode && this.granularity !== 'week') return { from: null, to: null };
     const [from = '', to = ''] = this.value.split('/');
     return { from: this.parseStrictISO(from), to: this.parseStrictISO(to) };
   }
@@ -1189,10 +1225,22 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   private normalizeCommittedValue(value: string): string {
     if (value === '') return '';
+    if (this.coarsePeriod) {
+      const width = this.granularity === 'year' ? 4 : 7;
+      const date = this.parseStrictISO(value) ?? (value.length === width ? parseCoarsePeriod(value) : null);
+      return date ? formatISO(date).slice(0, width) : '';
+    }
     const parts = value.split('/');
     if (parts.length !== 1 && parts.length !== 2) return '';
     const dates = parts.map((part) => this.parseStrictISO(part));
     if (dates.some((date) => date === null)) return '';
+    if (this.granularity === 'week') {
+      const firstDay = resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
+      const [first, last] = (dates as Date[]).sort((left, right) => left.getTime() - right.getTime());
+      const start = formatISO(selectionWeekStart(first!, firstDay));
+      if (!last && this.rangeMode) return start;
+      return start + '/' + formatISO(selectionWeekEnd(this.rangeMode && last ? last : first!, firstDay));
+    }
     if (parts.length === 2 && dates[0]! > dates[1]!)
       return `${parts[1]}/${parts[0]}`;
     return value;
@@ -1204,12 +1252,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    *  selection, not a malformed value: it just hasn't picked up its second
    *  endpoint yet. */
   private isIncompleteRangeValue(value: string): boolean {
-    return this.mode === 'range' && value !== '' && !value.includes('/');
+    return this.rangeMode && value !== '' && !value.includes('/');
   }
 
   private valueDates(value: string): Date[] | null {
     const parts = value.split('/');
-    const expectedParts = this.mode === 'range' && parts.length === 2 ? 2 : 1;
+    if (this.coarsePeriod) {
+      const start = parseCoarsePeriod(value);
+      return start ? [start] : null;
+    }
+    const expectedParts = (this.rangeMode || this.granularity === 'week') && parts.length === 2 ? 2 : 1;
     if (parts.length !== expectedParts) return null;
     const dates = parts.map((part) => this.parseStrictISO(part));
     return dates.some((date) => date === null) ? null : (dates as Date[]);
@@ -1221,6 +1273,31 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       this.disabledDateKeysCache = [source, new Set(projectDisabledDateKeys(source))];
     }
     return this.disabledDateKeysCache[1];
+  }
+
+  /** A period can be picked when any day in it is available. Use a day inside the bounds
+   * for validation, keeping the nearest endpoint for a wholly out-of-bounds period. */
+  private validationDay(date: Date, min: Date | null, max: Date | null, today: Date, disabled: (day: Date) => boolean): Date {
+    if (this.granularity === 'day') return date;
+    let start = date;
+    let end: Date;
+    if (this.granularity === 'week') {
+      const firstDay = resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
+      start = selectionWeekStart(date, firstDay);
+      end = selectionWeekEnd(date, firstDay);
+    } else {
+      end = localDate(date.getFullYear(), this.granularity === 'year' ? 12 : date.getMonth() + 1, 0);
+    }
+    const lower = this.disablePast && (!min || min < today) ? today : min;
+    const upper = this.disableFuture && (!max || max > today) ? today : max;
+    if (lower && end < lower) return end;
+    if (upper && start > upper) return start;
+    if (lower && start < lower) start = lower;
+    if (upper && end > upper) end = upper;
+    for (let day = start; day <= end; day = localDate(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+      if (!disabled(day)) return day;
+    }
+    return start;
   }
 
   protected updateValidity(): void {
@@ -1255,44 +1332,39 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
           now.getMonth(),
           now.getDate()
         );
-        if (min !== null && dates.some((date) => date < min)) {
+        const disabledDates = this.disabledDateKeys;
+        const disabledWeekdays = parseDisabledWeekdays(this.disabledDaysOfWeek);
+        const disabled = (date: Date): boolean => {
+          if (disabledDates.has(formatISO(date)) || disabledWeekdays.has(date.getDay())) return true;
+          try {
+            return Boolean(this.isDateDisabled?.(new Date(date.getTime())));
+          } catch {
+            return false;
+          }
+        };
+        const validationDates = dates.map((date) => this.validationDay(date, min, max, today, disabled));
+        if (min !== null && validationDates.some((date) => date < min)) {
           flags.rangeUnderflow = true;
           underflowMessage = () => this.localize('dateInputMinMessage', undefined, {
             min: this.displayDate(min),
           });
         }
-        if (this.disablePast && dates.some((date) => date < today)) {
+        if (this.disablePast && validationDates.some((date) => date < today)) {
           flags.rangeUnderflow = true;
           underflowMessage ||= () => this.localize('dateInputPastDisabled');
         }
-        if (max !== null && dates.some((date) => date > max)) {
+        if (max !== null && validationDates.some((date) => date > max)) {
           flags.rangeOverflow = true;
           overflowMessage = () => this.localize('dateInputMaxMessage', undefined, {
             max: this.displayDate(max),
           });
         }
-        if (this.disableFuture && dates.some((date) => date > today)) {
+        if (this.disableFuture && validationDates.some((date) => date > today)) {
           flags.rangeOverflow = true;
           overflowMessage ||= () => this.localize('dateInputFutureDisabled');
         }
-        const disabledDates = this.disabledDateKeys;
-        const disabledWeekdays = parseDisabledWeekdays(this.disabledDaysOfWeek);
-        let configuredDisabled = dates.some(
-          (date) =>
-            disabledDates.has(formatISO(date)) ||
-            disabledWeekdays.has(date.getDay())
-        );
-        if (!configuredDisabled && this.isDateDisabled) {
-          try {
-            configuredDisabled = dates.some((date) =>
-              Boolean(this.isDateDisabled?.(new Date(date.getTime())))
-            );
-          } catch {
-            configuredDisabled = false;
-          }
-        }
-        if (configuredDisabled) flags.customError = true;
-        if (this.mode === 'range' && dates.length === 2) {
+        if (validationDates.some(disabled)) flags.customError = true;
+        if (this.rangeMode && dates.length === 2) {
           const length = inclusiveDayCount(dates[0]!, dates[1]!);
           const minimum = finiteCount(this.minRange, 0);
           const maximum = finiteCount(this.maxRange, 0);
@@ -1389,14 +1461,29 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }).format(date);
   }
 
+  private get entryPlaceholder(): string {
+    if (this.placeholder) return this.placeholder;
+    if (this.granularity === 'month') return 'YYYY-MM';
+    if (this.granularity === 'year') return 'YYYY';
+    if (this.dateFormat === 'auto') return '';
+    return this.rangeMode ? `${this.dateFormat} – ${this.dateFormat}` : this.dateFormat;
+  }
+
   private get displayText(): string {
+    if (this.coarsePeriod) {
+      const date = parseCoarsePeriod(this.value);
+      if (!date) return '';
+      const year = this.formatLocaleNumber(date.getFullYear(), { minimumIntegerDigits: 4, useGrouping: false });
+      if (this.granularity === 'year') return year;
+      return year + '-' + this.formatLocaleNumber(date.getMonth() + 1, { minimumIntegerDigits: 2, useGrouping: false });
+    }
     const parts = this.value.split('/');
     // parts[0] always exists (String.split() on '/' never returns an empty array); only
     // parts[1] (the range end) can be missing when `value` has no '/' separator.
     const from = parseISO(parts[0]!);
     const to = parseISO(parts[1] ?? '');
     if (!from) return '';
-    if (this.mode !== 'range' || !to) return this.displayDate(from);
+    if ((!this.rangeMode && this.granularity !== 'week') || !to) return this.displayDate(from);
     if (this.dateFormat === 'auto') {
       const formatter = dateTimeFormat(this.effectiveLocale, { year: 'numeric', month: 'numeric', day: 'numeric' });
       try {
@@ -1410,6 +1497,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.granularity === 'week' && (changed.has('firstDayOfWeek') || changed.has('locale') || changed.has('mode'))) {
+      this.reconcilePeriodValue();
+    }
     if (changed.has('open')) {
       if (this.open && this.isConnected) {
         this.popupController.bindPointer();
@@ -1628,7 +1718,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     setCustomState(this.internals, 'open', this.open);
-    setCustomState(this.internals, 'range', this.mode === 'range');
+    setCustomState(this.internals, 'range', this.rangeMode);
   }
 
   override disconnectedCallback(): void {
@@ -1777,6 +1867,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       changed.has('required') ||
       changed.has('value') ||
       changed.has('mode') ||
+      changed.has('granularity') ||
       changed.has('min') ||
       changed.has('max') ||
       changed.has('readonly') ||
@@ -1833,14 +1924,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       this.commitTypedValue('');
       return true;
     }
-    const parsed =
-      this.mode === 'range'
-        ? this.parseRangeText(trimmed)
-        : this.parseSingleText(trimmed);
+    const parsed = this.parseFieldText(trimmed);
     if (parsed) {
       if (parsed !== this.value) this._appliedPreset = undefined;
       // An ISO paste can denote the current value, so Lit may have no changed value to render.
-      if (this.dateFormat !== 'auto' && parsed === this.value && this.inputElement) {
+      if ((this.dateFormat !== 'auto' || this.granularity !== 'day') && parsed === this.value && this.inputElement) {
         const formatted = this.displayText;
         if (this.inputElement.value !== formatted) this.inputElement.value = formatted;
       }
@@ -1933,6 +2021,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (groups.length === 3) return null;
     const timestamp = Date.parse(text);
     return Number.isNaN(timestamp) ? null : new Date(timestamp);
+  }
+
+  private parseFieldText(text: string): string | null {
+    if (this.coarsePeriod) return this.normalizeCommittedValue(normalizeLocalizedDateText(text, this.effectiveLocale));
+    if (this.rangeMode) return this.parseRangeText(text);
+    if (this.granularity === 'week') {
+      const parsed = this.parseRangeText(text) ?? this.parseSingleText(text);
+      return parsed ? this.normalizeCommittedValue(parsed) : null;
+    }
+    return this.parseSingleText(text);
   }
 
   /** Input here already has ASCII digits. ISO remains valid under every explicit format. */
@@ -2271,9 +2369,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                     inputmode=${this.inputMode || nothing}
                     enterkeyhint=${this.enterKeyHint || nothing}
                     .value=${this.displayText}
-                    ?data-explicit-format=${this.dateFormat !== 'auto'}
-                    placeholder=${this.placeholder || (this.dateFormat === 'auto' ? '' : this.mode === 'range'
-                      ? `${this.dateFormat} – ${this.dateFormat}` : this.dateFormat)}
+                    ?data-explicit-format=${this.coarsePeriod || this.dateFormat !== 'auto'}
+                    placeholder=${this.entryPlaceholder}
                     ?required=${this.required}
                     ?disabled=${this.effectiveDisabled}
                     ?readonly=${this.readonly}
@@ -2335,6 +2432,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                 part="date-picker"
                 .value=${this.value}
                 .mode=${this.mode}
+                .granularity=${this.granularity}
                 .min=${this.min}
                 .max=${this.max}
                 .months=${normalizeCalendarMonths(this.months)}

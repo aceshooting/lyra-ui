@@ -1,3 +1,5 @@
+import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
+export type { LyraDatePickerGranularity } from './date-selection-period.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
@@ -141,18 +143,6 @@ const viewConverter: ComplexAttributeConverter<LyraDatePickerView> = {
   toAttribute: normalizeView,
 };
 
-/** What one pick selects: a day, the week containing a day, a month, or a year. */
-export type LyraDatePickerGranularity = 'day' | 'week' | 'month' | 'year';
-
-function normalizeGranularity(value: unknown): LyraDatePickerGranularity {
-  return value === 'week' || value === 'month' || value === 'year' ? value : 'day';
-}
-
-const granularityConverter: ComplexAttributeConverter<LyraDatePickerGranularity> = {
-  fromAttribute: normalizeGranularity,
-  toAttribute: normalizeGranularity,
-};
-
 /** How the days-view header shows the month and year. */
 export type LyraDatePickerCaptionLayout = 'label' | 'dropdown' | 'dropdown-months' | 'dropdown-years';
 
@@ -173,15 +163,6 @@ const VIEW_ORDER: readonly LyraDatePickerView[] = ['days', 'months', 'years', 'd
 /** The finest view a granularity can show: picking in it commits instead of drilling down. */
 function granularityView(granularity: LyraDatePickerGranularity): LyraDatePickerView {
   return granularity === 'year' ? 'years' : granularity === 'month' ? 'months' : 'days';
-}
-
-/** Reads an ISO `YYYY` or `YYYY-MM` period as its first day. */
-function parseCoarsePeriod(text: string): Date | null {
-  const match = /^(\d{4})(?:-(\d{2}))?$/.exec(text.trim());
-  if (!match) return null;
-  const month = match[2] === undefined ? 1 : Number.parseInt(match[2], 10);
-  if (month < 1 || month > 12) return null;
-  return localDate(Number.parseInt(match[1]!, 10), month - 1, 1);
 }
 
 /** Detail of `lr-change-request`. */
@@ -503,8 +484,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * Days-view header layout. `label` (the default) shows the month title, which opens the months
    * view. `dropdown` replaces it with a month select and a year select; `dropdown-months` and
    * `dropdown-years` show only one select next to the other part as text. The selects move the
-   * view, never the value, and appear on the first visible month only. Years run from `min` to
-   * `max`, within 100 years either side of the shown year. Months and years with no selectable
+   * view, never the value, and emit `lr-view-change` on the first visible month. Years run from `min` to
+   * `max`. Each unbounded end extends 100 years from the shown year. Months and years with no selectable
    * day are disabled. Month and year granularity never show the days view, so this has no effect
    * there. Unknown values become `label`.
    */
@@ -935,14 +916,12 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   /** First day of the week containing `date`, under the effective first day of the week. */
   private weekStart(date: Date): Date {
-    const offset = (date.getDay() - this.fdow + 7) % 7;
-    return clampDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() - offset), localDate(0), null);
+    return selectionWeekStart(date, this.fdow);
   }
 
   /** Last day of the week containing `date`. */
   private weekEnd(date: Date): Date {
-    const start = this.weekStart(date);
-    return clampDate(localDate(start.getFullYear(), start.getMonth(), start.getDate() + 6), null, localDate(9999, 11, 31));
+    return selectionWeekEnd(date, this.fdow);
   }
 
   /** The whole weeks a week-granularity selection covers. */
@@ -2007,7 +1986,7 @@ const active = shadowFocusTarget(this);
             return html`<option
               value=${index}
               .selected=${live(index === month)}
-              ?disabled=${index !== month && this.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
+              ?disabled=${this.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
             >${monthFormat.format(start)}</option>`;
           })}
         </select>`;
@@ -2015,21 +1994,24 @@ const active = shadowFocusTarget(this);
     if (layout !== 'dropdown-months') {
       const min = parseISO(this.min);
       const max = parseISO(this.max);
-      const first = Math.min(year, Math.max(min?.getFullYear() ?? 0, year - CAPTION_YEAR_WINDOW, 0));
-      const last = Math.max(year, Math.min(max?.getFullYear() ?? 9999, year + CAPTION_YEAR_WINDOW, 9999));
+      const first = min?.getFullYear() ?? Math.max(0, year - CAPTION_YEAR_WINDOW);
+      const last = max?.getFullYear() ?? Math.min(9999, year + CAPTION_YEAR_WINDOW);
       years = html`<select
         part="year-select"
         aria-label=${this.localize('knownDateYear')}
         ?disabled=${this.disabled}
         @change=${(event: Event) => this.moveCaption(event, true)}
       >
+        ${year < first || year > last
+          ? html`<option value=${year} selected disabled hidden>${yearFormat.format(shown)}</option>`
+          : nothing}
         ${Array.from({ length: last - first + 1 }, (_, index) => {
           const value = first + index;
           const start = localDate(value, 0, 1);
           return html`<option
             value=${value}
             .selected=${live(value === year)}
-            ?disabled=${value !== year && this.viewPeriodDisabled(start, localDate(value, 11, 31))}
+            ?disabled=${this.viewPeriodDisabled(start, localDate(value, 11, 31))}
           >${yearFormat.format(start)}</option>`;
         })}
       </select>`;
@@ -2044,9 +2026,12 @@ const active = shadowFocusTarget(this);
     const picked = Number.parseInt((event.target as HTMLSelectElement).value, 10);
     if (!Number.isInteger(picked)) return;
     const current = this.viewDate;
-    this.viewDate = this.clampViewAnchor(
+    const next = this.clampViewAnchor(
       year ? localDate(picked, current.getMonth(), 1) : localDate(current.getFullYear(), picked, 1)
     );
+    if (next.getFullYear() === current.getFullYear() && next.getMonth() === current.getMonth()) return;
+    this.viewDate = next;
+    this.emit('lr-view-change', { view: this.effectiveView, date: new Date(next.getTime()) });
   }
 
   /** Returns whether a selection period contains at least one selectable day. */

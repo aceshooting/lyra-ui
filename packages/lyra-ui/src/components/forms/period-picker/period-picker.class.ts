@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -36,7 +37,7 @@ import {
 } from './period-picker-value.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_periodPickerAllTime, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_periodPickerCustom, LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerLabel, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerNext, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerPrevious, LYRA_DEFAULT_periodPickerWeek, LYRA_DEFAULT_periodPickerYear } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_periodPickerAllTime, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_periodPickerCustom, LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerLabel, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerNext, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerPrevious, LYRA_DEFAULT_periodPickerWeek, LYRA_DEFAULT_periodPickerYear, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_calendarWeekLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -94,7 +95,7 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * that names the current period (`‹ November 2026 ›`). The trigger opens a dialog listing period
  * granularities (All time, Yearly, Monthly, Weekly, Daily, Custom range) beside an
  * `<lr-date-picker>` matching the chosen one: a year grid, a month grid, a week-selecting day
- * grid, a day grid, or a range calendar with an Apply button for a custom range.
+ * grid, a day grid, or a range calendar with editable endpoints and an Apply button for a custom range.
  *
  * `value` is a compact period string: `all`, `year:2026`, `month:2026-11`, `week:2026-11-23` (the
  * week's first day under the effective `first-day-of-week`), `day:2026-11-30` or
@@ -178,6 +179,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     periodPickerPrevious: LYRA_DEFAULT_periodPickerPrevious,
     periodPickerWeek: LYRA_DEFAULT_periodPickerWeek,
     periodPickerYear: LYRA_DEFAULT_periodPickerYear,
+    rangeEnd: LYRA_DEFAULT_rangeEnd,
+    rangeStart: LYRA_DEFAULT_rangeStart,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -380,7 +383,24 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   }
 
   private get triggerElement(): HTMLButtonElement | null {
-    return this.renderRoot.querySelector<HTMLButtonElement>('[part~="trigger"]');
+    return this.renderRoot?.querySelector<HTMLButtonElement>('[part~="trigger"]') ?? null;
+  }
+
+  /** Focuses the period trigger while enabled. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (!this.disabled) this.triggerElement?.focus(options);
+  }
+
+  /** Releases focus from the currently focused control in the navigator. */
+  override blur(): void {
+    const active = deepActiveElementIn(this.shadowRoot);
+    if (active instanceof HTMLElement) active.blur();
+  }
+
+  /** Activates the period trigger while enabled. */
+  override click(): void {
+    if (!this.disabled) this.triggerElement?.click();
   }
 
   private get popupElement(): HTMLElement | null {
@@ -421,7 +441,10 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     event.stopPropagation();
     if (this.draftGranularity === 'custom') {
       // The range calendar keeps its own pending pick; Apply commits it.
-      this.customDraft = event.detail.value;
+      const [start, end] = this.customDraft.split('/');
+      this.customDraft = !start && end && !event.detail.value.includes('/')
+        ? `${event.detail.value}/${end}`
+        : event.detail.value;
       return;
     }
     event.preventDefault();
@@ -429,8 +452,35 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     if (next && this.request(next)) this.close(true);
   };
 
+  private get customPeriod(): LyraPeriod | null {
+    const [start, end] = this.customDraft.split('/');
+    const min = this.isoBound(this.min);
+    const max = this.effectiveMax;
+    if (!start || !end || start > end || (min && start < min) || (max && end > max)) return null;
+    return this.parse(`custom:${this.customDraft}`);
+  }
+
+  private editEndpoint(event: Event, editingStart: boolean): void {
+    event.stopPropagation();
+    const [start = '', end = ''] = this.customDraft.split('/');
+    const value = (event.currentTarget as HTMLInputElement).value;
+    this.customDraft = editingStart ? `${value}/${end}` : `${start}/${value}`;
+  }
+
+  private renderEndpoints(): TemplateResult {
+    const [start = '', end = ''] = this.customDraft.split('/');
+    return html`<div class="endpoints" @change=${this.stopPickerEvent}>
+      <label>${this.localize('rangeStart')}<input type="date" .value=${start}
+        min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+        @input=${(event: Event) => this.editEndpoint(event, true)} /></label>
+      <label>${this.localize('rangeEnd')}<input type="date" .value=${end}
+        min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
+        @input=${(event: Event) => this.editEndpoint(event, false)} /></label>
+    </div>`;
+  }
+
   private apply(): void {
-    const next = this.parse(`custom:${this.customDraft}`);
+    const next = this.customPeriod;
     if (next && this.request(next)) this.close(true);
   }
 
@@ -560,15 +610,16 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const custom = draft === 'custom';
     const pickerGranularity: LyraDatePickerGranularity = custom ? 'day' : draft;
     let pickerValue = '';
-    if (custom) pickerValue = this.customDraft;
+    if (custom) pickerValue = this.customPeriod ? this.customDraft : this.customDraft.split('/')[0] ?? '';
     else if (current?.granularity === draft && current.start && current.end) {
       pickerValue = draft === 'year' ? current.start.slice(0, 4) : draft === 'month' ? current.start.slice(0, 7) : draft === 'week' ? `${current.start}/${current.end}` : current.start;
     }
-    const complete = custom && this.parse(`custom:${this.customDraft}`) !== null && this.customDraft.includes('/');
     return html`<div part="panel">
+      ${custom ? this.renderEndpoints() : nothing}
       <lr-date-picker
         part="date-picker"
         frame="plain"
+        caption-layout="dropdown"
         granularity=${pickerGranularity}
         mode=${custom ? 'range' : 'single'}
         .value=${pickerValue}
@@ -590,7 +641,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         @lr-clear=${this.stopPickerEvent}
       ></lr-date-picker>
       ${custom
-        ? html`<button part="apply" type="button" ?disabled=${!complete} @click=${this.apply}
+        ? html`<button part="apply" type="button" ?disabled=${!this.customPeriod} @click=${this.apply}
             >${this.localize('periodPickerApply')}</button>`
         : nothing}
     </div>`;

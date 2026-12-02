@@ -1,4 +1,4 @@
-export type { DateRange, LyraDatePickerDayContent, LyraDatePickerDisabledDates, LyraDatePickerFirstDayOfWeek, LyraDatePickerPageBy, LyraDateRangePreset } from './forms/date-picker/date-picker.class.js';
+export type { DateRange, LyraDatePickerDayContent, LyraDatePickerDisabledDates, LyraDatePickerFirstDayOfWeek, LyraDatePickerGranularity, LyraDatePickerPageBy, LyraDateRangePreset } from './forms/date-picker/date-picker.class.js';
 export type { WeekdayFormat } from '../internal/calendar-core.js';
 export * from './forms/date-picker/date-input.class.js';
 import { LyraDateInput } from './forms/date-picker/date-input.class.js';

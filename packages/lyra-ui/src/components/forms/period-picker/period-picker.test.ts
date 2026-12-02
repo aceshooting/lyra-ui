@@ -20,6 +20,10 @@ expectLocaleFallback('en-GB', [
   'periodPickerDay',
   'periodPickerCustom',
   'periodPickerApply',
+  'rangeStart',
+  'rangeEnd',
+  'knownDateYear',
+  'knownDateMonth',
   'nextMonth',
   'previousMonth',
   'next',
@@ -290,6 +294,61 @@ describe('<lr-period-picker>', () => {
     expect(el.period).to.deep.equal({ granularity: 'week', start: '2026-11-23', end: '2026-11-29' });
   });
 
+  it('keeps typed endpoints within bounds and commits both only on Apply', async () => {
+    const el = await mount(html`<lr-period-picker value="custom:2026-03-01/2026-03-10" min="2026-01-01"
+      today="2026-05-01" to-date .strings=${{ rangeStart: 'From', rangeEnd: 'To' }}></lr-period-picker>`);
+    const picker = (await openPopup(el))!;
+    expect(picker.captionLayout).to.equal('dropdown');
+    const [from, to] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    expect(from!.labels![0]!.textContent!.trim()).to.equal('From');
+    expect(to!.labels![0]!.textContent!.trim()).to.equal('To');
+    expect(from!.value).to.equal('2026-03-01');
+    expect(to!.value).to.equal('2026-03-10');
+    const apply = part<HTMLButtonElement>(el, 'apply');
+    for (const end of ['', '2026-02-28', '2026-05-02', '2026-04-15']) {
+      to!.value = end;
+      to!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(apply.disabled).to.equal(end !== '2026-04-15');
+      expect(el.value).to.equal('custom:2026-03-01/2026-03-10');
+    }
+    expect(picker.value).to.equal('2026-03-01/2026-04-15');
+    apply.click();
+    expect(el.value).to.equal('custom:2026-03-01/2026-04-15');
+  });
+
+  it('combines typing and calendar picks in either order', async () => {
+    const el = await mount();
+    await openPopup(el);
+    const picker = (await pressGranularity(el, 'custom'))!;
+    const [from, to] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    const edit = async (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      await picker.updateComplete;
+    };
+    const pick = async (day: string) => {
+      picker.shadowRoot!.querySelector<HTMLButtonElement>(`[data-date="${day}"]`)!.click();
+      await el.updateComplete;
+      await picker.updateComplete;
+    };
+    await edit(to!, '');
+    await edit(from!, '2026-11-06');
+    await pick('2026-11-13');
+    expect(to!.value).to.equal('2026-11-13');
+    await edit(from!, '');
+    await pick('2026-11-04');
+    expect(from!.value).to.equal('2026-11-04');
+    expect(to!.value).to.equal('2026-11-13');
+    await pick('2026-11-07');
+    expect(to!.value).to.equal('');
+    await edit(to!, '2026-11-18');
+    expect(el.value).to.equal('month:2026-11');
+    part<HTMLButtonElement>(el, 'apply').click();
+    expect(el.value).to.equal('custom:2026-11-07/2026-11-18');
+  });
+
   it('commits a custom range only on Apply, keeping the range calendar events inside', async () => {
     const el = await mount();
     const outside: string[] = [];
@@ -333,7 +392,8 @@ describe('<lr-period-picker>', () => {
   it('opens from the keyboard and closes on Escape, returning focus to the trigger', async () => {
     const el = await mount();
     const trigger = part(el, 'trigger');
-    await focusByKeyboard(trigger);
+    await focusByKeyboard(el);
+    expect(deepActive() === trigger).to.equal(true);
     await sendKeys({ press: 'Enter' });
     await el.updateComplete;
     await waitUntil(() => deepActive()?.getAttribute('data-granularity') === 'month', 'dialog did not take focus');

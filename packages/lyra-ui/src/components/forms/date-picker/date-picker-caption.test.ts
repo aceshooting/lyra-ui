@@ -69,12 +69,18 @@ describe('lr-date-picker caption layout', () => {
     await expect(el).shadowDom.to.be.accessible();
 
     const log = recordEvents(el);
+    const views: string[] = [];
+    el.addEventListener('lr-view-change', (event) => {
+      const { view, date } = event.detail;
+      views.push(`${view} ${date.getFullYear()}-${date.getMonth() + 1}`);
+    });
     await choose(el, months, '7');
     expect(shownDays(el)).to.include('2026-08-31');
     await choose(el, years, '2028');
     expect(shownDays(el)).to.include('2028-08-01');
     expect(el.value).to.equal('2026-05-14');
-    expect(log).to.deep.equal([]);
+    expect(log).to.deep.equal(['lr-view-change', 'lr-view-change']);
+    expect(views).to.deep.equal(['days 2026-8', 'days 2028-8']);
 
     root(el).querySelector<HTMLButtonElement>('[part="next"]')!.click();
     await el.updateComplete;
@@ -98,6 +104,29 @@ describe('lr-date-picker caption layout', () => {
     expect(disabledOptions(years)[0]).to.equal('2027');
     expect(select(open, 'month-select') === null).to.equal(true);
     expect(root(open).querySelector('.caption [part="month-label"]')!.textContent.trim()).to.equal('May');
+  });
+
+  it('offers the full explicit year range and disables the displayed unavailable period', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
+      min="1800-01-01" max="2200-12-31" focused-date="2026-04-15"
+      .isDateDisabled=${() => true}></lr-date-picker>`);
+    const years = select(el, 'year-select')!;
+    expect(years.options[0]!.value).to.equal('1800');
+    expect(years.options[years.options.length - 1]!.value).to.equal('2200');
+    expect(years.selectedOptions[0]!.disabled).to.equal(true);
+    expect(select(el, 'month-select')!.selectedOptions[0]!.disabled).to.equal(true);
+  });
+
+  it('names the displayed year when paging beyond a bound', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
+      min="2026-01-01" max="2027-12-31" focused-date="2026-01-01"></lr-date-picker>`);
+    root(el).querySelector<HTMLButtonElement>('[part="previous"]')!.click();
+    await el.updateComplete;
+    const years = select(el, 'year-select')!;
+    expect(years.value).to.equal('2025');
+    expect(years.selectedOptions[0]!.disabled).to.equal(true);
+    await choose(el, years, '2026');
+    expect(shownDays(el)).to.include('2026-12-01');
   });
 
   it('shows a single month select with dropdown-months and keeps the second month on its label', async () => {

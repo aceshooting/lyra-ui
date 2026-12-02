@@ -41,7 +41,7 @@ export const WeekToDate: Story = {
 
 export const SubsetAndCustomRange: Story = {
   render: () =>
-    html`<lr-period-picker granularities="month custom all" value="custom:2026-01-05/2026-03-01"></lr-period-picker>`,
+    html`<lr-period-picker granularities="month custom all" .strings=${{ rangeStart: 'From', rangeEnd: 'To' }} value="custom:2026-01-05/2026-03-01"></lr-period-picker>`,
 };
 
 const quarterLabel: LyraPeriodLabelFormatter = (period, defaultLabel) =>

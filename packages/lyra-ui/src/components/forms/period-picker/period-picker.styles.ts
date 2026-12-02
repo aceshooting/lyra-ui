@@ -174,6 +174,34 @@ export const styles = css`
     min-inline-size: 0;
   }
 
+  .endpoints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-xs);
+  }
+  .endpoints label {
+    display: grid;
+    gap: var(--lr-space-2xs);
+    flex: 1 1 var(--lr-size-8rem);
+    min-inline-size: 0;
+  }
+  .endpoints input {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    min-block-size: var(--lr-icon-button-size);
+    inline-size: 100%;
+    font: inherit;
+    color: inherit;
+    background: var(--lr-color-surface);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--_lr-period-picker-radius);
+  }
+  .endpoints input:hover {
+    border-color: var(--lr-color-brand);
+  }
+  .endpoints input:focus-visible {
+    ${focusRing}
+  }
   [part='apply'] {
     align-self: flex-end;
     justify-content: center;
