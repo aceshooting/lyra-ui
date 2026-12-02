@@ -1242,8 +1242,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       for (const column of this.renderRoot.querySelectorAll<HTMLElement>('[part="column"]')) {
         const option = column.querySelector<HTMLElement>('[part~="column-item-selected"]');
         if (!option) continue;
-        const offset = option.getBoundingClientRect().top - column.getBoundingClientRect().top;
-        column.scrollTop += offset - (column.clientHeight - option.offsetHeight) / 2;
+        column.scrollTop = option.offsetTop - (column.clientHeight - option.offsetHeight) / 2;
       }
     });
   }

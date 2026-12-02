@@ -265,6 +265,7 @@ export const styles = css`
     gap: var(--lr-space-xs);
   }
   [part='column'] {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: none;

@@ -56,6 +56,14 @@ describe("lr-segmented", () => {
     ]);
   });
 
+  it('removes all group tab stops when disabled and restores the selected stop when enabled', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented disabled .items=${items()} value="week"></lr-segmented>`);
+    expect(segmentButtons(el).map(button => button.tabIndex)).to.deep.equal([-1, -1, -1]);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(segmentButtons(el).map(button => button.tabIndex)).to.deep.equal([-1, 0, -1]);
+  });
+
   it("makes the first item tabbable when no item is selected, so the radiogroup stays keyboard-reachable", async () => {
     const el = (await fixture(
       html`<lr-segmented .items=${items()}></lr-segmented>`

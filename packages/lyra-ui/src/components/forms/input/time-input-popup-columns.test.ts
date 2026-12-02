@@ -30,7 +30,7 @@ for (const direction of ['ltr', 'rtl']) {
 for (const format of ['12', '24']) {
   it(`reveals every selected ${format}-hour option on open and reopen without moving focus or the outer scroller`, async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl"
-      style="position:relative;block-size:320px;overflow:auto;--lr-positioning-strategy:absolute">
+      style="position:relative;transform:scale(0.65);transform-origin:top left;block-size:320px;overflow:auto;--lr-positioning-strategy:absolute">
       <div style="block-size:600px"></div>
       <lr-time-input hour-format=${format} step="1" value="20:14:57"></lr-time-input>
       <div style="block-size:700px"></div>

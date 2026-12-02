@@ -95,6 +95,19 @@ describe('lr-slider marks', () => {
     expect(parts(el, 'mark')).to.have.length(2);
   });
 
+  it('fits a long vertical mark label inside the reserved column', async () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const { el } = await mount(96, dir, [{ value: 12, label: 'Unbroken'.repeat(20) }]);
+      el.orientation = 'vertical';
+      await el.updateComplete;
+      const label = parts(el, 'mark-label')[0]!;
+      expect(label.scrollWidth).to.be.above(label.clientWidth);
+      expect(getComputedStyle(label).textOverflow).to.equal('ellipsis');
+      expect(label.getBoundingClientRect().left).to.be.at.least(el.getBoundingClientRect().left - 1);
+      expect(label.getBoundingClientRect().right).to.be.at.most(el.getBoundingClientRect().right + 1);
+    }
+  });
+
   it('re-thins when label text grows while the track width stays fixed', async () => {
     const { wrapper, el } = await mount(240, 'ltr', [
       { value: 0, label: 'September 2025' },

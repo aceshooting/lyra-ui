@@ -606,7 +606,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               role="radio"
               aria-checked=${index === fallbackSelectedIndex ? 'true' : 'false'}
               aria-disabled=${item.disabled || this.disabled ? 'true' : 'false'}
-              tabindex=${index === tabbableIndex ? '0' : '-1'}
+              tabindex=${!this.disabled && index === tabbableIndex ? '0' : '-1'}
               @click=${() => this.select(item)}
             >
               ${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label">${item.label}</span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}

@@ -630,6 +630,9 @@ export const styles = css`
   :host([orientation="vertical"]) [part~="mark-label"] {
     inset-block-start: auto;
     inset-inline-start: calc(100% + var(--lr-space-xs));
+    max-inline-size: calc(var(--lr-size-4rem) - var(--lr-space-xs));
+    overflow: hidden;
+    text-overflow: ellipsis;
     transform: translateY(50%);
   }
   :host([orientation="vertical"]) [part~="base"][data-mark-labels] {
