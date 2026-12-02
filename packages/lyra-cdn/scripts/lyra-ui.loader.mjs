@@ -1,14 +1,16 @@
 // Entry of the single-script-tag build (`dist/lyra-ui.loader.js`). Bundled by
 // scripts/build.mjs; the imports below resolve against the workspace `dist` trees.
+import { installAutoloaderIntegrations } from '../../lyra-ui/dist/internal/autoloader-integrations.js';
 import { start } from '../../lyra-ui/dist/autoloader.js';
 import { tag } from '../../lyra-ui/dist/utilities/prefix.js';
 import { loadLyraLocale } from '../../lyra-ui/dist/locale-loader.js';
 
-/** Companion elements the lyra-ui autoloader does not know; each loads on first sight. */
-const COMPANION_ELEMENTS = [
+/** Entries unique to this distribution, resolved once when an instance is discovered. */
+const INTEGRATIONS = [
   ['gen-view', () => import('../../lyra-gen/dist/gen-view.js')],
   ['gen-devtools', () => import('../../lyra-gen/dist/devtools.js')],
   ['docx-editor', () => import('../../lyra-docs/dist/docx/editor.js')],
+  ['flag', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
 ];
 
 const CLOAK = 'lr-cloak';
@@ -28,20 +30,19 @@ function ownScript() {
   return undefined;
 }
 
-/**
- * Opt-in registrations a bundler user imports by hand, run once their element is first defined
- * anywhere (shadow roots included). Rendered instances re-resolve when one lands.
- */
-const ON_DEFINITION = [
-  ['flag', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
-];
-
-function registerOnDefinition() {
-  for (const [name, load] of ON_DEFINITION) {
-    void customElements.whenDefined(tag(name)).then(load).catch((error) => {
-      console.error(`[lr-loader] Unable to register the <${tag(name)}> companion.`, error);
-    });
-  }
+function registerIntegrations() {
+  installAutoloaderIntegrations(document, new Map(INTEGRATIONS.map(([name, load]) => {
+    const tagName = tag(name);
+    let pending;
+    const discover = () => {
+      if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
+      pending ??= load().then(() => {}).catch((error) => {
+        console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
+      });
+      return pending;
+    };
+    return [tagName, discover];
+  })));
 }
 
 /**
@@ -53,28 +54,6 @@ function optionalPeers(script) {
   if (!value || value === 'all') return 'all';
   if (value === 'none') return [];
   return value.split(',').map((peer) => peer.trim()).filter(Boolean);
-}
-
-/** Loads a companion element the first time one appears in the document. */
-function watchCompanions() {
-  const pending = new Map(COMPANION_ELEMENTS.map(([name, load]) => [tag(name), load]));
-  const loads = [];
-  let observer;
-  const scan = () => {
-    for (const [name, load] of pending) {
-      if (!customElements.get(name) && !document.querySelector(name)) continue;
-      pending.delete(name);
-      if (customElements.get(name)) continue;
-      loads.push(load().catch((error) => console.error(`[lr-loader] Unable to load <${name}>.`, error)));
-    }
-    if (pending.size === 0) observer?.disconnect();
-  };
-  scan();
-  if (pending.size > 0) {
-    observer = new MutationObserver(scan);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-  }
-  return Promise.all(loads);
 }
 
 /**
@@ -113,16 +92,15 @@ function run() {
   // Opt out with `data-lyra-autoload="false"` (or `data-lyra-no-autoload`) and drive
   // `start()`/`discover()` yourself from the module's exports.
   if (script?.dataset.lyraAutoload === 'false' || script?.hasAttribute('data-lyra-no-autoload')) return;
-  registerOnDefinition();
+  registerIntegrations();
   const locale = watchDocumentLocale();
-  const companions = watchCompanions();
   const core = start(document, {
     optionalPeers: optionalPeers(script),
     events: script?.hasAttribute('data-lyra-autoload-events') === true,
   }).catch((error) => {
     console.error('[lr-loader] Unable to load a discovered component.', error);
   });
-  const finished = Promise.all([core, companions, locale]);
+  const finished = Promise.all([core, locale]);
   // Reveal cloaked content once the first scan settles, or after a short cap (`data-lyra-cloak-timeout`, default 2000 ms) so a slow chunk
   // cannot hold the page hidden.
   void Promise.race([finished, new Promise((resolve) => setTimeout(resolve, cloakTimeout(script)))]).then(uncloak);

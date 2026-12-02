@@ -28,7 +28,8 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
 - **Locales.** The catalog for the document's `lang` loads automatically, and again when it changes:
   the exact tag when one ships, otherwise its base language (`fr-FR` uses `fr`).
 - **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>` and `<lr-docx-editor>` load when they
-  first appear; `<lr-flag>` resolves country and language flags.
+  first appear, including in an open shadow root. `<lr-flag>` loads its country and language
+  artwork resolver on first discovery. A text-only locale picker does not need it.
 
 ## Modules beside the loader
 

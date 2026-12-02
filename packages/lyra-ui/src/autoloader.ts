@@ -1,3 +1,4 @@
+import { autoloaderIntegrationsFor } from './internal/autoloader-integrations.js';
 import { AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
 import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
 import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
@@ -515,6 +516,7 @@ interface ElementFinishWork {
   readonly depth: number;
   readonly markerClaim?: PendingMarkerClaim;
   readonly definition?: DefinitionWork;
+  readonly integration?: () => Promise<void>;
 }
 
 interface PreparedDiscoveryBatch {
@@ -535,15 +537,30 @@ function prepareDiscoveryBatch(
   const grouped = new Map<CustomElementRegistry, Map<AutoloadableTagName, Element[]>>();
   const definedElements: ElementFinishWork[] = [];
   const markerClaims = new Map<Element, PendingMarkerClaim | undefined>();
+  const document = ownerDocumentFor(context.root);
+  const integrations = document && autoloaderIntegrationsFor(document);
+  const globalRegistry = document?.defaultView?.customElements;
   for (const element of elements) {
     const tag = nativeElementLocalName(element);
     if (!tag) continue;
-    if (!AUTOLOADER_TAG_SET.has(tag)) continue;
+    const integration = integrations?.get(tag);
+    if (!AUTOLOADER_TAG_SET.has(tag)) {
+      if (integration && registryForRoot(element) === globalRegistry) {
+        definedElements.push({
+          element,
+          depth: elementDepths.get(element) ?? 0,
+          markerClaim: markPending(context, element),
+          integration,
+        });
+      }
+      continue;
+    }
     const typedTag = tag as AutoloadableTagName;
     const registry = registryForRoot(element);
     if (!registry) {
       continue;
     }
+    const allowedIntegration = registry === globalRegistry ? integration : undefined;
     let alreadyDefined = false;
     try {
       alreadyDefined = typeof registry.get === 'function' && registry.get(typedTag) !== undefined;
@@ -552,7 +569,12 @@ function prepareDiscoveryBatch(
     }
     if (alreadyDefined) {
       const markerClaim = markPending(context, element);
-      definedElements.push({ element, depth: elementDepths.get(element) ?? 0, markerClaim });
+      definedElements.push({
+        element,
+        depth: elementDepths.get(element) ?? 0,
+        markerClaim,
+        integration: allowedIntegration,
+      });
       continue;
     }
     if (!isEligible(typedTag, context.options)) continue;
@@ -572,6 +594,7 @@ function prepareDiscoveryBatch(
   for (const [registry, tags] of grouped) {
     for (const [tag, matches] of tags) {
       const definition = { registry, tag } satisfies DefinitionWork;
+      const integration = registry === globalRegistry ? integrations?.get(tag) : undefined;
       definitions.push(definition);
       elementsToFinish.push(
         ...matches.map((element) => ({
@@ -579,6 +602,7 @@ function prepareDiscoveryBatch(
           depth: elementDepths.get(element) ?? 0,
           markerClaim: markerClaims.get(element),
           definition,
+          integration,
         })),
       );
     }
@@ -610,7 +634,10 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
     await runBounded(elementsToFinish, context.options.maxConcurrency, async (work) => {
       try {
         if (work.definition && failedDefinitions.has(work.definition)) return;
-        const shadowRoot = await withWorkSlot(context, () => finishDiscoveredElement(context, work.element));
+        const shadowRoot = await withWorkSlot(context, async () => {
+          await work.integration?.();
+          return finishDiscoveredElement(context, work.element);
+        });
         if (shadowRoot) postUpdateRoots.set(shadowRoot, work.depth + 1);
       } finally {
         if (work.markerClaim) clearPending(work.markerClaim);

@@ -21,6 +21,9 @@ const pages = {
   '/peers.html': '<!doctype html><lr-markdown id="md" math content="**bold** $x^2$"></lr-markdown><lr-flag id="flag" country="fr"></lr-flag><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/fr.html': '<!doctype html><html lang="fr-FR"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
   '/companions.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/shadow-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools id="initial"></lr-gen-devtools></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/failing-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools></lr-gen-devtools><lr-docx-editor></lr-docx-editor><lr-button>Ready</lr-button></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/text-locales.html': '<!doctype html><lr-locale-picker id="picker" value="fr" without-flags></lr-locale-picker><script type="module" src="/lyra-ui.loader.js"></script>',
   '/late.html': '<!doctype html><script type="module" src="/lyra-ui.loader.js"></script><script>document.addEventListener("DOMContentLoaded",()=>document.body.append(document.createElement("lr-badge")))</script>',
 };
 const requested = [];
@@ -43,11 +46,12 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 try {
-  const open = async (path) => {
+  const open = async (path, configure) => {
     const page = await browser.newPage();
     const failures = [];
     page.on('pageerror', (error) => failures.push(String(error)));
     page.on('requestfailed', (request) => failures.push(`request failed: ${request.url()}`));
+    await configure?.(page);
     await page.goto(`${origin}${path}`);
     return { page, failures };
   };
@@ -103,6 +107,43 @@ try {
   const companions = await open('/companions.html');
   await companions.page.waitForFunction(() => customElements.get('lr-gen-devtools') && customElements.get('lr-docx-editor') && document.getElementById('docx').shadowRoot?.childElementCount > 0, undefined, { timeout: 20000 });
   assert.deepEqual(companions.failures, [], 'companion elements autoload from markup');
+
+  const shadow = await open('/shadow-companions.html');
+  await shadow.page.waitForFunction(() => document.getElementById('host').shadowRoot.querySelector('#initial').shadowRoot?.childElementCount > 0, undefined, { timeout: 5000 });
+  await shadow.page.evaluate(() => {
+    document.getElementById('host').shadowRoot.append(document.createElement('lr-docx-editor'));
+  });
+  await shadow.page.waitForFunction(() => document.getElementById('host').shadowRoot.querySelector('lr-docx-editor').shadowRoot?.childElementCount > 0, undefined, { timeout: 20000 });
+  assert.deepEqual(shadow.failures, [], 'initial and late companions render inside an open shadow root');
+
+  let failedCompanionRequests = 0;
+  const unavailableDevtools = /\/chunks\/devtools-[^/]+\.js$/;
+  const failing = await open('/failing-companions.html', (page) => page.route(unavailableDevtools, (route) => {
+    failedCompanionRequests++;
+    return route.fulfill({ status: 503, body: 'Unavailable' });
+  }));
+  await failing.page.waitForFunction(() => {
+    const shadowRoot = document.getElementById('host').shadowRoot;
+    return shadowRoot.querySelector('lr-docx-editor').shadowRoot?.childElementCount > 0 &&
+      shadowRoot.querySelector('lr-button').shadowRoot?.childElementCount > 0;
+  }, undefined, { timeout: 20000 });
+  assert.equal(failedCompanionRequests, 1, 'the test must intercept the bundled devtools entry');
+  assert.equal(await failing.page.evaluate(() => customElements.get('lr-gen-devtools') === undefined), true);
+  assert.deepEqual(
+    failing.failures.filter((failure) => !failure.startsWith('request failed:') || !unavailableDevtools.test(failure)),
+    [],
+    'an unavailable optional companion does not fail sibling requests or throw uncaught page errors',
+  );
+
+  requested.length = 0;
+  const textLocales = await open('/text-locales.html');
+  await textLocales.page.waitForFunction(() => document.getElementById('picker').shadowRoot?.querySelector('button'), undefined, { timeout: 5000 });
+  await textLocales.page.waitForLoadState('networkidle');
+  assert.equal(await textLocales.page.evaluate(() => customElements.get('lr-flag') !== undefined), true, 'the picker retains flag definition compatibility');
+  assert.equal(requested.some((path) => path.startsWith('/vendor/lyra-flags/')), false, 'text-only pickers must not fetch the flag peer');
+  await textLocales.page.evaluate(() => { document.getElementById('picker').withoutFlags = false; });
+  await textLocales.page.waitForFunction(() => document.querySelector('#picker').shadowRoot.querySelector('lr-flag')?.shadowRoot?.querySelector('img')?.naturalWidth > 0, undefined, { timeout: 10000 });
+  assert.deepEqual(textLocales.failures, [], 'switching back to flags loads their resolver');
 
   console.log(`CDN smoke test passed (${loaded} scripts fetched for lr-button, no import map).`);
 } finally {
