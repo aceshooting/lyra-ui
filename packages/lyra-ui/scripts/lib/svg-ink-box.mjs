@@ -16,7 +16,7 @@ function attributes(source) {
 }
 
 /** Splits path data into absolute points along every segment. */
-export function pathPoints(d) {
+function pathPoints(d) {
   const points = [];
   const tokens = d.match(/[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/giu) ?? [];
   let index = 0;
@@ -115,7 +115,7 @@ export function pathPoints(d) {
 }
 
 /** Every point of one shape element's geometry. */
-export function shapePoints(tag, source) {
+function shapePoints(tag, source) {
   const a = attributes(source);
   const n = (name) => Number(a[name] ?? 0);
   switch (tag) {
