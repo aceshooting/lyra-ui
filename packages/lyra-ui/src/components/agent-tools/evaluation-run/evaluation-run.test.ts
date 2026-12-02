@@ -48,8 +48,6 @@ const toolTrace: ToolTimelineEntry[] = [
   { id: 'call-1', name: 'search', args: { query: 'refund policy' }, status: 'success', result: { hits: 2 } },
 ];
 
-const EXPANDED_TAGS = ['lr-markdown', 'lr-code-block', 'lr-grounding-summary', 'lr-tool-timeline'];
-
 async function expandExample(el: LyraEvalRun, index = 0): Promise<HTMLElement> {
   const row = el.shadowRoot!.querySelectorAll('[part="example"]')[index] as HTMLElement;
   row.dispatchEvent(new CustomEvent('lr-toggle', {
@@ -58,7 +56,8 @@ async function expandExample(el: LyraEvalRun, index = 0): Promise<HTMLElement> {
     detail: { expanded: true },
   }));
   await el.updateComplete;
-  await Promise.all(EXPANDED_TAGS.map((name) => customElements.whenDefined(name)));
+  const rendered = row.querySelectorAll('[part="input"], [part="output"], [part="grounding-summary"], [part="tool-trace"]');
+  await Promise.all([...rendered].map((element) => customElements.whenDefined(element.localName)));
   return el.shadowRoot!.querySelectorAll('[part="example"]')[index] as HTMLElement;
 }
 
@@ -68,12 +67,16 @@ it('registers as lr-eval-run (renamed to match eval-dataset/eval-result siblings
   expect(customElements.get('lr-eval-run')).to.exist;
 });
 
-it('registers the expansion-only children when an example first expands, not at import', async () => {
-  expect(EXPANDED_TAGS.filter((name) => customElements.get(name) !== undefined)).to.deep.equal([]);
+it('registers just the children an opened example uses', async () => {
+  const branchTags = ['lr-markdown', 'lr-code-block', 'lr-grounding-summary', 'lr-tool-timeline'];
+  const defined = () => branchTags.filter((name) => customElements.get(name) !== undefined);
+  expect(defined()).to.deep.equal([]);
   const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${examples}></lr-eval-run>`);
-  expect(EXPANDED_TAGS.filter((name) => customElements.get(name) !== undefined)).to.deep.equal([]);
+  expect(defined()).to.deep.equal([]);
   await expandExample(el);
-  expect(EXPANDED_TAGS.filter((name) => customElements.get(name) === undefined)).to.deep.equal([]);
+  expect(defined()).to.deep.equal(['lr-markdown', 'lr-grounding-summary']);
+  await expandExample(el, 1);
+  expect(defined()).to.deep.equal(['lr-markdown', 'lr-code-block', 'lr-grounding-summary']);
 });
 
 it('defaults to examples=[], total=null, label=""', async () => {

@@ -9,13 +9,16 @@ export type { LyraScoreThresholds } from '../internal/score-tiers.js';
 export * from './retrieval/entity-dossier/entity-dossier.class.js';
 import { LyraEntityDossier } from './retrieval/entity-dossier/entity-dossier.class.js';
 import { defineElement } from '../internal/prefix.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 import './lr-entity-card.js';
 import './lr-neighbor-list.js';
-import './lr-chunk-inspector.js';
-import './lr-provenance-panel.js';
 import './lr-stat.js';
 import './lr-tab-group.js';
 import './lr-tab-panel.js';
 import './lr-tab.js';
 import './lr-empty.js';
+defineLazyChildren('entity-dossier', {
+  'chunk-inspector': () => import('./lr-chunk-inspector.js'),
+  'provenance-panel': () => import('./lr-provenance-panel.js'),
+});
 defineElement('entity-dossier', LyraEntityDossier);

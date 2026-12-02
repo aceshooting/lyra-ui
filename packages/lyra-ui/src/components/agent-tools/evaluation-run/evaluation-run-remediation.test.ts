@@ -21,13 +21,14 @@ function toggle(el: LyraEvalRun, expanded: boolean): void {
 describe('lr-eval-run remediation', () => {
   it('shows and announces a localized notice when the expanded views fail to load, and retries on the next expand', async () => {
     const loader = LyraEvalRun.expandedContentLoader;
-    const registration = LyraEvalRun.expandedContentRegistration;
+    const registration = LyraEvalRun.expandedContentRegistrations;
     let calls = 0;
-    LyraEvalRun.expandedContentLoader = () => {
+    LyraEvalRun.expandedContentLoader = (branch) => {
+      if (branch !== 'markdown') return loader(branch);
       calls++;
       return Promise.reject(new Error('chunk failed'));
     };
-    LyraEvalRun.expandedContentRegistration = undefined;
+    LyraEvalRun.expandedContentRegistrations = new Map();
     try {
       const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${examples}></lr-eval-run>`);
       toggle(el, true);
@@ -55,7 +56,37 @@ describe('lr-eval-run remediation', () => {
       expect(el.shadowRoot!.querySelector('[part="load-error"]') === null).to.equal(true);
     } finally {
       LyraEvalRun.expandedContentLoader = loader;
-      LyraEvalRun.expandedContentRegistration = registration;
+      LyraEvalRun.expandedContentRegistrations = registration;
+    }
+  });
+
+  it('loads the open examples’ requested branches and keeps failures local', async () => {
+    const loader = LyraEvalRun.expandedContentLoader;
+    const registration = LyraEvalRun.expandedContentRegistrations;
+    const branches: string[] = [];
+    LyraEvalRun.expandedContentLoader = (branch) => {
+      branches.push(branch);
+      return branch === 'grounding' ? Promise.reject(new Error('grounding unavailable')) : Promise.resolve();
+    };
+    LyraEvalRun.expandedContentRegistrations = new Map();
+    try {
+      const plain = { ...examples[0]!, id: 'plain', grounding: undefined };
+      const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${[plain, examples[0]]}></lr-eval-run>`);
+      const rows = [...el.shadowRoot!.querySelectorAll('[part="example"]')];
+      const expand = (row: Element) => row.dispatchEvent(new CustomEvent('lr-toggle', {
+        bubbles: true, composed: true, detail: { expanded: true },
+      }));
+      expand(rows[0]!);
+      await waitUntil(() => branches.length > 0);
+      expect(branches).to.deep.equal(['markdown']);
+      expand(rows[1]!);
+      await waitUntil(() => rows[1]!.querySelector('[part="load-error"]') !== null);
+      expect(branches).to.deep.equal(['markdown', 'grounding']);
+      expect(rows[0]!.querySelector('[part="load-error"]') === null).to.be.true;
+      expect(rows[0]!.querySelectorAll('lr-markdown').length).to.equal(2);
+    } finally {
+      LyraEvalRun.expandedContentLoader = loader;
+      LyraEvalRun.expandedContentRegistrations = registration;
     }
   });
 

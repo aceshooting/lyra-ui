@@ -3685,11 +3685,12 @@ The cancelable `lr-example-tool-approval-decide-request` propagates its veto to 
 example's nested timeline after the host persisted it, and `revertPendingApproval(exampleId: string):
 void` releases it for a retry; both are no-ops while the example is collapsed or gone.
 
-**Registration:** the Markdown, code, grounding and tool-timeline children register when the first
-example expands, so a collapsed batch loads none of them; they upgrade in place. If that download
-fails, each expanded example shows `part="load-error"` (`evaluationRunDetailsLoadError`), the
-failure is announced, and expanding an example again retries. The render-limit notice is a
-`role="note"` and is announced when it first appears.
+**Registration:** an expanded example registers only the views it uses. Markdown and code follow
+the input and output formats. Grounding and the tool timeline load only with their corresponding
+data. If a download fails, expanded examples that need that view show `part="load-error"`
+(`evaluationRunDetailsLoadError`). Other examples continue rendering. The failure is announced,
+and reopening an affected example retries it. The render-limit notice is a `role="note"` and
+is announced when it first appears.
 
 
 **CSS parts:** `base`, `header`,

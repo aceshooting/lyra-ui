@@ -2053,6 +2053,10 @@ above an `lr-tab-group` strip for Relationships (`lr-neighbor-list`), Supporting
 (`lr-chunk-inspector`), and Provenance (`lr-provenance-panel`). Pure layout — never fetches, ranks,
 or mutates graph/document state.
 
+Relationships is the initial tab. Supporting chunks and Grounding register and mount their content
+on the first selection of each tab. Their tab-panel shells exist from the start. Once mounted, the
+contents stay in place across tab switches so disclosure and component state are retained.
+
 **Properties:**
 
 - `entity: LyraEntity | null = null` (attribute: false) — `lr-entity-card`'s own `LyraEntity`;

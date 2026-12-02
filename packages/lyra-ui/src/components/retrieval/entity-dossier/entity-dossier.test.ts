@@ -43,6 +43,13 @@ async function populated(): Promise<LyraEntityDossier> {
   return el;
 }
 
+async function selectTab(el: LyraEntityDossier, index: number): Promise<void> {
+  const tabs = el.shadowRoot!.querySelector('lr-tab-group') as LyraTabGroup;
+  await tabs.updateComplete;
+  tabs.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="tab"]')[index]!.click();
+  await el.updateComplete;
+}
+
 it('defaults to a null entity, empty collections, and withoutFocusButton=false', async () => {
   const el = (await fixture(html`<lr-entity-dossier></lr-entity-dossier>`)) as LyraEntityDossier;
   expect(el.entity).to.equal(null);
@@ -133,6 +140,22 @@ it('defaults to the relationships tab active', async () => {
   expect(tabs.active).to.equal('relationships');
 });
 
+it('mounts each evidence panel on its first selection and preserves it when hidden again', async () => {
+  const el = await populated();
+  const tabs = el.shadowRoot!.querySelector('lr-tab-group') as LyraTabGroup;
+  await tabs.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('lr-chunk-inspector, lr-provenance-panel').length).to.equal(0);
+  const buttons = tabs.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="tab"]');
+  buttons[1]!.click();
+  await el.updateComplete;
+  const inspector = el.shadowRoot!.querySelector('lr-chunk-inspector');
+  expect(inspector?.shadowRoot !== null && inspector?.shadowRoot !== undefined).to.be.true;
+  expect(el.shadowRoot!.querySelector('lr-provenance-panel') === null).to.be.true;
+  buttons[0]!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-chunk-inspector') === inspector).to.be.true;
+});
+
 it('forwards neighbors/groupByRelation/expandable to lr-neighbor-list regardless of the active tab', async () => {
   const el = await populated();
   el.groupByRelation = true;
@@ -146,6 +169,8 @@ it('forwards neighbors/groupByRelation/expandable to lr-neighbor-list regardless
 
 it('forwards chunks/thresholds to lr-chunk-inspector, and the same thresholds to lr-provenance-panel', async () => {
   const el = await populated();
+  await selectTab(el, 1);
+  await selectTab(el, 2);
   el.thresholds = { high: 0.9, medium: 0.6 };
   await el.updateComplete;
   const inspector = el.shadowRoot!.querySelector('lr-chunk-inspector') as LyraChunkInspector;
@@ -157,6 +182,7 @@ it('forwards chunks/thresholds to lr-chunk-inspector, and the same thresholds to
 
 it('surfaces the chunk inspector disclosure, without the removed lr-toggle, lr-chunk-toggle or lr-expand events', async () => {
   const el = await populated();
+  await selectTab(el, 1);
   const inspector = el.shadowRoot!.querySelector('lr-chunk-inspector') as LyraChunkInspector;
   const seen: string[] = [];
   el.addEventListener('lr-retrieval-disclosure-change', (event) =>
@@ -170,6 +196,7 @@ it('surfaces the chunk inspector disclosure, without the removed lr-toggle, lr-c
 
 it('forwards provenance and types to lr-provenance-panel', async () => {
   const el = await populated();
+  await selectTab(el, 2);
   const panel = el.shadowRoot!.querySelector('lr-provenance-panel') as LyraProvenancePanel;
   expect(panel.provenance).to.deep.equal(provenance);
   expect(panel.types).to.deep.equal([{ id: 'person', label: 'Person' }]);
@@ -428,6 +455,7 @@ it('names the overall dossier independently of the compatibility tab-strip name'
 
 it('qualifies the supporting inspector toggle once, without the removed lr-chunk-toggle event', async () => {
   const el = await populated();
+  await selectTab(el, 1);
   const inspector = el.shadowRoot!.querySelector('lr-chunk-inspector') as LyraChunkInspector;
   const toggles: unknown[] = [];
   const legacy: unknown[] = [];
@@ -440,6 +468,7 @@ it('qualifies the supporting inspector toggle once, without the removed lr-chunk
 
 it('leaves descendant toggles distinct from the inspector-owned disclosure event', async () => {
   const el = await populated();
+  await selectTab(el, 1);
   const inspector = el.shadowRoot!.querySelector('lr-chunk-inspector') as LyraChunkInspector;
   const child = document.createElement('span');
   inspector.append(child);
@@ -471,6 +500,8 @@ it("lets the inner tab group's lr-tab-hide reach host listeners when the user sw
 
 it('delegates supporting and provenance disclosures once and dispatches no generic toggle', async () => {
   const el = await populated();
+  await selectTab(el, 1);
+  await selectTab(el, 2);
   const panel = el.shadowRoot!.querySelector('lr-provenance-panel')!;
   const supporting = el.shadowRoot!.querySelector<LyraChunkInspector>('[part="chunk-inspector"]')!;
   const legacy: unknown[] = [];

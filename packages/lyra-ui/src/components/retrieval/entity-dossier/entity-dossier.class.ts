@@ -1,6 +1,7 @@
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
@@ -29,8 +30,6 @@ export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import type { LyraTabGroupEventMap } from '../../layout/tab-group/tab-group.class.js';
 import '../entity-card/entity-card.class.js';
 import '../neighbor-list/neighbor-list.class.js';
-import '../chunk-inspector/chunk-inspector.class.js';
-import '../provenance-panel/provenance-panel.class.js';
 import '../../data/stat/stat.class.js';
 import '../../layout/tab-group/tab-group.class.js';
 import '../../overlays/empty/empty.class.js';
@@ -210,10 +209,26 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   @state() private activeTab: LyraEntityDossierTab = 'relationships';
+  private readonly visitedTabs = new Set<LyraEntityDossierTab>();
+  private childRegistration?: Promise<boolean>;
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.visitedTabs.size > 0) {
+      this.childRegistration = loadLazyChildren('entity-dossier', this.renderRoot);
+    }
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.childRegistration;
+    return complete;
+  }
 
   private onTabsChange = (e: CustomEvent<{ name: string }>): void => {
     e.stopPropagation();
     const tabId = e.detail.name as LyraEntityDossierTab;
+    if (tabId !== 'relationships') this.visitedTabs.add(tabId);
     this.activeTab = tabId;
     this.emit('lr-tab-show', { tabId });
   };
@@ -309,21 +324,21 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
             ></lr-neighbor-list>
           </lr-tab-panel>
           <lr-tab-panel name="chunks">
-            <lr-chunk-inspector
+            ${this.visitedTabs.has('chunks') ? html`<lr-chunk-inspector
               part="chunk-inspector"
               .chunks=${this.chunks}
               .thresholds=${this.thresholds}
               @lr-toggle=${this.onSupportingChunkToggle}
-            ></lr-chunk-inspector>
+            ></lr-chunk-inspector>` : nothing}
           </lr-tab-panel>
           <lr-tab-panel name="provenance">
-            <lr-provenance-panel
+            ${this.visitedTabs.has('provenance') ? html`<lr-provenance-panel
               part="provenance-panel"
               .provenance=${this.provenance}
               .types=${this.types}
               .thresholds=${this.thresholds}
               @lr-retrieval-disclosure-change=${this.onProvenanceDisclosure}
-            ></lr-provenance-panel>
+            ></lr-provenance-panel>` : nothing}
           </lr-tab-panel>
         </lr-tab-group>
       </div>

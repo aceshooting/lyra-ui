@@ -139,12 +139,24 @@ type CountKind = (typeof RUNNING_ERROR_KINDS)[number];
  *  only the example row DOM is capped. */
 const MAX_RENDERED_EXAMPLES = 500;
 
-const loadExpandedModules = (): Promise<unknown> => Promise.all([
-  import('../../lr-markdown.js'),
-  import('../../lr-code-block.js'),
-  import('../../lr-grounding-summary.js'),
-  import('../../lr-tool-timeline.js'),
-]);
+const expandedContentLoaders = {
+  markdown: () => import('../../lr-markdown.js'),
+  code: () => import('../../lr-code-block.js'),
+  grounding: () => import('../../lr-grounding-summary.js'),
+  toolTrace: () => import('../../lr-tool-timeline.js'),
+};
+type ExpandedContentBranch = keyof typeof expandedContentLoaders;
+
+function exampleBranches(example: EvalExampleResult): readonly ExpandedContentBranch[] {
+  const branches = new Set<ExpandedContentBranch>([
+    example.input?.format === 'code' ? 'code' : 'markdown',
+    example.output?.format === 'code' ? 'code' : 'markdown',
+  ]);
+  if (example.grounding) branches.add('grounding');
+  if (example.toolTrace?.length) branches.add('toolTrace');
+  return [...branches];
+}
+
 const exampleId = (example: EvalExampleResult): unknown => example.id;
 
 /**
@@ -302,27 +314,42 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '4';
 
   @state() private expandedIds = new Set<string>();
-  /** Set when the expanded-content modules failed to load; cleared when an example is expanded again. */
-  @state() private detailsLoadFailed = false;
-  private detailsRegistration?: Promise<unknown>;
+  @state() private failedBranches: ReadonlySet<ExpandedContentBranch> = new Set();
+  private readonly observedBranches = new Set<ExpandedContentBranch>();
 
-  /** @internal Loads the expanded-content element modules once per page; a rejection is not cached. */
-  static expandedContentLoader = loadExpandedModules;
-  /** @internal */
-  static expandedContentRegistration: Promise<unknown> | undefined;
+  /** @internal Loads just the requested branch. */
+  static expandedContentLoader = (branch: ExpandedContentBranch): Promise<unknown> => expandedContentLoaders[branch]();
+  /** @internal Shares in-flight and successful branch registrations across instances. */
+  static expandedContentRegistrations = new Map<ExpandedContentBranch, Promise<unknown>>();
 
-  private loadExpandedContent(): void {
-    const owner = LyraEvalRun;
-    const request = (this.detailsRegistration = owner.expandedContentRegistration ??= owner.expandedContentLoader());
-    request.then(
+  private loadExpandedContent(branch: ExpandedContentBranch): void {
+    if (this.observedBranches.has(branch) || this.failedBranches.has(branch)) return;
+    const registrations = LyraEvalRun.expandedContentRegistrations;
+    let request = registrations.get(branch);
+    if (!request) {
+      request = Promise.resolve().then(() => LyraEvalRun.expandedContentLoader(branch));
+      registrations.set(branch, request);
+    }
+    this.observedBranches.add(branch);
+    const attempt = request;
+    void attempt.then(
       () => undefined,
       () => {
-        if (owner.expandedContentRegistration === request) owner.expandedContentRegistration = undefined;
-        this.detailsRegistration = undefined;
-        this.detailsLoadFailed = true;
-        this.liveRegion?.announce(this.localize('evaluationRunDetailsLoadError'), { force: true });
+        if (registrations.get(branch) === attempt) registrations.delete(branch);
+        this.observedBranches.delete(branch);
+        this.failedBranches = new Set([...this.failedBranches, branch]);
+        if (this.isConnected && this.expandedExamples().some((example) => exampleBranches(example).includes(branch))) {
+          this.liveRegion?.announce(this.localize('evaluationRunDetailsLoadError'), { force: true });
+        }
       },
     );
+  }
+
+  private expandedExamples(): EvalExampleResult[] {
+    if (this.expandedIds.size === 0) return [];
+    return this.normalizedExamples
+      .slice(0, MAX_RENDERED_EXAMPLES)
+      .filter((example) => this.expandedIds.has(example.id));
   }
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
@@ -342,18 +369,15 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Registered on first expand, so a collapsed batch never loads the content, grounding and tool-trace UI.
-    if (this.expandedIds.size > 0 && !this.detailsLoadFailed && !this.detailsRegistration) this.loadExpandedContent();
-    if (!changed.has('examples')) return;
-    const ids = new Set(this.normalizedExamples.map((example) => example.id));
-    let pruned: Set<string> | undefined;
-    for (const id of this.expandedIds) {
-      if (!ids.has(id)) {
-        pruned ??= new Set(this.expandedIds);
-        pruned.delete(id);
-      }
+    if (changed.has('examples')) {
+      const ids = new Set(this.normalizedExamples.map((example) => example.id));
+      const retained = new Set([...this.expandedIds].filter((id) => ids.has(id)));
+      if (retained.size !== this.expandedIds.size) this.expandedIds = retained;
     }
-    if (pruned) this.expandedIds = pruned;
+    if (!changed.has('examples') && !changed.has('expandedIds')) return;
+    for (const example of this.expandedExamples()) {
+      for (const branch of exampleBranches(example)) this.loadExpandedContent(branch);
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -480,7 +504,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   private onExampleToggle(id: string, event: CustomEvent<LyraDetailsEventMap['lr-toggle']['detail']>): void {
     event.stopPropagation();
     const { expanded } = event.detail;
-    if (expanded && !this.expandedIds.has(id)) this.detailsLoadFailed = false;
+    if (expanded && !this.expandedIds.has(id) && this.failedBranches.size > 0) {
+      const example = this.normalizedExamples.find((candidate) => candidate.id === id);
+      if (example) {
+        const requested = new Set(exampleBranches(example));
+        this.failedBranches = new Set([...this.failedBranches].filter((branch) => !requested.has(branch)));
+      }
+    }
     const next = new Set(this.expandedIds);
     if (expanded) next.add(id);
     else next.delete(id);
@@ -628,7 +658,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
           <lr-badge part="example-status" variant=${agentStatusVariant(example.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusText(example.status)}</lr-badge>
           ${message !== undefined ? html`<span part="example-status-message">${message}</span>` : nothing}
         </span>
-        ${expanded && this.detailsLoadFailed
+        ${expanded && exampleBranches(example).some((branch) => this.failedBranches.has(branch))
           ? html`<p part="load-error">${this.localize('evaluationRunDetailsLoadError')}</p>`
           : nothing}
         ${expanded
