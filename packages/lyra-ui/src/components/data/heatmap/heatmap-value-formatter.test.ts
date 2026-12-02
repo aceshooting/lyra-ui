@@ -34,6 +34,26 @@ describe('<lr-heatmap> valueFormatter', () => {
 });
 
 describe('<lr-heatmap> legendStops', () => {
+  it('renders an explicitly empty label as a swatch named by the formatted value', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${DATA}
+      .valueFormatter=${(value: number) => `${value} kWh`}
+      .legendStops=${[
+        { value: 0, label: 'Less' },
+        { value: 2, color: 'red', label: '' },
+        { value: 5, color: 'green', label: 'Medium' },
+        { value: 8, color: 'blue' },
+        { value: 10, label: 'More' },
+      ]}></lr-heatmap>`);
+
+    const stops = el.shadowRoot!.querySelectorAll('[part="legend-stop"]');
+    expect(stops.length).to.equal(5);
+    expect(stops[1]?.children.length, 'only the swatch contributes a layout box').to.equal(1);
+    expect(text(el, 'legend-stop-label')).to.deep.equal(['Less', 'Medium', '8 kWh', 'More']);
+    const swatch = stops[1]?.querySelector('[part="legend-swatch"]');
+    expect(swatch?.getAttribute('role')).to.equal('img');
+    expect(swatch?.getAttribute('aria-label')).to.equal('2 kWh');
+  });
+
   it('skips a nullish stop or one with neither a finite value nor a label instead of printing NaN', async () => {
     const stops = [
       null,

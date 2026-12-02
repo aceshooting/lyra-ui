@@ -1215,7 +1215,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * `[part="legend-stop"]` per entry, in array order, each a `[part="legend-swatch"]` in that
    * entry's `color` plus a `[part="legend-stop-label"]`. Labels default to this component's own
    * locale-aware numeric formatting of `value`, so a stop only needs an explicit `label` when
-   * the number isn't the right caption ("none", "≥ 90%").
+   * the number isn't the right caption ("none", "≥ 90%"). Set `label: ''` for a swatch with
+   * no visible caption or caption gap. Its accessible name is the formatted domain value.
    *
    * A stop's `color` is optional: omit it (or pass `''`) for a **caption-only** entry, which
    * renders its label with no `[part="legend-swatch"]` element in the DOM at all — the shape a
@@ -4937,6 +4938,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (stops.length > 0) {
       return html`${stops.map((stop) => {
         const color = sanitizeCssColor(stop.color);
+        const swatchOnly = color !== undefined && stop.label === '';
         return html`
           <span part="legend-stop">
             ${
@@ -4947,13 +4949,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
               color
                 ? html`<span
                     part="legend-swatch"
+                    role=${swatchOnly ? 'img' : nothing}
+                    aria-label=${swatchOnly ? this.formatNumericValue(stop.value) : nothing}
                     style=${styleMap({ background: color })}
                   ></span>`
                 : nothing
             }
-            <span part="legend-stop-label"
-              >${stop.label ?? this.formatNumericValue(stop.value)}</span
-            >
+            ${swatchOnly ? nothing : html`<span part="legend-stop-label">${stop.label ?? this.formatNumericValue(stop.value)}</span>`}
           </span>
         `;
       })}`;

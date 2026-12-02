@@ -121,7 +121,8 @@ export interface HeatmapLegendStop {
    * an empty swatch box in the row.
    */
   color?: string;
-  /** Optional label override; defaults to the component's own numeric formatting of `value`. */
+  /** Defaults to the component's formatting of `value`. Pass `''` for a swatch with only an
+   * accessible name derived from the formatted value. */
   label?: string;
   /**
    * Set to `false` to exclude this stop from `warnOnLegendRampMismatch()`'s `colorSteps` agreement

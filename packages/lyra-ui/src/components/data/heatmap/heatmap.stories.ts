@@ -370,8 +370,8 @@ export const CustomLegendSlot: Story = {
 /**
  * A `legendStops` entry may omit `color` entirely, rendering a **caption-only** stop: label text
  * with no `[part="legend-swatch"]` element in the DOM. That is what a GitHub-style
- * "Less ▢▢▢▢ More" key needs — bare captions bracketing the colored ramp, instead of two empty
- * swatch boxes at the ends of the row.
+ * "Less ▢▢▢▢ More" key needs bare captions at each end. The colored stops use `label: ''`
+ * to omit their visible captions and keep the formatted value as the swatch's accessible name.
  */
 export const CaptionOnlyLegendStops: Story = {
   render: () => {
@@ -389,10 +389,10 @@ export const CaptionOnlyLegendStops: Story = {
 
         .legendStops=${[
           { value: 0, label: 'Less' },
-          { value: 3, color: shade(0.25) },
-          { value: 5, color: shade(0.5) },
-          { value: 8, color: shade(0.75) },
-          { value: 10, color: shade(1) },
+          { value: 3, color: shade(0.25), label: '' },
+          { value: 5, color: shade(0.5), label: '' },
+          { value: 8, color: shade(0.75), label: '' },
+          { value: 10, color: shade(1), label: '' },
           { value: 11, label: 'More' },
         ]}
        .data=${{ kind: 'calendar', days: days }}></lr-heatmap>
