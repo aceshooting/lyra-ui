@@ -235,13 +235,13 @@ for (const [component, markup, expected] of [
   ],
   [
     'tool-call-block',
-    'html`<lr-tool-call-block expanded .args=${{ argumentProof: true }} .result=${{ resultProof: true }}></lr-tool-call-block>`',
-    ['<lr-tool-result-view', 'argumentProof', 'resultProof'],
+    'html`<lr-tool-call-block expanded .args=${{ argumentproof: true }} .result=${{ resultproof: true }}></lr-tool-call-block>`',
+    ['<lr-tool-result-view', 'argumentproof', 'resultproof'],
   ],
   [
     'tool-result-view',
-    'html`<lr-tool-result-view .result=${{ argumentProof: true }}></lr-tool-result-view>`',
-    ['<lr-json-viewer', 'argumentProof'],
+    'html`<lr-tool-result-view .result=${{ argumentproof: true }}></lr-tool-result-view>`',
+    ['<lr-json-viewer', 'argumentproof'],
   ],
 ]) {
   assertIsolatedNodeImport(
