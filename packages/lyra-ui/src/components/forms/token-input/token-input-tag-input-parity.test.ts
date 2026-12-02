@@ -148,6 +148,17 @@ describe('with-clear and clearable', () => {
     expect(clearButton(el) === null).to.equal(true);
   });
 
+  it('keeps focus chosen by a listener that vetoes clearing all tokens', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-token-input with-clear .value=${['protected']}></lr-token-input><button>Explain</button></div>`);
+    const el = wrapper.querySelector<LyraTokenInput>('lr-token-input')!;
+    const outside = wrapper.querySelector('button')!;
+    el.addEventListener('lr-token-remove-request', event => { event.preventDefault(); outside.focus(); });
+    clearButton(el)!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['protected']);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('leaves a token a remove-request listener protects', async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input with-clear .value=${['a', 'keep', 'b']}></lr-token-input>`);
     el.addEventListener('lr-token-remove-request', event => { if (event.detail.value === 'keep') event.preventDefault(); });
@@ -241,6 +252,25 @@ describe('delimiter', () => {
 });
 
 describe('string values and inputValue', () => {
+  it('uses the delimiter from the same update as a string value or default', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form><lr-token-input name="tags" value="a;b" delimiter=";"></lr-token-input></form>
+    `);
+    const el = form.querySelector('lr-token-input')!;
+    expect(el.value).to.deep.equal(['a', 'b']);
+    expect(el.defaultValue).to.deep.equal(['a', 'b']);
+    expect(el.getAttribute('value')).to.equal('["a","b"]');
+    el.value = 'c|d';
+    el.defaultValue = 'e|f';
+    el.delimiter = '|';
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['c', 'd']);
+    await el.updateComplete;
+    form.reset();
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['e', 'f']);
+    el.delimiter = ';';
+    expect(el.value).to.deep.equal(['e', 'f']);
+  });
+
   it('accepts a delimiter-separated string for value and defaultValue', async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input delimiter=";"></lr-token-input>`);
     el.value = ' a; b ;;c ';

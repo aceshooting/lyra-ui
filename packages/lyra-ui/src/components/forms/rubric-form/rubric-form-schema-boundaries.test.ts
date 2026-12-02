@@ -32,6 +32,18 @@ function submitted(form: HTMLFormElement): unknown {
 }
 
 describe('rubric schema admission preserves usable fields', () => {
+  it('accepts a live answer and reset default declared before a replacement schema', async () => {
+    const { el, form } = await rubric();
+    el.value = { summary: 'Live answer' };
+    el.defaultValue = { summary: 'Reset answer' };
+    el.keys = [{ key: 'summary', type: 'comment' }];
+    expect(submitted(form)).to.deep.equal({ summary: 'Live answer' });
+    await el.updateComplete;
+    expect(el.value).to.deep.equal({ summary: 'Live answer' });
+    form.reset();
+    expect(submitted(form)).to.deep.equal({ summary: 'Reset answer' });
+  });
+
   for (const [type, member] of [['score', 'min'], ['category', 'multiple'], ['comment', 'placeholder']] as const) {
     it(`rejects an accessor-backed ${type} ${member} without reading it or losing another answer`, async () => {
       const { el, form } = await rubric();

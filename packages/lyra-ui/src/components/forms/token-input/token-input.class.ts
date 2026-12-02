@@ -464,9 +464,24 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  string is a delimiter on its own (`";,"` splits at a semicolon and at a comma), and typing any
    *  of them commits the draft. `null` — from the property, or from `delimiter="none"` /
    *  `delimiter=""` — disables draft splitting and delimiter commit keys. String assignments to
-   *  `value` and `defaultValue` and plain-text `value` attributes still split on comma. Defaults to `,`. */
+   *  `value` and `defaultValue` and plain-text `value` attributes still split on comma.
+   *  @default ','
+   */
   @property({ attribute: 'delimiter', converter: delimiterConverter })
-  delimiter: string | null = ',';
+  get delimiter(): string | null {
+    return this._delimiter;
+  }
+  set delimiter(next: string | null) {
+    const old = this._delimiter;
+    if (next === old) return;
+    this._delimiter = next;
+    if (this.pendingDefaultText !== undefined) this.defaultValue = this.pendingDefaultText;
+    if (this.pendingValueText !== undefined) this.value = this.pendingValueText;
+    this.requestUpdate('delimiter', old);
+  }
+  private _delimiter: string | null = ',';
+  private pendingDefaultText: string | undefined;
+  private pendingValueText: string | undefined;
   /** Maximum number of tokens. Once reached, typed or pasted text cannot be committed (the draft
    *  stays in the field) until a token is removed; removal, editing and clearing still work. A list
    *  that is longer anyway (a programmatic `value`) reports `rangeOverflow`. Unset or non-finite
@@ -638,6 +653,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   }
   set value(next: readonly string[] | string) {
     const old = this._value;
+    this.pendingValueText = typeof next === 'string' ? next : undefined;
     if (!this.settingDefaultValue) this._valueDirty = true;
     const normalized = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
     if (normalized.length === old.length && normalized.every((token, index) => token === old[index])) return;
@@ -661,16 +677,23 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   set defaultValue(next: readonly string[] | string | null) {
     if (this.reflectingDefaultValue) return;
     const old = this._defaultValue;
+    this.pendingDefaultText = typeof next === 'string' ? next : undefined;
     this._defaultValue = typeof next === 'string' ? parseDelimited(next, this.delimiter) : normalizeStringArray(next);
+    // Attribute reactions during upgrade are delivered in order. Reflecting here would queue a
+    // stale JSON value behind a subsequent delimiter reaction and discard the literal text.
+    if (this.hasUpdated || typeof next !== 'string') this.reflectTokenDefault(next == null);
+    if (!this._valueDirty) this.restoreLiveValueFromDefault();
+    this.requestUpdate('defaultValue', old);
+  }
+
+  private reflectTokenDefault(remove: boolean): void {
     this.reflectingDefaultValue = true;
     try {
-      if (next == null) this.removeAttribute('value');
+      if (remove) this.removeAttribute('value');
       else this.setAttribute('value', JSON.stringify(this._defaultValue));
     } finally {
       this.reflectingDefaultValue = false;
     }
-    if (!this._valueDirty) this.restoreLiveValueFromDefault();
-    this.requestUpdate('defaultValue', old);
   }
 
   /** The form submission key, reflected synchronously for native form APIs.
@@ -1390,6 +1413,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated && this.pendingDefaultText !== undefined) this.reflectTokenDefault(false);
+    this.pendingDefaultText = undefined;
+    this.pendingValueText = undefined;
     if (changed.has('minTags') || changed.has('maxTags')) this.syncValidity();
   }
   protected override updated(changed: PropertyValues): void {

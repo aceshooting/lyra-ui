@@ -620,10 +620,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this._boundKeys = next;
     this.commentBaseline = undefined;
     const old = this._keys;
-    // Only the transition away from "no schema yet" re-normalizes from the caller's original,
-    // pre-normalization input -- once a real schema is already in place, a later schema change
-    // deliberately re-narrows from the *current* (already-normalized) value/defaultValue, matching
-    // the library's cascading-renormalization contract across repeated `.keys` reassignment.
+    // Recover an answer bound in the same update against the replacement schema. Later schema
+    // changes continue to narrow settled answers, so removed fields do not reappear.
     const recoverFromRaw = old.length === 0;
     const normalized = normalizeRubricKeys(next ?? EMPTY_KEYS);
     this._keys = normalized.keys;
@@ -631,11 +629,11 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     const oldDefault = this._defaultValue;
     const oldValue = this._value;
     this._defaultValue = normalizeRubricValue(
-      recoverFromRaw ? this._rawDefaultValue : this._defaultValue,
+      recoverFromRaw || this.defaultBindingPending ? this._rawDefaultValue : this._defaultValue,
       this._keys,
     );
     this._value = this._valueDirty
-      ? normalizeRubricValue(recoverFromRaw ? this._rawValue : this._value, this._keys)
+      ? normalizeRubricValue(recoverFromRaw || this.valueBindingPending ? this._rawValue : this._value, this._keys)
       : cloneRubricValue(this._defaultValue);
     this.syncFormState();
     this.requestUpdate('keys', old);
@@ -652,6 +650,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     if (next === this._boundValue) return;
     this._boundValue = next;
     this.setLiveValue(next, true);
+    this.valueBindingPending = true;
   }
 
   /** Explicit native form-reset baseline. Changing it updates pristine live state only. */
@@ -661,13 +660,18 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   set defaultValue(next: RubricValue) {
     if (next === this._rawDefaultValue) return;
     const old = this._defaultValue;
+    this.defaultBindingPending = true;
     this._rawDefaultValue = next ?? EMPTY_VALUE;
     this._defaultValue = normalizeRubricValue(this._rawDefaultValue, this._keys);
     if (!this._valueDirty) this.setLiveValue(this._defaultValue, false);
     this.requestUpdate('defaultValue', old);
   }
 
+  private defaultBindingPending = false;
+  private valueBindingPending = false;
+
   private setLiveValue(next: unknown, dirty: boolean): void {
+    this.valueBindingPending = false;
     this.commentBaseline = undefined;
     const old = this._value;
     this._rawValue = next ?? EMPTY_VALUE;
@@ -1063,6 +1067,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   protected override updated(changed: PropertyValues): void {
+    this.defaultBindingPending = false;
+    this.valueBindingPending = false;
     super.updated(changed);
     if (this._keys.some((key) => key.type === 'category')) {
       this.childRegistration = loadLazyChildren(RUBRIC_CHILDREN, this.renderRoot) ?? this.childRegistration;
