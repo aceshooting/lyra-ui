@@ -1,6 +1,6 @@
 import { nearestTimeSample, timeBandPath, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
 export type { LyraLiteChartTimeComparison, LyraLiteChartTimeReading } from './lite-chart-time-comparison.js';
-import { calendarTicks, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
+import { calendarTicks, resolveChartTimeZone, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 export type { LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
 import { renderLiteChartAnnotations } from './lite-chart-annotations.js';
@@ -109,6 +109,9 @@ const liteTableKeys = new Set<PropertyKey>(['missingCategories', 'categoryBands'
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
 
 export type LyraLiteChartNullStyle = 'skip' | 'gap-mark';
+
+/** `[seriesId, color]` pairs for prepared series. */
+export type LyraLiteChartSeriesColors = readonly (readonly [seriesId: string, color: string])[];
 
 export interface LyraLiteChartSeries {
   /** Overrides the chart's missing-value display for this series. */
@@ -636,6 +639,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     'missingCategories',
     'hiddenDatasets',
     'selectedIndices',
+    'seriesColors',
   ]);
 
   static override styles = [LyraElement.styles, specialistTokens, styles, srOnly, bidiStyles];
@@ -658,6 +662,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @property({ attribute: false, hasChanged: preparedDataChanged })
   preparedData: LyraChartPreparedData | null = null;
 
+  /** Colors for prepared series, as `[seriesId, color]` pairs keyed by prepared series or category
+   * series ID. Each color is a CSS color, including `var()` and `color-mix()`, painting the series'
+   * marks, legend swatch and any time band whose lower bound it is. The first pair for an ID wins.
+   * Unlisted IDs and invalid colors use the eight-color `--lr-chart-color-N` palette, which cycles
+   * from the ninth series onward. Raw `datasets` take a `color` per series instead. */
+  @property({ attribute: false }) seriesColors: LyraLiteChartSeriesColors = [];
+
 
   private preparedDirty = true;
   private preparedActive = false;
@@ -668,7 +679,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private announcedPreparedInvalid = false;
   private preparedBaseModel?: PreparedChartModel;
   private preparedModel?: PreparedChartModel;
-  private preparedEffective?: { model: PreparedChartModel; datasets: readonly LyraLiteChartSeries[]; missing: ReadonlySet<number> };
+  private preparedEffective?: { model: PreparedChartModel; colors: LyraLiteChartSeriesColors; datasets: readonly LyraLiteChartSeries[]; missing: ReadonlySet<number> };
   private readonly preparedRequests = new SourceRequestController(this, {
     channels: ['point'] as const, onReset: () => { this.preparedPending = false; }, deferDisconnect: true,
   });
@@ -746,17 +757,24 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!this.preparedActive) return this.datasets;
     const model = this.preparedModel;
     if (!model) return [];
-    if (this.preparedEffective?.model === model) return this.preparedEffective.datasets;
+    if (this.preparedEffective?.model === model && this.preparedEffective.colors === this.seriesColors) return this.preparedEffective.datasets;
     // Empty aggregates still carry numeric values in the prepared protocol. Exclude explicitly
     // missing categories from every display surface, including the axis domain and legend totals.
     const missing = model.kind === 'categories' && this.effectiveType === 'bar' && this.missingCategories?.length
       ? resolveMissingCategories(this.missingCategories, model.categoryIds, model.categoryIds.map((_, index) => index),
           index => model.categoryCounts[index] === 0)
       : new Set<number>();
+    const colors = new Map<string, string>();
+    try {
+      for (const entry of this.seriesColors ?? []) {
+        if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string' && !colors.has(entry[0])) colors.set(entry[0], entry[1]);
+      }
+    } catch { colors.clear(); }
     const datasets = model.series.map(series => Object.freeze({ label: series.label,
+      ...(colors.has(series.id) ? { color: colors.get(series.id) } : {}),
       data: model.kind === 'series' ? Object.freeze(series.samples.map(point => point?.y ?? null))
         : missing.size ? Object.freeze(series.values.map((value, index) => missing.has(index) ? null : value)) : series.values }));
-    this.preparedEffective = { model, datasets, missing };
+    this.preparedEffective = { model, colors: this.seriesColors, datasets, missing };
     return datasets;
   }
   private get displayLabels(): readonly string[] {
@@ -799,7 +817,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     });
     const formatted = callerFormatterText(this.timeComparison.format, time, rows);
     const dateLabel = formatted === undefined && Number.isFinite(new Date(time).getTime())
-      ? getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(time)
+      ? getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium', timeStyle: 'short', timeZone: resolveChartTimeZone(this.timeZone) }).format(time)
       : '';
     const text = formatted ?? rows.map(row =>
       this.localize('liteChartBarLabel', undefined, { series: row.label, label: dateLabel || formatChartValue(time, this.effectiveLocale),
@@ -829,7 +847,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const min = Math.min(...domains.map(domain => domain.min));
     const max = Math.max(...domains.map(domain => domain.max));
     const limit = Math.max(1, Math.min(20, Math.floor(plotW / 85), typeof this.maxLabels === 'number' ? finiteCount(this.maxLabels, 1) : 20));
-    return calendarTicks(min, max, unit, limit, this.effectiveLocale).map(({ value, label }) => {
+    return calendarTicks(min, max, unit, limit, this.effectiveLocale, resolveChartTimeZone(this.timeZone)).map(({ value, label }) => {
       const fraction = min === max ? 0.5 : domainFraction(value, min, max);
       const x = plotX + (this.effectiveDirection === 'rtl' ? 1 - fraction : fraction) * plotW;
       const anchor = fraction < 0.1 ? 'start' : fraction > 0.9 ? 'end' : 'middle';
@@ -1139,6 +1157,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
   /** Draw locale-formatted UTC calendar ticks on prepared line series with epoch-millisecond x coordinates. */
   @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
+  /** IANA time zone, or `local` for the browser's zone, in which `timeAxis` ticks fall on hour, day
+   * and month boundaries and in which tick labels and the default time readout are formatted.
+   * Blank or unset keeps UTC; a zone the browser cannot resolve also falls back to UTC. Across a
+   * daylight-saving change a skipped boundary starts at the transition and a repeated wall-clock
+   * hour is labelled once. Elapsed-time positions of the marks never change. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
   /** Overrides the internal `PAD_LEFT` (36px) axis-gutter constant, or accepts `'auto'` to size the
    *  gutter from the exact formatted tick strings rendered in the current pass. Automatic sizing
    *  never shrinks below 36px. Fit layout bounds it to the smaller of 240px or 40% of the measured

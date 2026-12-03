@@ -664,3 +664,40 @@ export const BoundOnlyPercentileBand: Story = {
       .preparedData=${prepared}></lr-lite-chart>`;
   },
 };
+
+/** Day ticks at local midnights in `time-zone`, spanning a daylight-saving change. */
+export const ZonedCalendarTicks: Story = {
+  render: () => {
+    const start = Date.UTC(2024, 2, 8, 5);
+    const samples = Array.from({ length: 16 }, (_, sourceIndex) => ({ x: start + sourceIndex * 6 * 3_600_000,
+      y: [4, 6, 9, 5][sourceIndex % 4]!, sourceIndex, breakBefore: sourceIndex === 0 }));
+    const prepared: import('../../../utilities/data-preparation.js').LyraPreparedSeriesData = {
+      kind: 'series', revision: '1', getPoint: ref => samples[ref.sourceIndex] ?? null,
+      series: [{ id: 'load', label: 'Load', counts: { validCount: 16, invalidCount: 0, sourceCount: 16 },
+        xDomain: { min: samples[0]!.x, max: samples[15]!.x }, yDomain: { min: 4, max: 9 }, samples }],
+    };
+    return html`<lr-lite-chart label="Load, New York time" type="line" time-axis="day" time-zone="America/New_York"
+      .preparedData=${prepared}></lr-lite-chart>`;
+  },
+};
+
+/** Twelve prepared series: the palette cycles after eight, and `seriesColors` assigns any series a color. */
+export const ManyPreparedSeriesColors: Story = {
+  render: () => {
+    const dates = ['2024-01-01', '2024-02-01', '2024-03-01'].map(date => Date.parse(date));
+    const series = Array.from({ length: 12 }, (_, index) => ({ id: index === 0 ? 'fleet' : `station-${index}`,
+      label: index === 0 ? 'Fleet' : `Station ${index}`, counts: { validCount: 3, invalidCount: 0, sourceCount: 3 },
+      xDomain: { min: dates[0]!, max: dates[2]! }, yDomain: { min: index, max: index + 2 },
+      samples: dates.map((x, sourceIndex) => ({ x, y: index + sourceIndex, sourceIndex, breakBefore: sourceIndex === 0 })) }));
+    const prepared: import('../../../utilities/data-preparation.js').LyraPreparedSeriesData = {
+      kind: 'series', revision: '1', series,
+      getPoint: ref => {
+        const entry = series.find(item => item.id === ref.seriesId)?.samples[ref.sourceIndex];
+        return entry ? { x: entry.x, y: entry.y } : null;
+      },
+    };
+    return html`<lr-lite-chart label="Fleet and stations" type="line" time-axis="month" with-legend
+      .seriesColors=${[['fleet', 'var(--lr-color-text)'], ['station-11', 'color-mix(in srgb, var(--lr-chart-color-1) 50%, transparent)']]}
+      .preparedData=${prepared}></lr-lite-chart>`;
+  },
+};
