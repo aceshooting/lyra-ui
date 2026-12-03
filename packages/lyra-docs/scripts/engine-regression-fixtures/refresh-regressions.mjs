@@ -89,6 +89,33 @@ async function chartPasteRegression() {
         container.remove();
     }
 }
+async function embeddedObjectPreparationRegression() {
+    const container = document.body.appendChild(document.createElement('div'));
+    const editor = createDocxEditor({ container, document: blankDocumentBytes() });
+    try {
+        await bounded(editor.save(), 'blank document did not mount');
+        const surface = editor.surface;
+        assert(surface && !featureIsPrepared('drawings'), 'blank document must start without drawings');
+        const revision = surface.session.packageRevision();
+        const command = {
+            type: 'replaceEmbeddedObject',
+            preview: { data: new Uint8Array(), mime: 'image/png' },
+            data: new Uint8Array(),
+        };
+        const refused = await editor.executeImageCommand(command);
+        assert(featureIsPrepared('drawings'), 'embedded object byte commands must prepare drawings');
+        assert(!refused.ok && refused.code === 'notFound' && refused.reason === 'no embedded object is selected',
+            'the byte command must reach the embedded object target check');
+        assert(surface.session.packageRevision() === revision, 'missing object must leave the document untouched');
+        const closedGroup = editor.beginHistoryGroup();
+        closedGroup.end();
+        const closed = await editor.executeImageCommand(command, { historyGroup: closedGroup });
+        assert(!closed.ok && closed.code === 'unsupported', 'prepared dispatch must retain history group ownership');
+    } finally {
+        editor.destroy();
+        container.remove();
+    }
+}
 async function imageDropRegression() {
     const container = document.body.appendChild(document.createElement('div'));
     const movedHost = document.body.appendChild(document.createElement('div'));
@@ -129,6 +156,8 @@ window.runEngineRegression = async (name) => {
         await refreshRegression(true);
     else if (name === 'refresh-preparation-cancellation')
         await refreshRegression(false);
+    else if (name === 'embedded-object-preparation')
+        await embeddedObjectPreparationRegression();
     else if (name === 'image-drop-preparation')
         await imageDropRegression();
     else if (name === 'chart-paste-preparation')

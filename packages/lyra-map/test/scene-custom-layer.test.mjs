@@ -116,6 +116,24 @@ test('frames project sea-level and terrain-relative positions through engine pro
   item.handle.dispose();
 });
 
+test('a tile-relative vertical perspective frame keeps scene positions relative to the planet center', async () => {
+  let snapshot;
+  const item = fixture({ render(frame, instance) {
+    const point = frame.geographic.resolve({ lngLat: [6, 49] });
+    snapshot = frame.geographic.captureProjection(instance.context.geographic.frameFor(point));
+  } });
+  const tileProjection = item.args.getProjectionData;
+  const planet = tileProjection({ tileID: { canonical: { z: 0, x: 0, y: 0 } } });
+  item.args.defaultProjectionData = planet;
+  item.args.getProjectionData = params => ({ ...tileProjection(params), tileOrigin: [0, 1, 1, 1],
+    tileOriginPosition: [8192, 0], clippingPlane: [0, 0, 1, 1], mainMatrix: Array(16).fill(2), projectionTransition: 1 });
+  await flush(); item.render(); await flush();
+  assert.deepEqual(snapshot.mainMatrix, planet.mainMatrix);
+  assert.deepEqual(snapshot.clippingPlane, planet.clippingPlane.map(Math.fround));
+  assert.notDeepEqual(snapshot.tileMercatorCoords, planet.tileMercatorCoords);
+  item.handle.dispose();
+});
+
 test('a terrain query without engine support reports unavailable terrain', async () => {
   const seen = [];
   const item = fixture({ render(frame) { seen.push(frame.geographic.resolve({ lngLat: [0, 0], altitudeReference: 'terrain' }).status); } });

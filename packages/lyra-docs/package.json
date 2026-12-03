@@ -29,7 +29,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "sideEffects": [
     "./dist/docx/editor.js",
     "./src/docx/editor.ts",
@@ -84,7 +84,7 @@
   },
   "devDependencies": {
     "@aceshooting/lyra-ui": "workspace:*",
-    "@docx-editor.dev/core": "2.38.0",
+    "@docx-editor.dev/core": "2.43.0",
     "@types/node": "^22.20.7",
     "axe-core": "^4.14.1",
     "istanbul-lib-coverage": "^3.2.2",

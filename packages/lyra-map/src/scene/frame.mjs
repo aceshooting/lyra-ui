@@ -153,6 +153,15 @@ bool lrHorizonOccluded(vec3 position) {
   return dot(closest, closest) < 1.0 - 0.000001;
 }`;
 
+/** Geographic scene positions and their horizon planes are relative to the planet center.
+ * At high zoom a vertical-perspective tile can instead have a tile-relative matrix and plane.
+ * Keep the tile's coordinate coefficients and use the native custom layer's planet-relative pair. */
+export function sceneProjectionData(data, args) {
+  if (data.tileOrigin?.[3] !== 1) return { ...data, shaderData: args.shaderData };
+  const planet = args.defaultProjectionData;
+  return { ...data, mainMatrix: planet.mainMatrix, clippingPlane: planet.clippingPlane, shaderData: args.shaderData };
+}
+
 /** Leases copied projection services only for the current synchronous native callback. */
 export function createGeographicFrameLease(input) {
   const services = field(input, 'services'), root = roots.get(services);

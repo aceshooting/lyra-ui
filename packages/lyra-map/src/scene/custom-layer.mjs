@@ -1,4 +1,4 @@
-import { createEpochGeographicServices, createGeographicFrameLease } from './frame.mjs';
+import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
 import { createLayerLifetime } from './lifetime.mjs';
 
 const fail = () => { throw new TypeError('Scene layer is unavailable.'); };
@@ -102,7 +102,7 @@ export function createSceneLayer(map, layer, host) {
         projectionFor(origin) {
           const data = getProjectionData.call(args, { tileID: { canonical: { z: origin.tile.z, x: origin.tile.x, y: origin.tile.y },
             wrap: origin.tile.wrap }, applyGlobeMatrix: true, applyTerrainMatrix: false });
-          return { ...data, shaderData: args.shaderData };
+          return sceneProjectionData(data, args);
         } });
       return Object.freeze({ frame: lease.frame, terrainHook: undefined, close() { open = false; lease.close(); } });
     },

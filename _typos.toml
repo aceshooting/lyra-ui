@@ -54,6 +54,9 @@ extend-ignore-re = [
   '\|styl\)',                  # Stylus file extension in an extension alternation
 ]
 
+[default.extend-identifiers]
+CT_FtnEdnRef = "CT_FtnEdnRef"  # ECMA-376 footnote and endnote reference element type.
+
 [default.extend-words]
 # Web-platform and file-format vocabulary.
 cancelability = "cancelability"  # US spelling of the Event.cancelable concept used across the API docs

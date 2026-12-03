@@ -37,11 +37,9 @@ test('engine distribution emits the exact external text shaper binary', async ()
   assert.equal(sha256(bytes), expected.sha256);
 });
 
-test('the full metafile decoder stays outside the initial engine imports', async () => {
-  const decoder = provenance.assets.filter(asset => path.basename(asset.file).startsWith('metafile-'));
-  assert.equal(decoder.length, 4, 'Expected the codec, graphics, drawing and replay chunks');
+async function staticClosure(...entries) {
   const initial = new Set();
-  const pending = ['core.js', 'store.js'];
+  const pending = [...entries];
   while (pending.length) {
     const file = pending.pop();
     if (initial.has(file)) continue;
@@ -51,8 +49,25 @@ test('the full metafile decoder stays outside the initial engine imports', async
       pending.push(path.posix.join(path.posix.dirname(file), specifier));
     }
   }
+  return initial;
+}
+
+test('the store entry loads independently of the editor layout', async () => {
+  const editor = await staticClosure('core.js');
+  const store = await staticClosure('store.js');
+  const layout = [...editor].filter(file => file.startsWith('layout-core-'));
+  assert(layout.length > 0, 'Missing the independent editor layout chunks');
+  for (const file of layout) assert(!store.has(file), `Store eagerly loads editor layout: ${file}`);
+});
+
+test('the full metafile decoder stays outside the initial engine imports', async () => {
+  const decoder = provenance.assets.filter(asset => path.basename(asset.file).startsWith('metafile-'));
+  assert(decoder.some(({ file }) => file.startsWith('metafile-browser-')), 'Missing the browser decoder entry');
+  assert(decoder.some(({ file }) => file.startsWith('metafile-jpeg-cmyk-')), 'Missing the separate JPEG color tables');
+  assert(decoder.some(({ file }) => file.startsWith('metafile-gdi-font-engine-')), 'Missing the separate GDI font engine');
+  const initial = await staticClosure('core.js', 'store.js');
   for (const { file } of decoder) {
     assert(!initial.has(file), `Eager metafile decoder chunk: ${file}`);
-    assert.match(await readFile(path.join(directory, file), 'utf8'), /emf-converter \(Apache-2\.0\)\. Module boundaries modified/u);
+    assert.match(await readFile(path.join(directory, file), 'utf8'), /emf-converter \(Apache-2\.0\)\. Browser modules bundled/u);
   }
 });

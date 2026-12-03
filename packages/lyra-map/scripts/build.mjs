@@ -151,8 +151,8 @@ for (const file of ['vite.mjs', 'vite.d.ts', 'testing.mjs', 'testing.d.ts'])
 // Upstream declarations reference GeoJSON globally; consumers need no ambient tsconfig setup.
 let declarations =
   '/// <reference types="geojson" />\n' + (await readFile(resolve(upstreamRoot, 'dist/maplibre-gl.d.ts'), 'utf8'));
-// These two upstream type entry points contain extensionless relative imports.
-// Retain their exact public type definitions locally so NodeNext consumers need no skipLibCheck.
+// Retain the renderer’s reviewed dependency declarations locally so NodeNext consumers can
+// resolve its public types without installing renderer-only packages.
 const upstreamRequire = createRequire(resolve(upstreamRoot, 'package.json'));
 await mkdir(resolve(outputRoot, 'types'), { recursive: true });
 for (const file of ['scene.d.ts', 'scene-entry.d.ts'])

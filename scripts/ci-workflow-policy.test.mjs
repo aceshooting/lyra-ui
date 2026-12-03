@@ -198,7 +198,7 @@ test('qualification and release Node setup never restores package-manager caches
       .filter(step => /uses: actions\/setup-node@/u.test(step));
     assert.equal(steps.length, count, `${name}: inspect every Node setup step`);
     for (const step of steps) {
-      assert.match(step, /uses: actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1\b/u);
+      assert.match(step, /uses: actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\b/u);
       assert.match(step, /^ {10}package-manager-cache: false$/mu, `${name}: disable automatic caching`);
       assert.doesNotMatch(step, /^ {10}cache(?:-dependency-path)?:/mu, `${name}: explicit caching overrides automatic-cache disablement`);
       assert.doesNotMatch(step, /^ {8}continue-on-error:/mu, `${name}: Node setup must succeed`);

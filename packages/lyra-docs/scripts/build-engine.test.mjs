@@ -80,6 +80,15 @@ test('refuses a locked asset whose digest differs from the installed file', cont
   refused(builder(context, lock => { lock.assets[index].sha256 = 'f'.repeat(64); }), /Engine asset changed: harfbuzzjs/u);
 });
 
+test('refuses a published browser decoder chunk whose digest differs from the lock', context => {
+  const relative = committedLock.assets.find(asset => asset.specifier === 'emf-converter'
+    && asset.relative?.startsWith('browser-chunks/jpeg-cmyk-'))?.relative;
+  assert(relative, 'the lock names the browser JPEG color tables');
+  refused(builder(context, lock => {
+    lock.assets.find(asset => asset.relative === relative).sha256 = 'f'.repeat(64);
+  }), new RegExp(`Engine asset changed: emf-converter/${escaped(relative)}`, 'u'));
+});
+
 test('refuses an engine package whose own dependency is not installed', context => {
   const fixture = mkdtempSync(join(tmpdir(), 'lyra-docs-engine-'));
   context.after(() => rmSync(fixture, { recursive: true, force: true }));

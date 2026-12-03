@@ -1,9 +1,9 @@
 Lyra Docs internal DOCX engine
 
 This package includes a modified derivative of the Apache-2.0 portions of
-@docx-editor.dev/core 2.38.0, copyright 2026 EigenPal Inc., from:
+@docx-editor.dev/core 2.43.0, copyright 2026 EigenPal Inc., from:
 https://github.com/eigenpal/docx-editor
-Commit: cb056541d2e61415b29320b72548197c14b0601c
+Commit: a3be68083166340ee50fbfe9718b838835cc013a
 
 Lyra modifications provide explicit module preparation for document features,
 DOM presentation, editing commands and native input; split shared pure helpers;
@@ -12,8 +12,8 @@ locale catalog to the exact TOC title values used by the engine. Each modified
 source file is identified in scripts/engine-source.lock.json and carries a
 modification notice in the distributed patch.
 
-Lyra splits the published emf-converter 4.28.0 browser module into JavaScript
-chunks, retaining its full metafile rasterizer and embedded image decoders.
+Lyra bundles the published emf-converter 5.0.4 browser modules, including
+the metafile rasterizer and embedded image decoders.
 
 The Apache-2.0 license and upstream notices, including the HarfBuzz license,
 Material Symbols attribution and Ecma notice for ECMA-376 derived preset shape

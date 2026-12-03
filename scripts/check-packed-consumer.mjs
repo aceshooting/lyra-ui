@@ -379,7 +379,8 @@ const bundleEntries = {
     // controls and hover readout, this brings the full v6 graph to 2,832,334 bytes in 35 files.
     // The layer pickers, immutable layer-change events, custom icons and anchor styling bring
     // the same 35-file graph to 2,835,345 raw bytes. The next 64-byte boundary is 2,835,392.
-    maxRawBytes: 2_835_392,
+    // The MapLibre 6.20 renderer update brings the same 35-file graph to 2,835,820 raw bytes.
+    maxRawBytes: 2_835_840,
   },
   graph: {
     fixture: 'optional',

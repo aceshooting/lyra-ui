@@ -34,7 +34,7 @@ class ValueAdapter {
 }
 
 async function loadNative() {
-  assert.equal(JSON.parse(await readFile(join(src, '../package.json'), 'utf8')).version, '6.19.0');
+  assert.equal(JSON.parse(await readFile(join(src, '../package.json'), 'utf8')).version, '6.20.0');
   const ubo = await loadModule('webgl/uniform_buffer.ts', ['UniformBuffer', 'std140Layout', 'applyUBOBindings', 'UBO_BINDINGS']);
   const projection = await loadModule('webgl/projection_uniform_buffer.ts',
     ['createProjectionUniformBuffer', 'bindProjectionUniformBuffer', 'releaseProjectionUniformBuffers', 'destroyProjectionUniformBuffers'], ubo);
@@ -227,9 +227,9 @@ test('pinned cold Context constructs three real std140 UBOs without any indexed 
   assert.notEqual(item.generic(), item.entryGeneric);
   assert.equal(item.generic(), context.frameUniformBuffer.buffer);
   assert.deepEqual(uploads(constructionCalls).map(call => [call.recipient, call.byteLength]), [
-    [context.projectionUniformBuffer.buffer, 176], [context.terrainUniformBuffer.buffer, 96], [context.frameUniformBuffer.buffer, 64]
+    [context.projectionUniformBuffer.buffer, 192], [context.terrainUniformBuffer.buffer, 96], [context.frameUniformBuffer.buffer, 64]
   ]);
-  assert.deepEqual(uploads(constructionCalls).map(call => call.data), [176, 96, 64]);
+  assert.deepEqual(uploads(constructionCalls).map(call => call.data), [192, 96, 64]);
 });
 
 for (const reflected of [['ProjectionUBO', 'TerrainUBO', 'FrameUBO'], ['TerrainUBO'], []]) {
@@ -326,6 +326,7 @@ test('actual frame/projection helpers upload through their own fixed slots and k
   }, { fadeDuration: 0, symbolFadeChange: 0.5, pixelRatio: 2 });
   native.setFrameUniformWorldSize(context.frameUniformBuffer, 16, 8);
   const projection = { mainMatrix: Array(16).fill(1), fallbackMatrix: Array(16).fill(2),
+    tileOrigin: [0, 0, 0, 0], tileOriginPosition: [0, 0],
     tileMercatorCoords: [0, 0, 1, 1], clippingPlane: [0, 0, 0, 1], projectionTransition: 0.5, clipAntimeridian: true };
   native.bindProjectionUniformBuffer(context, projection);
   native.bindProjectionUniformBuffer(context, { ...projection, uniformBufferKey: 'tile-a' });
@@ -345,14 +346,14 @@ test('actual frame/projection helpers upload through their own fixed slots and k
   assert.deepEqual(slots(item.calls.slice(beforeUnchangedReuse)), [], 'reused buffer is already bound');
   const calls = item.calls.slice(start);
   assert.deepEqual(slots(calls), [2, 2, 0, 0, 0]);
-  assert.deepEqual(uploads(calls).filter(call => typeof call.data === 'number').map(call => [call.recipient, call.data]), [[keyed.buffer, 176]]);
+  assert.deepEqual(uploads(calls).filter(call => typeof call.data === 'number').map(call => [call.recipient, call.data]), [[keyed.buffer, 192]]);
   assert.deepEqual(uploads(calls).filter(call => Array.isArray(call.data)).map(call => call.recipient), [context.frameUniformBuffer.buffer,
     context.frameUniformBuffer.buffer, context.projectionUniformBuffer.buffer, keyed.buffer]);
   assert.equal(item.generic(), keyed.buffer);
   assert.deepEqual(snapshot(item.indexed.slice(3)), item.initialIndexed.slice(3));
   assert.equal(callsNamed(calls, 'deleteBuffer').length, 0);
   assert.equal(gl.getIndexedParameter(gl.UNIFORM_BUFFER_START, 0), 0);
-  assert.equal(gl.getIndexedParameter(gl.UNIFORM_BUFFER_SIZE, 0), 176);
+  assert.equal(gl.getIndexedParameter(gl.UNIFORM_BUFFER_SIZE, 0), 192);
 });
 
 test('native draw failure does not destroy UBOs; actual Context.destroy is a separate teardown', async () => {
@@ -380,6 +381,7 @@ test('native draw failure does not destroy UBOs; actual Context.destroy is a sep
 test('separate native projection teardown can clear a higher slot alias through buffer deletion', async () => {
   const item = await fixture(), { native, context, gl } = item;
   const projection = { mainMatrix: Array(16).fill(1), fallbackMatrix: Array(16).fill(2),
+    tileOrigin: [0, 0, 0, 0], tileOriginPosition: [0, 0],
     tileMercatorCoords: [0, 0, 1, 1], clippingPlane: [0, 0, 0, 1], projectionTransition: 0, clipAntimeridian: false };
   native.bindProjectionUniformBuffer(context, { ...projection, uniformBufferKey: 'reusable' });
   const free = context.keyedProjectionUniformBuffers.get('reusable');

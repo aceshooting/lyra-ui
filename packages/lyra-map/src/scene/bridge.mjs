@@ -3,7 +3,7 @@ import { readCompletionInput } from './completion-data.mjs';
 import { createSceneCompletionDiagnostics, createSceneCompletionOwner } from './completion.mjs';
 import { createSceneCompletionObservation } from './completion-observation.mjs';
 import { captureNativeFrameAuthority, loseNativeFrameContext, readNativeFrameAuthority, registerNativeFrameDemand } from './native-frame-authority.mjs';
-import { createEpochGeographicServices, createGeographicFrameLease } from './frame.mjs';
+import { createEpochGeographicServices, createGeographicFrameLease, sceneProjectionData } from './frame.mjs';
 import { geographicFromEnu, geographicToTile } from './geographic.mjs';
 import { createSceneGlEnvelope } from './gl-state.mjs';
 import { createLayerLifetime } from './lifetime.mjs';
@@ -628,7 +628,7 @@ export function createSceneBridge(map, host) {
                 applyGlobeMatrix: true, applyTerrainMatrix: false });
               if (!valid()) fail();
               if (completionDemand) callback.rawTransition = data.projectionTransition;
-              return { ...data, shaderData: args.shaderData };
+              return sceneProjectionData(data, args);
             }
           });
         } catch (error) { callback.live = false; if (activeCallback === callback) activeCallback = undefined; throw error; }

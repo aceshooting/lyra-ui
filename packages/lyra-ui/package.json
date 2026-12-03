@@ -2610,7 +2610,7 @@
     "jsdom": "^31.0.1",
     "jszip": "^3.10.2",
     "katex": "^0.19.1",
-    "libphonenumber-js": "^1.13.17",
+    "libphonenumber-js": "^1.13.18",
     "mammoth": "^1.13.0",
     "maplibre-gl": "^6.20.0",
     "marked": "^18.4.0",
@@ -2626,9 +2626,9 @@
     "shiki": "^4.6.0",
     "svelte": "^5.60.0",
     "typescript": "^7.0.2",
-    "vue": "^3.5.46",
+    "vue": "^3.5.47",
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
-  "packageManager": "pnpm@12.25.1"
+  "packageManager": "pnpm@12.26.0"
 }

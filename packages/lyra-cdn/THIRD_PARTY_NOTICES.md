@@ -3021,7 +3021,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## libphonenumber-js 1.13.17
+## libphonenumber-js 1.13.18
 
 License: MIT
 

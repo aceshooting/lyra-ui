@@ -73,8 +73,8 @@ export function transformMetadata(code, relativePath) {
       "        tileJSON = response.data;\n        if (!_lyraMetadataObject(tileJSON)) throw new Error('Invalid TileJSON object');"
     );
     replace(
-      "    if ('vector_layers' in tileJSON && tileJSON.vector_layers) {",
-      "    _lyraValidateTileMetadata(result, options.type, tileJSON.vector_layers);\n    if ('vector_layers' in tileJSON && tileJSON.vector_layers) {"
+      '    validateNumbers(result);',
+      '    _lyraValidateTileMetadata(result, options.type, tileJSON.vector_layers);\n    validateNumbers(result);'
     );
     return code + tileValidation;
   }

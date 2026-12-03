@@ -4,8 +4,8 @@
 
 `@aceshooting/lyra-docs` is a public, experimental companion package for the
 native Lyra DOCX editor. It ships an internal engine derived from the Apache-2.0
-source of `@docx-editor.dev/core@2.38.0`, with document features loaded on demand. Existing document viewers, including
-`<lr-docx-viewer>`, remain in `@aceshooting/lyra-ui`.
+source of `@docx-editor.dev/core@2.43.0`, with document features loaded on demand.
+Existing document viewers, including `<lr-docx-viewer>`, remain in `@aceshooting/lyra-ui`.
 
 The editor supports opening local DOCX files, caller-provided bytes or an
 explicitly requested URL, a blank document, paragraph and text formatting, command search, bounded find and replace-one,
@@ -1153,6 +1153,9 @@ the nearest EMU (1 point = 12700 EMUs). Title is at most 256 UTF-16 code units
 and description at most 2048; both must be valid XML 1.0 text. Empty strings
 clear metadata. Invalid or over-limit arguments are refused before input
 settlement or engine calls. Nothing is coerced or truncated.
+
+Typing while a picture is selected leaves the picture selected and the document unchanged.
+Click in the text or use a horizontal arrow key to place the caret before typing.
 
 This increment supports plain inline pictures in body paragraphs, including
 paragraphs inside plain table cells: one visible inline raster image with positive

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { metafileChunkGroups, metafileChunks } from './engine/metafile-chunks.mjs';
+import { metafileChunks } from './engine/metafile-chunks.mjs';
 import { sha256, withPreparedSource } from './engine/source.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -32,25 +32,17 @@ const sourceEntries = {
 };
 
 const layoutDirectory = `${path.sep}packages${path.sep}core${path.sep}src${path.sep}layout${path.sep}`;
-/** Whether every module a layout module statically reaches is itself a layout module. */
-function layoutLeaf(id, ctx, layoutLeaves) {
-  if (!id.includes(layoutDirectory)) return false;
-  if (layoutLeaves.has(id)) return layoutLeaves.get(id);
-  const seen = new Set([id]);
-  const pending = [id];
-  let leaf = true;
-  while (leaf && pending.length) {
-    const info = ctx.getModuleInfo(pending.pop());
-    if (!info) { leaf = false; break; }
-    for (const dependency of info.importedIds) {
-      if (seen.has(dependency) || layoutLeaves.get(dependency) === true) continue;
-      if (!dependency.includes(layoutDirectory) || layoutLeaves.get(dependency) === false) { leaf = false; break; }
-      seen.add(dependency);
-      pending.push(dependency);
-    }
+
+function staticDependencies(root, ctx) {
+  const modules = new Set();
+  const pending = [root];
+  while (pending.length) {
+    const id = pending.pop();
+    if (modules.has(id)) continue;
+    modules.add(id);
+    pending.push(...ctx.getModuleInfo(id).importedIds);
   }
-  layoutLeaves.set(id, leaf);
-  return leaf;
+  return modules;
 }
 
 function packageManifest(name, resolver) {
@@ -89,15 +81,26 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
   const coreRequire = createRequire(corePackage);
   await verifyBuildPackages(lock, corePackage);
   const assets = new Map();
+  const metafileFiles = new Map();
   for (const asset of lock.assets) {
     let file = (asset.resolveFrom === 'core' ? coreRequire : require).resolve(asset.specifier);
     if (asset.relative) file = path.join(path.dirname(file), asset.relative);
     const bytes = await readFile(file);
-    assert.equal(bytes.length, asset.bytes, `Engine asset length changed: ${asset.specifier}`);
-    assert.equal(sha256(bytes), asset.sha256, `Engine asset changed: ${asset.specifier}`);
-    assets.set(asset.specifier, file);
+    const label = asset.relative ? `${asset.specifier}/${asset.relative}` : asset.specifier;
+    assert.equal(bytes.length, asset.bytes, `Engine asset length changed: ${label}`);
+    assert.equal(sha256(bytes), asset.sha256, `Engine asset changed: ${label}`);
+    if (asset.specifier === 'emf-converter') {
+      assert(!metafileFiles.has(asset.relative), `Duplicate metafile asset: ${asset.relative}`);
+      metafileFiles.set(asset.relative, await realpath(file));
+    } else {
+      assets.set(asset.specifier, file);
+    }
   }
-  const layoutLeaves = new Map();
+  const metafile = metafileChunks(metafileFiles);
+  const coreEntry = path.join(scripts, 'engine/entries/core.ts');
+  const storeEntry = path.join(scripts, 'engine/entries/store.ts');
+  let storeDependencies;
+  let coreDependencies;
   const harfBuzz = await realpath(path.join(path.dirname(coreRequire.resolve('harfbuzzjs')), 'harfbuzz.js'));
   await withPreparedSource(lock, scripts, async directory => {
     const source = path.join(directory, 'packages/core');
@@ -110,7 +113,7 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
       base: './',
       publicDir: false,
       define: { __DOCX_HARFBUZZ_WASM_URL_SUPPORTED__: 'true' },
-      plugins: [metafileChunks(await realpath(assets.get('emf-converter'))), {
+      plugins: [metafile.plugin, {
         name: 'lyra-docx-pinned-source',
         enforce: 'pre',
         async resolveId(id, importer) {
@@ -163,27 +166,44 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
         sourcemap: false,
         // Distribution modules must leave application preload URLs to the consumer bundler.
         lib: {
-          entry: { core: path.join(scripts, 'engine/entries/core.ts'), store: path.join(scripts, 'engine/entries/store.ts') },
+          entry: { core: coreEntry, store: storeEntry },
           formats: ['es'],
           fileName: (_format, name) => `${name}.js`,
         },
         rollupOptions: {
+          // Rolldown requires this mode to split groups without pulling in their dependencies.
+          preserveEntrySignatures: 'allow-extension',
           output: {
+            // Keep module initialization ordered across shared layout chunks.
+            strictExecutionOrder: true,
             // Compact library output while preserving annotations used by consumer tree shaking.
             minify: { codegen: true },
-            // Keep shared text primitives separate from the growing layout implementation.
             codeSplitting: {
               groups: [
-                ...metafileChunkGroups,
+                ...metafile.groups,
+                { name: 'editor-strings', test: /[/\\]node_modules[/\\]@docx-editor\.dev[/\\]i18n[/\\]/, tags: ['$initial'] },
+                { name: 'editor-model', test: /[/\\]node_modules[/\\](?:prosemirror-model|orderedmap)[/\\]/, tags: ['$initial'] },
                 { name: 'bidi', test: /[/\\]node_modules[/\\]bidi-js[/\\]/ },
                 { name: 'font-shaping', test: /[/\\]packages[/\\]core[/\\]src[/\\]layout[/\\](?:font-resource|shaped-run)\.ts$/ },
-                // Eager layout modules that import only other layout modules form a leaf chunk: it
-                // imports nothing, so module order is unchanged and lazy features stay lazy.
-                { name: (id, ctx) => (layoutLeaf(id, ctx, layoutLeaves) ? 'layout-text' : null), tags: ['$initial'] },
+                // Partition by each entry's static closure so the store can still load independently
+                // of the editor layout. Split by source size, then check actual emitted bytes below.
+                {
+                  debugName: 'layout',
+                  name(id, ctx) {
+                    if (!id.includes(layoutDirectory)) return null;
+                    storeDependencies ??= staticDependencies(storeEntry, ctx);
+                    coreDependencies ??= staticDependencies(coreEntry, ctx);
+                    if (storeDependencies.has(id)) return coreDependencies.has(id) ? 'layout-shared' : 'layout-store';
+                    return coreDependencies.has(id) ? 'layout-core' : null;
+                  },
+                  includeDependenciesRecursively: false,
+                  maxSize: 800_000,
+                },
+                { name: 'chart-edit', test: /[/\\]store[/\\]package[/\\]chart-edit[/\\]/, tags: ['$initial'], includeDependenciesRecursively: false },
               ],
             },
             banner: chunk => chunk.name.startsWith('metafile-')
-              ? '/*! emf-converter (Apache-2.0). Module boundaries modified for distribution. See THIRD_PARTY_NOTICES.md. */'
+              ? '/*! emf-converter (Apache-2.0). Browser modules bundled for distribution. See THIRD_PARTY_NOTICES.md. */'
               : '',
             comments: { annotation: true, legal: true },
           },

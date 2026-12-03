@@ -30,7 +30,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "sideEffects": [
     "./dist/modules/**/*.mjs",
     "./dist/worker.mjs",
@@ -130,7 +130,7 @@
     "@types/node": "^22.20.7",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
-    "maplibre-gl": "6.19.0",
+    "maplibre-gl": "6.20.0",
     "playwright": "^1.65.2",
     "rolldown": "1.4.0",
     "typescript": "^7.0.2",

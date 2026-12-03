@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { SaxesParser } from 'saxes';
 import { unzipSync } from 'fflate';
+import { wordText } from '../test/xml.mjs';
 import { zipEntry } from '../test/zip.mjs';
 import { paints, zipParts as parts } from './lib/harness.mjs';
 
@@ -348,7 +349,45 @@ export async function runImageEditing(page, check, { createEditor, saveEditor })
     assert.ok(result.after.selection.version > original.selection.version);
     await page.evaluate(() => { window.__imageLease.release(); window.__imageLeaseSession.destroy(); delete window.__imageLease; delete window.__imageLeaseSession; document.getElementById('image-lease').remove(); });
   });
-  await check('cached image reads during synthetic queued native input do not settle or mutate the drawing', async () => {
+  await check('native caret typing commits while an interleaved image edit refuses the missing target', async () => {
+    const id = 'image-caret-input';
+    const source = await createEditor(page, id, 'image-simple');
+    await select(page, id);
+    await page.locator(`#${id} .docx-pages`).getByText('Before image', { exact: true }).click();
+    const before = await page.locator(`#${id}`).evaluate(element => {
+      const initial = element.snapshot();
+      const pages = element.querySelector('.docx-pages');
+      pages.addEventListener('beforeinput', event => {
+        element.__imageDuringCaretInput = {
+          trusted: event.isTrusted, data: event.data, revision: element.snapshot().revision,
+          result: element.execute({ type: 'image-description', title: 'Unintended image edit', description: '' }),
+        };
+      }, { once: true });
+      return initial;
+    });
+    assert.equal(before.image, null);
+    await page.keyboard.press('q');
+    const observed = await page.locator(`#${id}`).evaluate(async element => {
+      const { result, ...event } = element.__imageDuringCaretInput;
+      return { ...event, result: await result };
+    });
+    assert.equal(observed.trusted, true);
+    assert.equal(observed.data, 'q');
+    assert.deepEqual(observed.revision, before.revision);
+    assert.deepEqual(observed.result, { ok: false, code: 'no-selection' });
+    const saved = await saveEditor(page, id);
+    const text = wordText(zipEntry(saved, 'word/document.xml'));
+    assert.equal(text.replace('q', ''), wordText(zipEntry(source, 'word/document.xml')));
+    assert.ok(text.includes('q'));
+    assert.deepEqual(images(saved), images(source));
+    const savedParts = parts(saved);
+    for (const [name, bytes] of Object.entries(parts(source))) {
+      if (name.startsWith('word/media/')) assert.deepEqual(savedParts[name], bytes, name);
+    }
+    assert.equal((await state(page, id)).revision.value, before.revision.value + 1);
+    await remove(page, id);
+  });
+  await check('cached image reads stay busy while native typing on a selected picture settles', async () => {
     const id = 'image-queued'; await createEditor(page, id, 'image-simple'); await select(page, id);
     const observation = await page.locator(`#${id}`).evaluate(async element => {
       const before = element.snapshot(), target = element.ownerDocument.activeElement;
@@ -356,13 +395,13 @@ export async function runImageEditing(page, check, { createEditor, saveEditor })
       const queued = element.snapshot();
       const description = element.imageDescription(), can = element.can({ type: 'delete-image' });
       const afterReads = element.snapshot();
-      const result = await element.execute({ type: 'image-description', title: 'must not change', description: '' });
+      const result = await element.execute({ type: 'image-description', title: 'Explicit image edit', description: '' });
       return { before, queued, afterReads, description, can, result, after: element.snapshot() };
     });
     assert.deepEqual(observation.queued.revision, observation.before.revision); assert.deepEqual(observation.afterReads, observation.queued);
     assert.deepEqual(observation.description, { ok: false, code: 'busy' }); assert.deepEqual(observation.can, { enabled: false, reason: 'busy' });
-    assert.equal(observation.result.ok, false); assert.equal(observation.after.revision.value, observation.before.revision.value + 1);
-    const saved = await saveEditor(page, id); assert.equal(images(saved)[0].title, 'Title 1'); assert.match(zipEntry(saved, 'word/document.xml'), /Queued image test/);
+    assert.equal(observation.result.ok, true); assert.equal(observation.after.revision.value, observation.before.revision.value + 1);
+    const saved = await saveEditor(page, id); assert.equal(images(saved)[0].title, 'Explicit image edit'); assert.doesNotMatch(zipEntry(saved, 'word/document.xml'), /Queued image test/);
     await remove(page, id);
   });
 }
