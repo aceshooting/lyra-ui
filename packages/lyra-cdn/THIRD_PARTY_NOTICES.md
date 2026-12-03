@@ -1112,7 +1112,7 @@ THE SOFTWARE.
 '''
 ```
 
-## dompurify 3.5.0
+## dompurify 3.5.1
 
 License: (MPL-2.0 OR Apache-2.0)
 
