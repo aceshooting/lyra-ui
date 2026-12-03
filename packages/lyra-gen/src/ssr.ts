@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { formatTableValue, type TableValueFormat } from './catalogs/formatting.js';
+import { formatTableValue, tableFormatProblem, type TableValueFormat } from './catalogs/formatting.js';
 import { initialCatalog } from './catalog.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
 import { readPointer } from './references.js';
@@ -105,6 +105,10 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     const node = pending.pop()!;
     const columns = properties(node, snapshot)['columns'];
     if (node.type === 'table' && Array.isArray(columns) && columns.some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined) && !envelope.locale) return failure('ssr.context', 'Formatted table columns require an explicit host locale.');
+    if (node.type === 'table' && Array.isArray(columns)) for (const column of columns) {
+      const problem = column !== null && typeof column === 'object' && !Array.isArray(column) ? tableFormatProblem(column['format'] as TableValueFormat | undefined) : undefined;
+      if (problem) return failure('ssr.context', problem);
+    }
     pending.push(...(node.children ?? []));
   }
   const field = (node: LyraGenNode): TemplateResult => {
@@ -136,7 +140,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
-        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map(column => html`<td>${formatTableValue(row[column.key], column.format, envelope.locale ?? 'und')}</td>`)}</tr>`)}</tbody></table>`;
+        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map(column => html`<td>${formatTableValue(row[column.key], column.format, envelope.locale ?? 'und', column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined)}</td>`)}</tr>`)}</tbody></table>`;
       }
       default: return field(node);
     }

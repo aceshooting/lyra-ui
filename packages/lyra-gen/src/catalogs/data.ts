@@ -1,16 +1,35 @@
 import type { JsonObject, JsonValue, LyraGenComponent, LyraGenSchema } from '../types.js';
-import { formatTableValue, type TableValueFormat } from './formatting.js';
+import { formatTableValue, tableFormatProblem, tableNumberFormatter, tableSortValue, type TableValueFormat } from './formatting.js';
+import { numberFormatUnits } from './number-format.js';
 import { array, boolean, choice, count, documentation, label, number, object, scalar, string } from './shared.js';
 
 /** Canonical field names keep table rows closed while converters preserve caller column keys. */
 const tableFields = Object.freeze(Array.from({ length: 16 }, (_, i) => `c${i}`));
 const tableRow = object(Object.fromEntries(tableFields.map(key => [key, scalar])));
 const format: LyraGenSchema = { anyOf: [
-  object({ kind: choice('number'), maximumFractionDigits: count(20) }, ['kind']),
+  object({
+    kind: choice('number'),
+    style: choice('decimal', 'currency', 'percent', 'unit'),
+    currency: { type: 'string', minLength: 3, maxLength: 3 },
+    currencyKey: choice(...tableFields),
+    currencyDisplay: choice('symbol', 'narrowSymbol', 'code', 'name'),
+    unit: choice(...numberFormatUnits),
+    unitDisplay: choice('short', 'long', 'narrow'),
+    notation: choice('standard', 'compact'),
+    minimumFractionDigits: count(20),
+    maximumFractionDigits: count(20),
+  }, ['kind']),
   object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']),
 ] };
 const column = object({ key: choice(...tableFields), label, sortable: boolean, format }, ['key', 'label']);
 const nullableNumber: LyraGenSchema = { anyOf: [number, { type: 'null' }] };
+
+/** Reads a row's own data field without running accessors. */
+function field(row: unknown, key: string): JsonValue | undefined {
+  if (row === null || typeof row !== 'object') return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(row, key);
+  return descriptor && 'value' in descriptor ? descriptor.value as JsonValue : null;
+}
 
 export function tableProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
   const columns = props['columns'];
@@ -18,14 +37,24 @@ export function tableProperties(props: Readonly<Record<string, JsonValue>>, cont
   return { ...props, columns: columns.map(value => {
     const column = value as JsonObject;
     const key = column['key'] as string;
-    const { format, ...properties } = column;
+    const { format: rawFormat, ...properties } = column;
+    const format = rawFormat as TableValueFormat | undefined;
     if (format && !context) throw new TypeError('Formatted columns require a host locale.');
-    return { ...properties, cell: (row: unknown): string => {
-      if (row === null || typeof row !== 'object') return '';
-      const descriptor = Object.getOwnPropertyDescriptor(row, key);
-      const cell: unknown = descriptor && 'value' in descriptor ? descriptor.value : null;
-      return formatTableValue(cell as JsonValue, format as TableValueFormat | undefined, context?.locale ?? 'und');
-    } };
+    const problem = tableFormatProblem(format);
+    if (problem) throw new TypeError(problem);
+    const locale = context?.locale ?? 'und';
+    if (format?.kind !== 'number') return { ...properties,
+      cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : formatTableValue(field(row, key) ?? null, format, locale),
+      ...(format ? { sortValue: (row: unknown) => tableSortValue(field(row, key), format) } : {}),
+    };
+    const display = tableNumberFormatter(format, locale);
+    const currencyKey = format.currencyKey;
+    return { ...properties,
+      // A styled number column aligns its digits at the inline end.
+      ...(format.style === undefined ? {} : { align: 'end' }),
+      cell: (row: unknown): string => row === null || typeof row !== 'object' ? '' : display(field(row, key) ?? null, currencyKey === undefined ? undefined : field(row, currencyKey)),
+      sortValue: (row: unknown) => tableSortValue(field(row, key), format),
+    };
   }) };
 }
 

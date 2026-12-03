@@ -6,7 +6,8 @@ export function verifyTableAdapter(component, validateSchema) {
   const keys = component.properties.columns.items.properties.key.enum;
   const formats = [undefined, { kind: 'number', maximumFractionDigits: 0 },
     { kind: 'number', maximumFractionDigits: 20 }, { kind: 'date', timeZone: 'UTC' },
-    { kind: 'datetime', timeZone: 'UTC' }];
+    { kind: 'datetime', timeZone: 'UTC' }, { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: keys[1] },
+    { kind: 'number', style: 'percent', maximumFractionDigits: 1 }, { kind: 'number', style: 'unit', unit: 'kilometer' }];
   let cases = 0;
   for (const locale of ['en', 'fr', 'ar']) for (const format of formats) {
     const columns = keys.map((key, index) => ({ key, label: `Column ${index}`, sortable: index % 2 === 0,
@@ -25,7 +26,10 @@ export function verifyTableAdapter(component, validateSchema) {
     assert.equal(prepared.caption, props.caption);
     assert.equal(prepared.columns.length, columns.length);
     for (const [index, column] of prepared.columns.entries()) {
-      assert.deepEqual(Object.keys(column).sort(), ['cell', 'key', 'label', 'sortable'], 'Serialized format metadata cannot reach the component.');
+      // A formatted column sorts by its raw value; a styled number column also aligns at the end.
+      const expected = ['cell', 'key', 'label', ...(format ? ['sortValue'] : []), 'sortable', ...(format?.style ? ['align'] : [])].sort();
+      assert.deepEqual(Object.keys(column).sort(), expected, 'Serialized format metadata cannot reach the component.');
+      if (format?.style) assert.equal(column.align, 'end');
       assert.equal(column.key, columns[index].key);
       assert.equal(column.label, columns[index].label);
       assert.equal(column.sortable, columns[index].sortable);
@@ -36,6 +40,11 @@ export function verifyTableAdapter(component, validateSchema) {
       assert.equal(column.cell(inherited), '', 'Callbacks only read own row values.');
       const accessor = Object.defineProperty({}, column.key, { get() { throw new Error('A row getter must not execute.'); } });
       assert.equal(column.cell(accessor), '', 'Callbacks do not invoke row accessors.');
+      if (format) {
+        for (const row of rows) assert.ok(['number', 'string'].includes(typeof column.sortValue(row)) || column.sortValue(row) === null, 'Sort values are raw scalars.');
+        assert.equal(column.sortValue(inherited), null, 'Sort values only read own row values.');
+        assert.equal(column.sortValue(accessor), null, 'Sort values do not invoke row accessors.');
+      }
     }
     cases++;
   }

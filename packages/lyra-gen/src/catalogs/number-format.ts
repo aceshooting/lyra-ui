@@ -1,14 +1,14 @@
 import type { JsonValue, LyraGenSchema } from '../types.js';
 import { choice, count, object } from './shared.js';
 
-const units = ['percent', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year', 'millisecond', 'byte',
+export const numberFormatUnits = ['percent', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year', 'millisecond', 'byte',
   'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'meter', 'kilometer', 'mile', 'kilogram', 'gram',
   'celsius', 'fahrenheit', 'liter'] as const;
 
 export const numberFormat: LyraGenSchema = object({
   style: choice('decimal', 'currency', 'percent', 'unit'),
   currency: { type: 'string', minLength: 3, maxLength: 3 },
-  unit: choice(...units),
+  unit: choice(...numberFormatUnits),
   unitDisplay: choice('short', 'long', 'narrow'),
   minimumFractionDigits: count(20),
   maximumFractionDigits: count(20),

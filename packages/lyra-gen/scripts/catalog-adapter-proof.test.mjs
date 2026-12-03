@@ -6,7 +6,7 @@ import { verifyTableAdapter } from './catalog-adapter-proof.mjs';
 
 test('real table adapter satisfies its prepared column contract', () => {
   assert.deepEqual(verifyTableAdapter(initialCatalog.components.table, validateSchema),
-    { cases: 15, locales: 3, formats: 5, columnKeys: 16, rowCases: 10 });
+    { cases: 24, locales: 3, formats: 8, columnKeys: 16, rowCases: 10 });
 });
 
 for (const [name, mutate, message] of [

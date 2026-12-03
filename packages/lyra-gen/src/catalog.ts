@@ -15,6 +15,8 @@ export type { LyraGenMcpAppOptions, LyraGenMcpAppResource } from './catalogs/mcp
 export { mcpToolCallAction } from './catalogs/mcp.js';
 export type { LyraGenMapOptions, LyraGenMapRegions } from './catalogs/geo.js';
 export type { LyraGenMediaOptions } from './catalogs/answers-media.js';
+export { preloadCatalog } from './preload.js';
+export type { LyraGenPreloadFailure, LyraGenPreloadResult } from './preload.js';
 
 /** Create a trusted host catalog. Generated content must never construct this definition. */
 export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {

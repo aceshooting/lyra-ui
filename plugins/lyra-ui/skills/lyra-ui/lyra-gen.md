@@ -22,6 +22,10 @@ claims; provider/comparator campaigns and human assistive-technology review are 
   APIs. Read the selected property schemas, child/slot rules and required accessible names.
   A subset must include each role's required child roles (`catalog.dependency` otherwise); optional
   ones (`alert`/`empty` -> `button`) may be omitted and are then rejected under that parent.
+- `preloadCatalog(catalog, roles?)` from `catalog.js` warms the modules the catalog's role
+  `load()`s declare (all roles or the named ones) while the model request runs; never hand-import
+  the same modules. It never rejects (`{ loaded, failed, unknown }`), views reuse what it
+  loaded or is loading, and a failed preload is retried by the next render.
 - `buildCatalogPrompt()` and `exportCatalogJsonSchema()` from `prompts.js` supply request context,
   not a provider client or proof of provider schema support. Keep transport and token budgets in
   the host. Runtime `validateView()` from `runtime.js` remains required for every input route.
@@ -101,7 +105,9 @@ Override renderer messages through `.strings` or `registerLyraLocale()` and supp
 `strings` to `createChatStream()`. Generated prose and caller labels stay application content. The host chooses
 requested prose language and display locale separately and applies `lang`/`dir`. Preserve finite
 JSON numbers and ISO dates where the schema admits them; format display values through the
-component/host locale rather than replacing source data with localized strings.
+component/host locale rather than replacing source data with localized strings. Table columns take
+`format: { kind: 'number', style: 'currency' | 'percent' | 'unit', ... }` (per-row currency via
+`currencyKey`, a sibling row field) and sort by the raw number; see `docs/dashboard-composition.md`.
 
 ## Read the guide for the task
 

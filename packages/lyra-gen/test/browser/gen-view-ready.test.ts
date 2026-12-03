@@ -1,5 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { createCatalog, dashboardCatalog, initialCatalog } from '../../src/catalog.js';
+import { createCatalog, dashboardCatalog, initialCatalog, preloadCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenReady } from '../../src/gen-view.class.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
@@ -202,6 +202,26 @@ describe('generated view public readiness', () => {
     element.remove();
     parent.appendChild(element);
     await waitUntil(() => element.shadowRoot!.querySelector('gen-retry-child') !== null, 'reconnecting loads the component again');
+    expect(placeholder(element)).to.equal(null);
+    expect(attempts()).to.equal(2);
+  });
+
+  it('renders from a module preloadCatalog warmed before any view connected, without loading it again', async () => {
+    let calls = 0;
+    const catalog = createCatalog({ id: 'preload-warm', version: '1', components: { warm: { tag: 'gen-retry-child', properties: {}, load: async () => { calls++; } } } });
+    expect(await preloadCatalog(catalog)).to.deep.equal({ loaded: ['warm'], failed: [], unknown: [] });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'warm', type: 'warm' }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready', 'the warmed view is ready');
+    expect(element.shadowRoot!.querySelector('gen-retry-child') !== null).to.equal(true);
+    expect(calls).to.equal(1);
+  });
+
+  it('retries a module whose preload failed when a view first renders it', async () => {
+    const { catalog, attempts } = flakyCatalog('preload-retry');
+    const result = await preloadCatalog(catalog, ['flaky']);
+    expect(result.failed.map(failure => failure.role)).to.deep.equal(['flaky']);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'flaky', type: 'flaky' }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready', 'the view loads the component again');
     expect(placeholder(element)).to.equal(null);
     expect(attempts()).to.equal(2);
   });

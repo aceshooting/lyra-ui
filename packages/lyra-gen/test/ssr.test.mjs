@@ -78,3 +78,19 @@ test('SSR typed columns use explicit host locale and preserve raw serialized val
     assert.deepEqual(JSON.parse(result.value.serialized).snapshot.view.root.props.rows, rows);
   }
 });
+
+test('SSR styled number columns read each row currency and reject contradictory formats', async () => {
+  const rows = [{ c0: 1234.5, c1: 'USD', c2: 0.25 }, { c0: 99, c1: 'bad', c2: 0.5 }];
+  const columns = [{ key: 'c0', label: 'Amount', format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c1' } }, { key: 'c2', label: 'Share', format: { kind: 'number', style: 'percent' } }];
+  for (const locale of ['en', 'fr', 'ar']) {
+    const result = renderGenSnapshot(snapshotFor({ id: 'table', type: 'table', props: { caption: 'Money', columns, rows } }), initialCatalog, { locale });
+    assert.equal(result.ok, true);
+    const markup = await collectResult(render(result.value.template));
+    assert.ok(markup.includes(new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(1234.5)));
+    assert.ok(markup.includes(new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(99)));
+    assert.ok(markup.includes(new Intl.NumberFormat(locale, { style: 'percent' }).format(0.25)));
+    assert.deepEqual(JSON.parse(result.value.serialized).snapshot.view.root.props.rows, rows);
+  }
+  const contradictory = snapshotFor({ id: 'table', type: 'table', props: { caption: 'Money', columns: [{ key: 'c0', label: 'Amount', format: { kind: 'number', style: 'currency' } }], rows } });
+  assert.equal(renderGenSnapshot(contradictory, initialCatalog, { locale: 'en' }).ok, false);
+});

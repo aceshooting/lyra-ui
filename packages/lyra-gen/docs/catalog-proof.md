@@ -14,9 +14,10 @@ Three properties require a more specific contract than the uninstantiated compon
 | `table.columns` | Serialized column fields checked against the concrete table column type with `cell` excluded. The adapter's prepared column shape, including its callback, must be assignable to the complete component column type. |
 
 The real table adapter is also exercised with all sixteen keys, ten scalar/missing-row cases,
-five formatting configurations and English, French and Arabic locales. Checks require preserved
-values and column metadata, removed serialized `format`, text-returning cell callbacks and no
-accessor or inherited-property reads. Negative tests demonstrate rejection of incompatible
+eight formatting configurations (including currency with a per-row currency field, percent and
+unit) and English, French and Arabic locales. Checks require preserved values and column metadata,
+removed serialized `format`, text-returning cell callbacks, raw-scalar sort values for formatted
+columns, end alignment for styled numbers and no accessor or inherited-property reads. Negative tests demonstrate rejection of incompatible
 schemas and malformed adapter results. This is a bounded adapter cohort, not a proof about every
 possible JavaScript callback or arbitrary host-selected generic type.
 

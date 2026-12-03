@@ -35,3 +35,108 @@ test('the trusted table adapter removes format metadata and adds locale-aware ca
   assert.equal(prepared['rows'], rows);
   assert.deepEqual(rows, [{ c0: 1234.5 }]);
 });
+
+test('styled number columns format currency, percent, unit and compact values in the view locale', () => {
+  for (const locale of ['en', 'fr', 'ar']) {
+    const intl = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options).format(value);
+    assert.equal(formatTableValue(1234.5, { kind: 'number', style: 'currency', currency: 'EUR' }, locale), intl(1234.5, { style: 'currency', currency: 'EUR' }));
+    assert.equal(formatTableValue(1234.5, { kind: 'number', style: 'currency', currency: 'JPY', currencyDisplay: 'code' }, locale), intl(1234.5, { style: 'currency', currency: 'JPY', currencyDisplay: 'code' }));
+    assert.equal(formatTableValue(0.2567, { kind: 'number', style: 'percent', maximumFractionDigits: 1 }, locale), intl(0.2567, { style: 'percent', maximumFractionDigits: 1 }));
+    assert.equal(formatTableValue(0.5, { kind: 'number', style: 'percent', minimumFractionDigits: 2 }, locale), intl(0.5, { style: 'percent', minimumFractionDigits: 2 }));
+    assert.equal(formatTableValue(12, { kind: 'number', style: 'unit', unit: 'kilometer', unitDisplay: 'long' }, locale), intl(12, { style: 'unit', unit: 'kilometer', unitDisplay: 'long' }));
+    assert.equal(formatTableValue(1234567, { kind: 'number', style: 'decimal', notation: 'compact' }, locale), intl(1234567, { notation: 'compact' }));
+    assert.equal(formatTableValue(2.5, { kind: 'number', minimumFractionDigits: 2, maximumFractionDigits: 1 }, locale), intl(2.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    // Styled formats never parse strings either.
+    assert.equal(formatTableValue('1234.5', { kind: 'number', style: 'currency', currency: 'EUR' }, locale), '1234.5');
+    assert.equal(formatTableValue(null, { kind: 'number', style: 'percent' }, locale), '');
+  }
+});
+
+test('a per-row currency comes from its sibling cell, then the column currency, then a plain number', () => {
+  const perRow = { kind: 'number', style: 'currency', currencyKey: 'c1' } as const;
+  const withFallback = { ...perRow, currency: 'EUR' } as const;
+  for (const locale of ['en', 'fr', 'ar']) {
+    assert.equal(formatTableValue(10, perRow, locale, 'USD'), new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(10));
+    assert.equal(formatTableValue(10, withFallback, locale, 'GBP'), new Intl.NumberFormat(locale, { style: 'currency', currency: 'GBP' }).format(10));
+    for (const invalid of ['usd', 'EURO', 'E1R', 5, null, undefined, { code: 'USD' }]) {
+      assert.equal(formatTableValue(10.25, withFallback, locale, invalid), new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(10.25));
+      assert.equal(formatTableValue(10.25, perRow, locale, invalid), new Intl.NumberFormat(locale).format(10.25));
+    }
+  }
+});
+
+test('contradictory number formats are reported and never formatted', async () => {
+  const { tableFormatProblem } = await import('./formatting.js');
+  const invalid = [
+    { kind: 'number', style: 'currency' },
+    { kind: 'number', style: 'currency', currency: 'eur' },
+    { kind: 'number', style: 'unit' },
+    { kind: 'number', currency: 'EUR' },
+    { kind: 'number', style: 'percent', currencyKey: 'c1' },
+    { kind: 'number', style: 'decimal', currencyDisplay: 'code' },
+    { kind: 'number', style: 'currency', currency: 'EUR', unit: 'meter' },
+    { kind: 'number', unitDisplay: 'long' },
+  ] as const;
+  for (const format of invalid) {
+    assert.equal(typeof tableFormatProblem(format), 'string', JSON.stringify(format));
+    assert.equal(formatTableValue(1234.5, format, 'en'), '1234.5');
+  }
+  for (const format of [{ kind: 'number' }, { kind: 'number', style: 'currency', currencyKey: 'c2' }, { kind: 'number', style: 'unit', unit: 'byte' }, { kind: 'date', timeZone: 'UTC' }] as const) assert.equal(tableFormatProblem(format), undefined);
+});
+
+test('the table adapter sorts formatted columns by raw values and aligns styled numbers at the end', async () => {
+  const { dataComponents } = await import('./data.js');
+  const prepare = dataComponents['table']!.prepareProperties!;
+  const rows = [{ c0: 1000, c1: 'EUR', c2: 0.5, c3: '2026-02-01' }, { c0: 200, c1: 'USD', c2: 0.25, c3: '2026-01-15' }];
+  const prepared = prepare({ caption: 'Money', columns: [
+    { key: 'c0', label: 'Amount', sortable: true, format: { kind: 'number', style: 'currency', currencyKey: 'c1' } },
+    { key: 'c2', label: 'Share', format: { kind: 'number', style: 'percent' } },
+    { key: 'c3', label: 'Date', format: { kind: 'date', timeZone: 'UTC' } },
+    { key: 'c0', label: 'Plain', format: { kind: 'number' } },
+    { key: 'c1', label: 'Code' },
+  ], rows }, { locale: 'fr' });
+  const columns = prepared['columns'] as readonly Record<string, unknown>[];
+  const [amount, share, date, plain, code] = columns as readonly { cell: (row: unknown) => string; sortValue?: (row: unknown) => unknown; align?: string }[];
+  assert.equal(amount!.cell(rows[0]), new Intl.NumberFormat('fr', { style: 'currency', currency: 'EUR' }).format(1000));
+  assert.equal(amount!.cell(rows[1]), new Intl.NumberFormat('fr', { style: 'currency', currency: 'USD' }).format(200));
+  assert.deepEqual(rows.map(row => amount!.sortValue!(row)), [1000, 200]);
+  assert.equal(amount!.align, 'end');
+  assert.equal(share!.cell(rows[1]), new Intl.NumberFormat('fr', { style: 'percent' }).format(0.25));
+  assert.equal(share!.align, 'end');
+  assert.deepEqual(rows.map(row => date!.sortValue!(row)), [Date.UTC(2026, 1, 1), Date.UTC(2026, 0, 15)]);
+  assert.equal(plain!.sortValue!(rows[1]), 200);
+  assert.equal(plain!.align, undefined);
+  assert.equal(code!.sortValue, undefined);
+  assert.equal(Object.hasOwn(amount!, 'format'), false);
+  let calls = 0;
+  assert.equal(amount!.cell({ get c0() { calls++; return 1; }, c1: 'EUR' }), '');
+  assert.equal(amount!.sortValue!({ c0: Number.NaN }), null);
+  assert.equal(amount!.sortValue!({ c0: 'n/a' }), 'n/a');
+  assert.equal(calls, 0);
+  assert.deepEqual(rows[0], { c0: 1000, c1: 'EUR', c2: 0.5, c3: '2026-02-01' });
+  assert.throws(() => prepare({ caption: 'Bad', columns: [{ key: 'c0', label: 'Amount', format: { kind: 'number', style: 'currency' } }], rows }, { locale: 'en' }), TypeError);
+});
+
+test('the table schema admits only the closed number-format vocabulary', async () => {
+  const { initialCatalog } = await import('../catalog.js');
+  const { validateView } = await import('../runtime.js');
+  const table = (format: unknown) => ({ version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 's', revision: 0,
+    root: { id: 't', type: 'table', props: { caption: 'Money', columns: [{ key: 'c0', label: 'Amount', format }], rows: [{ c0: 1, c1: 'EUR' }] } } });
+  for (const format of [
+    { kind: 'number', style: 'currency', currency: 'EUR', currencyDisplay: 'name', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 2 },
+    { kind: 'number', style: 'currency', currencyKey: 'c1' },
+    { kind: 'number', style: 'percent' },
+    { kind: 'number', style: 'unit', unit: 'gigabyte', unitDisplay: 'narrow' },
+  ]) assert.equal(validateView(table(format), initialCatalog).ok, true, JSON.stringify(format));
+  for (const format of [
+    { kind: 'number', style: 'scientific' },
+    { kind: 'number', style: 'currency', currency: 'EURO' },
+    { kind: 'number', style: 'currency', currencyKey: 'amount' },
+    { kind: 'number', style: 'currency', currencyKey: 'c16' },
+    { kind: 'number', style: 'unit', unit: 'parsec' },
+    { kind: 'number', notation: 'engineering' },
+    { kind: 'number', maximumFractionDigits: 21 },
+    { kind: 'number', locale: 'en' },
+    { kind: 'number', currencyDisplay: 'symbol', signDisplay: 'always' },
+  ]) assert.equal(validateView(table(format), initialCatalog).ok, false, JSON.stringify(format));
+});

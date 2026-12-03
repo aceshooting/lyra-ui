@@ -1,9 +1,90 @@
 import type { JsonValue } from '../types.js';
 
+/** How a number column displays its values; `decimal` (the default) is a plain localized number. */
+export type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';
+
+/**
+ * Locale-aware number display, a closed subset of `Intl.NumberFormat` options. `currency` is an
+ * ISO 4217 code; `currencyKey` names the row field holding each row's code, and wins over
+ * `currency` when that cell holds a valid code. `percent` expects a ratio (0.25 displays as 25%).
+ */
+export interface TableNumberFormat {
+  readonly kind: 'number';
+  readonly style?: TableNumberStyle;
+  readonly currency?: string;
+  readonly currencyKey?: string;
+  readonly currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name';
+  readonly unit?: string;
+  readonly unitDisplay?: 'short' | 'long' | 'narrow';
+  readonly notation?: 'standard' | 'compact';
+  readonly minimumFractionDigits?: number;
+  readonly maximumFractionDigits?: number;
+}
+
 /** Display metadata never changes the admitted numeric or ISO value. */
 export type TableValueFormat =
-  | { readonly kind: 'number'; readonly maximumFractionDigits?: number }
+  | TableNumberFormat
   | { readonly kind: 'date' | 'datetime'; readonly timeZone: 'UTC' };
+
+const CURRENCY_CODE = /^[A-Z]{3}$/u;
+const isCurrencyCode = (value: unknown): value is string => typeof value === 'string' && CURRENCY_CODE.test(value);
+
+/** Explains why a schema-valid format's fields contradict each other, or returns `undefined`. */
+export function tableFormatProblem(format: TableValueFormat | undefined): string | undefined {
+  if (format?.kind !== 'number') return undefined;
+  const style = format.style ?? 'decimal';
+  if (style === 'currency') {
+    if (format.currency === undefined && format.currencyKey === undefined) return 'Currency columns need a currency or a currencyKey.';
+    if (format.currency !== undefined && !isCurrencyCode(format.currency)) return 'A currency is a three-letter uppercase ISO 4217 code.';
+  } else if (format.currency !== undefined || format.currencyKey !== undefined || format.currencyDisplay !== undefined) {
+    return 'Only currency columns accept currency, currencyKey or currencyDisplay.';
+  }
+  if (style === 'unit') {
+    if (format.unit === undefined) return 'Unit columns need a unit.';
+  } else if (format.unit !== undefined || format.unitDisplay !== undefined) {
+    return 'Only unit columns accept unit or unitDisplay.';
+  }
+  return undefined;
+}
+
+function numberOptions(format: TableNumberFormat, currency: string | undefined): Intl.NumberFormatOptions {
+  const style = format.style === 'currency' && currency === undefined ? 'decimal' : format.style ?? 'decimal';
+  const minimum = format.minimumFractionDigits;
+  const maximum = format.maximumFractionDigits;
+  return {
+    ...(style === 'decimal' ? {} : { style }),
+    ...(style === 'currency' ? { currency, ...(format.currencyDisplay ? { currencyDisplay: format.currencyDisplay } : {}) } : {}),
+    ...(style === 'unit' ? { unit: format.unit, ...(format.unitDisplay ? { unitDisplay: format.unitDisplay } : {}) } : {}),
+    ...(format.notation ? { notation: format.notation } : {}),
+    ...(minimum === undefined ? {} : { minimumFractionDigits: minimum }),
+    // The plain number format keeps its long-standing three-digit default.
+    ...(maximum !== undefined ? { maximumFractionDigits: Math.max(maximum, minimum ?? 0) }
+      : style === 'decimal' && format.notation === undefined ? { maximumFractionDigits: Math.max(3, minimum ?? 0) } : {}),
+  };
+}
+
+/**
+ * Formatter for one number column in one locale. `rowCurrency` is the row's `currencyKey` cell;
+ * an invalid or missing code falls back to the column `currency`, then to a plain number.
+ * Non-finite and non-numeric values display as their plain text.
+ */
+export function tableNumberFormatter(format: TableNumberFormat, locale: string): (value: JsonValue | undefined, rowCurrency?: unknown) => string {
+  const formatters = new Map<string, Intl.NumberFormat | undefined>();
+  const broken = tableFormatProblem(format) !== undefined;
+  return (value, rowCurrency) => {
+    const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+    if (broken || typeof value !== 'number' || !Number.isFinite(value)) return plain;
+    const currency = format.style !== 'currency' ? undefined
+      : format.currencyKey !== undefined && isCurrencyCode(rowCurrency) ? rowCurrency : format.currency;
+    const cacheKey = currency ?? '';
+    if (!formatters.has(cacheKey)) {
+      let formatter: Intl.NumberFormat | undefined;
+      try { formatter = new Intl.NumberFormat(locale, numberOptions(format, currency)); } catch { formatter = undefined; }
+      formatters.set(cacheKey, formatter);
+    }
+    return formatters.get(cacheKey)?.format(value) ?? plain;
+  };
+}
 
 function isoDate(value: string, datetime: boolean): Date | undefined {
   const date = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value.slice(0, 10));
@@ -18,16 +99,31 @@ function isoDate(value: string, datetime: boolean): Date | undefined {
   return Number.isFinite(instant.getTime()) ? instant : undefined;
 }
 
-/** Strict opt-in formatting: strings never become numbers and arbitrary text never becomes dates. */
-export function formatTableValue(value: JsonValue | undefined, format: TableValueFormat | undefined, locale: string): string {
+/**
+ * Strict opt-in formatting: strings never become numbers and arbitrary text never becomes dates.
+ * `rowCurrency` is the row's `currencyKey` cell for per-row currency columns.
+ */
+export function formatTableValue(value: JsonValue | undefined, format: TableValueFormat | undefined, locale: string, rowCurrency?: unknown): string {
   const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
   if (!format) return plain;
-  if (format.kind === 'number') return typeof value === 'number' && Number.isFinite(value)
-    ? new Intl.NumberFormat(locale, { maximumFractionDigits: format.maximumFractionDigits ?? 3 }).format(value) : plain;
+  if (format.kind === 'number') return tableNumberFormatter(format, locale)(value, rowCurrency);
   if (typeof value !== 'string') return plain;
   const instant = isoDate(value, format.kind === 'datetime');
   if (!instant) return plain;
   return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
     ...(format.kind === 'datetime' ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const } : {}),
   }).format(instant);
+}
+
+/**
+ * The value a formatted column sorts by: finite numbers stay numbers and valid ISO dates become
+ * their instant, so ordering never follows the localized display text. Anything else sorts as its
+ * plain text, and null or missing cells sort last.
+ */
+export function tableSortValue(value: JsonValue | undefined, format: TableValueFormat): number | string | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'boolean') return String(value);
+  if (typeof value !== 'string') return null;
+  if (format.kind === 'number') return value;
+  return isoDate(value, format.kind === 'datetime')?.getTime() ?? value;
 }

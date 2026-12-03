@@ -54,6 +54,26 @@ fractional-second digits when present. Calendar dates display in UTC and
 instants normalize their offset to UTC before display. Invalid dates and mismatched types retain
 their original scalar text; null displays empty. Unformatted columns retain scalar text.
 
+A number format may add a display `style`: `decimal` (the default), `currency`, `percent` or
+`unit`, with `notation` (`standard` or `compact`) and `minimumFractionDigits` /
+`maximumFractionDigits` (0-20). A `currency` column takes a three-letter uppercase ISO 4217
+`currency`, a `currencyKey` naming the row field (`c0`-`c15`) that holds each row's code, or both:
+a row whose field holds a valid code uses it, otherwise the column `currency` applies, otherwise
+the value displays as a plain number. `currencyDisplay` is `symbol`, `narrowSymbol`, `code` or
+`name`. A `percent` column expects a ratio (`0.25` displays as 25%). A `unit` column requires a
+`unit` from the same list the `format` objects of other roles accept, with an optional
+`unitDisplay` (`short`, `long` or `narrow`). Currency fields belong only to currency columns and
+unit fields only to unit columns; a contradictory format fails that table's preparation.
+
+```json
+{ "key": "c1", "label": "Revenue", "sortable": true,
+  "format": { "kind": "number", "style": "currency", "currencyKey": "c2", "maximumFractionDigits": 0 } }
+```
+
+Formatted columns sort by the raw value, never the displayed text: numbers compare numerically and
+valid dates by their instant, so `200 €` sorts before `1 000 €`. A number column with an explicit
+`style` aligns at the inline end.
+
 Formatting uses the generated view's inherited effective locale, including host locale changes.
 Rows and saved snapshots retain the raw numbers and ISO strings. Static SSR requires an explicit
 `locale` option for formatted columns and uses the same formatter. Static Lit export currently

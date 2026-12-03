@@ -38,6 +38,24 @@ update behavior. It does not wait for arbitrary child asynchronous work. Use `st
 updates to settle after commit. Child-owned remote data and media loading are outside this
 boundary. A failed loader or child update produces error state, never a ready event.
 
+`preloadCatalog(catalog, roles?)` from `catalog.js` warms the trusted component modules a catalog
+declares through each role's `load()`, for every role or only the named ones, before any view
+connects (for example while the model request is in flight). A loader that succeeded is not
+called again by a later preload or by `lr-gen-view`, and a view that needs a module still
+preloading shares that load, so nothing loads twice. Without a preload, views call loaders as
+before. The promise never rejects; it resolves to `{ loaded, failed, unknown }` with role names, each
+failure's `error`, and requested names the catalog does not define. A failed load is not
+remembered: the next preload or render retries it, so a failed preload never blocks rendering.
+
+```ts
+import { preloadCatalog } from '@aceshooting/lyra-gen/catalog.js';
+
+const warming = preloadCatalog(catalog, ['table', 'chart']);
+const reply = await requestView();
+const { failed } = await warming;
+// Report failed roles to diagnostics; lr-gen-view still retries them when it renders.
+```
+
 The browser regressions exercise real animation frames, detached construction, atomic visible
 replacement, input edits during preparation, focus and form identity, supersession, disconnect,
 invalid trailing nodes and child-update readiness. They establish those scheduling and behavior

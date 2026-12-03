@@ -245,9 +245,9 @@ if (!chart.ok) throw new Error('Chart data was rejected.');
 `tableToView({ caption, columns, rows })`, with each column declaring `key`, `label`, `type` and
 optional `nullable`. Its result is an artifact containing `.view` plus preserved column metadata;
 `viewToTable(artifact)` restores the typed source shape. Keep that metadata beside the view if a
-round trip is needed. Limits include 16 table columns, 200 rows/categories and 8 chart series. For locale-aware numeric
-and ISO-date column display, see [typed values](docs/dashboard-composition.md#typed-values-and-source-details);
-formatting keeps raw source values intact.
+round trip is needed. Limits include 16 table columns, 200 rows/categories and 8 chart series. For locale-aware numeric,
+currency, percent, unit and ISO-date column display, see [typed values](docs/dashboard-composition.md#typed-values-and-source-details);
+formatting keeps raw source values intact and formatted columns sort by those raw values.
 
 ## Browser contract
 
@@ -278,6 +278,9 @@ once after that accepted revision's encountered modules and generated child upda
 and changed components also carry the unstyled `changed` part until the next ready revision, so a
 host can highlight a refinement with `lr-gen-view::part(changed)` (honor `prefers-reduced-motion`).
 It does not certify remote resources fetched independently by a child.
+`preloadCatalog(catalog, roles?)` from `catalog.js` warms the lazy component modules the
+catalog's roles declare so views do not load them again; it never rejects, and a failed preload
+is retried by the next render ([details](docs/rendering.md)).
 `elementForNode(nodeId)` returns a node's rendered element in the current revision (or
 `undefined` while it is unknown, loading, failed or isolated); every rendered element also carries
 `data-gen-id` and `data-gen-type`, and keeps its identity across revisions and keyed reorders. Readiness does not move

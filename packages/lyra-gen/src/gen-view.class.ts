@@ -11,6 +11,7 @@ import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import { notifyFailureCategories, type LyraGenFailureCallback } from './diagnostics.js';
 import { LYRA_GEN_STRINGS } from './localization.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
+import { loadCatalogComponent } from './preload.js';
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
@@ -891,7 +892,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.loads.set(definition, state);
     if (definition.load) {
       const catalog = this.catalog;
-      void Promise.resolve().then(() => definition.load!()).then(() => {
+      // Shared with preloadCatalog(): a module already warming or loaded is not requested again.
+      void loadCatalogComponent(definition.load).then(() => {
         if (!this.isConnected || this.catalog !== catalog || this.loads.get(definition) !== state) return;
         if (definition.tag.includes('-') && !this.ownerDocument.defaultView?.customElements.get(definition.tag)) throw new Error('Missing component registration.');
         state.status = 'ready';

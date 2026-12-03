@@ -92,7 +92,7 @@
   },
   "consumerBundleSha256": "cec655d7b9e64d6dde648aa6f38a5dfcd40569110c68eac9623e4620dd13ef1d",
   "implementationHashes": {
-    "dist/catalog.js": "a483d29ef4e21a2f0af8f621b6f0ffa1541d03e96984fe5df2f87accff9484d9",
+    "dist/catalog.js": "b142cde9ec5cdd4a5ebf1dbbcbd3fba267497bfa95775a66bd8d3449037a7ea2",
     "dist/adapters/a2ui.js": "c5fbd6812794098e16465e0b49795b85c8fa5638e46cabf45a11f16617faf6cf",
     "dist/adapters/a2ui-candidate.js": "905c7662fda8537863740798cd1cbd49c80fd831f480c7fb3c3d522739b3d00d",
     "scripts/catalog-export-cohort.mjs": "d27cde5439f012d3706dd463d952132d8ae46b188f5e2df995a31dd96a551854",
@@ -102,7 +102,7 @@
     {
       "version": "v0.9.1",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v0.9.1/lyra-reviewed/1",
-      "artifactSha256": "97613e6d1e662774c05515dd84907efa539af23f1ef33e38053c2ef709f8456f",
+      "artifactSha256": "19c472a9952de5e960f370680ee9c0f91c5452b7513a52e4472070ffbe62a0ec",
       "components": 28,
       "cases": [
         {
@@ -477,7 +477,7 @@
     {
       "version": "v1.0-candidate",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v1.0-candidate/lyra-reviewed/1",
-      "artifactSha256": "208ed8974b838a93255f03361d68c4a644f84d405f058bfd2324b5bb39fb12cb",
+      "artifactSha256": "bb4d5d009853ede18bae1cde7c0771dac3fea5d511003d1af203506f2f55cd5b",
       "components": 28,
       "cases": [
         {

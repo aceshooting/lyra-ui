@@ -247,6 +247,8 @@
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
+        "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
+        "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
@@ -319,6 +321,7 @@
         "parsePointer": "references.d.ts#parsePointer",
         "parseReplayRecord": "replay.d.ts#parseReplayRecord",
         "parseReplayRecording": "replay.d.ts#parseReplayRecording",
+        "preloadCatalog": "preload.d.ts#preloadCatalog",
         "PrintableHtmlOptions": "data-export.d.ts#PrintableHtmlOptions",
         "ProgressiveMarkupOptions": "progressive.d.ts#ProgressiveMarkupOptions",
         "ProgressiveMarkupParser": "progressive.d.ts#ProgressiveMarkupParser",
@@ -555,10 +558,13 @@
         "LyraGenMcpAppOptions": "catalogs/mcp.d.ts#LyraGenMcpAppOptions",
         "LyraGenMcpAppResource": "catalogs/mcp.d.ts#LyraGenMcpAppResource",
         "LyraGenMediaOptions": "catalogs/answers-media.d.ts#LyraGenMediaOptions",
+        "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
+        "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "mapCatalog": "catalog.d.ts#mapCatalog",
         "mcpAppCatalog": "catalog.d.ts#mcpAppCatalog",
         "mcpToolCallAction": "catalogs/mcp.d.ts#mcpToolCallAction",
         "mediaCatalog": "catalog.d.ts#mediaCatalog",
+        "preloadCatalog": "preload.d.ts#preloadCatalog",
         "retrievalCatalog": "catalog.d.ts#retrievalCatalog",
         "selectCatalogPreset": "catalog.d.ts#selectCatalogPreset",
         "subsetCatalog": "catalog.d.ts#subsetCatalog"
@@ -1104,6 +1110,8 @@
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
+        "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
+        "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
         "LyraGenPromptFormat": "prompts.d.ts#LyraGenPromptFormat",
         "LyraGenPromptOptions": "prompts.d.ts#LyraGenPromptOptions",
@@ -1176,6 +1184,7 @@
         "parsePointer": "references.d.ts#parsePointer",
         "parseReplayRecord": "replay.d.ts#parseReplayRecord",
         "parseReplayRecording": "replay.d.ts#parseReplayRecording",
+        "preloadCatalog": "preload.d.ts#preloadCatalog",
         "PrintableHtmlOptions": "data-export.d.ts#PrintableHtmlOptions",
         "ProgressiveMarkupOptions": "progressive.d.ts#ProgressiveMarkupOptions",
         "ProgressiveMarkupParser": "progressive.d.ts#ProgressiveMarkupParser",
@@ -2129,7 +2138,7 @@
       "profile": "supported"
     },
     "catalog.d.ts#global": {
-      "hash": "3556977a8d48b0e0e02664a076baffc0073f60138f4b1cc46698c2b0e6176702",
+      "hash": "115d7b2f90510c93c3381dd6b7c623dc6234af4f36cd01c53175bd00b87ea38c",
       "profile": "supported"
     },
     "catalog.d.ts#initialCatalog": {
@@ -3282,6 +3291,22 @@
     },
     "persistence.d.ts#validateDashboardDefinition": {
       "hash": "77c2665d93349b4eda591911c70d0e78f836d55f42745e0d4c5a22f78b37ec53",
+      "profile": "supported"
+    },
+    "preload.d.ts#global": {
+      "hash": "7c871b45e83260d8b2192d6def0fe7ef863b5f136c7ecb42731e52c2e62c7e64",
+      "profile": "supported"
+    },
+    "preload.d.ts#LyraGenPreloadFailure": {
+      "hash": "1f3dc15475006dd377cdc3192bb95463c4effffc006a6812218235713139a9e2",
+      "profile": "supported"
+    },
+    "preload.d.ts#LyraGenPreloadResult": {
+      "hash": "dbc7fbadfe7a35d7a90a21d4f197cf382e10b2a8fea7dfaf4e42d2123b40b598",
+      "profile": "supported"
+    },
+    "preload.d.ts#preloadCatalog": {
+      "hash": "839be5b797c815ef809dc260165db761d842a9e701924b502d1c05aac6a455c7",
       "profile": "supported"
     },
     "progressive.d.ts#createProgressiveMarkupParser": {

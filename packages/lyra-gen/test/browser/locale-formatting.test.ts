@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraTable } from '@aceshooting/lyra-ui/components/lr-table.js';
+import '@aceshooting/lyra-translations/fr.js';
+import '@aceshooting/lyra-translations/ar.js';
 import { registerLyraLocale } from '@aceshooting/lyra-ui/localization.js';
 import { initialCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
@@ -30,4 +32,34 @@ it('formats typed numeric and ISO columns by inherited en/fr/ar locale while pre
     expect(JSON.stringify(document)).to.equal(raw);
     expect(view.document?.root.props?.['rows']).to.deep.equal(rows);
   }
+});
+
+it('formats per-row currency and percent columns in the view locale and sorts them by their raw numbers', async () => {
+  const rows = [{ c0: 'North', c1: 1000, c2: 'EUR', c3: 0.125 }, { c0: 'South', c1: 200, c2: 'USD', c3: 0.5 }, { c0: 'East', c1: 30, c2: 'JPY', c3: 0.0625 }];
+  const document: LyraGenView = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'money', revision: 0, root: { id: 'money', type: 'table', props: { caption: 'Revenue', columns: [
+    { key: 'c0', label: 'Region' },
+    { key: 'c1', label: 'Revenue', sortable: true, format: { kind: 'number', style: 'currency', currencyKey: 'c2' } },
+    { key: 'c3', label: 'Share', sortable: true, format: { kind: 'number', style: 'percent', maximumFractionDigits: 1 } },
+  ], rows } } };
+  const parent = await fixture<HTMLElement>(html`<section lang="en"><lr-gen-view .catalog=${initialCatalog} .document=${document}></lr-gen-view></section>`);
+  const view = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+  await waitUntil(() => view.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector('tbody td') != null);
+  const table = view.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  const column = (index: number) => [...table.shadowRoot!.querySelectorAll('tbody tr')].map(row => row.querySelectorAll('td')[index]?.textContent?.trim());
+  for (const locale of ['en', 'fr', 'ar']) {
+    parent.lang = locale;
+    parent.dir = locale === 'ar' ? 'rtl' : 'ltr';
+    const money = (value: number, currency: string) => new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
+    await waitUntil(() => column(1)[0] === money(1000, 'EUR'), `currency cells follow ${locale}`);
+    expect(column(1)).to.deep.equal([money(1000, 'EUR'), money(200, 'USD'), money(30, 'JPY')]);
+    expect(column(2)).to.deep.equal([0.125, 0.5, 0.0625].map(value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(value)));
+  }
+  expect(table.shadowRoot!.querySelector('tbody td[data-col-key="c1"]')?.getAttribute('data-align')).to.equal('end');
+  table.sortKey = 'c1';
+  table.sortDir = 'asc';
+  await waitUntil(() => column(0).join() === 'East,South,North', 'revenue sorts numerically');
+  table.sortKey = 'c3';
+  table.sortDir = 'desc';
+  await waitUntil(() => column(0).join() === 'South,North,East', 'share sorts numerically');
+  expect(table.rows).to.deep.equal(rows);
 });
