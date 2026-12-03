@@ -94,6 +94,13 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  * @cssprop [--lr-map-anchor-padding=var(--lr-space-m)] - Uniform padding around anchor content.
  * @cssprop [--lr-map-anchor-shadow=var(--lr-shadow-m)] - Anchored panel shadow.
  * @cssprop --lr-map-anchor-body-overflow - Anchor body overflow. Defaults to `auto`, or `clip` for the map slot with `anchor-fill`.
+ * @cssprop [--lr-map-anchor-color=var(--lr-color-text)] - Text color of the anchored panel.
+ * @cssprop [--lr-map-anchor-z-index] - Stacking order of the panel. Defaults to the shared map
+ *   overlay layer plus the rank of sibling anchors; a value set here replaces that ordering.
+ * @cssprop [--lr-map-anchor-overflow=hidden] - Overflow of the panel itself (not `body`); an arrow keeps it visible.
+ * @cssprop [--lr-map-anchor-close-inline-size=auto] - Inline size of the close button; the hit-area minimum still applies.
+ * @cssprop [--lr-map-anchor-close-block-size=auto] - Block size of the close button; the hit-area minimum still applies.
+ * @cssprop [--lr-map-anchor-close-z-index=auto] - Stacking order of the close button inside the panel.
  * @cssprop [--lr-map-anchor-close-position=relative] - Close action positioning. Use `absolute` to remove it from flow.
  * @cssprop [--lr-map-anchor-close-inset-block-start=auto] - Logical block-start close action offset.
  * @cssprop [--lr-map-anchor-close-inset-inline-end=auto] - Logical inline-end close action offset.

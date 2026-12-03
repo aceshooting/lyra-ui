@@ -205,10 +205,20 @@ await activateStep(stepper, 'review'); // clicks the [part="step"] button for th
 ```
 
 `typeIntoControl(control, text)` replaces the entire native editor contents in an input,
-textarea, number input or native time input. It dispatches a cancelable `beforeinput`, an
+textarea, number input, native time input or date-time input. For `lr-date-time-input` pass the
+whole value (`"2026-03-04T13:45"`, seconds optional, or `""` to clear): the date and time editors
+are driven through their own native entry paths and the combined control emits its own events.
+A malformed date-time string throws. It dispatches a cancelable `beforeinput`, an
 `input` for the replacement and a native `change` to commit. The component produces its own
 events and form value. A veto or listener replacement takes precedence. An unchanged value
 stays silent. Mount an enabled, writable control before calling the driver.
+
+`typeIntoSearch(host, text)` types into the native `<input type="search">` rendered in the shadow
+root of `lr-command-palette` or a searchable list such as `lr-thread-list`. It dispatches a
+cancelable `beforeinput` and then the `input` the host filters on, so the host's own query or
+filter event fires. There is no commit step, so no `change` is sent. An unchanged value stays
+silent, a vetoed `beforeinput` leaves the field alone, and a host that is detached, disabled or
+renders no writable search field (a closed command palette) throws.
 
 `chooseFiles(control, files)` submits a selection through the native picker change handler of
 `lr-file-input`. It applies the component's accept, size, count and multiple rules. Listen for

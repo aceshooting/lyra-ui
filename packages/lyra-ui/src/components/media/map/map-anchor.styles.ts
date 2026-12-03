@@ -26,7 +26,7 @@ export const styles = css`
     ${mapOverlayPanel}
     ${mapAnchorSurface}
     display: flex;
-    overflow: hidden;
+    overflow: var(--lr-map-anchor-overflow, hidden);
   }
   /* Placement and close state must survive consumer display rules on the public part. */
   [part~='base']:where([hidden]) {

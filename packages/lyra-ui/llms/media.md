@@ -608,7 +608,7 @@ sets the buttons' own corners while the first and last button keep the group's o
 var(--lr-color-border)`; `none` removes it) draws the line between buttons. The scale takes
 `--lr-map-scale-bg` (default `--lr-map-control-bg`), `--lr-map-scale-radius` (default `0`),
 `--lr-map-scale-border` (default `none`), `--lr-map-scale-padding-block` (default
-`var(--lr-space-2xs)`; the block end adds the ruler's height), `--lr-map-scale-padding-inline`
+`var(--lr-space-2xs)`; the ruler adds its own height below it, and no room when hidden), `--lr-map-scale-padding-inline`
 (default `var(--lr-space-xs)`), `--lr-map-scale-font-size` (default `var(--lr-font-size-xs)`) and
 `--lr-map-scale-color` (default `var(--lr-color-text)`). The pill also reads
 `--lr-map-scale-block-size` (default `auto`), `--lr-map-scale-shadow` (default `none`) and
@@ -1326,7 +1326,9 @@ scrolls inside `anchor-body` (`min-block-size: 0`) and `anchor-close` below it s
 consumer that moves `anchor-close` to the header corner through `::part(anchor-close)` sets
 `--lr-map-anchor-close-reservation` to pad that logical edge of `anchor-body`. Both this surface
 and `lr-map-anchor` use `--lr-map-anchor-bg`, `--lr-map-anchor-radius`, `--lr-map-anchor-padding`,
-`--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`. To place the close action over a
+`--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`, plus `--lr-map-anchor-color`,
+`--lr-map-anchor-z-index` (replaces the automatic rank), `--lr-map-anchor-overflow` (the panel itself),
+`--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size` and `--lr-map-anchor-close-z-index`. To place the close action over a
 card, set `--lr-map-anchor-close-position: absolute`, its logical offsets through
 `--lr-map-anchor-close-inset-block-start` and `--lr-map-anchor-close-inset-inline-end`, and
 optionally `--lr-map-anchor-close-margin: 0`. Use a uniform length for the padding token. For a rich card with
@@ -3479,7 +3481,9 @@ The standalone and slotted anchor surfaces share `--lr-map-anchor-bg`, `--lr-map
 `--lr-map-anchor-padding` (uniform), `--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`.
 Use `--lr-map-anchor-close-position`, `--lr-map-anchor-close-inset-block-start`,
 `--lr-map-anchor-close-inset-inline-end` and `--lr-map-anchor-close-margin` to move the close action
-over a slotted card.
+over a slotted card. `--lr-map-anchor-color`, `--lr-map-anchor-z-index`, `--lr-map-anchor-overflow`,
+`--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size` and `--lr-map-anchor-close-z-index`
+set the panel text color, stacking order, overflow and the close button's size and stacking.
 
 The popup is sized by the shared positioner through `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`. It is the recommended container for a rich card with a fixed header and scrolling details: the close button owns its own column at the block-start, inline-end corner, so a slotted header never runs under it, and `body` scrolls. `--lr-map-anchor-close-reservation` (default `0px`) adds inline-end padding to `body` for a close button moved over the content through `::part(close-button)`. Its built-in close button is themed with `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`, `--lr-map-popup-close-button-active-bg` and `--lr-map-popup-close-button-active-color`.
 

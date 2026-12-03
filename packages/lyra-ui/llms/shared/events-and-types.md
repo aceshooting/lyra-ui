@@ -2354,7 +2354,8 @@ These named interfaces and helper signatures are available to typed integrations
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
-  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
+  `typeIntoSearch(host: HTMLElement & { updateComplete: Promise<unknown>; renderRoot?: ParentNode; effectiveDisabled?: boolean }, text: string): Promise<void>`
   `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
   `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
@@ -2415,15 +2416,16 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraStyleStorageAdapter { get(key: string): string | null; set?(key: string, value: string): void }`
   `LyraThemeBootstrapOptions {
   storage?: LyraStyleCookieStorage | undefined;
-  themeColorMeta?: boolean | 'surface' | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
+  `LyraThemeColorMeta = boolean | 'surface' | { readonly token: string }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
   storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
-  themeColorMeta?: boolean | 'surface' | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;

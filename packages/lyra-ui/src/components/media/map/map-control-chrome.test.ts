@@ -147,6 +147,19 @@ describe('lr-map public native control chrome', () => {
     expect(scale.textContent).to.equal('10 km');
   });
 
+  it('keeps no block-end ruler room while the scale ruler is hidden', async () => {
+    const { element, root } = await mount();
+    const scale = query(root, '.maplibregl-ctrl-scale');
+    const withRuler = scale.getBoundingClientRect().height;
+    const ruler = parseFloat(getComputedStyle(scale, '::after').height);
+    expect(ruler).to.be.greaterThan(0);
+    element.style.setProperty('--lr-map-scale-bar-display', 'none');
+    const text = scale.getBoundingClientRect().height;
+    expect(withRuler - text).to.be.closeTo(ruler, 1);
+    const style = getComputedStyle(scale);
+    expect(style.paddingBlockEnd).to.equal(style.paddingBlockStart);
+  });
+
   it('exposes aggregate expanded-attribution state for container and corner CSS reflow', async () => {
     const { root, wrapper } = await mount();
     const controls = query(root, '.maplibregl-control-container');

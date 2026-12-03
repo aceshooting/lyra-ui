@@ -7,7 +7,10 @@ import '../components/lr-checkbox.js';
 import '../components/lr-radio.js';
 import '../components/lr-radio-button.js';
 import '../components/lr-radio-group.js';
-import { chooseRadio, setChecked, typeIntoControl } from './index.js';
+import '../components/lr-date-time-input.js';
+import '../components/lr-command-palette.js';
+import '../components/lr-thread-list.js';
+import { chooseRadio, setChecked, typeIntoControl, typeIntoSearch } from './index.js';
 
 describe('form interaction drivers', () => {
   it('edits each native control and settles form data, event order and reset defaults', async () => {
@@ -112,5 +115,73 @@ describe('form interaction drivers', () => {
     expect(refused).to.be.true;
     form.reset();
     expect(box.checked).to.be.false;
+  });
+
+  it('types a whole value into lr-number-input and refuses readonly and disabled', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-number-input']>(html`<lr-number-input></lr-number-input>`);
+    await typeIntoControl(el, '7');
+    expect(el.value).to.equal('7');
+    for (const flag of ['readonly', 'disabled'] as const) {
+      el[flag] = true;
+      let refused = false;
+      try { await typeIntoControl(el, '8'); } catch { refused = true; }
+      expect(refused, flag).to.be.true;
+    }
+  });
+
+  it('types a date-time through its date and time editors, then clears it', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input name="when"></lr-date-time-input></form>`);
+    const el = form.querySelector('lr-date-time-input')!;
+    const events: string[] = [];
+    for (const name of ['lr-input', 'lr-change']) el.addEventListener(name, () => { events.push(name); });
+    await typeIntoControl(el, '2026-03-04T13:45');
+    expect(el.value).to.equal('2026-03-04T13:45');
+    expect(new FormData(form).get('when')).to.equal('2026-03-04T13:45');
+    expect(el.validity.valid).to.be.true;
+    expect(events).to.include('lr-input');
+    expect(events).to.include('lr-change');
+    await typeIntoControl(el, '2026-03-04T13:45');
+    await typeIntoControl(el, '');
+    expect(el.value).to.equal('');
+    let malformed = false;
+    try { await typeIntoControl(el, 'tomorrow'); } catch { malformed = true; }
+    expect(malformed).to.be.true;
+  });
+
+  it('refuses a readonly or disabled date-time input', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`<lr-date-time-input></lr-date-time-input>`);
+    for (const flag of ['readonly', 'disabled'] as const) {
+      el[flag] = true;
+      let refused = false;
+      try { await typeIntoControl(el, '2026-03-04T13:45'); } catch { refused = true; }
+      expect(refused, flag).to.be.true;
+      el[flag] = false;
+    }
+  });
+
+  it('types into the search field of a command palette and a thread list', async () => {
+    const palette = await fixture<HTMLElementTagNameMap['lr-command-palette']>(html`<lr-command-palette open
+      .commands=${[{ commandId: 'a', label: 'Alpha' }, { commandId: 'b', label: 'Beta' }]}></lr-command-palette>`);
+    const queries: string[] = [];
+    palette.addEventListener('lr-query-change', event => { queries.push((event as CustomEvent<{ query: string }>).detail.query); });
+    await typeIntoSearch(palette, 'bet');
+    expect(palette.query).to.equal('bet');
+    expect(queries).to.deep.equal(['bet']);
+    await typeIntoSearch(palette, 'bet');
+    expect(queries.length).to.equal(1);
+    palette.addEventListener('beforeinput', event => event.preventDefault(), { once: true });
+    await typeIntoSearch(palette, 'zzz');
+    expect(palette.query).to.equal('bet');
+    palette.open = false;
+    await palette.updateComplete;
+    let refused = false;
+    try { await typeIntoSearch(palette, 'x'); } catch { refused = true; }
+    expect(refused).to.be.true;
+
+    const list = await fixture<HTMLElementTagNameMap['lr-thread-list']>(html`<lr-thread-list searchable .threads=${[{ id: 't1', title: 'Budget', timestamp: new Date() }]}></lr-thread-list>`);
+    const texts: string[] = [];
+    list.addEventListener('lr-filter-change', event => { texts.push((event as CustomEvent<{ text: string }>).detail.text); });
+    await typeIntoSearch(list, 'budget');
+    expect(texts).to.deep.equal(['budget']);
   });
 });

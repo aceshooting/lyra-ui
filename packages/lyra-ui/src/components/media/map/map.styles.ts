@@ -441,7 +441,7 @@ export const styles = css`
     ${mapAnchorSurface}
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: var(--lr-map-anchor-overflow, hidden);
     padding: var(--lr-map-anchor-padding, var(--lr-space-m));
   }
   /* The body scrolls inside the panel, so the close action below it never scrolls away. */
@@ -1113,10 +1113,8 @@ export const styles = css`
     position: relative;
     box-sizing: border-box;
     min-inline-size: max-content;
-    /* The block end always adds the scale bar's own height, so a padding token never covers it. */
     padding-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs));
     padding-inline: var(--lr-map-scale-padding-inline, var(--lr-space-xs));
-    padding-block-end: calc(var(--lr-map-scale-padding-block, var(--lr-space-2xs)) + var(--lr-space-xs));
     border: var(--lr-map-scale-border, none);
     border-radius: var(--lr-map-scale-radius, 0);
     background: var(--lr-color-surface);
@@ -1128,14 +1126,15 @@ export const styles = css`
     text-align: center;
     white-space: nowrap;
   }
+  /* The ruler sits in flow below the label, pulled over the block-end and inline padding to the
+     padding box edge, so hiding it (display: none) also removes the room it needed. */
   .maplibregl-ctrl-scale::after {
     content: '';
     display: var(--lr-map-scale-bar-display, block);
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-end: 0;
+    margin-block: var(--lr-map-scale-padding-block, var(--lr-space-2xs)) calc(-1 * var(--lr-map-scale-padding-block, var(--lr-space-2xs)));
+    margin-inline-start: calc(-1 * var(--lr-map-scale-padding-inline, var(--lr-space-xs)));
     box-sizing: border-box;
-    inline-size: var(--_lr-map-scale-width, 100%);
+    inline-size: var(--_lr-map-scale-width, calc(100% + 2 * var(--lr-map-scale-padding-inline, var(--lr-space-xs))));
     block-size: var(--lr-space-xs);
     border: var(--lr-border-width-medium) solid currentColor;
     border-block-start: 0;

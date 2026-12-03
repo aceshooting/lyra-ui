@@ -1,6 +1,9 @@
 import type { ApprovalDecision } from '../components/agent-tools/approval-state.js';
 import type { LyraConfirmBar } from '../components/agent-tools/confirm-bar/confirm-bar.class.js';
 import type { LyraToolApprovalDialog } from '../components/agent-tools/tool-approval-dialog/tool-approval-dialog.class.js';
+import type { LyraDateTimeInput } from '../components/forms/date-time-input/date-time-input.class.js';
+import type { LyraDateInput } from '../components/forms/date-picker/date-input.class.js';
+import type { LyraTimeInput } from '../components/forms/input/time-input.class.js';
 import type { LyraInput } from '../components/forms/input/input.class.js';
 import type { LyraNativeTimeInput } from '../components/forms/input/native-time-input.class.js';
 import type { LyraTextarea } from '../components/forms/textarea/textarea.class.js';
@@ -97,15 +100,18 @@ export async function chooseOption(
   await owner.updateComplete;
 }
 
-/**
- * Replaces the native editor's entire value and commits the edit. The control handles its own
- * native input/change events, validation, form value and notifications. A canceled beforeinput
- * or a listener replacing the edit is respected. Supports number inputs through LyraInput.
- */
-export async function typeIntoControl(
-  control: LyraInput | LyraNativeTimeInput | LyraTextarea,
-  text: string,
-): Promise<void> {
+/** A control whose native text editor `typeIntoControl` can replace and commit. */
+interface NativeTextEditorHost {
+  readonly updateComplete: Promise<unknown>;
+  readonly input: HTMLInputElement | HTMLTextAreaElement | null | undefined;
+  readonly isConnected: boolean;
+  readonly ownerDocument: Document;
+  readonly effectiveDisabled: boolean;
+  readonly readonly: boolean;
+  readonly value: string;
+}
+
+async function replaceNativeText(control: NativeTextEditorHost, text: string): Promise<void> {
   await control.updateComplete;
   const editor = control.input;
   const view = control.ownerDocument.defaultView;
@@ -129,6 +135,83 @@ export async function typeIntoControl(
       control.readonly || editor.value !== draft) return;
   editor.dispatchEvent(new view.Event('change', { bubbles: true }));
   await control.updateComplete;
+}
+
+const DATE_TIME_TEXT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/;
+
+async function replaceDateTime(control: LyraDateTimeInput, text: string): Promise<void> {
+  const parts = text === '' ? { date: '', time: '' } : DATE_TIME_TEXT.exec(text);
+  if (!parts) {
+    throw new Error('typeIntoControl(): a date-time value is "" or "YYYY-MM-DDTHH:mm[:ss]".');
+  }
+  const [date, time] = Array.isArray(parts) ? [parts[1]!, parts[2]!] : ['', ''];
+  await control.updateComplete;
+  const dateField = control.renderRoot?.querySelector<LyraDateInput>('[part="date"]');
+  const timeField = control.renderRoot?.querySelector<LyraTimeInput>('[part="time"]');
+  const view = control.ownerDocument.defaultView;
+  if (!dateField || !timeField || !view || !control.isConnected || control.effectiveDisabled || control.readonly) {
+    throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
+  }
+  await replaceNativeText(dateField, date);
+  await timeField.updateComplete;
+  const autofill = timeField.renderRoot?.querySelector<HTMLInputElement>('input[data-autofill]');
+  if (!autofill || timeField.effectiveDisabled || timeField.readonly) {
+    throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
+  }
+  if (timeField.value !== time) {
+    // The time editor accepts native entry through its form-autofill input; it commits `input`
+    // then `change` exactly as the browser's own time field does.
+    autofill.value = time;
+    autofill.dispatchEvent(new view.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data: time }));
+    await timeField.updateComplete;
+    autofill.dispatchEvent(new view.Event('change', { bubbles: true }));
+  }
+  await control.updateComplete;
+}
+
+/**
+ * Replaces the native editor's entire value and commits the edit. The control handles its own
+ * native input/change events, validation, form value and notifications. A canceled beforeinput
+ * or a listener replacing the edit is respected. Supports number inputs through LyraInput.
+ *
+ * For `<lr-date-time-input>` pass the whole value, `"YYYY-MM-DDTHH:mm"` (seconds optional), or
+ * `""` to clear it: the date and time editors are each edited through their own native entry
+ * path, so the combined control emits its own `input`/`lr-input` and `change`/`lr-change`.
+ * @throws {Error} if the control is not mounted, enabled and writable, or the date-time text is malformed.
+ */
+export async function typeIntoControl(
+  control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput,
+  text: string,
+): Promise<void> {
+  if (control.localName === tag('date-time-input')) return replaceDateTime(control as LyraDateTimeInput, text);
+  return replaceNativeText(control as LyraInput | LyraNativeTimeInput | LyraTextarea, text);
+}
+
+/**
+ * Types into the native `<input type="search">` of a host that renders one in its own shadow root
+ * (`<lr-command-palette>` and the searchable lists such as `<lr-thread-list>`). Dispatches a
+ * cancelable `beforeinput` and then the `input` the host listens for, so the host runs its own
+ * filtering, query event and rendering. A canceled `beforeinput` leaves the field untouched. An
+ * unchanged value stays silent. Search fields have no commit step, so no `change` is sent.
+ * @throws {Error} if the host is not mounted and enabled, or renders no search field (a closed
+ *   command palette, for instance), or the field is disabled or read-only.
+ */
+export async function typeIntoSearch(
+  host: HTMLElement & { readonly updateComplete: Promise<unknown>; readonly renderRoot?: ParentNode; readonly effectiveDisabled?: boolean },
+  text: string,
+): Promise<void> {
+  await host.updateComplete;
+  const field = host.renderRoot?.querySelector<HTMLInputElement>('input[type="search"]');
+  const view = host.ownerDocument.defaultView;
+  if (!field || !view || !host.isConnected || host.effectiveDisabled || field.disabled || field.readOnly) {
+    throw new Error('typeIntoSearch(): the host must be mounted and enabled and render a writable search field.');
+  }
+  if (field.value === text) return;
+  const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
+  if (!field.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }))) return;
+  field.value = text;
+  field.dispatchEvent(new view.InputEvent('input', init));
+  await host.updateComplete;
 }
 
 /**

@@ -232,6 +232,24 @@ describe('lr-map anchor placement and close ownership', () => {
       expect(element.closeAnchor()).to.equal(true);
     });
   }
+  it('themes the anchor text color, stacking, overflow and close button through tokens', async () => {
+    const { element } = await open(el => { el.anchorClosable = true; });
+    const panel = anchor(element), close = element.shadowRoot!.querySelector<HTMLElement>('[part="anchor-close"]')!;
+    expect(getComputedStyle(panel).overflow).to.equal('hidden');
+    expect(getComputedStyle(close).zIndex).to.equal('auto');
+    element.style.setProperty('--lr-map-anchor-color', 'rgb(1, 2, 3)');
+    element.style.setProperty('--lr-map-anchor-z-index', '77');
+    element.style.setProperty('--lr-map-anchor-overflow', 'visible');
+    element.style.setProperty('--lr-map-anchor-close-inline-size', '41px');
+    element.style.setProperty('--lr-map-anchor-close-block-size', '43px');
+    element.style.setProperty('--lr-map-anchor-close-z-index', '5');
+    expect(getComputedStyle(panel).color).to.equal('rgb(1, 2, 3)');
+    expect(getComputedStyle(panel).zIndex).to.equal('77');
+    expect(getComputedStyle(panel).overflow).to.equal('visible');
+    expect(getComputedStyle(close).zIndex).to.equal('5');
+    expect(close.getBoundingClientRect().width).to.equal(41);
+    expect(close.getBoundingClientRect().height).to.equal(43);
+  });
   it('intersects dynamic connected custom boundaries with the real map allocation', async () => {
     const { element, peer, wrapper, slot } = await open(); slot.style.inlineSize = '400px'; const map = element.getBoundingClientRect();
     const boundary = document.createElement('div'); boundary.style.cssText = `position:fixed;left:${map.left + 80}px;top:${map.top + 20}px;width:240px;height:240px;pointer-events:none`;
