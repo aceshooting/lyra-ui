@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';` (stable tag alias; registers the tag)
 - **Class** `LyraOpenapiViewer`, also available unregistered from `@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js`
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `unreleased` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `experimental` since `35.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `shiki` — see `llms/peers.md`

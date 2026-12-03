@@ -1,5 +1,15 @@
 # @aceshooting/lyra-map
 
+## 2.1.0
+
+### Minor Changes
+
+- e0691d4: Add a renderer-free testing entry for map state, cameras, overlays, controls and host interactions in Node and jsdom.
+- d3fceee: Model the keyed overlay-group contract in the fake map host of `@aceshooting/lyra-map/testing`: `setOverlayGroup()`, `removeOverlayGroup()` and merged `overlays`, `images` and `styleOverrides` in the real order.
+- 40935b2: Update the modular renderer to MapLibre GL JS 6.20.0 and its GeoJSON tiler to 7.0.1. The renderer supports additional layer blend modes and data-driven fill extrusion opacity, and avoids duplicate clusters at the antimeridian.
+
+  The installed MapLibre v6 example now emits 2,835,820 raw bytes across 35 files.
+
 ## 2.0.5
 
 ### Patch Changes

@@ -14,7 +14,7 @@ export type { LyraDurationUnit } from '../../../internal/elapsed-duration.js';
  * @customElement lr-format-duration
  * @slot - Fallback content when the value is not finite.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraFormatDuration extends LyraElement {
   static override styles = [LyraElement.styles, styles];

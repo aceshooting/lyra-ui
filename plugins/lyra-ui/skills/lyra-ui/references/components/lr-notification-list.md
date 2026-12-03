@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-notification-list.js';` (stable tag alias; registers the tag)
 - **Class** `LyraNotificationList`, also available unregistered from `@aceshooting/lyra-ui/components/overlays/notification-list/notification-list.class.js`
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `unreleased` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `experimental` since `35.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

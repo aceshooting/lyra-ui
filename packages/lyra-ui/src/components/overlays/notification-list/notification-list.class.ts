@@ -68,7 +68,7 @@ const notificationId = (item: NotificationListItem): unknown => item.id;
  * @csspart unread-marker - Visible unread badge.
  * @csspart empty - Empty-state container.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraNotificationList extends LyraElement<LyraNotificationListEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

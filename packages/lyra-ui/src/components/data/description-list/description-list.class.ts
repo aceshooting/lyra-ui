@@ -33,7 +33,7 @@ export interface LyraDescriptionListItem {
  * @cssprop [--lr-description-list-font-size=var(--lr-font-size-sm)] - Text size for both terms and descriptions.
  * @cssprop [--lr-description-list-label-font-weight=var(--lr-font-weight-medium)] - Term font weight.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraDescriptionList extends LyraElement {
   static override styles = [LyraElement.styles, styles];

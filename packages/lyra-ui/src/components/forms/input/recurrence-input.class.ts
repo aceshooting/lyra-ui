@@ -33,7 +33,7 @@ export interface LyraRecurrenceInputEventMap extends LyraInputEventMap {
  * @csspart preview - Ordered list of upcoming times.
  * @csspart presets - Native preset selector.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraRecurrenceInput extends LyraInput {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -28,7 +28,7 @@ const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
  * @csspart link - A section's native fragment link.
  * @cssprop [--lr-section-nav-inset=0] - Sticky block-start offset.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraSectionNav extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: START

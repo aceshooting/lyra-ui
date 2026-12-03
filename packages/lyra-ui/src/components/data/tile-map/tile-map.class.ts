@@ -53,7 +53,7 @@ function tileColor(value: number, min: number, max: number): string {
  * @csspart legend - The scale and its minimum and maximum.
  * @csspart table - The ranked numeric alternative.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraTileMap extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: START

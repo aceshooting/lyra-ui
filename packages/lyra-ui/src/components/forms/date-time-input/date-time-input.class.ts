@@ -64,7 +64,7 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * @event lr-change - A committed edit with detail `{ value, previousValue }`.
  * @event lr-invalid - Cancelable failed validity check. Preventing default suppresses native feedback.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   // GENERATED DEFAULT-STRING SLICE: START

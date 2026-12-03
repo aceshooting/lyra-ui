@@ -35,7 +35,7 @@ export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Resp
  * @csspart spinner - Loading state.
  * @csspart operation - Selected operation details.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraOpenapiViewer extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: START

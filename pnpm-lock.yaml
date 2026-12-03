@@ -611,7 +611,7 @@ importers:
         specifier: workspace:*
         version: link:../lyra-3d
       '@aceshooting/lyra-flags':
-        specifier: workspace:^2.3.2
+        specifier: workspace:^2.4.0
         version: link:../lyra-flags
       '@aceshooting/lyra-map':
         specifier: workspace:*

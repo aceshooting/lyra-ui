@@ -1,5 +1,11 @@
 # @aceshooting/lyra-flags
 
+## 2.4.0
+
+### Minor Changes
+
+- e0691d4: Resolve compact flags for country tables with one shared URL table. The compact bulk peer uses WebP artwork where available and a standard SVG for the remaining flags.
+
 ## 2.3.2
 
 ### Patch Changes

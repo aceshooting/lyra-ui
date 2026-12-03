@@ -110,7 +110,7 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * @event lr-change - A committed edit with detail `{ value: number | null }`.
  * @event lr-invalid - A validity check failed. Cancelable. Calling preventDefault() suppresses native validation feedback.
  * @status experimental
- * @since unreleased
+ * @since 35.0.0
  */
 export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, adapter) {
   // GENERATED DEFAULT-STRING SLICE: START

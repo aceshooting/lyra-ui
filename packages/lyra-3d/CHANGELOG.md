@@ -1,5 +1,12 @@
 # @aceshooting/lyra-3d
 
+## 1.2.4
+
+### Patch Changes
+
+- e0691d4: Fit gauge and progress-ring values to their openings, align bar-list scales across rows, and mark clipped category boundaries. Chart and graph labels stay readable over data fills. Sankey, chord and choropleth labels use the available plot space and support a maximum label size.
+- e0691d4: Use the most recent report when an intersection observer delivers multiple visibility changes in one batch.
+
 ## 1.2.3
 
 ### Patch Changes
