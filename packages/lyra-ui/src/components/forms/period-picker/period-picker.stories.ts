@@ -92,3 +92,12 @@ export const Narrow: Story = {
 export const WithoutSteps: Story = {
   render: () => html`<lr-period-picker without-steps value="month:2026-11"></lr-period-picker>`,
 };
+
+export const CompactToolbar: Story = {
+  render: () => html`<div style="inline-size: 320px">
+    <lr-period-picker
+      value="custom:2026-01-05/2026-03-01"
+      style="--lr-period-picker-trigger-font-size: 0.8rem; --lr-period-picker-trigger-font-weight: 500; --lr-period-picker-control-min-block-size: 2rem; --lr-period-picker-label-white-space: normal; --lr-period-picker-label-line-height: 1.2"
+    ></lr-period-picker>
+  </div>`,
+};

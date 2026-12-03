@@ -158,6 +158,14 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  *   granularity.
  * @cssprop [--lr-period-picker-trigger-min-inline-size=var(--lr-size-8rem)] - Minimum inline size of
  *   the trigger in a roomy allocation; narrow containers shrink it.
+ * @cssprop [--lr-period-picker-trigger-font-size=inherit] - Font size of the trigger.
+ * @cssprop [--lr-period-picker-trigger-font-weight=var(--lr-font-weight-semibold)] - Font weight of
+ *   the trigger.
+ * @cssprop [--lr-period-picker-control-min-block-size=0px] - Minimum block size of the trigger and
+ *   the previous and next buttons; never below the hit-area minimum (`--lr-icon-button-size`).
+ * @cssprop [--lr-period-picker-label-white-space=nowrap] - `white-space` of the period label; set
+ *   `normal` to wrap a long label.
+ * @cssprop [--lr-period-picker-label-line-height=inherit] - Line height of the period label.
  * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared floating-surface
  *   fill of the dialog.
  * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared floating-surface edge color of the

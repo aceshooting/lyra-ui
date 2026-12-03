@@ -48,6 +48,12 @@ export const styles = css`
   }
 
   [part='previous'],
+  [part='next'],
+  [part='trigger'] {
+    min-block-size: max(var(--lr-icon-button-size), var(--lr-period-picker-control-min-block-size, 0px));
+  }
+
+  [part='previous'],
   [part='next'] {
     flex: none;
     padding: var(--lr-space-xs);
@@ -79,14 +85,16 @@ export const styles = css`
     justify-content: space-between;
     min-inline-size: min(100%, var(--lr-period-picker-trigger-min-inline-size, var(--lr-size-8rem)));
     padding: var(--lr-space-xs) var(--lr-space-s);
-    font-weight: var(--lr-font-weight-semibold);
+    font-size: var(--lr-period-picker-trigger-font-size, inherit);
+    font-weight: var(--lr-period-picker-trigger-font-weight, var(--lr-font-weight-semibold));
   }
 
   [part='label'] {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: var(--lr-period-picker-label-white-space, nowrap);
+    line-height: var(--lr-period-picker-label-line-height, inherit);
   }
 
   [part='caret'] {

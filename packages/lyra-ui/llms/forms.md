@@ -9810,6 +9810,12 @@ granularities in menu order.
   the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; below a 20rem container the trigger shrinks to fit
+- `--lr-period-picker-trigger-font-size` (default `inherit`) and
+  `--lr-period-picker-trigger-font-weight` (default `var(--lr-font-weight-semibold)`): trigger typography
+- `--lr-period-picker-control-min-block-size` (default `0px`): minimum block size of the trigger and
+  the previous/next buttons; never below `--lr-icon-button-size`
+- `--lr-period-picker-label-white-space` (default `nowrap`; `normal` wraps a long label) and
+  `--lr-period-picker-label-line-height` (default `inherit`): the period label
 - `--lr-period-picker-popup-max-inline-size` (default `var(--lr-size-36rem)`): maximum dialog width. The popup shifts within its available space to keep the granularity list beside the calendar, and stacks them when they no longer fit.
 
 **Custom states:** `open` while the dialog is open.

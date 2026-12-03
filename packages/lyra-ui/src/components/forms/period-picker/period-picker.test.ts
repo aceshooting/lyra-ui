@@ -863,3 +863,38 @@ describe('<lr-period-picker> drafts from the reported end', () => {
     expect((await changed).detail.period).to.deep.equal({ granularity: 'year', start: '2026-01-01', end: '2026-11-20' });
   });
 });
+
+describe('<lr-period-picker> trigger and control tokens', () => {
+  const make = (style = ''): Promise<LyraPeriodPicker> =>
+    fixture<LyraPeriodPicker>(html`<lr-period-picker style=${style}></lr-period-picker>`);
+
+  it('keeps the existing typography, wrapping and sizing without tokens', async () => {
+    const el = await make();
+    expect(getComputedStyle(part(el, 'trigger')).fontWeight).to.equal('600');
+    expect(getComputedStyle(part(el, 'label')).whiteSpace).to.equal('nowrap');
+  });
+
+  it('re-types the trigger and wraps the label through tokens', async () => {
+    const el = await make(
+      '--lr-period-picker-trigger-font-size: 11px; --lr-period-picker-trigger-font-weight: 400;' +
+        '--lr-period-picker-label-white-space: normal; --lr-period-picker-label-line-height: 20px',
+    );
+    const trigger = getComputedStyle(part(el, 'trigger'));
+    expect(trigger.fontSize).to.equal('11px');
+    expect(trigger.fontWeight).to.equal('400');
+    const label = getComputedStyle(part(el, 'label'));
+    expect(label.whiteSpace).to.equal('normal');
+    expect(label.lineHeight).to.equal('20px');
+  });
+
+  it('raises the trigger and step buttons to the control min block size, never below the hit area', async () => {
+    const el = await make('--lr-icon-button-size: 30px; --lr-period-picker-control-min-block-size: 50px');
+    for (const name of ['trigger', 'previous', 'next']) {
+      expect(getComputedStyle(part(el, name)).minBlockSize, name).to.equal('50px');
+    }
+    const small = await make('--lr-icon-button-size: 30px; --lr-period-picker-control-min-block-size: 10px');
+    for (const name of ['trigger', 'previous', 'next']) {
+      expect(getComputedStyle(part(small, name)).minBlockSize, name).to.equal('30px');
+    }
+  });
+});
