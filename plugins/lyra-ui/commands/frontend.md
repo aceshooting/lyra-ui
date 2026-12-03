@@ -1,7 +1,7 @@
 ---
 description: Review a consumer project's lyra-ui usage for correctness, tokens and native-element adoption, a11y/i18n/RTL, and performance
 argument-hint: [path]
-allowed-tools: Read, Grep, Glob, Bash(grep:*)
+allowed-tools: Read, Grep, Glob, Bash(grep:*), Bash(npx lyra-ui check-tokens:*)
 ---
 
 Review the frontend at `$1` (default: the current working directory) for how it uses
@@ -13,30 +13,37 @@ otherwise use the plugin copy.
 <!-- plugin-only:end -->
 
 Every claim is checked against `${CLAUDE_PLUGIN_ROOT}/skills/lyra-ui/references/components/<lr-tag>.md`
-(path derived from the tag), never against memory. Check, in order:
+(path derived from the tag) or the matching `references/shared/<topic>.md`, never against memory.
+Start with `npx lyra-ui check-tokens <source dir>` (unknown `--lr-*` names are silent no-ops) and
+the skill's **Pitfalls** list, then check, in order:
 
-1. **API correctness.** For every `lr-*` tag, compare the attributes, slots and listened events with
-   its reference. Flag nonexistent attributes (typo or stale API), missing required attributes or
-   slots, and listeners for events the component never fires.
-2. **Accessibility.** Components own their internal ARIA: flag consumer `role`/`aria-*` that
-   duplicates or conflicts with the documented behavior, and `lr-*` form controls with no `label`
-   attribute or `<label>`.
-3. **i18n/RTL.** Flag hardcoded user-facing English passed into slots or attributes of components
-   that support `.strings`/`registerLyraLocale()`, and physical CSS (`left`/`right`,
-   `margin-left`, `text-align: left`) in rules touching `lr-*`.
-4. **Performance.** Flag side-effect imports never used in the importing file, one component
-   imported through several specifiers, and root-barrel or `all.js` imports where per-component
-   registration is documented.
-5. **General bugs.** Properties written that the reference documents as read-only, `disabled` read
-   where `effectiveDisabled` is documented, native `click`/`input` listened for where the reference
-   says to use the `lr-*` event, complex values passed as attributes instead of properties.
-6. **Tokens and native elements.** In files that import lyra-ui, grep style blocks and `style=` for
-   hex colors, `rgb(`/`rgba(`/`hsl(` and hardcoded `px` spacing. Suggest a replacement only when
-   `${CLAUDE_PLUGIN_ROOT}/skills/lyra-ui/references/tokens.md` has a genuinely matching token
-   (documented default in the same color or size family); a brand color may be intentional, so flag
-   rather than assume. Also flag native `<button>`, `<input>`, `<select>`, `<dialog>`, `<textarea>`
-   in files that already import an `lr-*` component, as candidates for the matching Lyra component
-   (check both `lr-select` and `lr-combobox`).
+1. **API correctness.** Nonexistent attributes, missing required attributes or slots, listeners for
+   events the component never fires, read-only properties written, `disabled` read where
+   `effectiveDisabled` is documented, native `click`/`input` where an `lr-*` event is documented,
+   complex values passed as attributes, attributes restating documented defaults, deprecated members.
+2. **Adoption.** Native `<select>`, `<input>`, `<textarea>`, `<dialog>`, `<details>`, `<dl>`,
+   `<progress>` and hand-built tables, pagers, tabs, pressed-button groups, menus, typeaheads,
+   drawers, rails, split panes, charts, banners, empty states and formatters that an `lr-*`
+   component or `utilities/format.js` helper covers (check `references/index.md` by need).
+3. **Tokens and styling.** `::part()`, `!important`, shadow-root reach-ins and raw hex/`rgb(`/`px`
+   where a documented token exists (`references/tokens.md`; a brand colour may be intentional, so
+   flag rather than assume); inline `style=` (CSP); overrides restating theme inputs.
+4. **Theme.** Custom pre-paint scripts or style storage instead of the bootstrap plugin and
+   `startLyraStyle()`; full `theme.css` for one fixed look; forced re-renders on theme change;
+   colours resolved once instead of token references.
+5. **Behaviour.** Timers, `updateComplete` waits or polling around `lr-*` elements; hand-written
+   debounce; undo-after-commit instead of `lr-change-request`; `event.target` casts instead of typed
+   `detail`; `as any`/`ts-ignore` around Lyra types.
+6. **Accessibility.** Consumer `role`/`aria-*` that duplicates documented behaviour; form controls
+   or icon-only actions without a name; tooltips as the only label; `aria-live` on whole regions
+   instead of `lr-live-region`.
+7. **i18n/RTL.** Hardcoded English in component chrome that `.strings`/`registerLyraLocale()`
+   covers; `setLyraLocale()` given a shorter tag than the app's formatting locale; `Intl` without
+   the effective locale; physical CSS (`left`, `margin-left`, `text-align: left`) near `lr-*`.
+8. **Imports and size.** Root-barrel or `all.js` imports, unused registrations, one component
+   through several specifiers, optional peers loaded eagerly.
+9. **Tests and tooling.** Local DOM shims or raw `dispatchEvent` instead of the `testing` entry's
+   shims and drivers; committed generated assets.
 
 Report grouped by category, each finding with `file:line` and a one-line fix grounded in what the
 reference documents.

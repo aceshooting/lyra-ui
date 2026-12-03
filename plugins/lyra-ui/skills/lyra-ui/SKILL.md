@@ -12,10 +12,10 @@ description: >
 
 **Lit, Vite Plus (Vite+), and TypeScript are the recommended stack for new Lyra UI applications.**
 
-`@aceshooting/lyra-ui` is a free, MIT-licensed, framework-agnostic Lit 3 web-component library, an
-independent alternative to Shoelace and Web Awesome with no runtime dependency on either. Elements
-use the `lr-` prefix and ship design tokens, localization, RTL support and native form association.
-The tag count and full tag list live in `references/index.md`; never repeat a remembered count.
+`@aceshooting/lyra-ui` is a free, MIT-licensed, framework-agnostic Lit 3 web-component library
+(`lr-` prefix) with design tokens, localization, RTL and native form association, and no runtime
+dependency on Shoelace or Web Awesome. The tag list lives in `references/index.md`; never repeat a
+remembered count.
 
 <!-- plugin-only:start -->
 AI coding agents: run `npx lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install
@@ -31,17 +31,11 @@ similarly named component in another library.
 | Need | Read |
 |---|---|
 | Find a component by need | Search `references/index.md` |
-| A known tag's full API and import | `references/components/<tag>.md` (path derived from the tag, e.g. `lr-table`) |
-| Imports, registration, events, forms, styling, localization, frameworks, AI, utilities, testing | The matching `references/shared/<topic>.md` (`imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`) |
-| Design tokens | `references/tokens.md` |
-| What to install (optional peers) | `references/peers.md` |
+| A known tag's API, import, peers, snippet and gotchas | `references/components/<tag>.md` (e.g. `lr-table`) |
+| Cross-cutting topics | `references/shared/<topic>.md`: `imports-and-registration`, `events-and-types`, `forms-and-accessibility`, `styles-and-tokens`, `native-styles-and-utilities`, `localization-and-rtl`, `frameworks-and-ssr`, `ai-and-peers`, `testing-and-utilities` (`.md`) |
+| Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
-| Lyra v33 to v34 upgrade | [Nullable reads, deferred registration, and Vite plugin types](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34) |
-| Lyra v29 to v30 upgrade | `references/shared/v29-to-v30-migration.md` |
-| Any other version upgrade | `CHANGELOG.md` of the package (current major; it links older history) |
-
-Each component file carries its import path, optional peers, properties with types and defaults,
-events with payloads, slots, CSS parts, themeable properties, a usage snippet and gotchas.
+| Version upgrades | The package `CHANGELOG.md`; [v33 to v34](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34); `references/shared/v29-to-v30-migration.md` |
 
 <!-- plugin-only:start -->
 If the project has lyra-ui installed, prefer `node_modules/@aceshooting/lyra-ui/llms/`: the same
@@ -53,94 +47,90 @@ instead of guessing.
 
 ## Non-negotiable conventions
 
-- **Register through stable tag-shaped paths**, one per rendered tag:
-  `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. `import '@aceshooting/lyra-ui'` is
-  registration-free. `all.js` is a compatibility set (prefer per-component entries in applications)
-  and omits the optional-peer tags (charts, `lr-map`, `lr-graph`, `lr-knowledge-graph-explorer`,
-  `lr-geojson-viewer`; full list in `references/shared/imports-and-registration.md`), which always
-  need their own import. Class-only `.class.js` entries keep
-  their family path; `references/index.md` lists every exact path.
-- **Use the style API and `--lr-theme-*` inputs**, never ad-hoc values: look, surface, density, mode
-  and accent compose through the style API or scope attributes
-  (`references/shared/styles-and-tokens.md`, exact tokens in `references/tokens.md`).
-  `@aceshooting/lyra-ui/theme.css` supplies the document-level default profile.
-- **Events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** with payload on `event.detail`,
-  non-cancelable unless the component says otherwise. Native wrappers also relay only the native
-  events their section lists; do not assume an unlisted native event works.
-- **Complex values need property bindings**, not attributes (an object attribute becomes
-  `[object Object]`): Lit `.rows=${rows}`, Vue `:rows.prop`, Angular `[rows]`, React 19+ natively,
-  older React via a ref.
-- **Form controls are form-associated** (native submit and validation, no wiring). Read
-  `effectiveDisabled`, not `disabled`, for the state merged with an ancestor `<fieldset disabled>`.
-- **Localize component chrome separately from content.** Use documented keys through `.strings`
-  or `registerLyraLocale()`; preserve caller/slotted data. Locale imports register catalogs but do
-  not select them: use `setLyraLocale()` or inherited `lang`/`locale`, and apply `dir` explicitly.
-  Read `references/shared/localization-and-rtl.md` for precedence and document bridging.
+- **Register one stable tag-shaped path per rendered tag**:
+  `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. The root `@aceshooting/lyra-ui` is
+  registration-free; `all.js` is a compatibility set that omits optional-peer tags (charts, maps,
+  graphs; list in `references/shared/imports-and-registration.md`).
+- **Style through tokens and the style API.** Look, surface, density, mode and accent compose via
+  the style API or `data-lr-*` scope attributes; component knobs are documented `--lr-*` properties
+  (`references/shared/styles-and-tokens.md`, `references/tokens.md`).
+- **Events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** with a typed `event.detail`,
+  non-cancelable unless documented; native wrappers relay only the native events they list.
+- **Complex values need property bindings** (an object attribute becomes `[object Object]`): Lit
+  `.rows=${rows}`, Vue `:rows.prop`, Angular `[rows]`, React 19+ natively, older React via a ref.
+- **Form controls are form-associated.** Read `effectiveDisabled`, not `disabled`, for the state
+  merged with an ancestor `<fieldset disabled>`.
+- **Localize component chrome separately from content** via `.strings` or `registerLyraLocale()`.
+  Locale imports register catalogs but do not select them: use `setLyraLocale()` or inherited
+  `lang`/`locale`, and apply `dir` explicitly (`references/shared/localization-and-rtl.md`).
+
+## Pitfalls (wrong → right)
+
+Verify each name in the component file before use.
+
+- Invented `--lr-*` names (silent no-ops) → `npx lyra-ui check-tokens <src>` in the app's check script.
+- `::part()`/`!important`/`shadowRoot` reach-ins (lose hover/press) → the documented token, attribute or slot.
+- App CSS reading `--lr-theme-*` inputs or raw `z-index` → resolved `--lr-color-*` roles, `--lr-layer-*`.
+- Full `theme.css` for one fixed look → `theme-core.css` + that look's sheets + `data-lr-look`.
+- Own pre-paint script or style storage → `lyraThemeBootstrapPlugin()` + `startLyraStyle()` sharing
+  one `satisfies LyraStyleStartOptions` profile; `setLyraStyle()` (incl. `surfaceOpacity`),
+  `lr-style-change`, `lr-style-panel`. Don't commit the generated bootstrap asset.
+- Re-render on theme change, chart colours resolved once → `var()`/`color-mix()` strings in
+  configs; `resolveCanvasColor()` only for raw canvas.
+- `setLyraLocale('en')` beside `en-GB` formatting → the full app locale everywhere (`Intl` too);
+  `bridgeLyraLocale()` over hand-synced `<html lang dir>`; no re-translating Lyra chrome.
+- Two lyra-ui copies (split registries) → Vite `resolve.dedupe: ['@aceshooting/lyra-ui']`.
+- Hand-written byte/duration/number/relative-time text → `formatBytes` (`unitNames: 'iec'`),
+  `formatDuration`, `formatNumber`, `formatRelativeTime` (`utilities/format.js`) or `lr-format-*`.
+- Timer debounce → `lr-input` `debounce` + `lr-input-settled`. Post-commit undo → cancel
+  `lr-change-request`; dismissal veto → `lr-request-close`.
+- Native or hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
+  group/menu/typeahead/number field/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
+  `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,
+  `lr-segmented`, `lr-dropdown`, `lr-combobox`, `lr-number-input`, `lr-confirm`.
+- Bare `<p>` banners, empty and loading states → `lr-callout`, `lr-empty`, `lr-skeleton`.
+- Split panes restacked via parts → `lr-multi-split orientation-breakpoint`; docked side
+  panels → `lr-app-rail content-only`.
+- Hand-drawn charts → `lr-lite-chart`, `lr-scatter-chart`, `lr-heatmap`…; no second data table.
+- `aria-live`/`role=status` on tables, panels or in shadow roots → `lr-live-region` summary.
+- Tooltip or `title` as the only name/help → `label`/`hint`/`error-text`, `lr-help`; icon-only:
+  `lr-tooltip label-mode="label"`. `lr-popover` as hover tooltip → `lr-tooltip`.
+- `slot="prefix"` → `start`; `x="false"` (still on) → bind `.x=${false}`; restated defaults → delete.
+- Test shims, raw `dispatchEvent` → `installJsdomShims()`/`installHappyDomShims()`,
+  `typeIntoControl`, `setChecked`, `chooseOption` from `@aceshooting/lyra-ui/testing`.
 
 ## Appearance defaults
 
 The built-in profile is Shadcn look, Glass surface, Emerald accent, System mode, comfortable
-density. Preserve saved style/locale choices and explicit project branding; restyle an existing app
-only inside an authorized migration or redesign. To keep the pre-default look select
-`look: 'lyra'`, `surface: 'solid'`, `accent: null` explicitly (`accent: null` clears;
-`resetLyraStyle()` restores Emerald). Read the
+density. Preserve saved style/locale choices and project branding; restyle an existing app only
+inside an authorized migration or redesign. App defaults go in the shared profile's `defaults`
+(`accent: null` clears; `resetLyraStyle()` restores them). Read the
 [Lyra signature starter](references/shared/styles-and-tokens.md#lyra-signature-starter) before
-changing startup or persistence. No font files ship: the Geist/Inter stacks fall back to system
-fonts unless the app self-hosts them or sets `--lr-theme-font-family-body`/`-mono`
+changing startup or persistence. No font files ship
 ([fonts](references/shared/styles-and-tokens.md#fonts-are-not-bundled)).
 
 ## Companion packages
 
-Install `@aceshooting/lyra-ide` and `@aceshooting/lyra-translations` at the same version as
-`@aceshooting/lyra-ui`. `@aceshooting/lyra-flags`, `@aceshooting/lyra-docs`, and `@aceshooting/lyra-map` are versioned
-independently; choose releases compatible with the installed packages and their declared peer ranges.
+`@aceshooting/lyra-ide` (dev: editor data) and `@aceshooting/lyra-translations` (optional peer:
+locale catalogs, `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js` to lazy-load;
+exact imports in `@aceshooting/lyra-ui/locales.json`) install at lyra-ui's exact version. The others version
+independently; honour their peer ranges and read each installed README:
 
-- **`@aceshooting/lyra-translations`** (optional peer): side-effect-only core locale catalogs at
-  `@aceshooting/lyra-translations/<locale>.js` or `<locale>/<family>.js` (include shared keys when
-  using slices). Lazy loading uses `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js`.
-  The conversation slice includes Gen's seven `genView*` renderer messages; generated prose stays
-  caller content. English is built into Lyra UI; pseudo locales stay under its `translations/pseudo/` path. Read
-  `@aceshooting/lyra-ui/locales.json` for exact imports and coverage; coverage is not linguistic
-  review. Companion-specific and application text retain their own message ownership.
-- **`@aceshooting/lyra-ide`** (dev dependency): editor data (`custom-elements.json`,
-  `web-types.json`, `vscode-html-data.json`, `vscode-css-data.json`); setup in
-  `references/shared/testing-and-utilities.md`.
-- **`@aceshooting/lyra-flags`** (optional peer): assets for `<lr-flag>`. Read
-  `references/components/lr-flag.md`; for direct asset loading read the installed package README.
-- **`@aceshooting/lyra-docs`**: experimental `<lr-docx-editor>`; read its installed README for the
-  bundled engine, registration, stylesheet imports, async editing commands, save receipts and limits. Core document viewers
-  stay in `references/components/`.
-- **`@aceshooting/lyra-gen`**: independently versioned generated views, interactive chat and saved/live
-  dashboards. Read [lyra-gen.md](lyra-gen.md) for boundary, validation, authority and locale ownership,
-  then the installed companion guide for the task. Its view format differs from widget-v2;
-  its explicit compatibility profile owns qualification limits and the experimental A2UI candidate
-  entry. A roadmap or adapter does not establish released support or protocol conformance.
-- **`@aceshooting/lyra-map`** (optional peer): the default modular renderer for `<lr-map>`. Configure
-  `lyraMapWorkerPlugin()` from `@aceshooting/lyra-map/vite`, or supply a compatible worker URL.
-  Read `references/components/lr-map.md` and the companion README before imperative map mutations:
-  new feature families require awaiting `map.prepareFeatures()`. Explicit `engine="maplibre"`
-  retains the separate native `maplibre-gl` peer and its worker setup.
-
-Tests under Happy DOM: call `installHappyDomShims()` from `@aceshooting/lyra-ui/testing` in the
-setup file instead of local patches (details in `references/shared/testing-and-utilities.md`).
+- `@aceshooting/lyra-flags`: `<lr-flag>` assets (`references/components/lr-flag.md`).
+- `@aceshooting/lyra-docs`: experimental `<lr-docx-editor>`; core viewers stay in lyra-ui.
+- `@aceshooting/lyra-map`: default `<lr-map>` renderer; configure `lyraMapWorkerPlugin()` from
+  `@aceshooting/lyra-map/vite` and await `map.prepareFeatures()` before adding new feature families.
+- `@aceshooting/lyra-gen`: generated views, chat and dashboards; read [lyra-gen.md](lyra-gen.md)
+  first. A roadmap or adapter does not establish released support or protocol conformance.
 
 ## Migrating from Web Awesome or Shoelace
 
 Mappings, import rewrites and warnings: `references/migration.md`; procedure: `/lyra-ui:migrate`.
-The combobox accepts both `clearable` and `with-clear`. The retired `lr-icon` `autoWidth` /
-`auto-width` spelling uses `canvas="auto"` instead; preserve an explicit `canvas` value and review
-dynamic boolean bindings. Follow the v29 to v30 guide for the other retired compatibility names.
+Both `clearable` and `with-clear` work; the retired `lr-icon` `auto-width` becomes `canvas="auto"`.
 
-## Workflows
+## Workflows and reporting
 
 Commands (`commands/*.md` beside this skill; `/lyra-ui:<name>` in the plugin): migrate, review,
-frontend, new-component, update. Each file states its procedure.
-
-For page and interface design use the sibling `compose-lyra-interfaces` skill.
-
-## Report gaps and bugs on a user's behalf
-
-For a missing component, capability, bug or improvement idea, read [reporting.md](reporting.md)
-(naming-mismatch check, payload, classification). **Always get the user's explicit agreement before
-filing**, never as a side effect of noticing something, and never include source, file paths or
-product/client names.
+frontend, new-component, update. Page design: the sibling `compose-lyra-interfaces` skill. To report
+a gap or bug read [reporting.md](reporting.md); **file only with the user's explicit agreement**,
+never with source, file paths or product/client names.

@@ -10,12 +10,12 @@ Use the sibling `lyra-ui` skill (or the installed package's `llms.txt`) for exac
 slots, parts, custom properties, peers and import paths before writing code; its companion-package
 routes cover the experimental DOCX editor, generated views, flag assets, locale catalogs and editor data.
 
-Appearance defaults and the optional spotlights, gemstone selector, 44px mode/design/flag-language
-controls and persistence recipe are owned by the sibling `lyra-ui` skill ("Appearance defaults") and the
+Appearance defaults, style controls and persistence are owned by the sibling `lyra-ui` skill
+("Appearance defaults") and the
 [Lyra signature starter](../lyra-ui/references/shared/styles-and-tokens.md#lyra-signature-starter);
-older releases have different defaults, so read the installed `llms/shared/styles-and-tokens.md`.
-Language menus keep flags and readable localized names. Preserve saved preferences and branding, and
-retheme an existing app only within an authorized migration or redesign.
+read the installed `llms/shared/styles-and-tokens.md` for older releases. Language menus keep flags
+and readable localized names. Preserve saved preferences and branding; retheme an existing app only
+within an authorized migration or redesign.
 
 ## Workflow
 
@@ -42,8 +42,9 @@ retheme an existing app only within an authorized migration or redesign.
 7. **Verify the experience.** Exercise keyboard and focus order, names/roles/states, form submit and
    reset, loading/empty/error recovery, 320px allocation, long translated content, RTL arrows,
    reduced motion, forced colors, SSR/hydration where applicable, and optional-peer failure. Run
-   automated accessibility checks on populated/open states. Report human visual or assistive-
-   technology review only when it actually occurred.
+   automated accessibility checks on populated/open states. Walk the sibling skill's **Pitfalls**
+   list and run `npx lyra-ui check-tokens <source dir>`. Report human visual or assistive-technology
+   review only when it actually occurred.
 
 ## Output contract
 

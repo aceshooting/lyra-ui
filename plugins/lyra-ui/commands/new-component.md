@@ -19,6 +19,7 @@ otherwise use the plugin copy.
 3. Extract the import path, the required and most common attributes, the default and named slots,
    and the primary events.
 4. Emit the **Import** line verbatim (`import '@aceshooting/lyra-ui/components/<lr-tag>.js';`), a
-   minimal realistic HTML example using only documented attributes and slots, and, when a consumer
+   minimal realistic HTML example using only documented attributes and slots (omit attributes that
+   restate a default), and, when a consumer
    would typically handle one, a one-line `addEventListener` for the primary event.
 5. If the reference notes a Web Awesome or Shoelace counterpart, mention it in one line.
