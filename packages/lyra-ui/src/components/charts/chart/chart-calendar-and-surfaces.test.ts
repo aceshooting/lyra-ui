@@ -228,6 +228,7 @@ it('draws boundOnly band edges as fill only, outside the legend, readout, name a
   const legend = () => [...root.querySelectorAll('[part~="legend-item"]')].map(item => item.textContent!.trim());
   await waitUntil(() => root.querySelectorAll('[part="line"]').length === 3);
   expect(legend()).to.deep.equal(['median', 'p10', 'p90']);
+  await focusByKeyboard(root.querySelector<SVGCircleElement>('[part="point"][data-dataset-index="2"]')!);
   chart.timeComparison = {
     series: { p10: { boundOnly: true }, p90: { boundOnly: true, tolerance: 0 } },
     bands: [{ lower: 'p10', upper: 'p90', label: 'Population range' }],
@@ -236,6 +237,7 @@ it('draws boundOnly band edges as fill only, outside the legend, readout, name a
   await chart.updateComplete;
   expect(root.querySelectorAll('[part="line"]').length).to.equal(1);
   const points = [...root.querySelectorAll<SVGCircleElement>('[part="point"]')];
+  expect(root.activeElement?.getAttribute('data-dataset-index')).to.equal('0');
   expect(points.map(point => point.dataset['datasetIndex'])).to.deep.equal(['0', '0', '0']);
   expect(root.querySelectorAll('[data-mark-index]').length).to.equal(3);
   expect(root.querySelector('[part="time-band"]')?.getAttribute('aria-label')).to.equal('Population range');
@@ -248,6 +250,12 @@ it('draws boundOnly band edges as fill only, outside the legend, readout, name a
   const readout = root.querySelector<HTMLOutputElement>('[part="time-readout"]')!;
   await focusByKeyboard(points[1]!);
   await waitUntil(() => readout.textContent === 'median=5');
+  // The same prepared values are ordinary series on a bar chart.
+  chart.type = 'bar';
+  await chart.updateComplete;
+  expect(legend()).to.deep.equal(['median', 'p10', 'p90']);
+  expect(root.querySelector('[part="time-band"]') === null).to.equal(true);
+  chart.type = 'line';
   // Without a time axis the comparison is inactive and every series draws again.
   chart.timeAxis = undefined;
   await chart.updateComplete;

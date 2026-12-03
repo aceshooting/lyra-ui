@@ -2535,6 +2535,7 @@ These named interfaces and helper signatures are available to typed integrations
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
   `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
   `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
+  `selectLyraStyleDefaults(fields?: readonly LyraStyleField[]): Promise<Readonly<LyraStyle>>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 

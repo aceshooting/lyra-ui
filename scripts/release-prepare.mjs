@@ -247,11 +247,8 @@ async function main(argv) {
 
   // Changesets keeps an in-range companion peer floor, so raise each floor that does not export a
   // companion subpath lyra-ui imports to the bumped companion version (resolvable only now).
-  const raisedFloors = await raiseCompanionPeerFloors(repoRoot);
+  const raisedFloors = await raiseCompanionPeerFloors(repoRoot, new Set(released.map(({ name }) => name)));
   for (const { name, from, to } of raisedFloors) console.log(`\n==> Raised ${name} peer floor: ${from} -> ${to}`);
-  if (raisedFloors.length && !released.some(({ name }) => name === PRIMARY_PACKAGE)) {
-    throw new Error(`${PRIMARY_PACKAGE} must be released with its raised companion peer floors; add a changeset for it.`);
-  }
 
   run('pnpm', ['install']);
   for (const [command, args] of releasePreparationSteps(released.map(({ name }) => name))) {

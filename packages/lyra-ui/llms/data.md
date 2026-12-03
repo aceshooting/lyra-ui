@@ -6174,6 +6174,13 @@ These named interfaces and helper signatures are available to typed integrations
     readonly selected: boolean;
     readonly events: readonly CalendarEvent[];
   }`
+  Import: `@aceshooting/lyra-ui/components/lr-calendar.js`.
+  `LyraCalendarMonthContext {
+    readonly date: string;
+    readonly today: boolean;
+    readonly selected: boolean;
+    readonly events: readonly CalendarEvent[];
+  }`
 
 - **`components-data-condition-builder-condition-builder-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/data/condition-builder/condition-builder.class.js`.

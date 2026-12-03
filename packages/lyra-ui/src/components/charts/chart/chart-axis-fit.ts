@@ -54,6 +54,9 @@ export function fitChartScaleToIncludedDatasets(chart: FitChart, scale: FitScale
   }
   // Included datasets without one finite value leave Chart.js's full extent in place.
   if (!Number.isFinite(min) || !Number.isFinite(max)) return false;
+  // Unlocked user bounds carry Chart.js's suggested limits (or infinities when absent).
+  min = Math.min(min, userMin);
+  max = Math.max(max, userMax);
   scale.min = maxDefined && min > max ? max : min;
   scale.max = minDefined && min > max ? min : max;
   // Reapply `beginAtZero` and the degenerate single-value spread on the narrowed extent.

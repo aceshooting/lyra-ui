@@ -97,7 +97,7 @@ import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFA
 import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTotal, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const markKeys = ['barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
+const markKeys = ['timeComparison', 'timeAxis', 'barInteraction', 'missingCategories', 'hiddenDatasets', 'type', 'labels', 'datasets', 'skipZero', 'maxRecords', 'plotWidth', 'layout'];
 const syncKeys = ['withoutTooltip', 'missingCategories', 'categoryBands', 'hiddenDatasets', 'nullStyle', 'datasets', 'labels', 'type', 'skipZero', 'layout', 'maxRecords', 'maxSeries'];
 const nonGeometryKeys = new Set<PropertyKey>(['selectedIndices', 'dataTableExpandedOverride', 'dataTable', 'dataTableToggle', 'description', 'label']);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'type', 'maxRecords', 'stacked']);
@@ -2131,7 +2131,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  own stroke, points, legend entry, readout row or keyboard stop. */
   private boundOnly(datasetIndex: number): boolean {
     const prepared = this.preparedModel;
-    if (!this.timeComparison || !this.timeAxis || prepared?.kind !== 'series') return false;
+    if (this.effectiveType !== 'line' || !this.timeComparison || !this.timeAxis || prepared?.kind !== 'series') return false;
     const id = prepared.series[datasetIndex]?.id;
     return id !== undefined && this.timeComparison.series?.[id]?.boundOnly === true;
   }

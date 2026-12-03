@@ -616,7 +616,8 @@ bound and each reference line as separate series. Bind the optional `timeCompari
 
 ```js
 chart.timeComparison = {
-  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 },
+    p10: { boundOnly: true }, p90: { boundOnly: true } },
   bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
   format: (time, rows) => [new Date(time).toISOString(),
     ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
@@ -627,10 +628,16 @@ chart.timeComparison = {
 time intervals using linear interpolation between adjacent observations. Increasing timestamps
 are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
 `id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
-series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+series' tolerance in milliseconds produces a null value. A time strictly inside a null gap (after
+the last observation before the gap and before the first one after it) also produces a null value,
+even when one of those neighbours lies within the tolerance. Without a tolerance the nearest
 displayed observation is eligible at any distance. Pointer movement and keyboard focus update
 the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
-Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
+entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
+mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
+or part in the generated chart name, while its values stay in the accessible data list. Without a
+legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.
 

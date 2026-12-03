@@ -20128,6 +20128,16 @@
             "hasDefault": false
           },
           {
+            "name": "without-header",
+            "property": "withoutHeader",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-navigation",
             "property": "withoutNavigation",
             "type": "boolean",
@@ -20208,6 +20218,15 @@
             "default": ""
           },
           {
+            "name": "monthContent",
+            "attribute": null,
+            "type": "LyraCalendarMonthContent | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "showWeekNumbers",
             "attribute": "show-week-numbers",
             "type": "boolean",
@@ -20245,6 +20264,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutHeader",
+            "attribute": "without-header",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "withoutNavigation",
@@ -20362,6 +20391,10 @@
           },
           {
             "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "month-content",
             "deprecated": null
           },
           {
@@ -101900,6 +101933,16 @@
             "default": false
           },
           {
+            "name": "arrow-padding",
+            "property": "arrowPadding",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 8
+          },
+          {
             "name": "closable",
             "property": "closable",
             "type": "boolean",
@@ -101958,6 +102001,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "arrowPadding",
+            "attribute": "arrow-padding",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 8
           },
           {
             "name": "boundary",
@@ -162794,6 +162847,12 @@
           {
             "name": "lr-change",
             "type": "CustomEvent<LyraStyleChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-locale-change",
+            "type": "CustomEvent<LyraLocaleChangeDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }

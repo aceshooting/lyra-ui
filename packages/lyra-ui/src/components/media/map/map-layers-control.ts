@@ -1,4 +1,4 @@
-import { html, nothing, render, type TemplateResult } from 'lit';
+import { html, noChange, nothing, render, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
@@ -6,10 +6,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
-import {
-  projectIconPaint, type CanonicalIconPaint,
-  type LyraMapPointIconLineCap, type LyraMapPointIconLineJoin, type LyraMapPointIconMode,
-} from './map-descriptor-values.js';
+import { projectIconPaint, type CanonicalIconPaint } from './map-descriptor-values.js';
+import type { LyraMapPointIconLineCap, LyraMapPointIconLineJoin, LyraMapPointIconMode } from './map.class.js';
 
 /**
  * A decorative glyph beside a layer choice: the same SVG path record `point.icons` and legend
@@ -52,7 +50,7 @@ export interface LyraMapLayerPicker {
   readonly multiple?: boolean | undefined;
   /** Selected choice IDs of a `multiple` picker. */
   readonly values?: readonly string[] | undefined;
-  /** Disables every choice independently of the owning overlay, for example while it is hidden. */
+  /** Disables the picker disclosure and its choices independently of the owning overlay. */
   readonly disabled?: boolean | undefined;
   readonly choices: readonly LyraMapLayerChoice[];
 }
@@ -246,10 +244,10 @@ function closeDisclosure(event: KeyboardEvent): void {
 function choiceGlyph(choice: Choice): TemplateResult | typeof nothing {
   const icon = choice.icon;
   if (!icon && !choice.color) return nothing;
-  const style = styleMap(choice.color ? { color: choice.color } : {});
-  if (!icon) return html`<span class="map-layers-swatch" aria-hidden="true" style=${style}></span>`;
+  const style = choice.color ? { color: choice.color } : {};
+  if (!icon) return html`<span class="map-layers-swatch" aria-hidden="true" style=${styleMap(style)}></span>`;
   const [x, y, width, height] = icon.viewBox;
-  return html`<svg class="map-layers-icon" aria-hidden="true" focusable="false" style=${style}
+  return html`<svg class="map-layers-icon" aria-hidden="true" focusable="false" style=${styleMap(style)}
     viewBox=${`${x} ${y} ${width} ${height}`}><path d=${icon.path}
       fill=${icon.mode === 'stroke' ? 'none' : 'currentColor'}
       stroke=${icon.mode === 'fill' ? 'none' : 'currentColor'}
@@ -334,8 +332,9 @@ export class MapLayersControl {
       this.notify({ kind: 'picker', id: entry.id, value: choice.id, selected, values: Object.freeze(values) });
     };
     return html`<details class="map-layers-picker" ?data-standalone=${entry.toggle === false}
-      ?data-disabled=${disabled} @keydown=${closeDisclosure}>
-      <summary><span>${picker.label}</span>${current
+      ?data-disabled=${disabled} .open=${disabled ? live(false) : noChange} @keydown=${closeDisclosure}>
+      <summary aria-disabled=${disabled ? 'true' : 'false'} tabindex=${disabled ? '-1' : '0'}
+        @click=${(event: MouseEvent) => { if (disabled) event.preventDefault(); }}><span>${picker.label}</span>${current
         ? html`<span class="map-layers-picker-value">${current.label}</span>` : nothing}</summary>
       <fieldset>
         <legend class="sr-only">${picker.label}</legend>

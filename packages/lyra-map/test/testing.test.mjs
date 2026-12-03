@@ -221,3 +221,24 @@ test('fake host merges keyed overlay groups in the real order', () => {
   assert.notEqual(createFakeLyraMapHost().overlays, host.overlays);
   assert.deepEqual(createFakeLyraMapHost().overlays.layers, []);
 });
+
+test('independent overlay owners can inspect and remove their contributions on a jsdom host', async () => {
+  const dom = new JSDOM('<main></main>');
+  try {
+    const doc = dom.window.document;
+    const host = createFakeLyraMapHost({ document: doc });
+    doc.querySelector('main').append(host);
+    const source = { id: 'selection', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } };
+    const layer = { layer: { id: 'selection-outline', type: 'line', source: 'selection' }, interactive: false };
+    host.setOverlayGroup('selection', { sources: [source], layers: [layer] });
+    host.setOverlayGroup('labels', { layers: [{ layer: { id: 'labels', type: 'symbol' } }] });
+    await host.whenIdle();
+    assert.equal(host.overlays.sources[0].source.data, source.source.data);
+    assert.deepEqual(host.overlays.layers.map(item => item.layer.id), ['selection-outline', 'labels']);
+    assert.equal(host.overlays.layers[0].interactive, false);
+    assert.equal(host.removeOverlayGroup('selection'), true);
+    await host.whenIdle();
+    assert.deepEqual(host.overlays.sources, []);
+    assert.deepEqual(host.overlays.layers.map(item => item.layer.id), ['labels']);
+  } finally { dom.window.close(); }
+});

@@ -533,7 +533,7 @@ Set `controls.layers` to show a Layers disclosure in a native control corner. It
 with radio options, for example to select which trail type an overlay shows; its summary shows the
 selected choice's label after the picker label, which defaults to the entry's label. Set
 `multiple: true` and `values` (selected IDs) for a checkbox picker such as the kinds of points an
-overlay shows. `picker.disabled` disables the choices without disabling the overlay checkbox, for
+overlay shows. `picker.disabled` closes and disables the picker disclosure and its choices without disabling the overlay checkbox, for
 example while the overlay is hidden. An entry with `toggle: false` and a `picker` is a standalone
 picker with no visibility checkbox, for settings such as a region tier or a color scale.
 Choices have `id`, `label` and optional `disabled`, `icon` and `color`. `icon` is the same SVG path
@@ -7182,12 +7182,22 @@ These named interfaces and helper signatures are available to typed integrations
     readonly disabled?: boolean | undefined;
     readonly choices: readonly LyraMapLayerChoice[];
   }`
-  `LyraMapLayerOverlay extends LyraMapLayerChoice {
+  `LyraMapLayerOverlay {
+    readonly id: string;
+    readonly label: string;
+    readonly disabled?: boolean | undefined;
+    readonly icon?: LyraMapLayerIcon | undefined;
+    readonly color?: string | undefined;
     readonly visible: boolean;
     readonly toggle?: true | undefined;
     readonly picker?: LyraMapLayerPicker | undefined;
   }`
-  `LyraMapLayerStandalonePicker extends LyraMapLayerChoice {
+  `LyraMapLayerStandalonePicker {
+    readonly id: string;
+    readonly label: string;
+    readonly disabled?: boolean | undefined;
+    readonly icon?: LyraMapLayerIcon | undefined;
+    readonly color?: string | undefined;
     readonly toggle: false;
     readonly visible?: undefined;
     readonly picker: LyraMapLayerPicker;

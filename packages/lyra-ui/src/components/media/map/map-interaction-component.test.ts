@@ -2,6 +2,8 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraMapFeatureState, LyraMapFeatureIdentifier } from './map-feature-state.js';
+import '../../../translations/de/media.js';
+import '../../../translations/de/shared.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';

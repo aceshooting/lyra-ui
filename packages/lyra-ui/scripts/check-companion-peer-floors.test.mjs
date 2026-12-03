@@ -56,7 +56,7 @@ test('a pending companion and lyra-ui release defers the raise to release prepar
 test('a subpath that the workspace companion does not export always fails', () => {
   const missing = new Map([[FLAGS, new Map([['./absent', ['src/x.ts']]])]]);
   const { errors } = evaluate({ imported: missing, pending: new Set([FLAGS, UI]) });
-  assert.match(errors[0], /neither .*2\.3\.1 nor the workspace .*2\.3\.2 exports/u);
+  assert.match(errors[0], /the workspace .*2\.3\.2 does not export/u);
 });
 
 test('a missing release tag fails closed and an unreleased future floor is rejected', () => {
@@ -87,6 +87,7 @@ test('raises keep the release line and refuse a cross-major guess', () => {
   assert.equal(raisedRange('workspace:^2.3.1', raise('^2.3.1'), '2.4.0'), 'workspace:^2.4.0');
   assert.equal(raisedRange('workspace:^1.5.2 || ^2.0.0', raise('^2.0.0'), '2.1.0'), 'workspace:^1.5.2 || ^2.1.0');
   assert.throws(() => raisedRange('workspace:^1.5.2 || ^2.0.0', raise('^1.5.2'), '2.1.0'), /release line/u);
+  assert.throws(() => raisedRange('workspace:^0.0.1', raise('^0.0.1'), '0.0.2'), /release line/u);
   assert.throws(() => raisedRange('workspace:>=2.0.0 <3', raise('>=2.0.0 <3'), '2.1.0'), /release line/u);
 });
 
@@ -130,6 +131,12 @@ test('release preparation raises the floor in place after the companion version 
     git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'Fixture']);
     git(['-c', 'tag.gpgSign=false', 'tag', 'lyra-flags@2.3.1']);
     write('packages/lyra-flags/package.json', { name: FLAGS, version: '2.4.0', exports: current.exports });
+    const uiFile = join(root, 'packages/lyra-ui/package.json');
+    const before = readFileSync(uiFile, 'utf8');
+    await assert.rejects(raiseCompanionPeerFloors(root), /Add a changeset releasing both/u);
+    assert.equal(readFileSync(uiFile, 'utf8'), before);
+    write('packages/lyra-ui/package.json', { ...JSON.parse(before), version: '35.0.0' });
+    await assert.rejects(raiseCompanionPeerFloors(root, new Set([UI])), /Add a changeset releasing both/u);
     const changes = await raiseCompanionPeerFloors(root);
     assert.deepEqual(changes, [{ name: FLAGS, from: 'workspace:^2.3.1', to: 'workspace:^2.4.0' }]);
     const ui = JSON.parse(readFileSync(join(root, 'packages/lyra-ui/package.json'), 'utf8'));

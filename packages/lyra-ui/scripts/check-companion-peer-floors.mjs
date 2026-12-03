@@ -218,11 +218,10 @@ export function evaluateCompanionPeerFloors({ imported, peers, packages, readFlo
         }
       }
       for (const [subpath, files] of subpaths) {
-        if (exportsSubpath(manifest, subpath)) continue;
+        if (exportsSubpath(manifest, subpath) && exportsSubpath(companion.manifest, subpath)) continue;
         const where = files.join(', ');
         if (!exportsSubpath(companion.manifest, subpath)) {
-          errors.push(`${where} imports ${name}${subpath === '.' ? '' : subpath.slice(1)}, which neither ${name}@${floor.floor} ` +
-            `nor the workspace ${name}@${current} exports.`);
+          errors.push(`${where} imports ${name}${subpath === '.' ? '' : subpath.slice(1)}, which the workspace ${name}@${current} does not export.`);
         } else if (pending.has(name) && pending.has(uiName)) {
           deferred.push({ name, subpath, floor, range });
         } else {
@@ -248,7 +247,7 @@ export function raisedRange(range, raises, current) {
     const [major, minor] = parseVersion(match[2]);
     const operator = match[1] ?? '';
     const sameLine = operator === '^'
-      ? major === currentMajor && (major > 0 || minor === currentMinor)
+      ? major === currentMajor && (major > 0 || (minor === currentMinor && (minor > 0 || match[2] === current)))
       : operator === '~' && major === currentMajor && minor === currentMinor;
     if (!sameLine || compareVersions(match[2], current) > 0 || alternative !== `${operator}${match[2]}`) {
       throw new Error(`Cannot raise '${alternative}' in '${range}' to ${current} without changing its release line; ` +
@@ -288,14 +287,23 @@ async function evaluate(root, pending) {
   };
 }
 
+function changedPackageVersions(root) {
+  const changed = new Set();
+  for (const [name, { directory, manifest }] of workspacePackages(root)) {
+    const committed = execFileSync('git', ['show', `HEAD:packages/${directory}/package.json`], {
+      cwd: root, encoding: 'utf8',
+    });
+    if (compareVersions(manifest.version, JSON.parse(committed).version) > 0) changed.add(name);
+  }
+  return changed;
+}
+
 /**
  * Release-preparation step, after `changeset version`: raises every companion floor that lacks an
  * imported subpath to the bumped workspace version. Returns the rewritten ranges.
  */
-export async function raiseCompanionPeerFloors(root = defaultRepoRoot) {
-  // The changesets are consumed by now; treat every package as released for the evaluation.
-  const everything = { has: () => true };
-  const { packages, peers, ui, errors, deferred } = await evaluate(root, everything);
+export async function raiseCompanionPeerFloors(root = defaultRepoRoot, released = changedPackageVersions(root)) {
+  const { packages, peers, ui, errors, deferred } = await evaluate(root, released);
   if (errors.length) throw new Error(`Companion peer floors:\n- ${errors.join('\n- ')}`);
   if (!deferred.length) return [];
   const byName = new Map();

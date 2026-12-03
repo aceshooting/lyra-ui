@@ -814,7 +814,8 @@ needs release tags) resolves every companion subpath imported by shipped lyra-ui
 `exports` of each floor's release tag. A floor missing an imported subpath fails unless the
 workspace companion exports it and both the companion and lyra-ui have pending changesets; then
 `pnpm release:prepare` raises the floor to the bumped companion version right after
-`changeset version` (same major line only; anything else fails for a hand edit).
+`changeset version`. The writer requires both versions to have increased and preserves the
+original caret or tilde compatibility line. Other ranges require a hand edit.
 
 ## Coverage floors (`scripts/coverage-floors.json`)
 

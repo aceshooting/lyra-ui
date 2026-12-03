@@ -1443,7 +1443,8 @@ the resulting style. A failed sheet rejects with the axis name and preserves the
 selection. Later writes to a field take precedence over a pending request for that field.
 `await selectLyraStyleDefaults(fields)` is the matching form of `resetLyraStyle()`: it loads the
 sheets the profile defaults need (for example `defaults: { surface: 'glass' }`) before resetting,
-and rejects the same way, leaving every listed field unchanged. `lr-style-panel` routes its
+and rejects the same way, leaving every listed field unchanged. Starting a new profile cancels a
+pending reset. `lr-style-panel` routes its
 surface, density and named-accent controls and its reset button through these functions, so it
 needs no extra wiring.
 

@@ -3494,7 +3494,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartSeries",
       "kind": "interface",
-      "fingerprint": "063e311864c01e9fe010",
+      "fingerprint": "8c47a68aa193040ce3c3",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "6e080844f144106b5bca",
+      "fingerprint": "bc3e2631f820eb706d32",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15650,7 +15650,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "6a810bbcf4d93c8eab54",
+      "fingerprint": "d0c821770aee71c589f1",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15784,7 +15784,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "abd748a5800319ed4d48",
+      "fingerprint": "e5d2563c3276d62a3418",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "9ea8a47a57120b261341",
+      "fingerprint": "05e12c24e76db69b732f",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "03ff0711579dc08a8c9c",
+      "fingerprint": "e1a133374981af18e7f4",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16418,7 +16418,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "bc9873e6bc8593de6c1b",
+      "fingerprint": "914e1b01a8ea186a3599",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16994,7 +16994,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "19539b3285dc92052e9a",
+      "fingerprint": "39327dd09cc750f0c9a1",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17011,7 +17011,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "0cf11bd2b8c1a5452dc3",
+      "fingerprint": "c31463bae2c224021951",
       "routes": [
         "src/localization.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "70dee1c75833f464043e",
+      "fingerprint": "fb68846c12de1be6466a",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "e6c8a497558aff9f3259",
+      "fingerprint": "e8b8159a4af96aae1b5e",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17444,7 +17444,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "50fee466cc7bdd46c843",
+      "fingerprint": "ced8e647f1eab1411cee",
       "routes": [
         "src/localization.ts"
       ],
@@ -21043,7 +21043,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapControls",
       "kind": "interface",
-      "fingerprint": "d5bd05957e7c6be5067e",
+      "fingerprint": "5d89627e990a461e09db",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -23485,7 +23485,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "c5ed3d55304967e2f39e",
+      "fingerprint": "4fb1729e447c41700eee",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23921,6 +23921,27 @@
       }
     },
     {
+      "module": "src/components/data/calendar/calendar.class.ts",
+      "exportName": "LyraCalendarMonthContext",
+      "kind": "interface",
+      "fingerprint": "85f88dca1ffa46f566e9",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/calendar/calendar.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-calendar.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-calendar-calendar-contracts",
+        "declaration": "LyraCalendarMonthContext"
+      }
+    },
+    {
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
@@ -24239,6 +24260,22 @@
         "kind": "utility",
         "name": "theme-theme-contracts",
         "declaration": "LyraStyleStorageAdapter"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "selectLyraStyleDefaults",
+      "kind": "function",
+      "fingerprint": "9bd0979638273448afcc",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "selectLyraStyleDefaults"
       }
     },
     {
@@ -24814,7 +24851,7 @@
       "module": "src/components/charts/chart/lite-chart-time-comparison.ts",
       "exportName": "LyraLiteChartTimeComparison",
       "kind": "interface",
-      "fingerprint": "5594ec0ab497cdaf84d1",
+      "fingerprint": "3463d5068837a310f558",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/lite-chart.class.ts",
@@ -24996,7 +25033,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerChoice",
       "kind": "interface",
-      "fingerprint": "048b0708988bda1d948c",
+      "fingerprint": "39cd3a78a39eba5e315a",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25017,7 +25054,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerGroup",
       "kind": "interface",
-      "fingerprint": "3cf874bc7aa89aa1df85",
+      "fingerprint": "93dcc50cb0e1e5f52b47",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25038,7 +25075,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerOverlay",
       "kind": "interface",
-      "fingerprint": "a086ac6fbb8ea3f267bd",
+      "fingerprint": "27c6795504807d1b7f56",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25059,7 +25096,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayersControlOptions",
       "kind": "interface",
-      "fingerprint": "0f58b3d21948be337c47",
+      "fingerprint": "eb41bd92af0f6bc4c54a",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25074,6 +25111,69 @@
         "kind": "utility",
         "name": "components-media-map-map-contracts",
         "declaration": "LyraMapLayersControlOptions"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-layers-control.ts",
+      "exportName": "LyraMapLayerIcon",
+      "kind": "interface",
+      "fingerprint": "3e6e939d097f38276c37",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-map-map-contracts",
+        "declaration": "LyraMapLayerIcon"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-layers-control.ts",
+      "exportName": "LyraMapLayerPicker",
+      "kind": "interface",
+      "fingerprint": "f0e5e1c37f16922f72d1",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-map-map-contracts",
+        "declaration": "LyraMapLayerPicker"
+      }
+    },
+    {
+      "module": "src/components/media/map/map-layers-control.ts",
+      "exportName": "LyraMapLayerStandalonePicker",
+      "kind": "interface",
+      "fingerprint": "ee241dcda3af682fabd3",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-map-map-contracts",
+        "declaration": "LyraMapLayerStandalonePicker"
       }
     },
     {

@@ -2165,11 +2165,13 @@ export interface LyraComponentTypeMap {
       | 'events'
       | 'firstDayOfWeek'
       | 'locale'
+      | 'monthContent'
       | 'showWeekNumbers'
       | 'strings'
       | 'value'
       | 'view'
       | 'viewDate'
+      | 'withoutHeader'
       | 'withoutNavigation'
       | 'year',
       {}
@@ -2201,6 +2203,7 @@ export interface LyraComponentTypeMap {
       'first-day-of-week'?: LyraCalendar['firstDayOfWeek'];
       'show-week-numbers'?: LyraCalendar['showWeekNumbers'];
       'view-date'?: LyraCalendar['viewDate'];
+      'without-header'?: LyraCalendar['withoutHeader'];
       'without-navigation'?: LyraCalendar['withoutNavigation'];
     };
   };
@@ -9499,6 +9502,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraMapAnchor,
       | 'arrow'
+      | 'arrowPadding'
       | 'boundary'
       | 'closable'
       | 'label'
@@ -9531,6 +9535,7 @@ export interface LyraComponentTypeMap {
       | '--lr-positioner-available-block-size'
       | '--lr-positioner-available-inline-size';
     attributeAliases: {
+      'arrow-padding'?: LyraMapAnchor['arrowPadding'];
       'hidden'?: LyraAttributeValue<boolean | 'until-found'>;
     };
   };
@@ -14982,7 +14987,8 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraStylePanelEventMap;
-    eventNames:       | 'lr-change';
+    eventNames:       | 'lr-change'
+      | 'lr-locale-change';
     cssNames:       | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];

@@ -15,8 +15,7 @@ import {
   LYRA_LOOKS,
   getLyraStyle,
   selectLyraLook,
-  selectLyraStyle,
-  selectLyraStyleDefaults,
+  selectLyraStyleChange,
   setLyraStyle,
   type LyraLookEntry,
   type LyraStyle,
@@ -341,29 +340,15 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * Writes axes that may need an optional stylesheet through `selectLyraStyle()`, which loads it
    * first. A failed or superseded load leaves the previous choice and re-renders the control.
    */
-  private select(choices: LyraStyleChoices, applied: (style: Readonly<LyraStyle>) => boolean): void {
-    this.selectWith(Object.keys(choices) as LyraStyleField[], () => selectLyraStyle(choices), applied);
-  }
-
-  private selectWith(fields: readonly LyraStyleField[], write: () => Promise<Readonly<LyraStyle>>, applied: (style: Readonly<LyraStyle>) => boolean): void {
+  private select(selection: Parameters<typeof selectLyraStyleChange>[0]): void {
     if (this.disabled) return;
-    let detail: LyraStyleChangeDetail | undefined;
-    let done = false;
-    const capture = (event: CustomEvent<LyraStyleChangeDetail>): void => {
-      if (event.detail.changed.some(field => fields.includes(field as LyraStyleField))) detail = event.detail;
-    };
-    const finish = (style?: Readonly<LyraStyle>): void => {
-      if (done) return;
-      done = true;
-      window.removeEventListener('lr-style-change', capture);
-      if (detail && style && applied(style) && this.isConnected) this.emit('lr-change', detail);
+    const finish = (detail: LyraStyleChangeDetail | null): void => {
+      if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };
-    window.addEventListener('lr-style-change', capture);
-    const result = write();
-    // Without a sheet loader the write commits synchronously, so report it at once like set().
-    if (detail) finish(getLyraStyle());
-    void result.then(finish, () => finish());
+    const result = selectLyraStyleChange(selection);
+    if (result instanceof Promise) void result.then(finish, () => finish(null));
+    else finish(result);
   }
 
   private readonly onModeChange = (event: CustomEvent<{ value: string }>): void => {
@@ -385,7 +370,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private readonly onSurfaceChange = (event: CustomEvent<{ value: string }>): void => {
     const surface = event.detail.value as LyraStyle['surface'];
-    this.select({ surface }, style => style.surface === surface);
+    this.select({ choices: { surface } });
   };
 
   private readonly onOpacityChange = (event: Event): void => {
@@ -394,12 +379,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private readonly onDensityChange = (event: CustomEvent<{ value: string }>): void => {
     const density = event.detail.value as LyraStyle['density'];
-    this.select({ density }, style => style.density === density);
+    this.select({ choices: { density } });
   };
 
   private readonly onAccentChange = (event: CustomEvent<{ value: string }>): void => {
     const accent = event.detail.value as GemstoneKey;
-    this.select({ accent }, style => style.accentName === accent);
+    this.select({ choices: { accent } });
   };
 
   private readonly onLanguageChange = (event: CustomEvent<LyraLocaleChangeDetail>): void => {
@@ -410,7 +395,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private readonly onReset = (): void => {
     const fields = parseAxes(this.axes).flatMap((axis) => AXIS_FIELDS[axis]);
     // Profile defaults can name an optional sheet (Glass, a named accent), so load it first.
-    this.selectWith(fields, () => selectLyraStyleDefaults(fields), () => true);
+    this.select({ fields });
   };
 
   private readonly formatOpacity = (value: number): string =>

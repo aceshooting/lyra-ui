@@ -466,7 +466,7 @@ test('release preparation checks the exact Node patch and a clean tree before bu
   const bump = source.indexOf("run('pnpm', ['changeset', 'version'])");
   const normalize = source.indexOf('normalizeReleaseChangelog(changelog, version)');
   const install = source.indexOf("run('pnpm', ['install'])");
-  const floors = source.indexOf('await raiseCompanionPeerFloors(repoRoot)');
+  const floors = source.indexOf('await raiseCompanionPeerFloors(repoRoot,');
   const generators = source.indexOf('releasePreparationSteps(released.map');
   assert.ok(normalize < floors && floors < install,
     'companion peer floors are raised after the bump and before the lockfile refresh');

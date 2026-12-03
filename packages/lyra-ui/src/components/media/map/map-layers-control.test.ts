@@ -195,7 +195,11 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   const [regions, kinds] = panel.querySelectorAll<HTMLDetailsElement>('details.map-layers-picker');
   expect(regions!.closest('div')!.querySelectorAll('input[type="checkbox"]').length).to.equal(0);
   expect(regions!.querySelector('summary')!.textContent).to.equal('RegionsAutomatic');
-  expect(kinds!.querySelector('summary')!.textContent).to.equal('Kinds');
+  const kindsTrigger = kinds!.querySelector('summary')!;
+  expect(kindsTrigger.textContent).to.equal('Kinds');
+  expect(kindsTrigger.getAttribute('aria-disabled')).to.equal('true');
+  kindsTrigger.click();
+  expect(kinds!.open).to.equal(false);
   expect(panel.querySelectorAll('input[name="basemap"]')[0]!.parentElement!.querySelectorAll('svg path').length).to.equal(1);
   const boxes = () => [...kinds!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
   expect(boxes().map(box => [box.checked, box.disabled])).to.deep.equal([[true, true], [false, true], [true, true]]);
@@ -213,6 +217,7 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   await map.updateComplete;
   expect(regions!.querySelector('summary')!.textContent).to.equal('RegionsDistrict');
   expect(boxes().map(box => box.disabled)).to.deep.equal([false, false, false]);
+  expect(kindsTrigger.getAttribute('aria-disabled')).to.equal('false');
   kinds!.querySelector('summary')!.click();
   await focusByKeyboard(boxes()[1]!);
   await sendKeys({ press: 'Space' });
@@ -232,6 +237,9 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   const label = swatches[0]!.parentElement!.querySelector('span:not(.map-layers-swatch)')!;
   await waitUntil(() => swatches[0]!.getBoundingClientRect().left > label.getBoundingClientRect().right - 1,
     'the swatch leads the label at the inline start in RTL');
+  map.controls = { attribution: false, layers: settings(false, ['shop']) };
+  await map.updateComplete;
+  expect(kinds!.open).to.equal(false);
 });
 
 it('closes the open control on a press outside it, but not inside it', async () => {
@@ -244,9 +252,10 @@ it('closes the open control on a press outside it, but not inside it', async () 
   const press = (target: EventTarget) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
   press(root.querySelector('[part="layers-panel"] input')!);
   expect(details.open).to.equal(true);
+  const closed = oneEvent(details, 'toggle');
   press(document.body);
   expect(details.open).to.equal(false);
-  await oneEvent(details, 'toggle');
+  await closed;
   press(document.body);
   expect(details.open).to.equal(false);
 });

@@ -37,16 +37,13 @@ it('reads an unzoned instant on the browser wall clock, whatever the machine zon
   }), propertyRuns());
 });
 
-it('projects unzoned Z and offset instants by the browser offset, not as UTC wall times', () => {
-  const original = Date.prototype.getTimezoneOffset;
-  Date.prototype.getTimezoneOffset = function () { return -120; };
-  try {
-    expect(readDateTime('2025-01-02T09:30:00Z', '')?.value).to.equal('2025-01-02T11:30');
-    expect(readDateTime('2025-01-02T09:30+05:00', '')?.value).to.equal('2025-01-02T06:30');
-    expect(readDateTime('2025-01-02T23:30:00.250Z', '')?.value).to.equal('2025-01-03T01:30:00.250');
-    expect(readDateTime('2025-01-02T11:30', '')?.milliseconds)
-      .to.equal(readDateTime('2025-01-02T09:30:00Z', '')?.milliseconds);
-  } finally {
-    Date.prototype.getTimezoneOffset = original;
+it('preserves local seconds and milliseconds when projecting historic and offset instants', () => {
+  for (const input of ['1880-01-02T08:00:00.250Z', '2025-01-02T09:30+05:00', '0042-03-01T00:01Z']) {
+    const at = new Date(input);
+    const projected = new Date(readDateTime(input, '')!.milliseconds);
+    expect([projected.getUTCFullYear(), projected.getUTCMonth(), projected.getUTCDate(),
+      projected.getUTCHours(), projected.getUTCMinutes(), projected.getUTCSeconds(), projected.getUTCMilliseconds()])
+      .to.deep.equal([at.getFullYear(), at.getMonth(), at.getDate(),
+        at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds()]);
   }
 });

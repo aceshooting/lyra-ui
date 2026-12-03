@@ -313,7 +313,9 @@ native layer. Native rendering resets cached GL state after each custom-layer ca
 
 Import `@aceshooting/lyra-map/testing` in Node or jsdom. Use `FakeMap`, `FakeMarker`,
 `FakePopup` and `FakeControl` as constructor replacements in a module mock, or create one map
-per test with `createFakeMap(options)`. Pass a DOM container or `document` for real canvas,
+per test with `createFakeMap(options)`. TypeScript callers can use
+`createFakeLyraMapHost<LyraMapOverlayGroup>({ document })` with the group type from
+`@aceshooting/lyra-ui/components/lr-map.js` to read back their typed sources, layers, images and style overrides. Pass a DOM container or `document` for real canvas,
 marker, popup and control elements. With no document the map's state, camera and events still work.
 
 ```js

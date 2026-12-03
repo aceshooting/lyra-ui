@@ -7766,7 +7766,25 @@
             },
             {
               "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "places month content between the heading and its grid in ${dir}",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "removes the whole header with without-header and keeps the period named once",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
               "test": "renders every leap-year day once, supplies day callbacks and provides the shared legend",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "renders month content under each heading with month context and describes the heading button",
               "target": "calendar",
               "state": "populated"
             },
@@ -35483,6 +35501,12 @@
               "test": "keeps the collapsible legend accessible open and collapsed",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/media/map/map-layers-control.test.ts",
+              "test": "renders standalone, multiple and independently disabled pickers with glyphs and the current value",
+              "target": "map",
+              "state": "populated"
             },
             {
               "file": "src/components/media/map/map-layers-control.test.ts",

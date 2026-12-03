@@ -4,6 +4,7 @@ import { getLyraLocale, localizedGemstoneName, resolveLyraString, setLyraLocale 
 import type { LyraStylePanel } from './style-panel.class.js';
 import '../../lr-style-panel.js';
 import '../../media/flag/flag-peer.js';
+import '../../../translations/fr/shared.js';
 import '../../../translations/fr/forms.js';
 import '../../../translations/fr/utility.js';
 import {
@@ -11,6 +12,7 @@ import {
   applyLyraStyleScope,
   getLyraStyle,
   resetLyraStyle,
+  selectLyraStyleDefaults,
   startLyraStyle,
   setLyraStyle,
   type LyraStyleChangeDetail,
@@ -698,6 +700,50 @@ describe('optional appearance axes', () => {
       expect([...changed].sort()).to.deep.equal(['density', 'surface']);
       expect([getLyraStyle().surface, getLyraStyle().density]).to.deep.equal(['glass', 'compact']);
       expect(root.getAttribute('data-lr-surface')).to.equal('glass');
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+      startLyraStyle();
+    }
+  });
+
+  it('only emits a panel change for the panel whose sheet selection committed', async () => {
+    const host = await fixture<HTMLElement>(html`
+      <div>
+        <lr-style-panel axes="density"></lr-style-panel>
+        <lr-style-panel axes="density"></lr-style-panel>
+      </div>
+    `);
+    const [resetPanel, pickerPanel] = [...host.querySelectorAll<LyraStylePanel>('lr-style-panel')] as [LyraStylePanel, LyraStylePanel];
+    await settled(resetPanel);
+    await settled(pickerPanel);
+    const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+    const doc = document as unknown as Record<symbol, unknown>;
+    const oldLoader = doc[loaderKey];
+    const pending = new Map<string, (loaded: boolean) => void>();
+    doc[loaderKey] = {
+      ensureField: (field: string, value: string) => new Promise<boolean>(resolve => pending.set(`${field}:${value}`, resolve)),
+    };
+    try {
+      startLyraStyle({ defaults: { density: 'compact' } });
+      setLyraStyle({ density: 'comfortable' });
+      const relayed: string[] = [];
+      resetPanel.addEventListener('lr-change', event => { relayed.push(event.detail.style.density); });
+      part<HTMLElement>(resetPanel, 'reset').click();
+      await pickSegment(part<LyraSegmented>(pickerPanel, 'density'), 'touch');
+      expect([...pending.keys()]).to.deep.equal(['density:compact', 'density:touch']);
+      const changed = oneEvent(pickerPanel, 'lr-change');
+      pending.get('density:touch')!(true);
+      expect((await changed).detail.style.density).to.equal('touch');
+      pending.get('density:compact')!(true);
+      await settled(resetPanel);
+      expect(getLyraStyle().density).to.equal('touch');
+      expect(relayed).to.deep.equal([]);
+
+      const reset = selectLyraStyleDefaults(['density']);
+      startLyraStyle({ defaults: { density: 'comfortable' } });
+      pending.get('density:compact')!(true);
+      expect((await reset).density).to.equal('touch');
     } finally {
       if (oldLoader === undefined) delete doc[loaderKey];
       else doc[loaderKey] = oldLoader;

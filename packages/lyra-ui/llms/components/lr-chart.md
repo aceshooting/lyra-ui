@@ -141,7 +141,11 @@ canvas capability becomes available.
     scatter observations with `points`. A band's tooltip, keyboard description, table and CSV include x
     and both bounds. `legend: false` keeps a helper painted while excluding it from the legend, accessible
     summary, keyboard navigation and generated data table. CSV retains all source series; `noTooltip`
-    independently controls hover. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
+    independently controls hover. `fitAxes: false` keeps a series out of automatic linear axis
+    bounds, so a fitted curve, band or reference marker that runs past the observations no longer
+    stretches the x or y axis; it still paints, clipped to the plot area. Explicit `min`/`max`
+    still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
+    Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
     with calendar ticks and nearest observations across independent timelines.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which

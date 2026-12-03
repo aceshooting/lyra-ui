@@ -634,7 +634,10 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       // The focused header control is about to unmount; keep focus inside the calendar.
       const retainsFocus = captureFocusContinuity(this);
       this.scheduleAfterUpdate(() => {
-        if (retainsFocus()) this.renderRoot.querySelector<HTMLElement>('[data-date][tabindex="0"], [part="month-select"], [part="agenda-event"]')?.focus({ preventScroll: true });
+        if (!retainsFocus()) return;
+        const target = this.renderRoot.querySelector<HTMLElement>('[data-date][tabindex="0"]') ??
+          this.renderRoot.querySelector<HTMLElement>('[part="month-select"], [part="agenda-event"]');
+        target?.focus({ preventScroll: true });
       }, 'calendar-header-removal');
     } else if (changed.has('withoutNavigation') && this.withoutNavigation && this.shadowRoot?.activeElement?.matches('[part~="nav"]')) {
       this.shadowRoot.querySelector<HTMLElement>('[part="title"]')?.focus({ preventScroll: true });

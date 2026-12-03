@@ -2070,9 +2070,11 @@ function diagnoseStyleSheets(element: Element, state: StyleState, fields?: Reado
     }
   }
 }
-function emitStyleChange(state: StyleState, changed: readonly (LyraStyleField | 'resolvedMode')[]): void {
-  const style = styleSnapshot(state, window);
-  window.dispatchEvent(new CustomEvent('lr-style-change', { detail: Object.freeze({ style, changed: Object.freeze([...changed]) }) }));
+function emitStyleChange(state: StyleState, changed: (LyraStyleField | 'resolvedMode')[]): LyraStyleChangeDetail {
+  const style = styleSnapshot(state, typeof window === 'undefined' ? undefined : window);
+  const detail = Object.freeze({ style, changed: Object.freeze(changed) });
+  if (typeof document !== 'undefined') window.dispatchEvent(new CustomEvent('lr-style-change', { detail }));
+  return detail;
 }
 /** Selects independent axes on the document root. Omitted fields keep their choices; null resets, except accent null clears. */
 export function setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle> {
@@ -2090,6 +2092,10 @@ export function setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyle
     configureStorage(options.storageKey ?? runtimeStorageKey, 'storage' in options ? options.storage : runtimeStorage);
   }
   if (typeof document !== 'undefined' && options?.themeColorMeta !== undefined) configureThemeColor(options.themeColorMeta);
+  return applyStyleChoices(choices).style;
+}
+
+function applyStyleChoices(choices: LyraStyleChoices): LyraStyleChangeDetail {
   markStyleFields(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined));
   const before = readStyleState();
   return commitStyle(before, normalizeStyleChoices(choices, before, runtimeDefaults?.surfaceOpacity ?? DEFAULT_STYLE.surfaceOpacity));
@@ -2116,15 +2122,36 @@ function markStyleFields(fields: readonly LyraStyleField[]): void {
 
 /** Loads the requested optional sheets before applying the selection. A load failure rejects with the field name. */
 export async function selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>> {
-  const fields = STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined);
-  const requested = Object.fromEntries(fields.map(field => [field, choices[field]])) as LyraStyleChoices;
+  return (await selectLyraStyleChange({ choices }))?.style ?? getLyraStyle();
+}
+
+/** @internal Returns the change from this selection so panels need not observe unrelated writes. */
+export function selectLyraStyleChange(
+  selection: { choices: LyraStyleChoices } | { fields: readonly LyraStyleField[] },
+): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
+  const fields = 'choices' in selection
+    ? STYLE_FIELDS.filter(field => readOwnDataValue(selection.choices, field) !== undefined)
+    : selection.fields.filter(field => STYLE_FIELDS.includes(field));
+  const requested = 'choices' in selection
+    ? Object.fromEntries(fields.map(field => [field, selection.choices[field]])) as LyraStyleChoices
+    : undefined;
+  const defaults = runtimeDefaults;
   markStyleFields(fields);
   const versions = new Map(selectionVersions);
-  const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field);
+  const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field) &&
+    (requested !== undefined || defaults === runtimeDefaults);
+  const commit = (): LyraStyleChangeDetail | null => {
+    const remaining = fields.filter(current);
+    if (!remaining.length) return null;
+    return requested
+      ? applyStyleChoices(Object.fromEntries(remaining.map(field => [field, requested[field]])))
+      : applyStyleDefaults(remaining);
+  };
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
-  if (loader) await loadStyleSheets(loader, fields, normalizeStyleChoices(requested, readStyleState()), current);
-  const remaining = fields.filter(current);
-  return remaining.length ? setLyraStyle(Object.fromEntries(remaining.map(field => [field, requested[field]]))) : getLyraStyle();
+  if (!loader) return commit();
+  const before = readStyleState();
+  const next = requested ? normalizeStyleChoices(requested, before) : resetStyleState(fields, before);
+  return loadStyleSheets(loader, fields, next, current).then(commit);
 }
 
 /** Loads the optional sheets a pending state needs for the listed fields; rejects naming a failed field that is still current. */
@@ -2143,17 +2170,11 @@ async function loadStyleSheets(loader: OptionalLookLoader, fields: readonly Lyra
  * The asynchronous form of `resetLyraStyle()`: loads the optional sheets the profile defaults
  * need, as `selectLyraStyle()` does, then resets the fields. A load failure rejects with the field
  * name and leaves every listed field unchanged; a later write to a field during the load wins, and
- * only the remaining fields reset. Without a sheet loader it resets synchronously.
+ * only the remaining fields reset. Starting a new profile cancels a pending reset. Without a sheet
+ * loader it resets synchronously.
  */
 export async function selectLyraStyleDefaults(fields: readonly LyraStyleField[] = STYLE_FIELDS): Promise<Readonly<LyraStyle>> {
-  const listed = fields.filter(field => STYLE_FIELDS.includes(field));
-  markStyleFields(listed);
-  const versions = new Map(selectionVersions);
-  const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field);
-  const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
-  if (loader) await loadStyleSheets(loader, listed, resetStyleState(listed, readStyleState()), current);
-  const remaining = listed.filter(current);
-  return remaining.length ? resetLyraStyle(remaining) : getLyraStyle();
+  return (await selectLyraStyleChange({ fields }))?.style ?? getLyraStyle();
 }
 
 /** Selects a look. When configured, loads its optional stylesheet before committing the change. */
@@ -2172,22 +2193,20 @@ export function selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null |
   };
   return pending ? pending.then(loaded => loaded ? commit() : null) : commit();
 }
-function commitStyle(before: StyleState, next: StyleState): Readonly<LyraStyle> {
+function commitStyle(before: StyleState, next: StyleState): LyraStyleChangeDetail {
   if (typeof document !== 'undefined') {
     next.accent = normalizeAccent(next.accent);
     if (typeof next.accentBackground === 'string') next.accentBackground = normalizeColor(next.accentBackground);
     if (!next.accent) next.accentName = null;
   }
   persistStyle(next);
-  if (typeof document !== 'undefined') {
-    if (applyRootStyle(next)) persistStyle(next);
-    const changed = STYLE_FIELDS.filter(field => field === 'look'
-      ? before.look !== next.look || !tokensEqual(before.tokens, next.tokens)
-      : field === 'accent' ? before.accentName !== next.accentName || !accentsEqual(before.accent, next.accent)
-      : JSON.stringify(before[field as keyof StyleState]) !== JSON.stringify(next[field as keyof StyleState]));
-    emitStyleChange(next, changed);
-  }
-  return styleSnapshot(next, typeof window === 'undefined' ? undefined : window);
+  const browser = typeof document !== 'undefined';
+  if (browser && applyRootStyle(next)) persistStyle(next);
+  const changed = STYLE_FIELDS.filter(field => field === 'look'
+    ? before.look !== next.look || !tokensEqual(before.tokens, next.tokens)
+    : field === 'accent' ? before.accentName !== next.accentName || !accentsEqual(before.accent, next.accent)
+    : JSON.stringify(before[field as keyof StyleState]) !== JSON.stringify(next[field as keyof StyleState]));
+  return emitStyleChange(next, changed);
 }
 /**
  * Applies a state to the document root and keeps the shared system-mode listener in step with it.
@@ -2275,7 +2294,7 @@ export function importLyraStyle(json: string): Readonly<LyraStyle> {
   if (next.surfaceOpacity !== (runtimeDefaults?.surfaceOpacity ?? DEFAULT_STYLE.surfaceOpacity)) next.explicitOpacity = true;
   if (typeof document === 'undefined') return styleSnapshot(next);
   markStyleFields(STYLE_FIELDS);
-  return commitStyle(readStyleState(), next);
+  return commitStyle(readStyleState(), next).style;
 }
 
 /** Reads the persisted selection, falling back to the applied state if persistence failed. */
@@ -2328,6 +2347,10 @@ export function startLyraStyle(options: LyraStyleStartOptions = {}): Readonly<Ly
  * `selectLyraStyleDefaults()` when the defaults can need an optional stylesheet.
  */
 export function resetLyraStyle(fields: readonly LyraStyleField[] = STYLE_FIELDS): Readonly<LyraStyle> {
+  return applyStyleDefaults(fields).style;
+}
+
+function applyStyleDefaults(fields: readonly LyraStyleField[]): LyraStyleChangeDetail {
   const before = readStyleState();
   const next = resetStyleState(fields, before);
   markStyleFields(fields);

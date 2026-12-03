@@ -1,4 +1,4 @@
-import { isValidIsoDate } from './calendar-date.js';
+import { isValidIsoDate, utcDate } from './calendar-date.js';
 import { offsetReader } from './zoned-calendar-day.js';
 
 /** Read the current localized text draft without committing a standalone date input. */
@@ -26,8 +26,12 @@ export function readDateTime(input: string, zone: string): DateTimeValue | undef
   try {
     const offsetAt = zone ? offsetReader(zone) : () => 0;
     let milliseconds = suffix ? Date.parse(input) : wall;
-    // getTimezoneOffset() is minutes behind UTC at that instant, in the browser's own zone.
-    if (!zone && suffix) milliseconds -= new Date(milliseconds).getTimezoneOffset() * 60_000;
+    if (!zone && suffix) {
+      // Preserve historical sub-minute offsets and years below 100 when projecting the local clock.
+      const instant = new Date(milliseconds);
+      const civil = utcDate(instant.getFullYear(), instant.getMonth(), instant.getDate());
+      milliseconds = civil.setUTCHours(instant.getHours(), instant.getMinutes(), instant.getSeconds(), instant.getMilliseconds());
+    }
     if (zone && !suffix) {
       // Offsets on either side of the civil day include both sides of a transition, including
       // half-hour changes and skipped calendar days. Round-trip each proposed instant.

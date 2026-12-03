@@ -96,12 +96,13 @@ export declare class FakePopup extends FakeOverlay {
 type DrawMode = 'line' | 'polygon';
 type Snapshot = { mode: DrawMode; phase: 'drawing' | 'completed' | 'cancelled'; vertices: readonly (readonly [number, number])[] };
 export interface FakeOverlayGroup {
-  sources?: readonly Record<string, unknown>[];
-  layers?: readonly Record<string, unknown>[];
-  images?: readonly Record<string, unknown>[];
-  styleOverrides?: readonly Record<string, unknown>[];
+  readonly sources?: readonly object[] | undefined;
+  readonly layers?: readonly object[] | undefined;
+  readonly images?: readonly object[] | undefined;
+  readonly styleOverrides?: readonly object[] | undefined;
 }
-export interface FakeLyraMapHost extends EventTarget {
+/** Supply the application's overlay group type to preserve its descriptor types on reads and writes. */
+export interface FakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup> extends EventTarget {
   readonly map: FakeMap;
   drawMode: DrawMode | 'none';
   drawingMeasurements: boolean;
@@ -114,18 +115,18 @@ export interface FakeLyraMapHost extends EventTarget {
   completeDrawing(): boolean;
   closeAnchor(): boolean;
   /** Adds or replaces one keyed contribution; `false` for an empty key or a non-object group. */
-  setOverlayGroup(key: string, group: FakeOverlayGroup, options?: { order?: number }): boolean;
+  setOverlayGroup(key: string, group: Group, options?: { order?: number | undefined }): boolean;
   /** Removes a keyed contribution; whether the key was present. */
   removeOverlayGroup(key: string): boolean;
   /** Reads the merged property and group sources and layers; assignment sets the property value. */
-  overlays: { readonly sources?: readonly Record<string, unknown>[]; readonly layers?: readonly Record<string, unknown>[] };
+  overlays: Pick<Group, 'sources' | 'layers'>;
   /** Reads the merged property and group images; assignment sets the property value. */
-  images: readonly Record<string, unknown>[];
+  images: NonNullable<Group['images']>;
   /** Reads the merged property and group overrides; assignment sets the property value. */
-  styleOverrides: readonly Record<string, unknown>[];
+  styleOverrides: NonNullable<Group['styleOverrides']>;
   whenIdle(): Promise<void>;
   whenStyleReady(): Promise<void>;
   whenControlsReady(): Promise<void>;
 }
-export declare function createFakeLyraMapHost(options: { document: Document; map?: FakeMap }): HTMLDivElement & FakeLyraMapHost;
-export declare function createFakeLyraMapHost(options?: { document?: Document; map?: FakeMap }): FakeLyraMapHost;
+export declare function createFakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup>(options: { document: Document; map?: FakeMap }): HTMLDivElement & FakeLyraMapHost<Group>;
+export declare function createFakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup>(options?: { document?: Document; map?: FakeMap }): FakeLyraMapHost<Group>;

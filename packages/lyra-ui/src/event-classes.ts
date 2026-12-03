@@ -2065,6 +2065,17 @@ export class LyraLoadMoreEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEve
 }
 
 /**
+ * Class of every `lr-locale-change` event; `event instanceof LyraLocaleChangeEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraLocaleChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-locale-change']>> {
+  static override readonly eventName = 'lr-locale-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-locale-change']>, options?: LyraEventOptions) {
+    super('lr-locale-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-location-change` event; `event instanceof LyraLocationChangeEvent` is true
  * for the events components dispatch and narrows `detail`.
  */

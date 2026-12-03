@@ -308,6 +308,12 @@ it('paints fitAxes: false helpers without letting them stretch automatic linear 
   expect(scales().y.max).to.be.at.most(150);
   // The excluded band still fills the plot area it crosses.
   expect(pixelAt(el, scales().x.getPixelForValue(15), scales().y.getPixelForValue(120)).slice(0, 3)).to.deep.equal([255, 0, 0]);
+  el.config = { options: { scales: { y: { suggestedMin: 70, suggestedMax: 180 } } } };
+  await el.updateComplete;
+  expect(scales().y.min).to.be.at.most(70);
+  expect(scales().y.max).to.be.at.least(180);
+  expect(scales().y.max).to.be.lessThan(500);
+  el.config = undefined;
   // An explicit bound still wins over the refit extent.
   el.min = 50;
   await el.updateComplete;
@@ -318,6 +324,10 @@ it('paints fitAxes: false helpers without letting them stretch automatic linear 
   await el.updateComplete;
   expect(runtime(el).data.datasets.some(dataset => 'lyraFitAxes' in dataset)).to.equal(false);
   expect(scales().x.min).to.be.at.most(-50);
+  expect(scales().y.max).to.be.at.least(900);
+  el.datasets = [fit, { label: 'No observations', points: [{ x: 10, y: NaN }] }];
+  await el.updateComplete;
+  expect(scales().y.min).to.be.at.most(-300);
   expect(scales().y.max).to.be.at.least(900);
   el.datasets = [fit];
   await el.updateComplete;

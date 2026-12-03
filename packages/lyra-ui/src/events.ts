@@ -1970,6 +1970,12 @@ export type LyraLoadMoreEvent =
   | LyraVirtualListEventMap['lr-load-more'];
 
 /**
+ * `lr-locale-change` — dispatched by `<lr-style-panel>`; detail
+ * `LyraStylePanelEventMap['lr-locale-change']`.
+ */
+export type LyraLocaleChangeEvent = LyraStylePanelEventMap['lr-locale-change'];
+
+/**
  * `lr-location-change` — dispatched by 2 components: `<lr-document-viewer>`, `<lr-ebook-viewer>`;
  * detail union of 2, e.g. `LyraDocumentViewerEventMap['lr-location-change']`.
  */
@@ -4373,6 +4379,7 @@ export interface LyraGlobalEventMap {
   'lr-load-children': LyraLoadChildrenEvent;
   'lr-load-error': LyraLoadErrorEvent;
   'lr-load-more': LyraLoadMoreEvent;
+  'lr-locale-change': LyraLocaleChangeEvent;
   'lr-location-change': LyraLocationChangeEvent;
   'lr-map-anchor-close': LyraMapAnchorCloseEvent;
   'lr-map-anchor-close-request': LyraMapAnchorCloseRequestEvent;
