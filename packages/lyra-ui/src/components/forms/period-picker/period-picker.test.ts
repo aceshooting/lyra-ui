@@ -750,3 +750,116 @@ it('accepts a calendar month that overlaps newly supplied bounds even if both en
   picker.shadowRoot!.querySelector<HTMLButtonElement>('[data-view-start="2026-12-01"]')!.click();
   expect(el.value).to.equal('month:2026-12');
 });
+
+describe('<lr-period-picker> drafts from the reported end', () => {
+  type Cutoff = { name: string; toDate: boolean; today: string; max: string; reportedEnd: boolean };
+  // Every case cuts 2026 at 20 November: under to-date by today or by an earlier max, or by max alone.
+  const cutoffs: Cutoff[] = [
+    { name: 'to-date at today', toDate: true, today: '2026-11-20', max: '', reportedEnd: true },
+    { name: 'to-date at an earlier max', toDate: true, today: '2026-12-15', max: '2026-11-20', reportedEnd: true },
+    { name: 'max without to-date', toDate: false, today: '2026-11-20', max: '2026-11-20', reportedEnd: false },
+  ];
+  type Target = { granularity: string; pickerValue: string; pick: string; value: string; start: string; nominalEnd: string };
+  const targets: Target[] = [
+    { granularity: 'year', pickerValue: '2026', pick: '[data-view-start="2026-01-01"]', value: 'year:2026', start: '2026-01-01', nominalEnd: '2026-12-31' },
+    { granularity: 'month', pickerValue: '2026-11', pick: '[data-view-start="2026-11-01"]', value: 'month:2026-11', start: '2026-11-01', nominalEnd: '2026-11-30' },
+    { granularity: 'week', pickerValue: '2026-11-16/2026-11-22', pick: '[data-date="2026-11-18"]', value: 'week:2026-11-16', start: '2026-11-16', nominalEnd: '2026-11-22' },
+    { granularity: 'day', pickerValue: '2026-11-20', pick: '[data-date="2026-11-20"]', value: 'day:2026-11-20', start: '2026-11-20', nominalEnd: '2026-11-20' },
+  ];
+  const mountCut = (cutoff: Cutoff, value: string, min = '') => fixture<LyraPeriodPicker>(html`<lr-period-picker
+    value=${value} today=${cutoff.today} max=${cutoff.max} min=${min} ?to-date=${cutoff.toDate}
+    granularities="all year month week day custom" locale="en-GB" first-day-of-week="mon"></lr-period-picker>`);
+
+  for (const cutoff of cutoffs) {
+    for (const from of ['year:2026', 'month:2026-11', 'week:2026-11-16', 'day:2026-11-20', 'custom:2026-01-01/2026-11-20']) {
+      it(`${cutoff.name}: seeds an applicable custom draft from ${from}`, async () => {
+        const el = await mountCut(cutoff, from);
+        await openPopup(el);
+        await pressGranularity(el, 'custom');
+        const expected = from === 'custom:2026-01-01/2026-11-20' ? '2026-01-01'
+          : from.startsWith('year') ? '2026-01-01' : from.startsWith('month') ? '2026-11-01'
+          : from.startsWith('week') ? '2026-11-16' : '2026-11-20';
+        const [start, end] = await endpoints(el);
+        expect([start!.value, end!.value]).to.deep.equal([expected, '2026-11-20']);
+        const apply = part<HTMLButtonElement>(el, 'apply');
+        expect(apply.disabled).to.equal(false);
+        const custom = `custom:${expected}/2026-11-20`;
+        if (custom === from) return;
+        const changed = oneEvent(el, 'lr-change');
+        apply.click();
+        const { detail } = await changed;
+        expect(detail.value).to.equal(custom);
+        expect(detail.period).to.deep.equal({ granularity: 'custom', start: expected, end: '2026-11-20' });
+      });
+    }
+
+    for (const target of targets) {
+      const from = target.granularity === 'year' ? 'month:2026-11' : 'year:2026';
+      it(`${cutoff.name}: switching from ${from} to ${target.granularity} selects the period holding the reported end`, async () => {
+        const el = await mountCut(cutoff, from);
+        await openPopup(el);
+        const picker = (await pressGranularity(el, target.granularity))!;
+        expect(picker.value).to.equal(target.pickerValue);
+        const changed = oneEvent(el, 'lr-change');
+        picker.shadowRoot!.querySelector<HTMLButtonElement>(target.pick)!.click();
+        const { detail } = await changed;
+        const end = cutoff.reportedEnd ? '2026-11-20' : target.nominalEnd;
+        expect(detail.value).to.equal(target.value);
+        expect(detail.period).to.deep.equal({ granularity: target.granularity, start: target.start, end });
+        expect(el.period).to.deep.equal(detail.period);
+      });
+    }
+  }
+
+  it('switches back from a finer to-date period to the year and the custom range it reports', async () => {
+    const el = await mountCut(cutoffs[0]!, 'month:2026-11');
+    expect(el.period).to.deep.equal({ granularity: 'month', start: '2026-11-01', end: '2026-11-20' });
+    await openPopup(el);
+    expect((await pressGranularity(el, 'year'))!.value).to.equal('2026');
+    await pressGranularity(el, 'custom');
+    const [start, end] = await endpoints(el);
+    expect([start!.value, end!.value]).to.deep.equal(['2026-11-01', '2026-11-20']);
+    expect((await pressGranularity(el, 'week'))!.value).to.equal('2026-11-16/2026-11-22');
+  });
+
+  it('clamps the seeded custom draft to min and fills it from bounded all time', async () => {
+    const el = await mountCut(cutoffs[0]!, 'year:2026', '2026-03-05');
+    expect(el.period).to.deep.equal({ granularity: 'year', start: '2026-01-01', end: '2026-11-20' });
+    await openPopup(el);
+    await pressGranularity(el, 'custom');
+    let [start, end] = await endpoints(el);
+    expect([start!.value, end!.value]).to.deep.equal(['2026-03-05', '2026-11-20']);
+    expect(part<HTMLButtonElement>(el, 'apply').disabled).to.equal(false);
+    part<HTMLButtonElement>(el, 'trigger').click();
+    await el.updateComplete;
+
+    el.value = 'all';
+    await el.updateComplete;
+    await openPopup(el);
+    await pressGranularity(el, 'custom');
+    [start, end] = await endpoints(el);
+    expect([start!.value, end!.value]).to.deep.equal(['2026-03-05', '2026-11-20']);
+    expect((await pressGranularity(el, 'month'))!.value).to.equal('2026-11');
+  });
+
+  it('leaves the custom draft empty for unbounded all time', async () => {
+    const el = await fixture<LyraPeriodPicker>(html`<lr-period-picker value="all" locale="en-GB"></lr-period-picker>`);
+    await openPopup(el);
+    await pressGranularity(el, 'custom');
+    const [start, end] = await endpoints(el);
+    expect([start!.value, end!.value]).to.deep.equal(['', '']);
+    expect(part<HTMLButtonElement>(el, 'apply').disabled).to.equal(true);
+  });
+
+  it('steps a to-date period to whole earlier periods and reports the cut end when stepping back', async () => {
+    const el = await mountCut(cutoffs[0]!, 'year:2026');
+    expect(part<HTMLButtonElement>(el, 'next').disabled).to.equal(true);
+    let changed = oneEvent(el, 'lr-change');
+    part(el, 'previous').click();
+    expect((await changed).detail.period).to.deep.equal({ granularity: 'year', start: '2025-01-01', end: '2025-12-31' });
+    await el.updateComplete;
+    changed = oneEvent(el, 'lr-change');
+    part(el, 'next').click();
+    expect((await changed).detail.period).to.deep.equal({ granularity: 'year', start: '2026-01-01', end: '2026-11-20' });
+  });
+});

@@ -112,7 +112,9 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * helpers are exported for persistence and server code.
  *
  * Picking a year, month, week or day commits and closes; All time commits on press; a custom range
- * commits on Apply. The previous and next buttons move the period by its own length (a custom
+ * commits on Apply. Each granularity opens on the period holding the current period's reported end
+ * (after `to-date`, clamped to `min`/`max`), and Custom range starts from its reported first and
+ * last day, so a year to date switches to its current month and to an applicable range. The previous and next buttons move the period by its own length (a custom
  * range by its length in days), are unavailable for `all`, and stop at `min`/`max`. Each step is
  * announced politely. Escape and an outside press close the dialog and return focus to the
  * trigger; opening focuses the pressed granularity.
@@ -468,7 +470,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     if (this.disabled) return;
     const current = this.parse(this.value);
     this.draftGranularity = this.resolveDraftGranularity(current?.granularity);
-    this.customDraft = current?.granularity !== 'all' && current?.start ? `${current.start}/${current.end}` : '';
+    const bounds = this.reportedBounds;
+    this.customDraft = bounds ? `${bounds.start}/${bounds.end}` : '';
     this.openingFocus = captureFocusContinuity(this);
     this.open = true;
   }
@@ -477,6 +480,21 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     if (!this.open) return;
     this.restoreFocusOnClose ||= restoreFocus;
     this.open = false;
+  }
+
+  /**
+   * The current period's reported bounds (open `all` ends filled, `to-date` applied) clamped to
+   * `min` and the effective max, or `null` when unbounded or wholly outside them. Drafts for every
+   * granularity start from these, so a switch never lands past the reported end.
+   */
+  private get reportedBounds(): { start: string; end: string } | null {
+    const period = this.period;
+    if (!period?.start || !period.end) return null;
+    const min = this.isoBound(this.min);
+    const max = this.effectiveMax;
+    const start = min && period.start < min ? min : period.start;
+    const end = max && period.end > max ? max : period.end;
+    return start <= end ? { start, end } : null;
   }
 
   private choose(granularity: LyraPeriodGranularity): void {
@@ -666,8 +684,13 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const pickerGranularity: LyraDatePickerGranularity = custom ? 'day' : draft;
     let pickerValue = '';
     if (custom) pickerValue = this.customPeriod ? this.customDraft : this.customDraft.split('/')[0] ?? '';
-    else if (current?.granularity === draft && current.start && current.end) {
-      pickerValue = draft === 'year' ? current.start.slice(0, 4) : draft === 'month' ? current.start.slice(0, 7) : draft === 'week' ? `${current.start}/${current.end}` : current.start;
+    else {
+      // The draft is the period of this granularity holding the reported end.
+      const anchor = this.reportedBounds?.end ?? (current?.granularity === draft ? current.start : null);
+      const week = anchor && draft === 'week' ? this.parse(`week:${anchor}`) : null;
+      if (anchor) {
+        pickerValue = draft === 'year' ? anchor.slice(0, 4) : draft === 'month' ? anchor.slice(0, 7) : week ? `${week.start}/${week.end}` : anchor;
+      }
     }
     return html`<div part="panel">
       ${custom ? this.renderEndpoints() : nothing}

@@ -39,6 +39,24 @@ export const WeekToDate: Story = {
   ></lr-period-picker>`,
 };
 
+export const YearToDate: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A year to date reports 1 Jan to today. Monthly, Weekly, Daily and Custom range open on the period holding that reported end, so Custom range starts as an applicable 1 Jan to today range.',
+      },
+    },
+  },
+  render: () => html`<lr-period-picker
+    value="year:2026"
+    granularities="year month custom"
+    to-date
+    today="2026-11-20"
+    max="2026-11-20"
+  ></lr-period-picker>`,
+};
+
 export const LocalizedCustomDates: Story = {
   render: () => html`<lr-period-picker
     locale="en-GB"
