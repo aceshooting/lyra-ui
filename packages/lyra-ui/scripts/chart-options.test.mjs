@@ -44,7 +44,7 @@ test('optional ordered scales match their canonical and built-in look defaults',
 });
 
 test('palette choices do not import style runtime, components, DOM helpers or chart engines', () => {
-  assert.deepEqual(source.match(/^import .+$/gm), ["import type { LyraThemeTokens, LyraThemeTokenName } from '../theme.js';"]);
+  assert.deepEqual(source.match(/^import .+$/gm), ["import type { LyraThemeTokens, LyraThemeTokenName } from '../../internal/theme-token-types.js';"]);
   assert.doesNotMatch(source, /\b(?:document|window)\s*\.|\bfetch\s*\(|import\(/);
 });
 

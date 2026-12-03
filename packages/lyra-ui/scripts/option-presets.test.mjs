@@ -53,7 +53,7 @@ test('shape maps preserve circle and pill geometry and typography never requests
 test('generated option modules have only erased type imports, never runtime or optional peer imports', () => {
   for (const source of readOptionPresetSources(packageDir)) {
     const output = renderOptionPresetModule(source);
-    assert.deepEqual(output.match(/^import .+$/gm), ["import type { LyraThemeTokens } from '../theme.js';"]);
+    assert.deepEqual(output.match(/^import .+$/gm), ["import type { LyraThemeTokens } from '../../internal/theme-token-types.js';"]);
     assert.equal(output.includes('import('), false);
     assert.equal(output.includes('fetch('), false);
   }
