@@ -189,6 +189,24 @@ describe('lr-map anchorAvoidSides and hidden obstacles', () => {
     await waitUntil(() => avoidArea(map) === undefined, 'a visibility:hidden plain obstacle is ignored');
   });
 
+  it('re-measures when an ancestor hides or shows an obstacle without changing its size', async () => {
+    const { map, bar } = await mountSearch();
+    const holder = document.createElement('div');
+    bar.before(holder); holder.append(bar);
+    map.anchorAvoidSides = [{ element: bar, side: 'block-end' }];
+    await waitUntil(() => avoidArea(map)?.blockStart === 380, 'reserved');
+    holder.style.visibility = 'hidden';
+    await waitUntil(() => avoidArea(map) === undefined, 'an ancestor visibility:hidden releases the reservation');
+    holder.style.visibility = '';
+    await waitUntil(() => avoidArea(map)?.blockStart === 380, 'showing the ancestor again reserves it');
+    holder.classList.add('collapsed-chrome');
+    const sheet = new CSSStyleSheet(); sheet.replaceSync('.collapsed-chrome { visibility: collapse; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    try {
+      await waitUntil(() => avoidArea(map) === undefined, 'an ancestor class change is observed');
+    } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(entry => entry !== sheet); }
+  });
+
   it('ignores obstacles that are not rendered and re-measures when one is shown again', async () => {
     const { map, bar } = await mountSearch();
     map.anchorAvoidSides = [{ element: bar, side: 'block-end' }];

@@ -539,6 +539,67 @@ describe('lr-map public readiness', () => {
     peer.idle = true; peer.fire('idle'); await element.whenIdle();
   });
 
+  for (const failure of ['style', 'sprite', 'tile'] as const) {
+    it(`keeps a loaded map alive through a ${failure} error reported during a basemap swap`, async () => {
+      let loads = 0;
+      const { element, peer } = await mount(el => {
+        el.addEventListener('lr-map-load', () => { loads += 1; });
+        el.strings = { mapInitializationFailed: 'Basemap unavailable' };
+      });
+      await load(element, peer); await waitUntil(() => loads === 1, 'map loaded');
+      const originalError = console.error; let diagnostics = 0;
+      console.error = (...args: unknown[]) => {
+        if (args[0] === 'lr-map:') { diagnostics++; return; }
+        Reflect.apply(originalError, console, args);
+      };
+      try {
+        peer.synchronousStyle = false;
+        element.mapStyle = { version: 8, sources: {}, layers: [], name: `${failure} swap` };
+        await element.updateComplete;
+        const ready = outcome(element.whenStyleReady());
+        // A sprite or glyph fails after its style has loaded; a tile names its source.
+        if (failure === 'sprite') { peer.ready = true; peer.fire('style.load'); }
+        peer.fire('error', failure === 'tile'
+          ? { error: new Error('tile request failed'), sourceId: 'basemap', tile: {} }
+          : { error: new Error(`${failure} request failed`) });
+        await element.updateComplete; await new Promise(resolve => setTimeout(resolve, 0)); await element.updateComplete;
+        expect(diagnostics).to.equal(1);
+        expect(peer.removed, 'the engine is kept').to.equal(false);
+        expect(element.map === (peer as unknown), 'the public map is kept').to.equal(true);
+        expect(element.shadowRoot!.querySelector('[part="error"]') === null, 'no initialization failure').to.equal(true);
+        if (failure === 'style') {
+          await settled(ready);
+          expect((ready.error as Error).name).to.equal('MapReadinessError');
+          await waitUntil(() => element.shadowRoot!.querySelector('[part="configuration-error"]')?.textContent?.includes('Basemap unavailable') === true,
+            'recoverable feedback is shown');
+          // A later basemap recovers the same engine.
+          peer.synchronousStyle = true;
+          element.mapStyle = { version: 8, sources: {}, layers: [], name: 'recovered' };
+          await element.whenStyleReady();
+        } else {
+          if (failure === 'tile') { peer.ready = true; peer.fire('style.load'); }
+          await settled(ready);
+          expect(ready.error).to.equal(undefined);
+        }
+        await element.updateComplete;
+        expect(element.shadowRoot!.querySelector('[part="configuration-error"]') === null, 'feedback clears once a style loads').to.equal(true);
+        expect(element.map === (peer as unknown)).to.equal(true);
+        expect(loads).to.equal(1);
+      } finally { console.error = originalError; }
+    });
+  }
+
+  it('still fails initialization when the engine reports an error before its first style loads', async () => {
+    const { element, peer } = await mount();
+    const ready = outcome(element.whenStyleReady());
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => { if (args[0] !== 'lr-map:') Reflect.apply(originalError, console, args); };
+    try { peer.fire('error', { error: new Error('style request failed') }); await settled(ready); }
+    finally { console.error = originalError; }
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="error"]') !== null, 'initialization failure shown');
+    expect(peer.removed).to.equal(true);
+  });
+
   it('rejects current peer failures with a stable error rather than peer message text', async () => {
     const { element, peer } = await mount();
     const ready = outcome(element.whenStyleReady());

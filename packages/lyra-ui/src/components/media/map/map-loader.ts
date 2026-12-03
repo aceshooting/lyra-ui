@@ -190,7 +190,7 @@ export type MapLibreControlConstructor = new (options?: Record<string, unknown>)
 export interface MaplibreModule {
   Map: new (options: Record<string, unknown>) => MapLibreMapCapability;
   Marker: new (options?: { color?: string }) => MapLibreMarkerCapability;
-  Popup: new (options?: { offset?: number }) => MapLibrePopupCapability;
+  Popup: new (options?: { offset?: number | Readonly<Record<string, readonly [number, number]>> }) => MapLibrePopupCapability;
   /** Present on the full engine; the modular engine ships each control as its own subpath. */
   NavigationControl?: MapLibreControlConstructor;
   ScaleControl?: MapLibreControlConstructor;

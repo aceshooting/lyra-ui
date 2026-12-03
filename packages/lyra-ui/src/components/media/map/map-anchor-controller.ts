@@ -24,6 +24,8 @@ const rankings = new WeakMap<HTMLElement, Set<MapAnchorController>>();
 const RANK = '--_lr-map-anchor-rank';
 /** At most this many open child anchors of one map are placed, in document order. */
 const LIMIT = 16;
+/** Panel distance from its coordinate without an arrow, and the gap an arrow tip keeps from it. */
+const ANCHOR_OFFSET = 12, ANCHOR_ARROW_GAP = 6;
 let raises = 0;
 /** Entries registered while focus is in another anchor go just below its entry, newest highest. */
 let insertions = 0;
@@ -93,6 +95,7 @@ interface MapAnchorPlacement {
   readonly wrapper: HTMLElement;
   readonly arrow: HTMLElement | null;
   readonly arrowPadding: number;
+  readonly offset: number;
   readonly container: HTMLElement;
   readonly fence: HTMLElement;
   readonly direction: 'ltr' | 'rtl';
@@ -447,6 +450,9 @@ export class MapAnchorController {
     const arrow = host.child && wrapper.hasAttribute('data-arrow')
       ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const arrowPadding = Math.max(0, finiteNumber(host.arrowPadding?.() ?? 8, 8));
+    // The arrow hangs its own resolved height past the panel, so the panel stands off by that
+    // height plus a fixed gap; the default arrow keeps the original 12 px distance.
+    const offset = arrow ? ANCHOR_ARROW_GAP + Math.max(0, finiteNumber(Number.parseFloat((arrow.ownerDocument.defaultView ?? window).getComputedStyle(arrow).height), 6)) : ANCHOR_OFFSET;
     const epoch = this.epoch, map = host.map(), coordinates = host.request();
     const document = element.ownerDocument, [style, connection] = host.generations();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();
@@ -497,7 +503,7 @@ export class MapAnchorController {
       };
       const previous = this.placement;
       if (previous?.handle?.isActive() && previous.document === document && previous.map === map && previous.wrapper === wrapper &&
-        previous.arrow === arrow && previous.arrowPadding === arrowPadding && previous.container === container && previous.fence === fence && previous.direction === direction &&
+        previous.arrow === arrow && previous.arrowPadding === arrowPadding && previous.offset === offset && previous.container === container && previous.fence === fence && previous.direction === direction &&
         previous.style === style && previous.connection === connection &&
         previous.boundaries.length === admitted.boundaries.length &&
         previous.boundaries.every((value, index) => value === admitted.boundaries[index]) &&
@@ -510,11 +516,11 @@ export class MapAnchorController {
       this.placement = undefined;
       previous?.handle?.();
       if (!current()) return;
-      const placement: MapAnchorPlacement = { document, map, wrapper, arrow, arrowPadding, container, fence, direction, style, connection,
+      const placement: MapAnchorPlacement = { document, map, wrapper, arrow, arrowPadding, offset, container, fence, direction, style, connection,
         boundaries: admitted.boundaries, safeArea: edges, rect: pointRect, current, publish };
       this.placement = placement;
       const handle = place({ contextElement: container, getBoundingClientRect: () => placement.rect }, wrapper, {
-        placement: 'top', strategy: 'absolute', offset: 12, boundary: [fence, ...admitted.boundaries], padding: 8, shiftCrossAxis: true,
+        placement: 'top', strategy: 'absolute', offset, boundary: [fence, ...admitted.boundaries], padding: 8, shiftCrossAxis: true,
         arrow: arrow ?? undefined,
         arrowPadding,
         onPlaced: ({ placement: resolved, arrow: coords }) => {

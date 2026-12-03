@@ -1,3 +1,4 @@
+import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import type { LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 
 /** What the avoidance needs from its map: the allocation, the reading direction and a change hook. */
@@ -124,12 +125,17 @@ export class MapAnchorAvoidance {
     if (!list.length || !view) { this.publish(undefined); return; }
     this.elements = list; this.view = view;
     this.observer = new view.ResizeObserver(this.schedule);
-    // A visibility toggle changes no size, so the obstacles' own presentation attributes are watched too.
+    // A visibility toggle changes no size, so the presentation attributes of each obstacle and of
+    // every ancestor it inherits visibility from are watched too.
     this.mutations = new view.MutationObserver(this.schedule);
     this.observer.observe(this.host.element);
+    const watched = new Set<Element>();
     for (const { element } of list) {
       this.observer.observe(element);
-      this.mutations.observe(element, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+      for (let node: Element | null = element; node && !watched.has(node); node = flattenedParentElement(node)) {
+        watched.add(node);
+        this.mutations.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+      }
     }
     view.addEventListener('scroll', this.schedule, { capture: true, passive: true });
     view.addEventListener('resize', this.schedule, { passive: true });

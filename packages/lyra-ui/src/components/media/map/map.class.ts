@@ -1123,6 +1123,23 @@ export interface LyraMapGeoJsonDataLayer extends LyraMapInteractionOptions {
 const MAX_MAP_MARKERS = 2_000;
 /** MarkerOptions.color's documented default in both renderers, retained for invalid authored paint. */
 const MAPLIBRE_DEFAULT_MARKER_COLOR = '#3fb1ce';
+/**
+ * Per-anchor popup offsets for the engine's default pin (27x41 px, centred 14 px above its
+ * coordinate, head radius 13.5 px), each pushed a further 6 px outward so the popup also clears
+ * the 4 px selection and focus rings drawn around the marker. Without an explicit offset the
+ * engine applies the same pin geometry with no room for those rings; a scalar offset would ignore
+ * the pin entirely and cover it.
+ */
+const MARKER_POPUP_OFFSET = (() => {
+  const clear = 6, head = 13.5, diagonal = head / Math.SQRT2, top = 34.5, bottom = 6.5, centre = 24.6;
+  return Object.freeze({
+    top: [0, bottom + clear], 'top-left': [0, bottom + clear], 'top-right': [0, bottom + clear],
+    bottom: [0, -(top + clear)],
+    'bottom-left': [diagonal + clear, -(centre + diagonal + clear)],
+    'bottom-right': [-(diagonal + clear), -(centre + diagonal + clear)],
+    left: [head + clear, -centre], right: [-(head + clear), -centre],
+  } satisfies Record<string, [number, number]>);
+})();
 
 export interface LyraMapMarker {
   /** Optional explicit business identity. Explicit IDs are trimmed and must be nonempty; the
@@ -4454,6 +4471,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private invalidDataLayerModel = false;
   @state() private dataLayerIssue = false;
   private pendingDataLayerIssue = false;
+  /** A basemap replacement the engine reported an error for while it loaded. The previous
+   * engine, camera and caller-owned state stay live; the next loaded style clears it. */
+  @state() private styleIssue = false;
+
+  private setStyleIssue(issue: boolean): void {
+    if (issue === this.styleIssue) return;
+    this.styleIssue = issue;
+    if (issue && this.isConnected) this.announcements.announceAssertive(this.localize('mapInitializationFailed'));
+  }
 
   private setDataLayerIssue(issue: boolean): void {
     this.pendingDataLayerIssue = issue;
@@ -5827,7 +5853,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Placement and close ownership, once a requested coordinate has loaded the anchor runtime. */
   private anchorController?: MapAnchorController;
-  /** `loading` while the anchor runtime imports; `failed` until a coordinate is requested again. */
+  /** `loading` while the anchor runtime imports; `failed` until a coordinate is requested again
+   * or the map reconnects. */
   private anchorLoad?: 'loading' | 'failed';
   private anchorSyncRequested = false;
   /** `lr-map-anchor` children rendered through the `anchors` slot. */
@@ -5937,7 +5964,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     void loadMapAnchorRuntime().then(() => {
       this.anchorLoad = undefined;
       if (this.isConnected) this.scheduleAnchorSync();
-    }, () => { this.anchorLoad = 'failed'; });
+    }, (error: unknown) => {
+      this.anchorLoad = 'failed';
+      if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-anchor-runtime', `<${this.localName}>: the anchor runtime could not be loaded; anchors stay hidden until a new coordinate, open request or reconnect retries it.`, error);
+    });
     return undefined;
   }
 
@@ -6337,6 +6367,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const ownerWindow = this.ownerDocument.defaultView;
     if (ownerWindow) for (const announcer of this.drawingProgressAnnouncers) announcer.setTimerHost(ownerWindow);
     const generation = ++this._connectGeneration;
+    // A reconnect retries an anchor runtime whose import failed.
+    if (this.anchorLoad === 'failed') this.anchorLoad = undefined;
     this.observeMapInteractionState();
     this.syncAnchorAvoidance();
     this.syncControlsAvoidance();
@@ -6579,7 +6611,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.externalSourceEffects?.dispose(); this.externalSourceEffects = undefined;
     this.externalFeatureWorkStarted = false;
     this.externalSourceIds.clear();
-    this.plannedDataLayerIds.clear(); this.appliedRowRanges.clear(); this.dataLayerIssue = false; this.pendingDataLayerIssue = false; this.groupOrderActive = false; this.basemapOrder?.reset(); this.pendingDrawingTheme = false;
+    this.plannedDataLayerIds.clear(); this.appliedRowRanges.clear(); this.dataLayerIssue = false; this.pendingDataLayerIssue = false; this.styleIssue = false; this.groupOrderActive = false; this.basemapOrder?.reset(); this.pendingDrawingTheme = false;
     this.setControlIssue(undefined);
     this.anchorController?.dispose(); this.childAnchors?.dispose();
     this.cancelMoveReport();
@@ -6701,7 +6733,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // setup failure therefore leaves no half-live map reachable through the public getter.
       this.peerEvents.subscribe(candidate, 'error', event => {
         if (this._map !== candidate) return;
-        if (!this._styleLoaded) { this.failInitialization('initialization-failed'); return; }
+        // Only an engine that never loaded a style fails initialization. Once this instance has
+        // loaded, a style, sprite, glyph or tile failure during a basemap swap keeps the map.
+        if (!this._styleLoaded && !this.mapLoadEmitted) { this.failInitialization('initialization-failed'); return; }
         console.error('lr-map:', event?.error ?? event);
       });
       this.peerEvents.subscribe(candidate, 'load', () => {
@@ -6847,7 +6881,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const style = this.activeMapStyle;
     const current = (): boolean => this.isConnected && this._map === map &&
       connection === this._connectGeneration && styleGeneration === this._styleGeneration && style === this.activeMapStyle;
-    let started = false;
+    let started = false, published = false, swapFailed = false;
     const startRestoration = (): void => {
       if (started || !current()) return;
       started = true;
@@ -6879,7 +6913,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (initial) this.applyMarkers();
       void this.reconcileGeneratedLayers();
       // An anchor requested before the style loaded is placed once its point can be projected.
-      if (this.anchorLngLat) this.scheduleAnchorSync(); else this.childAnchors?.schedule();
+      this.scheduleAnchorSync();
     };
     this.readiness.bind({
       subscribe: (event, listener) => {
@@ -6892,8 +6926,17 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           for (const remove of removers) { try { remove(); } catch { /* Release remaining listeners. */ } }
         };
         try {
-          for (const type of types) removers.push(this.peerEvents.subscribe(map, type, () => {
+          for (const type of types) removers.push(this.peerEvents.subscribe(map, type, (payload: unknown) => {
             if (!active || !current()) return;
+            // A replacement on an engine that has already loaded never retires it. A style that
+            // fails before it loads rejects this style's readiness and keeps the engine for the
+            // next assignment; a sprite, glyph or tile failure lets the style load and restore.
+            // Errors after publication reject idle waits as before.
+            if (event === 'error' && !initial && !published && this.mapLoadEmitted) {
+              this.setStyleIssue(true);
+              if (started || mapOwnValue(payload, 'sourceId') !== undefined) return;
+              swapFailed = true;
+            }
             try {
               if (event === 'style-ready') startRestoration();
               // Thumbnails are decorative: a peer failure while scanning keeps the fallback circles
@@ -6939,12 +6982,16 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           work = this.featureWork; drawingWork = this.drawingWork; sceneWork = this.sceneConfiguration?.work;
         }
       },
-      onStyleReady: generation => { this.emit('lr-map-style-load', { generation } satisfies LyraMapReadinessDetail); },
+      onStyleReady: generation => {
+        published = true;
+        this.setStyleIssue(false);
+        this.emit('lr-map-style-load', { generation } satisfies LyraMapReadinessDetail);
+      },
       onIdle: generation => { this.emit('lr-map-idle', { generation } satisfies LyraMapReadinessDetail); },
       onError: styleWasReady => {
         // A late tile/network failure rejects idle waits without destroying an already rendered
         // map. A new style or reconnect starts a fresh readiness transaction.
-        if (styleWasReady || (this._styleLoaded && !this.preparingFeatures && this.mapLoadEmitted)) return;
+        if (styleWasReady || swapFailed || (this._styleLoaded && !this.preparingFeatures && this.mapLoadEmitted)) return;
         this.scheduleAfterUpdate(() => {
           if (current()) this.failInitialization('initialization-failed');
         }, `map-readiness-failure-${styleGeneration}`);
@@ -9721,7 +9768,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!existing) {
         const marker = new mod.Marker({ color: 'currentColor' }).setLngLat(mapLngLat);
         if (m.unsafeHtml || m.label) {
-          const popup = setPopupContent(new mod.Popup({ offset: 12 }), m);
+          const popup = setPopupContent(new mod.Popup({ offset: MARKER_POPUP_OFFSET }), m);
           marker.setPopup(popup);
           this.configurePopupSemantics(key, marker, popup);
         }
@@ -9734,7 +9781,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         if (!m.unsafeHtml && !m.label) {
           if (popup) existing.setPopup(undefined);
         } else if (!popup) {
-          const nextPopup = setPopupContent(new mod.Popup({ offset: 12 }), m);
+          const nextPopup = setPopupContent(new mod.Popup({ offset: MARKER_POPUP_OFFSET }), m);
           existing.setPopup(nextPopup);
           this.configurePopupSemantics(key, existing, nextPopup);
         } else if (!sameContent) {
@@ -10610,10 +10657,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           ${outlines}
         </div>` : initializationControls.length ? outlines : nothing}
         ${this.renderGeographicScene()}
-        ${this.hashIssue || this.controlIssue || this.sceneControlIssue || this.exportIssue || this.dataLayerIssue || this.featureStateIssue || this.drawingIssue ? html`<div class="configuration-errors">
+        ${this.hashIssue || this.controlIssue || this.sceneControlIssue || this.exportIssue || this.dataLayerIssue || this.styleIssue || this.featureStateIssue || this.drawingIssue ? html`<div class="configuration-errors">
           ${this.hashIssue || this.controlIssue || this.sceneControlIssue ? html`<div part="configuration-error">${this.configurationMessage(this.hashIssue ?? this.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}
           ${this.exportIssue ? html`<div part="configuration-error">${this.localize('mapExportUnavailable')}</div>` : nothing}
-          ${this.dataLayerIssue ? html`<div part="configuration-error">${this.localize('mapInitializationFailed')}</div>` : nothing}
+          ${this.dataLayerIssue || this.styleIssue ? html`<div part="configuration-error">${this.localize('mapInitializationFailed')}</div>` : nothing}
           ${this.featureStateIssue ? html`<div part="configuration-error">${this.localize('mapFeatureStateUnavailable')}</div>` : nothing}
           ${this.drawingIssue ? html`<div part="configuration-error">${this.drawingErrorMessage()}</div>` : nothing}
         </div>` : nothing}

@@ -330,7 +330,34 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     expect(wrapped.hasAttribute('slot')).to.equal(false);
   });
 
+  it('reports a failed anchor runtime import in development and retries it on reconnect', async () => {
+    let imports = 0, fail = true;
+    setMapFeatureImporter(loadMapAnchorRuntime, async () => {
+      imports += 1;
+      if (fail) throw new Error('Runtime chunk unavailable');
+      return anchorRuntime;
+    });
+    let mounted: Awaited<ReturnType<typeof mountMap>> | undefined;
+    const warnings = await captureDevWarnings(async () => {
+      mounted = await mountMap();
+      addAnchor(mounted.map, { lngLat: [-8, 0] });
+      await waitUntil(() => imports === 1, 'one import attempt'); await nextFrame();
+    });
+    expect(warnings.filter(message => message.includes('anchor runtime')).length).to.equal(1);
+    const { map, wrapper, engine } = mounted!;
+    const anchor = map.querySelector('lr-map-anchor')!;
+    expect(base(anchor).hidden).to.equal(true);
+    fail = false;
+    map.remove(); await nextFrame(); await nextFrame();
+    wrapper.append(map);
+    await waitUntil(() => map.map !== undefined && map.map !== (engine as unknown), 'reconnected engine constructed');
+    (map.map as unknown as AnchorMapEngine).fire('load');
+    await placed(anchor);
+    expect(imports).to.equal(2);
+  });
+
   it('imports the shared anchor runtime once for many anchors, keeps them hidden when it fails and retries on a new request', async () => {
+    expectDevWarning('lyra-map-anchor-runtime');
     let imports = 0, fail = true;
     setMapFeatureImporter(loadMapAnchorRuntime, async () => {
       imports += 1;

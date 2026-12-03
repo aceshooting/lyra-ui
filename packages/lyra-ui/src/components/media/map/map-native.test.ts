@@ -237,8 +237,14 @@ describe('lr-map actual modular companion integration', function () {
       expect(map.getPaintProperty('boundary-country', 'line-color')).to.equal('#000000');
     });
 
-    it(`rejects an invalid URL style and shows its fallback in ${engine}`, async () => {
+    it(`rejects an invalid URL style and keeps the loaded map in ${engine}`, async () => {
       const { el } = await mount(element => { element.engine = engine; element.overlays = {}; });
+      const map = peer(el);
+      const originalError = console.error; const diagnostics: unknown[] = [];
+      console.error = (...args: unknown[]) => {
+        if (args[0] === 'lr-map:') { diagnostics.push(args[1]); return; }
+        Reflect.apply(originalError, console, args);
+      };
       const originalFetch = window.fetch;
       const url = new URL('/invalid-map-style.json', location.href).href;
       window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -251,14 +257,15 @@ describe('lr-map actual modular companion integration', function () {
       try {
         el.mapStyle = url; await el.updateComplete;
         expect(await el.whenStyleReady().then(() => false, () => true)).to.equal(true);
-        await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'The failed style shows a fallback');
-        expect(el.map === undefined).to.equal(true);
-        const recovered = oneEvent(el, 'lr-map-load');
-        el.mapStyle = localStyle();
-        await recovered; await el.whenIdle();
-        expect(el.map !== undefined).to.equal(true);
+        await waitUntil(() => el.shadowRoot!.querySelector('[part="configuration-error"]') !== null, 'The failed style shows recoverable feedback');
+        expect(diagnostics.length).to.be.greaterThan(0);
+        expect(el.map === map, 'the loaded engine is kept').to.equal(true);
         expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
-      } finally { window.fetch = originalFetch; }
+        el.mapStyle = localStyle();
+        await el.whenStyleReady(); await el.whenIdle();
+        expect(el.map === map).to.equal(true);
+        expect(el.shadowRoot!.querySelector('[part="configuration-error"]') === null).to.equal(true);
+      } finally { window.fetch = originalFetch; console.error = originalError; }
     });
 
     for (const supersession of ['replacement', 'successive replacements', 'reconnect'] as const) {

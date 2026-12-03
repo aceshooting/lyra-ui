@@ -163,6 +163,27 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     expect(closes.order).to.deep.equal(['request:close-button', 'close:close-button']);
   });
 
+  it('keeps a large arrow tip short of the projected coordinate', async () => {
+    const { map } = await mountMap(element => {
+      element.style.setProperty('--lr-map-anchor-arrow-size', '18px');
+      element.append(slotted());
+      element.anchorLngLat = [0, 0];
+    });
+    const card = content();
+    card.style.inlineSize = '160px';
+    const anchor = addAnchor(map, { content: card });
+    anchor.arrow = true;
+    await placed(anchor);
+    const container = map.shadowRoot!.querySelector('[part="container"]')!;
+    const arrow = () => base(anchor).querySelector<HTMLElement>('[part~="arrow"]');
+    await waitUntil(() => arrow() !== null && getComputedStyle(arrow()!).visibility === 'visible', 'arrow shown');
+    const origin = container.getBoundingClientRect();
+    const tip = arrow()!.getBoundingClientRect();
+    expect(base(anchor).getBoundingClientRect().bottom).to.be.lessThan(origin.top + 160);
+    // The default 6px arrow leaves a 6px gap to the coordinate; a larger arrow keeps that gap.
+    expect(origin.top + 160 - tip.bottom).to.be.closeTo(6, 1);
+  });
+
   it('keeps the arrow the configured distance from the panel corners', async () => {
     const { map, engine } = await mountMap(element => { element.append(slotted()); element.anchorLngLat = [0, 0]; });
     const card = content();
