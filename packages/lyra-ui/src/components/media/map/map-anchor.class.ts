@@ -140,6 +140,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   /** Minimum CSS-pixel distance between the arrow and the panel's corners, so it never sits on a
    * rounded corner. A blank attribute keeps 8; a negative or non-finite value is treated as 0 or 8. */
+  // numeric-guard-exempt: the map anchor controller applies finiteNumber and clamps before placement.
   @property({ attribute: 'arrow-padding', converter: blankNumberConverter(8) }) arrowPadding = 8;
 
   /** Accessible name of the panel, which then becomes a group. A host `aria-label` wins. */

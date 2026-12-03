@@ -17,3 +17,5 @@ The editor archive includes metadata for the new APIs, including ten label and r
 The UI package continues to require a download below 10 MB and at least a 25% unpacked reduction from its historical size. Its file-count reserve remains seven files for the next component.
 
 Chart axis fitting and time-comparison bands, calendar month rendering, map layer controls, style-panel sheet loading and theme-color startup reach the direct component and registration bundles. Generated views load the updated chart and calendar chunks on demand. The map testing host includes overlay groups, and the translations companion includes the style-panel label. The UI archive ships four additional compiled modules or declarations and retains seven files of scaffold headroom.
+
+The CDN archive includes the map layer-change event in its immutable event list. The event name adds 22 unpacked bytes and changes six content-addressed chunk names, bringing the archive to 17,281,215 packed bytes.
