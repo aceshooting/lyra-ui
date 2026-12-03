@@ -193,7 +193,12 @@ export interface LyraTooltipEventMap {
  * holds focus, including one inside a shadow-root trigger.
  * `manual` (in the list, or the standalone `manual` boolean) means only
  * `show()`/`hide()`/`open` move it. `show-delay` and `hide-delay` are independent, so a tooltip
- * can linger after the pointer leaves without also being slow to appear.
+ * can linger after the pointer leaves without also being slow to appear. A pointer that reaches
+ * the bubble within the hide delay keeps a `hover` tooltip open while it rests there (plain text
+ * included); leaving both trigger and bubble, or Escape, closes it. With both `hover` and `click`,
+ * one touch tap is one opening: the click that ends the tap never toggles closed what that tap's
+ * compatibility hover just opened. The bubble resets `white-space`, so content wraps inside it
+ * even when the trigger sits in a `nowrap` context.
  * Motion resolves through `tooltip.show`/`tooltip.hide` in the public animation registry.
  * Content/trigger observers and delayed transitions bind to the current owner window; disconnect
  * and cross-document adoption cancel the old realm before reconnect creates replacements.
@@ -494,6 +499,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    *  rather than by focus, click, or `manual`. Only a pointer-held tooltip has to be re-derived
    *  when the trigger element is swapped out from under it -- see `adoptTrigger`. */
   private openedByPointer = false;
+  /** Set by a touch `pointerdown` on the trigger and consumed by the `click` that ends the same
+   *  tap. A tap also fires compatibility mouse events, so a hover tooltip can already have opened
+   *  before that click arrives; remembering whether it was open when the finger came down keeps
+   *  one tap one opening instead of letting the click toggle it straight back closed. */
+  private touchActivation?: { wasOpen: boolean };
   /** Registered with the shared overlay manager while a virtual-anchor or actionable tooltip is
    *  open, so Escape ownership and focus return remain topmost-stack-aware. */
   private overlayHandle?: OverlayHandle;
@@ -1173,6 +1183,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     trigger.addEventListener('focusin', this.onEnter);
     trigger.addEventListener('focusout', this.onLeave);
     trigger.addEventListener('click', this.onTriggerClick);
+    trigger.addEventListener('pointerdown', this.onTriggerPointerDown);
+    trigger.addEventListener('pointercancel', this.onTriggerPointerCancel);
+    trigger.addEventListener('contextmenu', this.onTriggerPointerCancel);
   }
   private unbindTrigger(trigger: HTMLElement): void {
     trigger.removeEventListener('mouseenter', this.onEnter);
@@ -1180,6 +1193,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     trigger.removeEventListener('focusin', this.onEnter);
     trigger.removeEventListener('focusout', this.onLeave);
     trigger.removeEventListener('click', this.onTriggerClick);
+    trigger.removeEventListener('pointerdown', this.onTriggerPointerDown);
+    trigger.removeEventListener('pointercancel', this.onTriggerPointerCancel);
+    trigger.removeEventListener('contextmenu', this.onTriggerPointerCancel);
+    this.touchActivation = undefined;
     this.focusDescribesTrigger = false;
   }
   /** Whether `trigger` is currently held open by a real user interaction -- the pointer resting
@@ -1278,23 +1295,48 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       if (this.contentSnapshot) this.bindContentObservation(this.contentSnapshot);
       this.syncTriggerA11y();
     }
-    if (this.interactiveContent && (this.isPopupTarget(next) || this.retainsPopupInteraction(event))) return;
+    if (
+      this.interactiveContent
+        ? this.isPopupTarget(next) || this.retainsPopupInteraction(event)
+        : event.type === 'mouseleave' && this.isPopupTarget(next)
+    ) return;
     this.requestTransition(false);
   };
+  private onTriggerPointerDown = (event: PointerEvent): void => {
+    this.touchActivation = event.pointerType === 'touch' ? { wasOpen: this._open } : undefined;
+  };
+  private onTriggerPointerCancel = (): void => {
+    this.touchActivation = undefined;
+  };
   private onTriggerClick = (): void => {
+    const touch = this.touchActivation;
+    this.touchActivation = undefined;
     if (this.disabled) return;
     if (!this.opensOn('click')) return;
     this.syncTriggerA11y();
-    if (this._open) void this.hide();
+    // A tap that began on a closed tooltip opens it, even when the tap's own compatibility hover
+    // already did: toggling here would close what that same tap just opened.
+    if (touch && !touch.wasOpen) void this.show();
+    else if (this._open) void this.hide();
     else void this.show();
   };
-  private onPopupEnter = (): void => {
-    if (!this.interactiveContent || this.isManual) return;
+  private onPopupEnter = (event: Event): void => {
+    if (this.isManual) return;
+    if (!this.interactiveContent) {
+      // Hoverable content (WCAG 1.4.13): a pointer reaching the bubble of a hover tooltip keeps
+      // it open by cancelling the hide that leaving the trigger scheduled.
+      if (event.type === 'mouseenter' && this.opensOn('hover') && this._open && this.delayTimer.pendingDirection === 'hide') {
+        this.cancelPendingTransition();
+      }
+      return;
+    }
     this.cancelPendingTransition();
     void this.show();
   };
   private onPopupLeave = (event: Event): void => {
-    if (!this.interactiveContent || this.isManual || this.retainsPopupInteraction(event)) return;
+    if (this.isManual) return;
+    if (!this.interactiveContent && (event.type !== 'mouseleave' || !this.opensOn('hover') || !this._open)) return;
+    if (this.interactiveContent && this.retainsPopupInteraction(event)) return;
     const next = (event as FocusEvent | MouseEvent).relatedTarget;
     if (
       next !== null

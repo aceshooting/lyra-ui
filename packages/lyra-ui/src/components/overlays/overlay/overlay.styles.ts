@@ -166,6 +166,9 @@ export const tooltipStyles = css`
      shift when an absolute popup's containing block is narrower than its clipping boundary. */
   [part~='popup'] { position: absolute; top: 0; left: 0; z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover)); min-inline-size: 0; inline-size: max-content; max-inline-size: min(var(--max-width, var(--lr-tooltip-max-inline-size, var(--lr-size-20rem))), var(--lr-positioner-available-inline-size, 100vi)); max-block-size: var(--lr-positioner-available-block-size, 100vb); overflow-x: clip; overflow-y: auto; overflow-wrap: anywhere; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-overlay-radius, var(--lr-radius-xs)); background: var(--lr-tooltip-bg, var(--lr-color-neutral)); color: var(--lr-tooltip-color, var(--lr-color-on-neutral)); font-size: var(--lr-font-size-sm); line-height: var(--lr-line-height-compact); box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)); }
   [part~='popup'] { --_lr-popup-exit-transform: none; }
+  /* The bubble lays out its own prose: a trigger inside a nowrap context (a table header, a
+     toolbar) must not push the content onto one line past the maximum inline size. */
+  [part~='popup'] { white-space: normal; }
   ${anchoredPopupSettle}
   /* Keep the arrow outside the scrolling content without allowing content past the panel. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }

@@ -48,6 +48,27 @@ export const FullWidthTrigger: Story = {
   `,
 };
 
+/** A help tooltip in a `nowrap` table header: the bubble still wraps its prose. With a hide delay
+ *  the pointer can move onto the bubble and rest there, and a single touch tap opens it once even
+ *  though `hover` and `click` are both listed. */
+export const InTableHeader: Story = {
+  render: () => html`
+    <table>
+      <thead>
+        <tr>
+          <th style="white-space: nowrap">
+            Energy
+            <lr-tooltip trigger="hover focus click" show-delay="0" hide-delay="350"
+              content="Energy produced over the selected period, net of conversion and transmission losses, in kilowatt-hours.">
+              <lr-icon-button slot="trigger" icon="info" aria-label="About energy"></lr-icon-button>
+            </lr-tooltip>
+          </th>
+        </tr>
+      </thead>
+    </table>
+  `,
+};
+
 /** `content` beside a named trigger written across lines: the indentation left in the default
  *  slot is whitespace only, so it counts as nothing slotted and `content` paints and describes. */
 export const ContentWithNamedTrigger: Story = {
