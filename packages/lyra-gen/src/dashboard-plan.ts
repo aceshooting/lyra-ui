@@ -7,6 +7,7 @@ import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView
 export interface LyraDashboardPlanWarning {
   readonly nodeId: string;
   readonly code: 'param.unowned' | 'live.undeclared' | 'repeat.template' | 'panel.empty' | 'query.unknown';
+  /** English explanation for developer review; localize user-facing text from `code`. */
   readonly message: string;
 }
 /** One argument of a bound query: a literal value or a read of a state pointer. */
@@ -167,7 +168,10 @@ export interface LyraDashboardDryRunPanel {
   readonly status: LyraDashboardDryRunStatus;
   /** Names of the queries run for this panel (itself and descendants). */
   readonly queries: readonly string[];
-  /** Generic, never raw error text. */
+  /**
+   * Generic English explanation for developer review, never raw error text. `status` is the stable
+   * code: present localized application text keyed by it instead of this message.
+   */
   readonly message?: string;
 }
 export interface LyraDashboardDryRun {

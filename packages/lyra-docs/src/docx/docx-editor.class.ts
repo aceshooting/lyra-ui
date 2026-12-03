@@ -1716,20 +1716,27 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     align();
     // Firefox can scroll the content again after focusin settles, toward the oversized field host, and
     // push an already visible control out of the clip. Re-align once per frame on scrolls that land
-    // shortly after this focus, so a later user scroll inside the dialog is never pulled back.
+    // shortly after this focus. The window ends early on the first wheel, touch, pointer press or
+    // key press, so a user scroll inside the dialog is never pulled back.
     const content = popover?.shadowRoot?.querySelector<HTMLElement>('[part~="content"]');
     const view = this.ownerDocument.defaultView;
     if (!content || !view) return;
     let frame = 0;
+    const intents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     const onScroll = (): void => {
       if (frame) return;
       frame = view.requestAnimationFrame(() => { frame = 0; if (owned()) align(); });
     };
-    content.addEventListener('scroll', onScroll, { passive: true });
-    view.setTimeout(() => {
+    const stop = (): void => {
+      view.clearTimeout(timer);
       content.removeEventListener('scroll', onScroll);
+      for (const type of intents) content.removeEventListener(type, stop, { capture: true });
       if (frame) view.cancelAnimationFrame(frame);
-    }, 500);
+      frame = 0;
+    };
+    content.addEventListener('scroll', onScroll, { passive: true });
+    for (const type of intents) content.addEventListener(type, stop, { capture: true, passive: true });
+    const timer = view.setTimeout(stop, 500);
   }
 
   // A picture drag claims its press inside the document, before it can bubble to the popover.

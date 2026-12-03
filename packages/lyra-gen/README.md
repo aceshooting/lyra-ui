@@ -335,7 +335,7 @@ deltas into validated views; `bridge.resolveData(chunk)` reconciles AI SDK data 
 deterministic summary of what the user sees and edited for the next model turn, never emitting private
 or sensitive-field values. `exportViewData()`, `toCsv()` and `exportPrintableHtml()` (`data-export.js`)
 export panel data and a script-free printable document; `copyDashboardPanel()` (`dashboard-copy.js`)
-copies a panel between views as a validated insertion. `planDashboard()` and `dryRunDashboard(view, catalog, { queryProvider })` (`dashboard-plan.js`) describe each panel's data sources and controls and run every bound query once, without actions or state changes, so a host can see which panels are ok, empty, failed or oversized before publishing. `import '@aceshooting/lyra-gen/devtools.js'`
+copies a panel between views as a validated insertion. `planDashboard()` and `dryRunDashboard(view, catalog, { queryProvider })` (`dashboard-plan.js`) describe each panel's data sources and controls and run every bound query once, without actions or state changes, so a host can see which panels are ok, empty, failed or oversized before publishing. Like diagnostics, their `message` text is an English developer explanation; a publishing UI shows localized text keyed by each panel's `status` and each warning's `code`. `import '@aceshooting/lyra-gen/devtools.js'`
 registers `<lr-gen-devtools>`, a read-only development inspector (`inspector.target = view`) that
 production bundles leave out when it is only imported in development builds.
 

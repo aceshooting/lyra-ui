@@ -656,6 +656,19 @@ export async function runImageTools(page, check, { createEditor, saveEditor, ass
       assert.ok(bounds.hostHeight > bounds.clipHeight && bounds.nativeHeight < bounds.clipHeight, JSON.stringify(bounds));
       assert.equal(bounds.focused, true); assert.ok(bounds.top >= bounds.clipTop - 2 && bounds.bottom <= bounds.clipBottom + 2, JSON.stringify(bounds));
       assert.deepEqual(await outer(), previous); assert.deepEqual(await editor(page, id).evaluate(element => element.snapshot()), snapshot);
+      // A user scroll right after focus ends the re-align window instead of being pulled back.
+      await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+      const userScroll = await part(page, id, 'image-description-popover').evaluate(async popover => {
+        const content = popover.shadowRoot.querySelector('[part~="content"]');
+        // Let the engine's own focus scrolling settle; the window lasts far longer than these frames.
+        for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+        const aligned = content.scrollTop;
+        content.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true, composed: true }));
+        content.scrollTop = 0;
+        for (let frame = 0; frame < 6; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+        return { aligned, after: content.scrollTop };
+      });
+      assert.ok(userScroll.aligned > 0, JSON.stringify(userScroll)); assert.equal(userScroll.after, 0, JSON.stringify(userScroll));
       await page.keyboard.press('Shift+Tab');
       await editor(page, id).evaluate(element => {
         const style = document.createElement('style'); style.textContent = '[part="image-description"]::part(textarea) {block-size:calc(100vh + 20rem);}';
