@@ -92,7 +92,7 @@ export function lyraThemeBootstrapPlugin({ storage, before, after, storageKey, d
     if (after !== undefined) parts.push(readFileSync(after, 'utf8'));
     return parts.join('\n;\n');
   };
-  const readAsset = key => readFileSync(createRequire(import.meta.url).resolve(`@aceshooting/lyra-ui/${assets.get(key)}`), 'utf8');
+  const readAsset = key => readFileSync(new URL(`../${assets.get(key)}`, import.meta.url), 'utf8');
   const scriptAttributes = () => ({
     ...(inline ? (nonce ? { nonce } : {}) : { src: `${base}${name}` }),
     ...attributes,

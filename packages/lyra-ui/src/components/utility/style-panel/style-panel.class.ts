@@ -10,7 +10,7 @@ import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { monitorIcon, moonIcon, sunIcon } from '../../../internal/icons.js';
 import { GEMSTONE_LABEL_KEYS } from '../../../internal/gemstone-labels.js';
-import { gemstoneGlyph } from '../../../theme/gemstones.js';
+import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
 import {
   LYRA_LOOKS,
   getLyraStyle,
@@ -548,7 +548,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         <div class="controls">${content}</div>
       </lr-popover>`;
     return html`
-      ${axes.includes('accent') ? popup(this.accentLabel(), gemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
+      ${axes.includes('accent') ? popup(this.accentLabel(), renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
         this.renderAxis('accent')) : nothing}
       ${axes.includes('mode') ? html`<lr-icon-button label=${nextModeLabel} title=${nextModeLabel}
         .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}>
