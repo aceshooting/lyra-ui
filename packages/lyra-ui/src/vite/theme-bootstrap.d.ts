@@ -20,8 +20,8 @@ export interface LyraThemeBootstrapPluginOptions {
    * authorize it. A script on another origin then also needs CORS. Default `false`.
    */
   integrity?: boolean | undefined;
-  /** Add the browser chrome color synchronization to the classic script. */
-  themeColorMeta?: boolean | 'surface' | undefined;
+  /** Add the browser chrome color synchronization to the classic script. `{ token }` names the root custom property it reads. */
+  themeColorMeta?: import('../theme/theme.js').LyraThemeColorMeta | undefined;
   /** Serialized to the classic script’s data-lr-theme-defaults attribute. */
   defaults?: import('../theme/theme.js').LyraThemeBootstrapOptions['defaults'] | undefined;
   /** Written as `data-lr-theme-storage-key`; default: the bootstrap's `lyra-theme` key. */

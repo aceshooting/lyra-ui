@@ -138,6 +138,7 @@ export function lyraThemeBootstrapPlugin({ storage, before, after, storageKey, d
   if (defaults !== undefined) attributes['data-lr-theme-defaults'] = JSON.stringify(defaults);
   const policy = restoreAttribute(restore);
   if (policy) attributes['data-lr-theme-restore'] = policy;
+  if (themeColorMeta && typeof themeColorMeta === 'object' && /^--[A-Za-z_][\w-]*$/.test(themeColorMeta.token)) attributes['data-lr-theme-color-token'] = themeColorMeta.token;
   if (modeAttributes?.length) attributes['data-lr-theme-attributes'] = [...modeAttributes].join(' ');
   // Strings and file URLs identify local classic scripts; only the Vite process reads them.
   // Each part runs in its own block: `before`, the bootstrap, the chrome color sync, the

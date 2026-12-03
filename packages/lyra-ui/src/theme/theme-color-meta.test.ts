@@ -142,4 +142,40 @@ describe('document browser chrome color', () => {
       expect(doc.querySelector<HTMLMetaElement>('meta[data-lr-theme-color]')!.content).to.equal('rgb(8, 32, 64)');
     } finally { frame.remove(); }
   });
+
+  it('reads an author page-background token in light and dark, falling back to the surface', async () => {
+    await setColorScheme('light');
+    root.style.setProperty('--lr-color-surface', 'rgb(1 2 3)');
+    root.style.setProperty('--test-page-bg', 'rgb(200 210 220)');
+    startLyraStyle({ storageKey: key, themeColorMeta: { token: '--test-page-bg' } });
+    expect(managed()!.content).to.equal('rgb(200, 210, 220)');
+    root.style.setProperty('--test-page-bg', 'rgb(5 6 7)');
+    setLyraStyle({ mode: 'dark' });
+    expect(managed()!.content).to.equal('rgb(5, 6, 7)');
+    // The runtime follows a policy-less start with the token the managed tag recorded.
+    startLyraStyle({ storageKey: key });
+    expect(managed()!.content).to.equal('rgb(5, 6, 7)');
+    root.style.removeProperty('--test-page-bg');
+    setLyraStyle({});
+    expect(managed()!.content).to.equal('rgb(1, 2, 3)');
+    startLyraStyle({ storageKey: key, themeColorMeta: true });
+    root.style.setProperty('--test-page-bg', 'rgb(9 9 9)');
+    setLyraStyle({});
+    expect(managed()!.content).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('applies the token in the first-paint script and ignores a malformed token', async () => {
+    const script = createLyraThemeBootstrap({ storageKey: key, themeColorMeta: { token: '--page-bg' } });
+    expect(script).to.include('"--page-bg"');
+    expect(createLyraThemeBootstrap({ themeColorMeta: { token: 'x;y' } })).not.to.include('x;y');
+    const frame = document.createElement('iframe');
+    frame.srcdoc = `<!doctype html><head><style>:root{--lr-color-surface:rgb(1 2 3);--page-bg:rgb(30 40 50)}</style>
+      <script>${script}</script></head><body></body>`;
+    const loaded = oneEvent(frame, 'load');
+    document.body.append(frame);
+    try {
+      await loaded;
+      expect(frame.contentDocument!.querySelector<HTMLMetaElement>('meta[data-lr-theme-color]')!.content).to.equal('rgb(30, 40, 50)');
+    } finally { frame.remove(); }
+  });
 });

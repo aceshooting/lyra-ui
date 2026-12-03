@@ -67,3 +67,28 @@ it('accepts native slotted terms and rich descriptions instead of the item fallb
   expect(getComputedStyle(list.querySelector('dd[data-align="end"]')!).textAlign).to.equal('end');
   await expect(list).to.be.accessible();
 });
+
+it('renders a decorative leading icon or swatch before a generated label', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list dir="rtl" .items=${[
+      { label: 'Power', value: 3, icon: 'bolt' },
+      { label: 'Grid', value: 4, swatch: 'rgb(255, 0, 0)' },
+      { label: 'Bad', value: 5, swatch: 'not-a-color' },
+      { label: 'Plain', value: 6 },
+    ]}></lr-description-list>
+  `);
+  const terms = [...list.shadowRoot!.querySelectorAll<HTMLElement>('dt[part="label"]')];
+  expect(terms.map((term) => term.textContent!.trim())).to.deep.equal(['Power', 'Grid', 'Bad', 'Plain']);
+  const icon = terms[0]!.querySelector('lr-icon')!;
+  expect(icon.getAttribute('name')).to.equal('bolt');
+  expect(icon.getAttribute('aria-hidden')).to.equal('true');
+  const chip = terms[1]!.querySelector<HTMLElement>('[part~="swatch"]')!;
+  expect(chip.getAttribute('aria-hidden')).to.equal('true');
+  expect(getComputedStyle(chip).backgroundColor).to.equal('rgb(255, 0, 0)');
+  expect(chip.getBoundingClientRect().width).to.be.greaterThan(0);
+  // Logical order: in RTL the lead sits to the right of the label text.
+  expect(chip.getBoundingClientRect().left).to.be.greaterThan(terms[1]!.getBoundingClientRect().left);
+  expect(terms[2]!.hasAttribute('data-lead')).to.equal(false);
+  expect(terms[3]!.hasAttribute('data-lead')).to.equal(false);
+  await expect(list).to.be.accessible();
+});

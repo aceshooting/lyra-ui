@@ -2,7 +2,7 @@
 export type ThemeColorSurfaces = Record<string, readonly string[]>;
 
 /** Also serialized as a classic script. Keep the function closed over its arguments. */
-export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, beforePaint = false): void {
+export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, beforePaint = false, token?: string | null): void {
   const view = doc.defaultView;
   const head = doc.head;
   if (!view || !head) return;
@@ -17,6 +17,10 @@ export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, 
   const first = head.querySelector(selector);
   if (first !== meta) head.insertBefore(meta, first);
   const owned = meta;
+  // An omitted token inherits the one the first-paint script recorded on its managed tag.
+  if (token === undefined) token = owned.getAttribute('data-lr-theme-color-token');
+  else if (token) owned.setAttribute('data-lr-theme-color-token', token);
+  else owned.removeAttribute('data-lr-theme-color-token');
   function paint(): void {
     if (!owned.isConnected) return;
     const style = view!.getComputedStyle(root);
@@ -24,7 +28,8 @@ export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, 
     const mode = root.getAttribute('data-lr-theme') ?? root.getAttribute('data-lr-mode');
     const dark = mode === 'dark' || (mode !== 'light' && view!.matchMedia?.('(prefers-color-scheme: dark)').matches);
     const fallback = (Object.hasOwn(surfaces, look) ? surfaces[look] : surfaces['shadcn'])![dark ? 1 : 0]!;
-    const surface = style.getPropertyValue('--lr-color-surface').trim() ||
+    const surface = (token ? style.getPropertyValue(token).trim() : '') ||
+      style.getPropertyValue('--lr-color-surface').trim() ||
       style.getPropertyValue('--lr-theme-color-surface-default').trim();
     // Resolve CSS color functions, currentColor and system colors in the document's own realm.
     owned.style.color = style.color;

@@ -34,6 +34,22 @@ export const styles = css`
     font-weight: var(--lr-description-list-label-font-weight, var(--lr-font-weight-medium));
     overflow-wrap: anywhere;
   }
+  [part='label'][data-lead] {
+    display: flex;
+    align-items: center;
+    gap: var(--lr-description-list-lead-gap, var(--lr-space-xs));
+  }
+  [part~='lead'] {
+    flex: none;
+  }
+  [part~='swatch'] {
+    box-sizing: border-box;
+    inline-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
+    block-size: var(--lr-description-list-swatch-size, var(--lr-size-0-75em));
+    border-radius: var(--lr-radius-xs);
+    background: var(--_lr-description-list-swatch);
+    box-shadow: inset 0 0 0 var(--lr-border-width-thin) color-mix(in srgb, currentColor 25%, transparent);
+  }
   [part='value'],
   ::slotted(dd) {
     grid-column: var(--_lr-description-list-value-column);

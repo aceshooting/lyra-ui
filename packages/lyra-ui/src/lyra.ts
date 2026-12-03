@@ -677,6 +677,7 @@ export type {
   LyraLiteChartTableCellKind,
   LyraLiteChartTableCellContext,
   LyraLiteChartTableCellFormatter,
+  LyraLiteChartSeriesColors,
 } from './components/charts/chart/lite-chart.class.js';
 export type { LyraHistogramBinLabelFormatter, LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone } from './components/charts/chart/histogram.class.js';
 export { binValues } from './components/charts/chart/histogram-bin.js';
@@ -1172,6 +1173,7 @@ export type {
   LyraAppRailToggleDetail,
   LyraAppRailResizeDetail,
   LyraAppRailPeekChangeDetail,
+  LyraAppRailPlacement,
 } from './components/layout/app-rail/app-rail.class.js';
 export {
   resolveResponsivePanelEffectiveMode,
@@ -1483,6 +1485,7 @@ export type {
   LyraStyleRestore,
   LyraStyleStartOptions,
   LyraSurface,
+  LyraThemeColorMeta,
   LyraThemeAccent,
   LyraThemeAccentValue,
   LyraThemeSemanticRole,

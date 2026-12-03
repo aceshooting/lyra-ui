@@ -32,3 +32,13 @@ export const RichDetails: Story = {
     </lr-description-list>
   `,
 };
+
+export const WithLeadingIconsAndSwatches: Story = {
+  render: () => html`
+    <lr-description-list style="max-inline-size: 35rem" .items=${[
+      { label: 'Production', value: 1280, icon: 'bolt' },
+      { label: 'Consumption', value: 940, swatch: 'var(--lr-color-brand-fill-loud, #2563eb)' },
+      { label: 'Export', value: 340, swatch: '#16a34a' },
+    ]}></lr-description-list>
+  `,
+};

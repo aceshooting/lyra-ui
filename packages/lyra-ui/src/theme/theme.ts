@@ -44,11 +44,23 @@ export interface LyraStyleStorageAdapter {
   set?(key: string, value: string): void;
 }
 
+/** Browser chrome color policy: on, the document surface, or the value of a root custom property. */
+export type LyraThemeColorMeta = boolean | 'surface' | { readonly token: string };
+
+const THEME_COLOR_TOKEN = /^--[A-Za-z_][\w-]*$/;
+function themeColorToken(value: LyraThemeColorMeta | undefined): string | undefined {
+  return value && typeof value === 'object' && typeof value.token === 'string' && THEME_COLOR_TOKEN.test(value.token) ? value.token : undefined;
+}
+
 export interface LyraThemeBootstrapOptions {
   /** Restore from a cookie instead of localStorage. */
   storage?: LyraStyleCookieStorage | undefined;
-  /** Keep browser chrome aligned with the document surface. */
-  themeColorMeta?: boolean | 'surface' | undefined;
+  /**
+   * Keep browser chrome aligned with the document surface. `{ token: '--page-bg' }` reads that
+   * custom property from the root instead of `--lr-color-surface` (falling back to the surface
+   * when it is unset), for a page background that differs from component surfaces.
+   */
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   /** Profile defaults for axes and Glass opacity without a valid saved choice. A null accent keeps the host palette. */
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   /** The localStorage key holding a `{ mode, accent, surface, tokens? }` theme record. */
@@ -77,9 +89,10 @@ export interface LyraStyleStartOptions {
    * Keep browser chrome aligned with the document surface. `false` removes the managed
    * `meta[name="theme-color"]`. Omitted on `startLyraStyle()`, the runtime follows the bootstrap:
    * it keeps a managed tag the bootstrap inserted in sync and creates none otherwise. Omitted on
-   * `setLyraStyle()`, the current policy is kept.
+   * `setLyraStyle()`, the current policy is kept. `{ token: '--page-bg' }` reads that custom
+   * property instead of `--lr-color-surface` (falling back to it when unset), in light and dark.
    */
-  themeColorMeta?: boolean | 'surface' | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   /** Profile defaults for unsaved axes, Glass opacity and subsequent resets until the next start. */
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   /** Storage key for runtime reads and writes until the next start. Defaults to `lyra-theme`. */
@@ -1201,8 +1214,10 @@ function themeColorSurfaces(): ThemeColorSurfaces {
 }
 
 /** @internal Classic opt-in suffix shared with the Vite asset emitter. */
-export function createThemeColorBootstrap(): string {
-  return `;typeof document !== "undefined" && (${syncThemeColorMeta.toString()})(document,${serializeInlineScriptData(themeColorSurfaces())},true);`;
+export function createThemeColorBootstrap(token?: string): string {
+  // The static asset reads its token from the running script's data attribute.
+  const source = token ? serializeInlineScriptData(token) : 'document.currentScript&&document.currentScript.getAttribute("data-lr-theme-color-token")';
+  return `;typeof document !== "undefined" && (${syncThemeColorMeta.toString()})(document,${serializeInlineScriptData(themeColorSurfaces())},true,${source});`;
 }
 
 function bootstrapParts(options: LyraThemeBootstrapOptions): { storageKey: string; model: string } {
@@ -1229,7 +1244,7 @@ export function applyLyraThemeBootstrapForTesting(options: LyraThemeBootstrapOpt
   applyStoredStyleBeforePaint(storageKey, MODE_ATTRIBUTES, ...(helpers as unknown as [
     typeof applyStoredThemeBeforePaint, typeof styleTokenAllowed, typeof readStyleOwnership, typeof resolveStyleStartup, typeof styleMaterial, typeof readStyleCookie,
   ]), JSON.parse(model));
-  if (options.themeColorMeta) syncThemeColorMeta(document, themeColorSurfaces(), true);
+  if (options.themeColorMeta) syncThemeColorMeta(document, themeColorSurfaces(), true, themeColorToken(options.themeColorMeta));
 }
 
 /**
@@ -1268,7 +1283,7 @@ export function createLyraThemeBootstrap(
   const functions = BOOTSTRAP_FUNCTIONS
     .map(helper => helper.toString().replace(/^function\s+[\w$]+/, 'function'));
   const bootstrap = `(${functions[0]})(${serializeInlineScriptData(storageKey)},${serializeInlineScriptData(MODE_ATTRIBUTES)},${functions.slice(1).join(',')},${model});`;
-  return options.themeColorMeta ? bootstrap + createThemeColorBootstrap() : bootstrap;
+  return options.themeColorMeta ? bootstrap + createThemeColorBootstrap(themeColorToken(options.themeColorMeta)) : bootstrap;
 }
 
 /**
@@ -1527,15 +1542,18 @@ let chromeSurfaces: ThemeColorSurfaces | undefined;
 // Undefined follows the managed tag: a bootstrap that inserted one opted the page in.
 let chromePolicy: boolean | undefined;
 
+let chromeToken: string | undefined;
+
 function configureThemeColor(value: LyraStyleStartOptions['themeColorMeta']): void {
   chromePolicy = value === undefined ? undefined : Boolean(value);
+  chromeToken = themeColorToken(value);
   if (value === false) document.head?.querySelector('meta[data-lr-theme-color]')?.remove();
 }
 
 function syncDocumentThemeColor(doc: Document): void {
   if (chromePolicy === false) return;
   if (chromePolicy === undefined && !doc.head?.querySelector('meta[data-lr-theme-color]')) return;
-  syncThemeColorMeta(doc, chromeSurfaces ??= themeColorSurfaces());
+  syncThemeColorMeta(doc, chromeSurfaces ??= themeColorSurfaces(), false, chromeToken ?? (chromePolicy === undefined ? undefined : null));
 }
 let runtimeDefaults: LyraStyleStartOptions['defaults'];
 let lastStyle: StyleState = { ...DEFAULT_STYLE };

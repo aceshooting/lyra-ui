@@ -82,6 +82,12 @@ test('serializes configuration as escaped data-lr-* attributes', () => {
   assert.match(configured({ restore: 'mode' }).transformIndexHtml(page), /data-lr-theme-restore="mode"/);
 });
 
+test('records a chrome color token as an attribute and drops a malformed one', () => {
+  assert.match(configured({ themeColorMeta: { token: '--page-bg' } }).transformIndexHtml(page), /data-lr-theme-color-token="--page-bg"/);
+  assert.doesNotMatch(configured({ themeColorMeta: { token: 'a;b' } }).transformIndexHtml(page), /data-lr-theme-color-token/);
+  assert.doesNotMatch(configured({ themeColorMeta: true }).transformIndexHtml(page), /data-lr-theme-color-token/);
+});
+
 test('honours base and a custom file name', () => {
   assert.match(configured({ fileName: 'assets/boot.js' }, { base: '/app/' }).transformIndexHtml(page), /src="\/app\/assets\/boot\.js"/);
   assert.match(configured({}, { base: './' }).transformIndexHtml(page), /src="\.\/lyra-theme-bootstrap\.js"/);
