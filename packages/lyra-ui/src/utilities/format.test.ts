@@ -317,3 +317,33 @@ it('retains the fractional remainder of bigint quantities beyond the finite Numb
   expect(formatScaledUnit(large, { ...options, maximumSignificantDigits: 2 }))
     .to.equal((10n ** 388n).toString() + '\u202fTW');
 });
+
+it('formats minor units with locale currency placement and native rounding', () => {
+  for (const locale of ['en-US', 'ro', 'ar-EG']) {
+    const options = { style: 'currency', currency: 'RON', minorUnits: 2 } as const;
+    expect(formatNumber('-5', locale, options)).to.equal(new Intl.NumberFormat(locale, options).format(-0.05));
+    expect(formatNumber(-0, locale, options)).to.equal(new Intl.NumberFormat(locale, options).format(-0));
+    for (const value of ['not money', '1.2', 0.1, Infinity]) {
+      expect(formatNumber(value, locale, options)).to.equal(new Intl.NumberFormat(locale, options).format(NaN));
+    }
+  }
+  expect(formatNumber(1995, 'en', { minorUnits: 3, maximumFractionDigits: 2 })).to.equal('2');
+  for (const minorUnits of [-1, 0.5, Infinity]) expect(formatNumber(1n, 'en', { minorUnits })).to.equal('NaN');
+});
+
+it('uses the bigint exponent range for integral output and preserves signed zero', () => {
+  const magnitude = '9'.repeat(320);
+  const options = { useGrouping: false };
+  expect(formatNumber(magnitude, 'en', options)).to.equal(magnitude);
+  expect(formatNumber(BigInt(magnitude + '00'), 'en', { ...options, minorUnits: 2 })).to.equal(magnitude);
+  expect(formatNumber('-' + '0'.repeat(310), 'en', options)).to.equal('-0');
+});
+
+it('keeps padded decimals on the native decimal path and distinguishes blank minor units from signed zero', () => {
+  const padded = '-' + '0'.repeat(310) + '9007199254740993.125';
+  expect(formatNumber(padded, 'de-DE')).to.equal('-9.007.199.254.740.993,125');
+  expect(formatNumber(padded + 'x', 'de-DE')).to.equal(new Intl.NumberFormat('de-DE').format(NaN));
+  const options = { minorUnits: 2, minimumFractionDigits: 2 };
+  expect(formatNumber('  ', 'en', options)).to.equal('0.00');
+  expect(formatNumber(' -000 ', 'en', options)).to.equal('-0.00');
+});

@@ -62,16 +62,17 @@
     "Review on 2026-11-20 under maintainer authorization covered ONLY the 27 light/dark/RTL captures of these 9 stories, which no longer matched their retained baselines: archiveviewer--default, documentviewer-datasetviewer--default, documentviewer-pagerail--mediated, documentviewer-pdfviewer--default, feedback-callout--appearances, form-color-picker--inline-compatibility, layout-page--desktop, slider--default, theming-shadcn--shadcn. Every candidate, baseline and diff image was inspected. The changes are intended: sliders inset their track for endpoint hit targets; archive and dataset viewers shrink to short content, hide entry-kind text visually, word file sizes through Intl and draw no divider under the last row; PDF toolbar and page-rail controls inherit the library font; callouts drop the empty icon-column gap; sticky page regions paint an opaque surface (text antialiasing only); the selected color-picker swatch shows a check icon. The promoted files are the unmodified candidates from the pinned Linux Playwright image, bound to their report hashes: archiveviewer--default/dark.png c70f535d5b4f8d366f2a3f153d928a552c97a5ec90e19d4fdb3fe2495734a8f1; archiveviewer--default/light.png e8658fb8b54383193ceff95158e17030196214047dfed4eb3b4ab8939e0b078d; archiveviewer--default/rtl.png d5658e0127e92b285d936ab666a0cc87780f2b84bd29def695707cec13b82b33; documentviewer-datasetviewer--default/dark.png efc2614dd2ee06699a4befc5325f58ab6540565ffd1b01dee5dfbd414575da40; documentviewer-datasetviewer--default/light.png ab6f927fd684cd1ff9f0fe3c87f2a0ed6edd49bb488dc1ecc0beb6febbf2ab6e; documentviewer-datasetviewer--default/rtl.png 67b0e289a198080f2a35e5b5a38d6b2e6d768eea4713f70aa30316cc69c62ed6; documentviewer-pagerail--mediated/dark.png 947f5c0c77ac5d698f53fd930e2dbf67b632ff0778ccabcbe0d3436bccdd7904; documentviewer-pagerail--mediated/light.png 1e484f531e98d5464df130842df500e68dbda012242a6ef919a077f1ef87a705; documentviewer-pagerail--mediated/rtl.png e7f1b98d0c1e6139542e80c34ff1b05918bb70b04bb612f44f5bf7a7d202fd8b; documentviewer-pdfviewer--default/dark.png 78af6f3c6e4f9a05ed4a0b4ea2a466416d5f124df81a64e8e61a11be765f7d1c; documentviewer-pdfviewer--default/light.png 445da8c68507a7feffdc69ed727de1a3d8badddce6f365c89f6224e30393dde2; documentviewer-pdfviewer--default/rtl.png 32410bf1d611983ddea41cc3ec693249a2c7556bff05a2dbd5cad24108f0cc00; feedback-callout--appearances/dark.png f923838111f09f8b0096ca9ad9fe46522ac5633f6f124c35dd493bd78f339f0c; feedback-callout--appearances/light.png ea2a4c43150108b626d137a4c4c55e11fa58c24856caf1617d3004a867a23c15; feedback-callout--appearances/rtl.png 435082ff38971f1a070fe36bfec1548229c5e04cd72adfb04bd2d21081009ef9; form-color-picker--inline-compatibility/dark.png cbb1e57b7d367617b4ca198508dcab8374425bb83d6992f329ba4b8b8e872669; form-color-picker--inline-compatibility/light.png a969ef90c3a05d1f814b0edff121183eeffa1cb79a24e3b8e6a8b1fc6c081fab; form-color-picker--inline-compatibility/rtl.png 9d9b04305c7b963abf50264617d22ea5a1685abc2c7f5e6c2d452e3311c71230; layout-page--desktop/dark.png f8a7f61b5e2c5c050875e0389d963459f7363c7610f3aba9593ebd7a036d027e; layout-page--desktop/light.png fbf47b87c4cf10c48b34398ef62ccd850ceaa6936635d66be01cc24c139c4eb5; layout-page--desktop/rtl.png 227ef867377ce01025407b69b5b2835530486637ebe72d5869c50bf5674d9d1c; slider--default/dark.png 066eb5c17f9b874b6fa658b23e28ded509ca769f6069042b9c942d6c3bd37eaa; slider--default/light.png 553f2e95b2b190f134ede4f615ec5cdd78d9704a582196b9d9a5b7cef7dd6942; slider--default/rtl.png 5c3e0a5bd6431be785c8f9110f80c1f5186222672b77dc61dd7a9195d984361e; theming-shadcn--shadcn/dark.png fb10df907f08b8ea079bc6d668684fddef133ea14e19744c2ee9ac18a5ed2d48; theming-shadcn--shadcn/light.png 4da601a1231b32e68a6636879085bdb6394d516d87644053fba01865b510705c; theming-shadcn--shadcn/rtl.png 02b660f1a104cd22a350d8dafaf2d0c2cd67fbb567f31354e86d5eeb0fd5bd9a. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-11-20 under maintainer authorization covered ONLY these 17 captures, which no longer matched their retained baselines: archiveviewer--default light/dark/RTL, chunk-inspector--default RTL, documentviewer-csvviewer--quoted-fields light/dark/RTL, documentviewer-datasetviewer--default light/dark/RTL, feedback-callout--appearances light/dark/RTL, neighbor-list--default RTL and theming-shadcn--shadcn light/dark/RTL. Every candidate, baseline and diff image was inspected. The changes are intended: the Storybook Tailwind preflight no longer strips the callout panel's padding and border; the csv and dataset viewers drop the last column's divider because the frame draws that edge; archive file sizes use the short byte symbol; chunk-inspector isolates only the caller title inside the localized page suffix, so the suffix follows the RTL reading order; the neighbor-list direction glyph mirrors under RTL; the radio group's label-to-options gap is now 0.1 of the control height, with options spaced by the separate option gap. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution (feedback-callout light and csv-viewer light are byte-identical to the CI candidates), bound to their report hashes: archiveviewer--default/dark.png 7d6f711e1b86b4affc697c6192ca86fc3c15f7c2aecbf9c551c51f10eb6eaf6c; archiveviewer--default/light.png c63b5617cf97ff8be43a5cf168d7fe372aa4246888bbd8f56eb7db9958c69ff5; archiveviewer--default/rtl.png b6b8ca3243a3dd746d06569cff72f326904e3496f1dae90739abbbc25787174d; chunk-inspector--default/rtl.png 49bd24c0533460d70d0e5d636cd5a42a744d33d4f027478ed56ec5187d7ee04d; documentviewer-csvviewer--quoted-fields/dark.png 2d74d41d5b9bc8798ff25171eebb36c1572cb9a58898cbe2393b6767d020a385; documentviewer-csvviewer--quoted-fields/light.png 287df6ec030234f305ffb514d5ea0f11ba1ed2159f43361584a55844022d212f; documentviewer-csvviewer--quoted-fields/rtl.png f80e34186935600af57a03817b88ab7b6d120df1e500fc417d761091d12f2895; documentviewer-datasetviewer--default/dark.png e5d43ef0598b20fef1f23897ac792b1f84c66933d31b97ceae96083bc3a90479; documentviewer-datasetviewer--default/light.png 920a6f88ecdfe1f5b456644e0355c4e94fdaea427954117bedaa7a20dc05982f; documentviewer-datasetviewer--default/rtl.png 087408064ecd79f16d5fbee419c732cdfa5d3941616bcae890aabd6b6222f970; feedback-callout--appearances/dark.png 1002c5364b472d83d262f51f6bda0ac4887d0ba546bf7a265b6015968af7ccbf; feedback-callout--appearances/light.png 4d7baeecb0c3bee85dedcd49b415de4491c577e31634ef9e813a17342be7de39; feedback-callout--appearances/rtl.png dd21ecd7b4404b88d4eb0067a64a88d107fbe7c0db7f0b7036e518d9a9a6cada; neighbor-list--default/rtl.png 02d60aa670a9d47302278676570575018e83cadce80597b4569bcd7f9067aebd; theming-shadcn--shadcn/dark.png f996bd54258afff9ab852bca34d58b6df633ee5de0cda9230fef89c9b3214ca9; theming-shadcn--shadcn/light.png 491670bd814944a446bec3677f440d3d8abc91ceb00fd8503b2f0d74319102f4; theming-shadcn--shadcn/rtl.png abd4ff5cc5db045baa3095d13c24474748d614cfa831cbf2481bcc20818f7fec. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-11-23 under maintainer authorization covered ONLY the three slider--default light/dark/RTL captures. The candidate and diff images were inspected. The change is intended: the slider label follows the form-control size ladder, which moves the label and track by about 0.2% of the pixels. The promoted files are the unmodified candidates from the pinned Linux Playwright image, bound to their report hashes: slider--default/light.png dda909a929c0f78fd2de2141a48488680efc84429bd45167a51c610755f7bd71; slider--default/dark.png cb1e633ebc58eac78417d159794be0659538171dda46214f770ab3d77f09b0dc; slider--default/rtl.png 87e82ba4e57fda106a97126b216f2b9111e6af8d4b828474c933b86fd0d8b8b5. No other retained baseline or evidence-only capture was approved.",
+    "On 2026-12-03 the maintainer approved the graph--default light, dark and RTL captures. Each label clears its node by two CSS pixels in both directions. The approved light and RTL captures share SHA-256 5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d. The approved dark capture has SHA-256 af7a1ea7d59b1650628c98ffc25788a6352f1150c6694daa30ac0e8c3c8dcaa4.",
     "No assistive technology pairing has been manually verified.",
     "Firefox and WebKit run a per-commit contract subset; their complete suites are weekly/manual.",
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 338,
-    "automatedAccessibility": 337,
+    "componentCount": 339,
+    "automatedAccessibility": 338,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
-    "visualEnrolled": 95,
+    "visualEnrolled": 96,
     "forcedColorsEnrolled": 8,
     "assistiveTechnologyVerified": 0,
     "scaleMeasured": 96
@@ -230,7 +231,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -447,7 +448,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -676,7 +677,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -854,7 +855,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1019,7 +1020,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1210,7 +1211,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1403,7 +1404,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1576,7 +1577,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1784,7 +1785,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -1985,7 +1986,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -2153,7 +2154,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -2456,7 +2457,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -2657,7 +2658,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -2925,7 +2926,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3114,7 +3115,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3296,7 +3297,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -3496,7 +3497,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3679,7 +3680,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3877,7 +3878,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4060,7 +4061,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -4274,7 +4275,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4489,7 +4490,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4674,7 +4675,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4846,7 +4847,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5036,7 +5037,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5230,7 +5231,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -5298,6 +5299,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -5553,7 +5555,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5772,7 +5774,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -5840,6 +5842,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -6074,7 +6077,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6285,7 +6288,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6497,7 +6500,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6671,7 +6674,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6864,7 +6867,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -6932,6 +6935,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -7175,7 +7179,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -7459,7 +7463,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -7634,7 +7638,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -7762,7 +7766,25 @@
             },
             {
               "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "places month content between the heading and its grid in ${dir}",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "removes the whole header with without-header and keeps the period named once",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
               "test": "renders every leap-year day once, supplies day callbacks and provides the shared legend",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "renders month content under each heading with month context and describes the heading button",
               "target": "calendar",
               "state": "populated"
             },
@@ -7875,7 +7897,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -8056,7 +8078,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -8301,7 +8323,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -8538,7 +8560,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -8742,7 +8764,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -8928,7 +8950,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9105,7 +9127,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9280,7 +9302,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9540,7 +9562,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -9616,6 +9638,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -9923,7 +9946,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10130,7 +10153,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10335,7 +10358,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10527,7 +10550,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10745,7 +10768,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -10938,7 +10961,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11115,7 +11138,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11386,7 +11409,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11568,7 +11591,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11771,7 +11794,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11961,7 +11984,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12152,7 +12175,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -12320,7 +12343,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12488,7 +12511,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12705,7 +12728,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -12922,7 +12945,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -13126,7 +13149,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -13350,7 +13373,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -13649,7 +13672,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -13896,7 +13919,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14092,7 +14115,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14257,7 +14280,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14428,7 +14451,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14604,7 +14627,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14837,7 +14860,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15007,7 +15030,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15185,7 +15208,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15373,7 +15396,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15555,7 +15578,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -15776,7 +15799,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15944,7 +15967,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16162,7 +16185,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16372,7 +16395,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16546,7 +16569,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16735,7 +16758,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16927,7 +16950,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -17130,7 +17153,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17320,7 +17343,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17575,7 +17598,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17805,7 +17828,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -18023,7 +18046,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18299,7 +18322,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18371,6 +18394,189 @@
           "src/components/forms/date-picker/date-reporting-zone.test.ts",
           "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-date-time-input",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/date-time-input/date-time-input.test.ts",
+              "test": "relays one combined event per edit, validates partial drafts immediately and names the editors",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/date-time-input/date-time-input.test.ts",
+              "test": "supports keyboard calendar and clock editing, respecting required and readonly",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/date-time-input/date-time-input.test.ts",
+              "test": "contains a long localized field label and both editors at 320px in either direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/date-time-input/date-time-input.test.ts",
+              "test": "contains a long localized field label and both editors at 320px in either direction",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "client-render",
+          "reason": "shadow-dom-query",
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "complete",
+          "stories": [
+            "forms-date-time-input--local",
+            "forms-date-time-input--reporting-zone"
+          ],
+          "axes": [
+            "dark",
+            "light",
+            "narrow",
+            "rtl"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "automated screenshot enrollment"
+            }
+          ],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-12-03",
+          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/date-time-input/date-time-input.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -18497,7 +18703,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18704,7 +18910,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18968,7 +19174,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -19158,7 +19364,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19334,7 +19540,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19521,7 +19727,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19705,7 +19911,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19899,7 +20105,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20113,7 +20319,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20286,7 +20492,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20473,7 +20679,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -20685,7 +20891,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -20753,6 +20959,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -21023,7 +21230,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21202,7 +21409,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -21389,7 +21596,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -21622,7 +21829,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21877,7 +22084,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22069,7 +22276,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22274,7 +22481,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22464,7 +22671,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22636,7 +22843,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22856,7 +23063,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23060,7 +23267,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23254,7 +23461,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23442,7 +23649,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23615,7 +23822,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23790,7 +23997,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23959,7 +24166,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24148,7 +24355,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24338,7 +24545,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24515,7 +24722,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24690,7 +24897,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24901,7 +25108,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25107,7 +25314,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25296,7 +25503,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25504,7 +25711,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25685,7 +25892,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25898,7 +26105,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26093,7 +26300,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26280,7 +26487,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26476,7 +26683,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26647,7 +26854,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26811,7 +27018,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26985,7 +27192,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27153,7 +27360,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27327,7 +27534,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27527,7 +27734,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -27733,7 +27940,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -27904,7 +28111,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -28094,7 +28301,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -28410,7 +28617,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -28654,7 +28861,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -28823,7 +29030,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29016,7 +29223,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29176,7 +29383,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29491,7 +29698,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -29707,7 +29914,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29877,7 +30084,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -30087,7 +30294,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -30155,6 +30362,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -30389,7 +30597,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -30603,7 +30811,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -30839,7 +31047,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31024,7 +31232,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31213,7 +31421,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -31416,7 +31624,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31584,7 +31792,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31801,7 +32009,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32017,7 +32225,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32215,7 +32423,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -32399,7 +32607,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -32606,7 +32814,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32788,7 +32996,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -32980,7 +33188,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33166,7 +33374,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33369,7 +33577,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33560,7 +33768,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33768,7 +33976,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33969,7 +34177,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -34174,7 +34382,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -34242,6 +34450,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -34601,7 +34810,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -34663,6 +34872,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -34892,7 +35102,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -35166,7 +35376,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -35291,6 +35501,12 @@
               "test": "keeps the collapsible legend accessible open and collapsed",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/media/map/map-layers-control.test.ts",
+              "test": "renders standalone, multiple and independently disabled pickers with glyphs and the current value",
+              "target": "map",
+              "state": "populated"
             },
             {
               "file": "src/components/media/map/map-layers-control.test.ts",
@@ -35495,7 +35711,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -35883,7 +36099,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -36292,7 +36508,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -36528,7 +36744,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -36753,7 +36969,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -36966,7 +37182,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37152,7 +37368,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37339,7 +37555,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37656,7 +37872,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -37918,7 +38134,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -38124,7 +38340,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -38352,7 +38568,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -38572,7 +38788,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -38766,7 +38982,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -38961,7 +39177,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -39170,7 +39386,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -39361,7 +39577,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -39603,7 +39819,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -39786,7 +40002,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40023,7 +40239,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40252,7 +40468,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -40424,7 +40640,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40611,7 +40827,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -40866,7 +41082,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41071,7 +41287,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41290,7 +41506,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41490,7 +41706,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -41676,7 +41892,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41864,7 +42080,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42061,7 +42277,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42264,7 +42480,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42426,7 +42642,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42639,7 +42855,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42870,7 +43086,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43097,7 +43313,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43284,7 +43500,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43515,7 +43731,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43709,7 +43925,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43878,7 +44094,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -44078,7 +44294,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -44284,7 +44500,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -44459,7 +44675,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -44627,7 +44843,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -44811,7 +45027,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -45007,7 +45223,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -45082,6 +45298,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -45345,7 +45562,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -45413,6 +45630,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -45657,7 +45875,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -45836,7 +46054,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -46127,7 +46345,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -46359,7 +46577,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -46529,7 +46747,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -46714,7 +46932,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -46882,7 +47100,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47066,7 +47284,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47269,7 +47487,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47464,7 +47682,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47641,7 +47859,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47813,7 +48031,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48004,7 +48222,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -48211,7 +48429,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -48279,6 +48497,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -48523,7 +48742,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48726,7 +48945,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48922,7 +49141,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -49118,7 +49337,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -49298,7 +49517,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -49478,7 +49697,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -49658,7 +49877,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -49860,7 +50079,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -50041,7 +50260,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50218,7 +50437,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50420,7 +50639,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50657,7 +50876,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50877,7 +51096,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51061,7 +51280,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51220,7 +51439,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51434,7 +51653,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -51623,7 +51842,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51801,7 +52020,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -51983,7 +52202,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52199,7 +52418,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -52407,7 +52626,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52587,7 +52806,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52773,7 +52992,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52961,7 +53180,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53154,7 +53373,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -53222,6 +53441,7 @@
           "src/components/charts/chart/chart-active-datum.test.ts",
           "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
+          "src/components/charts/chart/chart-band.property.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
@@ -53470,7 +53690,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53639,7 +53859,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53890,7 +54110,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54154,7 +54374,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -54345,7 +54565,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54563,7 +54783,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54797,7 +55017,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54999,7 +55219,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55170,7 +55390,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55389,7 +55609,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -55594,7 +55814,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55773,7 +55993,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55947,7 +56167,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56158,7 +56378,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -56353,7 +56573,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -56542,7 +56762,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56731,7 +56951,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -56910,7 +57130,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57125,7 +57345,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57321,7 +57541,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57519,7 +57739,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57747,7 +57967,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57939,7 +58159,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58122,7 +58342,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -58307,7 +58527,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58490,7 +58710,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58670,7 +58890,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -58871,7 +59091,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59056,7 +59276,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59271,7 +59491,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -59492,7 +59712,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -59749,7 +59969,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -60043,7 +60263,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -60332,7 +60552,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -60658,8 +60878,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/table/table-accessibility.test.ts",
-              "test": "advertises RTL row activation while preserving selection and nested button ownership",
+              "file": "src/components/data/table/listener-focus-destination.test.ts",
+              "test": "conversation rename keeps a destination chosen by lr-rename",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -60746,7 +60966,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -60791,6 +61011,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/table/listener-focus-destination.test.ts",
           "src/components/data/table/table-accessibility.test.ts",
           "src/components/data/table/table-admission.test.ts",
           "src/components/data/table/table-boundaries.test.ts",
@@ -60968,7 +61189,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61164,7 +61385,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61366,7 +61587,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61557,7 +61778,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61769,7 +61990,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -61949,7 +62170,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62219,7 +62440,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -62234,7 +62455,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 921,
+              "line": 924,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62400,7 +62621,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62594,7 +62815,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62824,7 +63045,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63041,7 +63262,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63215,7 +63436,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63422,7 +63643,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63641,7 +63862,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63844,7 +64065,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -64033,7 +64254,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64234,7 +64455,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -64424,7 +64645,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64610,7 +64831,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64804,7 +65025,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65015,7 +65236,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -65214,7 +65435,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65391,7 +65612,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65565,7 +65786,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65746,7 +65967,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65913,7 +66134,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66130,7 +66351,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66314,7 +66535,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66542,7 +66763,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -66773,7 +66994,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66973,7 +67194,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67157,7 +67378,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67349,7 +67570,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -67597,7 +67818,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67852,7 +68073,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -68080,7 +68301,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68257,7 +68478,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68430,7 +68651,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68604,7 +68825,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68822,7 +69043,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -68877,6 +69098,7 @@
           "src/components/media/video/video-panorama.test.ts",
           "src/components/media/video/video-remediation.test.ts",
           "src/components/media/video/video-sizing-playback.test.ts",
+          "src/components/media/video/video-thumbnail-parser-loading.test.ts",
           "src/components/media/video/video.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -69021,7 +69243,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -69246,7 +69468,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69437,7 +69659,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -69642,7 +69864,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69885,7 +70107,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -70063,7 +70285,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -70280,7 +70502,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -70500,7 +70722,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -70692,7 +70914,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-11-23",
+          "reviewedAt": "2026-12-03",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {

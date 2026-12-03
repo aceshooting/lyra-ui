@@ -37,6 +37,7 @@ export const SHARED_COMPAT_ORDER = Object.freeze([
   'Framework integration',
   'SSR and declarative shadow DOM',
   'Testing form-associated components: `@aceshooting/lyra-ui/testing`',
+  'Testing first-paint theme attributes',
   'Constructing a validated test event: `createLyraEvent()`',
   "Driving a component's real activation path: interaction drivers",
   'Awaiting a lazily registered mount: `waitForLyraElement()` and `waitForToast()`',

@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'لمبا کوڈ سنٹیکس ہائی لائٹنگ توں بغیر وکھایا جاندا اے۔',
   diffViewLabel: 'فرق',
   stylePanelContrast: 'وکھریویں',
+  stylePanelContrastMore: 'اُچا کنٹراسٹ',
   stylePanelMotion: 'ہلجل',
   stylePanelMotionReduce: 'گھٹ ہلجل',
   stylePanelShape: 'شکل',

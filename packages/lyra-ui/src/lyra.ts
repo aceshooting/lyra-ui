@@ -709,6 +709,9 @@ export type {
   LyraChartScaleType,
   LyraChartSampling,
   LyraChartSeries,
+  LyraChartBandPoint,
+  LyraChartZoomAxis,
+  LyraChartZoomLimits,
   LyraChartSnapshotOptions,
   LyraChartSourceCategorySelectDetail,
   LyraChartSourcePointSelectDetail,
@@ -804,6 +807,7 @@ export type {
   LyraMapControlPosition,
   LyraMapControls, LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail,
   LyraMapLayersControlOptions, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerOverlay, LyraMapLayerChangeDetail,
+  LyraMapLayerIcon, LyraMapLayerPicker, LyraMapLayerStandalonePicker,
   LyraMapCameraInterruptDetail, LyraMapCameraInterruptReason,
   LyraMapLegendGradientTick,
   LyraMapNavigationControlOptions,
@@ -1681,6 +1685,8 @@ export type {
   LyraCalendarDayContext,
   LyraCalendarEventMap,
   LyraCalendarFirstDayOfWeek,
+  LyraCalendarMonthContent,
+  LyraCalendarMonthContext,
 } from './components/data/calendar/calendar.class.js';
 
 export type { LyraAppRailEventMap } from './components/layout/app-rail/app-rail.class.js';
@@ -1713,6 +1719,7 @@ export type {
   LyraClipboardWriteSuccess,
 } from './internal/clipboard.js';
 export type { LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
+export type { LyraDateTimeInputEventMap } from './components/forms/date-time-input/date-time-input.class.js';
 export type { LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
 export type { LyraPeriodPickerEventMap } from './components/forms/period-picker/period-picker.class.js';
 export type { LyraDialogEventMap } from './components/overlays/dialog/dialog.class.js';
@@ -2521,7 +2528,7 @@ export type {
 } from './components/agent-tools/change-review/change-review.class.js';
 export type { LyraCodeBlockBaseEventMap, LyraCodeBlockLoadDetail } from './components/conversation/code-block/code-block-base.class.js';
 export type { ShikiHighlighter } from './components/conversation/code-block/shiki-types.js';
-export type { LyraLocaleLoader } from './locale-loader.js';
+export type { LyraLocaleLoader, LyraLocaleLoaderOptions } from './locale-loader.js';
 export type {
   LyraPermissionGrantEventMap,
   PermissionGrantDecision,

@@ -2,7 +2,13 @@ import { html } from 'lit';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-tile-map.js';
 
-export default { title: 'Data/Tile Map', component: 'lr-tile-map', tags: ['autodocs'] } satisfies Meta;
+const meta: Meta = {
+  title: 'Data/Tile Map',
+  component: 'lr-tile-map',
+  tags: ['autodocs'],
+};
+
+export default meta;
 
 export const RegionalOrders: StoryObj = {
   render: () => html`<lr-tile-map label="Orders by country" value-label="Orders" with-data-table

@@ -313,7 +313,9 @@ native layer. Native rendering resets cached GL state after each custom-layer ca
 
 Import `@aceshooting/lyra-map/testing` in Node or jsdom. Use `FakeMap`, `FakeMarker`,
 `FakePopup` and `FakeControl` as constructor replacements in a module mock, or create one map
-per test with `createFakeMap(options)`. Pass a DOM container or `document` for real canvas,
+per test with `createFakeMap(options)`. TypeScript callers can use
+`createFakeLyraMapHost<LyraMapOverlayGroup>({ document })` with the group type from
+`@aceshooting/lyra-ui/components/lr-map.js` to read back their typed sources, layers, images and style overrides. Pass a DOM container or `document` for real canvas,
 marker, popup and control elements. With no document the map's state, camera and events still work.
 
 ```js
@@ -343,6 +345,13 @@ Dispatch `lr-map-draw-complete` with a fixture snapshot to model a user's comple
 Programmatic edits replay the supplied completed snapshot, including its supplied metrics.
 `closeAnchor()` emits cancelable `lr-map-anchor-close-request` before clearing the coordinate,
 then `lr-map-anchor-close` on acceptance. Each host owns its own state.
+
+The host also models the keyed overlay-group contract. `setOverlayGroup(key, group, { order })`
+and `removeOverlayGroup(key)` mirror the real return values. Reading `overlays`, `images` and
+`styleOverrides` returns what the map would render: the value you assigned, then each group's
+entries in ascending `order` and then first-set sequence, as a frozen value that stays identical
+until something changes. Assigning those properties sets the value the groups merge into. The fake
+does not check id uniqueness or admit entries.
 
 ## Right-to-left labels
 

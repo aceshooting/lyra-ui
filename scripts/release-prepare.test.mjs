@@ -370,6 +370,7 @@ test('release preparation fetches published tags before bumping and refuses conf
       'scripts/release-artifacts.mjs',
       'scripts/check-node-version.mjs',
       'packages/lyra-ui/scripts/is-main-module.mjs',
+      'packages/lyra-ui/scripts/check-companion-peer-floors.mjs',
       'packages/lyra-ui/scripts/packed-manifest.mjs',
       '.github/release-qualification.json',
       '.nvmrc',
@@ -465,7 +466,10 @@ test('release preparation checks the exact Node patch and a clean tree before bu
   const bump = source.indexOf("run('pnpm', ['changeset', 'version'])");
   const normalize = source.indexOf('normalizeReleaseChangelog(changelog, version)');
   const install = source.indexOf("run('pnpm', ['install'])");
+  const floors = source.indexOf('await raiseCompanionPeerFloors(repoRoot,');
   const generators = source.indexOf('releasePreparationSteps(released.map');
+  assert.ok(normalize < floors && floors < install,
+    'companion peer floors are raised after the bump and before the lockfile refresh');
   assert.ok(nodeCheck > 0 && nodeCheck < cleanTree, 'the exact Node patch is checked first');
   assert.ok(cleanTree < bump, 'a dirty tree is refused before the bump');
   assert.ok(bump < normalize && normalize < install && install < generators,

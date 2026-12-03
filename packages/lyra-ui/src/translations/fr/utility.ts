@@ -75,6 +75,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Le code long est affiché sans coloration syntaxique.',
   diffViewLabel: 'Diff',
   stylePanelContrast: 'Contraste',
+  stylePanelContrastMore: 'Contraste élevé',
   stylePanelMotion: 'Mouvement',
   stylePanelMotionReduce: 'Mouvement réduit',
   stylePanelShape: 'Forme',

@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: '長いコードはシンタックスハイライトなしで表示されます。',
   diffViewLabel: '差分',
   stylePanelContrast: 'コントラスト',
+  stylePanelContrastMore: 'ハイコントラスト',
   stylePanelMotion: '動き',
   stylePanelMotionReduce: '動きを抑える',
   stylePanelShape: '形状',

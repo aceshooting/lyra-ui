@@ -95,7 +95,14 @@ export declare class FakePopup extends FakeOverlay {
 }
 type DrawMode = 'line' | 'polygon';
 type Snapshot = { mode: DrawMode; phase: 'drawing' | 'completed' | 'cancelled'; vertices: readonly (readonly [number, number])[] };
-export interface FakeLyraMapHost extends EventTarget {
+export interface FakeOverlayGroup {
+  readonly sources?: readonly object[] | undefined;
+  readonly layers?: readonly object[] | undefined;
+  readonly images?: readonly object[] | undefined;
+  readonly styleOverrides?: readonly object[] | undefined;
+}
+/** Supply the application's overlay group type to preserve its descriptor types on reads and writes. */
+export interface FakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup> extends EventTarget {
   readonly map: FakeMap;
   drawMode: DrawMode | 'none';
   drawingMeasurements: boolean;
@@ -107,9 +114,19 @@ export interface FakeLyraMapHost extends EventTarget {
   cancelDrawing(): boolean;
   completeDrawing(): boolean;
   closeAnchor(): boolean;
+  /** Adds or replaces one keyed contribution; `false` for an empty key or a non-object group. */
+  setOverlayGroup(key: string, group: Group, options?: { order?: number | undefined }): boolean;
+  /** Removes a keyed contribution; whether the key was present. */
+  removeOverlayGroup(key: string): boolean;
+  /** Reads the merged property and group sources and layers; assignment sets the property value. */
+  overlays: Pick<Group, 'sources' | 'layers'>;
+  /** Reads the merged property and group images; assignment sets the property value. */
+  images: NonNullable<Group['images']>;
+  /** Reads the merged property and group overrides; assignment sets the property value. */
+  styleOverrides: NonNullable<Group['styleOverrides']>;
   whenIdle(): Promise<void>;
   whenStyleReady(): Promise<void>;
   whenControlsReady(): Promise<void>;
 }
-export declare function createFakeLyraMapHost(options: { document: Document; map?: FakeMap }): HTMLDivElement & FakeLyraMapHost;
-export declare function createFakeLyraMapHost(options?: { document?: Document; map?: FakeMap }): FakeLyraMapHost;
+export declare function createFakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup>(options: { document: Document; map?: FakeMap }): HTMLDivElement & FakeLyraMapHost<Group>;
+export declare function createFakeLyraMapHost<Group extends FakeOverlayGroup = FakeOverlayGroup>(options?: { document?: Document; map?: FakeMap }): FakeLyraMapHost<Group>;

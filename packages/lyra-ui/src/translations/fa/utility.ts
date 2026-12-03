@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'کد طولانی بدون برجسته‌سازی نحوی نمایش داده می‌شود.',
   diffViewLabel: 'تفاوت',
   stylePanelContrast: 'کنتراست',
+  stylePanelContrastMore: 'کنتراست بالا',
   stylePanelMotion: 'حرکت',
   stylePanelMotionReduce: 'حرکت کمتر',
   stylePanelShape: 'شکل',

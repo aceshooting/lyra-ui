@@ -1991,8 +1991,9 @@ assigning `value` itself, which also suppresses the built-in commit. `clear()` a
 writes request nothing, and a date input keeps its calendar's request inside its popup.
 All other events are non-cancelable. `input` is a bubbling/composed native `InputEvent` (including
 the first endpoint of a range); `change` is a bubbling/composed native `Event` for committed
-values. Their typed aliases `lr-input` and `lr-change` carry `{ value, previousValue }` after the corresponding
-native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
+values. Their typed aliases `lr-input` and `lr-change` carry writable `value` and optional
+`previousValue` strings after the corresponding native event. To change the selection, assign
+the picker's `value` property. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
 `lr-clear` (no detail) follows `clear()`'s `input`/`change`. A date input keeps the embedded calendar's
 `lr-view-change` inside its popup. With day-range time controls enabled, `lr-change-request`,
 `lr-input`, and `lr-change` also include `startTime` and `endTime`. Editing a time proposes the
@@ -2409,6 +2410,65 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ---
+
+## `lr-date-time-input`
+
+Experimental form-associated field for one date and time. The calendar and segmented time editor
+follow the field's effective locale. Both editors contribute to one form value under `name`.
+
+```html
+<lr-date-time-input name="expiresAt" label="Expires at" time-zone="Europe/Paris"
+  value="2026-06-15T12:30:00Z" min="2026-06-15T12:00:00Z" required></lr-date-time-input>
+```
+
+Import `@aceshooting/lyra-ui/components/lr-date-time-input.js`. Server rendering emits the
+host, and its calendar and time editor render when the browser upgrades the element.
+
+**Properties:**
+
+- `value: string = ''` — live ISO value. Without a zone it carries a local date and time
+  (`YYYY-MM-DDTHH:mm[:ss]`). With a zone it carries an ISO instant in UTC with a `Z` suffix.
+- `defaultValue: string = ''` — reset value, supplied by the markup's `value` attribute.
+- `timeZone: string = ''` (attribute `time-zone`) — IANA zone for displaying and editing an
+  instant. Local times in a daylight-saving gap are invalid. New entries that fall in a
+  repeated hour use the earlier instant. Changing between named zones keeps the same instant
+  and updates the calendar and clock to the new zone.
+- `min` and `max` bound the value (inclusive). Each accepts a local date-time or an instant
+  with `Z` or an explicit offset. Local date-times are read in `timeZone`; instants keep their
+  moment and are compared on the wall clock of `timeZone`, or of the browser's zone when no zone
+  is set. So `min=${new Date().toISOString()}` on an unzoned field rejects past local times in
+  every zone. The bounds' dates also disable out-of-range days in the calendar popup.
+- Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
+  browser's local date and time.
+- `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
+  the epoch. Use `'any'` to allow any supported time.
+- `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
+  form control conventions. `locale` and `strings` support localized editing and validation.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the
+  editor group.
+
+- `customError` (attribute `custom-error`) supplies a validation message that survives form reset.
+
+**Events:** native `input` and `change` notifications and their typed aliases `lr-input`
+and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
+submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
+`reportValidity()`, and `setCustomValidity()`) for constraint feedback.
+
+**Slots:** `label`, `hint`, and `error` supply field chrome.
+
+**CSS parts:** `form-control` groups the field and its chrome, `form-control-label` wraps its
+`label`, `base` holds the editors, and `date` and `time` expose the respective editor hosts.
+`hint` and `error` hold supporting text and validation feedback.
+
+**Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and
+`click()` activates the date editor when enabled. `getForm()` returns the owning form.
+`resetValidity()` clears the custom error and evaluates the current field constraints.
+
+The caption supports `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`,
+`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. Use
+`--lr-form-control-required-content`, `--lr-form-control-required-color`, and
+`--lr-form-control-required-offset` to style its required marker.
 
 ## `lr-textarea`
 

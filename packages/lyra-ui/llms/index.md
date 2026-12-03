@@ -2,7 +2,7 @@
 
 # Component index
 
-338 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+339 lyra-ui custom elements plus 2 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -34,13 +34,14 @@ Optional peers: `llms/peers.md`. Safe `wa-*`/`sl-*` migration: `llms/migration.m
 by itself, rounded to whole KiB. The shared Lit and Lyra layers are counted again in every entry
 and optional peers are excluded, so a second component usually costs much less than its number.
 
-## Form controls & inputs — `components/forms/` (39)
+## Form controls & inputs — `components/forms/` (40)
 
 - `lr-combobox` · lr-combobox.js · `stable` since `4.0.0` · ~101 KiB gzip — a filterable single/multi select that combines a text input with a listbox.
 - `lr-option` · lr-option.js · `stable` since `4.0.0` · ~34 KiB gzip — a selectable option for `<lr-combobox>` and `<lr-select>`.
 - `lr-select` · lr-select.js · `stable` since `4.0.0` · ~88 KiB gzip — a plain closed-list dropdown: a direct `<lr-*>` counterpart to `<wa-select>`/`<wa-option>`.
 - `lr-date-picker` · lr-date-picker.js · `experimental` since `4.0.0` · ~100 KiB gzip — an inline month-grid calendar for picking a single date or a date range.
 - `lr-date-input` · lr-date-input.js · `experimental` since `4.0.0` · ~115 KiB gzip — a date field with an attached calendar popover.
+- `lr-date-time-input` · lr-date-time-input.js · `experimental` since `unreleased` · ~117 KiB gzip — Edits one date and time with a localized calendar and segmented clock.
 - `lr-textarea` · lr-textarea.js · `stable` since `4.0.0` · ~48 KiB gzip — a multiline plain-text input primitive, form-associated via the `FormAssociated` mixin (see `<lr-chat-composer>`/`<lr-date-input>` for...
 - `lr-button` · lr-button.js · `stable` since `4.0.0` · ~39 KiB gzip — a generic action-button primitive.
 - `lr-icon-button` · lr-icon-button.js · `stable` since `4.0.0` · ~43 KiB gzip — an accessible icon-only action button.
@@ -80,7 +81,7 @@ and optional peers are excluded, so a second component usually costs much less t
 
 - `lr-sparkline` · lr-sparkline.js · `stable` since `4.0.0` · ~33 KiB gzip — a zero-dependency inline SVG trend chart.
 - `lr-stat` · lr-stat.js · `stable` since `4.0.0` · ~38 KiB gzip — a KPI/stat card.
-- `lr-data-grid` · lr-data-grid.js · `experimental` since `4.0.0` · ~165 KiB gzip — a virtualized data grid for client or server data, with sorting, filtering, grouping, trees, paging, pinning, resizing, reordering...
+- `lr-data-grid` · lr-data-grid.js · `experimental` since `4.0.0` · ~166 KiB gzip — a virtualized data grid for client or server data, with sorting, filtering, grouping, trees, paging, pinning, resizing, reordering...
 - `lr-table` · lr-table.js · `stable` since `4.0.0` · ~101 KiB gzip — a sort/select-aware data table.
 - `lr-pagination` · lr-pagination.js · `stable` since `4.0.0` · ~64 KiB gzip — controlled, server-friendly page navigation: a numbered page list with elided gaps, optional first/last controls, an optional item-range...
 - `lr-gauge` · lr-gauge.js · `stable` since `4.0.0` · ~31 KiB gzip — a radial, full-circle ring, or linear meter.
@@ -89,14 +90,14 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-heatmap` · lr-heatmap.js · `stable` since `4.0.0` · ~81 KiB gzip — a Canvas heatmap with a DPR-aware, resize-aware redraw loop.
 - `lr-sequence-strip` · lr-sequence-strip.js · `stable` since `4.0.0` · ~47 KiB gzip — a compact, one-thin-cell-per-item strip visualizing a sequence of categorical states, with an optional secondary per-cell marker.
 - `lr-tree` · lr-tree.js · `stable` since `4.0.0` · ~90 KiB gzip — an expand/collapse hierarchy for graph/document navigation.
-- `lr-tree-item` · lr-tree-item.js · `stable` since `8.0.0` · ~43 KiB gzip — one row of `<lr-tree>`, in either of two child models.
+- `lr-tree-item` · lr-tree-item.js · `stable` since `8.0.0` · ~44 KiB gzip — one row of `<lr-tree>`, in either of two child models.
 - `lr-flow-canvas` · lr-flow-canvas.js · `stable` since `4.0.0` · ~80 KiB gzip — a pannable/zoomable DAG workflow canvas: positions HTML node cards, draws SVG edges between their handles, runs a shared layered...
 - `lr-flow-node` · lr-flow-node.js · `stable` since `4.0.0` · ~31 KiB gzip — the card a workflow node renders as: header/body/toolbar chrome, tool-lifecycle status tones, and the named connection-handle elements...
 - `lr-flow-minimap` · lr-flow-minimap.js · `stable` since `4.0.0` · ~35 KiB gzip — a corner overview map of a `lr-flow-canvas`: scaled node rectangles plus a draggable viewport rectangle, for orientation and fast...
 - `lr-flow-controls` · lr-flow-controls.js · `stable` since `4.0.0` · ~28 KiB gzip — the canvas's button cluster: zoom in/out, fit, and interaction lock, so every flow surface ships the same affordances without hosts...
 - `lr-flow-run-status` · lr-flow-run-status.js · `stable` since `9.0.0` · ~31 KiB gzip — execution-state presentation for a `lr-flow-canvas`: pushes a `FlowRunDecorations` map into the resolved canvas (the canvas itself...
 - `lr-context-meter` · lr-context-meter.js · `stable` since `4.0.0` · ~39 KiB gzip — a segmented bar or ring showing either fixed capacity usage or each category's share of the observed total.
-- `lr-calendar` · lr-calendar.js · `stable` since `4.0.0` · ~45 KiB gzip — responsive calendar with month, agenda, and year views.
+- `lr-calendar` · lr-calendar.js · `stable` since `4.0.0` · ~46 KiB gzip — responsive calendar with month, agenda, and year views.
 - `lr-timeline` · lr-timeline.js · `stable` since `4.0.0` · ~44 KiB gzip — an ordered, connected sequence of past-event rows (an audit trail, an agent action history, a changelog) composed from...
 - `lr-timeline-item` · lr-timeline-item.js · `stable` since `4.0.0` · ~30 KiB gzip — one marker + title + optional timestamp + optional description row inside `<lr-timeline>`'s default slot.
 - `lr-file-tree` · lr-file-tree.js · `stable` since `4.0.0` · ~98 KiB gzip — a file-explorer preset over `<lr-tree>` + `<lr-file-icon>`: path-keyed nodes with git-status/diff-count badges, lazy directory loading...
@@ -136,11 +137,11 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-segmented` · lr-segmented.js · `stable` since `4.0.0` · ~37 KiB gzip — a single-select button row with the WAI-ARIA APG `radiogroup` contract built in: `role="radiogroup"`/`role="radio"`, roving tabindex...
 - `lr-virtual-list` · lr-virtual-list.js · `stable` since `4.0.0` · ~46 KiB gzip — a generic windowed/virtualized list host.
 - `lr-app-rail` · lr-app-rail.js · `stable` since `4.0.0` · ~85 KiB gzip — the library's application sidebar, a responsive navigation rail across three presentations as the *viewport* narrows (not this element's...
-- `lr-app-rail-item` · lr-app-rail-item.js · `stable` since `4.0.0` · ~60 KiB gzip — an explicit icon/label navigation item for `<lr-app-rail>`.
+- `lr-app-rail-item` · lr-app-rail-item.js · `stable` since `4.0.0` · ~61 KiB gzip — an explicit icon/label navigation item for `<lr-app-rail>`.
 - `lr-app-rail-group` · lr-app-rail-group.js · `experimental` since `16.0.0` · ~32 KiB gzip — a titled section of navigation items inside `<lr-app-rail>`.
 - `lr-responsive-panel` · lr-responsive-panel.js · `stable` since `4.0.0` · ~48 KiB gzip — the same slotted content either docked inline in the page's normal layout flow (desktop) or presented as a full-screen/ bottom-sheet...
 - `lr-menu-label` · lr-menu-label.js · `stable` since `8.0.0` · ~25 KiB gzip — a non-interactive section heading inside `<lr-menu>`'s default slot.
-- `lr-menu` · lr-menu.js · `stable` since `4.0.0` · ~67 KiB gzip — the inline semantic controller mapped from `<sl-menu>`.
+- `lr-menu` · lr-menu.js · `stable` since `4.0.0` · ~68 KiB gzip — the inline semantic controller mapped from `<sl-menu>`.
 - `lr-menu-item` · lr-menu-item.js · `stable` since `4.0.0` · ~39 KiB gzip — a single action row inside `<lr-menu>`'s default slot.
 - `lr-dropdown-item` · lr-dropdown-item.js · `stable` since `4.0.0` · ~69 KiB gzip — the Web Awesome-compatible name for a menu item.
 - `lr-menubar` · lr-menubar.js · `experimental` since `21.0.0` · ~76 KiB gzip — Horizontal application menubar with roving focus, RTL-aware arrow navigation, typeahead and hover switching.
@@ -203,7 +204,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-icon` · lr-icon.js · `stable` since `4.0.0` · ~37 KiB gzip — an SVG icon primitive.
 - `lr-visually-hidden` · lr-visually-hidden.js · `stable` since `8.0.0` · ~25 KiB gzip — hides its content from sight while leaving it in the accessibility tree, so screen readers still announce it.
 - `lr-divider` · lr-divider.js · `stable` since `4.0.0` · ~27 KiB gzip — a themeable semantic separator.
-- `lr-format-number` · lr-format-number.js · `stable` since `4.0.0` · ~26 KiB gzip — locale-aware `Intl.NumberFormat` output.
+- `lr-format-number` · lr-format-number.js · `stable` since `4.0.0` · ~27 KiB gzip — locale-aware `Intl.NumberFormat` output.
 - `lr-format-date` · lr-format-date.js · `stable` since `4.0.0` · ~25 KiB gzip — locale-aware `Intl.DateTimeFormat` output.
 - `lr-format-bytes` · lr-format-bytes.js · `stable` since `4.0.0` · ~26 KiB gzip — locale-aware byte-size formatting.
 - `lr-format-duration` · lr-format-duration.js · `experimental` since `unreleased` · ~26 KiB gzip — Displays an elapsed duration in the effective locale.
@@ -211,7 +212,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-known-date` · lr-known-date.js · `stable` since `4.0.0` · ~54 KiB gzip — a date a user already knows (a birthdate, a passport issue/expiry date) collected as three plain, labeled day/month/year number fields in...
 - `lr-random-content` · lr-random-content.js · `stable` since `4.0.0` · ~42 KiB gzip — displays a randomly (or sequentially) chosen subset of its slotted children and hides the rest, for A/B copy testing, testimonial/quote...
 - `lr-tour` · lr-tour.js · `stable` since `4.0.0` · ~60 KiB gzip — - a spotlight-and-step guided walkthrough for first-run onboarding.
-- `lr-style-panel` · lr-style-panel.js · `experimental` since `32.0.0` · ~192 KiB gzip — ready-made appearance controls bound to the document style runtime (`setLyraStyle()`/`getLyraStyle()` from `theme.js`): colour mode...
+- `lr-style-panel` · lr-style-panel.js · `experimental` since `32.0.0` · ~193 KiB gzip — ready-made appearance controls bound to the document style runtime (`setLyraStyle()`/`getLyraStyle()` from `theme.js`): colour mode...
 - `lr-counter` · lr-counter.js · `experimental` since `32.1.0` · ~27 KiB gzip — counts down to a date (or for a duration) or up from one, ticking through years, months, days, hours, minutes and seconds with...
 - `lr-number-ticker` · lr-number-ticker.js · `experimental` since `32.1.0` · ~31 KiB gzip — counts to `value` when it scrolls into view, formatting every frame with `Intl.NumberFormat` in the effective locale.
 - `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~38 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
@@ -221,7 +222,7 @@ and optional peers are excluded, so a second component usually costs much less t
 
 - `lr-flag` · lr-flag.js · `stable` since `4.0.0` · ~35 KiB gzip — a country/language flag.
 - `lr-sequence-playback` · lr-sequence-playback.js · `stable` since `9.0.0` · ~32 KiB gzip — steps a current index through `[0, itemCount)` on a fixed interval (play/pause), the common building block behind ad-hoc play-timers in...
-- `lr-map` · lr-map.js · `stable` since `4.0.0` · ~270 KiB gzip — a modular MapLibre-compatible wrapper with a declarative legend, choropleth GeoJSON layer, markers, and additive `dataLayers` GeoJSON...
+- `lr-map` · lr-map.js · `stable` since `4.0.0` · ~271 KiB gzip — a modular MapLibre-compatible wrapper with a declarative legend, choropleth GeoJSON layer, markers, and additive `dataLayers` GeoJSON...
 - `lr-map-anchor` · lr-map-anchor.js · `experimental` since `30.1.0` · ~28 KiB gzip — rich, interactive content anchored to a coordinate of its `<lr-map>`.
 - `lr-drop-zone` · lr-drop-zone.js · `experimental` since `16.0.0` · ~37 KiB gzip — - a drag-and-drop region wrapper with no file input of its own.
 - `lr-file-input` · lr-file-input.js · `stable` since `4.0.0` · ~54 KiB gzip — a drag-drop + click-to-browse file dropzone.
@@ -247,17 +248,17 @@ and optional peers are excluded, so a second component usually costs much less t
 
 ## Charts — `components/charts/` (13)
 
-- `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — the core Chart.js wrapper used directly and by the typed Chart.js tags plus `<lr-histogram>`.
+- `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — the core Chart.js wrapper used directly and by the typed Chart.js tags plus `<lr-histogram>`.
 - `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~83 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
-- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
-- `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"bar"` default.
-- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
-- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
-- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
-- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
-- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
-- `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~104 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
-- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
+- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
+- `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"bar"` default.
+- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
+- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
+- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
+- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
+- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
+- `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~106 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
+- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~142 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
 - `lr-box-plot` · lr-box-plot.js · `stable` since `4.0.0` · ~59 KiB gzip — a box-and-whisker chart from precomputed five-number summaries (no raw sample data is shipped to the browser).
 - `lr-chart-3d` · lr-chart-3d.js · `experimental` since `30.0.0` · ~46 KiB gzip — a bounded three-dimensional scatter, bubble or source-order line chart over immutable typed columns, with an always-available accessible...
 
@@ -269,7 +270,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-email-viewer` · lr-email-viewer.js · `stable` since `4.0.0` · ~60 KiB gzip — Parses `.eml` messages with the optional `postal-mime` peer and renders their HTML body only after DOMPurify sanitization and inside a...
 - `lr-calendar-viewer` · lr-calendar-viewer.js · `stable` since `4.0.0` · ~55 KiB gzip — Parses `.ics` calendars with the optional `ical.js` peer and renders each VEVENT as plain text, preserving summaries, DATE/DATE-TIME...
 - `lr-archive-viewer` · lr-archive-viewer.js · `stable` since `4.0.0` · ~75 KiB gzip — Lists names and declared uncompressed sizes in a ZIP archive without rendering entry contents or loading an archive parser.
-- `lr-ebook-viewer` · lr-ebook-viewer.js · `stable` since `4.0.0` · ~59 KiB gzip — Renders an EPUB with the optional `epubjs` peer.
+- `lr-ebook-viewer` · lr-ebook-viewer.js · `stable` since `4.0.0` · ~60 KiB gzip — Renders an EPUB with the optional `epubjs` peer.
 - `lr-pptx-viewer` · lr-pptx-viewer.js · `stable` since `4.0.0` · ~60 KiB gzip — Best-effort client-side PPTX viewer with optional `@aiden0z/pptx-renderer`.
 - `lr-svg-viewer` · lr-svg-viewer.js · `stable` since `4.0.0` · ~59 KiB gzip — Fetches and safely renders an inline SVG document.
 - `lr-html-viewer` · lr-html-viewer.js · `stable` since `4.0.0` · ~54 KiB gzip — Fetches and safely renders an inline HTML document.
@@ -283,8 +284,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-page-rail` · lr-page-rail.js · `stable` since `4.0.0` · ~61 KiB gzip — a virtualized vertical thumbnail rail for page-addressed documents, with per-page highlight heat markers.
 - `lr-notebook-viewer` · lr-notebook-viewer.js · `stable` since `4.0.0` · ~150 KiB gzip — read-only Jupyter notebook (nbformat 4.x) renderer, composing existing components per cell.
 - `lr-xml-viewer` · lr-xml-viewer.js · `stable` since `4.0.0` · ~82 KiB gzip — Property-only treeSource takes display precedence over xml/src without parsing provider records.
-- `lr-document-compare` · lr-document-compare.js · `stable` since `4.1.0` · ~72 KiB gzip — side-by-side or inline comparison of two document versions, composed entirely from two existing primitives rather than reimplementing...
-- `lr-geojson-viewer` · lr-geojson-viewer.js · `stable` since `9.0.0` · ~327 KiB gzip — document-registry bridge rendering a fetched GeoJSON file, or already-parsed host `data` under the same validation and ceilings, through...
+- `lr-document-compare` · lr-document-compare.js · `stable` since `4.1.0` · ~73 KiB gzip — side-by-side or inline comparison of two document versions, composed entirely from two existing primitives rather than reimplementing...
+- `lr-geojson-viewer` · lr-geojson-viewer.js · `stable` since `9.0.0` · ~328 KiB gzip — document-registry bridge rendering a fetched GeoJSON file, or already-parsed host `data` under the same validation and ceilings, through...
 - `lr-model-viewer` · lr-model-viewer.js · `experimental` since `30.0.0` · ~46 KiB gzip — Bounded static 3D model and point-cloud viewer with a persistent text alternative.
 - `lr-docx-editor` · lr-docx-editor.js · `experimental` since `0.1.0` — Experimental DOCX editing surface.
 - `lr-openapi-viewer` · lr-openapi-viewer.js · `experimental` since `unreleased` · ~84 KiB gzip — OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
@@ -403,6 +404,6 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-embedding-explorer` · lr-embedding-explorer.js · `stable` since `6.2.0` · ~58 KiB gzip — an accessible embedding projection viewer with a dependency-free builtin SVG renderer and an optional WebGL point renderer.
 - `lr-knowledge-base-admin` · lr-knowledge-base-admin.js · `stable` since `6.2.0` · ~202 KiB gzip — a responsive operations shell composing the existing controlled source inventory and ingestion queue into one tabbed knowledge-base view.
 - `lr-claim-evidence` · lr-claim-evidence.js · `stable` since `7.0.0` · ~70 KiB gzip — a controlled claim-by-claim grounding audit.
-- `lr-retrieval-compare` · lr-retrieval-compare.js · `stable` since `7.0.0` · ~46 KiB gzip — a side-by-side retrieval/reranking workbench that makes rank, overlap, and dense/sparse/rerank/final score changes inspectable.
+- `lr-retrieval-compare` · lr-retrieval-compare.js · `stable` since `7.0.0` · ~47 KiB gzip — a side-by-side retrieval/reranking workbench that makes rank, overlap, and dense/sparse/rerank/final score changes inspectable.
 - `lr-rag-eval-dashboard` · lr-rag-eval-dashboard.js · `stable` since `7.0.0` · ~101 KiB gzip — a controlled RAG quality overview with current metric cards, per-metric trends, evaluation slices, and run history.
 - `lr-research-progress` · lr-research-progress.js · `experimental` since `22.0.0` · ~43 KiB gzip — an ordered, read-only view of host-owned research steps with a completion summary.

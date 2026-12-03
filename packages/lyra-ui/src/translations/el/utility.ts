@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Ο μεγάλος κώδικας εμφανίζεται χωρίς επισήμανση σύνταξης.',
   diffViewLabel: 'Διαφορές',
   stylePanelContrast: 'Αντίθεση',
+  stylePanelContrastMore: 'Υψηλή αντίθεση',
   stylePanelMotion: 'Κίνηση',
   stylePanelMotionReduce: 'Μειωμένη κίνηση',
   stylePanelShape: 'Σχήμα',

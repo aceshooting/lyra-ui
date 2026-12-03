@@ -16,3 +16,6 @@ export type LyraThemeTokenValue = string | { readonly light?: string | null; rea
  * the previous one wholesale; compose maps with object spread.
  */
 export type LyraThemeTokens = { readonly [name: LyraThemeTokenName]: LyraThemeTokenValue };
+
+/** Built-in categorical and ordered chart palette names. */
+export type LyraChartPaletteName = 'lyra' | 'shadcn' | 'material';

@@ -64,3 +64,16 @@ it('keeps canvas gaps separate from valid prepared points when series have diffe
   expect('spanGaps' in first && first.spanGaps === false).to.equal(true);
   expect(datasets[1]!.data).to.deep.equal([]);
 });
+
+it('clamps both prepared line axes against declared full-source domains', async () => {
+  const chart = await fixture<LyraChart>(html`<lr-line-chart zoomable zoom-axis="xy"
+    .zoomLimits=${{ x: { min: -10, max: 2 }, y: { min: 3, max: 'original' } }}
+    .preparedData=${prepared}></lr-line-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as typeof chart.chart & { zoom(amount: number): void; scales: Record<'x' | 'y', { min: number; max: number }> };
+  peer.zoom(1.7);
+  for (let step = 0; step < 5; step++) peer.zoom(0.1);
+  expect([peer.scales.x.min, peer.scales.x.max, peer.scales.y.min, peer.scales.y.max]).to.deep.equal([0, 2, 3, 7]);
+  chart.resetZoom();
+  expect([peer.scales.x.min, peer.scales.x.max, peer.scales.y.min, peer.scales.y.max]).to.deep.equal([0, 3, 1, 7]);
+});

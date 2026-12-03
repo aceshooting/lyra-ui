@@ -11,6 +11,16 @@ describe('hydrated utility, media and retrieval content', () => {
     expect(formatted.shadowRoot!.querySelector('bdi')!.textContent!.trim()).to.equal('98.765,5');
   });
 
+  it('preserves exact minor units across hydration and subsequent attribute changes', async () => {
+    const wrapper = await ssrFixture(html`<p lang="en-US"><lr-format-number value="900719925474099301" minor-units="2"></lr-format-number></p>`);
+    const formatted = wrapper.querySelector('lr-format-number')!;
+    const text = () => formatted.shadowRoot!.querySelector('bdi')!.textContent;
+    expect(text()).to.equal('9,007,199,254,740,993.01');
+    formatted.setAttribute('value', '-5');
+    await formatted.updateComplete;
+    expect(text()).to.equal('-0.05');
+  });
+
   it('lr-format-date, lr-format-bytes and lr-relative-time commit a German ancestor locale after hydration', async () => {
     const wrapper = await ssrFixture(html`<p lang="de">
       <lr-format-date date="2024-03-05T12:00:00Z" month="long" time-zone="UTC"></lr-format-date>

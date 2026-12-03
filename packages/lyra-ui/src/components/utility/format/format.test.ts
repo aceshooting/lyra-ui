@@ -1,11 +1,11 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { defineCE, fixture, expect, html } from '@open-wc/testing';
 import '../../lr-format-number.js';
 import '../../lr-format-date.js';
 import '../../lr-format-bytes.js';
 import '../../lr-relative-time.js';
 import type { LyraFormatBytes } from './format-bytes.class.js';
 import type { LyraFormatDate } from './format-date.class.js';
-import type { LyraFormatNumber } from './format-number.class.js';
+import { LyraFormatNumber } from './format-number.class.js';
 import type { LyraRelativeTime } from './relative-time.class.js';
 import { formatNumber } from '../../../utilities/format.js';
 
@@ -1088,4 +1088,51 @@ it('opts into isolated SI text, reacts to unit and locale changes and exposes fa
   field.unit = '';
   await field.updateComplete;
   expect(field.shadowRoot?.querySelector('slot')?.assignedNodes()[0]?.textContent).to.equal('Unavailable');
+});
+
+it('formats exact minor units from markup and property writes and restores the default scale', async () => {
+  const el = await fixture<LyraFormatNumber>(html`<lr-format-number locale="en-US" value="900719925474099301" minor-units="2" type="currency">Unknown</lr-format-number>`);
+  const text = () => el.shadowRoot?.querySelector('bdi')?.textContent;
+  expect(text()).to.equal('$9,007,199,254,740,993.01');
+  el.value = -105n;
+  await el.updateComplete;
+  expect(text()).to.equal('-$1.05');
+  el.removeAttribute('minor-units');
+  await el.updateComplete;
+  expect(el.minorUnits).to.equal(0);
+  expect(text()).to.equal('-$105.00');
+  el.minorUnits = 3;
+  el.setAttribute('value', 'n/a');
+  await el.updateComplete;
+  expect(el.getAttribute('minor-units')).to.equal('3');
+  expect(text()).to.equal(undefined);
+  el.setAttribute('value', ' ');
+  await el.updateComplete;
+  expect(text()).to.equal('$0.00');
+});
+
+it('retains decimal and radix-prefixed integer markup and preserves oversized radix inputs', async () => {
+  const el = await fixture<LyraFormatNumber>(html`<lr-format-number locale="en" without-grouping></lr-format-number>`);
+  for (const [attribute, expected] of [['123', '123'], ['0x10', '16'], ['0b101', '5'], ['0o10', '8'], ['0x20000000000001', '9007199254740993']] as const) {
+    el.setAttribute('value', attribute);
+    await el.updateComplete;
+    expect(el.shadowRoot?.querySelector('bdi')?.textContent).to.equal(expected);
+  }
+});
+
+it('uses the active locale for a formatter subclass that defers locale selection', async () => {
+  const name = defineCE(class extends LyraFormatNumber {
+    protected override get effectiveLocale(): string { return ''; }
+  });
+  const el = await fixture<LyraFormatNumber>(`<${name}></${name}>`);
+  el.value = ' -900719925474099301 ';
+  el.minorUnits = 2;
+  el.type = 'currency';
+  el.currency = 'EUR';
+  await el.updateComplete;
+  const text = () => el.shadowRoot?.querySelector('bdi')?.textContent;
+  expect(text()).to.equal(formatNumber('-9007199254740993.01', undefined, { style: 'currency', currency: 'EUR' }));
+  el.currency = 'bad currency';
+  await el.updateComplete;
+  expect(text()).to.equal(formatNumber('-9007199254740993.01'));
 });

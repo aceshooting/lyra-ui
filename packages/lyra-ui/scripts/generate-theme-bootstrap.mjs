@@ -34,6 +34,9 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
+// These classic scripts can also be loaded for side effects through their package exports.
+const sideEffectDeclaration = 'export {};\n';
+
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
 function artifactPaths(packageDir) {
@@ -124,6 +127,12 @@ export async function checkThemeBootstrapAsset(packageDir = defaultPackageDir) {
   if (!existsSync(chromeAsset) || readFileSync(chromeAsset, 'utf8') !== chrome) {
     findings.push('dist/theme/theme-color-bootstrap.js is stale or missing relative to dist/theme/theme.js');
   }
+  for (const script of [asset, chromeAsset]) {
+    const declaration = script.replace(/\.js$/, '.d.ts');
+    if (!existsSync(declaration) || readFileSync(declaration, 'utf8') !== sideEffectDeclaration) {
+      findings.push(`${declaration} must declare a module with no exports`);
+    }
+  }
   findings.push(...themeBootstrapSafetyFindings(expected, readBudget(packageDir)));
   return { findings, expected };
 }
@@ -133,6 +142,9 @@ export async function generateThemeBootstrapAsset(packageDir = defaultPackageDir
   const { expected, chrome } = await readBuiltBootstraps(packageDir);
   writeFileSync(asset, expected);
   writeFileSync(chromeAsset, chrome);
+  for (const script of [asset, chromeAsset]) {
+    writeFileSync(script.replace(/\.js$/, '.d.ts'), sideEffectDeclaration);
+  }
   return expected;
 }
 

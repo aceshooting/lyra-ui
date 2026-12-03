@@ -207,6 +207,8 @@ export type LyraDateInputVueProps = LyraVueCustomElement<'lr-date-input'>;
 
 export type LyraDatePickerVueProps = LyraVueCustomElement<'lr-date-picker'>;
 
+export type LyraDateTimeInputVueProps = LyraVueCustomElement<'lr-date-time-input'>;
+
 export type LyraDescriptionListVueProps = LyraVueCustomElement<'lr-description-list'>;
 
 export type LyraDetailsVueProps = LyraVueCustomElement<'lr-details'>;
@@ -797,6 +799,7 @@ export interface LyraVueGlobalComponents {
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-date-time-input': LyraDateTimeInputVueProps;
   'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;

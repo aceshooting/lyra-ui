@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Długi kod jest wyświetlany bez podświetlania składni.',
   diffViewLabel: 'Różnice',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Wysoki kontrast',
   stylePanelMotion: 'Ruch',
   stylePanelMotionReduce: 'Ograniczony ruch',
   stylePanelShape: 'Kształt',

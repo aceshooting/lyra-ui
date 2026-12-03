@@ -105,3 +105,17 @@ new FakeMarker().setLngLat(fake.getCenter()).addTo(fake);
 const fakeHost = createFakeLyraMapHost({ document, map: fake });
 document.body.append(fakeHost);
 fakeHost.addEventListener('lr-map-draw-complete', () => fakeHost.closeAnchor());
+
+// Domain descriptor interfaces have named fields and do not require a string index signature.
+interface SourceDescriptor { readonly id: string; readonly source: { readonly data: unknown } }
+interface LayerDescriptor { readonly layer: { readonly id: string }; readonly interactive?: boolean }
+interface OverlayGroup {
+  readonly sources?: readonly SourceDescriptor[] | undefined;
+  readonly layers?: readonly LayerDescriptor[] | undefined;
+}
+declare const group: OverlayGroup;
+fakeHost.setOverlayGroup('selection', group);
+const typedHost = createFakeLyraMapHost<OverlayGroup>({ document });
+typedHost.setOverlayGroup('selection', group);
+const selectedLayer: string | undefined = typedHost.overlays.layers?.[0]?.layer.id;
+void selectedLayer;

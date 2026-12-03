@@ -2389,6 +2389,8 @@ it('keeps the core chart usable and renders a localized warning when an optional
   const mod = await import('chart.js');
   const el = document.createElement('lr-chart') as LyraChart;
   el.zoomable = true;
+  el.zoomAxis = 'xy';
+  el.zoomLimits = { y: { min: 0, max: 100 } };
   el.labels = ['A'];
   el.datasets = [{ label: 'Revenue', data: [1] }];
   el.strings = { chartZoomUnavailable: 'Zoom add-on unavailable; chart remains usable.' };

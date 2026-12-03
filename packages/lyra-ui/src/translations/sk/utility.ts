@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Dlhý kód sa zobrazuje bez zvýraznenia syntaxe.',
   diffViewLabel: 'Rozdiely',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Vysoký kontrast',
   stylePanelMotion: 'Pohyb',
   stylePanelMotionReduce: 'Obmedzený pohyb',
   stylePanelShape: 'Tvar',

@@ -88,6 +88,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-dataset-viewer': ['lr-dataset-viewer', 'lr-virtual-list'],
   'lr-date-input': ['lr-date-input', 'lr-date-picker', 'lr-time-input'],
   'lr-date-picker': ['lr-date-picker', 'lr-time-input'],
+  'lr-date-time-input': ['lr-date-input', 'lr-date-picker', 'lr-date-time-input', 'lr-time-input'],
   'lr-description-list': ['lr-description-list'],
   'lr-details': ['lr-details'],
   'lr-dialog': ['lr-dialog', 'lr-icon-button'],

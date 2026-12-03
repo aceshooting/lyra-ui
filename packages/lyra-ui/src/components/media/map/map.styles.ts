@@ -972,6 +972,20 @@ export const styles = css`
   }
   .map-layers-option input { margin: 0; accent-color: var(--lr-color-brand); }
   .map-layers-picker { margin-inline-start: var(--lr-space-m); }
+  .map-layers-picker[data-standalone] { margin-inline-start: 0; }
+  .map-layers-picker-value {
+    margin-inline-start: var(--lr-space-xs);
+    color: var(--lr-color-text-quiet);
+  }
+  .map-layers-picker[data-disabled] > summary { color: var(--lr-color-text-quiet); }
+  .map-layers-swatch, .map-layers-icon { flex: 0 0 auto; }
+  .map-layers-swatch {
+    inline-size: var(--lr-size-0-75rem);
+    block-size: var(--lr-size-0-75rem);
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .map-layers-icon { inline-size: var(--lr-size-1rem); block-size: var(--lr-size-1rem); }
   .maplibregl-ctrl-attrib {
     position: relative;
     padding: var(--lr-map-attribution-padding, 0 var(--lr-space-xs));

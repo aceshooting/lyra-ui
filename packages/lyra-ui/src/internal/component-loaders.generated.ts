@@ -91,6 +91,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-dataset-viewer': () => import('../components/viewers/dataset-viewer/dataset-viewer.class.js').then((module) => module.LyraDatasetViewer),
   'lr-date-input': () => import('../components/forms/date-picker/date-input.class.js').then((module) => module.LyraDateInput),
   'lr-date-picker': () => import('../components/forms/date-picker/date-picker.class.js').then((module) => module.LyraDatePicker),
+  'lr-date-time-input': () => import('../components/forms/date-time-input/date-time-input.class.js').then((module) => module.LyraDateTimeInput),
   'lr-description-list': () => import('../components/data/description-list/description-list.class.js').then((module) => module.LyraDescriptionList),
   'lr-details': () => import('../components/layout/details/details.class.js').then((module) => module.LyraDetails),
   'lr-dialog': () => import('../components/overlays/dialog/dialog.class.js').then((module) => module.LyraDialog),

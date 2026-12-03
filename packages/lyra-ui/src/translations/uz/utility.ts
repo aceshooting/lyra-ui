@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Uzun kod sintaksisni ajratib koʻrsatishsiz koʻrsatiladi.',
   diffViewLabel: 'Farqlar',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Yuqori kontrast',
   stylePanelMotion: 'Harakat',
   stylePanelMotionReduce: 'Kamaytirilgan harakat',
   stylePanelShape: 'Shakl',

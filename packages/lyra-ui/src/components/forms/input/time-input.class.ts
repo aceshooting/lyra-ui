@@ -1,3 +1,4 @@
+import { timeStepConverter } from '../../../internal/time-step.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -125,17 +126,6 @@ export interface LyraTimeInputEventMap {
 }
 
 class LyraTimeInputBase extends LyraElement<LyraTimeInputEventMap> {}
-
-const stepConverter: ComplexAttributeConverter<LyraTimeInputStep> = {
-  fromAttribute(value: string | null): LyraTimeInputStep {
-    if (value === 'any') return 'any';
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 60;
-  },
-  toAttribute(value: LyraTimeInputStep): string {
-    return String(value);
-  },
-};
 
 const hourFormatConverter: ComplexAttributeConverter<LyraTimeInputHourFormat> = {
   fromAttribute(value: string | null): LyraTimeInputHourFormat {
@@ -412,7 +402,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   static override properties = {
     open: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
-    step: { converter: stepConverter, reflect: true, noAccessor: true },
+    step: { converter: timeStepConverter, reflect: true, noAccessor: true },
   };
 
   /** Visual treatment of the control row: `accent`, `filled`, `outlined`, `filled-outlined` or `plain`; unknown values use `outlined`. */

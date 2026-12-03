@@ -281,8 +281,9 @@ assigning `value` itself, which also suppresses the built-in commit. `clear()` a
 writes request nothing, and a date input keeps its calendar's request inside its popup.
 All other events are non-cancelable. `input` is a bubbling/composed native `InputEvent` (including
 the first endpoint of a range); `change` is a bubbling/composed native `Event` for committed
-values. Their typed aliases `lr-input` and `lr-change` carry `{ value, previousValue }` after the corresponding
-native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
+values. Their typed aliases `lr-input` and `lr-change` carry writable `value` and optional
+`previousValue` strings after the corresponding native event. To change the selection, assign
+the picker's `value` property. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
 `lr-clear` (no detail) follows `clear()`'s `input`/`change`. A date input keeps the embedded calendar's
 `lr-view-change` inside its popup. With day-range time controls enabled, `lr-change-request`,
 `lr-input`, and `lr-change` also include `startTime` and `endTime`. Editing a time proposes the

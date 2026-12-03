@@ -3,6 +3,7 @@ import '../../lr-source-card.js';
 import { LyraSourceCard } from '../../lr-source-card.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 // Removed-attribute regression tests below deliberately author these; see the helper.
 expectStaleAttribute('lr-source-card', 'appearance');
@@ -747,4 +748,12 @@ it('isolates the caller title under an RTL host', async () => {
   const el = (await fixture(html`<lr-source-card dir="rtl" heading=".env (draft)"></lr-source-card>`)) as LyraSourceCard;
   const node = el.shadowRoot!.querySelector('[part="title"] > bdi');
   expect(node ? `${node.getAttribute('dir')}:${node.textContent}` : null).to.equal('auto:.env (draft)');
+});
+
+it('moves keyboard focus to the card when disabling it disables the focused title', async () => {
+  const el = await fixture<LyraSourceCard>(html`<lr-source-card heading="Report"></lr-source-card>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="title"]')!);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
 });

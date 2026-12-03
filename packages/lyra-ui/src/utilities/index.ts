@@ -118,6 +118,7 @@ export type {
   LyraDurationUnit,
   LyraFormatBytesOptions,
   LyraFormatDurationOptions,
+  LyraFormatNumberOptions,
   LyraFormatRelativeTimeOptions,
   LyraFormattableNumber,
 } from './format.js';

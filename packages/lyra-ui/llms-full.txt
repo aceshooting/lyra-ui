@@ -36,7 +36,7 @@ sibling's file for the shared prose. Either way it costs a few hundred tokens in
 whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
-- **Form controls & inputs** — 39 tags in `components/forms/`
+- **Form controls & inputs** — 40 tags in `components/forms/`
 - **Data display, dashboards & flow canvas** — 37 tags in `components/data/`
 - **Layout, navigation & structure** — 42 tags in `components/layout/`
 - **Overlays, status & feedback** — 24 tags in `components/overlays/`
@@ -187,7 +187,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 323
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 324
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -380,9 +380,11 @@ beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
-- Cloaking: elements carrying class or attribute `lr-cloak` are revealed when the first scan
-  settles, or when the cloak timeout elapses, whichever comes first. Pair it with `.lr-fouce-hidden`
-  from `utilities.css` to hide not-yet-defined tags.
+- Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
+  descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
+  `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
+  whichever comes first. The attribute alone hides nothing without an application selector. Use
+  `.lr-fouce-hidden` from `utilities.css` to hide individual not-yet-defined tags.
 - Bundler users keep importing `@aceshooting/lyra-ui` itself; the CDN build ships no source maps.
   Bundled licenses are listed in the package's `THIRD_PARTY_NOTICES.md`.
 
@@ -2475,7 +2477,7 @@ resetLyraStyle(["look"]); // reset only the look axis
 setLyraStyle({ mode: "unset", accent: null, accentBackground: null, overrides: null });
 ~~~
 
-setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores Shadcn/Glass/Emerald/System/comfortable; a field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
+setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores the active profile, which defaults to Shadcn/Glass/Emerald/System/comfortable. A field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
 
 mode is light, dark, system, or unset. Explicit modes set both data-lr-theme and data-theme; system follows the operating system and updates both attributes when it changes; unset removes Lyra's mode attributes. The lr-style-change event carries { style, changed }, where changed lists the affected fields. Applications can listen to this one event for document style changes.
 
@@ -2607,12 +2609,36 @@ startLyraStyle(); // adopts the saved style, follows the OS while mode is System
 
 Pass the same `defaults` object to `createLyraThemeBootstrap()` or
 `lyraThemeBootstrapPlugin()` and to `startLyraStyle()`. For example,
-`{ defaults: { look: 'shadcn', surface: 'solid', density: 'compact', accent: null } }`
-sets four axes on first visit. Load the selected look's stylesheet as usual. A valid saved choice
+`{ defaults: { look: 'shadcn', surface: 'glass', surfaceOpacity: 0.72, density: 'compact', accent: null } }`
+sets the first-visit appearance. Finite opacity values clamp to 0–1. Missing or invalid saved
+opacity uses the configured default, or 0.6 when omitted. Restore the `surface` axis to paint opacity. Load the selected look's stylesheet as usual. A valid saved choice
 wins for its own axis. Startup leaves storage untouched, and `resetLyraStyle()` restores the
 configured defaults for the selected fields. Omitted defaults use Lyra's built-in choices.
 For a classic script tag, pass JSON using
-`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null}'`.
+`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null,"surfaceOpacity":0.72}'`.
+
+Pass the same cookie descriptor to `createLyraThemeBootstrap` (or the Vite plugin) and
+`startLyraStyle` to restore one profile across subdomains before first paint.
+
+```ts
+const storage = { type: 'cookie', domain: 'example.com', path: '/', sameSite: 'Lax', maxAge: 31536000 } as const;
+startLyraStyle({ storage, storageKey: 'appearance' });
+```
+
+The cookie name is the encoded storage key and its value is URI-encoded profile JSON. Cookies
+default to host-only, path `/`, `SameSite=Lax`, `Secure`, and session lifetime. Set `secure: false`
+for HTTP development. Browser cookie limits apply to the encoded profile. When writes fail,
+edits remain in memory. A custom synchronous runtime adapter implements `get(key): string | null`
+and optionally `set(key, value): void`. Supply it to `startLyraStyle({ storage })` or to the
+second argument of `setLyraStyle`. The classic factory accepts the serializable cookie form.
+For other stores, the Vite plugin can include application-owned classic scripts via
+`before` and `after`. Pass local paths (relative to the build process working directory) or
+file URLs such as `new URL('./migrate.js', import.meta.url)`. The single asset executes
+`before`, the bootstrap including optional helpers, then `after`. Each part runs in its own
+`try` block, so an exception in one part is reported without skipping the others. Share values
+between parts through `globalThis`: top-level `let`, `const` and `class` declarations stay local
+to their part. A syntax error still stops the whole script. For a CSP hash, use
+`plugin.api.scriptIntegrity()` (see below).
 
 `startLyraStyle()` reads `localStorage['lyra-theme']` by default. To use an application-owned
 record, pass the same `storageKey` to the bootstrap or Vite plugin and to
@@ -2652,9 +2678,12 @@ and `lyraStyleAttributes()`.
 served by Vite and warns that a classic script cannot be bundled. The Node-only plugin at
 `@aceshooting/lyra-ui/vite/theme-bootstrap.js` inserts the tag after the head's
 charset declaration and any Content-Security-Policy meta elements,
-serves the asset during development and emits it into the build below `base`. Its
+serves the asset during development at `lyra-theme-bootstrap.js` below `base`. A build emits it
+under the application's `assetFileNames` pattern, content-hashed by default
+(`assets/lyra-theme-bootstrap-<hash>.js`), so an upgrade never serves a cached old script, and
+the tag names the final file. Its
 `storageKey`, `restore`, `defaults` and `modeAttributes` options become the tag's `data-lr-theme-*`
-attributes; `fileName` (default `lyra-theme-bootstrap.js`) names the public file. Vite is not a
+attributes; `fileName` pins a fixed public file name instead. Vite is not a
 dependency of this package; import the plugin only from the Vite configuration.
 
 ~~~ts
@@ -2665,6 +2694,27 @@ import { lyraThemeBootstrapPlugin } from "@aceshooting/lyra-ui/vite/theme-bootst
 export default defineConfig({
   plugins: [lyraThemeBootstrapPlugin({ restore: ["mode", "accent"] })],
 });
+~~~
+
+Set `inline: true` to embed the classic script in every HTML entry after the same head metadata.
+The plugin keeps the restore, defaults, storage-key, and mode-attribute settings on the inline
+script. Vite skips serving and emitting the standalone script file. The optional look
+stylesheets remain separate when you enable `optionalLooks`.
+
+An inline CSP must authorize the script with a hash of the final script text or a nonce.
+With a nonce, set Vite's `html.cspNonce` to the placeholder your server replaces with a fresh
+nonce in both the HTML and CSP on each response. Keep the default external asset for policies
+that only allow external scripts.
+
+The plugin's `api.scriptIntegrity()` returns `sha256-<base64>` for the exact script bytes, the
+same for inline and external delivery. Quote it as a CSP hash source. A hash-only policy can
+also authorize the external asset when `integrity: true` adds the value as the tag's `integrity`
+attribute. A script served from another origin then also needs CORS. `lyraThemeBootstrapIntegrity(text)`
+from the same module hashes any other classic script.
+
+~~~ts
+const theme = lyraThemeBootstrapPlugin({ inline: true });
+const csp = `script-src 'self' '${theme.api.scriptIntegrity()}'`;
 ~~~
 
 To tint mobile browser chrome with the actual document surface, enable `themeColorMeta: true` (or
@@ -2679,6 +2729,8 @@ The opt-in inserts one managed `meta[name="theme-color"]` before existing theme-
 Their media queries and colors stay available as fallbacks. To enable it with a style selection,
 call `setLyraStyle({ mode: 'dark' }, { themeColorMeta: true })`. Later setters retain the policy.
 Pass `{ themeColorMeta: false }` to release the managed tag and restore the host's fallback tags.
+When `startLyraStyle()` omits the option, the runtime follows the bootstrap: it keeps a managed
+tag the bootstrap inserted in sync with later changes, and creates none on pages without one.
 The option applies to the current document and is absent from exported and saved style profiles.
 
 Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstrap.js` into the
@@ -2697,8 +2749,9 @@ change needs no migration command.
 #### Load optional look stylesheets on demand
 
 Use `lyraThemeBootstrapPlugin({ optionalLooks: true })` with `theme.css` to honor a saved Material,
-Data, Terminal, or High Contrast look without fetching all four stylesheets. Vite serves and emits
-those four files below its configured `base`. The classic bootstrap requests only the saved
+Data, Terminal, or High Contrast look without fetching all four stylesheets. Vite serves those
+four files below its configured `base` during development. A build emits content-hashed files
+under `assetFileNames` and lists their URLs in the tag's `data-lr-optional-sheet-files` map. The classic bootstrap requests only the saved
 optional stylesheet, and holds the document hidden until the sheet loads. Keep the script
 synchronous in the head before the body. If a request fails or takes more than five seconds, the
 bundled Shadcn look appears and the saved choice stays available for retry.
@@ -2709,10 +2762,39 @@ place until the new stylesheet loads and ignores older pending choices when a ne
 `setLyraStyle()` stays synchronous for applications that already manage their stylesheet assets.
 Runtime look definitions created with `defineLyraLook()` continue to use their own tokens.
 
+For pages using `theme-core.css`, enable `lyraThemeBootstrapPlugin({ optionalSheets: true })`.
+The plugin serves and emits the individual look (including Shadcn), glass, density and named
+accent stylesheets. It loads only the restored values that need them before showing the page.
+To let the application supply some sheets itself, list the managed axes, for example
+`optionalSheets: ['surface', 'density']`. The available axes are `look`, `surface`, `density`
+and `accent`. An unavailable startup sheet falls back to Lyra, solid, comfortable or no
+accent for its axis. The saved choice remains available to retry.
+
+Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from
+`@aceshooting/lyra-ui/theme.js` for selections that can require a network request. It returns
+the resulting style. A failed sheet rejects with the axis name and preserves the previous
+selection. Later writes to a field take precedence over a pending request for that field.
+`await selectLyraStyleDefaults(fields)` is the matching form of `resetLyraStyle()`: it loads the
+sheets the profile defaults need (for example `defaults: { surface: 'glass' }`) before resetting,
+and rejects the same way, leaving every listed field unchanged. Starting a new profile cancels a
+pending reset. `lr-style-panel` routes its
+surface, density and named-accent controls and its reset button through these functions, so it
+needs no extra wiring.
+
 Without Vite, append a semicolon and the package's `dist/theme/optional-look-bootstrap.mjs` to
 your copied classic bootstrap in the build. Add `data-lr-look-styles-base="/assets/looks/"` to
-that script tag and publish the four named CSS files at that URL. Keep the trailing slash.
-The script resolves that build-time URL against the document base. Serve the script and CSS from
+that script tag. Keep the trailing slash. The script resolves that build-time URL against the
+document base and requests `<key>.css` below it. Publish `material.css`, `data.css`,
+`terminal.css` and `high-contrast.css` (from `dist/looks/`) for optional looks. To manage
+granular sheets too, add `data-lr-optional-sheets` with the axes, for example
+`data-lr-optional-sheets="look surface density accent"`, and publish the files those axes request:
+`shadcn.css` plus the four optional looks (`dist/looks/`) for `look`, `glass.css`
+(`dist/surfaces/glass.css`) for `surface`, `density.css` for `density` and `accents.css` for
+`accent`. With `data-lr-optional-sheets` set, add the empty `data-lr-optional-looks` attribute to
+keep loading optional looks while `look` is not listed. To publish content-hashed names, set
+`data-lr-optional-sheet-files` to a JSON object mapping each key (`material`, `data`, `terminal`,
+`high-contrast`, `shadcn`, `glass`, `density`, `accents`) to its URL. The loader then requests
+only mapped `http:` or `https:` URLs and still requires `data-lr-look-styles-base`. Serve the script and CSS from
 origins allowed by the app's CSP. The loading gate uses a temporary CSSOM write and restores the
 original document display on completion. For an SSR response that must render the saved CSS even
 with JavaScript off, make the preference visible to the server and emit that look's stylesheet
@@ -3665,6 +3747,34 @@ If a native import remains failed after connectivity returns, a user-initiated r
 preserve unsaved work first. A custom `localeLoader` can use an application-owned recoverable
 transport. The helper neither reloads the page nor changes module URLs to bypass browser caching.
 
+For a fixed set of offered languages, import `createLocaleLoader` from
+`@aceshooting/lyra-ui/localization.js` and supply only those catalogs. This entry has no
+built-in catalog inventory. Keep each `import()` specifier literal so a bundler can emit separate
+lazy chunks. The factory is also available on `@aceshooting/lyra-ui/locale-loader.js`, but some
+bundlers emit extra catalog chunks when they see that entry's all-catalog loader. Vite's
+production bundle can drop those chunks from a named factory import. With esbuild directly,
+use the localization entry to avoid emitting them.
+
+```js
+import { createLocaleLoader } from "@aceshooting/lyra-ui/localization.js";
+
+const loadLocale = createLocaleLoader({
+  fr: () => import("@aceshooting/lyra-translations/fr.js"),
+  "pt-BR": () => import("@aceshooting/lyra-translations/pt-BR.js"),
+}, { aliases: { pt: "pt-BR" } });
+
+await loadLocale("pt");
+```
+
+`createLocaleLoader(loaders, options?)` returns a `LyraLocaleLoader` for direct use or assignment to
+`lr-locale-picker.localeLoader`. `LyraLocaleLoaderOptions.aliases` maps exact tags directly to
+configured tags or English. Aliases, configured keys and requests all use the same canonicalization.
+For example, `pt`, `pt_br` and `pt-BR` share one promise in the example. Conflicting canonical keys
+and aliases to unknown targets are rejected when creating the loader. Unsupported requests reject,
+English resolves without import, and successful loads leave the active locale unchanged.
+An alias selects a catalog to import. It does not register a new locale or change which locale
+an application selects afterward.
+
 **Lookup order for a tag.** Every message resolves through one chain, and `Intl.PluralRules`
 category selection walks the same chain, so the two can never disagree:
 
@@ -4541,6 +4651,33 @@ You can install just this group with `installJsdomBrowserApiShims()`. Pass an ex
 layout, viewport visibility, motion, and canvas rendering assertions, use a real browser. For
 DOM-only tests that depend on a particular observation, provide a test double that emits it.
 
+## Testing first-paint theme attributes
+
+Use `runLyraThemeBootstrap()` from `@aceshooting/lyra-ui/testing` in Node.js 22.3 or later.
+Each call runs the serialized first-paint script in a fresh synthetic document and returns
+a plain object containing the root attributes. This includes `data-lr-mode` and the resolved
+mode in both `data-lr-theme` and `data-theme`.
+
+```ts
+import { runLyraThemeBootstrap } from '@aceshooting/lyra-ui/testing';
+
+const attributes = runLyraThemeBootstrap({
+  stored: { version: 2, mode: 'system', look: 'material' },
+  systemDark: true,
+});
+// attributes['data-lr-look'] === 'material'
+// attributes['data-theme'] === 'dark'
+```
+
+Pass a JSON-serializable record, raw storage text, or `null` for a missing record.
+`systemDark` defaults to `false`. To test storage-key selection, pass `readStorage(key)` and
+`storageKey`. The reader takes precedence over `stored`. Pass `storageDenied: true` to
+simulate inaccessible storage and bypass both inputs. The helper also accepts the
+bootstrap's `defaults` and `restore` options.
+
+The testing entry remains importable in browsers. Calling this helper requires Node.
+Use browser tests for CSS validation, computed colors, inline styles, and theme-color metadata.
+
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
@@ -4583,6 +4720,7 @@ a downstream suite reverse-engineering internal detail shapes or shadow-part sel
 ```ts
 import {
   typeIntoControl,
+  chooseFiles,
   chooseRadio,
   setChecked,
   chooseOption,
@@ -4596,6 +4734,7 @@ import {
 } from '@aceshooting/lyra-ui/testing';
 
 await typeIntoControl(input, 'Ada');
+await chooseFiles(fileInput, [new File(['name'], 'upload.csv', { type: 'text/csv' })]);
 await chooseRadio(radioGroup, 'email');
 await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
@@ -4613,6 +4752,13 @@ textarea, number input or native time input. It dispatches a cancelable `beforei
 `input` for the replacement and a native `change` to commit. The component produces its own
 events and form value. A veto or listener replacement takes precedence. An unchanged value
 stays silent. Mount an enabled, writable control before calling the driver.
+
+`chooseFiles(control, files)` submits a selection through the native picker change handler of
+`lr-file-input`. It applies the component's accept, size, count and multiple rules. Listen for
+`lr-files` for the accepted and rejected files. An accepted selection also emits `input`,
+`lr-input`, `change` and `lr-change` in that order. An empty selection behaves like dismissing the
+picker. The driver fails for a detached or disabled control and does not require `DataTransfer`
+in a jsdom or happy-dom test environment.
 
 `chooseRadio(group, value)` clicks the first available matching radio or radio button owned
 by the group. `setChecked(checkbox, checked)` clicks once when the checked state needs to
@@ -5179,6 +5325,7 @@ inlineSize: number; blockSize: number }> }`.
   from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
   Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
   scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
+  Pass `{ minorUnits: 2 }` to `formatNumber()` to format integer cents as major units. The scale must be a nonnegative safe integer. Invalid scaled inputs produce the locale’s NaN text. Integer strings and integral scaled amounts retain the bigint range. Fractional amounts follow the native `Intl.NumberFormat` decimal-string exponent range and display precision.
   `formatNumber()` and `formatBytes()` accept a `bigint` or a decimal/integer string, not just a
   `number`, for exact-precision input (large ids, monetary amounts, exact byte counts) — a plain
   `number` is a float64 and cannot exactly represent an integer beyond `Number.MAX_SAFE_INTEGER` or
@@ -5196,11 +5343,12 @@ inlineSize: number; blockSize: number }> }`.
   one-shot computation — pair it with your own timer, or use `<lr-relative-time sync>`, for text
   that must stay current while displayed.
   The exact signatures are `formatNumber(value: number | bigint | string, locale?: string,
-options?: Intl.NumberFormatOptions): string`, `formatDate(value: string | number | Date, locale?:
+options?: LyraFormatNumberOptions): string`, `formatDate(value: string | number | Date, locale?:
 string, options?: Intl.DateTimeFormatOptions): string | undefined`,
   `formatRelativeTime(value: string | number | Date, locale?: string,
 options?: LyraFormatRelativeTimeOptions): string | undefined`, and `formatBytes(value: number |
 bigint | string, locale?: string, options?: LyraFormatBytesOptions): string | undefined`.
+  `LyraFormatNumberOptions { readonly minorUnits?: number | undefined }` extends `Intl.NumberFormatOptions`.
   `LyraFormatRelativeTimeOptions { readonly unit?: LyraRelativeTimeUnit | 'auto'; readonly format?:
 LyraFormatDisplay; readonly numeric?: LyraRelativeTimeNumeric; readonly now?: number }` and
   `LyraFormatBytesOptions { readonly unit?: LyraFormatBytesUnit; readonly display?:
@@ -5394,8 +5542,13 @@ number; clearTimeout(handle: number): void }`.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and
   `bridgeLyraLocale(options?): () => void`** — the _active-locale_ half of the locale runtime.
   Import these helpers from the side-effect-free `@aceshooting/lyra-ui/localization.js` entry.
-  The extensionless `@aceshooting/lyra-ui/utilities`
-  barrel keeps exporting them. `subscribeLyraLocale()` is distinct from
+  The catalog factory is available from both `@aceshooting/lyra-ui/localization.js` and
+  `@aceshooting/lyra-ui/locale-loader.js`.
+  `createLocaleLoader(loaders: Readonly<Record<string, () => Promise<unknown>>>, options?: LyraLocaleLoaderOptions): LyraLocaleLoader`
+  `LyraLocaleLoaderOptions { readonly aliases?: Readonly<Record<string, string>> | undefined }`
+  The full catalog loader `loadLyraLocale(locale: string): Promise<void>` ships on
+  `@aceshooting/lyra-ui/locale-loader.js`. The extensionless `@aceshooting/lyra-ui/utilities`
+  barrel also exports the active-locale helpers. `subscribeLyraLocale()` is distinct from
   `subscribeLyraLocaleRegistry()`, which answers a different question — see "Localization".
   `subscribeLyraLocale()` fires whenever the active selection changes, and when a newly registered
   or extended catalog can alter that selection's messages or direction. Registrations unrelated to
@@ -6681,6 +6834,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-date-time-input': LyraDateTimeInputReactProps;
   'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
@@ -7150,6 +7304,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-date-time-input': LyraComponentTypeMap['lr-date-time-input']['element'];
   'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
@@ -7490,6 +7645,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-date-time-input': LyraDateTimeInputSvelteProps;
   'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
@@ -7743,6 +7899,20 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-zoomable-frame': LyraZoomableFrameSvelteProps;
 }`
 
+- **`testing-theme-bootstrap-contracts`** — Run the first-paint script in a synthetic document.
+  Import: `@aceshooting/lyra-ui/testing`.
+  `RunLyraThemeBootstrapOptions extends Omit<LyraThemeBootstrapOptions, 'themeColorMeta'> {
+    defaults?: LyraThemeBootstrapOptions['defaults'];
+    storage?: LyraThemeBootstrapOptions['storage'];
+    storageKey?: LyraThemeBootstrapOptions['storageKey'];
+    restore?: LyraThemeBootstrapOptions['restore'];
+    stored?: unknown;
+    readStorage?: ((key: string) => string | null) | undefined;
+    storageDenied?: boolean | undefined;
+    systemDark?: boolean | undefined;
+  }`
+  `runLyraThemeBootstrap({ stored, readStorage, storageDenied, systemDark, ...bootstrapOptions }?: RunLyraThemeBootstrapOptions): Record<string, string>`
+
 - **`testing-event-factory-contracts`** — Shared utility contracts.
   `createLyraEvent<Tag extends keyof LyraTagEventTypes, Name extends LyraFactoryEventName<Tag>>(tag: Tag, name: Name, detail?: LyraFactoryDetail<LyraTagEventTypes[Tag][Name]>): LyraTagEventTypes[Tag][Name]`
   See "Constructing a validated test event: `createLyraEvent()`" above for the full contract.
@@ -7778,6 +7948,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
   `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
   `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
   `chooseOption(owner: LyraOptionListElement, value: string): Promise<void>`
@@ -7826,16 +7997,27 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`theme-theme-contracts`** — Shared utility contracts.
   `createLyraThemeBootstrap(options?: LyraThemeBootstrapOptions): string`
+  `LyraStyleCookieStorage {
+    type: 'cookie';
+    domain?: string | undefined;
+    path?: string | undefined;
+    sameSite?: 'Strict' | 'Lax' | 'None' | undefined;
+    secure?: boolean | undefined;
+    maxAge?: number | undefined;
+  }`
+  `LyraStyleStorageAdapter { get(key: string): string | null; set?(key: string, value: string): void }`
   `LyraThemeBootstrapOptions {
+  storage?: LyraStyleCookieStorage | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
+  storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
@@ -7944,7 +8126,9 @@ These named interfaces and helper signatures are available to typed integrations
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
-  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle>`
+  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
+  `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
+  `selectLyraStyleDefaults(fields?: readonly LyraStyleField[]): Promise<Readonly<LyraStyle>>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
@@ -8038,6 +8222,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-date-time-input': LyraDateTimeInputVueProps;
   'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;
@@ -8533,8 +8718,7 @@ compatibility fields as well as the typed pair.
 
 ### Composing looks, surfaces and density
 
-`@aceshooting/lyra-ui/theme.js` exports the API. Each scope selects one look, surface, density,
-mode and accent; the axes compose independently.
+Each scope selects look, surface, density, mode and accent independently.
 
 ```js
 import '@aceshooting/lyra-ui/theme.css';
@@ -8571,9 +8755,8 @@ authoritative; empty `lyra` restores it. Runtime CSS/editor/preview project the 
 Portable `{ id, tokens }` works with `defineLyraLook()`; sparse/null branches stay sparse. Load its
 resolver to apply a look.
 
-The [theme builder](https://www.lyra-ui.com/docs/?path=/story/theming-theme-builder--editor) previews
-modes and edits contrast/motion, fonts, shape, elevation and chart palettes. It is documentation only,
-not an entry point or element; component imports do not load it.
+The [theme builder](https://www.lyra-ui.com/docs/?path=/story/theming-theme-builder--editor) is a
+documentation tool for modes, contrast, motion, fonts, shape, elevation and chart palettes.
 
 Import/export uses `LyraLook`, `LyraThemeTokens`, version-2 saved-style records and separate
 `LyraPreferences`. Preserve runtime look tokens; `getLyraStyle()` snapshots omit them. Imports are
@@ -8809,16 +8992,16 @@ A design panel can offer a Glass opacity range, shown when the selected surface 
 `setLyraStyle({ surfaceOpacity })` takes the same 0–1 scale as the token: it clamps to 0–1, writes
 `--lr-theme-surface-opacity` on the document root, persists it with the other style choices,
 reports it as `getLyraStyle().surfaceOpacity` and in `lr-style-change` (`changed` includes
-`'surfaceOpacity'`), and `lyraThemeBootstrap` restores it before first paint. The default, 0.6, writes
-nothing and leaves the stylesheet value in place; `null` or a non-finite value restores it, as does
-`resetLyraStyle(['surfaceOpacity'])`. `applyLyraStyleScope(element, { surfaceOpacity })` sets it for one
+`'surfaceOpacity'`), and `lyraThemeBootstrap` restores it before first paint. The factory value of 0.6 leaves the stylesheet token in place.
+A finite user selection remains saved even when it matches the current profile. A `null` or non-finite
+input, or `resetLyraStyle(['surfaceOpacity'])`, clears the saved selection and restores the active profile default. `applyLyraStyleScope(element, { surfaceOpacity })` sets it for one
 subtree. Native `.lr-surface-chrome` wrappers and eligible component chrome consume the same input:
 
 ```js
 import { getLyraStyle, resetLyraStyle, setLyraStyle } from '@aceshooting/lyra-ui/theme.js';
 
 // <input type="range" min="0" max="1" step="0.01">
-slider.value = String(getLyraStyle().surfaceOpacity); // 0.6 until the user picks another value
+slider.value = String(getLyraStyle().surfaceOpacity);
 slider.addEventListener('input', () => setLyraStyle({ surfaceOpacity: slider.valueAsNumber }));
 resetButton.addEventListener('click', () => resetLyraStyle(['surfaceOpacity']));
 ```
@@ -10845,8 +11028,9 @@ assigning `value` itself, which also suppresses the built-in commit. `clear()` a
 writes request nothing, and a date input keeps its calendar's request inside its popup.
 All other events are non-cancelable. `input` is a bubbling/composed native `InputEvent` (including
 the first endpoint of a range); `change` is a bubbling/composed native `Event` for committed
-values. Their typed aliases `lr-input` and `lr-change` carry `{ value, previousValue }` after the corresponding
-native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
+values. Their typed aliases `lr-input` and `lr-change` carry writable `value` and optional
+`previousValue` strings after the corresponding native event. To change the selection, assign
+the picker's `value` property. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
 `lr-clear` (no detail) follows `clear()`'s `input`/`change`. A date input keeps the embedded calendar's
 `lr-view-change` inside its popup. With day-range time controls enabled, `lr-change-request`,
 `lr-input`, and `lr-change` also include `startTime` and `endTime`. Editing a time proposes the
@@ -11263,6 +11447,65 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ---
+
+## `lr-date-time-input`
+
+Experimental form-associated field for one date and time. The calendar and segmented time editor
+follow the field's effective locale. Both editors contribute to one form value under `name`.
+
+```html
+<lr-date-time-input name="expiresAt" label="Expires at" time-zone="Europe/Paris"
+  value="2026-06-15T12:30:00Z" min="2026-06-15T12:00:00Z" required></lr-date-time-input>
+```
+
+Import `@aceshooting/lyra-ui/components/lr-date-time-input.js`. Server rendering emits the
+host, and its calendar and time editor render when the browser upgrades the element.
+
+**Properties:**
+
+- `value: string = ''` — live ISO value. Without a zone it carries a local date and time
+  (`YYYY-MM-DDTHH:mm[:ss]`). With a zone it carries an ISO instant in UTC with a `Z` suffix.
+- `defaultValue: string = ''` — reset value, supplied by the markup's `value` attribute.
+- `timeZone: string = ''` (attribute `time-zone`) — IANA zone for displaying and editing an
+  instant. Local times in a daylight-saving gap are invalid. New entries that fall in a
+  repeated hour use the earlier instant. Changing between named zones keeps the same instant
+  and updates the calendar and clock to the new zone.
+- `min` and `max` bound the value (inclusive). Each accepts a local date-time or an instant
+  with `Z` or an explicit offset. Local date-times are read in `timeZone`; instants keep their
+  moment and are compared on the wall clock of `timeZone`, or of the browser's zone when no zone
+  is set. So `min=${new Date().toISOString()}` on an unzoned field rejects past local times in
+  every zone. The bounds' dates also disable out-of-range days in the calendar popup.
+- Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
+  browser's local date and time.
+- `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
+  the epoch. Use `'any'` to allow any supported time.
+- `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
+  form control conventions. `locale` and `strings` support localized editing and validation.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the
+  editor group.
+
+- `customError` (attribute `custom-error`) supplies a validation message that survives form reset.
+
+**Events:** native `input` and `change` notifications and their typed aliases `lr-input`
+and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
+submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
+`reportValidity()`, and `setCustomValidity()`) for constraint feedback.
+
+**Slots:** `label`, `hint`, and `error` supply field chrome.
+
+**CSS parts:** `form-control` groups the field and its chrome, `form-control-label` wraps its
+`label`, `base` holds the editors, and `date` and `time` expose the respective editor hosts.
+`hint` and `error` hold supporting text and validation feedback.
+
+**Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and
+`click()` activates the date editor when enabled. `getForm()` returns the owning form.
+`resetValidity()` clears the custom error and evaluates the current field constraints.
+
+The caption supports `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`,
+`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. Use
+`--lr-form-control-required-content`, `--lr-form-control-required-color`, and
+`--lr-form-control-required-offset` to style its required marker.
 
 ## `lr-textarea`
 
@@ -23896,6 +24139,11 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
   next buttons and centers the title. Set `view-date` from an external navigation control.
   Month-grid keyboard navigation can emit `lr-month-change` to synchronize that control.
+- `withoutHeader: boolean = false` (reflected as `without-header`) removes the whole header: the
+  navigation buttons and the month or year title. Use it when the application renders its own
+  heading and navigation, so the period is not shown twice. The calendar section keeps its
+  accessible name and each grid keeps its month name. Focus inside the removed header moves to the
+  roving day.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
   agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
   responsive layout. Foreign tokens normalize and reflect to `month`.
@@ -23936,6 +24184,15 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   leaves the base part in place. Agenda view does not call the callback. Use application-specific
   names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
   information with a readable label through `dayContent`.
+- `monthContent?: LyraCalendarMonthContent` (JS only, default unset) —
+  `(month: Date, context: LyraCalendarMonthContext) => unknown`, where `month` is a copy of the
+  month's first local day and `context` is `{ date (ISO first day), today, selected, events }`
+  (`events` holds every caller event in that month, in input order). Year view renders the result
+  in a `month-content` part under each mini-month heading, for example a per-month summary line;
+  `null`, `undefined`, `''` or a throwing renderer renders nothing for that month. The block is the
+  accessible description (`aria-describedby`) of the month's heading button, so assistive
+  technology reads the summary with the month name. Keep it short, textual and non-interactive.
+  Month and agenda views do not call it.
 
 In year view, the month headings are buttons that open the corresponding month grid and emit
 `lr-month-select` with its first local ISO day as `detail.viewDate`. A changed visible month also
@@ -23949,7 +24206,7 @@ every date appears exactly once. Year view summarizes events with a localized co
 individual event buttons to the month or agenda view.
 
 Use the `legend` slot for a shared key below the mini-months. Year-specific CSS parts are
-`year`, `year-month`, `month-select`, `year-blank`, `year-event-count`, and `legend`. The mini-months
+`year`, `year-month`, `month-select`, `month-content`, `year-blank`, `year-event-count`, and `legend`. The mini-months
 share the usual `grid`, `week`, `weekday`, `day`, `date` and `day-content` parts.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
@@ -24016,7 +24273,7 @@ ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice s
 view when the visible month's events exceed the 500-event render ceiling), `limit` (input-admission
 notice), and `empty` (the agenda
 view's localized "no events" message). Year view exposes `year`, `year-month`, `month-select`,
-`year-blank`, `year-event-count` and `legend`.
+`month-content`, `year-blank`, `year-event-count` and `legend`.
 
 **Themeable custom properties:** `--lr-calendar-event-bg` (default `var(--lr-color-brand)`) and
 `--lr-calendar-event-color` (default `var(--lr-color-on-brand)`) paint month-view events without a
@@ -24895,6 +25152,13 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraCalendarDayContext {
     readonly date: string;
     readonly outside: boolean;
+    readonly today: boolean;
+    readonly selected: boolean;
+    readonly events: readonly CalendarEvent[];
+  }`
+  Import: `@aceshooting/lyra-ui/components/lr-calendar.js`.
+  `LyraCalendarMonthContext {
+    readonly date: string;
     readonly today: boolean;
     readonly selected: boolean;
     readonly events: readonly CalendarEvent[];
@@ -39748,7 +40012,8 @@ effective locale. Only a malformed locale itself falls back to the runtime defau
 
 **Properties:**
 
-- `value: number = 0`
+- `value: number | bigint | string = 0`. Decimal strings preserve exact digits within the native `Intl.NumberFormat` decimal-string exponent range. Integer strings and integral scaled amounts retain the bigint range. Blank or removed value attributes restore zero.
+- `minorUnits: number = 0` (`minor-units`). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
 - `type: 'currency' | 'decimal' | 'percent' = 'decimal'`
 - `currency: string = 'USD'` and `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' =
 'symbol'` (`currency-display`); used only by currency formatting
@@ -40546,13 +40811,16 @@ density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
 Set `layout="launcher"` for a topbar with separate accent, mode, design and language controls.
 The mode button switches directly to the opposite resolved light or dark mode. The design dialog
-includes the full mode selector when `axes` includes `mode`, so System remains available.
-The accent and design dialogs open in the top layer. The language picker offers
-registered locales and applies the selection. Import the optional flag resolver to display national
+holds every other axis plus the reset button, and includes the full mode selector when `axes`
+includes `mode`, so System remains available. When `accent` and `mode` are the only axes, as in
+`axes="accent mode"`, the launcher renders just the accent popover and the mode button, with no
+design dialog and no reset. The accent and design dialogs open in the top layer. The language picker
+offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
+`lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
 flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in
 `slot="language"` to keep its locale list, loading callback, change listeners and persistence.
 For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the same properties
-and emits the same events as a standalone picker. Set `without-language` to omit the slot and
+and emits the same events as a standalone picker; the panel emits no `lr-locale-change` for it. Set `without-language` to omit the slot and
 fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
 Place application controls inside the same wrapping group with `slot="end"`, for example
 `<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
@@ -40560,7 +40828,13 @@ The default
 `layout="panel"` displays the appearance controls inline.
 
 Each control writes its own axis through `setLyraStyle()`, which persists and applies it like any
-other caller. The panel re-reads the style on every window `lr-style-change`, so another panel, an
+other caller. Look, surface, density and named-accent choices go through `selectLyraLook()` and
+`selectLyraStyle()` instead, so a page whose theme bootstrap loads optional stylesheets on demand
+(`optionalSheets`) fetches `surfaces/glass.css`, `density.css` or `accents.css` before the choice
+applies. A failed load keeps the previous choice, returns the control to it and emits nothing; when
+several picks overlap, the newest one wins. The reset button goes through `selectLyraStyleDefaults()`
+the same way, so profile defaults that need a sheet load it first, and a failed load leaves the
+displayed axes as they were. The panel re-reads the style on every window `lr-style-change`, so another panel, an
 application call or an operating-system mode flip updates it too. The glass opacity slider runs
 from 0 to 1 in steps of 0.01, the same scale as `surfaceOpacity`, and shows the value as a
 percentage; it is disabled while the surface is `solid`. The reset button calls `resetLyraStyle()` with only the fields
@@ -40587,12 +40861,17 @@ before rendering the panel on the server when that axis is present.
   "Appearance" (`stylePanelLabel`). An empty string is kept.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
 - `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
+- `layout: LyraStylePanelLayout = 'panel'` (reflected) — `launcher` groups the controls in a
+  compact topbar with accent, mode, design and language launchers (see above).
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
 style through this panel; the same detail as the window `lr-style-change` the change caused. A write
 that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, request and
-popup events stay inside the panel.
+popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
+`{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
+which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
+from it. A control in `slot="language"` keeps its own events instead.
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 
@@ -40611,7 +40890,7 @@ like the other captions.
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
 `stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
 and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
-`stylePanelContrast`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
+`stylePanelContrast`, `stylePanelContrastMore`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
 `stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,
 `stylePanelElevationFlat`, `stylePanelElevationRaised`, `stylePanelElevationTonal`,
 `stylePanelTypography`, `stylePanelChartPalette`, `stylePanelCustomAccent`,
@@ -41439,17 +41718,42 @@ Set `controls.layers` to show a Layers disclosure in a native control corner. It
 `position: 'bottom-right'` (bottom inline-end). Native radios show the selected `basemap` from
 `basemaps`. Each entry in `groups` has an `id`, a `label` and an `overlays` list. An overlay's
 `visible` controls its checkbox. A `picker: { label, value, choices }` adds a second disclosure
-with radio options, for example to select which trail type an overlay shows. Choices have
-`id`, `label` and optional `disabled`. A disabled overlay also disables its picker choices.
+with radio options, for example to select which trail type an overlay shows; its summary shows the
+selected choice's label after the picker label, which defaults to the entry's label. Set
+`multiple: true` and `values` (selected IDs) for a checkbox picker such as the kinds of points an
+overlay shows. `picker.disabled` closes and disables the picker disclosure and its choices without disabling the overlay checkbox, for
+example while the overlay is hidden. An entry with `toggle: false` and a `picker` is a standalone
+picker with no visibility checkbox, for settings such as a region tier or a color scale.
+Choices have `id`, `label` and optional `disabled`, `icon` and `color`. `icon` is the same SVG path
+record `point.icons` takes (`{ path, viewBox?, mode?, strokeWidth?, lineCap?, lineJoin? }`, path
+data only) and is painted in `color` or the text color; `color` alone draws a round swatch. Both
+are decorative: the label names the choice. An unusable icon or color is dropped.
+A disabled overlay also disables its picker choices.
 The host can change either built-in label through `strings.mapLayers` or `strings.mapBasemap`.
+
+```js
+map.controls = { layers: {
+  basemap: 'map', basemaps: [{ id: 'map', label: 'Map' }, { id: 'satellite', label: 'Satellite' }],
+  groups: [{ id: 'overlays', label: 'Overlays', overlays: [
+    { id: 'regions', label: 'Regions', toggle: false,
+      picker: { value: 'auto', choices: [{ id: 'auto', label: 'Automatic' }, { id: 'district', label: 'District' }] } },
+    { id: 'pois', label: 'Points of interest', visible: false,
+      picker: { label: 'Kinds', multiple: true, values: ['shop'], disabled: true,
+        choices: [{ id: 'shop', label: 'Shops', color: '#c2410c' }, { id: 'office', label: 'Offices', color: '#2563eb' }] } },
+  ] }],
+} };
+```
 
 The bubbling, composed `lr-map-layer-change` event carries frozen
 `{ kind: 'basemap', id }`, `{ kind: 'overlay', id, visible }` or `{ kind: 'picker', id, value }` detail.
+A `multiple` picker reports the toggled choice as `value` with `selected` (checked or cleared) and
+`values`, the requested selection in choice order.
 Apply the choice to the corresponding `mapStyle`, `overlays` or `dataLayers` and replace
 `controls.layers` with the accepted selection. Programmatic updates are silent. Use unique
 overlay IDs across groups. The control mounts only when the map and at least one choice are
 available. Its open height counts toward `legendClearance` for its corner or row, and keyboard
-Escape closes the current disclosure and returns focus to its summary. The `::part(layers-control)`,
+Escape closes the current disclosure and returns focus to its summary. A press outside the open
+control closes it without moving focus. The `::part(layers-control)`,
 `::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
 
 The base reports the engine's loading state through `aria-busy`. An application can set
@@ -42080,8 +42384,13 @@ every interaction detail, `lr-map-pick` included, carries `point` (container CSS
 reports) and viewport `clientX`/`clientY` (`LyraMapInteractionPosition`); a keyboard activation reports
 the view centre. Enable `coordinateMenu` (attribute `coordinate-menu`, default false) for a
 coordinate action menu on secondary click, the Context Menu key or Shift+F10 on the map canvas.
-The copy action writes latitude then longitude with six decimal places and shows localized feedback.
+The copy action writes latitude then longitude with six dot-separated decimal places, whatever the
+locale, and shows localized feedback. The longitude is wrapped into [-180, 180] after the view
+has crossed a world copy, so the copied text, the event and the web link stay within ±180°.
 A settled write emits `lr-map-coordinate-copy` with frozen `{ lngLat, text, success }`.
+The copy item's `mapCopyCoordinates` string receives `{lat}` and `{lng}`, formatted for the
+effective locale with six decimals, so `strings = { mapCopyCoordinates: 'Copy {lat}, {lng}' }`
+shows the point. The default English text, `Copy latitude, longitude`, does not use them.
 Set `mapsUrlTemplate` (attribute `maps-url-template`, default empty) to add a web link, for example
 `https://www.openstreetmap.org/?mlat={lat}&mlon={lng}`. The menu inherits direction and can be
 styled through `::part(coordinate-menu-popup)`. Prevent `lr-map-contextmenu` to veto opening.
@@ -43272,7 +43581,7 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
 - `lr-map-anchor-disconnect` reports a child anchor leaving its map with frozen `{ anchor, reason }` detail.
-- `lr-map-layer-change` reports a user choice of basemap, overlay visibility or picker value.
+- `lr-map-layer-change` reports a user choice of basemap, overlay visibility or picker value (plus `selected` and `values` for a `multiple` picker).
 - `lr-map-coordinate-copy` reports the settled clipboard write with frozen `{ lngLat, text, success }` detail.
 - `lr-map-playback-progress` supplies
   `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`
@@ -44392,7 +44701,10 @@ with a development warning while it is open, and `focusContent()` returns `false
   (`mapCloseWithLabel`) with the anchor's name, so several open anchors stay distinguishable, and
   plain `Close` without one.
 - `arrow: boolean = false` (attribute `arrow`, reflected) — shows a pointer toward the projected
-  coordinate as the panel flips and shifts.
+  coordinate as the panel flips and shifts. It draws the panel's 1px border along both outer sides.
+- `arrowPadding: number = 8` (attribute `arrow-padding`) — the minimum CSS-pixel distance between the
+  arrow and the panel's corners. A blank attribute keeps 8; a negative or non-finite value is clamped
+  to 0 or falls back to 8.
 - `label?: string` (attribute `label`) — names the panel, which then becomes a `role="group"`. A host
   `aria-label` wins. Without a name the content owns its semantics; for dialog semantics, put
   `role="dialog"` and its labelling on your content root.
@@ -48034,26 +48346,53 @@ These named interfaces and helper signatures are available to typed integrations
     readonly geolocate?: boolean | LyraMapGeolocateControlOptions;
     readonly attribution?: boolean | LyraMapAttributionControlOptions;
   }`
+  `LyraMapLayerIcon {
+    readonly path: string;
+    readonly viewBox?: readonly [number, number, number, number] | undefined;
+    readonly mode?: LyraMapPointIconMode | undefined;
+    readonly strokeWidth?: number | undefined;
+    readonly lineCap?: LyraMapPointIconLineCap | undefined;
+    readonly lineJoin?: LyraMapPointIconLineJoin | undefined;
+  }`
   `LyraMapLayerChoice {
     readonly id: string;
     readonly label: string;
     readonly disabled?: boolean | undefined;
+    readonly icon?: LyraMapLayerIcon | undefined;
+    readonly color?: string | undefined;
+  }`
+  `LyraMapLayerPicker {
+    readonly label?: string | undefined;
+    readonly value?: string | undefined;
+    readonly multiple?: boolean | undefined;
+    readonly values?: readonly string[] | undefined;
+    readonly disabled?: boolean | undefined;
+    readonly choices: readonly LyraMapLayerChoice[];
   }`
   `LyraMapLayerOverlay {
     readonly id: string;
     readonly label: string;
     readonly disabled?: boolean | undefined;
+    readonly icon?: LyraMapLayerIcon | undefined;
+    readonly color?: string | undefined;
     readonly visible: boolean;
-    readonly picker?: {
-      readonly label: string;
-      readonly value?: string | undefined;
-      readonly choices: readonly LyraMapLayerChoice[];
-    } | undefined;
+    readonly toggle?: true | undefined;
+    readonly picker?: LyraMapLayerPicker | undefined;
+  }`
+  `LyraMapLayerStandalonePicker {
+    readonly id: string;
+    readonly label: string;
+    readonly disabled?: boolean | undefined;
+    readonly icon?: LyraMapLayerIcon | undefined;
+    readonly color?: string | undefined;
+    readonly toggle: false;
+    readonly visible?: undefined;
+    readonly picker: LyraMapLayerPicker;
   }`
   `LyraMapLayerGroup {
     readonly id: string;
     readonly label: string;
-    readonly overlays: readonly LyraMapLayerOverlay[];
+    readonly overlays: readonly (LyraMapLayerOverlay | LyraMapLayerStandalonePicker)[];
   }`
   `LyraMapLayersControlOptions {
     readonly position?: LyraMapControlPosition | undefined;
@@ -48066,7 +48405,13 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraMapLayerChangeDetail =
     | { readonly kind: 'basemap'; readonly id: string }
     | { readonly kind: 'overlay'; readonly id: string; readonly visible: boolean }
-    | { readonly kind: 'picker'; readonly id: string; readonly value: string }`
+    | {
+      readonly kind: 'picker';
+      readonly id: string;
+      readonly value: string;
+      readonly selected?: boolean;
+      readonly values?: readonly string[];
+    }`
   `LyraMapGlobeControlOptions {
     readonly position?: LyraMapControlPosition;
     readonly order?: number;
@@ -49083,6 +49428,21 @@ canvas capability becomes available.
   point label is interpolated verbatim rather than translated or parsed. At runtime, non-record
   dataset entries are dropped while valid sibling series remain usable; an omitted `data`/`points`
   payload is still a valid empty series.
+  - On `lr-scatter-chart` or `lr-line-chart`, supply `{ type: 'band', bandPoints: [{ x, lower, upper }, ...] }`
+    for a numeric confidence interval. Order vertices along x. Each series has independent x coordinates.
+    Missing or nonfinite endpoints interrupt the fill; reversed bounds are reordered. The numeric band
+    selects a proportional x axis on the line chart. The y axis includes both bounds unless an explicit
+    scale limit overrides it. Set `without-zero-baseline` for automatic numeric bounds without a zero baseline.
+    Overlay a fitted curve with `{ type: 'line', points: [{ x, y }, ...], dash: true }` and ordinary
+    scatter observations with `points`. A band's tooltip, keyboard description, table and CSV include x
+    and both bounds. `legend: false` keeps a helper painted while excluding it from the legend, accessible
+    summary, keyboard navigation and generated data table. CSV retains all source series; `noTooltip`
+    independently controls hover. `fitAxes: false` keeps a series out of automatic linear axis
+    bounds, so a fitted curve, band or reference marker that runs past the observations no longer
+    stretches the x or y axis; it still paints, clipped to the plot area. Explicit `min`/`max`
+    still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
+    Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
+    with calendar ticks and nearest observations across independent timelines.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
     supports both natively. Useful for emphasizing a single outlier or the latest reading without
@@ -49236,18 +49596,25 @@ canvas capability becomes available.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model
   retain their `max-records` and width bounds. Omit the attribute or use `"auto"` for
   ordinary plot sampling.
-- `zoomable: boolean = false` — wheel/drag/pinch zoom on the `x` axis only (pan disabled, and the
-  zoom range is limited to the original data extent); shows the `reset-zoom-button` while zoomed.
+- `zoomable: boolean = false` — wheel/drag/pinch zoom on `zoom-axis` (default `x`). Pan stays disabled. Shows the `reset-zoom-button` while zoomed.
   On sampled line and bar category axes, completed zooms sample the inclusive source window
   again. Narrowing a window brings previously omitted categories into the plot and generated
   table. The budget includes adjacent context for zooming back out. `lr-zoom` reports
   `detail.range.startIndex` and `endIndex` in original category order, or `min` and `max`
-  for a numeric x axis. The inclusive category range type is
+  for the numeric x axis (y for y-only zoom). The inclusive category range type is
   `LyraChartCategoryRange { readonly startIndex: number; readonly endIndex: number }`.
   Reset emits `{ zoomed: false }`.
   A data update while zoomed keeps the zoomed range. `resetZoom()` and changes that rebuild the
   chart instance, such as a chart-type or plugin change, reset it. If the reset button has keyboard
   focus when it disappears, focus returns to the canvas.
+- `zoomAxis: LyraChartZoomAxis = 'x'` (attribute `zoom-axis`) accepts `x`, `y`, or `xy`.
+  Each enabled axis uses its original extent. `zoomLimits?: LyraChartZoomLimits` is a
+  property with optional `x` and `y` bounds. Each accepts `min` and `max` as a finite
+  number or `'original'`. Omitted sides use the original extent. Numeric sides narrow that
+  extent. A reversed or disjoint range falls back to the original extent. Category limits
+  use source indexes; spatial limits use original coordinate units. For a percentage plot,
+  set `zoom-axis="xy"` and assign `chart.zoomLimits = { y: { min: 0, max: 100 } }`.
+  Changing these settings clears an active zoom before applying the new limits.
 - `height: string = '280px'` — a valid CSS length used only as the component's private fallback.
   A consumer-set `--lr-chart-height` always takes precedence; invalid values remove that fallback
   and likewise leave the public token/default in control.
@@ -49471,8 +49838,7 @@ Source geometry uses private normalized linear peer axes to handle extreme finit
 without overflow; displayed ticks, formatters, semantic data, table and events retain original
 units. A collapsed axis paints at its center with its actual coordinate as the tick. Source data,
 axes, linear type and x/y orientation cannot be overridden by geometry-changing raw config.
-Existing `zoomable` x-axis wheel/drag/pinch interaction updates semantic x viewport bounds and
-queries that viewport; y stays current. `resetZoom()` sets viewport null. Programmatic viewport
+`zoomable` updates the semantic viewport on each axis selected by `zoom-axis` and queries that viewport. The default x-only mode preserves y. `resetZoom()` sets viewport null. Programmatic viewport
 supports both axes; no pan interface is added.
 
 `hiddenDatasets`/legend toggles hide declared-series point overlays only. Complete all-series density
@@ -50601,7 +50967,8 @@ bound and each reference line as separate series. Bind the optional `timeCompari
 
 ```js
 chart.timeComparison = {
-  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 },
+    p10: { boundOnly: true }, p90: { boundOnly: true } },
   bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
   format: (time, rows) => [new Date(time).toISOString(),
     ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
@@ -50612,10 +50979,16 @@ chart.timeComparison = {
 time intervals using linear interpolation between adjacent observations. Increasing timestamps
 are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
 `id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
-series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+series' tolerance in milliseconds produces a null value. A time strictly inside a null gap (after
+the last observation before the gap and before the first one after it) also produces a null value,
+even when one of those neighbours lies within the tolerance. Without a tolerance the nearest
 displayed observation is eligible at any distance. Pointer movement and keyboard focus update
 the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
-Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
+entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
+mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
+or part in the generated chart name, while its values stay in the accessible data list. Without a
+legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.
 
@@ -50677,7 +51050,8 @@ of every entry in these lists.**
 `stacked`, `stackedAxes`, `withoutAnimation` (`without-animation`),
 `withoutLegend` (`without-legend`), `withoutTooltip` (`without-tooltip`), `xLabel` (`x-label`),
 `yLabel` (`y-label`), plus additive `labels`, `datasets`, `valueFormatter`, `formatter`,
-`tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`, `zoomable`, `preparedData`,
+`tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`, `zoomable`, `zoomAxis` (`zoom-axis`),
+`zoomLimits`, `preparedData`,
 `viewport` (property only, default null), `selectedPointId` (property only, default ''),
 `height`, `y2Label` (`y2-label`), `withoutZeroBaseline` (`without-zero-baseline`), `dataLabels`
 (`data-labels`), `stackTotals` (`stack-totals`), `config`, `withDataTable`
@@ -50847,7 +51221,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`), `max`, `min`, `plugins`,
   `withoutAnimation` (`without-animation`), `withoutLegend` (`without-legend`), `withoutTooltip`
   (`without-tooltip`), `valueFormatter`, `formatter`, `tooltipTitleFormatter`,
-  `tooltipFooterFormatter`, `area`, `zoomable`, `config`, `height`, `xLabel` (`x-label`),
+  `tooltipFooterFormatter`, `area`, `zoomable`, `zoomAxis` (`zoom-axis`), `zoomLimits`,
+  `config`, `height`, `xLabel` (`x-label`),
   `yLabel` (`y-label`), `y2Label` (`y2-label`), `withoutZeroBaseline` (`without-zero-baseline`),
   `stacked`, `stackedAxes`, `dataLabels` (`data-labels`), `stackTotals` (`stack-totals`), `withDataTable`
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
@@ -51750,10 +52125,23 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartBandPoint {
+    readonly x: number;
+    readonly lower: number | null;
+    readonly upper: number | null;
+  }`
+  `LyraChartZoomLimits {
+    readonly x?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+    readonly y?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+  }`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartSeries {
     readonly label: string;
     readonly data?: readonly (number | null)[];
     readonly points?: readonly LyraChartPoint[];
+    readonly bandPoints?: readonly LyraChartBandPoint[];
+    readonly legend?: boolean;
+    readonly fitAxes?: boolean;
     readonly color?: string | readonly string[];
     readonly fill?: boolean;
     readonly width?: number;
@@ -51798,7 +52186,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
-    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number }>>;
+    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
     readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`
@@ -53492,8 +53880,8 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-highlight-activate` — `detail: { highlightId }` — a painted highlight was clicked or activated via
   Enter/Space. On a pointer hit-test, the last entry of `highlights` covering the point wins.
 - `lr-text-select` — `detail: { text, anchor, rects }` — a selection ended inside a page's text
-  layer. `anchor` is the computed anchor (`null` when none resolves), carrying the resolved `page`
-  when it is a `text-quote`.
+  layer. `anchor` is the computed anchor (`null` when none resolves, including a selection that
+  spans pages), carrying the resolved `page` when it is a `text-quote`.
 - `lr-anchor-result` — `detail: { found }` — fired after an `anchor` assignment or a
   `scrollToAnchor()` call.
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by
@@ -59622,7 +60010,8 @@ built-in label layout and inline-rename affordance untouched. `<mark>` descendan
 hook receive the default, component-themeable highlight treatment documented below.
 `renderMeta?: (thread: LyraChatThread) => TemplateResult | string | typeof nothing | null | undefined`
 (attribute: false) — appends structured metadata in the row's meta region. Return `nothing`,
-`undefined`, `null`, an empty string, or an empty template to omit the custom metadata wrapper.
+`undefined`, `null`, an empty string, or an empty template (including one that interpolates only an
+empty mapped list) to omit the custom metadata wrapper.
 Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.

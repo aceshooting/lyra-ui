@@ -56,7 +56,10 @@ with a development warning while it is open, and `focusContent()` returns `false
   (`mapCloseWithLabel`) with the anchor's name, so several open anchors stay distinguishable, and
   plain `Close` without one.
 - `arrow: boolean = false` (attribute `arrow`, reflected) — shows a pointer toward the projected
-  coordinate as the panel flips and shifts.
+  coordinate as the panel flips and shifts. It draws the panel's 1px border along both outer sides.
+- `arrowPadding: number = 8` (attribute `arrow-padding`) — the minimum CSS-pixel distance between the
+  arrow and the panel's corners. A blank attribute keeps 8; a negative or non-finite value is clamped
+  to 0 or falls back to 8.
 - `label?: string` (attribute `label`) — names the panel, which then becomes a `role="group"`. A host
   `aria-label` wins. Without a name the content owns its semantics; for dialog semantics, put
   `role="dialog"` and its labelling on your content root.

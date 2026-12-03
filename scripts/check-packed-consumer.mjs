@@ -169,9 +169,11 @@ const rootHelperRegisteredTags = [];
 // https://github.com/aceshooting/lyra-ui/blob/cd597ad2425cba24e215a21a226df08b77f44aa3/scripts/check-packed-consumer.mjs
 const coreRawBudget = {
   $comment: 'The complete core graph measures 5,949,255 raw bytes across 156 emitted files after the 33.0 corrections, presets, declarative overlay actions, the lazy token-layer, locale-chain and label-association chunks and the unpatched-hydration self-heal. The raw ceiling was 5,949,312 bytes, the next 64-byte boundary. The bar list, radial bar and category bar components and the pre-upgrade property restore bring the graph to 5,965,714 raw bytes; the ceiling advances to 5,965,760, the next 64-byte boundary. The 33.4 batch (navigation-menu auto collapse, page and toast landmarks, caller-formatter guards, hydration deferral, returnFocusTo, CSV options, viewer fill) brings the graph to 5,984,595 raw bytes; the ceiling advances to 5,984,640, the next 64-byte boundary. The lr-page mobile layout, empty-wrapper fixes and CSP-safe inline styles bring it to 5,986,325 raw bytes; the ceiling advances to 5,986,368, the next 64-byte boundary. The grid tiers, label-in-name and sticky header offsets bring it to 5,988,481 raw bytes; the ceiling advances to 5,988,544. The 33.5 fixes bring it to 5,990,949 raw bytes; the ceiling advances to 5,990,976. The deferred busy-state fixes bring it to 5,991,474 raw bytes; the ceiling advances to 5,991,488. The 33.6 features bring it to 5,992,859 raw bytes; the ceiling advances to 5,992,896. The navigation compaction, transfer actions, gallery editing and layout updates bring it to 5,998,411 raw bytes across the same 11 JavaScript files; the ceiling advances to 5,998,464. Lite Chart category bands, interactive legends, gap marks, and per-bar colors bring it to 6,005,608 raw bytes across the same 11 JavaScript files; the ceiling advances to 6,005,632. The table range selection inset and the chart legend interaction styles bring it to 6,005,688 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,005,696. Calendar week starts, button label layout, table group footers and row painting, and the drop-zone icon bring it to 6,006,779 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,006,784. The select, table, tab-group, and pan-zoom updates bring it to 6,012,176 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,012,224. Source-list overlay action routing brings it to 6,012,533 raw bytes across the same 11 JavaScript files. The ceiling advances to 6,012,544. Optional look selection, editable text direction and tab panel spacing bring it to 6,013,438 raw bytes across the same 11 JavaScript files and unchanged module inventory. The ceiling advances to 6,013,440. Image editor crop and comparison, card and tabs behavior, and chart updates bring the graph to 6,027,658 raw bytes across the same 11 JavaScript files; only the entry chunk grows. The four new internal image editor modules are inlined. The ceiling advances to 6,027,712. The picker wheel and date field, image editor crop, and chart layout updates bring the same 11-file graph to 6,029,571 raw bytes; only the entry chunk grows. The ceiling advances to 6,029,632. The picker keyboard and editor workflow refinements bring the same 11-file graph to 6,030,268 raw bytes, with only the entry chunk growing. The ceiling advances to 6,030,272. Source-space crop drag previews bring the same 11-file graph to 6,030,890 raw bytes with the increase confined to the entry chunk. The ceiling advances to 6,030,912. Deferred compact attribution and tab focus handling bring the same 11-file graph to 6,031,059 raw bytes. The next 64-byte boundary is 6,031,104. Chart categories and sectors, gauge markers, category ranges, navigation actions and map markers bring the installed core graph to 6,046,416 raw bytes across 11 files. The ceiling advances to 6,046,464. Context-meter proportions, gauge uncertainty and their localized labels bring the same 11-file graph to 6,049,530 raw bytes. The ceiling advances to 6,049,536. The to-do list, bar-list row selection, calendar week selection and day styling, link tabs and related UI updates bring this 11-file graph to 6,065,340 raw bytes. The ceiling advances to 6,065,344. The proportional time strip, stacked table and link tab updates, and rich bar-list hints bring the installed core to 6,080,359 raw bytes across 12 files. The extra file is the on-demand bar-list hint chunk. The ceiling advances to 6,080,384. Time-strip annotations, keyed Lite Chart legends, category selection, explicit date formats and playback controls bring the 12-file graph to 6,095,868 raw bytes. The next 64-byte boundary is 6,095,872. Time-strip layers and painted hatches, axis mark labels and external command palette search bring the same 12-file graph to 6,100,272 raw bytes. The next 64-byte boundary is 6,100,288. Date-picker period granularity and caption dropdowns, the new period picker, time-strip lanes and ruler labels bring the same 12-file graph to 6,125,240 raw bytes. The next 64-byte boundary is 6,125,248. The new element picker with its deep elementFromPoint utility, image-editor markup, the sequence-playback time mode and cross-window reorder-list moves bring the same 12-file graph to 6,161,433 raw bytes. The next 64-byte boundary is 6,161,472. Compact fullscreen widgets, shared visual fill styles, and centred SVG control glyphs bring the same 12-file graph to 6,161,908 raw bytes. The next 64-byte boundary is 6,161,920. Period-granularity date fields, custom range inputs, the empty time-strip axis and continuous clock playback bring the same 12-file graph to 6,166,596 raw bytes with Vite 8.4.1. The next 64-byte boundary is 6,166,656. Optional peers remain lazy and no WASM is bundled. The form, chart and registration updates including the on-demand gemstone finishes bring the installed core to 6,184,983 raw bytes across 13 JavaScript files. The reviewed ceiling rounds up to 6,185,024 bytes. Chart hydration, attachment spacing, thread dragging and overlay focus restoration bring the same 13-file graph to 6,186,705 raw bytes. The next 64-byte boundary is 6,186,752. App rail metadata, context meter formatting, compact heatmap labels, editor and table styles, and keyboard focus handling bring the same 13-file graph to 6,188,629 raw bytes. Only the entry grows. The ceiling rounds up to 6,188,672. The subagent navigation panel increases only the entry in the same 13-file graph, to 6,191,126 raw bytes. The next 64-byte boundary is 6,191,168. The component behavior fixes bring the installed core to 6,192,144 raw bytes across the same 13 JavaScript files, with no new assets. The next 64-byte boundary is 6,192,192.',
-  reviewedCoreMeasurementBytes: 6_192_144,
+  // The added format, input, navigation and viewer registrations, plus the chart and style panel
+  // changes, bring all.js to 6,351,787 bytes across 13 files. The gemstone finish stays lazy.
+  reviewedCoreMeasurementBytes: 6_351_787,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 48,
+  selectedRegressionHeadroomBytes: 21,
 };
 
 /**
@@ -371,7 +373,9 @@ const bundleEntries = {
     // The v6 map graph still has 31 JavaScript files, totaling 2,668,724 raw bytes.
     // The modal keyboard navigation change adds 32 raw bytes to the entry and leaves the
     // worker and all other chunks at their previous sizes (2,668,756 bytes in total).
-    maxRawBytes: 2_668_800,
+    // Coordinate actions load their menu, items and popover on demand. Along with the map layer
+    // controls and hover readout, this brings the full v6 graph to 2,832,334 bytes in 35 files.
+    maxRawBytes: 2_832_384,
   },
   graph: {
     fixture: 'optional',
@@ -386,7 +390,9 @@ const bundleEntries = {
     // to 480,906 raw bytes; the ceiling advances to the next 64-byte boundary. The
     // pre-upgrade property restore in LyraElement brings it to 481,457 raw bytes; the ceiling
     // advances to the next 64-byte boundary.
-    maxRawBytes: 481_472,
+    // Pagination loads its localized number input on demand. The full graph, including this
+    // control and its form and accessibility helpers, measures 575,470 bytes across 15 files.
+    maxRawBytes: 575_488,
   },
 };
 
@@ -759,9 +765,13 @@ await import('@aceshooting/lyra-ui/components/lr-map.js');
 // from the package's "exports" map (only 'utilities/' is semver-covered), so importing it here
 // would assert a contract the package does not offer -- and Node fails it with
 // ERR_PACKAGE_PATH_NOT_EXPORTED.
-const { typeIntoControl, chooseRadio, setChecked } = await import('@aceshooting/lyra-ui/testing');
+const { typeIntoControl, chooseRadio, setChecked, runLyraThemeBootstrap } = await import('@aceshooting/lyra-ui/testing');
 if ([typeIntoControl, chooseRadio, setChecked].some(driver => typeof driver !== 'function')) {
   throw new Error('Public testing entry must expose the text, radio and checkbox drivers');
+}
+const firstPaint = runLyraThemeBootstrap({ stored: '{"version":2,"mode":"system","look":"material"}', systemDark: true });
+if (firstPaint['data-lr-look'] !== 'material' || firstPaint['data-theme'] !== 'dark') {
+  throw new Error('The packed testing helper did not apply the saved bootstrap profile in Node');
 }
 const { styleMap } = await import('@aceshooting/lyra-ui/utilities/style-map.js');
 const { adoptStyles } = await import('@aceshooting/lyra-ui/utilities/adopted-styles.js');
@@ -845,6 +855,12 @@ if (afterGranular !== expectedAfterGranular) {
       '  expected: ' + expectedAfterGranular + '\\n' +
       '  actual:   ' + afterGranular,
   );
+}
+
+const dateTimeRegistration = await import('@aceshooting/lyra-ui/components/lr-date-time-input.js');
+if (customElements.get('lr-date-time-input') !== dateTimeRegistration.LyraDateTimeInput ||
+    !customElements.get('lr-date-input') || !customElements.get('lr-time-input')) {
+  throw new Error('the granular date-time entry did not register the composed field and its editors');
 }
 
 // 3. all.js is the compatibility path: every root-included tag, and no optional-peer family.
@@ -1555,6 +1571,9 @@ async function runBundle(fixtureDir, entry, config, noOptionalPeers, maplibreMaj
   const initialGzipBytes = (await Promise.all(
     initialFiles.map(async (file) => gzipSync(await readFile(file)).byteLength),
   )).reduce((total, size) => total + size, 0);
+  if (entry === 'core' && initialModuleIds.some((id) => id.endsWith('/dist/theme/gemstones.js'))) {
+    violations.push('the initial registration bundle includes the optional gemstone selection styles');
+  }
   if (entry === 'autoloaderTreeShaken') {
     if (javascriptFiles.length !== 1 || javascript.includes('data-lr-autoload-pending')) {
       violations.push('the side-effect-free manual autoloader import was not tree-shaken');
@@ -1985,6 +2004,26 @@ async function main() {
       coreFixture,
       'consumer declaration check',
     );
+    // Compile each entry alone so another import cannot supply its WindowEventMap augmentation.
+    for (const route of ['theme/chart-palette.js', 'theme/options/charts.js']) {
+      await writeFile(join(coreFixture, 'src', 'palette-events.ts'), `import '@aceshooting/lyra-ui/${route}';
+window.addEventListener('lr-style-change', event => {
+  const mode: 'light' | 'dark' | null = event.detail.style.resolvedMode;
+  void mode;
+});
+`);
+      await writeFile(join(coreFixture, 'tsconfig.palette.json'), JSON.stringify({
+        extends: './tsconfig.json',
+        compilerOptions: { types: [], noUncheckedSideEffectImports: true },
+        include: ['src/palette-events.ts'],
+      }));
+      await run(
+        join(coreFixture, 'node_modules', '.bin', binName('tsc')),
+        ['-p', 'tsconfig.palette.json'],
+        coreFixture,
+        `palette event declarations for ${route}`,
+      );
+    }
     await run(
       join(maplibreV5Fixture, 'node_modules', '.bin', binName('tsc')),
       ['--noEmit', '--skipLibCheck', 'false', '-p', 'tsconfig.json'],

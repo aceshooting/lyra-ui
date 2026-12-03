@@ -214,6 +214,8 @@ export type LyraDateInputSvelteProps = LyraSvelteElementProps<'lr-date-input'>;
 
 export type LyraDatePickerSvelteProps = LyraSvelteElementProps<'lr-date-picker'>;
 
+export type LyraDateTimeInputSvelteProps = LyraSvelteElementProps<'lr-date-time-input'>;
+
 export type LyraDescriptionListSvelteProps = LyraSvelteElementProps<'lr-description-list'>;
 
 export type LyraDetailsSvelteProps = LyraSvelteElementProps<'lr-details'>;
@@ -804,6 +806,7 @@ export interface LyraSvelteElements {
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-date-time-input': LyraDateTimeInputSvelteProps;
   'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
@@ -1145,6 +1148,7 @@ export interface LyraElementTagNameMap {
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-date-time-input': LyraComponentTypeMap['lr-date-time-input']['element'];
   'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];

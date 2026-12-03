@@ -2,6 +2,8 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraMapFeatureState, LyraMapFeatureIdentifier } from './map-feature-state.js';
+import '../../../translations/de/media.js';
+import '../../../translations/de/shared.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
@@ -540,6 +542,45 @@ describe('lr-map interaction and retained state integration', () => {
       if (previous) Object.defineProperty(nav, 'clipboard', previous);
       else Reflect.deleteProperty(nav, 'clipboard');
     }
+  });
+
+  it('wraps a world-copy longitude and interpolates locale-formatted coordinates into the copy item', async () => {
+    const { element, peer } = await mount(el => {
+      el.coordinateMenu = true;
+      el.lang = 'de';
+      el.mapsUrlTemplate = 'https://maps.example/?q={lat},{lng}';
+      el.strings = { mapCopyCoordinates: 'Copy {lat}, {lng}' };
+    });
+    element.shadowRoot!.querySelector('[part="container"]')!.append(peer.canvas);
+    const nav = element.ownerDocument.defaultView!.navigator;
+    const previous = Object.getOwnPropertyDescriptor(nav, 'clipboard');
+    const texts: string[] = [];
+    const copies = capture(element, 'lr-map-coordinate-copy');
+    try {
+      Object.defineProperty(nav, 'clipboard', { configurable: true, value: { writeText(text: string) { texts.push(text); return Promise.resolve(); } } });
+      peer.fire('contextmenu', { point: { x: 1, y: 2 }, lngLat: { lng: 370.5, lat: 33.9 } });
+      const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
+      await waitUntil(() => !!menu()?.open);
+      const item = menu()!.querySelector<HTMLElement>('[data-copy-coordinates]')!;
+      expect(item.textContent).to.equal('Copy 33,900000, 10,500000');
+      expect(menu()!.querySelector('[href]')!.getAttribute('href')).to.equal('https://maps.example/?q=33.900000,10.500000');
+      item.click();
+      await waitUntil(() => copies.length === 1);
+      expect(texts).to.deep.equal(['33.900000, 10.500000']);
+      expect(copies[0]).to.deep.equal({ lngLat: [10.5, 33.9], text: '33.900000, 10.500000', success: true });
+    } finally {
+      if (previous) Object.defineProperty(nav, 'clipboard', previous);
+      else Reflect.deleteProperty(nav, 'clipboard');
+    }
+  });
+
+  it('keeps the default English copy label when no override uses the coordinate values', async () => {
+    const { element, peer } = await mount(el => { el.coordinateMenu = true; });
+    element.shadowRoot!.querySelector('[part="container"]')!.append(peer.canvas);
+    fire(peer, 'contextmenu');
+    const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
+    await waitUntil(() => !!menu()?.open);
+    expect(menu()!.querySelector('[data-copy-coordinates]')!.textContent).to.equal('Copy latitude, longitude');
   });
 
   it('retains numeric zero and string IDs separately and waits for idle after native replay', async () => {

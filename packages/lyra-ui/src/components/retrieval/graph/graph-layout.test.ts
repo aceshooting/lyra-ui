@@ -495,6 +495,26 @@ describe('nodeLabels', () => {
     expect(g.hasAttribute('data-node-labels-hidden')).to.be.false;
   });
 
+  it('keeps short and bidirectional labels outside their nodes when the page direction changes', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div dir="ltr"><lr-graph node-labels="always"></lr-graph></div>`);
+    const graph = wrapper.querySelector('lr-graph')!;
+    graph.nodes = [{ id: 'a', label: 'A' }, { id: 'b', label: 'تفاصيل العقدة 12' }];
+    const root = graph.shadowRoot!;
+    await waitUntil(() => root.querySelectorAll('[part="label"]').length === 2, undefined, { timeout: NODE_COUNT_TIMEOUT });
+
+    for (const direction of ['ltr', 'rtl', 'ltr']) {
+      wrapper.dir = direction;
+      for (const label of root.querySelectorAll<SVGTextElement>('[part="label"]')) {
+        const node = label.parentNode!.querySelector<SVGGraphicsElement>('[part="node"]')!;
+        const bounds = node.getBBox();
+        const text = label.getBBox();
+        expect(getComputedStyle(label).direction).to.equal(direction);
+        expect(bounds.width).to.be.greaterThan(0);
+        expect(text.x - (bounds.x + bounds.width), `${direction}: ${label.textContent}`).to.be.greaterThan(0);
+      }
+    }
+  });
+
   it('never hides svg node labels via the zoom gate when nodeLabels is "always", even far below the declutter threshold', async () => {
     const el = (await fixture(
       html`<lr-graph node-labels="always"></lr-graph>`

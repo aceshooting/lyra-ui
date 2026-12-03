@@ -991,9 +991,9 @@ function inheritedLocale(host: Element, localeAttribute = host.getAttribute('loc
  * arbitrary elements passed to the public resolvers get no caching.
  */
 interface HostContextCache {
-  attribute?: string;
-  locale?: string;
-  direction?: 'ltr' | 'rtl';
+  attribute?: string | undefined;
+  locale?: string | undefined;
+  direction?: 'ltr' | 'rtl' | undefined;
 }
 
 

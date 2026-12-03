@@ -142,6 +142,7 @@ function consumeSnapshotWork(budget: CollectionSnapshotBudget): boolean {
 
 interface SnapshotRealm {
   readonly Array: ArrayConstructor;
+  readonly Blob?: typeof Blob | undefined;
   readonly Date: DateConstructor;
   readonly Map: MapConstructor;
   readonly Object: ObjectConstructor;
@@ -152,6 +153,7 @@ function snapshotRealm(view?: Window | SnapshotRealm | null): SnapshotRealm {
   const candidate = view as Partial<SnapshotRealm> | undefined;
   return {
     Array: candidate?.Array ?? Array,
+    Blob: candidate?.Blob ?? globalThis.Blob,
     Date: candidate?.Date ?? Date,
     Map: candidate?.Map ?? Map,
     Object: candidate?.Object ?? Object,
@@ -163,9 +165,9 @@ function isNativeArrayBufferView(value: object): value is ArrayBufferView {
   return ArrayBuffer.isView(value);
 }
 
-function isImmutableBlob(value: object): boolean {
-  if (typeof Blob === 'undefined') return false;
-  const sizeGetter = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')?.get;
+function hasBlobBrand(value: object, constructor: typeof Blob | undefined): boolean {
+  if (!constructor) return false;
+  const sizeGetter = Object.getOwnPropertyDescriptor(constructor.prototype, 'size')?.get;
   if (!sizeGetter) return false;
   try {
     sizeGetter.call(value);
@@ -173,6 +175,12 @@ function isImmutableBlob(value: object): boolean {
   } catch {
     return false;
   }
+}
+
+function isImmutableBlob(value: object, ownerBlob: typeof Blob | undefined): boolean {
+  // The host runtime and the owner document may implement different Blob brands.
+  const globalBlob = globalThis.Blob;
+  return hasBlobBrand(value, ownerBlob) || (ownerBlob !== globalBlob && hasBlobBrand(value, globalBlob));
 }
 
 const MUTATING_DATE_METHODS = new Set<PropertyKey>([
@@ -479,7 +487,7 @@ function snapshotCollectionValue(
   }
   const rect = snapshotDOMRect(value, budget);
   if (rect !== OMIT_COLLECTION_VALUE) return rect;
-  if (isImmutableBlob(value)) return value;
+  if (isImmutableBlob(value, budget.realm.Blob)) return value;
 
   // JavaScript exposes a custom-prototype record's own names only through eager reflection, while
   // `for...in` also traverses its prototype. Neither can satisfy this generic boundary's bounded,

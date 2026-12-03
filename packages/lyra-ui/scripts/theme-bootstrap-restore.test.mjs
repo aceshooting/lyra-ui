@@ -15,7 +15,7 @@ const compiled = await esbuild.build({
 });
 const api = vm.runInNewContext(`${compiled.outputFiles[0].text}\ntheme;`);
 const fixed = { 'data-lr-look': 'lyra', 'data-lr-surface': 'solid', 'data-lr-density': 'compact', 'data-lr-accent': 'none' };
-function execute({ saved = null, dark = false, script = {}, factory = {}, blocked = false, bootstrap, before } = {}) {
+function execute({ cookie = '', saved = null, dark = false, script = {}, factory = {}, blocked = false, bootstrap, before } = {}) {
   const attrs = new Map(Object.entries(fixed));
   const scriptAttrs = new Map(Object.entries(script ?? {}));
   const properties = new Map([['--lr-theme-color-brand-fill-loud', 'purple']]);
@@ -31,7 +31,7 @@ function execute({ saved = null, dark = false, script = {}, factory = {}, blocke
   const reads = [];
   let computedReads = 0;
   const sandbox = {
-    document: { documentElement: root, currentScript: script === null ? null : {
+    document: { cookie, documentElement: root, currentScript: script === null ? null : {
       getAttribute: (name) => scriptAttrs.get(name) ?? null,
       hasAttribute: (name) => scriptAttrs.has(name),
       setAttribute: (name, value) => scriptAttrs.set(name, String(value)),
@@ -184,9 +184,116 @@ test('selective option restore follows the same validated profile on the server 
   assert.equal(attrs['data-lr-contrast'], undefined);
   assert.equal(result.computedReads, 0);
 });
+test('restores Glass profile opacity from factory or classic-script configuration and respects saved fields and restore ownership', () => {
+  const token = '--lr-theme-surface-opacity';
+  const factory = { defaults: { surfaceOpacity: 0.72 } };
+  const script = { 'data-lr-theme-defaults': '{"surfaceOpacity":0.41}' };
+  for (const [options, expected] of [
+    [{ factory }, '0.72'], [{ factory, blocked: true }, '0.72'], [{ factory, script }, '0.41'],
+    [{ factory, script, saved: { version: 2, surfaceOpacity: 'invalid' } }, '0.41'],
+    [{ factory, script, saved: { version: 2, surfaceOpacity: 0 } }, '0'],
+    [{ factory, saved: { version: 2, surfaceOpacity: 0.6 } }, undefined],
+    [{ factory: { defaults: { surfaceOpacity: 1.5 } } }, '1'],
+    [{ script: { 'data-lr-theme-defaults': '{"surfaceOpacity":-0.8}' } }, '0'],
+    [{ script: { 'data-lr-theme-defaults': '{"surfaceOpacity":"0.4"}' } }, undefined],
+  ]) assert.equal(execute(options).properties.get(token), expected);
+  const host = execute({ factory: { ...factory, restore: 'mode' }, before: (_root, _attrs, properties) => properties.set(token, '0.93') });
+  assert.equal(host.properties.get(token), '0.93');
+  assert.equal(api.startLyraStyle(factory).surfaceOpacity, 0.72);
+  assert.equal(api.startLyraStyle().surfaceOpacity, 0.6);
+});
 test('factory policy serialization stays script-safe', () => {
   const script = api.createLyraThemeBootstrap({ restore: 'mode', storageKey: '</script>\u2028\u2029' });
   assert.doesNotMatch(script, /<\/|<!--|<script|\u2028|\u2029/i);
   assert.doesNotThrow(() => new vm.Script(script));
 });
 console.log('In-memory standalone bootstrap bytes:', measureThemeBootstrap(api.lyraThemeBootstrap));
+
+const testing = await esbuild.build({
+  entryPoints: [fileURLToPath(new URL('../src/testing/index.ts', import.meta.url))],
+  bundle: true, write: false, format: 'iife', globalName: 'testing', platform: 'browser', minify: true,
+});
+const loadTesting = (globals = {}) => vm.runInNewContext(`${testing.outputFiles[0].text}\ntesting;`, globals);
+const runBootstrap = loadTesting({ process }).runLyraThemeBootstrap;
+const lightDefaults = {
+  'data-lr-look': 'shadcn', 'data-lr-density': 'comfortable', 'data-lr-surface': 'glass',
+  'data-lr-accent': 'emerald', 'data-lr-mode': 'system', 'data-lr-theme': 'light', 'data-theme': 'light',
+};
+
+test('the testing bundle reports the helper requirement only when called without the Node loader', () => {
+  for (const globals of [{}, { process: {} }]) {
+    const unsupportedTesting = loadTesting(globals);
+    assert.equal(typeof unsupportedTesting.installJsdomShims, 'function');
+    assert.throws(() => unsupportedTesting.runLyraThemeBootstrap(), /requires Node\.js 22\.3 or later/);
+  }
+});
+
+test('the testing helper paints independent light and dark defaults after absent, malformed or denied reads', () => {
+  for (const options of [{}, { stored: null }, { stored: '{broken' }, { stored: '{"version":999,"mode":"dark"}' },
+    { storageDenied: true, stored: { mode: 'dark', look: 'material' } },
+    { readStorage() { throw new Error('denied'); } }]) {
+    assert.deepEqual({ ...runBootstrap(options) }, lightDefaults);
+    assert.deepEqual({ ...runBootstrap({ ...options, systemDark: true }) }, {
+      ...lightDefaults, 'data-lr-theme': 'dark', 'data-theme': 'dark',
+    });
+  }
+});
+
+test('the testing helper paints v1, legacy auto and v2 attributes from actual records', () => {
+  assert.deepEqual({ ...runBootstrap({ stored: { version: 1, mode: 'dark', accent: null } }) }, {
+    ...lightDefaults, 'data-lr-mode': 'dark', 'data-lr-theme': 'dark', 'data-theme': 'dark', 'data-lr-accent': 'none',
+  });
+  assert.deepEqual({ ...runBootstrap({ stored: { mode: 'auto', look: 'terminal' }, systemDark: true }) }, {
+    ...lightDefaults, 'data-lr-look': 'terminal', 'data-lr-theme': 'dark', 'data-theme': 'dark',
+  });
+  const saved = { version: 2, look: 'material', treatment: 'solid', density: 'touch',
+    mode: 'light', surfaceOpacity: 0.3, accent: { brand: '#123456', success: '#abcdef' } };
+  const defaults = { surfaceOpacity: 0.8, look: 'terminal' };
+  const result = runBootstrap({ stored: saved, systemDark: true, defaults });
+  assert.equal(result['data-lr-look'], 'material');
+  assert.equal(result['data-lr-surface'], 'solid');
+  assert.equal(result['data-lr-density'], 'touch');
+  assert.equal(result['data-lr-theme'], 'light');
+  assert.equal(result['data-lr-accent'], 'custom');
+  assert.equal(execute({ saved, factory: { defaults } }).properties.get('--lr-theme-surface-opacity'), '0.3');
+});
+
+test('the testing helper reads the configured key and each result starts with a fresh root', () => {
+  const records = new Map([
+    ['lyra-theme', '{"mode":"dark"}'],
+    ['app-theme', '{"version":2,"mode":"light","accentName":"ruby"}'],
+  ]);
+  const keys = [];
+  const readStorage = (key) => { keys.push(key); return records.get(key) ?? null; };
+  const full = runBootstrap({ readStorage, storageKey: 'app-theme' });
+  assert.equal(full['data-lr-accent'], 'ruby');
+  full['data-lr-mode'] = 'unset';
+  assert.deepEqual({ ...runBootstrap({ readStorage, restore: 'mode' }) }, {
+    'data-lr-mode': 'dark', 'data-lr-theme': 'dark', 'data-theme': 'dark',
+  });
+  assert.deepEqual({ ...runBootstrap({ stored: { mode: 'unset' }, restore: 'mode' }) }, {});
+  assert.deepEqual({ ...runBootstrap({ readStorage, storageDenied: true }) }, lightDefaults);
+  assert.deepEqual(keys, ['app-theme', 'lyra-theme']);
+});
+
+
+test('the classic asset restores an encoded cookie without touching localStorage', () => {
+  const script = { 'data-lr-theme-storage': 'cookie', 'data-lr-theme-storage-key': 'shared theme', 'data-lr-theme-restore': 'mode' };
+  const cookie = 'other=value; shared%20theme=' + encodeURIComponent('{"version":1,"mode":"dark"}');
+  const result = execute({ script, cookie });
+  assert.equal(result.attrs.get('data-lr-mode'), 'dark');
+  assert.deepEqual(result.reads, []);
+  const options = { storage: { type: 'cookie' }, storageKey: 'shared theme', stored: { mode: 'dark' } };
+  assert.equal(runBootstrap(options)['data-lr-mode'], 'dark');
+  assert.equal(runBootstrap({ ...options, storageDenied: true })['data-lr-mode'], 'system');
+  assert.equal(execute({ script, cookie: 'shared%20theme=%ZZ' }).attrs.get('data-lr-mode'), 'system');
+});
+
+test('server starts and explicit setters isolate per-request adapters', () => {
+  const records = new Map([['site', '{"version":2,"mode":"dark"}']]);
+  const storage = { get: key => records.get(key) ?? null, set: (key, value) => records.set(key, value) };
+  assert.equal(api.startLyraStyle({ storageKey: 'site', storage }).mode, 'dark');
+  assert.equal(api.setLyraStyle({ mode: 'light' }, { storageKey: 'site', storage }).mode, 'light');
+  assert.equal(JSON.parse(records.get('site')).mode, 'light');
+  assert.equal(api.startLyraStyle({ storageKey: 'site', storage: { get: () => null } }).mode, 'system');
+});

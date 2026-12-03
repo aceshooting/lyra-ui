@@ -4,7 +4,7 @@ import '../../lr-calendar.js';
 import '../../../translations/fr/data.js';
 import '../../../translations/fr/shared.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import type { CalendarEvent, LyraCalendar } from '../../lr-calendar.js';
+import type { CalendarEvent, LyraCalendar, LyraCalendarMonthContext } from '../../lr-calendar.js';
 
 const day = (calendar: LyraCalendar, date: string): HTMLElement =>
   calendar.shadowRoot!.querySelector<HTMLElement>(`[data-date="${date}"]`)!;
@@ -125,4 +125,92 @@ it('reflows the compact months from two columns to one without horizontal overfl
   calendar.style.inlineSize = '320px';
   expect(first!.getBoundingClientRect().bottom).to.be.at.most(second!.getBoundingClientRect().top + 1);
   expect(first!.scrollWidth).to.be.at.most(first!.clientWidth + 1);
+});
+
+describe('lr-calendar year-view month content and header removal', () => {
+  const monthContent = (calendar: LyraCalendar, index: number) =>
+    calendar.shadowRoot!.querySelectorAll('[part="year-month"]')[index]!.querySelector<HTMLElement>('[part="month-content"]');
+  const monthButton = (calendar: LyraCalendar, index: number) =>
+    calendar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="month-select"]')[index]!;
+
+  it('renders month content under each heading with month context and describes the heading button', async () => {
+    const march: CalendarEvent = { date: '2024-03-16', title: 'Training' };
+    const other: CalendarEvent = { date: '2025-03-16', title: 'Next year' };
+    const contexts: LyraCalendarMonthContext[] = [];
+    const calendar = await fixture<LyraCalendar>(html`
+      <lr-calendar view="year" year="2024" value="2024-03-02" .events=${[march, other]}
+        .monthContent=${(month: Date, context: LyraCalendarMonthContext) => {
+          contexts.push(context);
+          if (month.getMonth() === 5) throw new Error('renderer failure');
+          return month.getMonth() === 3 ? null : `${context.events.length} sessions`;
+        }}></lr-calendar>
+    `);
+    const marchContext = contexts.find(context => context.date === '2024-03-01')!;
+    expect(marchContext.events.length).to.equal(1);
+    expect(marchContext.events[0] === march).to.equal(true);
+    expect(marchContext.selected).to.equal(true);
+    expect(contexts.find(context => context.date === '2024-01-01')!.selected).to.equal(false);
+    expect(Object.isFrozen(marchContext)).to.equal(true);
+    expect(monthContent(calendar, 2)?.textContent).to.equal('1 sessions');
+    const describedBy = monthButton(calendar, 2).getAttribute('aria-describedby');
+    expect(calendar.shadowRoot!.getElementById(describedBy ?? '')?.textContent).to.equal('1 sessions');
+    expect(monthContent(calendar, 3) === null).to.equal(true);
+    expect(monthButton(calendar, 3).hasAttribute('aria-describedby')).to.equal(false);
+    expect(monthContent(calendar, 5) === null).to.equal(true);
+    await expect(calendar).to.be.accessible();
+  });
+
+  it('renders no month content while monthContent is unset or outside year view', async () => {
+    const calendar = await fixture<LyraCalendar>(html`<lr-calendar view="year" year="2024"></lr-calendar>`);
+    expect(calendar.shadowRoot!.querySelector('[part="month-content"]') === null).to.equal(true);
+    expect(monthButton(calendar, 0).hasAttribute('aria-describedby')).to.equal(false);
+    let calls = 0;
+    calendar.monthContent = () => { calls += 1; return 'Summary'; };
+    calendar.view = 'month';
+    await calendar.updateComplete;
+    expect(calls).to.equal(0);
+    expect(calendar.shadowRoot!.querySelector('[part="month-content"]') === null).to.equal(true);
+  });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`places month content between the heading and its grid in ${dir}`, async () => {
+      const calendar = await fixture<LyraCalendar>(html`
+        <lr-calendar view="year" year="2024" dir=${dir} style="inline-size:760px"
+          .monthContent=${() => 'Summary line'}></lr-calendar>
+      `);
+      const month = calendar.shadowRoot!.querySelector<HTMLElement>('[part="year-month"]')!;
+      const heading = month.querySelector('[part="month-select"]')!.getBoundingClientRect();
+      const content = month.querySelector('[part="month-content"]')!.getBoundingClientRect();
+      const grid = month.querySelector('[part="grid"]')!.getBoundingClientRect();
+      const box = month.getBoundingClientRect();
+      expect(content.top).to.be.at.least(heading.bottom - 1);
+      expect(grid.top).to.be.at.least(content.bottom - 1);
+      expect(content.left).to.be.at.least(box.left - 1);
+      expect(content.right).to.be.at.most(box.right + 1);
+      await expect(calendar).to.be.accessible();
+    });
+  }
+
+  it('removes the whole header with without-header and keeps the period named once', async () => {
+    const calendar = await fixture<LyraCalendar>(html`<lr-calendar view="year" year="2024"></lr-calendar>`);
+    const root = calendar.shadowRoot!;
+    expect(root.querySelector('[part~="header"]') === null).to.equal(false);
+    const previous = root.querySelector<HTMLButtonElement>('[part~="previous-button"]')!;
+    await focusByKeyboard(previous);
+    calendar.withoutHeader = true;
+    await calendar.updateComplete;
+    expect(calendar.hasAttribute('without-header')).to.equal(true);
+    expect(root.querySelector('[part~="header"]') === null).to.equal(true);
+    expect(root.querySelector('[part="title"]') === null).to.equal(true);
+    await waitUntil(() => root.activeElement?.getAttribute('data-date') === '2024-01-01');
+    await expect(calendar).to.be.accessible();
+    calendar.view = 'month';
+    calendar.viewDate = '2024-03-01';
+    await calendar.updateComplete;
+    expect(root.querySelector('[part~="header"]') === null).to.equal(true);
+    expect(root.querySelector('[part="grid"]')?.getAttribute('aria-label')).to.equal('March 2024');
+    calendar.withoutHeader = false;
+    await calendar.updateComplete;
+    expect(root.querySelector('[part="title"]')?.textContent).to.equal('March 2024');
+  });
 });

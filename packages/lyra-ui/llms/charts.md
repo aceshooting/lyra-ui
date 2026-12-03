@@ -185,6 +185,21 @@ canvas capability becomes available.
   point label is interpolated verbatim rather than translated or parsed. At runtime, non-record
   dataset entries are dropped while valid sibling series remain usable; an omitted `data`/`points`
   payload is still a valid empty series.
+  - On `lr-scatter-chart` or `lr-line-chart`, supply `{ type: 'band', bandPoints: [{ x, lower, upper }, ...] }`
+    for a numeric confidence interval. Order vertices along x. Each series has independent x coordinates.
+    Missing or nonfinite endpoints interrupt the fill; reversed bounds are reordered. The numeric band
+    selects a proportional x axis on the line chart. The y axis includes both bounds unless an explicit
+    scale limit overrides it. Set `without-zero-baseline` for automatic numeric bounds without a zero baseline.
+    Overlay a fitted curve with `{ type: 'line', points: [{ x, y }, ...], dash: true }` and ordinary
+    scatter observations with `points`. A band's tooltip, keyboard description, table and CSV include x
+    and both bounds. `legend: false` keeps a helper painted while excluding it from the legend, accessible
+    summary, keyboard navigation and generated data table. CSV retains all source series; `noTooltip`
+    independently controls hover. `fitAxes: false` keeps a series out of automatic linear axis
+    bounds, so a fitted curve, band or reference marker that runs past the observations no longer
+    stretches the x or y axis; it still paints, clipped to the plot area. Explicit `min`/`max`
+    still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
+    Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
+    with calendar ticks and nearest observations across independent timelines.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
     supports both natively. Useful for emphasizing a single outlier or the latest reading without
@@ -338,18 +353,25 @@ canvas capability becomes available.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model
   retain their `max-records` and width bounds. Omit the attribute or use `"auto"` for
   ordinary plot sampling.
-- `zoomable: boolean = false` — wheel/drag/pinch zoom on the `x` axis only (pan disabled, and the
-  zoom range is limited to the original data extent); shows the `reset-zoom-button` while zoomed.
+- `zoomable: boolean = false` — wheel/drag/pinch zoom on `zoom-axis` (default `x`). Pan stays disabled. Shows the `reset-zoom-button` while zoomed.
   On sampled line and bar category axes, completed zooms sample the inclusive source window
   again. Narrowing a window brings previously omitted categories into the plot and generated
   table. The budget includes adjacent context for zooming back out. `lr-zoom` reports
   `detail.range.startIndex` and `endIndex` in original category order, or `min` and `max`
-  for a numeric x axis. The inclusive category range type is
+  for the numeric x axis (y for y-only zoom). The inclusive category range type is
   `LyraChartCategoryRange { readonly startIndex: number; readonly endIndex: number }`.
   Reset emits `{ zoomed: false }`.
   A data update while zoomed keeps the zoomed range. `resetZoom()` and changes that rebuild the
   chart instance, such as a chart-type or plugin change, reset it. If the reset button has keyboard
   focus when it disappears, focus returns to the canvas.
+- `zoomAxis: LyraChartZoomAxis = 'x'` (attribute `zoom-axis`) accepts `x`, `y`, or `xy`.
+  Each enabled axis uses its original extent. `zoomLimits?: LyraChartZoomLimits` is a
+  property with optional `x` and `y` bounds. Each accepts `min` and `max` as a finite
+  number or `'original'`. Omitted sides use the original extent. Numeric sides narrow that
+  extent. A reversed or disjoint range falls back to the original extent. Category limits
+  use source indexes; spatial limits use original coordinate units. For a percentage plot,
+  set `zoom-axis="xy"` and assign `chart.zoomLimits = { y: { min: 0, max: 100 } }`.
+  Changing these settings clears an active zoom before applying the new limits.
 - `height: string = '280px'` — a valid CSS length used only as the component's private fallback.
   A consumer-set `--lr-chart-height` always takes precedence; invalid values remove that fallback
   and likewise leave the public token/default in control.
@@ -573,8 +595,7 @@ Source geometry uses private normalized linear peer axes to handle extreme finit
 without overflow; displayed ticks, formatters, semantic data, table and events retain original
 units. A collapsed axis paints at its center with its actual coordinate as the tick. Source data,
 axes, linear type and x/y orientation cannot be overridden by geometry-changing raw config.
-Existing `zoomable` x-axis wheel/drag/pinch interaction updates semantic x viewport bounds and
-queries that viewport; y stays current. `resetZoom()` sets viewport null. Programmatic viewport
+`zoomable` updates the semantic viewport on each axis selected by `zoom-axis` and queries that viewport. The default x-only mode preserves y. `resetZoom()` sets viewport null. Programmatic viewport
 supports both axes; no pan interface is added.
 
 `hiddenDatasets`/legend toggles hide declared-series point overlays only. Complete all-series density
@@ -1704,7 +1725,8 @@ bound and each reference line as separate series. Bind the optional `timeCompari
 
 ```js
 chart.timeComparison = {
-  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 },
+    p10: { boundOnly: true }, p90: { boundOnly: true } },
   bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
   format: (time, rows) => [new Date(time).toISOString(),
     ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
@@ -1715,10 +1737,16 @@ chart.timeComparison = {
 time intervals using linear interpolation between adjacent observations. Increasing timestamps
 are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
 `id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
-series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+series' tolerance in milliseconds produces a null value. A time strictly inside a null gap (after
+the last observation before the gap and before the first one after it) also produces a null value,
+even when one of those neighbours lies within the tolerance. Without a tolerance the nearest
 displayed observation is eligible at any distance. Pointer movement and keyboard focus update
 the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
-Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
+entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
+mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
+or part in the generated chart name, while its values stay in the accessible data list. Without a
+legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.
 
@@ -1780,7 +1808,8 @@ of every entry in these lists.**
 `stacked`, `stackedAxes`, `withoutAnimation` (`without-animation`),
 `withoutLegend` (`without-legend`), `withoutTooltip` (`without-tooltip`), `xLabel` (`x-label`),
 `yLabel` (`y-label`), plus additive `labels`, `datasets`, `valueFormatter`, `formatter`,
-`tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`, `zoomable`, `preparedData`,
+`tooltipTitleFormatter`, `tooltipFooterFormatter`, `area`, `zoomable`, `zoomAxis` (`zoom-axis`),
+`zoomLimits`, `preparedData`,
 `viewport` (property only, default null), `selectedPointId` (property only, default ''),
 `height`, `y2Label` (`y2-label`), `withoutZeroBaseline` (`without-zero-baseline`), `dataLabels`
 (`data-labels`), `stackTotals` (`stack-totals`), `config`, `withDataTable`
@@ -1951,7 +1980,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `legendMode` (`legend-mode`), `legendDisplay` (`legend-display`), `max`, `min`, `plugins`,
   `withoutAnimation` (`without-animation`), `withoutLegend` (`without-legend`), `withoutTooltip`
   (`without-tooltip`), `valueFormatter`, `formatter`, `tooltipTitleFormatter`,
-  `tooltipFooterFormatter`, `area`, `zoomable`, `config`, `height`, `xLabel` (`x-label`),
+  `tooltipFooterFormatter`, `area`, `zoomable`, `zoomAxis` (`zoom-axis`), `zoomLimits`,
+  `config`, `height`, `xLabel` (`x-label`),
   `yLabel` (`y-label`), `y2Label` (`y2-label`), `withoutZeroBaseline` (`without-zero-baseline`),
   `stacked`, `stackedAxes`, `dataLabels` (`data-labels`), `stackTotals` (`stack-totals`), `withDataTable`
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
@@ -2854,10 +2884,23 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraChartBandPoint {
+    readonly x: number;
+    readonly lower: number | null;
+    readonly upper: number | null;
+  }`
+  `LyraChartZoomLimits {
+    readonly x?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+    readonly y?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+  }`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
   `LyraChartSeries {
     readonly label: string;
     readonly data?: readonly (number | null)[];
     readonly points?: readonly LyraChartPoint[];
+    readonly bandPoints?: readonly LyraChartBandPoint[];
+    readonly legend?: boolean;
+    readonly fitAxes?: boolean;
     readonly color?: string | readonly string[];
     readonly fill?: boolean;
     readonly width?: number;
@@ -2902,7 +2945,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
-    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number }>>;
+    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
     readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`

@@ -75,6 +75,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Garš kods tiek rādīts bez sintakses izcelšanas.',
   diffViewLabel: 'Atšķirības',
   stylePanelContrast: 'Kontrasts',
+  stylePanelContrastMore: 'Augsts kontrasts',
   stylePanelMotion: 'Kustība',
   stylePanelMotionReduce: 'Samazināta kustība',
   stylePanelShape: 'Forma',

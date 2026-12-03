@@ -123,6 +123,13 @@ try {
 
   const chromeAsset = join(fixtureRoot, 'dist', 'theme', 'theme-color-bootstrap.js');
   assert.equal(readFileSync(chromeAsset, 'utf8'), 'void 0;');
+  for (const script of [assetPath, chromeAsset]) {
+    const declaration = script.replace(/\.js$/, '.d.ts');
+    assert.equal(readFileSync(declaration, 'utf8'), 'export {};\n');
+    rmSync(declaration);
+    assert.ok((await checkThemeBootstrapAsset(fixtureRoot)).findings.some(message => message.includes(declaration)));
+    await generateThemeBootstrapAsset(fixtureRoot);
+  }
   rmSync(chromeAsset);
   assert.match((await checkThemeBootstrapAsset(fixtureRoot)).findings.join(' '), /theme-color-bootstrap.js is stale/);
   await generateThemeBootstrapAsset(fixtureRoot);

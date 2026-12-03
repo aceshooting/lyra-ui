@@ -417,7 +417,7 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @event lr-load - Fired once the document reaches `ready`. `detail: { pageCount }`.
  * @event lr-highlight-activate - A highlight was activated. `detail: { highlightId }`.
  * @event lr-text-select - A text selection ended inside a page's text layer. `detail: { text,
- *   anchor, rects }`.
+ *   anchor, rects }`; `anchor` is `null` when the selection spans pages.
  * @event lr-anchor-result - Fired after an `anchor` (or `scrollToAnchor()` call) is applied.
  *   `detail: { found }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active match index

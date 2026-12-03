@@ -85,6 +85,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Il-kodiċi twil jintwera mingħajr enfasi tas-sintassi.',
   diffViewLabel: 'Differenzi',
   stylePanelContrast: 'Kuntrast',
+  stylePanelContrastMore: 'Kuntrast għoli',
   stylePanelMotion: 'Moviment',
   stylePanelMotionReduce: 'Moviment imnaqqas',
   stylePanelShape: 'Forma',

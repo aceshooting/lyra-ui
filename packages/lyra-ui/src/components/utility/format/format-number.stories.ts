@@ -14,3 +14,6 @@ export const CurrencyAndPercent: StoryObj = {
 export const EngineeringUnits: StoryObj = {
   render: () => html`<lr-format-number locale="fr" scale="si" unit="Wh" value="1500000"></lr-format-number>`,
 };
+export const ExactMinorUnits: StoryObj = {
+  render: () => html`<lr-format-number locale="ro" type="currency" currency="RON" value="900719925474099301" minor-units="2"></lr-format-number>`,
+};

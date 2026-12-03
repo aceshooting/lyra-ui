@@ -1241,6 +1241,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-date-time-input': LyraDateTimeInputReactProps;
   'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
@@ -1710,6 +1711,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-date-time-input': LyraComponentTypeMap['lr-date-time-input']['element'];
   'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
@@ -2050,6 +2052,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-date-time-input': LyraDateTimeInputSvelteProps;
   'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
@@ -2303,6 +2306,20 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-zoomable-frame': LyraZoomableFrameSvelteProps;
 }`
 
+- **`testing-theme-bootstrap-contracts`** — Run the first-paint script in a synthetic document.
+  Import: `@aceshooting/lyra-ui/testing`.
+  `RunLyraThemeBootstrapOptions extends Omit<LyraThemeBootstrapOptions, 'themeColorMeta'> {
+    defaults?: LyraThemeBootstrapOptions['defaults'];
+    storage?: LyraThemeBootstrapOptions['storage'];
+    storageKey?: LyraThemeBootstrapOptions['storageKey'];
+    restore?: LyraThemeBootstrapOptions['restore'];
+    stored?: unknown;
+    readStorage?: ((key: string) => string | null) | undefined;
+    storageDenied?: boolean | undefined;
+    systemDark?: boolean | undefined;
+  }`
+  `runLyraThemeBootstrap({ stored, readStorage, storageDenied, systemDark, ...bootstrapOptions }?: RunLyraThemeBootstrapOptions): Record<string, string>`
+
 - **`testing-event-factory-contracts`** — Shared utility contracts.
   `createLyraEvent<Tag extends keyof LyraTagEventTypes, Name extends LyraFactoryEventName<Tag>>(tag: Tag, name: Name, detail?: LyraFactoryDetail<LyraTagEventTypes[Tag][Name]>): LyraTagEventTypes[Tag][Name]`
   See "Constructing a validated test event: `createLyraEvent()`" above for the full contract.
@@ -2338,6 +2355,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
   `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
   `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
   `chooseOption(owner: LyraOptionListElement, value: string): Promise<void>`
@@ -2386,16 +2404,27 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`theme-theme-contracts`** — Shared utility contracts.
   `createLyraThemeBootstrap(options?: LyraThemeBootstrapOptions): string`
+  `LyraStyleCookieStorage {
+    type: 'cookie';
+    domain?: string | undefined;
+    path?: string | undefined;
+    sameSite?: 'Strict' | 'Lax' | 'None' | undefined;
+    secure?: boolean | undefined;
+    maxAge?: number | undefined;
+  }`
+  `LyraStyleStorageAdapter { get(key: string): string | null; set?(key: string, value: string): void }`
   `LyraThemeBootstrapOptions {
+  storage?: LyraStyleCookieStorage | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
+  storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
@@ -2504,7 +2533,9 @@ These named interfaces and helper signatures are available to typed integrations
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
-  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle>`
+  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
+  `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
+  `selectLyraStyleDefaults(fields?: readonly LyraStyleField[]): Promise<Readonly<LyraStyle>>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
@@ -2598,6 +2629,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-date-time-input': LyraDateTimeInputVueProps;
   'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;

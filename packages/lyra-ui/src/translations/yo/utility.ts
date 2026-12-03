@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'A ń ṣàfihàn kóòdù gígùn láì lo àwọ̀ láti fi ìlànà ìkọ̀wé kóòdù hàn.',
   diffViewLabel: 'Ìyàtọ̀',
   stylePanelContrast: 'Ìyàtọ̀ ìmọ́lẹ̀',
+  stylePanelContrastMore: 'Ìyàtọ̀ gíga',
   stylePanelMotion: 'Ìṣípò',
   stylePanelMotionReduce: 'Ìṣípò tí a dín kù',
   stylePanelShape: 'Ìrísí',

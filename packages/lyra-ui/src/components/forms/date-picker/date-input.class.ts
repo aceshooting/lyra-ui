@@ -1,3 +1,4 @@
+import { DATE_INPUT_DRAFT } from '../../../internal/date-time-value.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
@@ -1936,6 +1937,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         this.touched && !this.internals.validity.valid
       );
     }
+  }
+
+  /** @internal Current single-date edit before the native change commits it. */
+  [DATE_INPUT_DRAFT](): string | null {
+    const raw = this.inputElement?.value.trim();
+    return raw === undefined ? this.value : raw ? this.parseFieldText(raw) : '';
   }
 
   private commitTypedValue(next: string): void {

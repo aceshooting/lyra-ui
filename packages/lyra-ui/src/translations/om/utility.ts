@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Koodiin dheeraan sintaksii isaa halluudhaan adda baasuu malee agarsiifama.',
   diffViewLabel: 'Garaagarummaa',
   stylePanelContrast: 'Garaagarummaa ifaa',
+  stylePanelContrastMore: 'Walfaallaa olaanaa',
   stylePanelMotion: 'Sochii',
   stylePanelMotionReduce: 'Sochii xiqqaa',
   stylePanelShape: 'Boca',

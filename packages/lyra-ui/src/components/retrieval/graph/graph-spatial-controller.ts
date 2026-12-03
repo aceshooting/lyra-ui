@@ -490,6 +490,9 @@ export class GraphSpatialController {
     ctx.font = `${paint.fontSize}px ${paint.font}`; ctx.fillStyle = paint.text; ctx.textBaseline = 'middle';
     const zoom = this.fittedDistance / this.currentCamera.distance;
     if (this.host.nodeLabels !== 'none' && (this.host.nodeLabels === 'always' || zoom >= 0.5)) {
+      // The projection places the label beyond the physical right edge of the node.
+      const edgeAlignment = ctx.textAlign;
+      ctx.textAlign = 'left';
       const count = this.world.length;
       for (let row = 0; row < count; row++) {
         const point = this.engine.project?.(row), position = this.engine.positionOf?.(row); if (!point || !position) continue;
@@ -505,6 +508,7 @@ export class GraphSpatialController {
         }
         ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
       }
+      ctx.textAlign = edgeAlignment;
     }
     if (!this.columnScene && this.host.withEdgeLabels && zoom >= finiteRange(this.host.edgeLabelMinZoom, 0.6, 0.001, 1000)) for (const edge of this.edges) {
       if (!edge.label || !paint.visibleEdges.has(graphLinkIdentity(edge))) continue;

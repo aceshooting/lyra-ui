@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { exportLyraStyle, getLyraStyle, importLyraStyle, lyraThemeBootstrap, selectLyraLook, setLyraStyle, startLyraStyle } from './theme.js';
+import { exportLyraStyle, getLyraStyle, importLyraStyle, lyraThemeBootstrap, selectLyraLook, selectLyraStyle, selectLyraStyleDefaults, setLyraStyle, startLyraStyle } from './theme.js';
 
 const loaderUrl = new URL('./optional-look-bootstrap.mjs', import.meta.url);
 const looks = new URL('../looks/', import.meta.url).href;
@@ -7,6 +7,7 @@ const theme = new URL('../theme.css', import.meta.url).href;
 const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
 
 interface FixtureLoader {
+  ensureField?(field: string, value: string): Promise<boolean> | undefined;
   failed: string;
   pending: string;
   ensure(look: string): Promise<boolean> | undefined;
@@ -195,6 +196,127 @@ it('keeps the bundled look after startup failure until a selection retry succeed
     if (oldRecord === null) localStorage.removeItem('lyra-theme');
     else localStorage.setItem('lyra-theme', oldRecord);
     document.adoptedStyleSheets = previousSheets;
+    startLyraStyle();
+  }
+});
+
+it('applies a selection atomically and preserves newer writes to individual fields', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const stored = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  let load = deferredLoad();
+  doc[loaderKey] = {
+    failed: '', pending: '', ensure: () => undefined,
+    ensureField: field => field === 'surface' ? load.promise : undefined,
+  };
+  try {
+    setLyraStyle({ surface: 'solid', mode: 'light' });
+    const failed = selectLyraStyle({ surface: 'glass', mode: 'dark' });
+    load.resolve(false);
+    let error: unknown;
+    try { await failed; } catch (reason) { error = reason; }
+    expect(String(error)).to.contain('surface');
+    expect(getLyraStyle().surface).to.equal('solid');
+    expect(getLyraStyle().mode).to.equal('light');
+
+    load = deferredLoad();
+    const waiting = selectLyraStyle({ surface: 'glass', mode: 'dark' });
+    setLyraStyle({ surface: 'solid' });
+    load.resolve(true);
+    const applied = await waiting;
+    expect(applied.surface).to.equal('solid');
+    expect(applied.mode).to.equal('dark');
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    if (stored === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', stored);
+  }
+});
+
+it('holds first paint for managed axes, falls back per failed sheet and reuses successful sheets', async () => {
+  const script = await (await fetch(loaderUrl)).text();
+  const base = new URL('../', import.meta.url).href;
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Style preview"></iframe>`);
+  const loaded = new Promise<void>(resolve => frame.addEventListener('load', () => resolve(), { once: true }));
+  frame.srcdoc = `<!doctype html><html data-lr-look="terminal" data-lr-density="compact" data-lr-surface="glass" data-lr-accent="ruby"><head>
+    <script data-lr-theme-restore="surface density accent" data-lr-optional-sheets="look surface density accent" data-lr-look-styles-base="${base}">
+    ${script}
+    document.documentElement.dataset.initialDisplay = document.documentElement.style.display;
+    </script></head><body>Content</body></html>`;
+  await loaded;
+  const doc = frame.contentDocument!;
+  const root = doc.documentElement;
+  await waitUntil(() => root.style.display !== 'none');
+  expect(root.dataset['initialDisplay']).to.equal('none');
+  expect(root.getAttribute('data-lr-surface')).to.equal('solid');
+  expect(root.getAttribute('data-lr-density')).to.equal('compact');
+  expect(root.getAttribute('data-lr-accent')).to.equal('ruby');
+  expect(root.getAttribute('data-lr-look')).to.equal('terminal');
+  const loader = (doc as unknown as Record<symbol, FixtureLoader>)[loaderKey]!;
+  expect(await loader.ensureField!('accent', 'emerald')).to.equal(true);
+  const links = [...doc.querySelectorAll('link')].map(link => link.href);
+  expect(links).to.have.members([base + 'density.css', base + 'accents.css']);
+});
+
+it('loads content-named sheets from the build file map instead of the directory', async () => {
+  const script = await (await fetch(loaderUrl)).text();
+  const base = new URL('../', import.meta.url).href;
+  const files = JSON.stringify({ density: `${base}density.css`, accents: 'javascript:void 0' }).replace(/"/g, '&quot;');
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Style preview"></iframe>`);
+  const loaded = new Promise<void>(resolve => frame.addEventListener('load', () => resolve(), { once: true }));
+  frame.srcdoc = `<!doctype html><html data-lr-density="compact"><head>
+    <script data-lr-theme-restore="density accent" data-lr-optional-sheets="density accent" data-lr-look-styles-base="${base}missing/" data-lr-optional-sheet-files="${files}">
+    ${script}
+    document.documentElement.dataset.initialDisplay = document.documentElement.style.display;
+    </script></head><body>Content</body></html>`;
+  await loaded;
+  const doc = frame.contentDocument!;
+  const root = doc.documentElement;
+  await waitUntil(() => root.style.display !== 'none');
+  expect(root.dataset['initialDisplay']).to.equal('none');
+  expect(root.getAttribute('data-lr-density')).to.equal('compact');
+  const loader = (doc as unknown as Record<symbol, FixtureLoader>)[loaderKey]!;
+  expect(loader.ensureField!('accent', 'emerald')).to.equal(undefined);
+  expect([...doc.querySelectorAll('link')].map(link => link.href)).to.deep.equal([base + 'density.css']);
+});
+
+it('resets to sheet-backed defaults only after loading, letting newer writes win', async () => {
+  const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
+  const oldLoader = doc[loaderKey];
+  const stored = localStorage.getItem('lyra-theme');
+  const previous = exportLyraStyle();
+  let load = deferredLoad();
+  const requested: string[] = [];
+  doc[loaderKey] = {
+    failed: '', pending: '', ensure: () => undefined,
+    ensureField: (field, value) => { requested.push(`${field}:${value}`); return field === 'surface' ? load.promise : undefined; },
+  };
+  try {
+    setLyraStyle({ surface: 'solid', mode: 'dark' });
+    startLyraStyle({ defaults: { surface: 'glass', mode: 'light' } });
+    const pending = selectLyraStyleDefaults(['surface', 'mode']);
+    expect(requested).to.deep.equal(['surface:glass']);
+    expect(getLyraStyle().surface).to.equal('solid');
+    load.resolve(true);
+    const reset = await pending;
+    expect([reset.surface, reset.mode]).to.deep.equal(['glass', 'light']);
+
+    setLyraStyle({ surface: 'solid', mode: 'dark' });
+    load = deferredLoad();
+    const superseded = selectLyraStyleDefaults(['surface', 'mode']);
+    setLyraStyle({ surface: 'solid' });
+    load.resolve(false);
+    const kept = await superseded;
+    expect([kept.surface, kept.mode]).to.deep.equal(['solid', 'light']);
+  } finally {
+    if (oldLoader) doc[loaderKey] = oldLoader;
+    else delete doc[loaderKey];
+    importLyraStyle(previous);
+    if (stored === null) localStorage.removeItem('lyra-theme');
+    else localStorage.setItem('lyra-theme', stored);
     startLyraStyle();
   }
 });

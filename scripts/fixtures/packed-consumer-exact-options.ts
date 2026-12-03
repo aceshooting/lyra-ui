@@ -1,6 +1,7 @@
 import { styleMap, type StyleInfo } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import { adoptStyles } from '@aceshooting/lyra-ui/utilities/adopted-styles.js';
 import { toast, type ConfirmOptions, type LyraImageEditorEditState, type LyraMapPlaybackTrackOptions, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
+import type { LyraDateTimeInput } from '@aceshooting/lyra-ui/components/lr-date-time-input.js';
 import type { LyraNumberInput } from '@aceshooting/lyra-ui/components/lr-number-input.js';
 import { LyraInput } from '@aceshooting/lyra-ui/components/lr-input.js';
 import type { LyraHistogram } from '@aceshooting/lyra-ui/components/lr-histogram.js';
@@ -10,23 +11,25 @@ import type {
 } from '@aceshooting/lyra-ui/components/lr-map.js';
 import { getLyraEventTarget } from '@aceshooting/lyra-ui/utilities/event-target.js';
 import { createScopedRegistry } from '@aceshooting/lyra-ui/utilities/scoped-registry.js';
-import { lyraThemeBootstrapPlugin, type LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
+import { lyraThemeBootstrapIntegrity, lyraThemeBootstrapPlugin, type LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
 import { defineConfig, type Plugin } from 'vite';
 import type { RegisteredAnimationSpec, LyraStyle } from '@aceshooting/lyra-ui';
 import { createAgentStreamState, createProviderSnapshotBudget, type ProviderSnapshotLimits } from '@aceshooting/lyra-ui/ai';
 import type { LyraExportButton } from '@aceshooting/lyra-ui/components/lr-export-button.js';
 import type { LyraFlagFidelity, LyraFlagUrlResolver } from '@aceshooting/lyra-ui/components/lr-flag.js';
-import { lyraStyleAttributes, setLyraStyle } from '@aceshooting/lyra-ui/theme.js';
+import { lyraStyleAttributes, selectLyraStyle, setLyraStyle, type LyraStyleCookieStorage, type LyraStyleStorageAdapter } from '@aceshooting/lyra-ui/theme.js';
 import type { LyraTreeItem } from '@aceshooting/lyra-ui/components/lr-tree-item.js';
 import type { LyraTextarea } from '@aceshooting/lyra-ui/components/lr-textarea.js';
 import type { LyraCodeEditor } from '@aceshooting/lyra-ui/components/lr-code-editor.js';
 import type { MaplibreModule } from '@aceshooting/lyra-ui/components/media/map/map-loader.js';
-import { formatScaledUnit, type LyraScaledUnitOptions } from '@aceshooting/lyra-ui/utilities/format.js';
+import { formatNumber, formatScaledUnit, type LyraFormatNumberOptions, type LyraScaledUnitOptions } from '@aceshooting/lyra-ui/utilities/format.js';
+import type { LyraFormatNumberOptions as UtilityFormatNumberOptions } from '@aceshooting/lyra-ui/utilities';
 import { layeredLayout } from '@aceshooting/lyra-ui/utilities/layered-layout.js';
 import { virtualAnchorFromRect } from '@aceshooting/lyra-ui/utilities/positioner.js';
 
 import type { LyraBoxPlot } from '@aceshooting/lyra-ui/components/lr-box-plot.js';
-import type { LyraChart } from '@aceshooting/lyra-ui/components/lr-chart.js';
+import type { LyraChart, LyraChartZoomAxis, LyraChartZoomLimits } from '@aceshooting/lyra-ui/components/lr-chart.js';
+import type { LyraChartZoomAxis as RootZoomAxis, LyraChartZoomLimits as RootZoomLimits } from '@aceshooting/lyra-ui';
 import type { LyraLiteChart } from '@aceshooting/lyra-ui/components/lr-lite-chart.js';
 import type { LyraToolSelectDialog } from '@aceshooting/lyra-ui/components/lr-tool-select-dialog.js';
 import type { LyraPromptInput } from '@aceshooting/lyra-ui/components/lr-prompt-input.js';
@@ -61,7 +64,7 @@ import type { LyraDialog } from '@aceshooting/lyra-ui/components/lr-dialog.js';
 import type { LyraDrawer } from '@aceshooting/lyra-ui/components/lr-drawer.js';
 import type { LyraThreadList, ThreadRowDragDetail } from '@aceshooting/lyra-ui/components/lr-thread-list.js';
 import type { ThreadRowDragDetail as RootThreadRowDragDetail } from '@aceshooting/lyra-ui';
-import { chooseRadio, createLyraEvent, setChecked, typeIntoControl } from '@aceshooting/lyra-ui/testing';
+import { chooseFiles, chooseRadio, createLyraEvent, runLyraThemeBootstrap, setChecked, typeIntoControl, type RunLyraThemeBootstrapOptions } from '@aceshooting/lyra-ui/testing';
 import type { LyraRadioGroup } from '@aceshooting/lyra-ui/components/lr-radio-group.js';
 import type { LyraCheckbox } from '@aceshooting/lyra-ui/components/lr-checkbox.js';
 
@@ -81,9 +84,19 @@ export const layer: LyraMapRasterDataLayer = {
   sourceId: 'tiles',
   source: { tiles: ['https://example.org/{z}/{x}/{y}'], attribution: undefined, tileSize: undefined },
 };
-export const plugin: LyraThemeBootstrapPluginOptions = { storageKey: undefined };
+const cookie: LyraStyleCookieStorage = { type: 'cookie', sameSite: 'Lax', secure: true };
+export const plugin: LyraThemeBootstrapPluginOptions = {
+  integrity: true, storageKey: undefined, inline: undefined, storage: cookie, optionalSheets: ['look', 'density'],
+  before: new URL('./before.js', import.meta.url), after: './after.js',
+};
+export const scriptHashes: string[] = [lyraThemeBootstrapIntegrity('void 0'), lyraThemeBootstrapPlugin(plugin).api.scriptIntegrity()];
 export const vitePlugin: Plugin = lyraThemeBootstrapPlugin(plugin);
-export const viteConfig = defineConfig({ plugins: [vitePlugin] });
+export const viteConfig = defineConfig({ plugins: [vitePlugin, lyraThemeBootstrapPlugin({ inline: true })] });
+
+export function applyStoredProfile(storage: LyraStyleStorageAdapter): Promise<Readonly<LyraStyle>> {
+  setLyraStyle({ mode: 'dark' }, { storage, storageKey: 'appearance' });
+  return selectLyraStyle({ surface: 'glass' });
+}
 
 export async function fillForm(input: LyraInput, textarea: LyraTextarea, number: LyraNumberInput, group: LyraRadioGroup, checkbox: LyraCheckbox): Promise<void> {
   await typeIntoControl(input, 'Ada');
@@ -91,6 +104,10 @@ export async function fillForm(input: LyraInput, textarea: LyraTextarea, number:
   await typeIntoControl(number, '12');
   await chooseRadio(group, 'email');
   await setChecked(checkbox, true);
+}
+
+export function selectUpload(input: LyraFileInput, files: readonly File[]): Promise<void> {
+  return chooseFiles(input, files);
 }
 
 export function vetoTextCommit(input: LyraInput, number: LyraNumberInput): void {
@@ -223,6 +240,14 @@ playbackMap.addEventListener('lr-map-playback-ended', event => {
   event.detail.index = 0;
 });
 
+declare const dateTime: LyraDateTimeInput;
+dateTime.timeZone = 'Europe/Paris';
+dateTime.step = 'any';
+dateTime.addEventListener('lr-change', event => {
+  const values: string[] = [event.detail.previousValue, event.detail.value];
+  void values;
+});
+
 declare const histogram: LyraHistogram;
 histogram.binEdges = [0, 20, 60, 100] as const;
 histogram.binEdges = null;
@@ -234,6 +259,10 @@ histogram.categoryColors = [['Morning', 1]];
 
 declare const boxPlot: LyraBoxPlot;
 declare const chart: LyraChart;
+const zoomAxis: RootZoomAxis = 'xy' satisfies LyraChartZoomAxis;
+const zoomLimits: RootZoomLimits = { x: { min: 'original' }, y: { min: 0, max: 100 } } satisfies LyraChartZoomLimits;
+chart.zoomAxis = zoomAxis;
+chart.zoomLimits = zoomLimits;
 declare const liteChart: LyraLiteChart;
 declare const tools: LyraToolSelectDialog;
 declare const prompt: LyraPromptInput;
@@ -381,9 +410,68 @@ export function applyMeterStyles(root: ShadowRoot, percent: number) {
 export const energyUnits: LyraScaledUnitOptions = { unit: 'Wh', minPrefix: 'k', maxPrefix: 'M', maximumFractionDigits: 2 };
 export const energyLabel: string | undefined = formatScaledUnit('1200000', energyUnits);
 
+const cents: UtilityFormatNumberOptions = { minorUnits: 2, style: 'currency', currency: 'EUR' } satisfies LyraFormatNumberOptions;
+export const exactAmount: string = formatNumber(9007199254740993n, 'fr', cents);
+
 export function appendLauncherAction(panel: LyraStylePanel, action: HTMLButtonElement): void {
   panel.layout = 'launcher';
   panel.withoutLanguage = true;
   action.slot = 'end';
   panel.append(action);
 }
+import { createLocaleLoader, type LyraLocaleLoaderOptions } from '@aceshooting/lyra-ui/locale-loader.js';
+import { createLocaleLoader as selectedLoader, type LyraLocaleLoader } from '@aceshooting/lyra-ui/localization.js';
+import type { LyraLocaleLoaderOptions as RootLoaderOptions, LyraChartBandPoint as RootBandPoint } from '@aceshooting/lyra-ui';
+import type { LyraChartBandPoint, LyraChartSeries as NumericSeries } from '@aceshooting/lyra-ui/components/lr-chart.js';
+import { createLyraThemeBootstrap, selectLyraStyleDefaults, type LyraStyleStartOptions } from '@aceshooting/lyra-ui/theme.js';
+
+const catalogs = { fr: async () => ({}) };
+const localeLoaderOptions: RootLoaderOptions = { aliases: { 'fr-FR': 'fr' } } satisfies LyraLocaleLoaderOptions;
+export const localeLoaders: readonly LyraLocaleLoader[] = [createLocaleLoader(catalogs, localeLoaderOptions), selectedLoader(catalogs, {})];
+const bands: readonly RootBandPoint[] = [{ x: 2, lower: 1, upper: 3 }, { x: 4, lower: null, upper: null }] satisfies readonly LyraChartBandPoint[];
+export const observations: readonly NumericSeries[] = [
+  { label: 'Interval', type: 'band', bandPoints: bands, legend: false, fitAxes: false },
+  { label: 'Category bounds', type: 'band', lower: [2], upper: [4] },
+  { label: 'Samples', points: [{ x: 10, y: 1 }] },
+];
+const profile = { storage: cookie, defaults: { surface: 'glass', surfaceOpacity: 0.4 } } satisfies LyraStyleStartOptions;
+export const startupScript = createLyraThemeBootstrap(profile);
+
+const firstPaintOptions: RunLyraThemeBootstrapOptions = {
+  stored: { version: 2, mode: 'auto' },
+  systemDark: undefined,
+  readStorage: undefined,
+  storageDenied: undefined,
+  storageKey: undefined,
+  restore: ['mode'],
+};
+export const paintAttributes: Record<string, string> = runLyraThemeBootstrap(firstPaintOptions);
+
+
+import type {
+  LyraCalendarMonthContent, LyraCalendarMonthContext, LyraMapLayerIcon, LyraMapLayerPicker, LyraMapLayerStandalonePicker,
+} from '@aceshooting/lyra-ui';
+import type * as Calendar from '@aceshooting/lyra-ui/components/lr-calendar.js';
+import type * as MapEntry from '@aceshooting/lyra-ui/components/lr-map.js';
+
+export function renderMonth(calendar: Calendar.LyraCalendar): void {
+  const render: LyraCalendarMonthContent = (_month: Date, context: Calendar.LyraCalendarMonthContext) => {
+    const month: LyraCalendarMonthContext = context;
+    return month.selected ? month.date : month.events.length;
+  };
+  calendar.monthContent = render satisfies Calendar.LyraCalendarMonthContent;
+}
+
+const mapLayerIcon: LyraMapLayerIcon = { path: 'M0 0L2 2', mode: 'stroke' } satisfies MapEntry.LyraMapLayerIcon;
+const mapPicker: LyraMapLayerPicker = {
+  multiple: true, values: ['roads'], choices: [{ id: 'roads', label: 'Roads', icon: mapLayerIcon }],
+} satisfies MapEntry.LyraMapLayerPicker;
+export const mapPickerEntry: LyraMapLayerStandalonePicker = {
+  id: 'features', label: 'Features', toggle: false, picker: mapPicker,
+} satisfies MapEntry.LyraMapLayerStandalonePicker;
+
+export const restoredLook: Promise<Readonly<LyraStyle>> = selectLyraStyleDefaults(['look']);
+export const comparisonBands: import('@aceshooting/lyra-ui/components/lr-lite-chart.js').LyraLiteChartTimeComparison = {
+  series: { low: { boundOnly: true }, high: { boundOnly: true } },
+  bands: [{ lower: 'low', upper: 'high', label: 'Interval', opacity: 0.3 }],
+};

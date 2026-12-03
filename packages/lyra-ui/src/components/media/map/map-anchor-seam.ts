@@ -17,6 +17,7 @@ export interface MapAnchorChild extends HTMLElement {
   readonly open: boolean;
   readonly lngLat?: readonly [number, number] | null;
   readonly closable: boolean;
+  readonly arrowPadding?: number;
   readonly boundary?: LyraMapAnchorBoundary;
   readonly safeArea?: LyraMapAnchorSafeArea;
   readonly isUpdatePending: boolean;

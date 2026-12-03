@@ -58,6 +58,7 @@
       "lr-chord",
       "lr-choropleth",
       "lr-counter",
+      "lr-date-time-input",
       "lr-description-list",
       "lr-duration-input",
       "lr-element-picker",
@@ -42603,7 +42604,7 @@
     "current": {
       "version": "34.0.0",
       "sourceCommit": null,
-      "manifestSha256": "d6f2102d0b17723bd80046cd73b5c6dce2075b09726d8be0e6050645983911d8",
+      "manifestSha256": "79cae8905dc9f9dcf70e65178e416ed6114a7b2c8c412724c5c696986cb9c167",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -42692,6 +42693,7 @@
         "lr-dataset-viewer",
         "lr-date-input",
         "lr-date-picker",
+        "lr-date-time-input",
         "lr-description-list",
         "lr-details",
         "lr-dialog",

@@ -199,6 +199,11 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     expect(getLyraSsrStaticSafety('lr-radio')).to.equal(undefined);
   });
 
+  it('classifies the combined date and time field with its client-rendered date editor', () => {
+    expect(getLyraSsrMode('lr-date-time-input')).to.equal('client-render');
+    expect(getLyraSsrStaticSafety('lr-date-time-input')).to.equal(undefined);
+  });
+
   it('returns undefined for a name that is not a Lyra tag at all', () => {
     expect(getLyraSsrStaticSafety('div')).to.equal(undefined);
   });

@@ -38,17 +38,42 @@ Set `controls.layers` to show a Layers disclosure in a native control corner. It
 `position: 'bottom-right'` (bottom inline-end). Native radios show the selected `basemap` from
 `basemaps`. Each entry in `groups` has an `id`, a `label` and an `overlays` list. An overlay's
 `visible` controls its checkbox. A `picker: { label, value, choices }` adds a second disclosure
-with radio options, for example to select which trail type an overlay shows. Choices have
-`id`, `label` and optional `disabled`. A disabled overlay also disables its picker choices.
+with radio options, for example to select which trail type an overlay shows; its summary shows the
+selected choice's label after the picker label, which defaults to the entry's label. Set
+`multiple: true` and `values` (selected IDs) for a checkbox picker such as the kinds of points an
+overlay shows. `picker.disabled` closes and disables the picker disclosure and its choices without disabling the overlay checkbox, for
+example while the overlay is hidden. An entry with `toggle: false` and a `picker` is a standalone
+picker with no visibility checkbox, for settings such as a region tier or a color scale.
+Choices have `id`, `label` and optional `disabled`, `icon` and `color`. `icon` is the same SVG path
+record `point.icons` takes (`{ path, viewBox?, mode?, strokeWidth?, lineCap?, lineJoin? }`, path
+data only) and is painted in `color` or the text color; `color` alone draws a round swatch. Both
+are decorative: the label names the choice. An unusable icon or color is dropped.
+A disabled overlay also disables its picker choices.
 The host can change either built-in label through `strings.mapLayers` or `strings.mapBasemap`.
+
+```js
+map.controls = { layers: {
+  basemap: 'map', basemaps: [{ id: 'map', label: 'Map' }, { id: 'satellite', label: 'Satellite' }],
+  groups: [{ id: 'overlays', label: 'Overlays', overlays: [
+    { id: 'regions', label: 'Regions', toggle: false,
+      picker: { value: 'auto', choices: [{ id: 'auto', label: 'Automatic' }, { id: 'district', label: 'District' }] } },
+    { id: 'pois', label: 'Points of interest', visible: false,
+      picker: { label: 'Kinds', multiple: true, values: ['shop'], disabled: true,
+        choices: [{ id: 'shop', label: 'Shops', color: '#c2410c' }, { id: 'office', label: 'Offices', color: '#2563eb' }] } },
+  ] }],
+} };
+```
 
 The bubbling, composed `lr-map-layer-change` event carries frozen
 `{ kind: 'basemap', id }`, `{ kind: 'overlay', id, visible }` or `{ kind: 'picker', id, value }` detail.
+A `multiple` picker reports the toggled choice as `value` with `selected` (checked or cleared) and
+`values`, the requested selection in choice order.
 Apply the choice to the corresponding `mapStyle`, `overlays` or `dataLayers` and replace
 `controls.layers` with the accepted selection. Programmatic updates are silent. Use unique
 overlay IDs across groups. The control mounts only when the map and at least one choice are
 available. Its open height counts toward `legendClearance` for its corner or row, and keyboard
-Escape closes the current disclosure and returns focus to its summary. The `::part(layers-control)`,
+Escape closes the current disclosure and returns focus to its summary. A press outside the open
+control closes it without moving focus. The `::part(layers-control)`,
 `::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
 
 The base reports the engine's loading state through `aria-busy`. An application can set
@@ -680,8 +705,13 @@ every interaction detail, `lr-map-pick` included, carries `point` (container CSS
 reports) and viewport `clientX`/`clientY` (`LyraMapInteractionPosition`); a keyboard activation reports
 the view centre. Enable `coordinateMenu` (attribute `coordinate-menu`, default false) for a
 coordinate action menu on secondary click, the Context Menu key or Shift+F10 on the map canvas.
-The copy action writes latitude then longitude with six decimal places and shows localized feedback.
+The copy action writes latitude then longitude with six dot-separated decimal places, whatever the
+locale, and shows localized feedback. The longitude is wrapped into [-180, 180] after the view
+has crossed a world copy, so the copied text, the event and the web link stay within ±180°.
 A settled write emits `lr-map-coordinate-copy` with frozen `{ lngLat, text, success }`.
+The copy item's `mapCopyCoordinates` string receives `{lat}` and `{lng}`, formatted for the
+effective locale with six decimals, so `strings = { mapCopyCoordinates: 'Copy {lat}, {lng}' }`
+shows the point. The default English text, `Copy latitude, longitude`, does not use them.
 Set `mapsUrlTemplate` (attribute `maps-url-template`, default empty) to add a web link, for example
 `https://www.openstreetmap.org/?mlat={lat}&mlon={lng}`. The menu inherits direction and can be
 styled through `::part(coordinate-menu-popup)`. Prevent `lr-map-contextmenu` to veto opening.
@@ -1872,7 +1902,7 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
 - `lr-map-anchor-disconnect` reports a child anchor leaving its map with frozen `{ anchor, reason }` detail.
-- `lr-map-layer-change` reports a user choice of basemap, overlay visibility or picker value.
+- `lr-map-layer-change` reports a user choice of basemap, overlay visibility or picker value (plus `selected` and `values` for a `multiple` picker).
 - `lr-map-coordinate-copy` reports the settled clipboard write with frozen `{ lngLat, text, success }` detail.
 - `lr-map-playback-progress` supplies
   `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`

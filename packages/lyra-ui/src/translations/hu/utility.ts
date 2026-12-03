@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'A hosszú kód szintaxiskiemelés nélkül jelenik meg.',
   diffViewLabel: 'Eltérések',
   stylePanelContrast: 'Kontraszt',
+  stylePanelContrastMore: 'Nagy kontraszt',
   stylePanelMotion: 'Mozgás',
   stylePanelMotionReduce: 'Csökkentett mozgás',
   stylePanelShape: 'Alak',

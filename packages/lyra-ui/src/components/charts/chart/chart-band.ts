@@ -5,7 +5,18 @@
  * between both edges before any dataset draws, so every line stays on top of every band.
  */
 
-/** Chart.js dataset key carrying a band's lower bounds, aligned with the dataset's `data`. */
+/** Sampled vertices that begin a new run after an omitted source gap. */
+export const CHART_BAND_BREAK_KEY = 'lyraBandBreakBefore';
+
+export function sampledBandBreaks(lower: readonly (number | null)[], rows: readonly number[]): readonly boolean[] {
+  return rows.map((row, index) => {
+    if (!index) return false;
+    for (let skipped = rows[index - 1]! + 1; skipped < row; skipped++) if (lower[skipped] == null) return true;
+    return false;
+  });
+}
+
+/** Chart.js dataset key carrying lower bounds aligned with the upper vertices. */
 export const CHART_BAND_LOWER_KEY = 'lyraBandLower';
 
 /** Chart.js dataset key carrying one band's own fill alpha (0-1), when its series sets `bandOpacity`. */
@@ -71,11 +82,12 @@ export function chartBandOpacity(text: string): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : DEFAULT_CHART_BAND_OPACITY;
 }
 
-/** `afterDataLimits`: widen an automatic value scale so every visible lower bound is in range. */
-export function extendChartBandLimits(chart: BandChart, scale: BandScale): void {
+/** `afterDataLimits`: widen an automatic value scale so every visible lower bound is in range.
+ *  `skip` leaves out bands that automatic axis fitting already excluded. */
+export function extendChartBandLimits(chart: BandChart, scale: BandScale, skip?: (dataset: object) => boolean): void {
   chart.data.datasets.forEach((dataset, index) => {
     const lower = bandLower(dataset);
-    if (!lower || !chart.isDatasetVisible(index)) return;
+    if (!lower || !chart.isDatasetVisible(index) || skip?.(dataset)) return;
     const meta = chart.getDatasetMeta?.(index) as BandMeta | undefined;
     if (meta?.vScale !== scale) return;
     for (const value of lower) {
@@ -102,7 +114,12 @@ export function drawChartBands(chart: BandChart, opacity: () => number): void {
     // One closed polygon per contiguous run of complete rows, so a gap never bridges two runs.
     const runs: { x: number; y: number; base: number }[][] = [];
     let run: { x: number; y: number; base: number }[] = [];
+    const breaks = (dataset as Record<string, unknown>)[CHART_BAND_BREAK_KEY];
     meta.data.forEach((point, row) => {
+      if (Array.isArray(breaks) && breaks[row] && run.length) {
+        runs.push(run);
+        run = [];
+      }
       const low = lower[row];
       if (!point || point.skip || !finite(low) || !finite(point.x) || !finite(point.y)) {
         if (run.length) runs.push(run);

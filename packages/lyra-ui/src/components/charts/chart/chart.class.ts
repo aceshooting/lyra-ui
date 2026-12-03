@@ -81,7 +81,8 @@ import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv
 import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
-import { CHART_BAND_LOWER_KEY, CHART_BAND_OPACITY_KEY, chartBandLowerValues, chartBandOpacity, chartBandSwatchOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
+import { CHART_FIT_AXES_KEY, excludedFromAxisFit, fitChartScaleToIncludedDatasets } from './chart-axis-fit.js';
+import { sampledBandBreaks, CHART_BAND_BREAK_KEY, CHART_BAND_LOWER_KEY, CHART_BAND_OPACITY_KEY, chartBandLowerValues, chartBandOpacity, chartBandSwatchOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
 
 import { readOwnDataValue, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -129,6 +130,8 @@ import {
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import type {
   ChartHit,
+  LyraChartZoomAxis,
+  LyraChartZoomLimits,
   LyraChartAnnotation,
   LyraChartArea,
   LyraChartInstance,
@@ -142,6 +145,9 @@ import type {
   RuntimeChart,
 } from './chart-types.js';
 export type {
+  LyraChartBandPoint,
+  LyraChartZoomAxis,
+  LyraChartZoomLimits,
   LyraChartArea,
   LyraChartInstance,
   LyraChartAnnotation,
@@ -172,7 +178,7 @@ const chartContentKeys = new Set<PropertyKey>([
   'tooltipTitleFormatter', 'tooltipFooterFormatter', 'area', 'height', 'xLabel', 'yLabel',
   'y2Label', 'withoutZeroBaseline', 'stacked', 'stackedAxes', 'withoutAnimation', 'withoutLegend',
   'withoutTooltip', 'syncGroup', 'dataLabels', 'stackTotals', 'config', 'slottedConfig',
-  'zoomable', 'locale', 'strings', 'loading',
+  'zoomable', 'zoomAxis', 'zoomLimits', 'locale', 'strings', 'loading',
 ]);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'maxRecords', 'type', 'config', 'slottedConfig', 'scaleType']);
 const chartTableKeys = new Set<PropertyKey>(['preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'datasets', 'labels', 'values', 'bins', 'seriesLabel', 'config', 'slottedConfig',
@@ -759,7 +765,7 @@ function isDenseChartSize(size: LyraSize): boolean {
  * on the overview; it never guesses source indices from a numeric x coordinate.
  *
  * @customElement lr-chart
- * @event lr-zoom - Zoom state and optional inclusive x range: original category startIndex/endIndex or numeric min/max.
+ * @event lr-zoom - Zoom state and optional inclusive range on x (y for vertical-only zoom), in original category indexes or numeric units.
  * @event lr-spatial-point-select - A spatial point was activated; detail preserves revision and original point identity, coordinates, series and radius.
  * @event lr-spatial-bin-select - A density region was activated; detail contains revision, bounds and count.
  * @event lr-source-point-select - A prepared observation was activated. Detail contains revision,
@@ -1589,9 +1595,48 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ attribute: false }) tooltipFooterFormatter?: LyraChartTooltipGroupFormatter;
   /** Chart-wide default fill-under-line setting for line-type series; a series's own `LyraChartSeries.fill` overrides it. */
   @property({ type: Boolean }) area = false;
-  /** Enables wheel, drag and pinch zoom on the `x` axis through the optional `chartjs-plugin-zoom`
+  /** Enables wheel, drag and pinch zoom on the selected axes through the optional `chartjs-plugin-zoom`
    *  peer (loaded on first demand), and shows the `reset-zoom-button` while zoomed. */
   @property({ type: Boolean }) zoomable = false;
+
+  /** Axes that accept wheel, drag and pinch zoom. Defaults to the horizontal axis. */
+  @property({ attribute: 'zoom-axis' }) zoomAxis: LyraChartZoomAxis = 'x';
+  /** Optional gesture limits in original axis units. Numeric bounds narrow the original extent. */
+  @property({ attribute: false }) zoomLimits?: LyraChartZoomLimits;
+
+  private get zoomMode(): LyraChartZoomAxis {
+    return this.zoomAxis === 'y' || this.zoomAxis === 'xy' ? this.zoomAxis : 'x';
+  }
+
+  private zoomBounds(axis: 'x' | 'y', min: number, max: number): { min: number; max: number } {
+    const input = chartDatasetValue(this.zoomLimits, axis);
+    const floor = chartDatasetValue(input, 'min'), ceiling = chartDatasetValue(input, 'max');
+    const lo = typeof floor === 'number' && Number.isFinite(floor) ? Math.max(min, floor) : min;
+    const hi = typeof ceiling === 'number' && Number.isFinite(ceiling) ? Math.min(max, ceiling) : max;
+    return lo < hi ? { min: lo, max: hi } : { min, max };
+  }
+
+  private applyZoomLimits(chart: RuntimeChart): void {
+    if (!this.zoomable || !this.zoomLimits || this.spatialActive) return;
+    const original = (chart as RuntimeChart & { getInitialScaleBounds?(): Record<string, { min: number; max: number }> }).getInitialScaleBounds?.();
+    const options = chart.options['plugins'] as { zoom?: { limits?: Record<string, { min: number; max: number }> } };
+    const limits = options?.zoom?.limits;
+    if (!original || !limits) return;
+    for (const axis of ['x', 'y'] as const) {
+      const extent = original[axis];
+      if (!extent || !this.zoomMode.includes(axis) || !chartDatasetValue(this.zoomLimits, axis)) continue;
+      const rows = this.visualRowSourceIndexes;
+      if (rows?.length && this.categoryAxis() === axis) {
+        const bounds = this.zoomBounds(axis, rows[0]!, rows[rows.length - 1]!);
+        const first = rows.findIndex(row => row >= bounds.min);
+        const past = rows.findIndex(row => row > bounds.max);
+        const last = past === -1 ? rows.length - 1 : past - 1;
+        if (first >= 0 && last >= first) limits[axis] = { min: first, max: last };
+      } else {
+        limits[axis] = this.zoomBounds(axis, extent.min, extent.max);
+      }
+    }
+  }
 
   /** A CSS `height` for the chart surface (default `280px`); the public `--lr-chart-height` token takes precedence. */
   @property() height = '280px';
@@ -1802,7 +1847,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const generated: EffectiveChartData = {
       labels: [...labels],
       datasets: datasets.map((series) => {
-        const { points: _points, ...safeSeries } = series;
+        const { points: _points, bandPoints: _bandPoints, ...safeSeries } = series;
         const values = canonicalSeriesPoints(series) ?? canonicalSeriesData(series);
         const data = [...values];
         Object.freeze(data);
@@ -2107,6 +2152,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         label,
         band: chartBandLowerValues.get(dataset),
         point: this.isPointDataset(dataset),
+        numericBand: chartBandLowerValues.has(dataset) && values.some(value => normalizedChartPoint(value) !== null),
         radius: points.some((point) => point.r != null),
         pointLabel: points.some((point) => point.label != null),
       };
@@ -2115,7 +2161,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       'label',
       ...columns.flatMap((column) =>
         column.band
-          ? [`${column.label} lower`, `${column.label} upper`]
+          ? [...(column.numericBand ? [`${column.label} x`] : []), `${column.label} lower`, `${column.label} upper`]
           : column.point
           ? [
               `${column.label} x`,
@@ -2157,8 +2203,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             ...(axis === undefined ? {} : { axis }),
           } satisfies LyraChartFormatterMetadata;
           if (column.band) {
-            return [exportCell(column.band[index], { ...metadata, statistic: 'min' }),
-              exportCell(value, { ...metadata, statistic: 'max' })];
+            const point = normalizedChartPoint(value);
+            return [...(column.numericBand ? [exportCell(point?.x, { ...metadata, statistic: 'x' })] : []),
+              exportCell(column.band[index], { ...metadata, statistic: 'min' }),
+              exportCell(point?.y ?? value, { ...metadata, statistic: 'max' })];
           }
           if (!column.point) return [exportCell(value, metadata)];
           const point = normalizedChartPoint(value);
@@ -2261,14 +2309,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     id: 'lyra-chart-area',
     // The peer's onResize callback precedes its layout pass. Observe the completed layout too,
     // including responsive updates while this element's own drawing is visibility-gated.
-    afterLayout: (chart: RuntimeChart): void => this.updateChartArea(chart),
+    afterLayout: (chart: RuntimeChart): void => { this.updateChartArea(chart); this.applyZoomLimits(chart); },
     afterUpdate: (chart: RuntimeChart): void => this.updateDoughnutOpening(chart),
     // Each tooltip line is drawn as its own canvas string; isolate it in its own first-strong
     // direction so a number-first formatted value keeps its order inside an RTL chart.
     beforeTooltipDraw: tooltipIsolationHook(() => this.effectiveDirection),
-    // Range bands: widen the value scale to their lower bounds, then fill beneath every dataset.
-    afterDataLimits: (chart: RuntimeChart, args: { scale: Parameters<typeof extendChartBandLimits>[1] }): void =>
-      extendChartBandLimits(chart, args.scale),
+    // Refit automatic linear scales without `fitAxes: false` series, then widen the value scale to
+    // the remaining range bands' lower bounds; the bands fill beneath every dataset below.
+    afterDataLimits: (chart: RuntimeChart, args: { scale: Parameters<typeof extendChartBandLimits>[1] & Parameters<typeof fitChartScaleToIncludedDatasets>[1] }): void => {
+      const refit = fitChartScaleToIncludedDatasets(chart, args.scale);
+      extendChartBandLimits(chart, args.scale, refit ? excludedFromAxisFit : undefined);
+    },
     beforeDatasetsDraw: (chart: RuntimeChart): void => drawChartBands(chart, () =>
       chartBandOpacity(getComputedStyle(this).getPropertyValue('--lr-chart-band-opacity'))),
   };
@@ -2696,9 +2747,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     super.willUpdate(changed);
     if (this.activeCanvasRenderer !== undefined && this.isConnected) this.syncRenderer();
     this.refreshPreparedModel();
+    if (this.zoomed && (changed.has('zoomAxis') || changed.has('zoomLimits'))) this.resetZoom();
     if (this.categoryWindow && (!this.zoomable || this.preparedDataInput() !== null || this.spatialActive ||
         this.effectiveType() !== this.builtType || this.categoryAxis() !== 'x' ||
-        this.categoryWindow.startIndex >= this.dataTableSample().rowCount || changed.has('sampling') || changed.has('plugins'))) {
+        this.categoryWindow.startIndex >= this.dataTableSample().rowCount || this.zoomMode === 'y' || changed.has('sampling') || changed.has('plugins'))) {
       this.setCategoryWindow();
       this.zoomed = false;
       this.emit('lr-zoom', { zoomed: false });
@@ -2894,7 +2946,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!series) return { label: '', data: [] };
     // A band renders on cartesian line/bar charts only; elsewhere its upper bounds plot as a plain
     // series of the chart's own type.
-    const bandLower = series.type === 'band' && (effectiveType === 'line' || effectiveType === 'bar')
+    const bandLower = series.type === 'band' && (effectiveType === 'line' || effectiveType === 'bar' || (effectiveType === 'scatter' && series.bandPoints))
       ? canonicalSeriesLower(series) : undefined;
     const points = canonicalSeriesPoints(series);
     const values = points ?? canonicalSeriesData(series);
@@ -2994,7 +3046,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const pointRadii = projectChartPointRadii(series.pointRadius);
     return {
       label: series.label,
-      data: normalizedData,
+      data: series.bandPoints && bandLower ? normalizedData.map(point => point ?? { x: null, y: null }) : normalizedData,
       // Leave unset rather than defaulting to `this.type`: Chart.js already
       // falls back to the chart-level (effective) type for any dataset that
       // doesn't set its own `type`, and forcing `this.type` here unconditionally
@@ -3008,7 +3060,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       // `series.type` (an explicit per-series mixed-type override, e.g. a line
       // series over a bar chart of the *same* effective family) is passed
       // through.
-      type: bandLower ? (effectiveType === 'bar' ? 'line' : undefined) : seriesType,
+      type: bandLower ? (effectiveType === 'line' ? undefined : 'line') : seriesType,
       fill,
       ...(datasetType === 'bar' && this.hasConfiguredBarOption('borderRadius')
         ? {} : { borderRadius: chartStyle.borderRadius }),
@@ -3056,6 +3108,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           }
         : {}),
       yAxisID: series.axis === 'y2' ? 'y2' : 'y',
+      ...(series.fitAxes === false ? { [CHART_FIT_AXES_KEY]: false } : {}),
       // Only spread in when the series sets a `stack` id, so a series without one produces the
       // exact dataset object it always did (Chart.js's own ungrouped default).
       ...(series.stack !== undefined ? { stack: series.stack } : {}),
@@ -3079,6 +3132,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       backgroundColor: Array.isArray(background) ? background[0] : background,
       // A band never accumulates into a stack of lines.
       stack: series.stack ?? `lr-band-${index}`,
+      ...(rowIndexes ? { [CHART_BAND_BREAK_KEY]: sampledBandBreaks(lower, rowIndexes) } : {}),
       [CHART_BAND_LOWER_KEY]: rowIndexes ? rowIndexes.map(row => lower[row] ?? null) : lower,
       ...(series.bandOpacity !== undefined ? { [CHART_BAND_OPACITY_KEY]: series.bandOpacity } : {}),
     };
@@ -3093,7 +3147,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   ): string | undefined {
     const lower = dataset === undefined ? undefined : chartBandLowerValues.get(dataset)?.[index];
     if (typeof lower !== 'number' || upper === undefined) return undefined;
-    return this.localize('chartBandRange', undefined, { lower: format(lower, 'min'), upper: format(upper, 'max') });
+    const range = this.localize('chartBandRange', undefined, { lower: format(lower, 'min'), upper: format(upper, 'max') });
+    const point = normalizedChartPoint(this.datasetValues(dataset!)[index]);
+    return point ? this.localize('chartPointCoordinates', undefined, { x: format(point.x, 'x'), y: range }) : range;
   }
 
   /** Let Chart.js resolve an authored default -- including scriptable/indexable values -- at its
@@ -3623,7 +3679,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const stackedY2 = stackableType && this.axisStacked('y2');
     const horizontalCategorical =
       (effectiveType === 'bar' || effectiveType === 'line') && this.effectiveIndexAxis() === 'y';
-    const pointChart = this.preparedModel?.kind === 'series' || effectiveType === 'scatter' || effectiveType === 'bubble';
+    const pointChart = (!this.preparedModel && !this.effectiveConfig()?.data && effectiveType === 'line' && !horizontalCategorical && this.datasets.some(series => series.type === 'band' && series.bandPoints !== undefined)) || this.preparedModel?.kind === 'series' || effectiveType === 'scatter' || effectiveType === 'bubble';
     const xKind: 'category' | 'value' = pointChart || horizontalCategorical ? 'value' : 'category';
     const yKind: 'category' | 'value' = this.preparedModel?.kind === 'series' ? 'value' : horizontalCategorical ? 'category' : 'value';
     const valueAxis =
@@ -3737,10 +3793,19 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     if (!admission || !current()) return;
     const admitted = chartArrayIsStillAdmitted(admission);
     if (!admitted || !current()) return;
-    const first = chartRecordValue(admission.source, '0');
-    if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR || !current()) return;
-    const hit = this.callbackIndexes(first.value, effective);
-    if (!hit || !current()) return;
+    let hit: ReturnType<LyraChart['callbackIndexes']>;
+    for (let position = 0; position < admission.length; position++) {
+      const field = chartRecordValue(admission.source, String(position));
+      if (field === MISSING_OWN_DATA_DESCRIPTOR || field === UNSAFE_OWN_DATA_DESCRIPTOR || !current()) return;
+      const candidate = this.callbackIndexes(field.value, effective);
+      if (!candidate || !current()) return;
+      const index = datasets?.[candidate.datasetIndex] ?? candidate.datasetIndex;
+      if (chartDatasetValue(effective.datasets[index], 'legend') !== false) {
+        hit = candidate;
+        break;
+      }
+    }
+    if (!hit) return;
     const datasetIndex = datasets?.[hit.datasetIndex] ?? hit.datasetIndex;
     const index = rows?.[hit.index] ?? hit.index;
     const value = this.datasetValues(effective.datasets[datasetIndex]!)[index] ?? null;
@@ -3773,7 +3838,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const datums: ChartDatum[] = [];
     sample.seriesIndexes.forEach((datasetIndex) => {
       const dataset = datasets[datasetIndex];
-      if (!dataset) return;
+      if (!dataset || chartDatasetValue(dataset, 'legend') === false) return;
       const values = chartDatasetValues(dataset);
       sample.rowIndexes.forEach((localIndex) => {
         const sourceIndex = rowIndexes[localIndex] ?? localIndex;
@@ -3811,6 +3876,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       surface === 'table'
         ? this.formatTableValue(numeric, { ...metadata, statistic })
         : this.formatSpokenValue(numeric, { ...metadata, statistic });
+    const numeric = chartDatumNumericValue(value);
+    const range = metadata.datasetIndex === undefined || metadata.index === undefined
+      ? undefined
+      : this.bandRangeText(this.effectiveData().datasets[metadata.datasetIndex], metadata.index, numeric, format);
+    if (range !== undefined) return range;
     const point = normalizedChartPoint(value);
     if (point) {
       const x = format(point.x, 'x');
@@ -3826,11 +3896,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         ? this.localize('chartLabeledPoint', undefined, { label: point.label, coordinates })
         : coordinates;
     }
-    const numeric = chartDatumNumericValue(value);
-    const range = metadata.datasetIndex === undefined || metadata.index === undefined
-      ? undefined
-      : this.bandRangeText(this.effectiveData().datasets[metadata.datasetIndex], metadata.index, numeric, format);
-    if (range !== undefined) return range;
     return numeric === undefined ? labelText(value) : format(numeric);
   }
 
@@ -4373,7 +4438,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       text: chartDatasetLabel(dataset) || String(index + 1),
       datasetIndex: index,
     }));
-    return labels.map((item) => {
+    return labels.filter(item => chartDatasetValue(effective.datasets[sourceIndexes[item.datasetIndex ?? 0]!], 'legend') !== false).map((item) => {
       const value = this.legendValue(item, chart, effective);
       // A value exists only for an item whose dataset resolves, and `formatValue()` leaves an
       // absent value untouched, so such an item is returned as generated.
@@ -4757,13 +4822,32 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             const metadata = { datasetIndex, index: point.sourceIndex, label: point.label, seriesLabel: series[datasetIndex]!.label, axis: 'y' as const };
             return callerFormatterText(this.formatter, { value: point.y, surface: 'tooltip', ...metadata }) ?? callerFormatterText(this.valueFormatter, point.y, 'tooltip') ?? this.spatialPointText(point);
           } } },
-        zoom: this.zoomable && this.zoomFeatureState !== 'unavailable' ? { pan: { enabled: false }, zoom: { wheel: { enabled: true }, drag: { enabled: true }, pinch: { enabled: true }, mode: 'x',
-          onZoomComplete: ({ chart }: { chart: RuntimeChart & { scales: { x: { min: number; max: number } } } }) => {
-            if (!current() || !view || this.suppressZoomComplete || view.minX === view.maxX) return;
-            const lo = Math.max(0, chart.scales.x.min), hi = Math.min(1, chart.scales.x.max); if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo >= hi) return;
-            this.viewport = Object.freeze({ ...view, minX: spatialOriginal(lo, view.minX, view.maxX), maxX: spatialOriginal(hi, view.minX, view.maxX) });
-            this.zoomed = true; this.emit('lr-zoom', { zoomed: true, range: { min: this.viewport.minX, max: this.viewport.maxX } });
-          } }, limits: { x: { min: 0, max: 1 } } } : undefined,
+        zoom: this.zoomable && this.zoomFeatureState !== 'unavailable' ? { pan: { enabled: false }, zoom: { wheel: { enabled: true }, drag: { enabled: true }, pinch: { enabled: true }, mode: this.zoomMode,
+          onZoomComplete: ({ chart }: { chart: { scales: Partial<Record<'x' | 'y', { min: number; max: number }>> } }) => {
+            if (!current() || !view || this.suppressZoomComplete) return;
+            const next = { ...view };
+            let range: { min: number; max: number } | undefined;
+            for (const name of ['x', 'y'] as const) {
+              if (!this.zoomMode.includes(name)) continue;
+              const lower = name === 'x' ? 'minX' : 'minY', upper = name === 'x' ? 'maxX' : 'maxY';
+              if (view[lower] === view[upper]) continue;
+              const scale = chart.scales[name];
+              if (!scale || !Number.isFinite(scale.min) || !Number.isFinite(scale.max)) return;
+              const lo = Math.max(0, scale.min), hi = Math.min(1, scale.max);
+              if (lo >= hi) return;
+              next[lower] = spatialOriginal(lo, view[lower], view[upper]);
+              next[upper] = spatialOriginal(hi, view[lower], view[upper]);
+              range ??= { min: next[lower], max: next[upper] };
+            }
+            if (!range) return;
+            this.viewport = Object.freeze(next);
+            this.zoomed = true; this.emit('lr-zoom', { zoomed: true, range });
+          } }, limits: Object.fromEntries((['x', 'y'] as const).filter(name => this.zoomMode.includes(name)).map(name => {
+            const min = name === 'x' ? view?.minX : view?.minY, max = name === 'x' ? view?.maxX : view?.maxY;
+            if (min === undefined || max === undefined || min === max) return [name, { min: 0, max: 1 }];
+            const bounds = this.zoomBounds(name, min, max);
+            return [name, { min: spatialCoordinate(bounds.min, min, max), max: spatialCoordinate(bounds.max, min, max) }];
+          })) } : undefined,
         datalabels: { display: false },
       },
     } };
@@ -4874,7 +4958,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             position: this.legendPositionForConfig(),
             labels: {
               color: theme.legend,
-              ...(this.formatter || this.valueFormatter
+              ...(this.formatter || this.valueFormatter || inputSeries.some(series => series.legend === false)
                 ? { generateLabels: (chart: RuntimeChart) => this.legendLabels(chart), }
                 : {}),
             },
@@ -4932,15 +5016,16 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
                   wheel: { enabled: true },
                   drag: { enabled: true },
                   pinch: { enabled: true },
-                  mode: 'x',
-                  onZoomComplete: (context?: { chart: RuntimeChart & { scales?: { x?: { min: number; max: number; type: string } } } }) => {
+                  mode: this.zoomMode,
+                  onZoomComplete: (context?: { chart: RuntimeChart & { scales?: Partial<Record<'x' | 'y', { min: number; max: number; type: string }>> } }) => {
                     if (this.suppressZoomComplete || (context && (context.chart !== this.chart || !this.isConnected ||
                         this.visualRowSourceIndexes !== visualRows || this.dataTableSample() !== sample))) return;
-                    const x = context?.chart.scales?.x;
+                    const rangeAxis = this.zoomMode === 'y' ? 'y' : 'x';
+                    const x = context?.chart.scales?.[rangeAxis];
                     this.zoomed = true;
                     if (!x || !Number.isFinite(x.min) || !Number.isFinite(x.max)) {
                       this.emit('lr-zoom', { zoomed: true });
-                    } else if (x.type === 'category' && !prepared && tooltipIndexAxis === 'x' &&
+                    } else if (x.type === 'category' && !prepared && tooltipIndexAxis === rangeAxis &&
                         (effectiveType === 'bar' || effectiveType === 'line') && sample.rowCount) {
                       const sources = visualRows;
                       const last = (sources?.length ?? sample.rowCount) - 1;
@@ -4950,15 +5035,16 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
                       };
                       const range = { startIndex: at(x.min), endIndex: at(x.max) };
                       const full = range.startIndex === 0 && range.endIndex === sample.rowCount - 1;
-                      if (sources) this.setCategoryWindow(full ? undefined : range);
-                      this.zoomed = !full;
-                      this.emit('lr-zoom', { zoomed: !full, range });
+                      if (sources && rangeAxis === 'x') this.setCategoryWindow(full ? undefined : range);
+                      this.zoomed = !full || (this.zoomMode === 'xy' && !!context?.chart.getZoomedScaleBounds?.()['y']);
+                      this.emit('lr-zoom', { zoomed: this.zoomed, range });
                     } else {
                       this.emit('lr-zoom', { zoomed: true, ...(x.type === 'category' ? {} : { range: { min: x.min, max: x.max } }) });
                     }
                   },
                 },
-                limits: { x: sample.window ? { min: 0, max: sample.window.rows.length - 1 } : { min: 'original', max: 'original' } },
+                limits: { ...(this.zoomMode.includes('x') ? { x: sample.window ? { min: 0, max: sample.window.rows.length - 1 } : { min: 'original', max: 'original' } } : {}),
+                  ...(this.zoomMode.includes('y') ? { y: { min: 'original', max: 'original' } } : {}) },
               }
             : undefined,
           // `chartjs-plugin-datalabels`, once attached to a chart, draws on EVERY
@@ -5098,7 +5184,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       nextPlugins.length === this.builtPlugins.length &&
       nextPlugins.every((plugin, index) => plugin === this.builtPlugins[index]);
     if (this.chart && this.builtType === effectiveType && samePlugins) {
-      const zoomedBounds = this.zoomed && !this.categoryWindow && !this.replacingCategoryWindow ? this.chart.getZoomedScaleBounds?.() : undefined;
+      const zoomedBounds = this.zoomed ? this.chart.getZoomedScaleBounds?.() : undefined;
       this.chart.data = config.data;
       this.chart.options = config.options ?? {};
       // Visibility is public controlled state rather than a private Chart.js metadata snapshot.
@@ -5107,8 +5193,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       // configured `hidden` default.
       this.applyDatasetVisibility();
       this.chart.update('none');
-      this.replacingCategoryWindow = false;
       this.restoreZoomedBounds(this.chart, zoomedBounds);
+      this.replacingCategoryWindow = false;
       if (this.applyDatumVisibility()) this.chart.update('none');
       this.updateChartArea(this.chart);
       this.chartSync.update(this.syncGroup, typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && this.syncCompatible());
@@ -5169,6 +5255,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   ): void {
     if (this.spatialActive || !bounds || typeof chart.zoomScale !== 'function') return;
     for (const [id, range] of Object.entries(bounds)) {
+      if (id === 'x' && (this.categoryWindow || this.replacingCategoryWindow)) continue;
       if (range && Number.isFinite(range.min) && Number.isFinite(range.max)) {
         chart.zoomScale(id, { min: range.min, max: range.max }, 'none');
       }
@@ -5447,7 +5534,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     const sample = this.dataTableSample(effective);
     const includePointDetails = !this.hasCustomDataTable();
-    const summaries = sample.seriesIndexes.map((index) => {
+    const summaries = sample.semanticSeries.map((index) => {
       const dataset = effective.datasets[index]!;
       const seriesLabel = this.datasetLabel(dataset, index);
       const values = this.summarizeSeries(dataset);
@@ -5484,7 +5571,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         trend,
       });
       const pointDetails = includePointDetails
-        ? sample.rowIndexes.flatMap((rowIndex) => {
+        ? sample.semanticRows.flatMap((rowIndex) => {
             const point = rawValues[rowIndex];
             return normalizedChartPoint(point)
               ? [
@@ -5544,10 +5631,20 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       ? sampleCategoryWindow(this.categoryWindow, rowCount, indexes.rowIndexes.length, indexes.seriesIndexes,
         (row, series) => chartDatumNumericValue(values[series]?.[row]))
       : undefined;
+    const helpers = effective.datasets.some(dataset => chartDatasetValue(dataset, 'legend') === false);
+    let semanticSeries = indexes.seriesIndexes, semanticRows = window?.sample ?? indexes.rowIndexes;
+    if (helpers) {
+      const visibleIndexes = effective.datasets.flatMap((dataset, index) => chartDatasetValue(dataset, 'legend') === false ? [] : [index]);
+      const visibleCount = visibleIndexes.length ? visibleIndexes.reduce((count, index) => Math.max(count, values[index]!.length), effective.labels.length) : 0;
+      const semantic = sampleChartTableIndexes(visibleCount, visibleIndexes.length, { maxRecords, width,
+        valueAt: (row, index) => chartDatumNumericValue(values[visibleIndexes[index]!]![row]) });
+      semanticSeries = semantic.seriesIndexes.map(index => visibleIndexes[index]!);
+      semanticRows = window ? window.sample.filter(row => row < visibleCount) : semantic.rowIndexes;
+    }
     const value = {
       rowCount,
       seriesCount: effective.datasets.length,
-      ...indexes, window, rowIndexes: window?.sample ?? indexes.rowIndexes,
+      ...indexes, semanticSeries, semanticRows, window, rowIndexes: window?.sample ?? indexes.rowIndexes,
     };
     this.dataTableSampleMemo = { effective, maxRecords, width, range: this.categoryWindow, value };
     return value;
@@ -5558,7 +5655,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     width: number;
     effective: EffectiveChartData;
     range: LyraChartCategoryRange | undefined;
-    value: { window: ReturnType<typeof sampleCategoryWindow> | undefined; rowCount: number; seriesCount: number } & ReturnType<typeof sampleChartTableIndexes>;
+    value: { semanticSeries: readonly number[]; semanticRows: readonly number[]; window: ReturnType<typeof sampleCategoryWindow> | undefined; rowCount: number; seriesCount: number } & ReturnType<typeof sampleChartTableIndexes>;
   };
 
   private drawsAllCategoryMarks(sample: { rowCount: number; seriesCount: number }): boolean {
@@ -5578,7 +5675,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       const controller = chartDatasetValue(dataset, 'type');
       return controller === undefined || controller === 'line' || controller === 'bar' || controller === 'band';
     });
-    return compatible ? axis : undefined;
+    return compatible && (this.preparedActive || config?.data || !this.datasets.some(series => series.bandPoints !== undefined)) ? axis : undefined;
   }
 
   private generatedDataIsSampled(): boolean {
@@ -5624,7 +5721,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         <thead>
           <tr>
             <th scope="col">${this.localize('chartCategory')}</th>
-            ${sample.seriesIndexes.map((index) => {
+            ${sample.semanticSeries.map((index) => {
               const dataset = effective.datasets[index]!;
               return html`<th scope="col">${isolateHtml(this.datasetLabel(dataset, index), direction)}</th>`;
             })}
@@ -5716,7 +5813,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const effective = this.effectiveData();
     const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
     const sample = this.dataTableSample(effective);
-    const valuesBySeries = new Map(sample.seriesIndexes.map((index) =>
+    const valuesBySeries = new Map(sample.semanticSeries.map((index) =>
       [index, this.datasetValues(effective.datasets[index]!)] as const,
     ));
     const stackAxes = this.tableStackAxes();
@@ -5730,11 +5827,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         effective.datasets.find((dataset) => chartDatasetAxis(dataset) === axis),
       ),
     ]));
-    return this.dataTableRows = sample.rowIndexes.map(
+    return this.dataTableRows = sample.semanticRows.map(
       (index) => html`
       <tr>
         <th scope="row">${isolateHtml(labelText(effective.labels[index]) ||
-          sample.seriesIndexes
+          sample.semanticSeries
             .map((datasetIndex) =>
               normalizedChartPoint(valuesBySeries.get(datasetIndex)![index]),
             )
@@ -5742,7 +5839,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           this.localize('chartPointLabel', undefined, {
             n: this.formatSummaryValue(index + 1),
           }), direction)}</th>
-        ${sample.seriesIndexes.map((datasetIndex) => {
+        ${sample.semanticSeries.map((datasetIndex) => {
           const dataset = effective.datasets[datasetIndex]!;
           const datum = valuesBySeries.get(datasetIndex)![index];
           const point = normalizedChartPoint(datum);
@@ -5974,7 +6071,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const colorCache = new Map<string, Map<string, string>>();
     const keys = [effective, sample, datumMode, needValues, this.strings, this.effectiveLocale, this.formatter, this.valueFormatter];
     const memo = this.legendMemo?.keys.every((key, index) => key === keys[index]) ? this.legendMemo : undefined;
-    const entries: LegendEntry[] = memo?.entries ?? (datumMode ? sample.rowIndexes : sample.seriesIndexes).map((index) => {
+    if (!sample.semanticSeries.length || (datumMode && chartDatasetValue(effective.datasets[0], 'legend') === false)) return nothing;
+    const entries: LegendEntry[] = memo?.entries ?? (datumMode ? sample.semanticRows : sample.semanticSeries).map((index) => {
       const datasetIndex = datumMode ? 0 : index;
       const dataset = effective.datasets[datasetIndex]!;
       let value: number | undefined;
@@ -5986,7 +6084,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           source = this.datasetValues(dataset);
           sources.set(datasetIndex, source);
         }
-        for (const row of datumMode ? [index] : sample.rowIndexes) {
+        for (const row of datumMode ? [index] : sample.semanticRows) {
           const number = chartDatumNumericValue(source[row]);
           if (number !== undefined) {
             value = finiteAdd(value ?? 0, number);
@@ -6107,7 +6205,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private renderCanvasChart(): TemplateResult {
     const unavailable = this.loadFailed || this.canvasUnavailable;
     const effective = this.effectiveData();
-    const seriesLabels = this.dataTableSample(effective).seriesIndexes.map((index) =>
+    const seriesLabels = this.dataTableSample(effective).semanticSeries.map((index) =>
       this.datasetLabel(effective.datasets[index]!, index)
     );
     const label = this.accessibleName(

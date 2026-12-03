@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 114);
-  assert.equal(captures.length, 332);
-  assert.equal(evidenceOnly.length, 230);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 116);
+  assert.equal(captures.length, 339);
+  assert.equal(evidenceOnly.length, 237);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -42,6 +42,8 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
         'resultcard-result-field--narrow-long-rtl',
         'overlay-dropdown--narrow-long-rtl',
         'textarea--narrow-long-rtl',
+        'forms-date-time-input--local',
+        'forms-date-time-input--reporting-zone',
         'media-files-image-editor--default',
         'utility-transfer-manager--default',
         'observability-span-waterfall--narrow-edge-clamp',
@@ -55,6 +57,8 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
       'resultcard-result-field--narrow-long-rtl': ['narrow'],
       'overlay-dropdown--narrow-long-rtl': ['narrow'],
       'textarea--narrow-long-rtl': ['narrow'],
+      'forms-date-time-input--local': ['dark', 'light', 'rtl'],
+      'forms-date-time-input--reporting-zone': ['dark', 'light', 'narrow', 'rtl'],
       'media-files-image-editor--default': ['dark', 'light', 'narrow', 'rtl'],
       'utility-transfer-manager--default': ['dark', 'light', 'narrow', 'rtl'],
       'observability-span-waterfall--narrow-edge-clamp': ['narrow'],
@@ -72,7 +76,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [111, 111, 110]);
+  assert.deepEqual(shards.map((shard) => shard.length), [113, 113, 113]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

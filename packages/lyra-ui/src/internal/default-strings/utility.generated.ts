@@ -68,6 +68,7 @@ export const LYRA_DEFAULT_stylePanelAccent: LyraMessage = 'Accent color';
 export const LYRA_DEFAULT_stylePanelAutomatic: LyraMessage = 'Automatic';
 export const LYRA_DEFAULT_stylePanelChartPalette: LyraMessage = 'Chart palette';
 export const LYRA_DEFAULT_stylePanelContrast: LyraMessage = 'Contrast';
+export const LYRA_DEFAULT_stylePanelContrastMore: LyraMessage = 'High contrast';
 export const LYRA_DEFAULT_stylePanelCustomAccent: LyraMessage = 'Custom accent color';
 export const LYRA_DEFAULT_stylePanelDensity: LyraMessage = 'Density';
 export const LYRA_DEFAULT_stylePanelDensityComfortable: LyraMessage = 'Comfortable';

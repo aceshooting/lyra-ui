@@ -87,6 +87,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-dataset-viewer',
   'lr-date-input',
   'lr-date-picker',
+  'lr-date-time-input',
   'lr-description-list',
   'lr-details',
   'lr-dialog',

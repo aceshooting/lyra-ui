@@ -400,12 +400,35 @@ function isReadonlyLiteralCollectionWidening(before, after, baseline, current) {
   return widen(oldType.node, nextType.node);
 }
 
+/** Both versions of a callback accept the original calls and implementations when its only
+ * change is to append optional arguments. Reject rest, generic and destructured signatures. */
+function addsOptionalCallbackParameters(before, after) {
+  function callback(text) {
+    if (typeof text !== 'string' || !text.startsWith('(') || !text.includes('=>')) return undefined;
+    const source = `type Callback = ${text};`;
+    const parsed = parseSync('callback.d.ts', source, { lang: 'ts', sourceType: 'module' });
+    const node = parsed.program.body[0]?.typeAnnotation;
+    if (parsed.errors.length || parsed.program.body.length !== 1 || node?.type !== 'TSFunctionType'
+      || node.typeParameters || !node.params.every((parameter) => parameter.type === 'Identifier')) return undefined;
+    const signature = (node) => source.slice(node.start, node.end);
+    return { result: signature(node.returnType), parameters: node.params.map((parameter) => ({
+      text: signature(parameter), optional: Boolean(parameter.optional),
+    })) };
+  }
+  const old = callback(before);
+  const next = old && callback(after);
+  return Boolean(next && old.result === next.result && next.parameters.length > old.parameters.length
+    && old.parameters.every((parameter, index) => parameter.text === next.parameters[index].text)
+    && next.parameters.slice(old.parameters.length).every((parameter) => parameter.optional));
+}
+
 function isTypeWidening(before, after, baseline, current, allowReadonlyCollections = true) {
   const resolvedBefore = resolveUniqueAliases(before, baseline);
   const resolvedAfter = resolveUniqueAliases(after, current);
   if (resolvedBefore !== normalizeType(before) || resolvedAfter !== normalizeType(after)) {
     return isTypeWidening(resolvedBefore, resolvedAfter, baseline, current, allowReadonlyCollections);
   }
+  if (addsOptionalCallbackParameters(before, after)) return true;
   if (allowReadonlyCollections && isReadonlyLiteralCollectionWidening(before, after, baseline, current)) return true;
   if (isObjectTypeWidening(before, after) || isIntersectionWidening(before, after)) return true;
   const oldAtoms = typeAtoms(before);
@@ -2236,7 +2259,7 @@ function externalBaseClass(module, reference) {
  * ancestor's own type parameters, and every named type must either carry an external package
  * authority in the recorded text or resolve to the same declaration from both scopes. */
 function scopeSafeInheritedMember(graph, ancestor, derived, member) {
-  if (!['MethodDefinition', 'PropertyDefinition'].includes(member.type)
+  if (!['MethodDefinition', 'PropertyDefinition', 'TSPropertySignature'].includes(member.type)
     || (member.type === 'MethodDefinition' && !['method', 'get', 'set'].includes(member.kind))
     || member.computed || member.abstract || member.decorators?.length
     || member.accessibility === 'private' || member.key?.type === 'PrivateIdentifier') return false;
@@ -2394,6 +2417,40 @@ function addClassMemberSurfaces(entries, base, surface, label, resolved, primary
   }
 }
 
+/** Include ordinary properties from an unambiguous interface base. Generic substitutions,
+ * multiple inheritance and members with scope-dependent annotations require separate analysis. */
+function addInterfaceMemberSurfaces(entries, base, surface, label, resolved, nodes, graph) {
+  const members = nodes.flatMap((node) => node.body?.body ?? []);
+  addMemberSurfaces(entries, base, surface, label, resolved.module, members);
+  // An augmentation contributes only its declared members and heritage to the ambient merge.
+  // Its entire base is not redeclared independently by each augmenting module.
+  if (resolved.path?.[0]?.startsWith('augmentation:')) return;
+  const shadowed = new Set(members.map((member) => memberPropertyName(member, resolved.module)));
+  const seen = new Set([declarationIdentity(resolved)]);
+  let owner = resolved;
+  let heritage = nodes.flatMap((node) => node.extends ?? []);
+  while (graph && heritage.length === 1 && !heritage[0].typeArguments) {
+    const reference = entityNameParts(heritage[0].expression).join('.');
+    const targets = resolveTypeDependencies(graph, owner, reference);
+    if (targets.length !== 1) break;
+    owner = targets[0].resolved;
+    const identity = declarationIdentity(owner);
+    if (seen.has(identity) || owner.records.length !== 1) break;
+    seen.add(identity);
+    const parent = owner.records[0].node;
+    if (parent.type !== 'TSInterfaceDeclaration' || parent.typeParameters) break;
+    for (const member of parent.body.body) {
+      const key = memberPropertyName(member, owner.module);
+      if (shadowed.has(key)) continue;
+      shadowed.add(key);
+      if (member.type === 'TSPropertySignature' && scopeSafeInheritedMember(graph, owner, resolved, member)) {
+        addMemberSurfaces(entries, base, surface, label, owner.module, [member]);
+      }
+    }
+    heritage = parent.extends ?? [];
+  }
+}
+
 function addDeclarationSurface(entries, base, surface, label, resolved, graph) {
   const { module, records } = resolved;
   const nodes = records.map((record) => record.node);
@@ -2448,14 +2505,7 @@ function addDeclarationSurface(entries, base, surface, label, resolved, graph) {
       .map((item) => normalizeType(canonicalNodeText(module, item)))
       .sort();
     addEntry(entries, `${base}:extends`, surface, 'heritage', heritage, label);
-    addMemberSurfaces(
-      entries,
-      base,
-      surface,
-      label,
-      module,
-      nodes.flatMap((node) => node.body?.body ?? []),
-    );
+    addInterfaceMemberSurfaces(entries, base, surface, label, resolved, nodes, graph);
     return;
   }
   if (kind === 'type') {

@@ -1579,8 +1579,8 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-highlight-activate` — `detail: { highlightId }` — a painted highlight was clicked or activated via
   Enter/Space. On a pointer hit-test, the last entry of `highlights` covering the point wins.
 - `lr-text-select` — `detail: { text, anchor, rects }` — a selection ended inside a page's text
-  layer. `anchor` is the computed anchor (`null` when none resolves), carrying the resolved `page`
-  when it is a `text-quote`.
+  layer. `anchor` is the computed anchor (`null` when none resolves, including a selection that
+  spans pages), carrying the resolved `page` when it is a `text-quote`.
 - `lr-anchor-result` — `detail: { found }` — fired after an `anchor` assignment or a
   `scrollToAnchor()` call.
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by

@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Ikhodi ende iboniswa ngaphandle kokugqamisa i-syntax.',
   diffViewLabel: 'Umehluko',
   stylePanelContrast: 'Umehluko wokukhanya',
+  stylePanelContrastMore: 'Ukugqama okuphezulu',
   stylePanelMotion: 'Ukunyakaza',
   stylePanelMotionReduce: 'Ukunyakaza okuncishisiwe',
   stylePanelShape: 'Isimo',

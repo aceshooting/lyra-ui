@@ -5157,6 +5157,11 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
   next buttons and centers the title. Set `view-date` from an external navigation control.
   Month-grid keyboard navigation can emit `lr-month-change` to synchronize that control.
+- `withoutHeader: boolean = false` (reflected as `without-header`) removes the whole header: the
+  navigation buttons and the month or year title. Use it when the application renders its own
+  heading and navigation, so the period is not shown twice. The calendar section keeps its
+  accessible name and each grid keeps its month name. Focus inside the removed header moves to the
+  roving day.
 - `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
   agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
   responsive layout. Foreign tokens normalize and reflect to `month`.
@@ -5197,6 +5202,15 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   leaves the base part in place. Agenda view does not call the callback. Use application-specific
   names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
   information with a readable label through `dayContent`.
+- `monthContent?: LyraCalendarMonthContent` (JS only, default unset) —
+  `(month: Date, context: LyraCalendarMonthContext) => unknown`, where `month` is a copy of the
+  month's first local day and `context` is `{ date (ISO first day), today, selected, events }`
+  (`events` holds every caller event in that month, in input order). Year view renders the result
+  in a `month-content` part under each mini-month heading, for example a per-month summary line;
+  `null`, `undefined`, `''` or a throwing renderer renders nothing for that month. The block is the
+  accessible description (`aria-describedby`) of the month's heading button, so assistive
+  technology reads the summary with the month name. Keep it short, textual and non-interactive.
+  Month and agenda views do not call it.
 
 In year view, the month headings are buttons that open the corresponding month grid and emit
 `lr-month-select` with its first local ISO day as `detail.viewDate`. A changed visible month also
@@ -5210,7 +5224,7 @@ every date appears exactly once. Year view summarizes events with a localized co
 individual event buttons to the month or agenda view.
 
 Use the `legend` slot for a shared key below the mini-months. Year-specific CSS parts are
-`year`, `year-month`, `month-select`, `year-blank`, `year-event-count`, and `legend`. The mini-months
+`year`, `year-month`, `month-select`, `month-content`, `year-blank`, `year-event-count`, and `legend`. The mini-months
 share the usual `grid`, `week`, `weekday`, `day`, `date` and `day-content` parts.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
@@ -5277,7 +5291,7 @@ ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice s
 view when the visible month's events exceed the 500-event render ceiling), `limit` (input-admission
 notice), and `empty` (the agenda
 view's localized "no events" message). Year view exposes `year`, `year-month`, `month-select`,
-`year-blank`, `year-event-count` and `legend`.
+`month-content`, `year-blank`, `year-event-count` and `legend`.
 
 **Themeable custom properties:** `--lr-calendar-event-bg` (default `var(--lr-color-brand)`) and
 `--lr-calendar-event-color` (default `var(--lr-color-on-brand)`) paint month-view events without a
@@ -6156,6 +6170,13 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraCalendarDayContext {
     readonly date: string;
     readonly outside: boolean;
+    readonly today: boolean;
+    readonly selected: boolean;
+    readonly events: readonly CalendarEvent[];
+  }`
+  Import: `@aceshooting/lyra-ui/components/lr-calendar.js`.
+  `LyraCalendarMonthContext {
+    readonly date: string;
     readonly today: boolean;
     readonly selected: boolean;
     readonly events: readonly CalendarEvent[];

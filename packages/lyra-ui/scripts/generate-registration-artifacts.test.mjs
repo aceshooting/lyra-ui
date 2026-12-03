@@ -189,6 +189,7 @@ const write = (relativePath, contents) => {
 
 try {
   write('scripts/fixtures/component-inventory.json', `${JSON.stringify(inventory, null, 2)}\n`);
+  write('scripts/generate-theme-bootstrap.mjs', 'export {};\n');
   for (const component of inventory.components) {
     write(component.registrationModule, 'defineElement();\n');
   }
@@ -206,15 +207,17 @@ try {
     'package.json',
     `${JSON.stringify({
       name: 'registration-fixture',
-      exports: Object.fromEntries(
-        CURATED_PUBLIC_SIDE_EFFECT_ENTRIES.map((entry) => {
+      exports: Object.fromEntries([
+        ...CURATED_PUBLIC_SIDE_EFFECT_ENTRIES.map((entry) => {
           const distTarget = `./dist/${entry.source.slice('src/'.length).replace(/\.ts$/, '.js')}`;
           return [entry.exportPath, {
             types: distTarget.replace(/\.js$/, '.d.ts'),
             default: distTarget,
           }];
         }),
-      ),
+        ['./theme-bootstrap.js', './dist/theme/theme-bootstrap.js'],
+        ['./theme-color-bootstrap.js', './dist/theme/theme-color-bootstrap.js'],
+      ]),
       sideEffects: ['./stale.js'],
     }, null, 2)}\n`,
   );
@@ -265,6 +268,8 @@ try {
     './dist/components/forms/zeta/alpha-entry.js',
     './dist/components/viewers/archive/archive-register.js',
     './dist/theme.css',
+    './dist/theme/theme-bootstrap.js',
+    './dist/theme/theme-color-bootstrap.js',
     './src/all.ts',
     './src/autoloader-cdn.ts',
     './src/ssr/all.ts',

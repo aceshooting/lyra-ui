@@ -90,6 +90,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'يُعرض الكود الطويل دون تلوين الصياغة البرمجية.',
   diffViewLabel: 'الفروق',
   stylePanelContrast: 'التباين',
+  stylePanelContrastMore: 'تباين عالٍ',
   stylePanelMotion: 'الحركة',
   stylePanelMotionReduce: 'حركة أقل',
   stylePanelShape: 'الشكل',

@@ -8,6 +8,8 @@ import {
   startLyraStyle,
   resetLyraStyle,
   getLyraStyle,
+  exportLyraStyle,
+  importLyraStyle,
   type LyraStyleChoices,
 } from './theme.js';
 
@@ -202,6 +204,63 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
       Storage.prototype.getItem = get;
       Storage.prototype.setItem = set;
       if (originalMode === null) root.removeAttribute('data-lr-mode'); else root.setAttribute('data-lr-mode', originalMode);
+      startLyraStyle();
+    }
+  });
+
+  it('uses the Glass profile for runtime, reset and portable presets while preserving an explicit factory opacity across starts', () => {
+    const storageKey = 'app-glass-opacity';
+    const defaults = { surfaceOpacity: 0.72 };
+    const painted = () => document.documentElement.style.getPropertyValue('--lr-theme-surface-opacity');
+    try {
+      expect(startLyraStyle({ storageKey, defaults }).surfaceOpacity).to.equal(0.72);
+      defaults.surfaceOpacity = 0.9;
+      expect(painted()).to.equal('0.72');
+      expect(localStorage.getItem(storageKey)).to.equal(null);
+      const profilePreset = exportLyraStyle();
+      expect(JSON.parse(profilePreset).surfaceOpacity).to.equal(0.72);
+      setLyraStyle({ density: 'touch' });
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).not.to.have.property('surfaceOpacity');
+      setLyraStyle({ surfaceOpacity: 0.72 });
+      setLyraStyle({ density: 'compact' });
+      expect(startLyraStyle({ storageKey, defaults }).surfaceOpacity).to.equal(0.72);
+      setLyraStyle({ surfaceOpacity: 0.6, density: 'compact' });
+      expect(JSON.parse(localStorage.getItem(storageKey)!).surfaceOpacity).to.equal(0.6);
+      expect(startLyraStyle({ storageKey, defaults }).surfaceOpacity).to.equal(0.6);
+      expect(painted()).to.equal('');
+      expect(resetLyraStyle(['surfaceOpacity'])).to.include({ surfaceOpacity: 0.9, density: 'compact' });
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).not.to.have.property('surfaceOpacity');
+      expect(importLyraStyle(profilePreset).surfaceOpacity).to.equal(0.72);
+      expect(setLyraStyle({ surfaceOpacity: null }).surfaceOpacity).to.equal(0.9);
+      setLyraStyle({ surfaceOpacity: 0 });
+      expect(resetLyraStyle().surfaceOpacity).to.equal(0.9);
+      expect(painted()).to.equal('0.9');
+      expect(startLyraStyle({ storageKey }).surfaceOpacity).to.equal(0.6);
+    } finally {
+      localStorage.removeItem(storageKey);
+      startLyraStyle();
+    }
+  });
+
+  it('updates inherited Glass opacity across starts when storage writes fail and keeps explicit opacity until reset', () => {
+    const storageKey = 'app-glass-opacity-blocked';
+    const set = Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem = () => { throw new DOMException('Denied', 'SecurityError'); };
+      startLyraStyle({ storageKey, defaults: { surfaceOpacity: 0.72 } });
+      setLyraStyle({ density: 'touch' });
+      expect(startLyraStyle({ storageKey, defaults: { surfaceOpacity: 0.8 } }))
+        .to.include({ density: 'touch', surfaceOpacity: 0.8 });
+
+      setLyraStyle({ surfaceOpacity: 0 });
+      expect(startLyraStyle({ storageKey, defaults: { surfaceOpacity: 0.9 } }))
+        .to.include({ density: 'touch', surfaceOpacity: 0 });
+      expect(resetLyraStyle(['surfaceOpacity']).surfaceOpacity).to.equal(0.9);
+      expect(startLyraStyle({ storageKey, defaults: { surfaceOpacity: 0.7 } }).surfaceOpacity).to.equal(0.7);
+      expect(document.documentElement.style.getPropertyValue('--lr-theme-surface-opacity')).to.equal('0.7');
+      expect(localStorage.getItem(storageKey)).to.equal(null);
+    } finally {
+      Storage.prototype.setItem = set;
       startLyraStyle();
     }
   });

@@ -140,6 +140,7 @@ import type { LyraCountryCatalog, LyraCountryPicker, LyraCountryPickerEventMap }
 import type { LyraCurrencyCatalog, LyraCurrencyPicker, LyraCurrencyPickerEventMap } from './components/forms/currency-picker/currency-picker.class.js';
 import type { LyraDateInput, LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
 import type { LyraDatePicker, LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
+import type { LyraDateTimeInput, LyraDateTimeInputEventMap } from './components/forms/date-time-input/date-time-input.class.js';
 import type { LyraEmojiPicker, LyraEmojiPickerEventMap } from './components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraIconButton, LyraIconButtonEventMap } from './components/forms/icon-button/icon-button.class.js';
 import type { LyraDurationInput, LyraDurationInputEventMap } from './components/forms/input/duration-input.class.js';
@@ -1545,7 +1546,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -1633,6 +1636,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraBarChart['xLabel'];
       'y-label'?: LyraBarChart['yLabel'];
       'y2-label'?: LyraBarChart['y2Label'];
+      'zoom-axis'?: LyraBarChart['zoomAxis'];
     };
   };
   'lr-bar-list': {
@@ -1903,7 +1907,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -1991,6 +1997,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraBubbleChart['xLabel'];
       'y-label'?: LyraBubbleChart['yLabel'];
       'y2-label'?: LyraBubbleChart['y2Label'];
+      'zoom-axis'?: LyraBubbleChart['zoomAxis'];
     };
   };
   'lr-budget-meter': {
@@ -2158,11 +2165,13 @@ export interface LyraComponentTypeMap {
       | 'events'
       | 'firstDayOfWeek'
       | 'locale'
+      | 'monthContent'
       | 'showWeekNumbers'
       | 'strings'
       | 'value'
       | 'view'
       | 'viewDate'
+      | 'withoutHeader'
       | 'withoutNavigation'
       | 'year',
       {}
@@ -2194,6 +2203,7 @@ export interface LyraComponentTypeMap {
       'first-day-of-week'?: LyraCalendar['firstDayOfWeek'];
       'show-week-numbers'?: LyraCalendar['showWeekNumbers'];
       'view-date'?: LyraCalendar['viewDate'];
+      'without-header'?: LyraCalendar['withoutHeader'];
       'without-navigation'?: LyraCalendar['withoutNavigation'];
     };
   };
@@ -2483,7 +2493,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -2571,6 +2583,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraChart['xLabel'];
       'y-label'?: LyraChart['yLabel'];
       'y2-label'?: LyraChart['y2Label'];
+      'zoom-axis'?: LyraChart['zoomAxis'];
     };
   };
   'lr-chart-3d': {
@@ -5002,6 +5015,56 @@ export interface LyraComponentTypeMap {
       'with-week-numbers'?: LyraDatePicker['withWeekNumbers'];
     };
   };
+  'lr-date-time-input': {
+    element: LyraDateTimeInput;
+    properties: LyraElementProperties<
+      LyraDateTimeInput,
+      | 'accessibleLabel'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'label'
+      | 'locale'
+      | 'max'
+      | 'min'
+      | 'name'
+      | 'readonly'
+      | 'required'
+      | 'step'
+      | 'strings'
+      | 'timeZone'
+      | 'value',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraDateTimeInputEventMap;
+    eventNames:       | 'change'
+      | 'input'
+      | 'lr-change'
+      | 'lr-input'
+      | 'lr-invalid';
+    cssNames:       | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset';
+    attributeAliases: {
+      'aria-label'?: LyraDateTimeInput['accessibleLabel'];
+      'custom-error'?: LyraDateTimeInput['customError'];
+      'error-text'?: LyraDateTimeInput['errorText'];
+      'time-zone'?: LyraDateTimeInput['timeZone'];
+      'value'?: LyraDateTimeInput['defaultValue'];
+    };
+  };
   'lr-description-list': {
     element: LyraDescriptionList;
     properties: LyraElementProperties<
@@ -5553,7 +5616,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -5641,6 +5706,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraDoughnutChart['xLabel'];
       'y-label'?: LyraDoughnutChart['yLabel'];
       'y2-label'?: LyraDoughnutChart['y2Label'];
+      'zoom-axis'?: LyraDoughnutChart['zoomAxis'];
     };
   };
   'lr-drawer': {
@@ -7077,6 +7143,7 @@ export interface LyraComponentTypeMap {
       | 'minimumFractionDigits'
       | 'minimumIntegerDigits'
       | 'minimumSignificantDigits'
+      | 'minorUnits'
       | 'minPrefix'
       | 'noGrouping'
       | 'notation'
@@ -7101,6 +7168,7 @@ export interface LyraComponentTypeMap {
       'minimum-fraction-digits'?: LyraFormatNumber['minimumFractionDigits'];
       'minimum-integer-digits'?: LyraFormatNumber['minimumIntegerDigits'];
       'minimum-significant-digits'?: LyraFormatNumber['minimumSignificantDigits'];
+      'minor-units'?: LyraFormatNumber['minorUnits'];
       'no-grouping'?: LyraFormatNumber['noGrouping'];
       'unit-separator'?: LyraFormatNumber['unitSeparator'];
       'without-grouping'?: LyraFormatNumber['withoutGrouping'];
@@ -7707,7 +7775,9 @@ export interface LyraComponentTypeMap {
       | 'y2Label'
       | 'yLabel'
       | 'zones'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -7797,6 +7867,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraHistogram['xLabel'];
       'y-label'?: LyraHistogram['yLabel'];
       'y2-label'?: LyraHistogram['y2Label'];
+      'zoom-axis'?: LyraHistogram['zoomAxis'];
     };
   };
   'lr-html-viewer': {
@@ -8797,7 +8868,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -8885,6 +8958,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraLineChart['xLabel'];
       'y-label'?: LyraLineChart['yLabel'];
       'y2-label'?: LyraLineChart['y2Label'];
+      'zoom-axis'?: LyraLineChart['zoomAxis'];
     };
   };
   'lr-lite-chart': {
@@ -9428,6 +9502,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraMapAnchor,
       | 'arrow'
+      | 'arrowPadding'
       | 'boundary'
       | 'closable'
       | 'label'
@@ -9460,6 +9535,7 @@ export interface LyraComponentTypeMap {
       | '--lr-positioner-available-block-size'
       | '--lr-positioner-available-inline-size';
     attributeAliases: {
+      'arrow-padding'?: LyraMapAnchor['arrowPadding'];
       'hidden'?: LyraAttributeValue<boolean | 'until-found'>;
     };
   };
@@ -11640,7 +11716,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -11728,6 +11806,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraPieChart['xLabel'];
       'y-label'?: LyraPieChart['yLabel'];
       'y2-label'?: LyraPieChart['y2Label'];
+      'zoom-axis'?: LyraPieChart['zoomAxis'];
     };
   };
   'lr-polar-area-chart': {
@@ -11787,7 +11866,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -11875,6 +11956,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraPolarAreaChart['xLabel'];
       'y-label'?: LyraPolarAreaChart['yLabel'];
       'y2-label'?: LyraPolarAreaChart['y2Label'];
+      'zoom-axis'?: LyraPolarAreaChart['zoomAxis'];
     };
   };
   'lr-policy-summary': {
@@ -12469,7 +12551,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -12557,6 +12641,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraRadarChart['xLabel'];
       'y-label'?: LyraRadarChart['yLabel'];
       'y2-label'?: LyraRadarChart['y2Label'];
+      'zoom-axis'?: LyraRadarChart['zoomAxis'];
     };
   };
   'lr-radial-bar': {
@@ -13559,7 +13644,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable',
+      | 'zoomable'
+      | 'zoomAxis'
+      | 'zoomLimits',
       {}
     >;
     events: LyraChartEventMap;
@@ -13647,6 +13734,7 @@ export interface LyraComponentTypeMap {
       'x-label'?: LyraScatterChart['xLabel'];
       'y-label'?: LyraScatterChart['yLabel'];
       'y2-label'?: LyraScatterChart['y2Label'];
+      'zoom-axis'?: LyraScatterChart['zoomAxis'];
     };
   };
   'lr-scroller': {
@@ -14899,7 +14987,8 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraStylePanelEventMap;
-    eventNames:       | 'lr-change';
+    eventNames:       | 'lr-change'
+      | 'lr-locale-change';
     cssNames:       | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];

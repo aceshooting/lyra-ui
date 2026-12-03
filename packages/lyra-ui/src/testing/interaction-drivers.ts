@@ -16,6 +16,7 @@ import type { LyraVoicePicker } from '../components/conversation/voice-picker/vo
 import type { LyraStepper } from '../components/layout/stepper/stepper.class.js';
 import type { LyraSwatchPicker } from '../components/forms/swatch-picker/swatch-picker.class.js';
 import type { LyraCurrencyPicker } from '../components/forms/currency-picker/currency-picker.class.js';
+import type { LyraFileInput } from '../components/media/file-input/file-input.class.js';
 import { DEFAULT_CURRENCY_ENTRIES, normalizeCurrencyCatalog } from '../components/forms/currency-picker/currency-catalog.js';
 import type { LyraPopover } from '../components/overlays/overlay/popover.class.js';
 import type { LyraOption } from '../components/forms/combobox/option.class.js';
@@ -127,6 +128,36 @@ export async function typeIntoControl(
   if (!control.isConnected || control.input !== editor || control.effectiveDisabled ||
       control.readonly || editor.value !== draft) return;
   editor.dispatchEvent(new view.Event('change', { bubbles: true }));
+  await control.updateComplete;
+}
+
+/**
+ * Selects files through the native picker change handler. The component owns validation, form
+ * state and event delivery. An empty selection behaves like dismissing the picker.
+ * @throws {Error} if the control is not mounted and enabled.
+ */
+export async function chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void> {
+  const unavailable = 'chooseFiles(): the file input must be mounted and enabled.';
+  if (!control.isConnected) throw new Error(unavailable);
+  const selection = [...files];
+  await control.updateComplete;
+  const input = control.renderRoot?.querySelector<HTMLInputElement>('input[type="file"]');
+  const view = control.ownerDocument.defaultView;
+  if (!input || !view || !control.isConnected || control.effectiveDisabled || control.matches(':disabled') || input.disabled) {
+    throw new Error(unavailable);
+  }
+  if (selection.length === 0) return;
+
+  // The change handler consumes an iterable. Temporarily supplying that selection on the native
+  // input also works in DOM test environments that cannot construct a DataTransfer or FileList.
+  const descriptor = Object.getOwnPropertyDescriptor(input, 'files');
+  Object.defineProperty(input, 'files', { configurable: true, value: selection });
+  try {
+    input.dispatchEvent(new view.Event('change', { bubbles: true }));
+  } finally {
+    if (descriptor) Object.defineProperty(input, 'files', descriptor);
+    else Reflect.deleteProperty(input, 'files');
+  }
   await control.updateComplete;
 }
 

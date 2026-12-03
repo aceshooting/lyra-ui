@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'लांब कोड सिंटॅक्स हायलाइटिंगशिवाय दाखवला जातो.',
   diffViewLabel: 'फरक',
   stylePanelContrast: 'कॉन्ट्रास्ट',
+  stylePanelContrastMore: 'उच्च कॉन्ट्रास्ट',
   stylePanelMotion: 'हालचाल',
   stylePanelMotionReduce: 'कमी हालचाल',
   stylePanelShape: 'आकार',

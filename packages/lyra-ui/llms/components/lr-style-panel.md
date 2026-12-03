@@ -25,13 +25,16 @@ density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
 Set `layout="launcher"` for a topbar with separate accent, mode, design and language controls.
 The mode button switches directly to the opposite resolved light or dark mode. The design dialog
-includes the full mode selector when `axes` includes `mode`, so System remains available.
-The accent and design dialogs open in the top layer. The language picker offers
-registered locales and applies the selection. Import the optional flag resolver to display national
+holds every other axis plus the reset button, and includes the full mode selector when `axes`
+includes `mode`, so System remains available. When `accent` and `mode` are the only axes, as in
+`axes="accent mode"`, the launcher renders just the accent popover and the mode button, with no
+design dialog and no reset. The accent and design dialogs open in the top layer. The language picker
+offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
+`lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
 flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in
 `slot="language"` to keep its locale list, loading callback, change listeners and persistence.
 For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the same properties
-and emits the same events as a standalone picker. Set `without-language` to omit the slot and
+and emits the same events as a standalone picker; the panel emits no `lr-locale-change` for it. Set `without-language` to omit the slot and
 fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
 Place application controls inside the same wrapping group with `slot="end"`, for example
 `<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
@@ -39,7 +42,13 @@ The default
 `layout="panel"` displays the appearance controls inline.
 
 Each control writes its own axis through `setLyraStyle()`, which persists and applies it like any
-other caller. The panel re-reads the style on every window `lr-style-change`, so another panel, an
+other caller. Look, surface, density and named-accent choices go through `selectLyraLook()` and
+`selectLyraStyle()` instead, so a page whose theme bootstrap loads optional stylesheets on demand
+(`optionalSheets`) fetches `surfaces/glass.css`, `density.css` or `accents.css` before the choice
+applies. A failed load keeps the previous choice, returns the control to it and emits nothing; when
+several picks overlap, the newest one wins. The reset button goes through `selectLyraStyleDefaults()`
+the same way, so profile defaults that need a sheet load it first, and a failed load leaves the
+displayed axes as they were. The panel re-reads the style on every window `lr-style-change`, so another panel, an
 application call or an operating-system mode flip updates it too. The glass opacity slider runs
 from 0 to 1 in steps of 0.01, the same scale as `surfaceOpacity`, and shows the value as a
 percentage; it is disabled while the surface is `solid`. The reset button calls `resetLyraStyle()` with only the fields
@@ -66,12 +75,17 @@ before rendering the panel on the server when that axis is present.
   "Appearance" (`stylePanelLabel`). An empty string is kept.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
 - `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
+- `layout: LyraStylePanelLayout = 'panel'` (reflected) — `launcher` groups the controls in a
+  compact topbar with accent, mode, design and language launchers (see above).
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
 style through this panel; the same detail as the window `lr-style-change` the change caused. A write
 that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, request and
-popup events stay inside the panel.
+popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
+`{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
+which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
+from it. A control in `slot="language"` keeps its own events instead.
 
 **Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 
@@ -90,7 +104,7 @@ like the other captions.
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
 `stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
 and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
-`stylePanelContrast`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
+`stylePanelContrast`, `stylePanelContrastMore`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
 `stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,
 `stylePanelElevationFlat`, `stylePanelElevationRaised`, `stylePanelElevationTonal`,
 `stylePanelTypography`, `stylePanelChartPalette`, `stylePanelCustomAccent`,

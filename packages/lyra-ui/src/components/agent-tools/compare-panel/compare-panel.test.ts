@@ -4,6 +4,7 @@ import '../../lr-compare-panel.js';
 import type { LyraComparePanel } from '../../lr-compare-panel.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 describe('lr-compare-panel', () => {
   it('renders labelA/labelB, falling back to the localized defaults when unset', async () => {
@@ -739,4 +740,17 @@ it('falls back to the localized pane names for whitespace-only labels', async ()
   const el = await fixture<LyraComparePanel>(html`<lr-compare-panel label-a="   " label-b="B model"></lr-compare-panel>`);
   const names = [...el.shadowRoot!.querySelectorAll('[part^="pane-"][role="region"]')].map((pane) => pane.getAttribute('aria-label'));
   expect(names).to.deep.equal(['Response A', 'B model']);
+});
+
+it('keeps keyboard focus in the panel when the focused vote is removed or disabled', async () => {
+  const el = await fixture<LyraComparePanel>(html`<lr-compare-panel></lr-compare-panel>`);
+  const votes = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="vote-button"]')];
+  await focusByKeyboard(votes()[0]!);
+  el.allowedVotes = ['b', 'tie'];
+  await el.updateComplete;
+  expect(votes().length).to.equal(2);
+  expect(el.shadowRoot!.activeElement === votes()[0]).to.be.true;
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
 });

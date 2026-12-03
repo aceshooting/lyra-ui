@@ -128,7 +128,9 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     await waitUntil(() => pointsAt(240, 160, false), 'pointer below the centered panel');
     expect(pointer()!.getAttribute('aria-hidden')).to.equal('true');
     expect(getComputedStyle(pointer()!).pointerEvents).to.equal('none');
-    expect(getComputedStyle(pointer()!).backgroundColor).to.equal('rgb(3, 5, 7)');
+    // The pointer is a border-colored triangle under a surface-colored one, so it carries the panel border.
+    expect(getComputedStyle(pointer()!, '::after').backgroundColor).to.equal('rgb(3, 5, 7)');
+    expect(getComputedStyle(pointer()!, '::before').backgroundColor).to.equal(getComputedStyle(panel).borderTopColor);
     expect(pointer()!.getBoundingClientRect().width).to.equal(18);
 
     engine.pan(-19, -14);
@@ -159,6 +161,29 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     closeButton(anchor).click();
     await hidden(anchor);
     expect(closes.order).to.deep.equal(['request:close-button', 'close:close-button']);
+  });
+
+  it('keeps the arrow the configured distance from the panel corners', async () => {
+    const { map, engine } = await mountMap(element => { element.append(slotted()); element.anchorLngLat = [0, 0]; });
+    const card = content();
+    card.style.inlineSize = '160px';
+    const anchor = addAnchor(map, { content: card });
+    anchor.arrow = true;
+    expect(anchor.arrowPadding).to.equal(8);
+    anchor.setAttribute('arrow-padding', '40');
+    expect(anchor.arrowPadding).to.equal(40);
+    anchor.setAttribute('arrow-padding', '');
+    expect(anchor.arrowPadding).to.equal(8);
+    anchor.arrowPadding = 40;
+    await placed(anchor);
+    engine.pan(19, -14);
+    const clearance = (): number => {
+      const arrow = base(anchor).querySelector<HTMLElement>('[part~="arrow"]')!.getBoundingClientRect();
+      const surface = base(anchor).getBoundingClientRect();
+      return Math.min(arrow.left - surface.left, surface.right - arrow.right);
+    };
+    await waitUntil(() => clearance() < 60 && getComputedStyle(base(anchor).querySelector('[part~="arrow"]')!).visibility === 'visible', 'arrow at the shifted edge');
+    expect(clearance()).to.be.at.least(39);
   });
 
   it('adds no box, accessibility node, event or z-index change to a map without child anchors', async () => {

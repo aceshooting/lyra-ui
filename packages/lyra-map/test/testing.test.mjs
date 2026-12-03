@@ -192,3 +192,53 @@ test('host dispatches drawing snapshots, supports repeated editing and respects 
     map.remove();
   } finally { dom.window.close(); }
 });
+
+test('fake host merges keyed overlay groups in the real order', () => {
+  const host = createFakeLyraMapHost();
+  assert.deepEqual([host.overlays, host.images, host.styleOverrides], [{ sources: [], layers: [] }, [], []]);
+  assert.equal(host.setOverlayGroup('', {}), false);
+  assert.equal(host.setOverlayGroup('x', null), false);
+  host.overlays = { layers: [{ id: 'own', type: 'fill' }] };
+  host.images = [{ id: 'own-image' }];
+  const late = { layers: [{ id: 'late' }], images: [{ id: 'late-image' }], styleOverrides: [{ id: 'late-override' }] };
+  assert.equal(host.setOverlayGroup('late', late, { order: 5 }), true);
+  assert.equal(host.setOverlayGroup('first', { layers: [{ id: 'first' }], sources: [{ id: 's' }] }), true);
+  assert.equal(host.setOverlayGroup('second', { layers: [{ id: 'second' }] }, { order: Number.NaN }), true);
+  assert.deepEqual(host.overlays.layers.map(layer => layer.id), ['own', 'first', 'second', 'late']);
+  assert.deepEqual(host.overlays.sources, [{ id: 's' }]);
+  assert.deepEqual(host.images.map(image => image.id), ['own-image', 'late-image']);
+  assert.deepEqual(host.styleOverrides, [{ id: 'late-override' }]);
+  const stable = host.overlays;
+  assert.equal(host.overlays, stable);
+  assert.equal(host.setOverlayGroup('late', late, { order: 5 }), true);
+  assert.equal(host.overlays, stable);
+  assert.equal(Object.isFrozen(stable), true);
+  host.setOverlayGroup('late', late, { order: -1 });
+  assert.deepEqual(host.overlays.layers.map(layer => layer.id), ['own', 'late', 'first', 'second']);
+  assert.equal(host.removeOverlayGroup('first'), true);
+  assert.equal(host.removeOverlayGroup('first'), false);
+  assert.deepEqual(host.overlays.layers.map(layer => layer.id), ['own', 'late', 'second']);
+  assert.notEqual(createFakeLyraMapHost().overlays, host.overlays);
+  assert.deepEqual(createFakeLyraMapHost().overlays.layers, []);
+});
+
+test('independent overlay owners can inspect and remove their contributions on a jsdom host', async () => {
+  const dom = new JSDOM('<main></main>');
+  try {
+    const doc = dom.window.document;
+    const host = createFakeLyraMapHost({ document: doc });
+    doc.querySelector('main').append(host);
+    const source = { id: 'selection', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } };
+    const layer = { layer: { id: 'selection-outline', type: 'line', source: 'selection' }, interactive: false };
+    host.setOverlayGroup('selection', { sources: [source], layers: [layer] });
+    host.setOverlayGroup('labels', { layers: [{ layer: { id: 'labels', type: 'symbol' } }] });
+    await host.whenIdle();
+    assert.equal(host.overlays.sources[0].source.data, source.source.data);
+    assert.deepEqual(host.overlays.layers.map(item => item.layer.id), ['selection-outline', 'labels']);
+    assert.equal(host.overlays.layers[0].interactive, false);
+    assert.equal(host.removeOverlayGroup('selection'), true);
+    await host.whenIdle();
+    assert.deepEqual(host.overlays.sources, []);
+    assert.deepEqual(host.overlays.layers.map(item => item.layer.id), ['labels']);
+  } finally { dom.window.close(); }
+});

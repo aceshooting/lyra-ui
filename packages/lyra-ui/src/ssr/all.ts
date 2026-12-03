@@ -89,6 +89,7 @@ import '../components/lr-data-grid.js';
 import '../components/lr-dataset-viewer.js';
 import '../components/lr-date-input.js';
 import '../components/lr-date-picker.js';
+import '../components/lr-date-time-input.js';
 import '../components/lr-description-list.js';
 import '../components/lr-details.js';
 import '../components/lr-dialog.js';

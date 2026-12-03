@@ -133,7 +133,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 323
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 324
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -326,9 +326,11 @@ beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
-- Cloaking: elements carrying class or attribute `lr-cloak` are revealed when the first scan
-  settles, or when the cloak timeout elapses, whichever comes first. Pair it with `.lr-fouce-hidden`
-  from `utilities.css` to hide not-yet-defined tags.
+- Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
+  descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
+  `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
+  whichever comes first. The attribute alone hides nothing without an application selector. Use
+  `.lr-fouce-hidden` from `utilities.css` to hide individual not-yet-defined tags.
 - Bundler users keep importing `@aceshooting/lyra-ui` itself; the CDN build ships no source maps.
   Bundled licenses are listed in the package's `THIRD_PARTY_NOTICES.md`.
 
