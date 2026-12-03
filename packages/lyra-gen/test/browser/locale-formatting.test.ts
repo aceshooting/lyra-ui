@@ -63,3 +63,22 @@ it('formats per-row currency and percent columns in the view locale and sorts th
   await waitUntil(() => column(0).join() === 'South,North,East', 'share sorts numerically');
   expect(table.rows).to.deep.equal(rows);
 });
+
+it('reformats number cells on every locale change, including from ar back to en', async () => {
+  const rows = [{ c0: 1234567.5, c1: 0.25 }];
+  const document: LyraGenView = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'switch', revision: 0, root: { id: 'switch', type: 'table', props: { caption: 'Totals', columns: [
+    { key: 'c0', label: 'Plain', format: { kind: 'number' } },
+    { key: 'c1', label: 'Share', format: { kind: 'number', style: 'percent' } },
+  ], rows } } };
+  const parent = await fixture<HTMLElement>(html`<section lang="en"><lr-gen-view .catalog=${initialCatalog} .document=${document}></lr-gen-view></section>`);
+  const view = parent.querySelector<LyraGenViewElement>('lr-gen-view')!;
+  await waitUntil(() => view.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector('tbody td') != null);
+  const table = view.shadowRoot!.querySelector<LyraTable>('lr-table')!;
+  const cells = () => [...table.shadowRoot!.querySelectorAll('tbody td')].map(cell => cell.textContent?.trim()).join('|');
+  for (const locale of ['en', 'ar', 'en', 'fr', 'ar', 'fr', 'en']) {
+    parent.lang = locale;
+    parent.dir = locale === 'ar' ? 'rtl' : 'ltr';
+    const expected = [new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(1234567.5), new Intl.NumberFormat(locale, { style: 'percent' }).format(0.25)].join('|');
+    await waitUntil(() => cells() === expected, `cells follow ${locale}: ${cells()}`, { timeout: 3000 });
+  }
+});

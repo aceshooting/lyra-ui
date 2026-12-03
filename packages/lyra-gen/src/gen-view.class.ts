@@ -534,7 +534,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     }
   }
 
-  protected override render() { return html`<div part="surface"></div>`; }
+  protected override render() {
+    // The generated tree formats in this locale after the commit, so record it as the rendered
+    // locale here: a later change back to an earlier locale then still schedules an update.
+    void this.effectiveLocale;
+    return html`<div part="surface"></div>`;
+  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
