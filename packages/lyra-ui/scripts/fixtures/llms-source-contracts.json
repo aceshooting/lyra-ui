@@ -10350,7 +10350,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapGeoJsonDataLayer",
       "kind": "interface",
-      "fingerprint": "12994f79fac6aa027c4d",
+      "fingerprint": "7dac5d1c674a759c0933",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10497,7 +10497,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapLegendEntry",
       "kind": "interface",
-      "fingerprint": "83a20669a2ecdcf96763",
+      "fingerprint": "4e0439b951b85d5ccbd8",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10770,7 +10770,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPointIcon",
       "kind": "interface",
-      "fingerprint": "2bbc633c301f9be8c59b",
+      "fingerprint": "1af90797b5183d5391b1",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -10791,7 +10791,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapPointOptions",
       "kind": "interface",
-      "fingerprint": "c35e25c8fdaf8feb65ce",
+      "fingerprint": "a4f1cb8badadcac8589f",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -21043,7 +21043,7 @@
       "module": "src/components/media/map/map.class.ts",
       "exportName": "LyraMapControls",
       "kind": "interface",
-      "fingerprint": "5d89627e990a461e09db",
+      "fingerprint": "071b30a60d745edf0f6e",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25033,7 +25033,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerChoice",
       "kind": "interface",
-      "fingerprint": "39cd3a78a39eba5e315a",
+      "fingerprint": "72c57106ad4d8531a41c",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25054,7 +25054,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerGroup",
       "kind": "interface",
-      "fingerprint": "93dcc50cb0e1e5f52b47",
+      "fingerprint": "c56596b6085691e346c0",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25075,7 +25075,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerOverlay",
       "kind": "interface",
-      "fingerprint": "27c6795504807d1b7f56",
+      "fingerprint": "06ebe0cdcba8fa85da44",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25096,7 +25096,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayersControlOptions",
       "kind": "interface",
-      "fingerprint": "eb41bd92af0f6bc4c54a",
+      "fingerprint": "cfa02dae6d96da9487d8",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25117,7 +25117,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerIcon",
       "kind": "interface",
-      "fingerprint": "3e6e939d097f38276c37",
+      "fingerprint": "01724ea85f26060934cf",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25138,7 +25138,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerPicker",
       "kind": "interface",
-      "fingerprint": "f0e5e1c37f16922f72d1",
+      "fingerprint": "778fd5348b284573c755",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
@@ -25159,7 +25159,7 @@
       "module": "src/components/media/map/map-layers-control.ts",
       "exportName": "LyraMapLayerStandalonePicker",
       "kind": "interface",
-      "fingerprint": "ee241dcda3af682fabd3",
+      "fingerprint": "f0d420adeda5c1393bba",
       "routes": [
         "src/all.ts",
         "src/components/lr-map.ts",
