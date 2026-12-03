@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Előző dia',
   pptxViewerNextSlide: 'Következő dia',
   pptxViewerSlideOf: '{current}/{total}. dia',
+  openapiViewerTryIt: 'Kipróbálás',
   documentViewerLabel: 'Dokumentummegjelenítő',
   documentViewerMissingSanitizer: 'A biztonságos megjelenítéshez ennek a megjelenítőnek szüksége van az opcionális „dompurify” csomagra.',
   docxViewerLabel: 'Word-dokumentum',

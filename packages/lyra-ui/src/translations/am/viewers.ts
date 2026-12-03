@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'ቀዳሚ ስላይድ',
   pptxViewerNextSlide: 'ቀጣይ ስላይድ',
   pptxViewerSlideOf: 'ከ{total} ስላይዶች {current}ኛ',
+  openapiViewerTryIt: 'ይሞክሩ',
   documentViewerLabel: 'የሰነድ መመልከቻ',
   documentViewerMissingSanitizer: 'በደህና ለማሳየት ይህ መመልከቻ አማራጭ "dompurify" ጥቅል እንዲጫን ይፈልጋል።',
   docxViewerLabel: 'የWord ሰነድ',

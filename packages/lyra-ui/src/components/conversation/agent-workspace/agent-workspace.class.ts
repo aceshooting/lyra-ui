@@ -236,6 +236,10 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   /** Additional metrics forwarded to `<lr-agent-run>`, such as token counts or latency. */
   @property({ attribute: false }) metrics: readonly AgentRunMetric[] = [];
+  /** Hides the built-in run panel's Cancel action. */
+  @property({ type: Boolean, attribute: 'run-without-cancel' }) runWithoutCancel = false;
+  /** Hides the built-in run panel's Retry action. */
+  @property({ type: Boolean, attribute: 'run-without-retry' }) runWithoutRetry = false;
 
   /** Tool calls for the current run. Malformed/blank/later duplicate composite identities are
    * ignored before section gating and forwarding to `<lr-tool-timeline>`. */
@@ -498,8 +502,20 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     if (event.detail.messageId) this.emit('lr-message-retry', { messageId: event.detail.messageId });
   };
 
-  private stopOwnedEvent(event: Event): void {
+  protected stopOwnedEvent(event: Event): void {
     event.stopPropagation();
+  }
+
+  protected renderMessageBody(message: ChatMessage): TemplateResult {
+    return message.parts?.length
+      ? html`<lr-message-parts .parts=${message.parts} .streamingRender=${this.streamingRender}></lr-message-parts>`
+      : html`<lr-markdown
+          .content=${message.text ?? ''}
+          @lr-render-error=${this.stopOwnedEvent}
+          @lr-highlight-activate=${this.stopOwnedEvent}
+          @lr-text-select=${this.stopOwnedEvent}
+          @lr-anchor-result=${this.stopOwnedEvent}
+        ></lr-markdown>`;
   }
 
   private renderMessage(message: ChatMessage): TemplateResult {
@@ -512,15 +528,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         .timestamp=${message.timestamp}
         @lr-message-retry=${this.onMessageRetry}
       >
-        ${message.parts?.length
-          ? html`<lr-message-parts .parts=${message.parts} .streamingRender=${this.streamingRender}></lr-message-parts>`
-          : html`<lr-markdown
-              .content=${message.text ?? ''}
-              @lr-render-error=${this.stopOwnedEvent}
-              @lr-highlight-activate=${this.stopOwnedEvent}
-              @lr-text-select=${this.stopOwnedEvent}
-              @lr-anchor-result=${this.stopOwnedEvent}
-            ></lr-markdown>`}
+        ${this.renderMessageBody(message)}
       </lr-chat-message>
     `;
   }
@@ -570,7 +578,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         ${this.run
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceRun'), true)}
-              <lr-agent-run .run=${this.run} .metrics=${this.metrics}></lr-agent-run>
+              <lr-agent-run .run=${this.run} .metrics=${this.metrics}
+                .withoutCancel=${this.runWithoutCancel} .withoutRetry=${this.runWithoutRetry}></lr-agent-run>
             </section>`
           : nothing}
         ${tools.length > 0

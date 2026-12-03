@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 44 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-button-gap`, `--lr-button-outlined-fill`, `--lr-button-padding-block`, `--lr-button-shadow`; `end`: `--lr-button-label-grow`; `label`: `--lr-button-label-grow`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -249,8 +249,8 @@ text/border counterparts, letting e.g. `appearance="quiet"` (which has its own r
 default**. `quiet` and chromatic `plain` text move toward body text during hover/press to retain contrast
 against the moving fill; the other appearances keep their resting text colour. The hover colour
 override also applies while pressed, and the border fallback remains the resting border colour.
-`appearance="link"` ignores `--lr-button-hover-color` and renders without a border, so
-`--lr-button-hover-border-color` has no effect there. Retuning either fill token also retunes its tier's
+For `appearance="link"`, use `--lr-button-link-hover-color` and `--lr-button-link-active-color`.
+Each defaults to the corresponding color mix of the link accent. Retuning either fill token also retunes its tier's
 hover and press. For removed historical tokens, see the [release history archive](https://github.com/aceshooting/lyra-ui/tree/main/docs/changelog).
 
 `--lr-button-width` (default `100%`) is the internal control's inline size, so it follows the host's

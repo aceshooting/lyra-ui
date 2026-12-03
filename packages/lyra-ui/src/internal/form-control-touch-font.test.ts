@@ -3,6 +3,7 @@ import type { LitElement } from 'lit';
 import { tag } from './prefix.js';
 import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
 import '../components/lr-input.js';
+import '../components/lr-button.js';
 import '../components/lr-number-input.js';
 import '../components/lr-textarea.js';
 import '../components/lr-select.js';
@@ -104,6 +105,43 @@ it('keeps an authored size above the floor under a coarse pointer', async () => 
   try {
     await frame();
     expect(fontSize(el, '[part="input"]')).to.equal(24);
+  } finally {
+    restore();
+  }
+});
+
+it('applies the theme text size to default controls and leaves other tiers and local overrides independent', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<section>
+    <lr-button>Save</lr-button><lr-input></lr-input><lr-number-input></lr-number-input>
+    <lr-textarea></lr-textarea><lr-select></lr-select><lr-combobox></lr-combobox><lr-date-input></lr-date-input>
+    <lr-phone-input></lr-phone-input><lr-token-input></lr-token-input><lr-otp-input></lr-otp-input>
+  </section>`);
+  const selectors = ['[part~="base"]', '[part="input"]', '[part="input"]', '[part="textarea"]',
+    '[part="trigger"]', '[part="combobox-input"]', '[part="input"]', '[part="input"]',
+    '[part="input"]', '[part~="segment"]'];
+  const controls = [...wrapper.children] as LitElement[];
+  const read = () => controls.map((control, index) => fontSize(control, selectors[index]!));
+  const baseline = read();
+  wrapper.style.setProperty('--lr-theme-form-control-font-size', '19px');
+  expect(read()).to.deep.equal(controls.map(() => 19));
+  const input = controls[1]!;
+  input.setAttribute('size', 'medium');
+  expect(fontSize(input, selectors[1]!)).to.equal(19);
+  input.setAttribute('size', 's');
+  const small = fontSize(input, selectors[1]!);
+  wrapper.style.setProperty('--lr-theme-form-control-font-size', '21px');
+  expect(fontSize(input, selectors[1]!)).to.equal(small);
+  input.setAttribute('size', 'm');
+  input.style.setProperty('--lr-input-font-size', '22px');
+  expect(fontSize(input, selectors[1]!)).to.equal(22);
+  input.style.removeProperty('--lr-input-font-size');
+  wrapper.style.removeProperty('--lr-theme-form-control-font-size');
+  expect(read()).to.deep.equal(baseline);
+  wrapper.style.setProperty('--lr-theme-form-control-font-size', '13px');
+  const restore = forceCoarsePointer(input);
+  try {
+    await frame();
+    expect(fontSize(input, selectors[1]!)).to.equal(16);
   } finally {
     restore();
   }

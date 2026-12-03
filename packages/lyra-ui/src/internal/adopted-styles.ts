@@ -8,7 +8,7 @@ const sheetsByDocument = new WeakMap<Document, Map<string, CSSStyleSheet>>();
  * whether the sheet is adopted; a realm without constructable stylesheets adopts nothing.
  */
 export function adoptStyles(root: Document | ShadowRoot, cssText: string): boolean {
-  const ownerDocument = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument;
+  const ownerDocument = root.ownerDocument ?? (root as Document);
   const Sheet = ownerDocument?.defaultView?.CSSStyleSheet;
   if (!ownerDocument || !Sheet || !('adoptedStyleSheets' in root)) return false;
   let sheets = sheetsByDocument.get(ownerDocument);

@@ -1,5 +1,5 @@
 import { createMarkupElementReader, createMarkupParser, type MarkupOpenTag, type MarkupOptions, type MarkupResult } from './parser.js';
-import { PartialViewTracker, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
+import { PartialViewTracker, previewComponentLimits, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
 import type { LyraGenCatalog, LyraGenLimits, LyraGenNode } from './types.js';
 
 export { DEFAULT_PARTIAL_INTERVAL, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
@@ -23,7 +23,7 @@ export interface ProgressiveMarkupParser {
   finish(): MarkupResult;
   cancel(): MarkupResult;
 }
-interface OpenElement { readonly open: MarkupOpenTag; readonly children: LyraGenNode[]; text: string }
+interface OpenElement { readonly path: string; readonly open: MarkupOpenTag; readonly children: LyraGenNode[]; text: string }
 const blank = /^[ \t\r\n]*$/u;
 const closeTag = /^<\/([A-Za-z][A-Za-z0-9_-]*)[ \t\r\n]*>$/u;
 
@@ -36,7 +36,7 @@ const closeTag = /^<\/([A-Za-z][A-Za-z0-9_-]*)[ \t\r\n]*>$/u;
 export function createProgressiveMarkupParser(options: ProgressiveMarkupOptions): ProgressiveMarkupParser {
   const inner = createMarkupParser(options);
   const reader = createMarkupElementReader(options);
-  const tracker = new PartialViewTracker(options.catalog, options.progressive ?? {}, options.validationLimits, options.normalize);
+  const tracker = new PartialViewTracker(options.catalog, options.progressive ?? {}, previewComponentLimits(options.validationLimits, options.limits), options.normalize);
   const stack: OpenElement[] = [];
   let root: LyraGenNode | undefined;
   let stopped = false;
@@ -71,11 +71,12 @@ export function createProgressiveMarkupParser(options: ProgressiveMarkupOptions)
     }
     const parent = stack.at(-1);
     if (root || (parent && !blank.test(parent.text))) { stop(); return; }
-    const open = reader.openTag(source, stack.length + 1);
+    const path = parent ? `${parent.path}/children/${parent.children.length}` : '/root';
+    const open = reader.openTag(source, stack.length + 1, path);
     // Member checks run as soon as the start tag is known, so a shown container is already admissible.
     const node = reader.closeNode(open, [], '');
     if (open.selfClosing) complete(node);
-    else stack.push({ open, children: [], text: '' });
+    else stack.push({ path, open, children: [], text: '' });
   };
   const lex = (): void => {
     let index = scanned;

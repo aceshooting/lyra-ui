@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { FakeControl, FakeMap, FakeMarker, FakePopup, createFakeLyraMapHost, createFakeMap } from '../src/testing.mjs';
+
+test('map records style operations and produces independent serializable descriptions', async () => {
+  const map = createFakeMap({ style: { sources: { points: { type: 'geojson', data: [] } }, layers: [{ id: 'top', type: 'circle' }] } });
+  assert.equal(map instanceof FakeMap, true);
+  await map.prepareFeatures({ sources: ['geojson'] });
+  const input = { id: 'bottom', type: 'fill' };
+  map.addLayer(input, 'top').setFilter('top', ['==', 1, 1]).setLayoutProperty('top', 'visibility', 'none')
+    .setPaintProperty('top', 'circle-radius', 2).setPaintProperty('top', 'circle-color', 'red')
+    .setLayoutProperty('top', 'visibility', 'visible');
+  input.id = 'renamed';
+  assert.deepEqual(map.getStyle().layers.map(layer => layer.id), ['bottom', 'top']);
+  assert.deepEqual(map.getLayer('top').filter, ['==', 1, 1]);
+  assert.equal(map.getLayer('top').paint['circle-radius'], 2);
+  assert.equal(map.getLayer('top').layout.visibility, 'visible');
+  map.getSource('points').setData([{ id: 1 }]);
+  assert.deepEqual(map.getSource('points').serialize().data, [{ id: 1 }]);
+  for (const action of [() => map.addSource('points', { type: 'geojson' }), () => map.addLayer(input, 'absent'),
+    () => map.addLayer({ id: 'top' }), () => map.setFilter('absent', [])]) assert.throws(action);
+  const description = JSON.parse(JSON.stringify(map.describe()));
+  map.removeSource('points').removeLayer('top');
+  assert.equal(map.getSource('points'), undefined);
+  assert.equal(map.getLayer('top'), undefined);
+  assert.equal(description.style.layers.length, 2);
+  map.setStyle(null);
+  assert.deepEqual(map.getStyle(), { version: 8, sources: {}, layers: [] });
+});
+
+test('headless map tracks camera, features and explicitly supplied images', async () => {
+  const map = new FakeMap({ center: { lng: 1, lat: 2 }, zoom: 3, pitch: 4, bearing: 5, bounds: [[1, 2], [3, 4]] });
+  assert.deepEqual(map.getCenter(), { lng: 1, lat: 2 });
+  assert.deepEqual([map.getZoom(), map.getPitch(), map.getBearing()], [3, 4, 5]);
+  map.flyTo({ center: [4, 8], zoom: 7 }).easeTo({ pitch: 2 }).jumpTo({ bearing: 12 })
+    .fitBounds([[0, -4], [8, 8]], { padding: 3 });
+  assert.deepEqual(map.getCenter(), { lng: 4, lat: 2 });
+  assert.deepEqual([map.getZoom(), map.getPitch(), map.getBearing()], [7, 2, 12]);
+  const bounds = map.getBounds();
+  assert.deepEqual([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], [0, -4, 8, 8]);
+  assert.deepEqual(map.describe().camera.map(c => c.method), ['flyTo', 'easeTo', 'jumpTo', 'fitBounds']);
+  assert.deepEqual(map.project([2, 3]), { x: 2, y: 3 });
+  assert.deepEqual(map.unproject({ x: 2, y: 3 }), map.unproject([2, 3]));
+  assert.throws(() => map.jumpTo({ center: [Infinity, 0] }), /finite/);
+  map.features = [{ layer: { id: 'top' } }];
+  assert.deepEqual(map.queryRenderedFeatures(), map.features);
+  const pixels = { width: 1, height: 1 };
+  map.addImage('sample', pixels);
+  assert.equal(map.hasImage('sample'), true);
+  assert.deepEqual(await map.loadImage('sample'), { data: pixels });
+  map.removeImage('sample');
+  await assert.rejects(map.loadImage('sample'), /No image fixture/);
+  assert.equal(map.getCanvas(), undefined);
+  assert.equal(map.getCanvasContainer(), undefined);
+  assert.equal(map.getContainer(), undefined);
+  const marker = new FakeMarker().setLngLat({ lng: 7, lat: 9 }).addTo(map);
+  const control = new FakeControl();
+  map.addControl(control).addControl(control);
+  assert.deepEqual(map.describe().controls, ['top-right']);
+  assert.deepEqual(marker.getLngLat(), { lng: 7, lat: 9 });
+  assert.equal(marker.isOpen(), true);
+  assert.equal(map.isStyleLoaded(), true);
+  map.remove();
+  map.remove();
+  assert.equal(map.loaded(), false);
+  assert.equal(marker.isOpen(), false);
+  assert.equal(map.describe().removed, true);
+});
+
+test('map subscriptions deliver global and matching layer events with deterministic removal', async () => {
+  const map = createFakeMap();
+  const events = [];
+  const global = e => events.push(e.type);
+  const scoped = e => events.push(e.features[0].layer.id);
+  const subscription = map.on('click', global);
+  map.on('click', 'points', scoped);
+  const grouped = map.on('click', ['areas', 'lines'], scoped);
+  assert.equal(map.listenerCount('click'), 3);
+  map.fire('click').fire('click', { features: [{ layer: { id: 'areas' } }] })
+    .fire('click', { features: [{ layer: { id: 'points' } }] });
+  assert.deepEqual(events, ['click', 'click', 'areas', 'click', 'points']);
+  subscription.unsubscribe();
+  grouped.unsubscribe();
+  map.off('click', 'points', scoped).off('missing', global);
+  assert.equal(map.listenerCount('click'), 0);
+  const ready = map.once('resize');
+  assert.equal(map.resize(), map);
+  assert.equal((await ready).target, map);
+  map.once('render', () => events.push('paint'));
+  map.triggerRepaint();
+  assert.equal(events.at(-1), 'paint');
+  assert.equal(map.listenerCount('render'), 0);
+  map.on('remove', () => { throw new Error('removal listener'); });
+  assert.throws(() => map.remove(), /removal listener/);
+  assert.equal(map.listenerCount('remove'), 0);
+});
+
+test('DOM fixtures use the supplied realm and leave unrelated DOM intact on removal', () => {
+  const dom = new JSDOM('<div id="map"><span>Keep</span></div>');
+  try {
+    const doc = dom.window.document;
+    const container = doc.getElementById('map');
+    const map = createFakeMap({ container });
+    assert.equal(map.getCanvasContainer().parentNode, container);
+    assert.equal(map.getCanvas().parentNode, map.getCanvasContainer());
+    const control = new FakeControl({ compact: true });
+    map.addControl(control, 'bottom-left');
+    assert.equal(control.element.parentNode, container);
+    map.removeControl(control).removeControl(control);
+    assert.equal(control.element.parentNode, null);
+    const markerEl = doc.createElement('button');
+    const marker = new FakeMarker({ element: markerEl }).setLngLat([0, 0]).addTo(map);
+    assert.equal(marker.getElement(), markerEl);
+    const popup = new FakePopup().setDOMContent(doc.createElement('strong')).setMaxWidth('14rem');
+    let closes = 0;
+    popup.on('close', () => { closes++; });
+    popup.addTo(map).addTo(map);
+    assert.equal(popup.getElement().firstElementChild.localName, 'strong');
+    assert.equal(popup.maxWidth, '14rem');
+    const generated = new FakePopup().addTo(map);
+    assert.equal(generated.getElement().ownerDocument, doc);
+    const second = createFakeMap({ document: doc });
+    marker.addTo(second);
+    map.remove();
+    assert.equal(closes, 1);
+    assert.equal(popup.isOpen(), false);
+    assert.equal(marker.isOpen(), true);
+    assert.equal(container.innerHTML, '<span>Keep</span>');
+    second.remove();
+    assert.equal(marker.isOpen(), false);
+  } finally { dom.window.close(); }
+});
+
+test('host dispatches drawing snapshots, supports repeated editing and respects cancelable anchor closes', async () => {
+  const host = createFakeLyraMapHost();
+  await Promise.all([host.whenIdle(), host.whenStyleReady(), host.whenControlsReady()]);
+  assert.equal(host.drawMode, 'none');
+  assert.equal(host.completeDrawing(), false);
+  assert.equal(host.editDrawing({ mode: 'unknown' }), false);
+  assert.equal(host.editDrawing({ mode: 'line', phase: 'drawing' }), false);
+  assert.equal(host.editDrawing({ mode: 'polygon', phase: 'completed', vertices: [[0, 0], [1, 1]] }), false);
+  assert.equal(host.editDrawing({ mode: 'line', phase: 'completed', vertices: [[0, NaN], [1, 1]] }), false);
+  assert.equal(host.cancelDrawing(), false);
+  host.drawMode = 'polygon';
+  host.drawingSticky = true;
+  const cancels = [];
+  host.addEventListener('lr-map-draw-cancel', e => cancels.push(e.detail));
+  assert.equal(host.cancelDrawing(), true);
+  assert.deepEqual(cancels[0], { mode: 'polygon', phase: 'cancelled', vertices: [], reason: 'cancel' });
+  assert.equal(host.drawMode, 'polygon');
+  host.drawingSticky = false;
+  assert.equal(host.cancelDrawing(), true);
+  assert.equal(host.drawMode, 'none');
+  const snapshot = { mode: 'line', phase: 'completed', vertices: [[0, 0], [1, 1]] };
+  assert.equal(host.editDrawing(snapshot), true);
+  assert.equal(host.editDrawing(snapshot), false);
+  const edits = [];
+  host.addEventListener('lr-map-draw-complete', e => edits.push(e.detail));
+  host.drawingFinishBehavior = 'keep';
+  assert.equal(host.completeDrawing(), true);
+  host.drawingFinishBehavior = 'clear';
+  assert.equal(host.completeDrawing(), true);
+  assert.deepEqual(edits, [snapshot, snapshot]);
+  assert.equal(host.cancelDrawing(), false);
+  assert.equal(host.editDrawing(snapshot), true);
+  assert.equal(host.cancelDrawing(), true);
+  assert.equal(host.closeAnchor(), false);
+
+  const dom = new JSDOM('<main></main>');
+  try {
+    const doc = dom.window.document;
+    const map = createFakeMap({ document: doc });
+    const target = createFakeLyraMapHost({ map });
+    doc.querySelector('main').append(target);
+    const details = [];
+    doc.addEventListener('lr-map-anchor-close', e => details.push(e.detail));
+    target.anchorLngLat = [1, 2];
+    target.addEventListener('lr-map-anchor-close-request', e => e.preventDefault(), { once: true });
+    assert.equal(target.closeAnchor(), false);
+    target.addEventListener('lr-map-anchor-close-request', () => {
+      assert.equal(target.closeAnchor(), false);
+      target.anchorLngLat = [3, 4];
+    }, { once: true });
+    assert.equal(target.closeAnchor(), false);
+    assert.deepEqual(target.anchorLngLat, [3, 4]);
+    assert.equal(target.closeAnchor(), true);
+    assert.deepEqual(details, [{ reason: 'api' }]);
+    assert.equal(target.anchorLngLat, null);
+    assert.equal(target.map, map);
+    assert.equal(createFakeLyraMapHost({ document: doc }).map.getContainer().ownerDocument, doc);
+    map.remove();
+  } finally { dom.window.close(); }
+});

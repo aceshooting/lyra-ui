@@ -3,7 +3,8 @@ import '../../../translations/fr/conversation.js';
 import { registerLyraLocale, resolveLyraString } from '../../../localization.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { sinkTexts } from '../../../../test/announcements.js';
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { LyraModelSelect } from '../../lr-model-select.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
@@ -14,10 +15,16 @@ it('keeps closed catalog rows unrendered', async () => {
   const rows = el.shadowRoot!.querySelectorAll('[part="option"]').length;
   recordScaleMeasurement('lr-model-select', 'closed@1000', { rows });
   expect(rows).to.equal(0);
-  el.open = true; await el.updateComplete;
+  const afterShow = oneEvent(el, 'lr-after-show');
+  el.open = true;
+  await afterShow;
   expect(el.shadowRoot!.querySelectorAll('[part="option"]').length).to.be.greaterThan(0);
   el.open = false;
-  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="option"]').length === 0);
+  await waitUntil(
+    () => el.shadowRoot!.querySelectorAll('[part="option"]').length === 0,
+    'the completed close unmounts the option rows',
+    { timeout: 3000 },
+  );
   el.label = 'Closed update'; await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="option"]').length).to.equal(0);
 });
@@ -77,4 +84,85 @@ it('refreshes synthetic badge text after same-locale catalog replacement', async
     await el.updateComplete;
   }
   expect(badge()).to.equal(original);
+});
+
+it('searches replacement catalog pages and keeps the selected label when a page omits it', async () => {
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select searchable label="Model" value="keep"
+    .catalog=${[{ id: 'keep', label: 'Selected model' }]}></lr-model-select>`);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  const queries: string[] = [];
+  el.addEventListener('lr-input', event => {
+    const query = (event as CustomEvent<{query?: string}>).detail.query;
+    if (query === undefined) return;
+    queries.push(query);
+    el.catalog = query === '1600' ? [{ id: 'm1600', label: 'Remote model 1600' }] : [];
+  });
+  const type = async (text: string) => {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+  };
+  await type('1600');
+  expect(el.shadowRoot!.querySelector('[data-value="m1600"]')?.textContent).to.include('Remote model 1600');
+  expect(el.shadowRoot!.querySelector('[data-value="keep"]')?.textContent).to.include('Selected model');
+  await waitUntil(() => sinkTexts().includes('1 match'));
+  await type('unknown');
+  await waitUntil(() => sinkTexts().includes('0 matches'));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(el.value).to.equal('keep');
+  await type('');
+  expect(queries).to.deep.equal(['1600', 'unknown', '']);
+  await type('1600');
+  el.shadowRoot!.querySelector<HTMLElement>('[data-value="m1600"]')!.click();
+  expect(el.value).to.equal('m1600');
+});
+
+it('updates the match announcement when the same query receives a longer result page', async () => {
+  const result = { id: 'one', label: 'Remote model one' };
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select searchable label="Model"
+    .catalog=${[result]}></lr-model-select>`);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  await focusByKeyboard(input);
+  input.value = 'Remote model';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  await waitUntil(() => sinkTexts().includes('1 match'));
+  el.catalog = [result, { id: 'two', label: 'Remote model two' }];
+  await waitUntil(() => sinkTexts().includes('2 matches'));
+  expect(input.value).to.equal('Remote model');
+});
+
+it('preserves a stored value missing from the first searchable catalog page', async () => {
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select searchable label="Model" value="archived"
+    .catalog=${[{ id: 'active', label: 'Active model' }]}></lr-model-select>`);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  expect(input.value).to.equal('archived');
+  await focusByKeyboard(input);
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  const archived = () => el.shadowRoot!.querySelector('[data-value="archived"]');
+  expect(archived()?.textContent).to.contain('archived');
+  expect(archived()?.querySelector('[part="option-badge"]')?.textContent).to.equal(resolveLyraString(el, 'notInCatalog'));
+  expect(el.value).to.equal('archived');
+});
+
+it('rejects a catalog row that becomes unavailable during its selection request', async () => {
+  const catalog = [{ id: 'current', label: 'Current model' }, { id: 'next', label: 'Next model' }];
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select searchable label="Model" value="current"
+    .catalog=${catalog}></lr-model-select>`);
+  const requested: string[] = [];
+  const committed: string[] = [];
+  el.addEventListener('lr-change-request', event => {
+    requested.push(event.detail.value);
+    el.catalog = [catalog[0]!, { ...catalog[1]!, disabled: true }];
+  });
+  el.addEventListener('lr-change', event => committed.push(event.detail.value));
+
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!);
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>('[data-value="next"]')!.click();
+  await el.updateComplete;
+  expect(requested).to.deep.equal(['next']);
+  expect(committed).to.deep.equal([]);
+  expect(el.value).to.equal('current');
+  expect(el.shadowRoot!.querySelector('[data-value="next"]')?.getAttribute('aria-disabled')).to.equal('true');
 });

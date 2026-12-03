@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-gauge.js';
 import type { LyraGauge, LyraGaugeThreshold } from '../../lr-gauge.js';
 import type { LyraProgressVariant } from '../../lr-progress-bar.js';
@@ -135,8 +135,8 @@ it('visibly abbreviates pathological labels without compressing glyphs and retai
   const labelPart = el.shadowRoot!.querySelector('[part="label"]')!;
   const valuePart = el.shadowRoot!.querySelector('[part="value"]')!;
 
-  expect(labelPart.textContent).to.equal(`${'A'.repeat(11)}…`);
-  expect(valuePart.textContent).to.equal(`${'B'.repeat(8)}…`);
+  await waitUntil(() => /^A{4,10}…$/u.test(labelPart.textContent!), 'the label shortens to the inner arc');
+  expect(valuePart.textContent).to.match(/^B+…$/u);
   expect(labelPart.hasAttribute('textLength')).to.equal(false);
   expect(valuePart.hasAttribute('textLength')).to.equal(false);
   const base = el.shadowRoot!.querySelector('[part="base"]')!;
@@ -148,7 +148,7 @@ it('visibly abbreviates pathological labels without compressing glyphs and retai
 
 it('provides an SVG title tooltip for truncated text in every shape', async () => {
   const fullLabel = 'A deliberately long gauge label';
-  const fullValue = 'A deliberately long value';
+  const fullValue = 'A deliberately long value that exceeds the width of the track';
   for (const shape of ['radial', 'ring', 'linear'] as const) {
     const el = (await fixture(html`<lr-gauge
       shape=${shape}

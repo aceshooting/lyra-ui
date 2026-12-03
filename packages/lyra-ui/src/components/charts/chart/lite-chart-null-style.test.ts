@@ -88,3 +88,31 @@ it('includes the peer’s missing series and band context when synchronizing a m
     await resetMouse();
   }
 });
+
+it('matches a peer to its first duplicate category even when that observation is missing', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-lite-chart layout="scroll" sync-group="duplicate-observation"
+      .labels=${['Mar', 'Feb']} .datasets=${[{ label: 'Weekly', data: [1, 2] }]}></lr-lite-chart>
+    <lr-lite-chart layout="scroll" sync-group="duplicate-observation" null-style="gap-mark"
+      .labels=${['Feb', 'Mar', 'Feb']} .datasets=${[{ label: 'Peer', data: [null, 8, 99] }]}
+      .strings=${{ noData: 'Unmeasured' }}></lr-lite-chart>
+  </div>`);
+  const [owner, recipient] = wrapper.querySelectorAll<LyraLiteChart>('lr-lite-chart');
+  const source = owner!.shadowRoot!;
+  const target = recipient!.shadowRoot!;
+  const tooltip = () => target.querySelector('[part="sync-tooltip"]')?.textContent ?? '';
+  await waitUntil(() => source.querySelectorAll('[part="bar"]').length === 2 &&
+    source.querySelectorAll('[part="bar"] title').length === 0 &&
+    target.querySelectorAll('[part="gap-mark"]').length === 1);
+  try {
+    await hoverUntilMatched(source.querySelector<SVGRectElement>('[part="bar"][data-index="1"]')!, 'hover the duplicate peer label');
+    await waitUntil(() => tooltip().includes('Unmeasured'));
+    expect(tooltip()).not.to.include('99');
+    recipient!.datasets = [{ label: 'Peer', data: [42, 8, 99] }];
+    await waitUntil(() => tooltip().includes('42'));
+    expect(tooltip()).not.to.include('Unmeasured');
+    expect(tooltip()).not.to.include('99');
+  } finally {
+    await resetMouse();
+  }
+});

@@ -2526,3 +2526,20 @@ describe('lr-box-plot style-src CSP', () => {
     expect(swatches.map((swatch) => getComputedStyle(swatch).backgroundColor === 'rgba(0, 0, 0, 0)')).to.deep.equal([false, false]);
   });
 });
+
+it('keeps slotted and generated data available when the rendering peer fails', async () => {
+  const plot = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['Batch']}
+    .datasets=${[{ label: 'Volume', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }]}></lr-box-plot>`);
+  await waitUntil(() => plot.shadowRoot!.querySelector('table') !== null);
+  Reflect.set(plot, 'loadFailed', true);
+  await plot.updateComplete;
+  const root = plot.shadowRoot!;
+  expect(root.querySelector('canvas') === null).to.equal(true);
+  expect(root.querySelector('table')?.classList.contains('sr-only')).to.equal(false);
+  expect(root.querySelector('tbody')?.textContent).to.include('3');
+  const custom = document.createElement('table');
+  custom.slot = 'data-table';
+  plot.append(custom);
+  await waitUntil(() => root.querySelector('table') === null);
+  expect(root.querySelector<HTMLSlotElement>('slot[name="data-table"]')?.assignedElements().includes(custom)).to.equal(true);
+});

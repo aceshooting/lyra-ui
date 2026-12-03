@@ -95,6 +95,24 @@ describe('lr-combobox option html', () => {
     expect(inputOf(el).value).to.equal('Beta');
   });
 
+  it('keeps plain options keyboard-selectable when the loaded sanitizer throws while rendering a row', async () => {
+    __setDompurifyImporterForTesting(async () => ({
+      sanitize() { throw new Error('row renderer unavailable'); },
+    }));
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="City" source-delay="0"></lr-combobox>`);
+    el.dataSource = () => ({ rows: [{ value: 'berlin', label: 'Berlin', html: '<b>Decorated</b>' }], total: 4 });
+    await focusByKeyboard(inputOf(el));
+    await waitUntil(() => fallbackNote(el) !== null);
+    expect(el.sourceTotal).to.equal(4);
+    expect(richParts(el)).to.have.lengthOf(0);
+    expect(options(el)[0]?.textContent?.trim()).to.equal('Berlin');
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => !el.open);
+    expect(el.value).to.equal('berlin');
+    expect(inputOf(el).value).to.equal('Berlin');
+  });
+
   for (const failure of ['rejection', 'unusable module'] as const) {
     it(`fails closed to plain labels on a sanitizer ${failure}, with a visible note and one announcement`, async () => {
       expectDevWarning('lyra-dompurify-unavailable');

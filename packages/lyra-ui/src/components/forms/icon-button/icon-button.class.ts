@@ -1,4 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -16,13 +18,13 @@ import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../int
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { finiteNumber } from '../../../internal/numbers.js';
+import { finiteCount, finiteNumber, positiveInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_iconButtonLabel } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_iconButtonBadgeOverflow, LYRA_DEFAULT_iconButtonLabel } from '../../../internal/default-strings/forms.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraIconButtonEventMap {
@@ -186,6 +188,7 @@ function namesControl(nodes: Iterable<Node>): boolean {
  * @csspart base - Shoelace compatibility name for the interactive native control; use `button`.
  * @csspart button - Native button, or the native anchor in safe link mode. The same node also
  *   carries `base`.
+ * @csspart badge - Count indicator at the native control’s block-start, inline-end corner.
  * @csspart fallback - The internal SVG-namespaced clone target for slotted bare geometry. Carries
  *   the same `fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
  *   stroke-linejoin="round"` defaults `<lr-icon>`'s own wrapper svg does, so bare stroke-style
@@ -237,6 +240,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    iconButtonBadgeOverflow: LYRA_DEFAULT_iconButtonBadgeOverflow,
     iconButtonLabel: LYRA_DEFAULT_iconButtonLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -271,6 +275,15 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   get effectiveDisabled(): boolean {
     return this._disabled;
   }
+
+  /** Positive count in the corner indicator. Zero, blank and invalid counts hide it. */
+  @property({ converter: blankNumberConverter(0) }) badge = 0;
+  /** Largest count shown in full on the indicator. The accessible name always includes the full count. */
+  @property({ attribute: 'badge-max', converter: blankNumberConverter(99) }) badgeMax = 99;
+  /** Pulse once when the count changes. Honors reduced motion. */
+  @property({ attribute: 'badge-attention', type: Boolean }) badgeAttention = false;
+
+  private pulseBadge = false;
 
   /** Canonical Lyra glyph name. Shoelace's `name` alias delegates to the same state. */
   @property() icon = '';
@@ -447,6 +460,10 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('badge') || changed.has('badgeAttention')) {
+      this.pulseBadge = this.hasUpdated && this.badgeAttention && changed.has('badge') &&
+        finiteCount(this.badge) !== finiteCount(changed.get('badge'));
+    }
     this.seedFirstRenderState(() => {
       this.contentNamed = namesControl(this.childNodes);
     });
@@ -474,7 +491,13 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     // relationship that crosses that boundary, so a composed control (lr-reorder-item's move
     // buttons) can name itself from the hidden label spans it already renders.
     if (this.externalLabelLease) this.externalLabelLease.update(target);
-    else this.externalLabelLease = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
+    else this.externalLabelLease = acquireResolvedAriaRelationship(this, target, 'aria-labelledby', references => {
+      if (!this.badge) return references;
+      const count = this.shadowRoot?.getElementById('badge-count');
+      if (!count) return references;
+      const base = this.shadowRoot?.getElementById('badge-name');
+      return references.length && 'ariaLabelledByElements' in target ? [...references, count] : base ? [base, count] : references;
+    });
   }
 
   private releaseExternalDescription(): void {
@@ -548,6 +571,16 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       ? this.triggerCurrent : nothing;
     const label = hostAriaLabel(this) ?? normalizeLabel(this.label) ??
       (this.contentNamed ? nothing : this.localize('iconButtonLabel'));
+    const count = finiteCount(this.badge);
+    const max = positiveInteger(this.badgeMax, 99);
+    const format = count ? getNumberFormat(this.effectiveLocale) : undefined;
+    const fullCount = format?.format(count);
+    const badge = format ? html`
+      <span id="badge-count" hidden>${fullCount}</span>
+      ${label !== nothing ? html`<span id="badge-name" hidden>${label}</span>` : nothing}
+      ${keyed(count, html`<span part="badge" aria-hidden="true" ?data-pulse=${this.pulseBadge}
+        >${count > max ? this.localize('iconButtonBadgeOverflow', undefined, { max: format.format(max) }) : fullCount}</span>`)}
+    ` : nothing;
     const rotate = finiteNumber(this.rotate, 0);
     // Slotted custom content (and its bare-geometry clone) sits in a wrapper that stays
     // `display: contents` until `flip`/`rotate` asks for a transform; the nested `<lr-icon>` stays
@@ -562,7 +595,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
           rotate=${rotate || nothing}
         ></lr-icon>`
       : nothing}<span
-        class="custom"
+        class="custom" id=${count && label === nothing ? 'badge-name' : nothing}
         data-flip=${this.flip || nothing}
         data-rotate=${rotate ? '' : nothing}
         style=${styleMap({ '--_lr-icon-button-rotate': rotate ? `${rotate}deg` : null })}
@@ -574,42 +607,38 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     const hasDownload = this.download !== undefined;
     const href = hasDownload ? safeDownloadHref(this.href) : safeActionLinkHref(this.href);
 
-    if (href) {
-      const disabled = this.effectiveDisabled;
-      // Two departures from the `<button>` branch below, both because an anchor is not a button
-      // (`lr-button`/`lr-media-card` render the same pair):
-      //   1. `aria-pressed` never reaches this anchor. `link` does not support it -- only a button
-      //      can be a toggle -- so forwarding it fails axe's `aria-allowed-attr` outright. The
-      //      global `aria-current` does forward.
-      //   2. A disabled link button gets an explicit `role="link"`. Dropping `href` is the only way
-      //      a link genuinely stops navigating, but it also drops the implicit role, and
-      //      `aria-label`/`aria-haspopup`/`aria-expanded`/`aria-current` are prohibited on the
-      //      role-less generic element that leaves behind.
-      return html`<a
-        part="base button"
-        href=${disabled ? nothing : href}
-        target=${this.target || nothing}
-        rel=${this.resolvedRel ?? nothing}
-        download=${hasDownload ? this.download ?? '' : nothing}
-        role=${disabled ? 'link' : nothing}
-        aria-label=${label}
-        aria-haspopup=${this.triggerHasPopup ?? nothing}
-        aria-expanded=${this.triggerExpanded ?? nothing}
-        aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}
-        aria-current=${current}
-        aria-controls=${this.triggerControls || nothing}
-        aria-describedby=${this.triggerDescribedBy || nothing}
-        aria-disabled=${disabled ? 'true' : 'false'}
-        tabindex=${disabled ? '-1' : nothing}
-        @focus=${this.onFocus}
-        @blur=${this.onBlur}
-      >${content}</a>`;
-    }
-
-    return html`<button
+    const disabled = this.effectiveDisabled;
+    // Two departures from the `<button>` branch below, both because an anchor is not a button
+    // (`lr-button`/`lr-media-card` render the same pair):
+    //   1. `aria-pressed` never reaches this anchor. `link` does not support it -- only a button
+    //      can be a toggle -- so forwarding it fails axe's `aria-allowed-attr` outright. The
+    //      global `aria-current` does forward.
+    //   2. A disabled link button gets an explicit `role="link"`. Dropping `href` is the only way
+    //      a link genuinely stops navigating, but it also drops the implicit role, and
+    //      `aria-label`/`aria-haspopup`/`aria-expanded`/`aria-current` are prohibited on the
+    //      role-less generic element that leaves behind.
+    const control = href ? html`<a
+      part="base button"
+      href=${disabled ? nothing : href}
+      target=${this.target || nothing}
+      rel=${this.resolvedRel ?? nothing}
+      download=${hasDownload ? this.download ?? '' : nothing}
+      role=${disabled ? 'link' : nothing}
+      aria-label=${label}
+      aria-haspopup=${this.triggerHasPopup ?? nothing}
+      aria-expanded=${this.triggerExpanded ?? nothing}
+      aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}
+      aria-current=${current}
+      aria-controls=${this.triggerControls || nothing}
+      aria-describedby=${this.triggerDescribedBy || nothing}
+      aria-disabled=${disabled ? 'true' : 'false'}
+      tabindex=${disabled ? '-1' : nothing}
+      @focus=${this.onFocus}
+      @blur=${this.onBlur}
+    >${content}</a>` : html`<button
       part="base button"
       type="button"
-      ?disabled=${this.effectiveDisabled}
+      ?disabled=${disabled}
       aria-label=${label}
       aria-haspopup=${this.triggerHasPopup ?? nothing}
       aria-expanded=${this.triggerExpanded ?? nothing}
@@ -621,6 +650,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       @focus=${this.onFocus}
       @blur=${this.onBlur}
     >${content}</button>`;
+    // The visible overflow value can differ from the count in the control’s accessible name.
+    return html`<span class="badge-anchor">${control}${badge}</span>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-icon-button': LyraIconButton; } }

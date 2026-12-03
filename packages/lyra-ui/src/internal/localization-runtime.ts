@@ -1,3 +1,4 @@
+import { browserRegistry } from './browser-registry.js';
 import { canonicalizeLocaleTag } from './locale-tag.js';
 import { warnLocaleFallback } from './dev-warning.js';
 import { DEV_DIAGNOSTICS } from './dev-mode-attribute-warning.js';
@@ -44,27 +45,43 @@ const MAX_LOCALE_CACHE_ENTRIES = 128;
 const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 const LEGACY_LOCALE_PATTERN = /^[a-z0-9]{1,32}(?:-[a-z0-9]{1,32})*$/;
 
-const locales = new Map<string, LocaleCatalog>();
-const localePublicTags = new Map<string, string>();
-const localeMeta = new Map<string, LyraLocaleMeta>();
-const localeParents = new Map<string, string>();
-const wellFormedLocales = new Set<string>();
-// Synthetic diagnostic catalogs are selected only by their exact locale tag. They must not become
-// reverse regional fallbacks for the ordinary base language merely because their module was
-// imported into a development bundle.
-const exactOnlyLocales = new Set<string>();
-const localeCatalogRevisions = new Map<string, number>();
-const listeners = new Set<() => void>();
-const hostLocaleListeners = new Set<HostLocaleSubscription>();
-const hostLocaleFinalizer = new FinalizationRegistry<HostLocaleSubscription>(
-  (subscription) => {
-    hostLocaleListeners.delete(subscription);
+function createLocaleRegistry() {
+  const hostLocaleListeners = new Set<HostLocaleSubscription>();
+  return {
+    locales: new Map<string, LocaleCatalog>(),
+    localePublicTags: new Map<string, string>(),
+    localeMeta: new Map<string, LyraLocaleMeta>(),
+    localeParents: new Map<string, string>(),
+    wellFormedLocales: new Set<string>(),
+    exactOnlyLocales: new Set<string>(),
+    localeCatalogRevisions: new Map<string, number>(),
+    localeCandidateCache: new Map<string, readonly string[]>(),
+    hostContextCaches: new WeakMap<Element, HostContextCache>(),
+    listeners: new Set<() => void>(),
+    registryListeners: new Set<() => void>(),
+    hostLocaleListeners,
+    hostLocaleFinalizer: new FinalizationRegistry<HostLocaleSubscription>(subscription => {
+      hostLocaleListeners.delete(subscription);
+    }),
+    ownerDocumentsWithBrowsingContext: new WeakSet<Document>(),
+    activeLocale: '',
+    catalogRevision: 0,
+    expandLocaleCandidates: undefined as ((identity: LocaleIdentity) => readonly string[]) | undefined,
+  };
+}
+
+const registryKey = Symbol.for('@aceshooting/lyra-ui.locale-registry.v1');
+declare global {
+  interface Window {
+    [registryKey]?: ReturnType<typeof createLocaleRegistry>;
   }
-);
-const ownerDocumentsWithBrowsingContext = new WeakSet<Document>();
-const registryListeners = new Set<() => void>();
-let activeLocale = '';
-let catalogRevision = 0;
+}
+const registry = browserRegistry(createLocaleRegistry, (view, create) => view[registryKey] ??= create());
+const {
+  locales, localePublicTags, localeMeta, localeParents, wellFormedLocales, exactOnlyLocales,
+  localeCatalogRevisions, localeCandidateCache, hostContextCaches, listeners, registryListeners,
+  hostLocaleListeners, hostLocaleFinalizer, ownerDocumentsWithBrowsingContext,
+} = registry;
 
 const localeIdentityCache = new Map<string, LocaleIdentity>();
 const EMPTY_LOCALE_IDENTITY: LocaleIdentity = Object.freeze({
@@ -74,7 +91,6 @@ const EMPTY_LOCALE_IDENTITY: LocaleIdentity = Object.freeze({
   candidateBounded: true,
   storable: false,
 });
-const localeCandidateCache = new Map<string, readonly string[]>();
 const ENGLISH_ONLY_CANDIDATES: readonly string[] = Object.freeze(['en']);
 
 function cacheBounded<K, V>(cache: Map<K, V>, key: K, value: V): void {
@@ -303,17 +319,14 @@ function localeCandidates(locale: string): readonly string[] {
   const cacheable = normalized.length <= MAX_CACHEABLE_LOCALE_LENGTH;
   const cached = cacheable ? localeCandidateCache.get(normalized) : undefined;
   if (cached) return cached;
-  const candidates = expandLocaleCandidates
-    ? expandLocaleCandidates(identity)
+  const candidates = registry.expandLocaleCandidates
+    ? registry.expandLocaleCandidates(identity)
     : normalized === 'en' || !(identity.wellFormed || identity.candidateBounded)
     ? ENGLISH_ONLY_CANDIDATES
     : Object.freeze([normalized, 'en']);
   if (cacheable) cacheBounded(localeCandidateCache, normalized, candidates);
   return candidates;
 }
-
-/** Installed by {@link registerLocale}; see {@link localeCandidates}. */
-let expandLocaleCandidates: ((identity: LocaleIdentity) => readonly string[]) | undefined;
 
 /** The complete candidate chain once at least one catalog has been registered. */
 function expandedLocaleCandidates(identity: LocaleIdentity): readonly string[] {
@@ -670,9 +683,9 @@ function registerLocale(
   // Snapshot proxy traps may reenter registration, so validate against the final graph only
   // after all caller-owned values have been read and immediately before the first mutation.
   if (parentKey !== undefined) validateLocaleParent(key, parentKey);
-  if (!expandLocaleCandidates) {
+  if (!registry.expandLocaleCandidates) {
     // The first catalog: every chain memoized so far was the unexpanded English-only form.
-    expandLocaleCandidates = expandedLocaleCandidates;
+    registry.expandLocaleCandidates = expandedLocaleCandidates;
     localeCandidateCache.clear();
   }
   const isNewLocale = !locales.has(key);
@@ -681,8 +694,8 @@ function registerLocale(
     (parentKey !== undefined && localeParents.get(key) !== parentKey) ||
     (exactOnly && !exactOnlyLocales.has(key)) ||
     (identity.wellFormed && !wellFormedLocales.has(key));
-  const previouslyAffectedActive = candidateTopologyChanged && activeLocale !== '' &&
-    localeUsesCatalog(activeLocale, key);
+  const previouslyAffectedActive = candidateTopologyChanged && registry.activeLocale !== '' &&
+    localeUsesCatalog(registry.activeLocale, key);
   const previouslyAffectedHosts = new Set(candidateTopologyChanged
     ? liveHostLocaleSubscriptions().filter((host) => localeUsesCatalog(inheritedLocale(host), key))
     : []);
@@ -700,7 +713,7 @@ function registerLocale(
       Object.freeze({ ...(localeMeta.get(key) ?? {}), ...incomingMeta })
     );
   }
-  localeCatalogRevisions.set(key, ++catalogRevision);
+  localeCatalogRevisions.set(key, ++registry.catalogRevision);
   // New membership or a changed exact-only identity can alter a regional fallback chain. Extending
   // an existing catalog changes messages/metadata but not candidate topology, so keep those hot
   // memoized chains intact.
@@ -709,7 +722,7 @@ function registerLocale(
   }
 
   const activeSnapshot =
-    previouslyAffectedActive || (activeLocale && localeUsesCatalog(activeLocale, key)) ? [...listeners] : [];
+    previouslyAffectedActive || (registry.activeLocale && localeUsesCatalog(registry.activeLocale, key)) ? [...listeners] : [];
   const hostSnapshot = liveHostLocaleSubscriptions()
     .filter((host) => previouslyAffectedHosts.has(host) || localeUsesCatalog(inheritedLocale(host), key))
     .map(
@@ -836,12 +849,12 @@ type LocaleWithTextInfo = Intl.Locale & {
  */
 export function setLyraLocale(locale: string): void {
   const next = storedLocaleIdentity(locale, false).publicTag;
-  if (activeLocale === next) return;
+  if (registry.activeLocale === next) return;
   const hostSnapshot = liveHostLocaleSubscriptions();
   const previousHostLocales = hostSnapshot.map((host) =>
     inheritedLocale(host)
   );
-  activeLocale = next;
+  registry.activeLocale = next;
   const affectedHostListeners = hostSnapshot
     .filter(
       (host, index) => inheritedLocale(host) !== previousHostLocales[index]
@@ -859,7 +872,7 @@ export function setLyraLocale(locale: string): void {
 
 /** Return the current page-level locale. */
 export function getLyraLocale(): string {
-  return activeLocale;
+  return registry.activeLocale;
 }
 
 /**
@@ -879,7 +892,7 @@ export function getLyraLocale(): string {
  * has no host to walk from. Silently reading the document here would also break the one
  * compatibility guarantee this function exists to preserve -- see the next paragraph.
  *
- * `activeLocale` is `''` before any `setLyraLocale()` call, and `''` is returned as-is (never
+ * `registry.activeLocale` is `''` before any `setLyraLocale()` call, and `''` is returned as-is (never
  * coerced to `'en'` here): every `Intl` cache getter's own `resolveIntlLocale()` step
  * (`internal/intl-cache.ts`) already normalizes an empty/undefined locale to `'en'`, so an app
  * that never calls `setLyraLocale()` gets exactly the deterministic English output it always has
@@ -888,7 +901,7 @@ export function getLyraLocale(): string {
 export function resolveActiveOrExplicitLocale(locale: string | undefined): string | undefined {
   const trimmed = locale?.trim();
   if (trimmed && trimmed.toLowerCase() !== 'auto') return locale;
-  return activeLocale || undefined;
+  return registry.activeLocale || undefined;
 }
 
 /**
@@ -952,7 +965,7 @@ export function subscribeLyraLocaleForHost(host: HostLocaleTarget): () => void {
 function inheritedLocale(host: Element, localeAttribute = host.getAttribute('locale')): string {
   const explicit = localeAttribute || host.getAttribute('lang');
   if (explicit) return canonicalizeLyraLocale(explicit);
-  if (host.getAttribute('lang') === '') return activeLocale || 'en';
+  if (host.getAttribute('lang') === '') return registry.activeLocale || 'en';
   const documentElement = host.ownerDocument?.documentElement;
   let parent = domParentElement(host);
   while (parent) {
@@ -961,10 +974,10 @@ function inheritedLocale(host: Element, localeAttribute = host.getAttribute('loc
       ? parent.getAttribute('locale')
       : parent.getAttribute('locale') || parent.getAttribute('lang');
     if (locale) return canonicalizeLyraLocale(locale);
-    if (!isDocumentElement && parent.getAttribute('lang') === '') return activeLocale || 'en';
+    if (!isDocumentElement && parent.getAttribute('lang') === '') return registry.activeLocale || 'en';
     parent = domParentElement(parent);
   }
-  if (activeLocale) return activeLocale;
+  if (registry.activeLocale) return registry.activeLocale;
   const documentLocale = documentElement?.getAttribute('lang');
   return documentLocale ? canonicalizeLyraLocale(documentLocale) : 'en';
 }
@@ -983,7 +996,6 @@ interface HostContextCache {
   direction?: 'ltr' | 'rtl';
 }
 
-const hostContextCaches = new WeakMap<Element, HostContextCache>();
 
 /**
  * Opts a host into memoized locale/direction resolution. The host must call
@@ -1030,7 +1042,7 @@ function cachedLocale(host: Element, localeAttribute: string): string {
  */
 export function resolveLyraServerLocale(host: Element): string {
   const explicit = host.getAttribute('locale') || host.getAttribute('lang');
-  return explicit ? canonicalizeLyraLocale(explicit) : activeLocale || 'en';
+  return explicit ? canonicalizeLyraLocale(explicit) : registry.activeLocale || 'en';
 }
 
 /** Resolve a LyraElement's property-backed locale before its reflected attribute catches up. */

@@ -97,6 +97,17 @@ import { installJsdomShims } from '@aceshooting/lyra-ui/testing';
 installJsdomShims();
 ```
 
+For components that call browser-only APIs, opt in with `installJsdomShims({ browserApis: true })`.
+The extra shims return nonmatching media queries, never deliver resize or intersection reports,
+and finish animations immediately without painting or dispatching animation events. A missing
+`getContext()` returns `null`. Existing canvas methods stay in place, including a real canvas
+backend and jsdom's own missing-backend stub.
+
+You can install just this group with `installJsdomBrowserApiShims()`. Pass an explicit
+`JSDOM.window` when testing a separate window. Both installers return a restore function. For
+layout, viewport visibility, motion, and canvas rendering assertions, use a real browser. For
+DOM-only tests that depend on a particular observation, provide a test double that emits it.
+
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
@@ -138,6 +149,9 @@ a downstream suite reverse-engineering internal detail shapes or shadow-part sel
 
 ```ts
 import {
+  typeIntoControl,
+  chooseRadio,
+  setChecked,
   chooseOption,
   chooseSwatch,
   chooseCurrency,
@@ -148,6 +162,9 @@ import {
   activateStep,
 } from '@aceshooting/lyra-ui/testing';
 
+await typeIntoControl(input, 'Ada');
+await chooseRadio(radioGroup, 'email');
+await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
 await chooseSwatch(swatchPicker, 'ruby'); // clicks the matching swatch radio
 await chooseCurrency(currencyPicker, 'EUR'); // opens the composed listbox, clicks the EUR option
@@ -157,6 +174,17 @@ await submitConfirmDecision(confirmBar, 'approved'); // clicks [part="approve-bu
 await toggleSwitch(switchEl); // calls switchEl.click(), lr-switch's own activation path
 await activateStep(stepper, 'review'); // clicks the [part="step"] button for that stepId (or pass an index)
 ```
+
+`typeIntoControl(control, text)` replaces the entire native editor contents in an input,
+textarea, number input or native time input. It dispatches a cancelable `beforeinput`, an
+`input` for the replacement and a native `change` to commit. The component produces its own
+events and form value. A veto or listener replacement takes precedence. An unchanged value
+stays silent. Mount an enabled, writable control before calling the driver.
+
+`chooseRadio(group, value)` clicks the first available matching radio or radio button owned
+by the group. `setChecked(checkbox, checked)` clicks once when the checked state needs to
+change. An already matching checkbox stays untouched, including its indeterminate state.
+Both use the control's activation path and preserve a listener's veto or replacement.
 
 `chooseSwatch(picker, value)` clicks the `<lr-swatch-picker>` radio whose value matches (the first
 enabled one when values repeat). When it resolves, `lr-change` (only if the selection moved) and
@@ -299,11 +327,9 @@ are already fully resolved.
 
 **Which tags an entry registers, and which message keys it can reach (`registrations.json`).** A
 stable per-tag entry (`@aceshooting/lyra-ui/components/lr-<name>.js`) can define more than one
-custom element: importing `lr-table.js` also registers `<lr-empty>`, `<lr-pagination>`,
-`<lr-skeleton>` and `<lr-spinner>`, because `lr-table`'s registration entry imports those composed
-children's own registration entries — `<lr-empty>` and `<lr-spinner>` before defining `<lr-table>`
-itself, `<lr-pagination>` and `<lr-skeleton>` lazily, the first time the table pages or shows
-skeleton rows.
+custom element. The table entry registers `<lr-empty>` and `<lr-spinner>` immediately. It loads
+`<lr-pagination>`, `<lr-skeleton>` and `<lr-number-input>` when a pager, skeleton row or localized
+numeric cell editor first renders.
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
@@ -612,6 +638,11 @@ number }`.
   The options form takes `AllDefinedWaitOptions { readonly match?: (tagName: string) => boolean;
   readonly additionalElements?: string | readonly string[]; readonly root?: LyraDefinitionRoot;
   readonly timeout?: number }`.
+- **`adopted-styles`** exposes `adoptStyles(root: Document | ShadowRoot, cssText: string): boolean`
+  for constructing and sharing a stylesheet in the target document.
+- **`style-map`** exposes the CSSOM-backed `styleMap` Lit directive. Its declarations use
+  `StyleInfo { [name: string]: string | number | undefined | null }`.
+
 - **`css-length` → `resolveCssLength(value, options?)`** — resolves finite numbers and CSS
   `px`/`rem`/`em`/`%`/`vw`/`vh` lengths to pixels without allocating DOM. Supply `host` for live
   font and owner-realm context, `percentBase` for percentages, and an optional `viewportBasis` for
@@ -643,18 +674,30 @@ inlineSize: number; blockSize: number }> }`.
   `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
   and `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`.
 - **`format` → `formatNumber(value, locale?, options?)`, `formatDate(value, locale?, options?)`,
-  `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
+  `formatDuration(seconds, locale?, options?)`, `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
   pure, string-returning wrappers over the same memoized `Intl` formatter cache and locale
   resolution `<lr-format-number>`, `<lr-format-date>`, `<lr-relative-time>`, and `<lr-format-bytes>`
   render through. Reach for these when you need a formatted **string** rather than a rendered
   element: interpolating into a message template, populating a text-only property on another
   component (a stat tile's value, a chart tick label, a badge's cost text), building a search
   predicate, or composing an accessibility announcement.
-  An omitted `locale` (or the explicit `'auto'` sentinel) on any of the four resolves to the page's
+  An omitted `locale` (or the explicit `'auto'` sentinel) on each formatter resolves to the page's
   active `setLyraLocale()` locale, exactly like a rendered `<lr-*>` component with no closer
   `locale`/`lang` override — not a hardcoded `'en'`. It falls back to `'en'` only once no active
   locale has ever been set, so an app that never calls `setLyraLocale()` sees no change. An
   explicit BCP-47 tag always stays authoritative over the active locale.
+  `formatDuration(seconds, locale?, { style, largestUnit, smallestUnit, maxUnits })` formats elapsed
+  seconds with localized day, hour, minute and second units. Choose `long`, `short` (default), or
+  `narrow`. The range defaults to `day` through `second`. Larger units roll into `largestUnit`.
+  Smaller units and units beyond `maxUnits` truncate toward zero. `maxUnits` counts nonzero units
+  and defaults to four. A result below the selected precision displays zero in the smallest unit.
+  Non-finite values return `undefined`. `formatBytes(value, locale, { per: 'second' })` formats a throughput rate;
+  `minute` and `hour` are also supported. Supply the quantity measured per the selected interval.
+
+  `formatScaledUnit(value, { unit, locale?, minPrefix?, maxPrefix?, unitSeparator?, ...digits })`
+  from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
+  Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
+  scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
   `formatNumber()` and `formatBytes()` accept a `bigint` or a decimal/integer string, not just a
   `number`, for exact-precision input (large ids, monetary amounts, exact byte counts) — a plain
   `number` is a float64 and cannot exactly represent an integer beyond `Number.MAX_SAFE_INTEGER` or
@@ -680,7 +723,26 @@ bigint | string, locale?: string, options?: LyraFormatBytesOptions): string | un
   `LyraFormatRelativeTimeOptions { readonly unit?: LyraRelativeTimeUnit | 'auto'; readonly format?:
 LyraFormatDisplay; readonly numeric?: LyraRelativeTimeNumeric; readonly now?: number }` and
   `LyraFormatBytesOptions { readonly unit?: LyraFormatBytesUnit; readonly display?:
-LyraFormatDisplay; readonly unitStep?: number; readonly decimals?: number }`.
+LyraFormatDisplay; readonly unitStep?: number; readonly decimals?: number; readonly per?: LyraFormatBytesPer;
+readonly unitNames?: LyraFormatBytesUnitNames }`. Choose `unitNames: 'iec'` for binary scaling and IEC unit symbols.
+  The scaled-unit helper takes `formatScaledUnit(value: LyraFormattableNumber, options: LyraScaledUnitOptions): string | undefined`.
+  `LyraSiPrefix = '' | 'k' | 'M' | 'G' | 'T'` limits the decimal prefix.
+  `LyraScaledUnitOptions {
+    readonly unit: string;
+    readonly locale?: string | undefined;
+    readonly minPrefix?: LyraSiPrefix | undefined;
+    readonly maxPrefix?: LyraSiPrefix | undefined;
+    readonly unitSeparator?: string | undefined;
+    minimumIntegerDigits?: number;
+    minimumFractionDigits?: number;
+    maximumFractionDigits?: number;
+    minimumSignificantDigits?: number;
+    maximumSignificantDigits?: number;
+    useGrouping?: Intl.NumberFormatOptions['useGrouping'];
+    signDisplay?: Intl.NumberFormatOptions['signDisplay'];
+  }`
+  The elapsed-time helper takes `formatDuration(seconds: number, locale?: string, options?: LyraFormatDurationOptions): string | undefined`.
+  Its options are `LyraFormatDurationOptions { readonly style?: LyraFormatDisplay; readonly largestUnit?: LyraDurationUnit; readonly smallestUnit?: LyraDurationUnit; readonly maxUnits?: number }`.
 
   ```ts
   import { formatBytes, formatRelativeTime } from "@aceshooting/lyra-ui/utilities/format.js";
@@ -884,6 +946,10 @@ number; clearTimeout(handle: number): void }`.
   stop(); // restores whatever <html> carried before
   ```
 
+  `localizedGemstoneName(host: Element, gemstone: GemstoneKey, overrides?: LyraLocaleStrings): string`
+  resolves a named accent using the host locale. Use the resulting name as the `name` value of
+  `styleSelectedAccent` when rendering a selected-accent caption.
+
   `resolveLyraScopedString(/* public names: host, key, defaults, overrides, fallback, values */):
 unknown` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
 override → fallback → registered-locale-catalog resolution chain, but against a caller-supplied
@@ -902,6 +968,35 @@ so a bundler drops the unused catalog; an unbundled graph that imports it still 
 
 - `formResetCallback()` restores the _content attribute_ default, so `el.value = 'x'` never redefines
   what `form.reset()` restores to (native `defaultValue`/`defaultSelected` semantics).
+
+### Dynamic styling under a strict Content Security Policy
+
+Use the public `styleMap` directive for client-side Lit bindings under
+`style-src 'self'; style-src-attr 'none'`. Supply the entire attribute value as one expression.
+Keys may be camelCase, dash-case, or custom property names. Use units for lengths and numbers for
+unitless properties. A removed key, `null`, or `undefined` removes its declaration on the next render.
+
+~~~ts
+import { html } from 'lit';
+import { styleMap, type StyleInfo } from '@aceshooting/lyra-ui/utilities/style-map.js';
+import { adoptStyles } from '@aceshooting/lyra-ui/utilities/adopted-styles.js';
+
+const marker = (position: number) => {
+  const declarations: StyleInfo = { insetInlineStart: `${position}%`, flexGrow: 1 };
+  return html`<span class="marker" style=${styleMap(declarations)}></span>`;
+};
+
+adoptStyles(document, '.marker { position: absolute; }');
+~~~
+
+The directive writes through `element.style` from its first client render. Server rendering
+serializes those declarations as a style attribute. For styling that must apply before hydration
+under the same policy, deliver a permitted external stylesheet and render classes.
+
+`adoptStyles(root: Document | ShadowRoot, cssText: string): boolean` appends a constructed
+sheet, preserving previously adopted sheets. Use it for trusted, reusable stylesheet text.
+A document shares a sheet across its shadow roots and repeated calls adopt it once per root.
+The return value is `false` when the environment cannot construct or adopt the sheet.
 
 ### Shared simulation clock and irregular time indices
 

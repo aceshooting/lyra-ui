@@ -134,3 +134,11 @@ export const FlipAndRotate: Story = {
     </div>
   `,
 };
+
+export const CornerCount: Story = {
+  render: () => html`
+    <lr-icon-button icon="check" label="Notifications" badge="7" badge-max="9" badge-attention
+      @click=${(event: Event) => { (event.currentTarget as HTMLElementTagNameMap['lr-icon-button']).badge++; }}>
+    </lr-icon-button>
+  `,
+};

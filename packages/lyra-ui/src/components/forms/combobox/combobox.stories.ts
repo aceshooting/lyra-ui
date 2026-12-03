@@ -299,6 +299,16 @@ export const Sizes: Story = {
  * `size` also accepts the Web Awesome / Shoelace spellings — `small`, `medium` and `large` render
  * exactly as `s`, `m` and `l` — and `pill` rounds the trigger row to a full pill.
  */
+export const PopupOptionGeometry: Story = {
+  render: () => html`
+    <lr-combobox open label="Search fruit"
+      style="--lr-select-listbox-padding: var(--lr-space-s); --lr-select-option-padding: var(--lr-space-xs) var(--lr-space-m); --lr-select-option-min-block-size: var(--lr-form-control-height-l); --lr-select-option-radius: var(--lr-radius-pill)">
+      <lr-option value="apple">Apple</lr-option>
+      <lr-option value="lemon">Lemon</lr-option>
+    </lr-combobox>
+  `,
+};
+
 export const AliasSizesAndPill: Story = {
   render: () => html`
     <div
@@ -375,8 +385,9 @@ export const RichRows: Story = {
 /**
  * `source` replaces the light-DOM `<lr-option>` list with an async
  * `(query, { signal, limit }) => Promise<{ rows, total? }>` lookup, debounced ~200ms after
- * each keystroke. A "Loading…" row is shown while a call is in flight; `total` keeps provider-side
- * truncation visible in the overflow row.
+ * each keystroke. `stale-results="loading"` hides the previous query's suggestions as soon as
+ * typing changes the query and shows the loading row throughout the debounce and request.
+ * Provider-side `total` keeps truncation visible in the overflow row.
  */
 export const AsyncSource: Story = {
   render: () => {
@@ -404,6 +415,7 @@ export const AsyncSource: Story = {
     return html`
       <lr-combobox
         label="Fruit (async)"
+        stale-results="loading"
         placeholder="Type to search…"
         clearable
         style="max-width: 22rem"
@@ -1027,5 +1039,19 @@ export const ServerModeAndStatusSlots: Story = {
     >
       <span slot="loading">Searching cities</span>
     </lr-combobox>
+  `,
+};
+
+export const SearchAndJump: Story = {
+  render: () => html`
+    <lr-combobox label="Jump to section" placeholder="Find a section" clear-on-select
+      @lr-select=${(event: CustomEvent<{ row: ComboboxSourceRow }>) => {
+        const output = (event.currentTarget as HTMLElement).nextElementSibling;
+        if (output) output.textContent = event.detail.row.label;
+      }}>
+      <lr-option value="overview">Overview</lr-option>
+      <lr-option value="history">History</lr-option>
+    </lr-combobox>
+    <output></output>
   `,
 };

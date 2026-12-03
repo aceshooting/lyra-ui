@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Umlayezo uqediwe.',
   copyCode: 'Kopisha ikhodi',
   copyCodeIndexed: 'Kopisha ikhodi {index}',
-  copiedToClipboard: 'Kukopishwe ebhodini lokunamathisela',
   codeRegion: 'Ikhodi',
   codeRegionIndexed: 'Ikhodi {index}',
   codeRegionWithLanguage: 'Ikhodi ye-{language}',

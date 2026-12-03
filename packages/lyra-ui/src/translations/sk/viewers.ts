@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Predchádzajúca snímka',
   pptxViewerNextSlide: 'Ďalšia snímka',
   pptxViewerSlideOf: 'Snímka {current} z {total}',
+  openapiViewerTryIt: 'Vyskúšať',
   documentViewerLabel: 'Prehliadač dokumentov',
   documentViewerMissingSanitizer: 'Tento prehliadač vyžaduje na bezpečné vykreslenie nainštalovaný voliteľný balík „dompurify“.',
   docxViewerLabel: 'Dokument Word',

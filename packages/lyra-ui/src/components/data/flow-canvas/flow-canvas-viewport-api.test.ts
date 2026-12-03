@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { LyraFlowCanvas } from './flow-canvas.class.js';
 import '../../lr-flow-canvas.js';
 
@@ -101,4 +101,47 @@ describe('flow canvas viewport API', () => {
       });
     }
   }
+});
+
+it('uses the visible viewport for focus requested before mounting a hidden canvas', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div style="display:none"></div>`);
+  const canvas = document.createElement('lr-flow-canvas');
+  canvas.style.cssText = 'width:500px;height:300px';
+  canvas.nodes = [{ id: 'target', position: { x: 100, y: 80 } }];
+  canvas.focusNode('target', { zoom: 2 });
+  parent.append(canvas);
+  await canvas.updateComplete;
+  expect(canvas.viewport.zoom).to.equal(1);
+  parent.style.display = 'block';
+  await waitUntil(() => canvas.viewport.zoom === 2);
+  const target = canvas.shadowRoot!.querySelector('[data-node-id="target"]')!.getBoundingClientRect();
+  const viewport = canvas.shadowRoot!.querySelector('[part="viewport"]')!.getBoundingClientRect();
+  expect(target.left + target.width / 2).to.be.closeTo(viewport.left + viewport.width / 2, 1);
+  expect(target.top + target.height / 2).to.be.closeTo(viewport.top + viewport.height / 2, 1);
+});
+
+it('ellipsizes long edge captions between adjacent cards', async () => {
+  const label = 'A long connection description '.repeat(12);
+  const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas
+    .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }]}
+    .edges=${[{ id: 'connection', source: 'a', target: 'b', label }]}></lr-flow-canvas>`);
+  const caption = canvas.shadowRoot!.querySelector<HTMLElement>('.edge-caption')!;
+  expect(caption.scrollWidth).to.be.greaterThan(caption.clientWidth);
+  expect(getComputedStyle(caption).textOverflow).to.equal('ellipsis');
+  const box = caption.getBoundingClientRect();
+  expect(box.left).to.be.at.least(canvas.shadowRoot!.querySelector('[data-node-id="a"]')!.getBoundingClientRect().right - 1);
+  expect(box.right).to.be.at.most(canvas.shadowRoot!.querySelector('[data-node-id="b"]')!.getBoundingClientRect().left + 1);
+  expect(canvas.shadowRoot!.querySelector('[part="edge"]')!.getAttribute('aria-label')).to.include(label.trim());
+});
+
+it('uses the requested fit padding when a hidden flow canvas opens', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div style="display:none"></div>`);
+  const canvas = document.createElement('lr-flow-canvas');
+  canvas.style.cssText = 'width:600px;height:400px';
+  canvas.nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 500, y: 0 } }];
+  canvas.fit({ padding: 120 });
+  parent.append(canvas);
+  await canvas.updateComplete;
+  parent.style.display = 'block';
+  await waitUntil(() => Math.abs(canvas.viewport.x - 120) < 1);
 });

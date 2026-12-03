@@ -147,7 +147,6 @@ const strings: LyraLocaleStrings = {
   toolCount: {
     other: 'Àwọn irinṣẹ́ {count}',
   },
-  otherCategory: 'Òmíràn',
   traceTree: 'Igi ìtọpinpin',
   traceTreeSpanStatus: '{name} — {status}',
   traceTreeMetricLabel: '{label}: {value}',
@@ -162,7 +161,6 @@ const strings: LyraLocaleStrings = {
   tokensIn: 'Àwọn àmì tí a fi sínú rẹ̀',
   tokensOut: 'Àwọn àmì tó jáde',
   cost: 'Ìnáwó',
-  duration: 'Àkókò',
   spanWaterfall: 'Ìlà àkókò àárín',
   spanStartedAtOffset: 'bẹ̀rẹ̀ ní +{value}',
   compareResponseA: 'Ìdáhùn A',

@@ -2273,3 +2273,12 @@ it('commits once while Enter is held on the open trigger', async () => {
   expect(held.defaultPrevented).to.equal(true);
   expect([changes, el.open, el.value]).to.deep.equal([0, true, '']);
 });
+
+it('retains the active locale when an earlier option disappears', async () => {
+  const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker open value="fr"
+    .locales=${['en', 'fr', 'he']}></lr-locale-picker>`);
+  el.locales = ['fr', 'he'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[aria-activedescendant]')!.getAttribute('aria-activedescendant'))
+    .to.equal(rows(el)[0]?.id);
+});

@@ -1969,6 +1969,17 @@ describe('lazy row source', () => {
 // which two consumers independently ended up doing, one of them to undo `appearance="outlined"`
 // recolouring its label to `--lr-color-brand` with no neutral escape hatch.
 describe('trigger paint custom properties', () => {
+  it('themes the trigger text transform and tracking', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button label="Export" style="--lr-export-button-text-transform: uppercase; --lr-export-button-letter-spacing: 2px"></lr-export-button>`);
+    const trigger = el.shadowRoot!.querySelector('[part~="trigger"]')!;
+    expect(getComputedStyle(trigger).textTransform).to.equal('uppercase');
+    expect(getComputedStyle(trigger).letterSpacing).to.equal('2px');
+    el.style.removeProperty('--lr-export-button-text-transform');
+    el.style.removeProperty('--lr-export-button-letter-spacing');
+    expect(getComputedStyle(trigger).textTransform).to.equal('none');
+    expect(getComputedStyle(trigger).letterSpacing).to.equal('normal');
+  });
+
   const trigger = (el: LyraExportButton) =>
     el.shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!;
 
@@ -2440,4 +2451,13 @@ describe('lr-export-button delimiter and line ending', () => {
     el.columns = columns;
     expect(await exportedCsv(el)).to.equal("ID;Name\r\n'=1+1;ok");
   });
+});
+
+it('skips collection when a request removes the offered format', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+  let collections = 0;
+  el.getRows = () => { collections++; return rows; };
+  el.addEventListener('lr-export-request', () => { el.formats = ['json']; });
+  el.shadowRoot!.querySelector('button')!.click();
+  expect(collections).to.equal(0);
 });

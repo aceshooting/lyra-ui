@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import '../../lr-mention-popover.js';
+import { attachMentionTrigger } from '../../lr-mention-popover.js';
+import { ref } from 'lit/directives/ref.js';
 import type { LyraMentionItem, LyraMentionPopover, LyraMentionSelectDetail } from '../../lr-mention-popover.js';
 
 const meta: Meta = {
@@ -213,4 +214,20 @@ export const CandidateAdmissionLimit: Story = {
   render: () => staticDemo('mention-demo-admission', Array.from({ length: 10_001 }, (_, index) => ({
     suggestionId: `candidate-${index}`, label: `Candidate ${index + 1}`,
   }))),
+};
+
+export const LinkedTextField: Story = {
+  render: () => {
+    let dispose: (() => void) | undefined;
+    return html`<div ${ref(wrapper => {
+      dispose?.();
+      if (!wrapper) return;
+      const field = wrapper.querySelector('textarea')!;
+      const popover = wrapper.querySelector('lr-mention-popover')!;
+      dispose = attachMentionTrigger(field, popover, { trigger: '[[', closing: ']]', items: PEOPLE });
+    })}>
+      <label>Type [[ to link a person <textarea></textarea></label>
+      <lr-mention-popover></lr-mention-popover>
+    </div>`;
+  },
 };

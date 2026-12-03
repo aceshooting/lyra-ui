@@ -1,3 +1,7 @@
+import { nearestTimeSample, timeBandPath, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
+export type { LyraLiteChartTimeComparison, LyraLiteChartTimeReading } from './lite-chart-time-comparison.js';
+import { calendarTicks, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
+export type { LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
 import { renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { projectChartAnnotations } from './chart-input-projection.js';
@@ -40,7 +44,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getDateTimeFormat, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { decimalPlaces, finiteAdd, finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
@@ -484,6 +488,8 @@ export interface LyraLiteChartEventMap {
  *   number, label: string | undefined, value: number | null }` — same shape
  *   as `lr-chart`'s `lr-point-activate`.
  * @csspart base - The host's flex layout wrapper.
+ * @cssprop --lr-lite-chart-point-radius - Resting line point radius as a CSS length. Defaults to 4px.
+ * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused or selected point radius. Defaults to the resting radius.
  * @csspart description - Accessible chart summary; also the visible prepared-input loading/error message.
  * @csspart category-band - One accessible category annotation.
  * @csspart category-band-fill - The annotation rectangle.
@@ -572,6 +578,8 @@ export interface LyraLiteChartEventMap {
  *   keeping series apart. Declared on the swatch part rather than the host; the stripe width within
  *   a tile stays `--lr-border-width-thin`, so a larger step spaces the stripes further apart.
  *   Shared verbatim with `<lr-chart>` and `<lr-box-plot>`.
+ * @csspart time-band - Filled area between two prepared time series.
+ * @csspart time-readout - Shared readout for pointer and keyboard time comparisons.
  * @csspart sync-crosshair - Decorative category crosshair shown while a sync group is active.
  * @csspart category-target - The named button containing a category's bars in category interaction mode.
  * @csspart category-gap - One full-height placeholder for an explicitly missing category.
@@ -769,6 +777,65 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const fraction = lo === hi ? 0.5 : domainFraction(point.x, lo, hi);
     return plotX + (this.effectiveDirection === 'rtl' ? 1 - fraction : fraction) * plotW;
   }
+  /** Compare prepared lines across independent timestamps, with bound pairs, dashes and nearest-sample readouts. */
+  @property({ attribute: false }) timeComparison?: LyraLiteChartTimeComparison;
+
+  private comparisonBounds?: { left: number; width: number; min: number; max: number };
+  private comparisonOutputId = nextId('lite-chart-time-readout');
+
+  private showTimeReading(time?: number): void {
+    const output = this.renderRoot.querySelector<HTMLElement>('[part="time-readout"]');
+    if (!output) return;
+    const series = this.preparedModel?.series;
+    if (time === undefined || !series || !this.timeComparison || this.withoutTooltip) {
+      output.textContent = '';
+      return;
+    }
+    const rows = this.recordSample().seriesIndexes.map(index => {
+      const item = series[index]!;
+      const tolerance = this.timeComparison?.series?.[item.id]?.tolerance;
+      const nearest = nearestTimeSample(item, time, typeof tolerance === 'number' && Number.isFinite(tolerance) ? Math.max(0, tolerance) : Infinity);
+      return { id: item.id, label: item.label, sampleTime: nearest?.x ?? null, value: nearest?.y ?? null };
+    });
+    const formatted = callerFormatterText(this.timeComparison.format, time, rows);
+    const dateLabel = formatted === undefined && Number.isFinite(new Date(time).getTime())
+      ? getDateTimeFormat(this.effectiveLocale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(time)
+      : '';
+    const text = formatted ?? rows.map(row =>
+      this.localize('liteChartBarLabel', undefined, { series: row.label, label: dateLabel || formatChartValue(time, this.effectiveLocale),
+        value: row.value === null ? this.localize('noData') : formatChartValue(row.value, this.effectiveLocale) })).join(this.localize('chartSummarySeparator'));
+    if (output.textContent !== text) output.textContent = text;
+  }
+
+  private comparisonPointer(event: PointerEvent): void {
+    const bounds = this.comparisonBounds;
+    const matrix = this.svgEl?.getScreenCTM();
+    if (!bounds || !matrix || !bounds.width) return;
+    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const fraction = (position.x - bounds.left) / bounds.width;
+    if (fraction < 0 || fraction > 1 || position.y < this.syncPlot.y || position.y > this.syncPlot.y + this.syncPlot.height) {
+      this.showTimeReading();
+      return;
+    }
+    const t = this.effectiveDirection === 'rtl' ? 1 - fraction : fraction;
+    this.showTimeReading((1 - t) * bounds.min + t * bounds.max);
+  }
+
+  private renderCalendarTicks(plotX: number, plotW: number, y: number) {
+    const unit = this.timeAxis;
+    if (this.effectiveType !== 'line' || this.preparedModel?.kind !== 'series' || (unit !== 'hour' && unit !== 'day' && unit !== 'month')) return nothing;
+    const domains = this.preparedModel.series.flatMap(series => series.xDomain ? [series.xDomain] : []);
+    if (!domains.length) return nothing;
+    const min = Math.min(...domains.map(domain => domain.min));
+    const max = Math.max(...domains.map(domain => domain.max));
+    const limit = Math.max(1, Math.min(20, Math.floor(plotW / 85), typeof this.maxLabels === 'number' ? finiteCount(this.maxLabels, 1) : 20));
+    return calendarTicks(min, max, unit, limit, this.effectiveLocale).map(({ value, label }) => {
+      const fraction = min === max ? 0.5 : domainFraction(value, min, max);
+      const x = plotX + (this.effectiveDirection === 'rtl' ? 1 - fraction : fraction) * plotW;
+      const anchor = fraction < 0.1 ? 'start' : fraction > 0.9 ? 'end' : 'middle';
+      return svg`<text part="axis-label" data-axis="x" x=${x} y=${y} text-anchor=${anchor}>${label}</text>`;
+    });
+  }
   private preparedDescription(): string {
     const model = this.preparedModel;
     if (!model) return this.description ?? '';
@@ -777,12 +844,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       invalidCount: formatChartValue(model.invalidCount, this.effectiveLocale),
       displayedCount: formatChartValue(model.displayedCount, this.effectiveLocale),
     });
-    const domains = (this.preparedBaseModel ?? model).series.flatMap(series => {
+    const domains = (this.preparedBaseModel ?? model).series.flatMap((series, datasetIndex) => {
       if (!series.yDomain) return [];
       const first = series.samples[0]?.y ?? 0, last = series.samples.at(-1)?.y ?? 0;
+      const formatExtreme = (value: number, statistic: 'min' | 'max') =>
+        callerFormatterText(this.formatter, { value, surface: 'spoken', statistic, axis: 'y', datasetIndex, seriesLabel: series.label }) ??
+        formatChartValue(value, this.effectiveLocale);
       return [this.localize('chartSummary', undefined, { label: series.label,
         count: formatChartValue(series.counts.validCount, this.effectiveLocale),
-        min: formatChartValue(series.yDomain.min, this.effectiveLocale), max: formatChartValue(series.yDomain.max, this.effectiveLocale),
+        min: formatExtreme(series.yDomain.min, 'min'), max: formatExtreme(series.yDomain.max, 'max'),
         trend: this.localize(last > first ? 'chartTrendIncreasing' : last < first ? 'chartTrendDecreasing' : 'chartTrendFlat'),
       })];
     });
@@ -1067,6 +1137,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  is exactly `0`. Missing values follow nullStyle. Default
    *  `false` keeps a zero-height but focusable/titled bar. */
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
+  /** Draw locale-formatted UTC calendar ticks on prepared line series with epoch-millisecond x coordinates. */
+  @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
   /** Overrides the internal `PAD_LEFT` (36px) axis-gutter constant, or accepts `'auto'` to size the
    *  gutter from the exact formatted tick strings rendered in the current pass. Automatic sizing
    *  never shrinks below 36px. Fit layout bounds it to the smaller of 240px or 40% of the measured
@@ -1275,7 +1347,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (oldValue !== value && (name === 'style' || name === 'class')) {
       this.fitAxisTitles();
       this.fitCategoryLabels();
-      this.fitBandLabels();
+      this.fitPlotLabels();
     }
   }
 
@@ -1374,6 +1446,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private teardownConnection(): void {
+    if (this.comparisonBounds) this.showTimeReading();
     this.preparedRequests.refresh();
     this.preparedModel = this.preparedBaseModel = undefined;
     this.preparedEffective = undefined;
@@ -1476,6 +1549,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has('preparedData') || changed.has('timeComparison') || changed.has('hiddenDatasets') || changed.has('preparedView')) this.showTimeReading();
     const wasMounting = this.isMounting;
     this.preparedChanged = false;
     this.setAttribute('aria-busy', String(this.preparedPending));
@@ -1510,7 +1584,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (fitLabels) {
       this.fitAxisTitles();
       this.fitCategoryLabels();
-      this.fitBandLabels();
+      this.fitPlotLabels();
     }
     this.syncMeasuredLabelTargets();
     const dataChanged = syncKeys.some(name => changed.has(name));
@@ -1714,23 +1788,23 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.fitCategoryBatch(interiors);
   }
 
-  private fitBandLabels(): void {
+  private fitPlotLabels(): void {
     if (!this.isConnected || !this.svgEl?.getClientRects().length) return;
-    const labels = [...this.svgEl.querySelectorAll<SVGTextElement>('[part="category-band-label"]')].map(tick => {
+    const labels = [...this.svgEl.querySelectorAll<SVGTextElement>('text[data-label-center]')].map(tick => {
       const left = Number(tick.getAttribute('data-label-left'));
       const right = Number(tick.getAttribute('data-label-right'));
       return { tick, left, right, extent: right - left };
     });
     const widths = this.fitCategoryBatch(labels, true);
     labels.forEach(({ tick, left, right }, index) => {
-      const center = Number(tick.getAttribute('data-band-center'));
+      const center = Number(tick.getAttribute('data-label-center'));
       tick.setAttribute('x', String(categoryBandLabelX(center, left, right, Math.min(widths[index]!, right - left))));
     });
   }
 
   private syncMeasuredLabelTargets(): void {
     if (!this.resizeObserver || !this.svgEl) return;
-    const current = new Set(this.svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"], [part="category-band-label"]'));
+    const current = new Set(this.svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"], text[data-label-center]'));
     for (const title of this.measuredLabelTargets) {
       if (!current.has(title)) this.resizeObserver.unobserve(title);
     }
@@ -1754,7 +1828,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ) return;
       this.measuredLabelFrame = undefined;
       this.fitAxisTitles();
-      this.fitBandLabels();
+      this.fitPlotLabels();
     });
     this.measuredLabelFrame = frame;
   }
@@ -1816,7 +1890,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   /** `stroke-dasharray` for a line series, or `nothing` on a normal palette. */
   private markDash(index: number): string | typeof nothing {
-    if (!this.forcedColors()) return nothing;
+    if (!this.forcedColors()) {
+      const id = this.preparedModel?.kind === 'series' && this.timeAxis ? this.preparedModel.series[index]?.id : undefined;
+      const dash = id === undefined ? undefined : this.timeComparison?.series?.[id]?.dash;
+      if (dash === true) return '6 4';
+      return Array.isArray(dash) && dash.length > 0 && dash.length <= 16 && dash.every(value => Number.isFinite(value) && value >= 0) && dash.some(value => value > 0)
+        ? dash.join(' ') : nothing;
+    }
     const dash = forcedColorEncoding(index).dash;
     // The solid encoding has an empty dash list, which is not a valid `stroke-dasharray` value;
     // `none` is its explicit spelling and keeps that series' line unbroken.
@@ -1978,7 +2058,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private hasCustomDataTable(): boolean {
-    return hasSlottedChartDataTable(this);
+    // Keep the server's fallback through the first hydration render. The browser
+    // seed in willUpdate queues the correction once slot assignments are available.
+    return !this.renderSlotPresence(false) && hasSlottedChartDataTable(this);
   }
 
   /** The ordered set of eligible marks used by both keyboard navigation and
@@ -2281,6 +2363,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!marks[index]) return;
     this.activeMarkIndex = index;
     this.publishSyncMark(marks[index]!);
+    if (this.comparisonBounds) this.showTimeReading(this.preparedModel?.series[marks[index]!.datasetIndex]?.samples[marks[index]!.index]?.x);
     // `force: true` bypasses `<lr-live-region>`'s default throttle window --
     // each roving-tabindex move is its own discrete, user-driven navigation
     // event (not a streaming firehose), so it must land immediately rather
@@ -3184,12 +3267,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               part="point"
               cx=${xFor(i, di)}
               cy=${yFor(v)}
-              r="4"
               fill=${color}
               style=${styleMap({ color })}
               tabindex=${activeMarkIndex === markIndex ? '0' : '-1'}
               role="button"
               aria-label=${titleText}
+              aria-describedby=${this.timeComparison && this.timeAxis && prepared?.kind === 'series' && !this.withoutTooltip ? this.comparisonOutputId : nothing}
               aria-pressed=${selected ? 'true' : 'false'}
               ?data-selected=${selected}
               data-mark-index=${markIndex}
@@ -3209,10 +3292,31 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         stroke-dasharray=${this.markDash(di)}
       ></path>${dots}`;
     });
+    if (this.timeComparison && this.timeAxis && prepared?.kind === 'series') {
+      const domains = prepared.series.flatMap(series => series.xDomain ? [series.xDomain] : []);
+      const min = Math.min(...domains.map(domain => domain.min)), max = Math.max(...domains.map(domain => domain.max));
+      if (Number.isFinite(min) && Number.isFinite(max)) {
+        this.comparisonBounds = { left: plotX, width: plotW, min, max };
+        const x = (time: number) => {
+          const t = min === max ? 0.5 : domainFraction(time, min, max);
+          return plotX + (this.effectiveDirection === 'rtl' ? 1 - t : t) * plotW;
+        };
+        const bands = this.timeComparison.bands?.slice(0, recordSample.seriesIndexes.length).map(band => {
+          const low = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.lower);
+          const high = recordSample.seriesIndexes.find(i => prepared.series[i]?.id === band.upper);
+          if (low === undefined || high === undefined) return nothing;
+          const path = timeBandPath(prepared.series[low]!, prepared.series[high]!, x, yFor);
+          return path ? svg`<path part="time-band" role="img" aria-label=${band.label} d=${path}
+            fill=${this.colorFor(low, this.displayDatasets[low]!)} fill-opacity=${finiteRange(band.opacity ?? 0.2, 0.2, 0, 1)}></path>` : nothing;
+        });
+        return [bands, gaps, lines];
+      }
+    }
     return gaps.length ? [gaps, lines] : lines;
   }
 
   override render(): TemplateResult {
+    this.comparisonBounds = undefined;
     this.refreshPreparedModel();
     if (this.preparedInvalid) return html`<div part="base"><p part="description">${this.localize('chartPreparedUnavailable')}</p></div>`;
     // Lit already tracks every reactive input, including function-valued
@@ -3475,6 +3579,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }) : nothing;
     const annotations = !awaitingFitMeasurement ? renderLiteChartAnnotations(this.resolvedAnnotations(), {
       left: plotX, top: plotY, width: plotW, height: plotH,
+      fontSize: tickSize, locale: this.effectiveLocale,
       x: this.preparedModel?.kind === 'series' || n === 0 ? undefined : {
         min: 0, max: n - 1,
         position: value => {
@@ -3609,6 +3714,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${grid}
           ${xGrid}
           ${categoryLabels}
+          ${!awaitingFitMeasurement && showX ? this.renderCalendarTicks(plotX, plotW, plotY + plotH + tickOffset) : nothing}
           ${marks}
           ${annotations}
           ${!awaitingFitMeasurement && showY && this.yLabel
@@ -3668,6 +3774,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ?data-table-toggle=${this.dataTableToggle}
       >
         <svg
+          @pointermove=${this.comparisonBounds ? this.comparisonPointer : nothing}
+          @pointerleave=${this.comparisonBounds ? () => this.showTimeReading() : nothing}
+          @focusout=${this.comparisonBounds ? () => this.showTimeReading() : nothing}
           ?data-forced-colors=${this.forcedColors()}
           viewBox="0 0 ${plot.width} ${h}"
           style=${styleMap(!this.polar && this.layout === 'scroll' ? { 'inline-size': `${plot.width}px` } : {})}
@@ -3679,6 +3788,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ${this.renderForcedColorPatterns()}
           ${plot.content}
         </svg>
+        ${this.comparisonBounds && !this.withoutTooltip ? html`<output part="time-readout" aria-live="off" id=${this.comparisonOutputId}></output>` : nothing}
         <lr-live-region part="live-region"></lr-live-region>
         ${this.preparedDescription()
           ? html`<p part="description" id=${this.descriptionId} class="sr-only">${this.preparedDescription()}</p>`

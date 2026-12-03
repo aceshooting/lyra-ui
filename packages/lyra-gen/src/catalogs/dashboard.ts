@@ -1,3 +1,4 @@
+import { numberFormat, numberFormatProperties } from './number-format.js';
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
@@ -22,6 +23,20 @@ const progress = (tag: 'lr-progress-bar' | 'lr-progress-ring', useWhen: string, 
 });
 
 const tierOne: Readonly<Record<string, LyraGenComponent>> = {
+  'tile-map': {
+    tag: 'lr-tile-map',
+    properties: {
+      label, valueLabel: string(128), layout: choice('europe', 'world', 'us-states'), withDataTable: boolean,
+      regions: array(object({ code: string(12), value: number, label: string(256) }, ['code', 'value']), 256),
+      tiles: { type: 'object', properties: {}, additionalProperties: { type: 'array', items: count(63), minItems: 2, maxItems: 2 }, maxProperties: 256, propertyNames: { maxLength: 12 } },
+    },
+    required: ['label', 'regions'],
+    accessibleName: { required: true, properties: ['label'] },
+    useWhen: 'Compare regional values on equal-sized tiles without geometry or a basemap. Supply country codes, US postal state codes, or a custom code-to-grid-position record.',
+    examples: [example('regional-volume', 'tile-map', { label: 'Regional orders', regions: [{ code: 'DE', value: 32 }, { code: 'FR', value: 24 }] })],
+    load: () => import('@aceshooting/lyra-ui/components/lr-tile-map.js'),
+    documentation: documentation('lr-tile-map'),
+  },
   gauge: {
     tag: 'lr-gauge',
     properties: { label, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8) },
@@ -93,6 +108,30 @@ const treemapRoot = object({ id: identity, label, value: number, children: array
 const series = object({ label, data: array(nullableNumber, 200), fill: boolean, axis: choice('y', 'y2'), stack: string(64) }, ['label', 'data']);
 const loadChart = () => import('@aceshooting/lyra-ui/components/lr-chart.js');
 
+const panelSpan: LyraGenSchema = { anyOf: [count(2, 1), choice('full')] };
+
+const metricRowRole: LyraGenComponent = {
+  tag: 'div',
+  properties: {},
+  children: ['stat'],
+  useWhen: 'Place equally sized KPI cards across a responsive metric strip.',
+  examples: [{ id: 'metrics', type: 'metric-row', children: [
+    example('requests', 'stat', { label: 'Requests', value: '1,204' }),
+    example('errors', 'stat', { label: 'Errors', value: '12' }),
+  ] }],
+};
+
+const boardRole: LyraGenComponent = {
+  tag: 'div',
+  properties: {},
+  children: ['metric-row', 'panel'],
+  optionalChildren: ['metric-row'],
+  useWhen: 'Arrange a full-width metric strip and titled panels in a responsive dashboard. Use panel span 2 for a wide visual or table, or full for an entire row.',
+  examples: [{ id: 'board', type: 'board', children: [
+    { id: 'incidents', type: 'panel', props: { label: 'Recent incidents', span: 2 } },
+  ] }],
+};
+
 /** Host-owned controls of the `panel` role; generated content can never set or remove them. */
 export interface LyraGenDashboardPanelOptions {
   /** Show the maximize toggle that opens the card fullscreen and restores it. Defaults to `true`. */
@@ -106,7 +145,7 @@ export function dashboardPanelRole(options: LyraGenDashboardPanelOptions = {}): 
   const controls = Object.freeze({ expandable: options.expandable ?? true, collapsible: options.collapsible ?? false });
   return {
     tag: 'lr-widget',
-    properties: { label },
+    properties: { label, span: panelSpan },
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
     children: true,
@@ -202,7 +241,9 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
   },
   treemap: {
     tag: 'lr-treemap',
-    properties: { label, description: string(1024), nodes: { ...array(treemapRoot, 50), minItems: 1 } as LyraGenSchema, withDataTable: boolean, dataTableToggle: boolean },
+    properties: { label, format: numberFormat, description: string(1024), nodes: { ...array(treemapRoot, 50), minItems: 1 } as LyraGenSchema, withDataTable: boolean, dataTableToggle: boolean },
+    hostProperties: ['valueFormatter'],
+    prepareProperties: numberFormatProperties,
     required: ['label', 'nodes'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -246,7 +287,22 @@ const filterValue: LyraGenSchema = { type: 'object', properties: {}, additionalP
 const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   heatmap: {
     tag: 'lr-heatmap',
-    properties: { label, description: string(1024), valueLabel: string(256), data: object({ kind: choice('matrix'), rowLabels: array(string(256), 50), colLabels: array(string(256), 50), values: array(array(number, 50), 50) }, ['kind', 'rowLabels', 'colLabels', 'values']), scale: choice('linear', 'sqrt'), legendPlacement: choice('top', 'bottom'), withoutLegend: boolean, accessibleCells: boolean },
+    properties: {
+      label,
+      description: string(1024),
+      valueLabel: string(256),
+      data: object({ kind: choice('matrix'), rowLabels: array(string(256), 50), colLabels: array(string(256), 50), values: array(array(number, 50), 50) }, ['kind', 'rowLabels', 'colLabels', 'values']),
+      rowLabelWidth: { anyOf: [choice('auto'), { type: 'number', minimum: 0, maximum: 512 }] },
+      fitToWidth: boolean,
+      minCellSize: { type: 'number', minimum: 4, maximum: 128 },
+      maxCellSize: { type: 'number', minimum: 4, maximum: 128 },
+      cellRadius: { type: 'number', minimum: 0, maximum: 12 },
+      colLabelInterval: count(12, 1),
+      scale: choice('linear', 'sqrt'),
+      legendPlacement: choice('top', 'bottom'),
+      withoutLegend: boolean,
+      accessibleCells: boolean,
+    },
     required: ['label', 'data'],
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
@@ -292,7 +348,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
   },
 };
 
-const roles: Readonly<Record<string, LyraGenComponent>> = { panel: dashboardPanelRole(), ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles };
+const roles: Readonly<Record<string, LyraGenComponent>> = { board: boardRole, 'metric-row': metricRowRole, panel: dashboardPanelRole(), ...tierOne, ...tierTwo, ...tierThree, ...answerRoles, ...chartExtraRoles, ...technicalAnswerRoles, ...richAnswerRoles, ...answerMediaRoles };
 
 /** Roles added by the dashboard overlay, in a stable order. */
 export const dashboardRoleNames: readonly string[] = Object.freeze(Object.keys(roles));
@@ -300,5 +356,7 @@ export const dashboardRoleNames: readonly string[] = Object.freeze(Object.keys(r
 /** Overlay role definitions; throws when the base already defines one of them. */
 export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions } = {}): Readonly<Record<string, LyraGenComponent>> {
   for (const role of dashboardRoleNames) if (Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
-  return options.panel ? { ...roles, panel: dashboardPanelRole(options.panel) } : roles;
+  const configured = options.panel ? { ...roles, panel: dashboardPanelRole(options.panel) } : roles;
+  if (Object.hasOwn(base.components, 'stat')) return configured;
+  return { ...configured, 'metric-row': { ...metricRowRole, children: [], examples: [] } };
 }

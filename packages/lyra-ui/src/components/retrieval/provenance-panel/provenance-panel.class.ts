@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -61,23 +62,23 @@ const MAX_SECTION_ROWS = 500;
 function deriveSections(p: Readonly<LyraProvenance> | null) {
   return {
     entities: firstByRetrievalIdentity(
-      Array.isArray(p?.entities) ? p.entities : [],
+      isRuntimeArray(p?.entities) ? p.entities : [],
       (entity) => entity?.id
     ),
-    relationships: (Array.isArray(p?.relationships) ? p.relationships : []).filter(
+    relationships: (isRuntimeArray(p?.relationships) ? p.relationships : []).filter(
       (
         relationship
       ): relationship is Readonly<{ path: readonly LyraPathElement[] }> =>
         relationship !== null &&
         typeof relationship === 'object' &&
-        Array.isArray(relationship.path)
+        isRuntimeArray(relationship.path)
     ),
     communities: firstByRetrievalIdentity(
-      Array.isArray(p?.communities) ? p.communities : [],
+      isRuntimeArray(p?.communities) ? p.communities : [],
       (community) => community?.id
     ),
     chunks: firstByRetrievalIdentity(
-      Array.isArray(p?.chunks) ? p.chunks : [],
+      isRuntimeArray(p?.chunks) ? p.chunks : [],
       (chunk) => chunk?.id
     ),
   };

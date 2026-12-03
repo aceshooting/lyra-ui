@@ -101,6 +101,26 @@ async function keyboard(target: HTMLElement, key: string): Promise<void> {
 }
 
 describe('reviewed catalog rendered qualification', () => {
+  it('renders an alert without an open prop and honors an explicit closed state', async () => {
+    const node: LyraGenNode = { id: 'subject', type: 'alert', props: { variant: 'warning' }, text: 'Partial data for the current period.' };
+    const { subject: open } = await mount(node);
+    const openBase = query(open.shadowRoot!, '[part="base"]');
+    expect((open as LyraAlert).open).to.equal(true);
+    await waitUntil(() => !openBase.hidden && getComputedStyle(openBase).opacity === '1', 'Default alert becomes visible');
+    expect(openBase.getBoundingClientRect().height).to.be.greaterThan(0);
+    expect(open.textContent).to.include(node.text);
+
+    for (const closable of [true, false]) {
+      const { subject: closed } = await mount({ ...node, props: { open: false, closable } });
+      expect((closed as LyraAlert).open).to.equal(false);
+      expect(getComputedStyle(closed).display).to.equal('none');
+      expect(query(closed.shadowRoot!, '[part="base"]').getClientRects().length).to.equal(0);
+    }
+
+    const standalone = await fixture<LyraAlert>(html`<lr-alert>Ordinary component</lr-alert>`);
+    expect(standalone.open).to.equal(false);
+  });
+
   it('waits for a generated alert show lifecycle before measuring final contrast', async () => {
     await setReducedMotion('no-preference');
     const closed: LyraGenNode = { ...scenarios['alert']!, props: { ...scenarios['alert']!.props, open: false } };

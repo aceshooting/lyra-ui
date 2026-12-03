@@ -525,7 +525,10 @@ test('root census excludes independent helper classes and rejects namespace, def
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.equal(state.metadata.assignments['new-component-experimental'].length, 18);
+  assert.equal(state.metadata.assignments['new-component-experimental'].length, 26);
+  for (const tag of ['lr-description-list', 'lr-duration-input', 'lr-format-duration', 'lr-notification-list', 'lr-openapi-viewer', 'lr-recurrence-input', 'lr-section-nav', 'lr-tile-map']) {
+    assert.ok(state.metadata.assignments['new-component-experimental'].includes(tag), tag);
+  }
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-image-editor'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-transfer-manager'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-todo-list'));

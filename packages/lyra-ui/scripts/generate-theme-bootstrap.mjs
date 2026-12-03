@@ -40,6 +40,7 @@ function artifactPaths(packageDir) {
   return {
     builtModule: join(packageDir, 'dist', 'theme', 'theme.js'),
     asset: join(packageDir, 'dist', 'theme', 'theme-bootstrap.js'),
+    chromeAsset: join(packageDir, 'dist', 'theme', 'theme-color-bootstrap.js'),
     budget: join(packageDir, 'scripts', 'theme-bootstrap-budget.json'),
   };
 }
@@ -93,7 +94,7 @@ function readBudget(packageDir) {
  * exercises out-of-process for exactly that reason) since each caller reads the same on-disk file
  * within one process at most once.
  */
-export async function readBuiltThemeBootstrap(packageDir = defaultPackageDir) {
+async function readBuiltBootstraps(packageDir) {
   const { builtModule } = artifactPaths(packageDir);
   if (!existsSync(builtModule)) {
     throw new Error(`${builtModule} does not exist -- run \`pnpm run build\` first.`);
@@ -104,24 +105,34 @@ export async function readBuiltThemeBootstrap(packageDir = defaultPackageDir) {
   if (typeof lyraThemeBootstrap !== 'string' || lyraThemeBootstrap.length === 0) {
     throw new Error(`${builtModule} did not export a non-empty lyraThemeBootstrap string.`);
   }
-  return lyraThemeBootstrap;
+  const chrome = imported.createThemeColorBootstrap();
+  if (typeof chrome !== 'string' || !chrome) throw new Error('Empty browser color bootstrap.');
+  return { expected: lyraThemeBootstrap, chrome };
+}
+
+export async function readBuiltThemeBootstrap(packageDir = defaultPackageDir) {
+  return (await readBuiltBootstraps(packageDir)).expected;
 }
 
 export async function checkThemeBootstrapAsset(packageDir = defaultPackageDir) {
-  const { asset } = artifactPaths(packageDir);
-  const expected = await readBuiltThemeBootstrap(packageDir);
+  const { asset, chromeAsset } = artifactPaths(packageDir);
+  const { expected, chrome } = await readBuiltBootstraps(packageDir);
   const findings = [];
   if (!existsSync(asset) || readFileSync(asset, 'utf8') !== expected) {
     findings.push('dist/theme/theme-bootstrap.js is stale or missing relative to dist/theme/theme.js');
+  }
+  if (!existsSync(chromeAsset) || readFileSync(chromeAsset, 'utf8') !== chrome) {
+    findings.push('dist/theme/theme-color-bootstrap.js is stale or missing relative to dist/theme/theme.js');
   }
   findings.push(...themeBootstrapSafetyFindings(expected, readBudget(packageDir)));
   return { findings, expected };
 }
 
 export async function generateThemeBootstrapAsset(packageDir = defaultPackageDir) {
-  const { asset } = artifactPaths(packageDir);
-  const expected = await readBuiltThemeBootstrap(packageDir);
+  const { asset, chromeAsset } = artifactPaths(packageDir);
+  const { expected, chrome } = await readBuiltBootstraps(packageDir);
   writeFileSync(asset, expected);
+  writeFileSync(chromeAsset, chrome);
   return expected;
 }
 

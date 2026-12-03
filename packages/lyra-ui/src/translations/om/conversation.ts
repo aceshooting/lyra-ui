@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Ergaan xumurameera.',
   copyCode: 'Koodii garagalchi',
   copyCodeIndexed: 'Koodii {index} garagalchi',
-  copiedToClipboard: 'Gara kuusaa waraqaatti garagalchameera',
   codeRegion: 'Koodii',
   codeRegionIndexed: 'Koodii {index}',
   codeRegionWithLanguage: 'Koodii {language}',

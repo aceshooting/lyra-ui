@@ -71,3 +71,27 @@ describe('generated view instance limits', () => {
   });
 
 });
+
+it('rejects a mounted component tree when its host lowers the component count or depth, and restores it when unset', async () => {
+  const document: LyraGenView = { ...source(''), root: { id: 'group', type: 'stack', children: [
+    { id: 'first', type: 'text', text: 'First' }, { id: 'second', type: 'text', text: 'Second' },
+  ] } };
+  const host = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .document=${document}
+    .limits=${{ maxComponents: 3, maxComponentDepth: 2 }}></lr-gen-view>`);
+  await waitUntil(() => host.status === 'ready');
+  for (const [limits, code, path] of [
+    [{ maxComponents: 2 }, 'limit.components', '/root/children/1'],
+    [{ maxComponentDepth: 1 }, 'limit.component-depth', '/root/children/0'],
+  ] as const) {
+    const failed = oneEvent(host, 'lr-gen-error');
+    host.limits = limits;
+    const event = await failed;
+    expect(event.detail.diagnostics.map((item: { code: string; path: string }) => [item.code, item.path])).to.deep.equal([[code, path]]);
+    await host.updateComplete;
+    expect(host.status).to.equal('error');
+    expect(host.shadowRoot!.querySelectorAll('[data-gen-id]').length).to.equal(0);
+    host.limits = undefined;
+    await waitUntil(() => host.status === 'ready');
+    expect(host.elementForNode('second')?.textContent).to.equal('Second');
+  }
+});

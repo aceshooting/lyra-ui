@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Oszlop átméretezése: {label}',
   calendarPreviousMonth: 'Előző hónap',
   calendarNextMonth: 'Következő hónap',
+  calendarPreviousYear: 'Előző év',
+  calendarNextYear: 'Következő év',
+  calendarOpenMonth: '{month} megnyitása',
+  calendarDayEvents: {
+    one: '{count} esemény',
+    other: '{count} esemény',
+  },
   paginationPage: 'Oldal',
   paginationJumpToPage: 'Ugrás az oldalra: {page}',
   paginationPageSize: 'Elemek oldalanként',

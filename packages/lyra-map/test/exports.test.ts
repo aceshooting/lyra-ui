@@ -98,3 +98,10 @@ createSceneLayer(layerMap, customLayer, { signal: new AbortController().signal }
 createSceneLayer(map, { id: 'x', create: customLayer.create }, sceneLayerHost);
 sceneLayer.dispose();
 void [picked, layerItems, position];
+
+import { createFakeMap, FakeMarker, createFakeLyraMapHost } from '@aceshooting/lyra-map/testing';
+const fake = createFakeMap({ center: [2, 45], zoom: 4 });
+new FakeMarker().setLngLat(fake.getCenter()).addTo(fake);
+const fakeHost = createFakeLyraMapHost({ document, map: fake });
+document.body.append(fakeHost);
+fakeHost.addEventListener('lr-map-draw-complete', () => fakeHost.closeAnchor());

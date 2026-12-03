@@ -180,7 +180,7 @@ picker.mode = "gemstone";
 picker.items = order.map((key) => ({
   value: key,
   color: GEMSTONES[key].fill,
-  label: translateGemstone(key),
+  label: localizedGemstoneName(this, key),
   gemstone: key,
 }));
 picker.value = "ruby";
@@ -336,22 +336,21 @@ whole trigger, so the halo follows the gem's silhouette. The focus ring belongs 
 do not add a permanent circular selection border. Leave the popover's default content padding and
 arrow intact.
 
-This Lit template assumes `selected` is a `GemstoneKey`. `selectedAccentLabel(name)` is the
-application's localized, interpolated form of “Selected accent: {name}”; `translateGemstone()`
-provides the localized name. The same resulting label appears in the single heading and names the
-trigger, dialog, and radiogroup. `onAccentChange()` validates the string and updates application
-state:
+Pass the host element to `localizedGemstoneName()` so the swatches and trigger follow its locale.
+Resolve the selected-accent message with the same host and optional message overrides.
 
 ```ts
+import { localizedGemstoneName, resolveLyraString } from '@aceshooting/lyra-ui/localization.js';
+
 const items = GEMSTONE_KEYS.map((key) => ({
   value: key,
   color: GEMSTONES[key].fill,
-  label: translateGemstone(key),
+  label: localizedGemstoneName(this, key),
   gemstone: key,
 }));
 
-const name = translateGemstone(selected);
-const label = selectedAccentLabel(name);
+const name = localizedGemstoneName(this, selected);
+const label = resolveLyraString(this, 'styleSelectedAccent', undefined, undefined, { name });
 html`
   <lr-popover class="gemstone-accent-picker" placement="bottom-end"
     popup-role="dialog" aria-label=${label}>

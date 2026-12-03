@@ -347,6 +347,10 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   below `4` normalizes to `4`. When both clamps are set and `maxCellSize < minCellSize`, the ceiling
   wins. For both: a non-finite value, or an empty attribute, means unset rather than `0`, and unset
   (the default) reproduces the unclamped fit-to-width behavior exactly
+- `fitCalendarWindow: boolean = false` (attribute `fit-calendar-window`) — with `fitToWidth`, keeps
+  the newest whole calendar weeks that fit at the effective minimum cell size. Set `minCellSize`
+  to choose the floor. If the width is too small for one week, the newest week can overflow.
+  The window grows and shrinks with the allocation. It applies to evenly spaced calendar columns.
 - `valueLabel?: string` (attribute `value-label`) — absence uses the localized default. Every
   supplied string is literal, including `"value"` and `""`; unset the property/attribute to resume
   localization.
@@ -360,6 +364,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   and for nothing else, is not written while the legend is hidden, and is removed again if it had
   been. Cells, tooltips, keyboard interaction, selection and the generated accessible summary are
   unaffected — the summary already names the value label independently of the legend.
+- `withoutLegendCaption: boolean = false` (attribute `without-legend-caption`, reflected) — omits
+  the visible value caption. The value label remains in the accessible summary.
 - `legendPlacement: 'top' | 'bottom' = 'bottom'` (attribute `legend-placement`, reflected) — where
   the legend row renders. `'top'` puts it before the grid in DOM order (not just visually), so a
   tall or scrolling matrix keeps its key in view and reading order matches the layout; unsupported
@@ -619,6 +625,8 @@ calendar mode and before the first calendar draw; the same object is returned un
 geometry changes, at which point `lr-calendar-geometry-change` fires with that same frozen object as
 its `detail`, mirroring `matrixGeometry`/`lr-matrix-geometry-change`. With `data.columnX`/`data.rowY`,
 those callbacks position individual columns/rows instead of `padLeft`/`padTop` plus the gaps.
+With an active, nonempty fitted window, `visibleStart` and `visibleEnd` give the inclusive ISO
+dates at the edges of the painted weeks, including any leading and trailing no-data days.
 
 For a GitHub-style contribution graph with rounded, visibly spaced cells, stay in calendar mode and
 set `cell-gap-x="3" cell-gap-y="3" cell-radius="2"` — week columns, weekday/month labels, date

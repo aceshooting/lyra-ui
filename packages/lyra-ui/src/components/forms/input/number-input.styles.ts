@@ -1,4 +1,4 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, hoverFill, interactiveTransition, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -10,6 +10,32 @@ import { css } from 'lit';
  * floor in both axes, which a stacked pair could only meet by doubling the control row's height.
  */
 export const styles = css`
+  [part='keypad'] {
+    display: grid;
+    gap: var(--lr-space-xs);
+    margin-block-start: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  [part='keypad-output'] { text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .keypad-grid, .keypad-actions { display: grid; gap: var(--lr-space-xs); }
+  .keypad-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .keypad-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [part='keypad-key'] {
+    ${iconHitTarget}
+    ${interactiveTransition}
+    padding: var(--lr-space-xs);
+    color: var(--lr-color-text);
+    background-color: var(--lr-color-surface);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-radius: var(--lr-radius);
+    font: inherit;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  [part='keypad-key']:where(:disabled) { opacity: var(--lr-opacity-disabled); cursor: not-allowed; }
+  [part='keypad-key']:where(:not(:disabled)):hover { background-color: ${hoverFill('var(--lr-color-surface)')}; }
+  [part='keypad-key']:where(:not(:disabled)):active { background-color: ${activeFill('var(--lr-color-surface)')}; }
+  [part='keypad-key']:focus-visible { ${focusRing} }
   [part~='stepper-down'],
   [part~='stepper-up'] {
     flex: 0 0 auto;

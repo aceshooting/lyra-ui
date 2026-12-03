@@ -1,3 +1,4 @@
+// policy-allow(component-dependency: lr-icon): The worksheet tab group reaches the lean icon button through its drawer; the close SVG is slotted.
 export type { LyraAnchorKind } from '../internal/document-anchors.js';
 export type { TableViewerScrollMode } from './viewers/table-viewer-shared.js';
 export type { LyraAnchorTargetEventMap } from '../internal/anchor-target-base.js';

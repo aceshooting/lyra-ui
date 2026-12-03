@@ -1769,16 +1769,15 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           <div part="columns">
             ${columns ? columnOrder.map((name) => this.renderColumn(name, columns.get(name) ?? [])) : nothing}
           </div>
-          ${this.hasFooterSlot
-            ? html`<slot name="footer"></slot>`
-            : this.withNow
-              ? html`<button
-                  type="button"
-                  part="now-button"
-                  ?disabled=${this.effectiveDisabled || this.readonly}
-                  @click=${this.onNow}
-                >${this.localize('timeInputNow')}</button>`
-              : html`<slot name="footer"></slot>`}
+          <slot name="footer"></slot>
+          ${this.withNow && !this.hasFooterSlot
+            ? html`<button
+                type="button"
+                part="now-button"
+                ?disabled=${this.effectiveDisabled || this.readonly}
+                @click=${this.onNow}
+              >${this.localize('timeInputNow')}</button>`
+            : nothing}
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
         <span

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slaidi iliyotangulia',
   pptxViewerNextSlide: 'Slaidi inayofuata',
   pptxViewerSlideOf: 'Slaidi {current} kati ya {total}',
+  openapiViewerTryIt: 'Jaribu',
   documentViewerLabel: 'Kitazamaji cha nyaraka',
   documentViewerMissingSanitizer: 'Kitazamaji hiki kinahitaji kifurushi cha hiari "dompurify" kisakinishwe ili kuonyesha kwa usalama.',
   docxViewerLabel: 'Waraka wa Word',

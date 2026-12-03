@@ -78,6 +78,55 @@ it('makes a dynamically appended upgraded rich tab available after one updateCom
   expect(group.shadowRoot!.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-slot')).to.equal('second');
 });
 
+it('projects an asynchronously rendered descriptor only while the same group still owns it', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-tab-group><lr-tab panel="first">First</lr-tab></lr-tab-group>
+    <lr-tab-group><lr-tab panel="other">Other</lr-tab></lr-tab-group>
+  </div>`);
+  const [first, second] = wrapper.querySelectorAll('lr-tab-group');
+  const extra = document.createElement('lr-tab');
+  extra.panel = 'extra';
+  extra.textContent = 'Extra section';
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  // Lit permits a component to delay its first render by awaiting scheduleUpdate().
+  const scheduler = extra as unknown as { scheduleUpdate(): void | Promise<void> };
+  const ordinary = scheduler.scheduleUpdate.bind(extra);
+  scheduler.scheduleUpdate = async () => { await gate; await ordinary(); };
+  try {
+    first!.append(extra);
+    await waitUntil(() => !!extra.assignedSlot && !extra.hasUpdated);
+    await nextFrame();
+    expect(names(first!)).to.deep.equal(['First']);
+    second!.append(extra);
+    await waitUntil(() => extra.assignedSlot?.getRootNode() === second!.shadowRoot);
+    release();
+    await Promise.all([first!.updateComplete, second!.updateComplete, extra.updateComplete]);
+    expect(names(first!)).to.deep.equal(['First']);
+    expect(names(second!)).to.deep.equal(['Other', 'Extra section']);
+    expect(first!.focusTab('extra')).to.equal(false);
+    expect(second!.focusTab('extra')).to.equal(true);
+    expect(second!.active).to.equal('extra');
+  } finally {
+    release();
+  }
+});
+
+it('keeps an ignored duplicate descriptor from focusing or blurring the canonical tab', async () => {
+  const group = await fixture<LyraTabGroup>(html`<lr-tab-group>
+    <lr-tab panel="shared">Canonical</lr-tab><lr-tab panel="shared">Duplicate</lr-tab>
+    <lr-tab-panel name="shared">Shared content</lr-tab-panel>
+  </lr-tab-group>`);
+  const duplicate = group.querySelectorAll('lr-tab')[1]!;
+  const button = group.shadowRoot!.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  await focusByKeyboard(duplicate);
+  expect(group.shadowRoot!.activeElement === null).to.equal(true);
+  await focusByKeyboard(button);
+  duplicate.blur();
+  expect(group.shadowRoot!.activeElement === button).to.equal(true);
+  expect(names(group)).to.deep.equal(['Canonical']);
+});
+
 async function mountReadyDescriptors() {
   const wrapper = await fixture<HTMLDivElement>(html`<div>
     <lr-tab panel="purchase-order"><span>Purchase order</span></lr-tab>

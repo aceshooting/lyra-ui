@@ -44,7 +44,6 @@ export const LYRA_DEFAULT_codeRegionWithLanguageIndexed: LyraMessage = '{languag
 export const LYRA_DEFAULT_composerLabel: LyraMessage = 'Message';
 export const LYRA_DEFAULT_composerPlaceholder: LyraMessage = 'Ask anything…';
 export const LYRA_DEFAULT_conversationActionWithTitle: LyraMessage = '{action}: {title}';
-export const LYRA_DEFAULT_copiedToClipboard: LyraMessage = 'Copied to clipboard';
 export const LYRA_DEFAULT_copyCode: LyraMessage = 'Copy code';
 export const LYRA_DEFAULT_copyCodeIndexed: LyraMessage = 'Copy code {index}';
 export const LYRA_DEFAULT_deleteConversation: LyraMessage = 'Delete conversation';

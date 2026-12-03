@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
@@ -330,7 +331,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     // below: the guard tracks that a write happened, not that a value differs. See
     // {@link toggleGuard}.
     markVetoGuardWrite(this.toggleGuard);
-    const requested = Array.isArray(next)
+    const requested = isRuntimeArray(next)
       ? next.filter((entry): entry is string => typeof entry === 'string')
       : [];
     // Children may not have upgraded yet -- a template binding runs before slotted content is

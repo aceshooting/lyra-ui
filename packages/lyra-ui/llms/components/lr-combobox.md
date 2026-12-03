@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify` — see `llms/peers.md`
-- **Themeable via** 43 parts, 53 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 43 parts, 58 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `combobox`: `--lr-combobox-gap`, `--lr-combobox-radius`; `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-combobox-option-badge-bg`
 - **Documented with** `lr-option` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -17,6 +17,8 @@
 ---
 
 ## `lr-combobox` / `lr-option`
+
+The trigger takes its vertical inset from `--lr-form-control-padding-block` at each size.
 
 The editable combobox uses native first-strong text direction when populated. An empty field inherits direction. Explicit host `dir="ltr"` or `dir="rtl"` overrides value-based direction. Labels and controls follow the surrounding layout.
 
@@ -336,6 +338,12 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   same setting under its upstream name.
   Unset, it stays `200`, where Web Awesome's `filter-debounce` defaults to `250`; write
   `filter-debounce="250"` to match that timing.
+- `staleResults: 'keep' | 'loading' = 'keep'` (attribute `stale-results`) — with `source` or
+  `dataSource`, set `loading` to replace the previous query's suggestions with the localized
+  loading row as soon as the query changes. The previous suggestions cannot be selected by
+  click or keyboard while the new query is debouncing or in flight. Closing the listbox
+  cancels the pending request in this mode. Queries below the configured minimum do not
+  leave the loading row visible. The default `keep` retains previous suggestions during debounce.
 - `dataSource: ((request: ComboboxRequest) => Promise<ComboboxOptions> | ComboboxOptions) | null = null`
   (attribute: false) — the single-argument provider shape: it receives `{ query, signal }` and returns
   option objects (`{ value, label, disabled? }` plus any `source` row field), option elements, a
@@ -560,6 +568,14 @@ name). `dialog` is one of the four popup roles WAI-ARIA lets a `role="combobox"`
 expanded `aria-controls` target keeps a valid owner while holding a retry `button` that is not a
 legal listbox child. A successful retry restores `role="listbox"`.
 
+For a search-and-jump command, set `clearOnSelect` (`clear-on-select`) on a single `lr-combobox`.
+An accepted row pick closes the list and clears the query, selection and submitted
+value. Read the pick from `lr-change.detail` even when the same row is used
+repeatedly. With `commit="text"`, its value is the label. The subsequent
+`lr-select` detail contains the original row's `value`, `row`, and `data`;
+`lr-activate` follows. A canceled `lr-change-request` preserves the edit.
+Multiple selection, typed custom values and programmatic writes retain their usual behavior.
+
 **The clear button covers two axes, and announces only the one that moved.** A combobox owns both a
 committed selection and an in-progress filter query, so the button renders whenever either has
 something to clear, and one press clears both:
@@ -718,6 +734,10 @@ The shared field halo `--lr-form-control-focus-shadow` (default `none`) paints a
 while this control is focused — one name for every field-shaped control in the library, so a
 halo is configured once instead of per component. It is additive: the focus outline and
 border cue are the accessibility answer to focus and are never replaced by it.
+
+The popup shares `--lr-select-listbox-padding`, `--lr-select-option-padding`,
+`--lr-select-option-min-block-size` and `--lr-select-option-radius` across `lr-select`,
+`lr-combobox` and `lr-model-select`. Unset, option spacing follows the component's usual size tier.
 
 `--lr-combobox-option-active-bg` (default `var(--lr-color-brand-quiet)`) recolors the background of
 a hovered or keyboard-active `[part='option']` row — the same per-component indirection

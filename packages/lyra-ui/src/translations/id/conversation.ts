@@ -39,7 +39,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Pesan selesai.',
   copyCode: 'Salin kode',
   copyCodeIndexed: 'Salin kode {index}',
-  copiedToClipboard: 'Disalin ke papan klip',
   codeRegion: 'Kode',
   codeRegionIndexed: 'Kode {index}',
   codeRegionWithLanguage: 'Kode {language}',

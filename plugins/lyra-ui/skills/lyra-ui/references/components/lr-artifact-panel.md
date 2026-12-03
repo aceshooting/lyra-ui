@@ -37,10 +37,15 @@ viewed version's id, or `null` for "the latest version." Removing the named vers
 property to `null` without a user-action event, so reinserting that id cannot unexpectedly repin it.
 `hideRestore: boolean = false` (attribute `hide-restore`, reflected) — omit the built-in Restore
 action while keeping version navigation, labels, and announcements available. Toggling it preserves
-the selected version and history. This controls presentation; the host still authorizes restoration.
+the selected version and history. The host still authorizes restoration.
+`disabled: boolean = false` (reflected) — disables preview/code, previous/next, Restore, Copy, and
+Download. Slotted content and slotted actions stay interactive. The host can still assign the
+view and version state. A disabled panel reconciles version changes silently and clears pending
+copy feedback.
 `streaming: boolean = false` (reflected) — whether the artifact is still being generated; sets
 `aria-busy` on the body and shows a text indicator (not animated, so it stays legible under reduced
-motion). `copyText: string = ''` (attribute `copy-text`) — the text copied to the clipboard by the
+motion). Set `disabled` alongside `streaming` when generation should also disable the built-in controls.
+`copyText: string = ''` (attribute `copy-text`) — the text copied to the clipboard by the
 copy button; empty hides the button. `downloadSrc: string = ''` (attribute `download-src`) — the
 download URL, sanitized through `safeDownloadHref()` (`http:`/`https:`/`blob:` only — narrower than
 the media/resource allowlist, which also permits `data:`); an empty value hides the button. The
@@ -60,7 +65,7 @@ navigation and the built-in copy/download buttons.
 press changes `view`; `preventDefault()` keeps the current view), `lr-artifact-view-change` (`detail: { view }`), `lr-version-change` (`detail: { versionId }`,
 fired when the previous/next navigation moves to a different version, and after an update in which a
 `versions` reassignment dropped the active version id — `activeVersionId` resets to `null`, meaning "the
-latest version", and the event names that latest version; an empty `versions` list fires nothing), `lr-restore` (`detail: {
+latest version", and the event names that latest version; an empty `versions` list or a disabled panel fires nothing), `lr-restore` (`detail: {
 versionId }`, fired by the restore-this-version button only while `hideRestore` is false; mutates
 nothing itself), `lr-copy`
 (`detail: { ok: true, text }`, after the clipboard write fulfills), `lr-error` plus

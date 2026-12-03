@@ -48,3 +48,27 @@ it('keeps fixed intervals and named series colors from the server table to the f
   last.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect((await activated).detail).to.deep.include({ binRange: [60, 100], upperInclusive: true, value: 2 });
 });
+
+it('projects an authored data table through the builtin histogram on the server and after hydration', async () => {
+  const template = html`<lr-histogram renderer="builtin" bins="2" data-table-toggle .samples=${[
+    { value: 1, category: 'North' }, { value: 3, category: 'South' },
+  ]}>
+    <table slot="data-table">
+      <caption>Exact histogram counts</caption>
+      <thead><tr><th scope="col">Count</th></tr></thead>
+      <tbody><tr><td>2</td></tr></tbody>
+    </table>
+  </lr-histogram>`;
+  const assignedCaption = (root: ShadowRoot) => root.querySelector<HTMLSlotElement>('slot[name="data-table"]')
+    ?.assignedElements({ flatten: true })[0]?.querySelector('caption')?.textContent;
+  const server = await ssrStaticDocument(template);
+  expect(assignedCaption(plotRoot(server.querySelector('lr-histogram')!))).to.equal('Exact histogram counts');
+
+  const histogram = await ssrFixture<LyraHistogram>(template);
+  const root = plotRoot(histogram);
+  await waitUntil(() => assignedCaption(root) === 'Exact histogram counts' && root.querySelector('table') === null);
+  const toggle = root.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+  toggle.click();
+  await waitUntil(() => toggle.getAttribute('aria-expanded') === 'true');
+});

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slaid sebelumnya',
   pptxViewerNextSlide: 'Slaid seterusnya',
   pptxViewerSlideOf: 'Slaid {current} daripada {total}',
+  openapiViewerTryIt: 'Cuba',
   documentViewerLabel: 'Papar dokumen',
   documentViewerMissingSanitizer: 'Papar ini memerlukan pakej pilihan "dompurify" dipasang untuk memaparkan kandungan dengan selamat.',
   docxViewerLabel: 'Dokumen Word',

@@ -19,3 +19,5 @@ export type CatalogPreparedColumns = readonly {
 export type CatalogGridData = LyraDataGrid<CatalogTableRow>['data'];
 export type CatalogGridColumns = LyraDataGrid<CatalogTableRow>['columns'];
 export type CatalogFilterValue = LyraFilterBar['value'];
+
+export type CatalogAutoGutter = number | 'auto' | undefined;

@@ -2111,6 +2111,20 @@ it('announces each accepted slide change politely, but not the initial load', as
   } finally { restore(); }
 });
 
+it('announces the final page when a slide-change listener redirects navigation', async () => {
+  const fake = fakeModule(3), restore = stubFetch();
+  try {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    el.loadRenderer = async () => fake.module;
+    await loadDeck(el, 'https://example.test/redirected.pptx', fake.calls);
+    const before = sinkTexts().length;
+    el.addEventListener('lr-slide-change', () => { el.page = 3; }, { once: true });
+    await el.goToSlide(1);
+    await waitUntil(() => sinkTexts().slice(before).includes('Slide 3 of 3'), 'redirected page announced');
+    expect(sinkTexts().slice(before)).not.to.include('Slide 2 of 3');
+  } finally { restore(); }
+});
+
 for (const retirement of ['replaced', 'disconnected'] as const) {
   it(`contains an ${retirement} navigation rejection without damaging the current presentation`, async () => {
     const old = fakeModule(2), fresh = fakeModule(3), restore = stubFetch();

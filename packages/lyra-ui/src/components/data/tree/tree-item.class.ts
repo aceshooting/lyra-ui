@@ -1,6 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -715,13 +715,14 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   private commitExpanded(expanded: boolean): void {
     if (this.expanded === expanded) return;
-    this.lifecycleGeneration++;
+    const generation = ++this.lifecycleGeneration;
     this.cancelLifecycleTimer();
     this._collapsing = !expanded;
     this.expanded = expanded;
     this.emit(expanded ? 'lr-expand' : 'lr-collapse', { item: this });
-    this.emit('lr-node-toggle', { nodeId: this.nodeId, expanded });
-    this.scheduleAfterEvent(expanded, this.lifecycleGeneration);
+    if (generation !== this.lifecycleGeneration) return;
+    this.emit('lr-node-toggle', { nodeId: this.nodeId, expanded: this.expanded });
+    if (generation === this.lifecycleGeneration && this.expanded === expanded) this.scheduleAfterEvent(expanded, generation);
   }
 
   private beginLazyLoad(): void {
@@ -851,8 +852,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    */
   select(): void {
     if (this.isDisabled) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.emit('lr-node-select', { nodeId: this.nodeId });
-    this.focus();
+    if (retainsFocus()) this.focus();
   }
 
   /** Activates the same row-selection path as a pointer click, with disabled gating. */

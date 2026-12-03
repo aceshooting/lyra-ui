@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-button.js';
 
 const base = (el: Element): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
@@ -31,6 +31,19 @@ describe('lr-button line height and link tokens', () => {
     expect(getComputedStyle(link).minBlockSize).to.equal('30px');
     await hoverUntilMatched(link, 'the pointer reaches the link');
     await waitUntil(() => getComputedStyle(link).textDecorationLine === 'underline', 'hover shows the underline');
+  });
+
+  it('themes link hover and press colors without repainting the resting text or fill', async () => {
+    const el = await fixture<HTMLElement>(html`<lr-button data-lr-theme-scope appearance="link"
+      style="--lr-transition-fast: 0ms; --lr-button-accent: rgb(1, 2, 3); --lr-button-link-hover-color: rgb(4, 5, 6); --lr-button-link-active-color: rgb(7, 8, 9)">Read more</lr-button>`);
+    const link = base(el);
+    expect(getComputedStyle(link).color).to.equal('rgb(1, 2, 3)');
+    await hoverUntilMatched(link, 'the pointer reaches the link');
+    await waitUntil(() => getComputedStyle(link).color === 'rgb(4, 5, 6)', 'hover uses the link color override');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => link.matches(':active') && getComputedStyle(link).color === 'rgb(7, 8, 9)', 'press uses its own link color override');
+    expect(getComputedStyle(link).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    await sendMouse({ type: 'up' });
   });
 
   it('--lr-button-link-hover-text-decoration owns the hover state', async () => {

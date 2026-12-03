@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 6 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `start`: `--lr-chip-icon-size`
 - **Documented with** `lr-chip-group` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -129,7 +129,9 @@ the chip reads those generic slots and never names a variant, and sets its borde
 `--lr-chip-pressed-border-color` (border color while pressed/selected — falls back to
 `--lr-chip-accent`), `--lr-chip-pressed-bg` (background color while pressed/selected — falls
 back to `--lr-chip-bg`; a selected chip's hover/press wash mixes from it, an unselected toggleable
-chip's from `--lr-chip-bg`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
+chip's from `--lr-chip-bg`),
+`--lr-chip-border-width` (default `var(--lr-border-width-thin)`) and `--lr-chip-line-height`
+(default `var(--lr-line-height-snug)`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
 `--lr-chip-padding-inline`, `--lr-chip-gap`, `--lr-chip-icon-size` (all five have private defaults
 that follow each `size`, so setting one on the element or a theme ancestor remains authoritative; the
 `m` defaults are `--lr-font-size-sm` / `--lr-size-0-25rem` / `--lr-space-s` / `--lr-space-xs` /

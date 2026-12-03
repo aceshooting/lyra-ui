@@ -17,6 +17,8 @@
 
 ## `lr-markdown-core`
 
+For a complete conversation shell with this renderer, see the core registration under `lr-agent-workspace` below.
+
 Assign a new `languages` map to update available grammars.
 Math rendering caps explicit sizes at 20 em and macro expansion at 1,000. Targeted HTML forms receive the same `rel` protection as links.
 

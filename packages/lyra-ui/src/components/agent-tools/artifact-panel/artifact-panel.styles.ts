@@ -69,20 +69,20 @@ export const styles = css`
   [part='restore-button'], [part='copy-button'], [part='download-button'] {
     font-size: var(--lr-font-size-xs);
   }
-  [part='view-button']:hover:not([aria-pressed='true']) {
+  [part='view-button']:hover:where(:not(:disabled, [aria-pressed='true'])) {
     background: var(--lr-color-brand-quiet);
     color: var(--lr-color-brand);
   }
   /* Pressed pushes the hovered tint a further --lr-color-mix-active toward --lr-color-mix-partner,
      which follows the text colour, so it reads as a distinctly deeper step than hover in both
      themes. */
-  [part='view-button']:active:not([aria-pressed='true']) {
+  [part='view-button']:active:where(:not(:disabled, [aria-pressed='true'])) {
     background: ${activeFill('var(--lr-color-brand-quiet)')};
   }
-  [part='view-button']:where([aria-pressed='true']):hover {
+  [part='view-button']:where([aria-pressed='true']:not(:disabled)):hover {
     background: ${hoverFill('var(--lr-artifact-panel-view-active-bg, var(--lr-color-brand-quiet))')};
   }
-  [part='view-button']:where([aria-pressed='true']):active {
+  [part='view-button']:where([aria-pressed='true']:not(:disabled)):active {
     background: ${activeFill('var(--lr-artifact-panel-view-active-bg, var(--lr-color-brand-quiet))')};
   }
   [part='view-button']:focus-visible {
@@ -127,6 +127,7 @@ export const styles = css`
   [part='version-next']:focus-visible {
     ${focusRing}
   }
+  [part='view-button']:disabled,
   [part='version-previous']:disabled,
   [part='version-next']:disabled {
     ${disabledControl}

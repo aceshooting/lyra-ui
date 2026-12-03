@@ -1499,3 +1499,15 @@ it("paints the overlay panel from the shared modal surface family", async () => 
     await el.updateComplete;
   }
 });
+
+it('tracks visible heading text across the header child shadow root', async () => {
+  const label = document.createElement('span');
+  label.slot = 'header';
+  const nested = label.attachShadow({ mode: 'open' });
+  nested.textContent = 'Filters';
+  const el = await fixture<LyraResponsivePanel>(html`<lr-responsive-panel mode="overlay" open>${label}</lr-responsive-panel>`);
+  const panel = el.shadowRoot!.querySelector('[part="panel"]')!;
+  await waitUntil(() => panel.getAttribute('aria-label') === 'Filters');
+  nested.textContent = 'Sort options';
+  await waitUntil(() => panel.getAttribute('aria-label') === 'Sort options');
+});

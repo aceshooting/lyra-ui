@@ -3,6 +3,7 @@ import '../../lr-table.js';
 import '../../lr-select.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { contrastRatio } from '../../../../test/color-contrast.js';
 import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 // Registers the real shipped `ar` catalog's `data` slice so the `lang="ar-EG"` resize-value
 // test below (which only overrides `resizeValuePixels`) can render without tripping the
@@ -1208,6 +1209,42 @@ describe('heat-tint mode', () => {
     const untintedBackground = getComputedStyle(untintedCell).backgroundColor;
     expect(tintedBackground).to.not.equal(untintedBackground);
     expect(tintedBackground).to.not.equal('rgba(0, 0, 0, 0)');
+  });
+
+  it('keeps heat text readable across intensities, semantic ramps and color modes', async () => {
+    const theme = await fetch(new URL('../../../theme.css', import.meta.url));
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(await theme.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, sheet];
+    try {
+      const wrapper = await fixture<HTMLElement>(html`<section data-lr-theme-scope><lr-table></lr-table></section>`);
+      const table = wrapper.querySelector<LyraTable<Row>>('lr-table')!;
+      table.pageSize = 25;
+      table.columns = heatColumns;
+      table.rows = Array.from({ length: 21 }, (_, score) => ({ ...rows[0]!, id: String(score), score }));
+      await table.updateComplete;
+      const cells = table.shadowRoot!.querySelectorAll<HTMLElement>('[data-heat]');
+      expect(cells.length).to.equal(21);
+      for (const mode of ['light', 'dark']) {
+        wrapper.setAttribute('data-lr-mode', mode);
+        for (const variant of ['brand', 'success', 'warning', 'danger']) {
+          if (variant === 'brand') {
+            table.style.removeProperty('--lr-table-heat-tint-lo');
+            table.style.removeProperty('--lr-table-heat-tint-hi');
+          } else {
+            table.style.setProperty('--lr-table-heat-tint-lo', `var(--lr-color-${variant}-quiet)`);
+            table.style.setProperty('--lr-table-heat-tint-hi', `var(--lr-color-${variant})`);
+          }
+          for (const cell of cells) {
+            const style = getComputedStyle(cell);
+            expect(contrastRatio(style.color, style.backgroundColor), `${mode} ${variant}: ${cell.textContent}`).to.be.at.least(4.5);
+          }
+        }
+      }
+    } finally {
+      document.adoptedStyleSheets = previousSheets;
+    }
   });
 
   it('inherits heat-tint endpoints from an ancestor and paints them on cells', async () => {

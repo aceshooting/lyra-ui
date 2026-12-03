@@ -7,6 +7,7 @@ import './lr-button.js';
 import './lr-icon-button.js';
 
 defineLazyChildren('condition-builder', {
+  'number-input': () => import('./lr-number-input.js'),
   input: () => import('./lr-input.js'),
   'date-input': () => import('./lr-date-input.js'),
   combobox: () => import('./lr-combobox.js'),

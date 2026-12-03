@@ -143,7 +143,7 @@ export const styles = css`
   :where([part="body"]):hover {
     outline-width: var(
       --lr-tool-select-dialog-body-hover-outline-width,
-      var(--lr-border-width-thin)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))
     );
     outline-style: var(
       --lr-tool-select-dialog-body-hover-outline-style,
@@ -151,7 +151,7 @@ export const styles = css`
     );
     outline-color: var(
       --lr-tool-select-dialog-body-hover-outline-color,
-      var(--lr-color-border)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     outline-offset: var(
       --lr-tool-select-dialog-body-hover-outline-offset,

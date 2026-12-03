@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Owahi ukuran kolom {label}',
   calendarPreviousMonth: 'Sasi sadurunge',
   calendarNextMonth: 'Sasi sabanjure',
+  calendarPreviousYear: 'Taun sadurunge',
+  calendarNextYear: 'Taun sabanjure',
+  calendarOpenMonth: 'Bukak {month}',
+  calendarDayEvents: {
+    other: '{count} acara',
+  },
   paginationPage: 'Kaca',
   paginationJumpToPage: 'Lumpat menyang kaca {page}',
   paginationPageSize: 'Item saben kaca',

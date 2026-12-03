@@ -158,7 +158,8 @@ Plus shared tokens `--lr-space-xs`, `--lr-space-s`,
 **Optional peer deps:** none.
 
 Also exported from the package root (and from `components/media/attachment-chip/file-size.js`):
-`formatFileSize(bytes: number, locale?: string): string`. It scales on binary (1024) rungs through
+`formatFileSize(bytes: number, locale?: string, options?: { readonly unitNames?: LyraFormatBytesUnitNames }): string`.
+Choose `unitNames: 'iec'` to display IEC symbols such as KiB. By default it scales on binary (1024) rungs through
 PB and words the unit through `Intl.NumberFormat` with at most one fraction digit, exactly like
 `<lr-format-bytes unit-step="1024">`: `512` → `"512 B"`, `1536` → `"1.5 kB"`, `2415919` →
 `"2.3 MB"` in English. An omitted or `'auto'` locale follows the active `setLyraLocale()` locale.

@@ -24,16 +24,17 @@ export const styles = css`
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--lr-space-2xs);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: var(--lr-space-2xs) var(--lr-space-s);
   }
 
   /* The bar and the label share the first grid cell, so the label reads over its own bar and the
      value keeps a column of its own at the row's end. */
   [part='row'] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
     column-gap: var(--lr-space-s);
     min-inline-size: 0;
@@ -136,7 +137,10 @@ export const styles = css`
   [part='label'] bdi,
   [part='label'] ::slotted(*) {
     color: var(--lr-color-text);
-    background-color: var(--lr-color-surface);
+    text-shadow: var(--lr-size-1px) 0 var(--lr-color-surface),
+      calc(-1 * var(--lr-size-1px)) 0 var(--lr-color-surface),
+      0 var(--lr-size-1px) var(--lr-color-surface),
+      0 calc(-1 * var(--lr-size-1px)) var(--lr-color-surface);
   }
 
   [part='marker'] {

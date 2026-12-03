@@ -458,6 +458,82 @@ describe("lr-card", () => {
     expect(outwardClicks).to.equal(2);
   });
 
+  it('delivers a trusted middle click on slotted text to the stretched link', async () => {
+    const card = await fixture<LyraCard>(html`<lr-card href="#details"><span>Details</span></lr-card>`);
+    const anchor = card.shadowRoot!.querySelector('a')!;
+    const content = card.querySelector('span')!;
+    const rect = content.getBoundingClientRect();
+    let trusted = false;
+    anchor.addEventListener('auxclick', event => {
+      event.preventDefault();
+      trusted = event.isTrusted && event.button === 1;
+    }, { once: true });
+    try {
+      await sendMouse({ type: 'click', button: 'middle', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+      await waitUntil(() => trusted);
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('leaves a trusted middle press on a nested link with its own destination', async () => {
+    const card = await fixture<LyraCard>(html`
+      <lr-card href="#details"><a href="#download">Download</a></lr-card>
+    `);
+    const cardLink = card.shadowRoot!.querySelector('a')!;
+    const download = card.querySelector('a')!;
+    let capturedByCard = false;
+    let downloads = 0;
+    let cardActivations = 0;
+    card.addEventListener('pointerdown', event => { capturedByCard = cardLink.hasPointerCapture(event.pointerId); });
+    cardLink.addEventListener('auxclick', event => { cardActivations++; event.preventDefault(); });
+    download.addEventListener('auxclick', event => {
+      if (event.isTrusted && event.button === 1) downloads++;
+      event.preventDefault();
+    });
+    const rect = download.getBoundingClientRect();
+    try {
+      await sendMouse({ type: 'click', button: 'middle', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+      await waitUntil(() => downloads === 1);
+      expect(capturedByCard).to.equal(false);
+      expect(cardActivations).to.equal(0);
+    } finally { await resetMouse(); }
+  });
+
+  it('honors a canceled pointer press on linked text before taking pointer capture', async () => {
+    const card = await fixture<LyraCard>(html`<lr-card href="#details"><span>Details</span></lr-card>`);
+    const content = card.querySelector('span')!;
+    const link = card.shadowRoot!.querySelector('a')!;
+    let pointerId: number | undefined;
+    content.addEventListener('pointerdown', event => { event.preventDefault(); pointerId = event.pointerId; });
+    card.addEventListener('auxclick', event => event.preventDefault(), { capture: true });
+    const rect = content.getBoundingClientRect();
+    try {
+      await sendMouse({ type: 'move', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+      await sendMouse({ type: 'down', button: 'middle' });
+      await waitUntil(() => pointerId !== undefined);
+      expect(link.hasPointerCapture(pointerId!)).to.equal(false);
+    } finally { await resetMouse(); }
+  });
+
+  it('preserves modifier keys and the middle button when forwarding content activation', async () => {
+    const card = await fixture<LyraCard>(html`<lr-card href="#details"><span>Details</span></lr-card>`);
+    const anchor = card.shadowRoot!.querySelector('a')!;
+    const content = card.querySelector('span')!;
+    for (const [type, button] of [['click', 0], ['auxclick', 1]] as const) {
+      let outward = 0;
+      let observed: MouseEvent | undefined;
+      anchor.addEventListener(type, event => { observed = event; event.preventDefault(); }, { once: true });
+      card.addEventListener(type, () => { outward++; }, { once: true });
+      const accepted = content.dispatchEvent(new MouseEvent(type, {
+        bubbles: true, composed: true, cancelable: true, button, ctrlKey: true, metaKey: true, altKey: true, shiftKey: true,
+      }));
+      expect(accepted).to.equal(false);
+      expect(outward).to.equal(1);
+      expect(observed).to.include({ button, ctrlKey: true, metaKey: true, altKey: true, shiftKey: true });
+    }
+  });
+
   it("merges author rel tokens with the target security floor and strips opener", async () => {
     const el = (await fixture(html`
       <lr-card href="/report" target="_blank" rel="nofollow sponsored opener">Report</lr-card>
@@ -1744,3 +1820,24 @@ it("sizes a vertical card by its content in a shrink-to-fit context, containing 
   expect(getComputedStyle(card).containerType).to.equal("inline-size");
 });
 
+
+it('releases a captured middle press dragged outside the linked card without following the link', async () => {
+  const card = await fixture<LyraCard>(html`<lr-card href="#details" style="display:block;width:200px"><span>Details</span></lr-card>`);
+  const link = card.shadowRoot!.querySelector('a')!;
+  const text = card.querySelector('span')!.getBoundingClientRect();
+  const inside: [number, number] = [Math.round(text.x + text.width / 2), Math.round(text.y + text.height / 2)];
+  const outside: [number, number] = [Math.ceil(card.getBoundingClientRect().right + 10), inside[1]];
+  let pointer = -1;
+  let navigations = 0;
+  card.addEventListener('pointerdown', event => { pointer = event.pointerId; });
+  link.addEventListener('auxclick', event => { if (!event.defaultPrevented) navigations++; event.preventDefault(); });
+  try {
+    await sendMouse({ type: 'move', position: inside });
+    await sendMouse({ type: 'down', button: 'middle' });
+    expect(link.hasPointerCapture(pointer)).to.equal(true);
+    await sendMouse({ type: 'move', position: outside });
+    expect(link.hasPointerCapture(pointer)).to.equal(false);
+    await sendMouse({ type: 'up', button: 'middle' });
+    expect(navigations).to.equal(0);
+  } finally { await resetMouse(); }
+});

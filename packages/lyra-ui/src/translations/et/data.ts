@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Muuda veeru {label} laiust',
   calendarPreviousMonth: 'Eelmine kuu',
   calendarNextMonth: 'Järgmine kuu',
+  calendarPreviousYear: 'Eelmine aasta',
+  calendarNextYear: 'Järgmine aasta',
+  calendarOpenMonth: 'Ava {month}',
+  calendarDayEvents: {
+    one: '{count} sündmus',
+    other: '{count} sündmust',
+  },
   paginationPage: 'Lehekülg',
   paginationJumpToPage: 'Mine leheküljele {page}',
   paginationPageSize: 'Kirjeid lehel',

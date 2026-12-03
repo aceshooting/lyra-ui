@@ -168,8 +168,21 @@ test('per-axis restoration leaves previously owned host-axis attributes and prop
   assert.equal(result.properties.get('--lr-theme-color-brand-fill-loud'), 'purple');
 });
 test('a complete axis list is the whole-profile policy', () => {
-  assert.equal(api.createLyraThemeBootstrap({ restore: ['accent', 'density', 'mode', 'surface', 'look'] }), api.lyraThemeBootstrap);
+  assert.equal(api.createLyraThemeBootstrap({ restore: ['accent', 'density', 'mode', 'surface', 'look', 'shape', 'elevation', 'contrast', 'motion', 'typography', 'chartPalette'] }), api.lyraThemeBootstrap);
   assert.equal(api.createLyraThemeBootstrap({ restore: 'all' }), api.lyraThemeBootstrap);
+});
+test('selective option restore follows the same validated profile on the server and before paint', () => {
+  const saved = { version: 2, motion: 'reduce', contrast: 'invalid', shape: 'square', typography: 'automatic', chartPalette: 'material' };
+  const result = execute({ saved, factory: { defaults: { contrast: 'more' }, restore: ['motion', 'contrast', 'chartPalette'] } });
+  assert.equal(result.attrs.get('data-lr-motion'), 'reduce');
+  assert.equal(result.attrs.get('data-lr-contrast'), 'more');
+  assert.equal(result.attrs.get('data-lr-chart-palette'), 'material');
+  assert.equal(result.attrs.has('data-lr-shape'), false);
+  const attrs = api.lyraStyleAttributes(api.parseLyraStyleRecord(saved));
+  assert.equal(attrs['data-lr-typography'], 'automatic');
+  assert.equal(attrs['data-lr-shape'], 'square');
+  assert.equal(attrs['data-lr-contrast'], undefined);
+  assert.equal(result.computedReads, 0);
 });
 test('factory policy serialization stays script-safe', () => {
   const script = api.createLyraThemeBootstrap({ restore: 'mode', storageKey: '</script>\u2028\u2029' });

@@ -50,8 +50,10 @@ export const RunNavigation: Story = {
   render: () => html`
     <lr-subagent-panel
       label="Report runs"
-      selected-run-id="research"
+      selected-run-id="report"
       .navigationRuns=${navigationRuns}
+      .navigationDetailRenderer=${(run: SubagentNavigationRun) =>
+        run.id === 'research' ? html`<strong>${run.detail}</strong>` : undefined}
     ></lr-subagent-panel>
     <h3 id="research-summary">Research summary</h3>
     <p>Source collection is complete.</p>

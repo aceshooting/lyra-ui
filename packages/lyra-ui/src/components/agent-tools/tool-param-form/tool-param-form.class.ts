@@ -1041,6 +1041,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const choices = toolParamChoices(prop);
     if ((prop.type === 'string' || prop.type === 'array') && choices && choices.length > 0) {
       return html`<lr-select
+        .strings=${this.strings}
         id=${fieldId}
         .label=${label}
         .hint=${prop.description ?? ''}
@@ -1091,7 +1092,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     }
     if (prop.type === 'number' || prop.type === 'integer') {
       const numValue = typeof effective === 'number' && !Number.isNaN(effective) ? String(effective) : '';
-      return html`<lr-number-input
+      return html`<lr-number-input localized
+        .strings=${this.strings}
         part="control"
         id=${fieldId}
         .label=${label}
@@ -1099,6 +1101,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .errorText=${errorMessage}
         .required=${required}
         aria-required=${required ? 'true' : 'false'}
+        .min=${prop.minimum !== undefined && Number.isFinite(prop.minimum) ? (prop.type === 'integer' ? Math.ceil(prop.minimum) : prop.minimum) : undefined}
+        .max=${prop.maximum !== undefined && Number.isFinite(prop.maximum) ? (prop.type === 'integer' ? Math.floor(prop.maximum) : prop.maximum) : undefined}
         .step=${prop.type === 'integer' ? 1 : 'any'}
         .value=${numValue}
         ?disabled=${this.effectiveDisabled}
@@ -1112,6 +1116,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (prop.type === 'boolean') {
       const selected = effective === true ? 'true' : effective === false ? 'false' : '';
       return html`<lr-select
+        .strings=${this.strings}
         id=${fieldId}
         .label=${label}
         .hint=${prop.description ?? ''}

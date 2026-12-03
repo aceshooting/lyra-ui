@@ -78,6 +78,33 @@ it('rejects retained legacy handoff controls immediately after source entry and 
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="handoff"]')!.click(); expect(events).to.equal(1);
 });
 
+it('restores legacy filter and handoff actions after reconnecting', async () => {
+  const agent = span(0);
+  const tool: LyraSpan = { ...span(1), kind: 'tool' };
+  const el = await fixture<Trace>(html`<lr-agent-trace .spans=${[agent, tool]}></lr-agent-trace>`);
+  const parent = el.parentElement!;
+  el.remove();
+  parent.append(el);
+  await el.updateComplete;
+
+  // Exercise the filter first so a handoff-triggered repaint cannot refresh a stale legend.
+  const legend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  const button = [...legend.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="item"]')]
+    .find(item => item.textContent!.includes('Tool'))!;
+  button.click();
+  expect(el.hiddenKinds).to.deep.equal(['tool']);
+
+  // Reconnect again so the filter-triggered repaint cannot mask a stale handoff handler.
+  await el.updateComplete;
+  el.remove();
+  parent.append(el);
+  await el.updateComplete;
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', event => selected.push(event.detail.spanId));
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="handoff"]')!.click();
+  expect(selected).to.deep.equal(['span0']);
+});
+
 it('forwards keyless refresh and same-source rebind once while named presentation paints stay independent', async () => {
   const p = provider();
   const el = await fixture<Trace>(html`<lr-agent-trace .treeSource=${p.source} .hiddenKinds=${['tool']}></lr-agent-trace>`); await ready(el);

@@ -16,6 +16,24 @@
 
 ## `lr-mention-popover`
 
+Connect a native text field, `lr-input`, or `lr-textarea` with
+`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void`.
+The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
+terminators?: readonly string[] | undefined; items?: readonly LyraMentionItem[] | undefined }`.
+
+```ts
+import { attachMentionTrigger } from '@aceshooting/lyra-ui/components/lr-mention-popover.js';
+
+const dispose = attachMentionTrigger(field, popover, {
+  trigger: '[[',
+  closing: ']]',
+  terminators: ['\n', ']]'],
+  items: [{ suggestionId: 'notes', label: 'Meeting notes' }],
+});
+```
+
+Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+
 The composing text control owns the insertion range. Recheck the live caret and query before applying a selected
 suggestion if the user can move the caret while the list stays open.
 
@@ -232,7 +250,7 @@ change every unset mention popover beneath it.
 </script>
 ```
 
-Integration is entirely the host's responsibility: detect a mention/command trigger in the host's
+For manual integration, detect a mention/command trigger in the host's
 own `input` handling, set `anchor`/`items`/`query` and flip `open = true`, and forward every
 `keydown` through `handleKeyDown()` while open. Anchor relationship and active-descendant syncing
 are automatic; if an explicit `syncActiveDescendant()` check returns `false`, call

@@ -6,6 +6,11 @@ Every built-in string — button labels, accessible names, descriptions, validat
 announcements, empty/loading states — resolves through the locale runtime. Consumer data and slotted
 content are never translated.
 
+Separately bundled compatible copies of Lyra in one browser window share locale selection,
+catalog registrations and their change notifications. A translation family imported later
+immediately updates mounted components that use its locale. Separate browser windows and
+server module graphs retain independent registries.
+
 Two knobs exist on **every** `lr-*` element, inherited from `LyraElement` and therefore not repeated
 in the per-component sections:
 
@@ -32,6 +37,50 @@ setLyraLocale("fr"); // page-level selection; see the precedence order below
   document.querySelector("lr-toast").strings = { close: "Fermer" };
 </script>
 ```
+
+### Lazy translation families in Vite development
+
+When a route imports a translation family for the first time, Vite can discover a new dependency
+after startup and rerun its development optimizer. List the public localization entry and the
+family subpaths the application actually imports in `optimizeDeps.include`. For example, a French
+settings route using form controls and utility components can configure:
+
+```js
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  resolve: { dedupe: ['@aceshooting/lyra-ui'] },
+  optimizeDeps: {
+    include: [
+      '@aceshooting/lyra-ui/localization.js',
+      '@aceshooting/lyra-translations/fr/shared.js',
+      '@aceshooting/lyra-translations/fr/forms.js',
+      '@aceshooting/lyra-translations/fr/utility.js',
+    ],
+  },
+});
+```
+
+Include the corresponding public entries for other locales and families your routes load. The
+optimizer prepares modules for development. The application still imports them to register the
+messages, then selects the locale:
+
+```ts
+import { setLyraLocale } from '@aceshooting/lyra-ui/localization.js';
+
+await Promise.all([
+  import('@aceshooting/lyra-translations/fr/shared.js'),
+  import('@aceshooting/lyra-translations/fr/forms.js'),
+  import('@aceshooting/lyra-translations/fr/utility.js'),
+]);
+setLyraLocale('fr');
+```
+
+If the route imports the full French catalog, use its aggregate entry
+`@aceshooting/lyra-translations/fr.js` in the import and optimizer list. Keep the application
+and its dependencies on the same public UI package resolution in development and production.
+Shared workspace build roots can use the owning application's resolver described in
+[One runtime per document](./imports-and-registration.md#one-runtime-per-document).
 
 **Which locale a component ends up using.** Four sources, first answer wins:
 

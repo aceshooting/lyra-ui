@@ -1,11 +1,11 @@
 import { AdmissionFailure, DEFAULT_LIMIT_VALUES, HARD_LIMIT_VALUES, admitJson, errorDiagnostic, pointerSegment, resolveLimitValues, safeKey, validateSchemaValue } from './json-admission.js';
 import type { JsonValue, LyraGenLimits, LyraGenResult, LyraGenSchema } from './types.js';
 
-export const HARD_LIMITS: Readonly<LyraGenLimits> = HARD_LIMIT_VALUES;
-export const DEFAULT_LIMITS: Readonly<LyraGenLimits> = DEFAULT_LIMIT_VALUES;
+export const HARD_LIMITS: Readonly<Required<LyraGenLimits>> = HARD_LIMIT_VALUES;
+export const DEFAULT_LIMITS: Readonly<Required<LyraGenLimits>> = DEFAULT_LIMIT_VALUES;
 
 /** Invalid overrides use defaults; finite positive overrides can never exceed hard ceilings. */
-export function resolveLimits(overrides?: Partial<LyraGenLimits>): Readonly<LyraGenLimits> {
+export function resolveLimits(overrides?: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> {
   return resolveLimitValues(overrides);
 }
 

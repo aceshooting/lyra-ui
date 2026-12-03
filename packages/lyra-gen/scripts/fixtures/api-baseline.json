@@ -2201,7 +2201,7 @@
       "profile": "supported"
     },
     "catalogs/geo.d.ts#LyraGenMapOptions": {
-      "hash": "4e355aa62aa004300a833dab782deca43584abef023f33240b254414ba86d8ff",
+      "hash": "a3b35627416ce1140bd1c97fa69a6d6c894ab6254d869b30ae40eb1206bba992",
       "profile": "supported"
     },
     "catalogs/geo.d.ts#LyraGenMapRegions": {
@@ -2841,7 +2841,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "2b50deb3796b539bf0b7bed4ef48f01dbf8819feae652f39c1630ee78728fdd3",
+      "hash": "9ed0c85dbb92dbe59a9fc94cdcb5eb3796b8ff503db6c41cf1f9bd02c761f27f",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -2953,7 +2953,7 @@
       "profile": "supported"
     },
     "lines.d.ts#LINES_LIMITS": {
-      "hash": "68496c9956d33ca691e0c34374c47a1474ba6973846eb91c8a05c8bc39814de9",
+      "hash": "8dc61c36a47a1b0df2254320e5d8f6dc7c43361638f7170901958975079767ad",
       "profile": "supported"
     },
     "lines.d.ts#LINES_MEMBERS": {
@@ -2965,7 +2965,7 @@
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesLimits": {
-      "hash": "40c8d02c1f891918f550f1adeeb270a7c7a1b23a3f8cddda13a94ee761c87af6",
+      "hash": "9183dfaa65e3aa508a475e2237252b1e7d4693f68cdc9b144aba0f31259e9240",
       "profile": "supported"
     },
     "lines.d.ts#LyraGenLinesOptions": {
@@ -3125,15 +3125,15 @@
       "profile": "supported"
     },
     "parser.d.ts#MARKUP_LIMITS": {
-      "hash": "1d23ecfe0979db45872f06b5a331335c5ec754e90a2b01764f33e3bef272438b",
+      "hash": "3ba179ac4d9d20a2fb62c4f6ddbbe436deb7f2c8418e84686dc50192564d1654",
       "profile": "supported"
     },
     "parser.d.ts#MarkupElementReader": {
-      "hash": "ed6edb84d6c313260de3829eb42cc6848a5c028c15dbde875ee72eb83e3cd9d3",
+      "hash": "185fd55906b1f3cd9e62afcc290c3747b8eb7e6274d779ff3f1d90f1e3562878",
       "profile": "supported"
     },
     "parser.d.ts#MarkupLimits": {
-      "hash": "4a549c75dd4cfde44748c12df75b09b72671507d7a95ed4524c6d102c0ed2b01",
+      "hash": "b9569682d232f2563b8e801076162e7ce9c02b3aa9e77a8ac7cbb84c8e5a515b",
       "profile": "supported"
     },
     "parser.d.ts#MarkupNodeSource": {
@@ -3661,7 +3661,7 @@
       "profile": "supported"
     },
     "schema.d.ts#DEFAULT_LIMITS": {
-      "hash": "e8fe3cad19f0dd6f0fa3976eeafadd4fad8cdff922bdd7b9145fead0006547cb",
+      "hash": "6d03e983a67b66dbe4719e6d5c9bd7d3432bb9eb03f749d9abcd349ed83a92ab",
       "profile": "supported"
     },
     "schema.d.ts#escapePointerSegment": {
@@ -3673,7 +3673,7 @@
       "profile": "supported"
     },
     "schema.d.ts#HARD_LIMITS": {
-      "hash": "dddb3cbd763aff5170d64daf839fc2bf79e469ddd05fbd8e6076f501a8a60747",
+      "hash": "d61cc90ebd11675420281acc288416738ab2ce5c44ce16e2282b3691fcd202da",
       "profile": "supported"
     },
     "schema.d.ts#isSafeKey": {
@@ -3685,7 +3685,7 @@
       "profile": "supported"
     },
     "schema.d.ts#resolveLimits": {
-      "hash": "d53a6b5ce6a60619df971c351a243e0cc26d67d530f5f8d81aa45211cec2f938",
+      "hash": "c1b5648f1fdb2fea422468735099f2c384b60064049381da9d283d00381e5ff2",
       "profile": "supported"
     },
     "schema.d.ts#snapshotJson": {
@@ -4033,7 +4033,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenLimits": {
-      "hash": "62515d263164bb3f04335826eda8df7df45065b148a3aee873a494bc3bee7ebc",
+      "hash": "d5ad738d1e8bac2cd98cff72a08cc2fdf03d1953c55fe09b192c64b553190ef9",
       "profile": "supported"
     },
     "types.d.ts#LyraGenMapSchema": {

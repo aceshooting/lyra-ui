@@ -117,6 +117,7 @@ class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
  * @csspart textarea - Native textarea.
  * @csspart hint - Supporting text.
  * @csspart error - Validation message.
+ * @cssprop [--lr-code-editor-max-block-size=none] - Maximum block size of the editor scroll viewport. The minimum block size still applies.
  * @cssprop [--lr-code-editor-min-block-size=var(--lr-size-8rem)] - Minimum block size of the editor frame and its textarea. Comes from the active `size` tier by default; assign it directly to override that tier's value.
  * @cssprop [--lr-code-editor-padding=var(--lr-form-control-padding-inline)] - Scalar padding fallback for the code surfaces and the gutter's block edges, from the active `size` tier.
  * @cssprop --lr-code-editor-padding-block-start - Block-start inset of the textarea, measuring layer and line numbers. Falls back to `--lr-code-editor-padding`.
@@ -755,7 +756,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this[SET_ANCHORED_VALIDITY](
       tooShort || tooLong ? { tooShort, tooLong } : {},
       tooShort || tooLong
-        ? () => native?.validationMessage || this.localize('valueInvalid')
+        ? () => this.localize('valueInvalid')
         : '',
     );
   }

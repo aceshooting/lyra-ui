@@ -1,3 +1,4 @@
+import { finiteNumber } from '../../../internal/numbers.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 
 /**
@@ -14,18 +15,63 @@ import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 /* chart fallback: generated -- see scripts/generate-chart-palette.mjs */
 const FALLBACK_SERIES_PALETTE = [
   '#0e006e',
-  '#4d011a',
-  '#862002',
-  '#503983',
   '#315fdd',
+  '#4d011a',
   '#935e7c',
+  '#862002',
   '#de6906',
+  '#503983',
   '#8f81d3',
 ] as const;
 /* chart fallback: end */
 
 const AREA_FILL_PERCENT = 28;
 export { resolveCanvasColor, resolveCanvasColors } from '../../../internal/canvas-color.js';
+
+export interface SeriesColorScaleOptions {
+  /** Number of distinct ranked keys to retain before folding, seven by default. */
+  readonly maxNamed?: number | undefined;
+  /** CSS color or token expression for every folded or unranked key. */
+  readonly otherColor?: string | undefined;
+}
+
+export interface SeriesColorScale {
+  /** Group identity for overflow. Supply its localized display label in the presentation. */
+  readonly otherKey: string;
+  /** Preserves a named key or returns the shared overflow identity. */
+  readonly fold: (key: string) => string;
+  /** Returns a theme token for a named key or the shared overflow color. */
+  readonly colorOf: (key: string) => string;
+}
+
+/**
+ * Assigns categorical ramp tokens once in ranked order, independent of which keys are displayed.
+ * Duplicate keys take their first rank. Larger named sets cycle through the eight ramp tokens.
+ * CSS expressions remain live in the consumer's theme scope.
+ */
+export function createSeriesColorScale(
+  order: readonly string[], options: SeriesColorScaleOptions = {},
+): SeriesColorScale {
+  const defaultCount = FALLBACK_SERIES_PALETTE.length - 1;
+  const maxNamed = Math.max(0, Math.trunc(finiteNumber(options.maxNamed ?? defaultCount, defaultCount)));
+  const colors = new Map<string, string>();
+  for (const key of order) {
+    if (colors.size >= maxNamed) break;
+    if (!colors.has(key)) {
+      const index = colors.size % FALLBACK_SERIES_PALETTE.length + 1;
+      colors.set(key, `var(--lr-color-chart-${index})`);
+    }
+  }
+  let otherKey = '__other__';
+  let suffix = 0;
+  while (colors.has(otherKey)) otherKey = `__other__${++suffix}`;
+  const otherColor = options.otherColor ?? 'var(--lr-color-text-quiet)';
+  return Object.freeze({
+    otherKey,
+    fold: (key: string) => colors.has(key) ? key : otherKey,
+    colorOf: (key: string) => colors.get(key) ?? otherColor,
+  });
+}
 
 /**
  * Resolves the categorical chart ramp to concrete canvas-safe colors. Passing `null` selects the

@@ -98,3 +98,8 @@ export const LabelPlacementStart: StoryObj = {
     </div>
   `,
 };
+
+export const TriggerAdornments: StoryObj = {
+  render: () => html`<lr-unit-picker searchable label="Unit" value="meter">
+    <span slot="end" aria-hidden="true">SI</span></lr-unit-picker>`,
+};

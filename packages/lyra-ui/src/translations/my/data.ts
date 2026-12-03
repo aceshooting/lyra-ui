@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} ကော်လံ အရွယ်အစားပြောင်းရန်',
   calendarPreviousMonth: 'ယခင်လ',
   calendarNextMonth: 'နောက်လ',
+  calendarPreviousYear: 'ယခင်နှစ်',
+  calendarNextYear: 'နောက်နှစ်',
+  calendarOpenMonth: '{month} ကို ဖွင့်ရန်',
+  calendarDayEvents: {
+    other: 'အစီအစဉ် {count} ခု',
+  },
   paginationPage: 'စာမျက်နှာ',
   paginationJumpToPage: 'စာမျက်နှာ {page} သို့ သွားရန်',
   paginationPageSize: 'စာမျက်နှာတစ်ခုလျှင် ပစ္စည်းအရေအတွက်',

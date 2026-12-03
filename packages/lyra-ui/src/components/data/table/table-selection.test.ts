@@ -1058,3 +1058,29 @@ describe('row expand toggle accessible name', () => {
     expect(toggleNames(el)).to.deep.equal(['Collapse Alpha', 'Expand Beta']);
   });
 });
+
+it('retains the newest keys under a multiple selection cap across pages and bulk assignments', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${columns} .rows=${rows}
+    .rowKey=${(row: Row) => row.id} selection-mode="multiple" max-selected="2" page-size="1"></lr-table>`);
+  el.selectedRowKeys = new Set(['other', 'off-page', 'b']);
+  expect([...el.selectedRowKeys]).to.deep.equal(['off-page', 'b']);
+  const changes: (readonly (number | string)[])[] = [];
+  el.addEventListener('lr-selection-change', event => changes.push(event.detail.selectedRowKeys));
+  el.rowElement('a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await el.updateComplete;
+  expect(changes).to.deep.equal([['b', 'a']]);
+  el.page = 2;
+  await el.updateComplete;
+  expect(el.rowElement('b')?.getAttribute('aria-selected')).to.equal('true');
+  el.rowElement('b')!.click();
+  expect([...el.selectedRowKeys]).to.deep.equal(['a']);
+  el.maxSelected = 0;
+  await el.updateComplete;
+  expect([...el.selectedRowKeys]).to.deep.equal([]);
+  const count = changes.length;
+  el.rowElement('b')!.click();
+  expect(changes.length).to.equal(count);
+  el.removeAttribute('max-selected');
+  el.selectedRowKeys = new Set(['a', 'b', 'off-page']);
+  expect([...el.selectedRowKeys]).to.deep.equal(['a', 'b', 'off-page']);
+});

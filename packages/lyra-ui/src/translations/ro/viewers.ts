@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Diapozitivul precedent',
   pptxViewerNextSlide: 'Diapozitivul următor',
   pptxViewerSlideOf: 'Diapozitivul {current} din {total}',
+  openapiViewerTryIt: 'Încearcă',
   documentViewerLabel: 'Vizualizator de documente',
   documentViewerMissingSanitizer: 'Acest vizualizator necesită pachetul opțional „dompurify” instalat pentru a afișa în siguranță.',
   docxViewerLabel: 'Document Word',

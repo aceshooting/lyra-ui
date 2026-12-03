@@ -245,3 +245,25 @@ it('leaves composing and modified keys to the browser', async () => {
   rowElement.dispatchEvent(plain);
   expect(plain.defaultPrevented).to.equal(true);
 });
+
+it('keeps focus on the row while a focused source toggle waits for its projection', async () => {
+  let release!: () => void;
+  const source = provider();
+  source.project = async request => {
+    if (request.action.type === 'toggle') await new Promise<void>(resolve => { release = resolve; });
+    return { state: 'branch', total: 1, rows: {
+      count: 1, keyAt: () => 'n0', indexOfKey: () => 0,
+      itemAt: () => ({ ...row(0), childCount: 1, setSize: 1 }),
+    } };
+  };
+  const el = await fixture<LyraTree>(html`<lr-tree label="Branches" .treeSource=${source}></lr-tree>`);
+  await ready(el);
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-toggle"]')!;
+  await focusByKeyboard(toggle);
+  toggle.click();
+  try {
+    await waitUntil(() => toggle.disabled && deepActiveElementIn(document)?.getAttribute('data-source-key') === 'n0');
+  } finally {
+    release();
+  }
+});

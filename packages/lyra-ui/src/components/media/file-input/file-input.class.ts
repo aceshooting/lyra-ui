@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
@@ -24,7 +25,7 @@ import {
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
 import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -40,7 +41,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dropzoneRejectedType, LYRA_DEFAULT_dropzoneReleaseToAdd, LYRA_DEFAULT_fileInputAccepted, LYRA_DEFAULT_fileInputDefaultLabel, LYRA_DEFAULT_fileInputFolderRejected, LYRA_DEFAULT_fileInputRejected, LYRA_DEFAULT_fileInputRejectedCount, LYRA_DEFAULT_fileInputRejectedLimit, LYRA_DEFAULT_fileInputRejectedMaxFiles, LYRA_DEFAULT_fileInputRejectedMaxTotalSize, LYRA_DEFAULT_fileInputRejectedRead, LYRA_DEFAULT_fileInputRejectedSize, LYRA_DEFAULT_fileInputRejectedType, LYRA_DEFAULT_fileInputRejectionsMore } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_restore, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_formatIecUnit, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_restore, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -313,6 +314,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     fileInputRejectedSize: LYRA_DEFAULT_fileInputRejectedSize,
     fileInputRejectedType: LYRA_DEFAULT_fileInputRejectedType,
     fileInputRejectionsMore: LYRA_DEFAULT_fileInputRejectionsMore,
+    formatIecUnit: LYRA_DEFAULT_formatIecUnit,
     loading: LYRA_DEFAULT_loading,
     map: LYRA_DEFAULT_map,
     open: LYRA_DEFAULT_open,
@@ -574,7 +576,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     if (next === this.inputs.files) return;
     this.inputs.files = next;
     const old = this._files;
-    const valid = Array.isArray(next) ? next.filter((file): file is File => isFileValue(file, this.ownerDocument.defaultView)) : [];
+    const valid = isRuntimeArray(next) ? next.filter((file): file is File => isFileValue(file, this.ownerDocument.defaultView)) : [];
     // Truncation to a single file when `!effectiveMultiple` is NOT applied here: `multiple`/
     // `directory` may still be about to change within the same synchronous property-assignment
     // batch (e.g. a Lit template binding `.files` before `.multiple`), and `effectiveMultiple`
@@ -1162,6 +1164,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // The row was rendered for `file`; a host that replaced `files` since leaves the current record alone.
     if (isLiveDisabled(this) || index < 0 || this._files[index] !== file) return;
     this.touched = true;
+    const retainsFocus = captureFocusContinuity(this);
     const hadFocus = shadowFocusTarget(this)?.matches('[part~="remove-button"]');
     this.files = this._files.filter((_, candidate) => candidate !== index);
     const value = Object.freeze([...this._files]);
@@ -1169,6 +1172,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     emitValueEvents(this, 'change', { value }, detail => this.emit('lr-change', detail));
     if (!hadFocus) return;
     void this.updateComplete.then(() => {
+      if (!retainsFocus()) return;
       const buttons = this.renderRoot.querySelectorAll<HTMLElement>('[part~="remove-button"]');
       (buttons[Math.min(index, buttons.length - 1)] ?? this.baseEl)?.focus();
     });

@@ -3370,3 +3370,15 @@ it("carries the Web Awesome component-named part aliases on the existing nodes",
   const dropper = el.shadowRoot!.querySelector('[part~="eyedropper-button"]');
   if (dropper) expect(dropper.part.contains("eyedropper-button__button")).to.equal(true);
 });
+
+it('coalesces a repeated opening and honors readonly set during the request', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker></lr-color-picker>`);
+  let requests = 0;
+  el.addEventListener('lr-show', () => {
+    if (++requests === 1) el.open = true;
+    el.readonly = true;
+  });
+  el.open = true;
+  await el.updateComplete;
+  expect([requests, el.open, el.hasAttribute('open')]).to.deep.equal([1, false, false]);
+});

@@ -1,3 +1,5 @@
+import { setCustomState } from '../../../internal/custom-states.js';
+import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { AnchoredDisclosureController } from '../../../internal/anchored-disclosure-controller.js';
 import {
   html,
@@ -445,6 +447,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    * @default null
    */
   @property({ attribute: false }) returnFocusTo: FocusReturnTarget | null = null;
+  private readonly tooltipInternals = attachInternalsSafely(this);
   private triggerElement?: HTMLElement;
   private slottedTriggerElement?: HTMLElement;
   /** True when the default slot is tooltip content (WA mode). False only when an explicit
@@ -802,6 +805,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private syncInteractionTrigger(): void {
     const next = this.resolveInteractionTrigger();
+    setCustomState(this.tooltipInternals, 'external-trigger', Boolean(next && this.for && !this.slottedTriggerElement));
     this.adoptTrigger(next);
   }
   /** Registers a virtual-anchor or actionable tooltip with the shared overlay manager
@@ -916,7 +920,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
-    if (this.disabled) return Promise.resolve();
+    if (this.disabled || this.triggerExpanded()) return Promise.resolve();
     if (this.open) {
       if (returnFocusTo) {
         this.callReturnFocusTo = returnFocusTo;
@@ -1055,7 +1059,18 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       });
     }
   }
+  private triggerExpanded(): boolean {
+    const trigger = this.triggerElement;
+    if (!trigger) return false;
+    return trigger.getAttribute('aria-expanded') === 'true' ||
+      resolveOverlayAccessibleTrigger(trigger).getAttribute('aria-expanded') === 'true';
+  }
+
   private syncTriggerA11y(): void {
+    if ((this.open || this.delayTimer.pendingDirection === 'show') && this.triggerExpanded()) {
+      if (this.open) void this.forceClose();
+      else this.cancelPendingTransition();
+    }
     const trigger = this.triggerElement ?? null;
     const proxy = this.descriptionProxy;
     const contribution = {
@@ -1066,7 +1081,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     else this.triggerAria = acquireAriaOwnership(trigger, contribution);
 
     const accessibleTrigger = this.accessibleTrigger;
-    this.observeTriggerTarget(contribution.labels.length || contribution.descriptions.length ? trigger : null, accessibleTrigger);
+    const observe = this.open || this.delayTimer.pendingDirection === 'show' || contribution.labels.length || contribution.descriptions.length;
+    this.observeTriggerTarget(observe ? trigger : null, observe && trigger ? resolveOverlayAccessibleTrigger(trigger) : accessibleTrigger);
     const distinctAccessibleTrigger = accessibleTrigger !== trigger ? accessibleTrigger : null;
     if (this.accessibleTriggerAria) {
       this.accessibleTriggerAria.update(distinctAccessibleTrigger, contribution);
@@ -1094,7 +1110,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-disabled', 'aria-hidden', 'class', 'disabled', 'hidden', 'href', 'inert', 'name', 'role', 'slot', 'style', 'tabindex', 'type'],
+      attributeFilter: ['aria-disabled', 'aria-expanded', 'aria-hidden', 'class', 'disabled', 'hidden', 'href', 'inert', 'name', 'role', 'slot', 'style', 'tabindex', 'type'],
     };
     this.triggerTargetObserver.observe(trigger, options);
     for (let node: Element | null = control; node; node = composedParentElement(node)) {
@@ -1123,7 +1139,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   /** Runs `show()`/`hide()` after the matching delay, replacing whatever was pending. */
   private requestTransition(next: boolean): void {
     this.cancelPendingTransition();
-    if (this.disabled) return;
+    if (this.disabled || (next && this.triggerExpanded())) return;
     const delay = this.interactionDelay(next);
     if (delay <= 0) {
       if (next) void this.show();
@@ -1136,6 +1152,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       if (next) void this.show();
       else void this.hide();
     });
+    if (next) this.syncTriggerA11y();
   }
   private interactionDelay(showing: boolean): number {
     const value = showing ? this.showDelay : this.hideDelay;

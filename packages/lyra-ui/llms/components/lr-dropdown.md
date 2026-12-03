@@ -9,13 +9,17 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 13 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `content`: `--lr-overlay-content-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-dropdown`
+
+Set `closable` to show the inherited `close-button` action. Use `--lr-overlay-content-max-block-size` to cap the scrollable content height with or without an arrow.
+
+Set `group="toolbar"` on popovers and dropdowns to coordinate openings across shadow roots in the same document. Opening a member closes open peers with the same nonempty name through cancelable `lr-hide`, without returning focus to their triggers. A veto keeps the newcomer closed. A nested member keeps its enclosing popover or dropdown open. Changing a name applies to subsequent openings.
 
 The complete mapped action-menu component. The public element remains a Popover-style trigger plus
 positioned popup shell; the shell is presentation-only, and its contained `lr-menu` is the sole

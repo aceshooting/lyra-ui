@@ -152,6 +152,8 @@ export class ChartTokenCache {
   private trackColorVariables(color: string): void {
     for (const match of color.matchAll(CSS_VARIABLE_REFERENCE)) {
       this.drawColorVariables.add(match[1]!);
+      // A scriptable hover color can introduce a variable after the completed draw.
+      this.colorVariables.add(match[1]!);
     }
   }
 

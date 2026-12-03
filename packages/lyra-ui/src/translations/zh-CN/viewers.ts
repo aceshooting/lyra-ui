@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: '上一张幻灯片',
   pptxViewerNextSlide: '下一张幻灯片',
   pptxViewerSlideOf: '第{current}张幻灯片，共{total}张',
+  openapiViewerTryIt: '试用',
   documentViewerLabel: '文档查看器',
   documentViewerMissingSanitizer: '此查看器需要安装可选的 "dompurify" 包才能安全渲染。',
   docxViewerLabel: 'Word 文档',

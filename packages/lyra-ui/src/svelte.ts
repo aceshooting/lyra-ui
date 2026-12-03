@@ -214,6 +214,8 @@ export type LyraDateInputSvelteProps = LyraSvelteElementProps<'lr-date-input'>;
 
 export type LyraDatePickerSvelteProps = LyraSvelteElementProps<'lr-date-picker'>;
 
+export type LyraDescriptionListSvelteProps = LyraSvelteElementProps<'lr-description-list'>;
+
 export type LyraDetailsSvelteProps = LyraSvelteElementProps<'lr-details'>;
 
 export type LyraDialogSvelteProps = LyraSvelteElementProps<'lr-dialog'>;
@@ -245,6 +247,8 @@ export type LyraDropZoneSvelteProps = LyraSvelteElementProps<'lr-drop-zone'>;
 export type LyraDropdownSvelteProps = LyraSvelteElementProps<'lr-dropdown'>;
 
 export type LyraDropdownItemSvelteProps = LyraSvelteElementProps<'lr-dropdown-item'>;
+
+export type LyraDurationInputSvelteProps = LyraSvelteElementProps<'lr-duration-input'>;
 
 export type LyraEbookViewerSvelteProps = LyraSvelteElementProps<'lr-ebook-viewer'>;
 
@@ -297,6 +301,8 @@ export type LyraFlowRunStatusSvelteProps = LyraSvelteElementProps<'lr-flow-run-s
 export type LyraFormatBytesSvelteProps = LyraSvelteElementProps<'lr-format-bytes'>;
 
 export type LyraFormatDateSvelteProps = LyraSvelteElementProps<'lr-format-date'>;
+
+export type LyraFormatDurationSvelteProps = LyraSvelteElementProps<'lr-format-duration'>;
 
 export type LyraFormatNumberSvelteProps = LyraSvelteElementProps<'lr-format-number'>;
 
@@ -428,9 +434,13 @@ export type LyraNodePaletteSvelteProps = LyraSvelteElementProps<'lr-node-palette
 
 export type LyraNotebookViewerSvelteProps = LyraSvelteElementProps<'lr-notebook-viewer'>;
 
+export type LyraNotificationListSvelteProps = LyraSvelteElementProps<'lr-notification-list'>;
+
 export type LyraNumberInputSvelteProps = LyraSvelteElementProps<'lr-number-input'>;
 
 export type LyraNumberTickerSvelteProps = LyraSvelteElementProps<'lr-number-ticker'>;
+
+export type LyraOpenapiViewerSvelteProps = LyraSvelteElementProps<'lr-openapi-viewer'>;
 
 export type LyraOptionSvelteProps = LyraSvelteElementProps<'lr-option'>;
 
@@ -506,6 +516,8 @@ export type LyraRatingSvelteProps = LyraSvelteElementProps<'lr-rating'>;
 
 export type LyraRealtimeSessionSvelteProps = LyraSvelteElementProps<'lr-realtime-session'>;
 
+export type LyraRecurrenceInputSvelteProps = LyraSvelteElementProps<'lr-recurrence-input'>;
+
 export type LyraRelativeTimeSvelteProps = LyraSvelteElementProps<'lr-relative-time'>;
 
 export type LyraReorderItemSvelteProps = LyraSvelteElementProps<'lr-reorder-item'>;
@@ -537,6 +549,8 @@ export type LyraSankeySvelteProps = LyraSvelteElementProps<'lr-sankey'>;
 export type LyraScatterChartSvelteProps = LyraSvelteElementProps<'lr-scatter-chart'>;
 
 export type LyraScrollerSvelteProps = LyraSvelteElementProps<'lr-scroller'>;
+
+export type LyraSectionNavSvelteProps = LyraSvelteElementProps<'lr-section-nav'>;
 
 export type LyraSegmentedSvelteProps = LyraSvelteElementProps<'lr-segmented'>;
 
@@ -617,6 +631,8 @@ export type LyraTextareaSvelteProps = LyraSvelteElementProps<'lr-textarea'>;
 export type LyraThinkingPanelSvelteProps = LyraSvelteElementProps<'lr-thinking-panel'>;
 
 export type LyraThreadListSvelteProps = LyraSvelteElementProps<'lr-thread-list'>;
+
+export type LyraTileMapSvelteProps = LyraSvelteElementProps<'lr-tile-map'>;
 
 export type LyraTimeInputSvelteProps = LyraSvelteElementProps<'lr-time-input'>;
 
@@ -788,6 +804,7 @@ export interface LyraSvelteElements {
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
   'lr-diff-view': LyraDiffViewSvelteProps;
@@ -804,6 +821,7 @@ export interface LyraSvelteElements {
   'lr-drop-zone': LyraDropZoneSvelteProps;
   'lr-dropdown': LyraDropdownSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
+  'lr-duration-input': LyraDurationInputSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
   'lr-element-picker': LyraElementPickerSvelteProps;
   'lr-email-viewer': LyraEmailViewerSvelteProps;
@@ -830,6 +848,7 @@ export interface LyraSvelteElements {
   'lr-flow-run-status': LyraFlowRunStatusSvelteProps;
   'lr-format-bytes': LyraFormatBytesSvelteProps;
   'lr-format-date': LyraFormatDateSvelteProps;
+  'lr-format-duration': LyraFormatDurationSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
@@ -895,8 +914,10 @@ export interface LyraSvelteElements {
   'lr-neighbor-list': LyraNeighborListSvelteProps;
   'lr-node-palette': LyraNodePaletteSvelteProps;
   'lr-notebook-viewer': LyraNotebookViewerSvelteProps;
+  'lr-notification-list': LyraNotificationListSvelteProps;
   'lr-number-input': LyraNumberInputSvelteProps;
   'lr-number-ticker': LyraNumberTickerSvelteProps;
+  'lr-openapi-viewer': LyraOpenapiViewerSvelteProps;
   'lr-option': LyraOptionSvelteProps;
   'lr-otp-input': LyraOtpInputSvelteProps;
   'lr-page': LyraPageSvelteProps;
@@ -934,6 +955,7 @@ export interface LyraSvelteElements {
   'lr-random-content': LyraRandomContentSvelteProps;
   'lr-rating': LyraRatingSvelteProps;
   'lr-realtime-session': LyraRealtimeSessionSvelteProps;
+  'lr-recurrence-input': LyraRecurrenceInputSvelteProps;
   'lr-relative-time': LyraRelativeTimeSvelteProps;
   'lr-reorder-item': LyraReorderItemSvelteProps;
   'lr-reorder-list': LyraReorderListSvelteProps;
@@ -950,6 +972,7 @@ export interface LyraSvelteElements {
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
+  'lr-section-nav': LyraSectionNavSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
   'lr-select': LyraSelectSvelteProps;
   'lr-selection-toolbar': LyraSelectionToolbarSvelteProps;
@@ -990,6 +1013,7 @@ export interface LyraSvelteElements {
   'lr-textarea': LyraTextareaSvelteProps;
   'lr-thinking-panel': LyraThinkingPanelSvelteProps;
   'lr-thread-list': LyraThreadListSvelteProps;
+  'lr-tile-map': LyraTileMapSvelteProps;
   'lr-time-input': LyraTimeInputSvelteProps;
   'lr-time-range': LyraTimeRangeSvelteProps;
   'lr-time-strip': LyraTimeStripSvelteProps;
@@ -1121,6 +1145,7 @@ export interface LyraElementTagNameMap {
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
   'lr-diff-view': LyraComponentTypeMap['lr-diff-view']['element'];
@@ -1137,6 +1162,7 @@ export interface LyraElementTagNameMap {
   'lr-drop-zone': LyraComponentTypeMap['lr-drop-zone']['element'];
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
+  'lr-duration-input': LyraComponentTypeMap['lr-duration-input']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
   'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
   'lr-email-viewer': LyraComponentTypeMap['lr-email-viewer']['element'];
@@ -1163,6 +1189,7 @@ export interface LyraElementTagNameMap {
   'lr-flow-run-status': LyraComponentTypeMap['lr-flow-run-status']['element'];
   'lr-format-bytes': LyraComponentTypeMap['lr-format-bytes']['element'];
   'lr-format-date': LyraComponentTypeMap['lr-format-date']['element'];
+  'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
@@ -1228,8 +1255,10 @@ export interface LyraElementTagNameMap {
   'lr-neighbor-list': LyraComponentTypeMap['lr-neighbor-list']['element'];
   'lr-node-palette': LyraComponentTypeMap['lr-node-palette']['element'];
   'lr-notebook-viewer': LyraComponentTypeMap['lr-notebook-viewer']['element'];
+  'lr-notification-list': LyraComponentTypeMap['lr-notification-list']['element'];
   'lr-number-input': LyraComponentTypeMap['lr-number-input']['element'];
   'lr-number-ticker': LyraComponentTypeMap['lr-number-ticker']['element'];
+  'lr-openapi-viewer': LyraComponentTypeMap['lr-openapi-viewer']['element'];
   'lr-option': LyraComponentTypeMap['lr-option']['element'];
   'lr-otp-input': LyraComponentTypeMap['lr-otp-input']['element'];
   'lr-page': LyraComponentTypeMap['lr-page']['element'];
@@ -1267,6 +1296,7 @@ export interface LyraElementTagNameMap {
   'lr-random-content': LyraComponentTypeMap['lr-random-content']['element'];
   'lr-rating': LyraComponentTypeMap['lr-rating']['element'];
   'lr-realtime-session': LyraComponentTypeMap['lr-realtime-session']['element'];
+  'lr-recurrence-input': LyraComponentTypeMap['lr-recurrence-input']['element'];
   'lr-relative-time': LyraComponentTypeMap['lr-relative-time']['element'];
   'lr-reorder-item': LyraComponentTypeMap['lr-reorder-item']['element'];
   'lr-reorder-list': LyraComponentTypeMap['lr-reorder-list']['element'];
@@ -1283,6 +1313,7 @@ export interface LyraElementTagNameMap {
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
+  'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];
   'lr-select': LyraComponentTypeMap['lr-select']['element'];
   'lr-selection-toolbar': LyraComponentTypeMap['lr-selection-toolbar']['element'];
@@ -1323,6 +1354,7 @@ export interface LyraElementTagNameMap {
   'lr-textarea': LyraComponentTypeMap['lr-textarea']['element'];
   'lr-thinking-panel': LyraComponentTypeMap['lr-thinking-panel']['element'];
   'lr-thread-list': LyraComponentTypeMap['lr-thread-list']['element'];
+  'lr-tile-map': LyraComponentTypeMap['lr-tile-map']['element'];
   'lr-time-input': LyraComponentTypeMap['lr-time-input']['element'];
   'lr-time-range': LyraComponentTypeMap['lr-time-range']['element'];
   'lr-time-strip': LyraComponentTypeMap['lr-time-strip']['element'];

@@ -10,13 +10,17 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 23 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-tab-group`
+
+Use `--lr-tab-group-tablist-justify` to align fitting horizontal tabs at `start`, `center` or
+`end`. The default is normal flex alignment. Overflow aligns to inline-start in either
+direction so the first tab stays reachable.
 
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
 
@@ -127,10 +131,13 @@ selection.
   scroll controls described below, and neither is deprecated: a consumer arriving from either
   upstream finds their own attribute working. Left unset, an overflowing horizontal strip gets the
   controls.
-- `overflow: LyraTabGroupOverflow = 'scroll'` (reflected) — `'scroll'` and `'menu'` control
-  overflow in horizontal strips.
-  Set `overflow="menu"` to show the tabs that fit and place the trailing tabs in a More menu.
+- `overflow: LyraTabGroupOverflow = 'scroll'` (reflected) — horizontal strips support native scrolling,
+  a More menu for trailing tabs (`'menu'`), or a responsive navigation drawer (`'drawer'`).
   Vertical strips use native scrolling.
+- `mobileBreakpoint: string = '48rem'` (attribute `mobile-breakpoint`) — maximum allocated inline size
+  at which a horizontal drawer-enabled strip moves into its drawer.
+- `noPanels: boolean = false` (attribute `no-panels`, reflected) — renders a navigation landmark
+  with native route links, omits the body and panels, and marks the active route with `aria-current="page"`.
 - `fixedScrollControls: boolean = false` (reflected, attribute `fixed-scroll-controls`) —
   keeps both controls laid out across an overflowing range. Without it, the start control is hidden
   at the logical start and the end control is hidden at the logical end; an exhausted control is a
@@ -158,6 +165,10 @@ Calling `focus()` on an `<lr-tab>` descriptor does the same for that tab.
 group.show("activity");
 group.focusTab("activity");
 ```
+
+**Navigation without panels.** For routes whose content lives outside the group, set `no-panels`, give each `lr-tab` a route key in `panel` and a destination in `href`, and bind `active` to the current route. The strip becomes a navigation landmark. Its links have native Tab order, Enter and modified-click behavior, and the active route has `aria-current="page"`. Arrow keys and Home/End move focus without changing routes. The group omits the body and panel relationships. Both drawer and More-menu overflow work with these links.
+
+**Responsive drawer.** Set `overflow="drawer"` on a horizontal tab group to replace the strip with a navigation button at or below its allocated `mobile-breakpoint` (default `48rem`). For example, `<lr-tab-group overflow="drawer" mobile-breakpoint="900px" aria-label="Sections">` names both the button and the drawer. The drawer uses the original tab labels, icons, links, disabled states and selected panel. Choosing a tab follows the usual selection request and events, then returns focus to the button. Above the breakpoint the usual horizontal strip returns. Side placements keep their vertical strip.
 
 **Overflow menu.** A horizontal group with `overflow="menu"` reserves room for the More trigger
 when its tabs exceed the available inline size. The trigger represents the active tab when that
@@ -267,6 +278,7 @@ mirrors under RTL, never the icon), `tab` (a single tab button), `active-tab-ind
 tab's directional indicator), and `panel`
 (a single `role="tabpanel"` wrapper, one per tab, hidden unless active). Menu mode additionally
 exposes `overflow-trigger` (More), `overflow-menu` (the popup) and `overflow-item` (a menu choice).
+Drawer mode exposes `overflow-trigger` on its navigation button and `overflow-drawer` on the modal drawer.
 The two scroll controls exist in the DOM for horizontal `placement` in scroll mode when no
 scroll-control opt-out is set. Non-overflow and inactive-edge qualifiers are wrapped in `:where()`, so a consumer's
 own `::part(scroll-button)` rule can override presentation without `!important`.
@@ -280,6 +292,13 @@ only for a horizontal `placement`. `--lr-tab-group-selected-color` (default
 so it never repaints a hovered unselected tab. `--lr-tab-group-indicator-color` (default
 `var(--lr-color-brand)`) — the selected tab's indicator rule, themeable independently of its text
 color (an underline on a `top`/`bottom` strip, an inline edge on a vertical one).
+The navigation track accepts `--lr-tab-group-nav-bg`, `--lr-tab-group-nav-border`,
+`--lr-tab-group-nav-radius`, `--lr-tab-group-nav-padding` and `--lr-tab-group-nav-shadow`.
+Use `--lr-tab-group-tab-radius` for the tab corners, `--lr-tab-group-tab-selected-bg` for the
+selected tab, and `--lr-tab-group-tab-hover-bg` for hovering an unselected tab. Both fills default
+to transparent. To make a contained track, use a tinted nav and rounded tabs with
+`--lr-tab-group-track-width: 0px` and `--lr-tab-group-indicator-color: transparent`.
+
 `--lr-tab-group-hover-color` (default `var(--lr-color-text)`) — text color of a hovered, non-disabled
 tab, independent of the two selected-state hooks. All three are declared as inline `var()` fallbacks
 at the point of use rather than on `:host`, so each can be set on the element _or on any ancestor_ —
@@ -302,8 +321,7 @@ it to shrink in a constrained allocation. Its inline fallback means it can be se
 an ancestor; long single-line tab labels ellipsize within the cap rather than expanding the group or
 starving the panel.
 
-`--lr-tab-group-active-bg` (default `color-mix(in oklab, transparent,
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
+`--lr-tab-group-active-bg` (defaults to mixing the resting tab fill with the theme's pressed share) and
 `--lr-tab-group-active-color` (default
 `var(--lr-tab-group-hover-color, var(--lr-color-text))`) style a pressed, non-disabled tab.
 The overflowing row's controls have their own hooks:

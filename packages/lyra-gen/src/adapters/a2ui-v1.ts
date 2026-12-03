@@ -217,7 +217,7 @@ export class A2uiV1Processor {
   private readonly identities = new Map<string, ReadonlyMap<string, string>>();
   private readonly catalogs = new Map<string, A2uiV1Catalog>();
   private readonly viewCatalog: LyraGenCatalog;
-  private readonly limits: LyraGenLimits;
+  private readonly limits: Required<LyraGenLimits>;
   private readonly maxSurfaces: number;
   private readonly maxComponents: number;
   private readonly maxInstances: number;
@@ -679,7 +679,7 @@ export class A2uiV1Processor {
     // Keep the identities of the projection just produced so later reads reuse them.
     this.identities.set(surfaceId, resolved.identities);
     const view: LyraGenView = { version: '1', catalog: { id: this.viewCatalog.id, version: this.viewCatalog.version }, surfaceId, revision: surface.revision, root: resolved.root.node };
-    const result = validateView(view, this.viewCatalog);
+    const result = validateView(view, this.viewCatalog, { limits: { maxComponents: this.limits.maxComponents, maxComponentDepth: this.limits.maxComponentDepth } });
     if (result.ok) return { ...result, diagnostics: [...resolved.diagnostics, ...result.diagnostics] };
     const first = result.diagnostics.find(diagnostic => diagnostic.severity === 'error') ?? result.diagnostics[0];
     const path = this.sourcePath(view.root, first?.path ?? '', resolved.root.sources);

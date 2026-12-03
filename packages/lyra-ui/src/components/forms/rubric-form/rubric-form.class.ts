@@ -1099,7 +1099,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     if (this.isSegmentedScore(k)) {
       const locale = this.effectiveLocale;
       const value = typeof current === 'number' ? String(current) : '';
-      return html`<lr-segmented
+      return html`<lr-segmented .strings=${this.strings}
         @lr-activate=${this.stopChildEvent}
         id=${fieldId}
         class="control"
@@ -1124,7 +1124,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       ></lr-segmented>`;
     }
     const numeric = typeof current === 'number' ? current : finiteMidpoint(min, max);
-    return html`<lr-slider
+    return html`<lr-slider .strings=${this.strings}
       id=${fieldId}
       class="control"
       part="scale"
@@ -1162,7 +1162,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         remaining.set(value, count - 1);
         return true;
       };
-      return html`<lr-checkbox-group
+      return html`<lr-checkbox-group .strings=${this.strings}
         id=${fieldId}
         class="control"
         part="scale"
@@ -1181,7 +1181,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         ${description} ${error}
         ${options.map(
           (opt) =>
-            html`<lr-checkbox value=${opt.value} .checked=${live(checked(opt.value))} ?disabled=${disabled}
+            html`<lr-checkbox .strings=${this.strings} value=${opt.value} .checked=${live(checked(opt.value))} ?disabled=${disabled}
               >${opt.icon == null ? nothing : renderInertPresentation(opt.icon)}<span
                 >${opt.label ?? opt.value}${opt.description
                   ? html`<small class="option-description">${opt.description}</small>`
@@ -1192,7 +1192,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       </lr-checkbox-group>`;
     }
     const value = typeof current === 'string' ? current : '';
-    return html`<lr-select
+    return html`<lr-select .strings=${this.strings}
       @lr-activate=${this.stopChildEvent}
       id=${fieldId}
       class="control"
@@ -1221,7 +1221,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private renderCommentControl(k: CommentRubricKey, fieldId: string, current: unknown, hasError: boolean): TemplateResult {
     const value = typeof current === 'string' ? current : '';
     const label = k.label ?? k.key;
-    return html`<lr-textarea
+    return html`<lr-textarea .strings=${this.strings}
       id=${fieldId}
       class="control"
       part="scale"

@@ -26,3 +26,12 @@ it('styles the frame border and fill and the header padding and rule from tokens
   ].join(';');
   expect(read()).to.deep.equal({ border: '3px dashed', fill: 'rgb(4, 5, 6)', padding: '9px', rule: '0px none' });
 });
+
+it('applies the inherited code line-height token to the pre element', async () => {
+  const host = await fixture<HTMLElement>(html`<div>
+    <lr-code-block .code=${'one\ntwo'}></lr-code-block>
+  </div>`);
+  const pre = host.firstElementChild!.shadowRoot!.querySelector<HTMLElement>('[part="pre"]')!;
+  host.style.setProperty('--lr-code-block-line-height', '31px');
+  expect(getComputedStyle(pre).lineHeight).to.equal('31px');
+});

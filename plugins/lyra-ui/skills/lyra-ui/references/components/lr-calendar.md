@@ -9,14 +9,14 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 28 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-calendar`
 
-Responsive month calendar with event markers and an agenda view.
+Responsive calendar with month, agenda and year views.
 
 Early ISO dates such as `0001`, `0099`, and `0100` retain their authored local year in the month
 grid and month navigation. Navigation stays within ISO years `0000` through `9999`; slots outside
@@ -40,18 +40,21 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   sanitized before use as the marker background; `textColor` is sanitized before use as its text
   color. The former ignored `start`/`end` fields are not
   part of the contract; use one event per displayed date. Input retains the first 10,000 events
-  while preserving event identity. A localized `limit` part discloses omitted input in month and
-  agenda views; provide a smaller date range to include other events. Changed loss notices are
+  while preserving event identity. A localized `limit` part discloses omitted input in all views; provide a smaller date range to include other events. Changed loss notices are
   announced politely after mount. Assign a new array to update; mutating an array and assigning it again does not.
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
-  month; an unparseable value falls back to the current month
+  month in month and agenda views, and the displayed Gregorian year in year view. An unparseable
+  value falls back to the current month.
+- `year: number = new Date().getFullYear()` — reads the Gregorian year of `viewDate`, which
+  starts in the current local year. Set `year` or the `year` attribute to an integer from 0 to
+  9999 to change `viewDate` to January 1 of that year. Blank and invalid assignments are ignored.
 - `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
-  next buttons and centers the month title in both views. Set `view-date` from an external month
-  control. Grid keyboard navigation can emit `lr-month-change` to synchronize that control.
-- `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda'` (reflected) — agenda
-  lists the effective visible month's events, date-sorted. Foreign tokens normalize and reflect to
-  `month`
+  next buttons and centers the title. Set `view-date` from an external navigation control.
+  Month-grid keyboard navigation can emit `lr-month-change` to synchronize that control.
+- `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
+  agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
+  responsive layout. Foreign tokens normalize and reflect to `month`.
 - `firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto'` (attribute `first-day-of-week`) — which
   weekday the grid starts on. **Breaking in 10.0.0:** the default was a hardcoded `1` (Monday)
   regardless of locale; it now derives from the effective locale through the same
@@ -72,7 +75,7 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
-  day). The result renders in a `day-content` part under each month-view day number; `null`,
+  day). The result renders in a `day-content` part under each month- or year-view day number; `null`,
   `undefined`, `''` or a throwing renderer renders nothing for that day. The content joins the
   cell's accessible name after the day number and full date. Clicking the
   content selects the day unless the click lands on an interactive descendant or calls
@@ -80,7 +83,7 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
   renderer replaces the day number instead of adding under it.
 - `dayParts?: (date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined`
-  (JS only, default unset) — adds styling tokens to each valid month-view gridcell's built-in
+  (JS only, default unset) — adds styling tokens to each valid month- or year-view gridcell's built-in
   `day` part. The callback receives a copy of the local `Date` and the same context as
   `dayContent`. Use `context.date` as the ISO `YYYY-MM-DD` key, including on adjacent-month cells.
   The calendar inspects the first eight array entries. Tokens start with an ASCII letter or
@@ -89,6 +92,21 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   leaves the base part in place. Agenda view does not call the callback. Use application-specific
   names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
   information with a readable label through `dayContent`.
+
+In year view, the month headings are buttons that open the corresponding month grid and emit
+`lr-month-select` with its first local ISO day as `detail.viewDate`. A changed visible month also
+uses the existing `lr-month-change` event. Year navigation emits `lr-year-change` with
+`{ year, viewDate }`. Selecting a date still emits `lr-date-select`. Focus stays on one date across
+all twelve grids. Left and Right move by one day, mirrored in RTL. Up and Down move by one week.
+Home and End move to the first and last day of the current month. Page Up and Page Down move by
+one month, clamping to the last day when needed. Date movement stops at the year boundaries.
+Each month heading is independently reachable with Tab. Adjacent-month positions are blank so
+every date appears exactly once. Year view summarizes events with a localized count and leaves
+individual event buttons to the month or agenda view.
+
+Use the `legend` slot for a shared key below the mini-months. Year-specific CSS parts are
+`year`, `year-month`, `month-select`, `year-blank`, `year-event-count`, and `legend`. The mini-months
+share the usual `grid`, `week`, `weekday`, `day`, `date` and `day-content` parts.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
 
@@ -124,7 +142,9 @@ the day), Home/End to the month's first/last day; stepping past the rendered gri
 
 **Events:** `lr-date-select` (`detail: { date }`), `lr-event-select` (`detail: { event }`),
 `lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
-`lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves).
+`lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves),
+`lr-month-select` (the selected month's first local day in `detail.viewDate`), and
+`lr-year-change` (`detail: { year, viewDate }` when navigating years).
 
 For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
 Use a visible shape or border style to distinguish the state when system colors are active:
@@ -140,7 +160,7 @@ lr-calendar::part(day-rest) {
 }
 ```
 
-**Slots:** none.
+**Slots:** `legend` displays a shared key below the year grids.
 
 **CSS parts:** `header` and `navigation` are aliases on the header wrapper; `nav` is shared by both
 month-navigation buttons; `previous-button` and `next-button` identify each direct button;
@@ -151,7 +171,8 @@ day number), `event` (a month-view marker), `event-limit`
 ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice shown in agenda
 view when the visible month's events exceed the 500-event render ceiling), `limit` (input-admission
 notice), and `empty` (the agenda
-view's localized "no events" message).
+view's localized "no events" message). Year view exposes `year`, `year-month`, `month-select`,
+`year-blank`, `year-event-count` and `legend`.
 
 **Themeable custom properties:** `--lr-calendar-event-bg` (default `var(--lr-color-brand)`) and
 `--lr-calendar-event-color` (default `var(--lr-color-on-brand)`) paint month-view events without a

@@ -4533,6 +4533,8 @@ describe('data labels and stack totals', () => {
     (el as unknown as { dataLabels: boolean }).dataLabels = true;
     const config = (el as any).buildConfig();
     expect(config.options.plugins.datalabels.display).to.not.equal(false);
+    expect(config.options.plugins.datalabels.textStrokeWidth).to.be.greaterThan(0);
+    expect(config.options.plugins.datalabels.textStrokeColor).to.be.a('string');
   });
 
   it('reflects the data-labels attribute to the dataLabels property', async () => {

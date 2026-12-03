@@ -1,3 +1,4 @@
+import { readIntersecting } from '../../../internal/owned-observer.js';
 import { AvCueSourceController } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -1020,9 +1021,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       ) {
         return;
       }
-      const entry = entries.find((candidate) => candidate.target === this);
-      if (!entry || entry.isIntersecting === this.waveformVisible) return;
-      this.waveformVisible = entry.isIntersecting;
+      const visible = readIntersecting(entries, this);
+      if (visible === undefined || visible === this.waveformVisible) return;
+      this.waveformVisible = visible;
       if (!this.waveformVisible) this.cancelWaveformDrawFrame();
       else if (this.waveformDirty) this.scheduleWaveformDraw();
     });

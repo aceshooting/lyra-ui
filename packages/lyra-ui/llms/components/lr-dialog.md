@@ -15,7 +15,9 @@
 
 ---
 
-## `lr-dialog` / `confirm()`
+## `lr-dialog`
+
+Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus. / `confirm()`
 
 General-purpose modal/overlay plus a promise-based confirmation helper built on top of it.
 

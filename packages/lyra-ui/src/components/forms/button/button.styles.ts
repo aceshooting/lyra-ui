@@ -476,13 +476,13 @@ export const styles = css`
   :host([appearance="link"])
     [part~="base"]:not(:disabled, [aria-disabled="true"]):hover {
     background: transparent;
-    color: ${hoverFill('var(--lr-button-accent, var(--_lr-button-accent))')};
+    color: var(--lr-button-link-hover-color, ${hoverFill('var(--lr-button-accent, var(--_lr-button-accent))')});
     text-decoration: var(--lr-button-link-hover-text-decoration, underline);
   }
   :host([appearance="link"])
     [part~="base"]:not(:disabled, [aria-disabled="true"]):active {
     background: transparent;
-    color: ${activeFill('var(--lr-button-accent, var(--_lr-button-accent))')};
+    color: var(--lr-button-link-active-color, ${activeFill('var(--lr-button-accent, var(--_lr-button-accent))')});
   }
   [part="spinner"] {
     display: inline-flex;

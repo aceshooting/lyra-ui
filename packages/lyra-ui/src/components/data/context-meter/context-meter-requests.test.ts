@@ -109,3 +109,21 @@ for (const control of ['bar', 'ring', 'legend'] as const) {
     expect(el.selectedIndices).to.deep.equal([0]);
   });
 }
+
+it('themes the legend layout and values without changing the legend contents', async () => {
+  const meter = await fixture<LyraContextMeter>(html`
+    <lr-context-meter with-legend legend-display="label-value" total="10"
+      .segments=${[{ label: 'Used', value: 4 }]}></lr-context-meter>
+  `);
+  const root = meter.shadowRoot!;
+  meter.style.setProperty('--lr-context-meter-legend-gap', '7px 13px');
+  meter.style.setProperty('--lr-context-meter-legend-font-size', '19px');
+  meter.style.setProperty('--lr-context-meter-legend-color', 'rgb(25, 30, 35)');
+  meter.style.setProperty('--lr-context-meter-legend-swatch-radius', '3px');
+  meter.style.setProperty('--lr-context-meter-legend-value-font-weight', '700');
+  const legend = getComputedStyle(root.querySelector('[part="legend"]')!);
+  expect([legend.rowGap, legend.columnGap, legend.fontSize, legend.color])
+    .to.deep.equal(['7px', '13px', '19px', 'rgb(25, 30, 35)']);
+  expect(getComputedStyle(root.querySelector('[part="legend-swatch"]')!).borderTopLeftRadius).to.equal('3px');
+  expect(getComputedStyle(root.querySelector('[part="legend-value"]')!).fontWeight).to.equal('700');
+});

@@ -1,0 +1,204 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
+import '../../lr-section-nav.js';
+import type { LyraSectionNav } from '../../lr-section-nav.js';
+
+it('builds accessible native links from a live section container in RTL', async () => {
+  const page = await fixture<HTMLElement>(html`<main id="topics"><lr-section-nav for="topics" dir="rtl"
+    .strings=${{ navigation: 'Topics' }}></lr-section-nav>
+    <section id="a:b"><h2>First</h2></section><section aria-label="Second"></section>
+    <section hidden aria-label="Hidden"></section><section></section>
+    <section id="a:b" aria-label="Duplicate"></section>
+  </main>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const links = () => [...nav.shadowRoot!.querySelectorAll('a')];
+  expect(links().map(a => a.textContent)).to.deep.equal(['First', 'Second']);
+  expect(links()[0]!.getAttribute('href')).to.equal('#a%3Ab');
+  expect(links()[1]!.hash.slice(1)).to.equal(page.children[2]!.id);
+  expect(nav.shadowRoot!.querySelector('nav')?.getAttribute('aria-label')).to.equal('Topics');
+  await expect(nav).to.be.accessible();
+  page.querySelector('h2')!.textContent = 'Updated';
+  await waitUntil(() => links()[0]?.textContent === 'Updated');
+  nav.setAttribute('aria-label', 'Overview');
+  await nav.updateComplete;
+  expect(nav.shadowRoot!.querySelector('nav')?.getAttribute('aria-label')).to.equal('Overview');
+  nav.selector = '[';
+  await nav.updateComplete;
+  expect(links()).to.have.lengthOf(0);
+  nav.selector = 'h2';
+  await nav.updateComplete;
+  expect(links().map(a => a.textContent)).to.deep.equal(['Updated']);
+});
+
+it('tracks the visible section after scrolling in either direction without link activation', async () => {
+  const viewport = await fixture<HTMLElement>(html`<div id="reading" style="overflow:auto;height:180px">
+    <lr-section-nav for="reading"></lr-section-nav>
+    <section id="start" style="height:300px"><h2>Start</h2></section>
+    <section id="middle" style="height:300px"><h2>Middle</h2></section>
+    <section id="end" style="height:300px"><h2>End</h2></section>
+  </div>`);
+  const nav = viewport.querySelector('lr-section-nav')!;
+  const active = () => nav.shadowRoot!.querySelector('a[aria-current="location"]')?.getAttribute('href');
+  await waitUntil(() => active() === '#start');
+  viewport.scrollTop = 350;
+  await waitUntil(() => active() === '#middle');
+  viewport.scrollTop = viewport.scrollHeight;
+  await waitUntil(() => active() === '#end');
+  viewport.scrollTop = 0;
+  await waitUntil(() => active() === '#start');
+});
+
+it('opens enclosing details, focuses the target on Enter and respects reduced motion and opt-out', async () => {
+  const page = await fixture<HTMLElement>(html`<div id="chapters"><lr-section-nav for="chapters" selector=".jump"></lr-section-nav>
+    <details><summary>Chapters</summary><details class="jump"><summary>Methods</summary></details></details></div>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  const target = page.querySelector<HTMLElement>('.jump')!;
+  const link = nav.shadowRoot!.querySelector('a')!;
+  const scroll = target.scrollIntoView;
+  const behaviors: (ScrollBehavior | undefined)[] = [];
+  target.scrollIntoView = init => { behaviors.push(typeof init === 'object' ? init.behavior : undefined); };
+  try {
+    await setReducedMotion('reduce');
+    await focusByKeyboard(link);
+    await sendKeys({ press: 'Enter' });
+    expect([...page.querySelectorAll('details')].every(element => element.open)).to.equal(true);
+    expect(document.activeElement === target).to.equal(true);
+    expect(behaviors).to.deep.equal(['instant']);
+    await setReducedMotion('no-preference');
+    nav.openDetails = false;
+    page.querySelector('details')!.open = false;
+    link.click();
+    expect(page.querySelector('details')!.open).to.equal(false);
+    expect(behaviors).to.deep.equal(['instant', 'smooth']);
+  } finally {
+    target.scrollIntoView = scroll;
+    await setReducedMotion('no-preference');
+  }
+});
+
+it('keeps an unset, missing or replaced container synchronized across reconnects', async () => {
+  const page = await fixture<HTMLElement>(html`<div><lr-section-nav></lr-section-nav><article id="old"><section aria-label="Old"></section></article></div>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  const link = () => nav.shadowRoot!.querySelector('a')?.textContent;
+  expect(link()).to.equal(undefined);
+  nav.for = 'old';
+  await nav.updateComplete;
+  expect(link()).to.equal('Old');
+  nav.remove();
+  page.querySelector('article')!.remove();
+  page.append(nav);
+  await waitUntil(() => link() === undefined);
+  const scope = document.createElement('article');
+  scope.id = 'old';
+  scope.innerHTML = '<section aria-label="New"></section>';
+  page.append(scope);
+  await waitUntil(() => link() === 'New');
+  nav.for = 'missing';
+  await nav.updateComplete;
+  expect(link()).to.equal(undefined);
+});
+
+it('resolves fragments in its own shadow root and hands focus to the current replacement section', async () => {
+  const page = await fixture<HTMLElement>(html`<div><article id="topics-root"><section aria-label="Outside"></section></article></div>`);
+  const root = page.attachShadow({ mode: 'open' });
+  root.innerHTML = '<lr-section-nav for="topics-root"></lr-section-nav><article id="topics-root"><section id="one" aria-label="Inside"></section><section id="two" aria-label="Second" tabindex="0"></section></article>';
+  const nav = root.querySelector('lr-section-nav')!;
+  const link = (id: string) => nav.shadowRoot!.querySelector<HTMLAnchorElement>(`a[href="#${id}"]`)!;
+  await waitUntil(() => link('one')?.textContent === 'Inside');
+  const first = root.querySelector<HTMLElement>('#one')!;
+  const second = root.querySelector<HTMLElement>('#two')!;
+  const hash = location.hash;
+  link('one').click();
+  expect(root.activeElement === first).to.equal(true);
+  expect(first.tabIndex).to.equal(-1);
+  link('two').click();
+  expect(root.activeElement === second).to.equal(true);
+  expect(first.hasAttribute('tabindex')).to.equal(false);
+  expect(second.getAttribute('tabindex')).to.equal('0');
+  expect(location.hash).to.equal(hash);
+
+  const oldLink = link('two');
+  const replacement = second.cloneNode(false) as HTMLElement;
+  replacement.setAttribute('aria-label', 'Replacement');
+  second.replaceWith(replacement);
+  oldLink.click();
+  expect(root.activeElement === replacement).to.equal(false);
+  await waitUntil(() => link('two')?.textContent === 'Replacement');
+  link('two').click();
+  expect(root.activeElement === replacement).to.equal(true);
+});
+
+it('preserves modified link and auxiliary activation without opening a disclosure', async () => {
+  const page = await fixture<HTMLElement>(html`<div id="appendices"><lr-section-nav for="appendices"></lr-section-nav>
+    <details id="appendix"><summary>Appendix</summary></details></div>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  const anchor = nav.shadowRoot!.querySelector('a')!;
+  const details = page.querySelector('details')!;
+  const handled: boolean[] = [];
+  const intercept = (event: Event) => {
+    handled.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+  nav.shadowRoot!.addEventListener('click', intercept);
+  nav.shadowRoot!.addEventListener('auxclick', intercept);
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+    anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers }));
+  }
+  anchor.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+  expect(handled).to.deep.equal([false, false, false, false, false]);
+  expect(details.open).to.equal(false);
+  anchor.addEventListener('click', event => event.preventDefault(), { once: true, capture: true });
+  anchor.click();
+  expect(details.open).to.equal(false);
+});
+
+it('resumes observing existing sections when the same navigation element reconnects', async () => {
+  const page = await fixture<HTMLElement>(html`<div>
+    <style>
+      .resize-section { height: 100px; }
+      .short-section .resize-section { height: 20px; }
+    </style>
+    <lr-section-nav for="resize-chapters"></lr-section-nav>
+    <article id="resize-chapters" style="height:200px;overflow:auto">
+      <section id="resize-one" class="resize-section" aria-label="One"></section>
+      <section id="resize-two" style="height:200px" aria-label="Two"></section>
+    </article>
+  </div>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  const active = () => nav.shadowRoot!.querySelector('a[aria-current]')?.getAttribute('href');
+  await waitUntil(() => active() === '#resize-one');
+  nav.remove();
+  page.insertBefore(nav, page.querySelector('article'));
+  await nav.updateComplete;
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  // Only an ancestor outside the observed article changes. A section resize must update the index.
+  page.classList.add('short-section');
+  await waitUntil(() => active() === '#resize-two');
+  page.classList.remove('short-section');
+  await waitUntil(() => active() === '#resize-one');
+});
+
+it('reserves generated fragments around author IDs and leaves changed focus attributes alone on release', async () => {
+  const page = await fixture<HTMLElement>(html`<article id="chapters-collision"><lr-section-nav for="chapters-collision"></lr-section-nav>
+    <section aria-label="First"></section></article>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  const first = page.querySelector('section')!;
+  await waitUntil(() => !!first.id);
+  // Reserve the next generated fragment for an unrelated author's element in this same root.
+  const reserved = document.createElement('span');
+  reserved.id = first.id.replace(/\d+$/, value => String(Number(value) + 1));
+  const next = document.createElement('section');
+  next.setAttribute('aria-label', 'Next');
+  page.append(reserved, next);
+  const links = () => [...nav.shadowRoot!.querySelectorAll('a')];
+  await waitUntil(() => links().length === 2);
+  expect(next.id).not.to.equal(reserved.id);
+  expect(links()[1]!.hash.slice(1)).to.equal(next.id);
+  links()[0]!.click();
+  first.tabIndex = 0;
+  links()[1]!.click();
+  expect(first.tabIndex).to.equal(0);
+  expect(document.activeElement === next).to.equal(true);
+});

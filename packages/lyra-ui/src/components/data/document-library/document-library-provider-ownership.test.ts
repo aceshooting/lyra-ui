@@ -1,0 +1,35 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import type { DocumentLibraryCursorSource, LibraryDocument, LyraDocumentLibrary } from './document-library.class.js';
+import type { LyraTable } from '../table/table.class.js';
+import '../../lr-document-library.js';
+
+describe('document library cursor source ownership', () => {
+  for (const member of ['revision', 'scope'] as const) {
+    it(`continues with the current provider when reading ${member} replaces a binding`, async () => {
+      const library = await fixture<LyraDocumentLibrary>(html`<lr-document-library></lr-document-library>`);
+      const calls: string[] = [];
+      const current: DocumentLibraryCursorSource = {
+        revision: 1, scope: 'current', query: async () => {
+          calls.push('current');
+          return { rows: [{ key: 'current', value: { id: 'current', name: 'Current document' } }], nextCursor: null };
+        },
+      };
+      const previous: DocumentLibraryCursorSource = {
+        get revision() {
+          if (member === 'revision') library.cursorSource = current;
+          return 1;
+        },
+        get scope() {
+          if (member === 'scope') library.cursorSource = current;
+          return 'previous';
+        },
+        query: async () => { calls.push('previous'); return { rows: [], nextCursor: null }; },
+      };
+      library.cursorSource = previous;
+      await waitUntil(() => library.cursorNavigation.status === 'ready');
+      expect(calls).to.deep.equal(['current']);
+      expect(library.cursorSource === current).to.be.true;
+      expect(library.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')?.rows.map(row => row.id)).to.deep.equal(['current']);
+    });
+  }
+});

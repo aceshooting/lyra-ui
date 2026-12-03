@@ -5,6 +5,7 @@ import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.j
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions, type ScrollRegionTarget } from '../../../internal/scroll-region.js';
 import type { LyraAppearance, LyraSize } from '../../../internal/variants.js';
@@ -192,6 +193,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     () => this.renderRoot,
     '[part~="base"]'
   );
+  private readonly transitionGate = new OverlayTransitionGate();
   private _open = false;
   private readonly contentId = nextId('details-content');
   private contentGateMode: ContentGateMode = 'until-found';
@@ -334,15 +336,16 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   /** Expand the panel. The promise resolves after `lr-after-show`; vetoed or disabled requests
    *  resolve without changing state. */
-  async show(): Promise<void> {
-    await this.showWithSource('programmatic');
+  show(): Promise<void> {
+    return this.showWithSource('programmatic');
   }
 
-  protected async showWithSource(
+  protected showWithSource(
     source: LyraDetailsToggleSource
   ): Promise<void> {
-    if (!this.beginShow()) return;
-    await this.settleTransition('lr-after-show', source);
+    return this.transitionGate.request(true, () => {
+      return this.beginShow() ? this.settleTransition('lr-after-show', source) : undefined;
+    });
   }
 
   private beginShow(): boolean {
@@ -366,7 +369,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
       commit: () => {
         // A named group's peers get their own veto before this panel opens; a peer that refuses
         // to close rejects this request too, so the root never holds two open group members.
-        if (!this.closeNamedPeers()) return;
+        if (this.disabled) return;
+        if (!this.closeNamedPeers() || this.disabled) return;
         this.applyOpenState(true);
         opened = true;
       },
@@ -377,14 +381,20 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   /** Collapse the panel. The promise resolves after `lr-after-hide`; vetoed requests resolve
    *  without changing state. */
-  async hide(): Promise<void> {
-    await this.hideWithSource('programmatic');
+  hide(): Promise<void> {
+    return this.hideWithSource('programmatic');
   }
 
-  protected async hideWithSource(
+  protected hideWithSource(
     source: LyraDetailsToggleSource
   ): Promise<void> {
-    if (!this._open) return;
+    return this.transitionGate.request(false, () => {
+      return this.beginHide() ? this.settleTransition('lr-after-hide', source) : undefined;
+    });
+  }
+
+  private beginHide(): boolean {
+    if (!this._open) return false;
     // Same request/commit shape as `beginShow()`, in the closing direction -- including how the
     // outcome is read. A flag set inside `commit` is the only reading that stays correct if this
     // pair ever gains a `guard`: `requestThenCommit()` suppresses `commit` for a listener write
@@ -400,11 +410,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
         closed = true;
       },
     });
-    if (!closed) {
-      this.syncOpenAttribute();
-      return;
-    }
-    await this.settleTransition('lr-after-hide', source);
+    if (!closed) this.syncOpenAttribute();
+    return closed;
   }
 
   /** Close open peers that share this non-empty name. A custom element's internal native
@@ -516,10 +523,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
       this.setContentGateMode('open', gate);
       return;
     }
-    if (this.beginShow()) {
-      void this.settleTransition('lr-after-show', 'programmatic');
-      return;
-    }
+    void this.showWithSource('programmatic');
+    if (this._open) return;
     // beforematch itself cannot be vetoed. An ordinary hidden attribute is the synchronous
     // closed fallback that survives the UA's pending reveal until this generation can re-arm
     // findability in the next microtask.

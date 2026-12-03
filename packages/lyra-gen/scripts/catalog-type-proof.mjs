@@ -29,6 +29,13 @@ export function createSchemaTypeProof(project) {
     if (schema.enum) {
       const allowed = literals(target);
       if (allowed) return schema.enum.every(value => allowed.includes(value)) ? { status: 'verified' } : { status: 'mismatch', reason: `Enum is outside ${checker.typeToString(target)}.` };
+      if (target.isUnionType()) {
+        // A broad numeric branch can coexist with a narrow string literal, and vice versa.
+        const branches = target.getTypes();
+        const matches = schema.enum.every(value => branches.some(branch =>
+          assignment({ ...schema, enum: [value] }, branch, location, trail).status === 'verified'));
+        return matches ? { status: 'verified' } : { status: 'mismatch', reason: `Enum is outside ${checker.typeToString(target)}.` };
+      }
     }
     const primitive = schema.type === 'string' ? checker.getStringType() : ['number', 'integer'].includes(schema.type) ? checker.getNumberType() : schema.type === 'boolean' ? checker.getBooleanType() : schema.type === 'null' ? checker.getNullType() : null;
     if (primitive) return checker.isTypeAssignableTo(primitive, target) ? { status: 'verified' } : { status: 'mismatch', reason: `${schema.type} is not assignable to ${checker.typeToString(target)}.` };

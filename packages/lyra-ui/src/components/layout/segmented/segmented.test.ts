@@ -1980,3 +1980,21 @@ it('keeps a focused segment ring inside the scrolling track', async () => {
     expectOutlineInsideClip(segment, base);
   }
 });
+
+it('delegates host focus and activation to the enabled roving segment', async () => {
+  const el = await fixture<LyraSegmented>(html`<lr-segmented value="b"
+    .items=${[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]}></lr-segmented>`);
+  el.focus({ preventScroll: true });
+  const button = el.shadowRoot!.querySelector('[tabindex="0"]')!;
+  expect(el.shadowRoot!.activeElement === button).to.equal(true);
+  let activated = '';
+  el.addEventListener('lr-activate', event => { activated = (event as CustomEvent<{value: string}>).detail.value; }, { once: true });
+  el.click();
+  expect(activated).to.equal('b');
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  el.disabled = true;
+  await el.updateComplete;
+  el.focus();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});

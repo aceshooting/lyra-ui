@@ -3508,3 +3508,93 @@ it('reserves no header height for body-only widgets and no title space for actio
   await el.updateComplete;
   expect(part('title').getBoundingClientRect().width).to.be.greaterThan(0);
 });
+
+describe('heading level', () => {
+  it('opts the visible title into the heading outline with its existing typography', async () => {
+    const widget = await fixture<LyraWidget>(html`
+      <lr-widget label="Energy production" sublabel="This month" expandable>Monthly totals</lr-widget>
+    `);
+    const root = widget.shadowRoot!;
+    const title = root.querySelector('[part="label"]')!;
+    const sublabel = root.querySelector('[part="sublabel"]')!;
+    const font = getComputedStyle(title).font;
+    expect(widget.headingLevel).to.equal(null);
+    expect(title.getAttribute('role')).to.equal(null);
+
+    widget.setAttribute('heading-level', '2');
+    await widget.updateComplete;
+    expect(widget.headingLevel).to.equal('2');
+    expect([title.getAttribute('role'), title.getAttribute('aria-level')]).to.deep.equal(['heading', '2']);
+    expect(title.getAttribute('title')).to.equal('Energy production');
+    expect(getComputedStyle(title).font).to.equal(font);
+    expect(sublabel.getAttribute('role')).to.equal(null);
+
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    expect(root.querySelector('[role="dialog"]')?.getAttribute('aria-label')).to.equal('Energy production');
+    expect(title.getAttribute('aria-level')).to.equal('2');
+
+    widget.headingLevel = 'none';
+    await widget.updateComplete;
+    expect([title.getAttribute('role'), title.getAttribute('aria-level')]).to.deep.equal([null, null]);
+    widget.removeAttribute('heading-level');
+    await widget.updateComplete;
+    expect(widget.headingLevel).to.equal(null);
+    expect(title.getAttribute('role')).to.equal(null);
+  });
+
+  it('heads rich label content and preserves a replacement heading’s own level', async () => {
+    const widget = await fixture<LyraWidget>(html`
+      <lr-widget heading-level="2" expandable>
+        <span slot="label">Energy <strong>production</strong></span>
+      </lr-widget>
+    `);
+    const root = widget.shadowRoot!;
+    const title = root.querySelector('[part="label"]')!;
+    await waitUntil(() => title.getAttribute('role') === 'heading');
+    expect(title.getAttribute('aria-level')).to.equal('2');
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    expect(root.querySelector('[role="dialog"]')?.getAttribute('aria-label')).to.equal('Energy production');
+
+    const heading = document.createElement('h3');
+    heading.slot = 'label';
+    heading.textContent = 'Output by source';
+    widget.firstElementChild!.replaceWith(heading);
+    await waitUntil(() => title.getAttribute('role') === null);
+    expect(title.getAttribute('aria-level')).to.equal(null);
+    expect(title.querySelector('slot')?.assignedElements().map((element) => element.localName))
+      .to.deep.equal(['h3']);
+    expect(root.querySelector('[role="dialog"]')?.getAttribute('aria-label')).to.equal('Output by source');
+  });
+
+  it('omits heading semantics when the label is empty', async () => {
+    const widget = await fixture<LyraWidget>(html`
+      <lr-widget heading-level="2" sublabel="This month">Energy production</lr-widget>
+    `);
+    expect(widget.shadowRoot!.querySelectorAll('[role="heading"]')).to.have.length(0);
+  });
+});
+
+it('resolves fullscreen safe areas, axis pairs, individual logical edges and the physical override', async () => {
+  const widget = await fixture<LyraWidget>(html`<lr-widget fullscreen dir="rtl"
+    style="--lr-space-l:1px;--lr-safe-area-inline-start:31px;--lr-safe-area-inline-end:17px">
+    Chart
+  </lr-widget>`);
+  const base = widget.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const sides = () => {
+    const style = getComputedStyle(base);
+    return [style.top, style.right, style.bottom, style.left];
+  };
+  expect(sides()[1]).to.equal('31px');
+  expect(sides()[3]).to.equal('17px');
+  widget.style.setProperty('--lr-widget-fullscreen-inset-block', '11px 22px');
+  widget.style.setProperty('--lr-widget-fullscreen-inset-inline', '33px 44px');
+  widget.style.setProperty('--lr-widget-fullscreen-inset-inline-end', '55px');
+  expect(sides()).to.deep.equal(['11px', '33px', '22px', '55px']);
+  widget.dir = 'ltr';
+  expect(sides()).to.deep.equal(['11px', '55px', '22px', '33px']);
+  widget.fullscreenInset = '1px 2px 3px 4px';
+  await widget.updateComplete;
+  expect(sides()).to.deep.equal(['1px', '2px', '3px', '4px']);
+});

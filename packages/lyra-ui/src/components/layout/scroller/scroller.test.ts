@@ -782,6 +782,8 @@ describe("<lr-scroller>", () => {
       <lr-scroller
         label="Items"
         style="inline-size: 200px;
+          --lr-theme-scroll-region-hover-outline-width: 0px;
+          --lr-theme-scroll-region-hover-outline-color: rgb(70, 80, 90);
           --lr-scroller-hover-outline-width: 3px;
           --lr-scroller-hover-outline-style: dashed;
           --lr-scroller-hover-outline-color: rgb(12, 34, 56);
@@ -816,6 +818,13 @@ describe("<lr-scroller>", () => {
       expect(pressed.outlineStyle).to.equal("dashed");
       expect(pressed.outlineColor).to.equal("rgb(12, 34, 56)");
       expect(pressed.outlineOffset).to.equal("-2px");
+      await sendMouse({ type: "up" });
+      el.style.removeProperty("--lr-scroller-hover-outline-width");
+      el.style.removeProperty("--lr-scroller-hover-outline-color");
+      await waitUntil(() => getComputedStyle(viewport).outlineColor === "rgb(70, 80, 90)");
+      expect(getComputedStyle(viewport).outlineWidth).to.equal("0px");
+      el.style.setProperty("--lr-theme-scroll-region-hover-outline-width", "4px");
+      expect(getComputedStyle(viewport).outlineWidth).to.equal("4px");
     } finally {
       await resetMouse();
     }

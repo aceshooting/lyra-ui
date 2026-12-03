@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Vorige dia',
   pptxViewerNextSlide: 'Volgende dia',
   pptxViewerSlideOf: 'Dia {current} van {total}',
+  openapiViewerTryIt: 'Uitproberen',
   documentViewerLabel: 'Documentweergave',
   documentViewerMissingSanitizer: 'Voor een veilige weergave moet het optionele pakket "dompurify" zijn geïnstalleerd.',
   docxViewerLabel: 'Word-document',

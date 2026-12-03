@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-flow-canvas.js';
 import type { LyraFlowCanvas } from './flow-canvas.class.js';
 import type { FlowNode, FlowEdge } from './flow-types.js';
@@ -158,4 +159,114 @@ describe('lr-flow-canvas graph source boundaries', () => {
       el.remove();
     }
   });
+});
+
+it('waits for the first provider scene before centering a node requested prior to connection', async () => {
+  const data = provider(2);
+  let deliver!: () => void;
+  const gate = new Promise<void>(resolve => { deliver = resolve; });
+  const scene = data.source.scene!;
+  data.source.scene = async request => { await gate; return scene(request); };
+  const flow = document.createElement('lr-flow-canvas');
+  flow.style.cssText = 'width:640px;height:480px';
+  flow.graphSource = data.source;
+  flow.focusNode('1', { zoom: 1.75 });
+  await fixture(flow);
+  try {
+    await waitUntil(() => flow.sourceTotal === 2);
+    expect(flow.shadowRoot!.querySelector('[data-node-id="1"]') === null).to.equal(true);
+    deliver();
+    await waitUntil(() => flow.viewport.zoom === 1.75 && flow.shadowRoot!.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id') === '1');
+    const before = flow.viewport;
+    flow.readonly = true;
+    flow.fit({ padding: 48 });
+    expect(flow.viewport).to.deep.equal(before);
+  } finally { deliver(); }
+});
+
+it('declines record navigation from a row without focus and revokes a reveal when its focus listener removes the canvas', async () => {
+  const data = provider(4);
+  const el = await fixture<Canvas>(html`<lr-flow-canvas source-page-size="1" .graphSource=${data.source}></lr-flow-canvas>`);
+  await waitUntil(() => el.sourceTotal === 4);
+  const row = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-key]')!;
+  const queries = data.queries;
+  row.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect(el.sourcePage).to.equal(0);
+  expect(data.queries).to.equal(queries);
+  const parent = el.parentElement!;
+  el.shadowRoot!.addEventListener('focusin', () => el.remove(), { once: true });
+  expect(await el.revealSourceKey('node:3')).to.equal(false);
+  parent.append(el);
+  await waitUntil(() => el.sourceTotal === 4);
+  expect(await el.revealSourceKey('node:0')).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-source-key')).to.equal('node:0');
+});
+
+it('keeps resize measurements from contentRect in the companion geometry when border boxes are unavailable', async () => {
+  const original = window.ResizeObserver;
+  const observed = new Set<Element>();
+  let deliver!: ResizeObserverCallback;
+  class LegacyResizeObserver {
+    constructor(callback: ResizeObserverCallback) { deliver = callback; }
+    observe(element: Element): void { observed.add(element); }
+    unobserve(element: Element): void { observed.delete(element); }
+    disconnect(): void { observed.clear(); }
+  }
+  window.ResizeObserver = LegacyResizeObserver as unknown as typeof ResizeObserver;
+  try {
+    const el = await fixture<Canvas>(html`<lr-flow-canvas style="width:640px;height:480px"
+      .nodes=${[{ id: 'a', position: { x: 4, y: 7 } }]}></lr-flow-canvas>`);
+    const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[data-node-id="a"]')!;
+    await waitUntil(() => observed.has(wrapper));
+    let measured: { width: number; height: number } | undefined;
+    const stop = el.registerCompanion(snapshot => { measured = snapshot.nodes.find(node => node.id === 'a'); });
+    try {
+      await waitUntil(() => measured !== undefined);
+      const entry: ResizeObserverEntry = {
+        target: wrapper,
+        contentRect: new DOMRect(0, 0, 177, 63),
+        borderBoxSize: [],
+        contentBoxSize: [],
+        devicePixelContentBoxSize: [],
+      };
+      deliver([entry], {} as ResizeObserver);
+      await waitUntil(() => measured?.width === 177 && measured.height === 63);
+      expect(wrapper.style.containIntrinsicSize).to.include('177px');
+      expect(el.nodes[0]!.position).to.deep.equal({ x: 4, y: 7 });
+    } finally { stop(); }
+  } finally { window.ResizeObserver = original; }
+});
+
+it('reports accepted connection identifiers when the application removes both endpoints in its connection handler', async () => {
+  const flow = await fixture<Canvas>(html`<lr-flow-canvas connectable style="width:640px;height:300px"
+    .nodes=${[{ id: 'first', inputs: [], outputs: [] }, { id: 'last', inputs: [], outputs: [] }]}
+    .strings=${{ flowConnectCommitted: 'Connected {source} to {target}' }}></lr-flow-canvas>`);
+  const control = flow.shadowRoot!.querySelector<HTMLElement>('[data-node-id="first"] [part="node-control"]')!;
+  const connections: unknown[] = [];
+  flow.addEventListener('lr-connect', event => { connections.push(event.detail); flow.nodes = []; });
+  const key = (value: string) => control.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true }));
+  key('c');
+  await flow.updateComplete;
+  key('Enter');
+  await waitUntil(() => sinkTexts().includes('Connected first to last'));
+  expect(connections).to.deep.equal([{ source: 'first', target: 'last', sourceHandle: 'out', targetHandle: 'in' }]);
+  expect(flow.shadowRoot!.querySelectorAll('[data-node-id]').length).to.equal(0);
+});
+
+it('does not announce a proposed position after the move handler removes that node', async () => {
+  const flow = await fixture<Canvas>(html`<lr-flow-canvas nodes-draggable style="width:640px;height:300px"
+    .nodes=${[{ id: 'first', position: { x: 10, y: 20 } }, { id: 'last', position: { x: 200, y: 0 } }]}
+    .strings=${{ flowNodeMoved: 'Proposed {label} at {x},{y}' }}></lr-flow-canvas>`);
+  const control = flow.shadowRoot!.querySelector<HTMLElement>('[data-node-id="first"] [part="node-control"]')!;
+  let moved: string | undefined;
+  flow.addEventListener('lr-node-move', event => {
+    moved = event.detail.nodeId;
+    flow.nodes = flow.nodes.filter(node => node.id !== moved);
+  });
+  control.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true }));
+  await flow.updateComplete;
+  expect(moved).to.equal('first');
+  expect(flow.shadowRoot!.querySelector('[data-node-id="first"]') === null).to.equal(true);
+  expect(flow.shadowRoot!.querySelector('[part="live-region"]')!.textContent).not.to.include('Proposed');
 });

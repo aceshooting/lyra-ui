@@ -1,6 +1,11 @@
 import type { ApprovalDecision } from '../components/agent-tools/approval-state.js';
 import type { LyraConfirmBar } from '../components/agent-tools/confirm-bar/confirm-bar.class.js';
 import type { LyraToolApprovalDialog } from '../components/agent-tools/tool-approval-dialog/tool-approval-dialog.class.js';
+import type { LyraInput } from '../components/forms/input/input.class.js';
+import type { LyraNativeTimeInput } from '../components/forms/input/native-time-input.class.js';
+import type { LyraTextarea } from '../components/forms/textarea/textarea.class.js';
+import type { LyraRadioGroup } from '../components/forms/radio/radio-group.class.js';
+import type { LyraCheckbox } from '../components/forms/checkbox/checkbox.class.js';
 import type { LyraButton } from '../components/forms/button/button.class.js';
 import type { LyraCombobox } from '../components/forms/combobox/combobox.class.js';
 import type { LyraLocalePicker } from '../components/forms/locale-picker/locale-picker.class.js';
@@ -89,6 +94,67 @@ export async function chooseOption(
   }
   row.click();
   await owner.updateComplete;
+}
+
+/**
+ * Replaces the native editor's entire value and commits the edit. The control handles its own
+ * native input/change events, validation, form value and notifications. A canceled beforeinput
+ * or a listener replacing the edit is respected. Supports number inputs through LyraInput.
+ */
+export async function typeIntoControl(
+  control: LyraInput | LyraNativeTimeInput | LyraTextarea,
+  text: string,
+): Promise<void> {
+  await control.updateComplete;
+  const editor = control.input;
+  const view = control.ownerDocument.defaultView;
+  if (!editor || !view || !control.isConnected || control.effectiveDisabled || control.readonly) {
+    throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
+  }
+  const previous = editor.value;
+  if (previous === text) return;
+  const previousValue = control.value;
+  const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
+  const accepted = editor.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
+  await control.updateComplete;
+  if (!accepted || !control.isConnected || control.input !== editor || control.effectiveDisabled ||
+      control.readonly || editor.value !== previous || control.value !== previousValue) return;
+  editor.value = text;
+  if (editor.value === previous) return;
+  const draft = editor.value;
+  editor.dispatchEvent(new view.InputEvent('input', init));
+  await control.updateComplete;
+  if (!control.isConnected || control.input !== editor || control.effectiveDisabled ||
+      control.readonly || editor.value !== draft) return;
+  editor.dispatchEvent(new view.Event('change', { bubbles: true }));
+  await control.updateComplete;
+}
+
+/** Clicks the first available radio or radio button owned by the group with the requested value. */
+export async function chooseRadio(group: LyraRadioGroup, value: string): Promise<void> {
+  await group.updateComplete;
+  if (!group.isConnected || group.effectiveDisabled) {
+    throw new Error('chooseRadio(): the group must be mounted and enabled.');
+  }
+  const choices = group.querySelectorAll(`${tag('radio')},${tag('radio-button')}`);
+  const radio = Array.from(choices).filter(element => group.ownsRadio(element, true))
+    .find(candidate => candidate.value === value);
+  if (!radio) throw new Error(`chooseRadio(): no available radio has value ${JSON.stringify(value)}.`);
+  await radio.updateComplete;
+  radio.click();
+  await group.updateComplete;
+  await radio.updateComplete;
+}
+
+/** Clicks a checkbox once when its checked value differs. Vetoes and listener writes stand. */
+export async function setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void> {
+  await checkbox.updateComplete;
+  if (checkbox.checked === checked) return;
+  if (!checkbox.isConnected || checkbox.effectiveDisabled) {
+    throw new Error('setChecked(): the checkbox must be mounted and enabled.');
+  }
+  checkbox.click();
+  await checkbox.updateComplete;
 }
 
 /**

@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `base`: `--lr-widget-fullscreen-inset`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
+- **Themeable via** 16 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -38,6 +38,10 @@ panel's width and height, then return to their previous size on restore.
 
 - `label: string = ''` — header title; a removed attribute renders as absent while preserving
   `null` readback. Supplied empty strings remain empty and later values recover normally.
+- `headingLevel: LyraHeadingLevel | null = null` (reflected, attribute `heading-level`) —
+  set `1`–`6` to include the visible label in the document outline, including while fullscreen.
+  The label keeps its typography and tooltip. A native or ARIA heading in the `label` slot
+  keeps its own level. Use `none` or remove the attribute to omit the widget's heading semantics.
 - `sublabel: string = ''` — secondary header copy with the same removal, empty-string and recovery
   behavior.
 - `collapsible: boolean = false` (reflected — shows the collapse/expand chevron button)
@@ -139,7 +143,11 @@ body is the block-axis scroll owner whenever the widget receives a constrained h
 header remains fixed while deep body content scrolls.
 
 For the docked frame, `--lr-widget-bg`, `--lr-widget-border-color` and `--lr-widget-radius`
-control the fill, border and corners. `--lr-widget-header-divider` (default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`) is the header's bottom rule as a border shorthand; `none` removes it. `--lr-widget-header-padding`, `--lr-widget-body-padding`
+control the fill, border and corners. `--lr-widget-header-divider` (default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`) is the header's bottom rule as a border shorthand; `none` removes it. `--lr-widget-header-align-items` (default `center`) aligns the title and controls across the header's
+flex line. The title's primary label reads `--lr-widget-label-font-size` (default `inherit`),
+`--lr-widget-label-font-weight` (default `var(--lr-font-weight-semibold)`), and
+`--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
+label to wrap. `--lr-widget-header-padding`, `--lr-widget-body-padding`
 and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a
 visible outline in forced colors. Collapsing a body that held focus returns focus to its toggle.
 
@@ -150,6 +158,14 @@ the fullscreen backdrop scrim color), `--lr-widget-fullscreen-inset` (default pe
 the modal backdrop covers the viewport; the `backdrop-inset` attribute overrides it), plus shared
 tokens (`--lr-space-*`, `--lr-color-border/-border-subtle/-surface/-text-quiet`,
 `--lr-radius`, `--lr-shadow`, `--lr-icon-button-size`, `--lr-focus-ring-*`).
+
+Use `--lr-widget-fullscreen-inset-block` and `--lr-widget-fullscreen-inset-inline` for one
+value per axis or a start/end pair. Their defaults reserve the larger of `--lr-space-l` and
+the corresponding safe area on each side. The individual `--lr-widget-fullscreen-inset-block-start`,
+`--lr-widget-fullscreen-inset-block-end`, `--lr-widget-fullscreen-inset-inline-start` and
+`--lr-widget-fullscreen-inset-inline-end` properties override their axis values.
+Inline edges follow the widget's direction. The physical `--lr-widget-fullscreen-inset` shorthand
+takes precedence over every logical edge, including when set via the `fullscreen-inset` attribute.
 
 Three properties style the pressed view toggle: `--lr-widget-view-toggle-active-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-widget-view-toggle-active-color` (default

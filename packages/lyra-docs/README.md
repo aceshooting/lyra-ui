@@ -555,7 +555,7 @@ follows the document workspace allocation independently of the wider toolbar.
 
 ### Document allocation and zoom
 
-The document paper stays white in light and dark themes; authored text colors are preserved.
+Set `--lr-docx-editor-viewport-bg` on the editor to style the scrolling area around the pages, for example `lr-docx-editor { --lr-docx-editor-viewport-bg: transparent; }`. The default is `--lr-color-neutral-fill-quiet`, with a fallback of `#f5f5f5` when the theme is absent. Direct session hosts can set the same property on their mount. The document paper stays white in light and dark themes and preserves authored text colors.
 
 Documents open at 100% scale. The status bar's **Zoom** select (and the reflected
 `zoom` property: `fit` or a factor from 0.25 to 4) changes the page scale without

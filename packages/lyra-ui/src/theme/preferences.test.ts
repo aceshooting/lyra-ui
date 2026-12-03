@@ -46,6 +46,20 @@ describe('independent accessibility preferences', () => {
     await setReducedMotion('no-preference');
   });
 
+  it('applies style-profile reduced motion to transitions and the JavaScript preference reader', async () => {
+    const scope = await fixture<HTMLElement>(html`<section><lr-preference-probe></lr-preference-probe></section>`);
+    const probe = scope.querySelector<PreferenceProbe>('lr-preference-probe')!;
+    await probe.updateComplete;
+    const transition = probe.shadowRoot!.querySelector<HTMLElement>('.transition')!;
+    const duration = () => Number.parseFloat(getComputedStyle(transition).transitionDuration);
+    applyLyraStyleScope(scope, { motion: 'reduce' });
+    expect(getLyraPreferences(probe).reducedMotion).to.equal(true);
+    expect(duration()).to.be.lessThan(0.001);
+    applyLyraStyleScope(scope, null);
+    expect(getLyraPreferences(probe).reducedMotion).to.equal(false);
+    expect(duration()).to.be.greaterThan(0.001);
+  });
+
   it('serializes sparse server attributes and validates before making any changes', () => {
     expect(lyraPreferenceAttributes({ motion: 'reduce' })).to.deep.equal({ 'data-lr-motion': 'reduce' });
     const scope = document.createElement('section');

@@ -1,4 +1,5 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 import '../../lr-tab-panel.js';
@@ -24,6 +25,25 @@ const tabMetrics = (el: LyraTabGroup) => {
 };
 
 describe('lr-tab-group tab tokens', () => {
+  afterEach(async () => { await resetMouse(); });
+
+  it('themes the navigation track, tab corners and separate pointer fills', async () => {
+    const el = await mount('--lr-transition-fast: 0ms; --lr-tab-group-nav-bg: rgb(1, 2, 3); --lr-tab-group-nav-border: 2px solid rgb(4, 5, 6); --lr-tab-group-nav-radius: 12px; --lr-tab-group-nav-padding: 3px 6px; --lr-tab-group-nav-shadow: 0 1px 2px rgb(4, 5, 6); --lr-tab-group-tab-radius: 8px; --lr-tab-group-tab-hover-bg: rgb(7, 8, 9); --lr-tab-group-tab-selected-bg: rgb(10, 11, 12); --lr-tab-group-active-bg: rgb(13, 14, 15)');
+    const nav = getComputedStyle(el.shadowRoot!.querySelector('[part="nav"]')!);
+    expect([nav.backgroundColor, nav.borderTopWidth, nav.borderRadius, nav.padding, nav.boxShadow])
+      .to.deep.equal(['rgb(1, 2, 3)', '2px', '12px', '3px 6px', 'rgb(4, 5, 6) 0px 1px 2px 0px']);
+    const selected = el.shadowRoot!.querySelector<HTMLElement>('[part="tab"][aria-selected="true"]')!;
+    const inactive = el.shadowRoot!.querySelector<HTMLElement>('[part="tab"][aria-selected="false"]')!;
+    expect(getComputedStyle(selected).borderRadius).to.equal('8px');
+    await hoverUntilMatched(selected, 'the pointer reaches the selected tab');
+    expect(getComputedStyle(selected).backgroundColor).to.equal('rgb(10, 11, 12)');
+    await hoverUntilMatched(inactive, 'the pointer reaches the unselected tab');
+    await waitUntil(() => getComputedStyle(inactive).backgroundColor === 'rgb(7, 8, 9)', 'hover uses its own fill');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => inactive.matches(':active') && getComputedStyle(inactive).backgroundColor === 'rgb(13, 14, 15)', 'press uses its own fill');
+    await sendMouse({ type: 'up' });
+  });
+
   it('keeps the default tab metrics while unset', async () => {
     const plain = await mount();
     const explicit = await mount(

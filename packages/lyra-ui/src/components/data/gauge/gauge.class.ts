@@ -2,7 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import type { PropertyValues } from 'lit';
 import { html, isServer, nothing, svg, type TemplateResult } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
 import {
@@ -10,7 +10,7 @@ import {
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getListFormat, getNumberFormat, getSegmenter } from '../../../internal/intl-cache.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -49,6 +49,7 @@ const START_DEG = 135; // rotate so the gap is centered at the bottom
 const RADIUS = 40;
 const CENTER = 50;
 const STROKE = 10;
+const ARC_CAPTION_RADIUS = RADIUS - STROKE / 2 - 1;
 
 // Linear gauge: keep the bar thin and low in the 0..20 viewBox so the top
 // ~12 units are free for a value/label text row above it.
@@ -70,6 +71,7 @@ const RADIAL_LABEL_CHARACTERS = 12;
 const LINEAR_VALUE_CHARACTERS = 10;
 const LINEAR_LABEL_CHARACTERS = 10;
 type GaugeAriaText = 'aria-valuetext' | 'aria-description';
+type CaptionFit = { source: string; display: string; compact: boolean };
 
 function abbreviateSvgText(value: string, maxCharacters: number): string {
   const characters = Array.from(value);
@@ -235,10 +237,97 @@ export class LyraGauge extends LyraElement {
   private visibleTarget?: number;
   private marksText = '';
   private uncertaintyText = '';
+  @state() private labelFit?: CaptionFit;
+  @state() private valueFit?: CaptionFit;
+  private captionObserver?: ResizeObserver;
+  private observedCaptions: SVGTextElement[] = [];
 
   override connectedCallback(): void {
     this.serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
     super.connectedCallback();
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    this.captionObserver?.disconnect();
+    this.observedCaptions = [];
+    super.disconnectedCallback();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (!this.isConnected) return;
+    const captions = Array.from(this.renderRoot.querySelectorAll<SVGTextElement>('text[part]'));
+    if (captions.length !== this.observedCaptions.length || captions.some((text, i) => text !== this.observedCaptions[i])) {
+      this.observedCaptions = captions;
+      this.captionObserver?.disconnect();
+      const Observer = this.ownerDocument.defaultView?.ResizeObserver;
+      if (captions.length && Observer) {
+        this.captionObserver ??= new Observer(() => this.fitCaptions());
+        this.captionObserver.observe(this);
+        for (const text of captions) this.captionObserver.observe(text);
+      }
+    }
+    queueMicrotask(() => this.fitCaptions());
+  }
+
+  private fitCaptions(): void {
+    if (!this.isConnected || !this.getClientRects().length) return;
+    const width = this.observedCaptions[0]?.ownerSVGElement?.getBoundingClientRect().width ?? 0;
+    for (const caption of this.observedCaptions) {
+      if (typeof caption.getBBox !== 'function') continue;
+      const isValue = caption.getAttribute('part') === 'value';
+      const source = isValue ? this.displayText : normalizeLabel(this.label) ?? '';
+      let available = width;
+      if (this.shape === 'linear' && this.observedCaptions.length > 1) {
+        const other = this.observedCaptions.find(text => text !== caption)!;
+        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.displayText;
+        const reserved = other.textContent === otherSource ? Math.min(width / 2, other.getBBox().width) : width / 2;
+        available = Math.max(0, width - reserved - 2);
+      }
+      const probe = caption.cloneNode(false) as SVGTextElement;
+      probe.setAttribute('visibility', 'hidden');
+      caption.after(probe);
+      let display = source;
+      let compact = false;
+      probe.removeAttribute('data-compact');
+      try {
+        const fits = (value: string): boolean => {
+          probe.textContent = value;
+          const box = probe.getBBox();
+          if (this.shape === 'linear') return box.width <= available;
+          const dx = Math.max(Math.abs(box.x - CENTER), Math.abs(box.x + box.width - CENTER));
+          const dy = Math.max(Math.abs(box.y - CENTER), Math.abs(box.y + box.height - CENTER));
+          return Math.hypot(dx, dy) <= ARC_CAPTION_RADIUS;
+        };
+        let fullFits = !source || fits(source);
+        if (!fullFits && isValue && this.shape !== 'linear') {
+          probe.setAttribute('data-compact', '');
+          compact = true;
+          fullFits = fits(source);
+        }
+        if (!fullFits) {
+          const segments = typeof Intl.Segmenter === 'function'
+            ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(source), entry => entry.segment)
+            : Array.from(source);
+          let low = 0;
+          let high = segments.length;
+          display = fits('…') ? '…' : '';
+          while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            const candidate = segments.slice(0, mid).join('') + '…';
+            if (fits(candidate)) { display = candidate; low = mid + 1; }
+            else high = mid;
+          }
+        }
+      } finally {
+        probe.remove();
+      }
+      const previous = isValue ? this.valueFit : this.labelFit;
+      if (previous?.source === source && previous.display === display && previous.compact === compact) continue;
+      if (isValue) this.valueFit = { source, display, compact };
+      else this.labelFit = { source, display, compact };
+    }
   }
 
   override attributeChangedCallback(
@@ -492,10 +581,16 @@ export class LyraGauge extends LyraElement {
     </defs>`;
   }
 
+  private fittedLabel(limit: number): string {
+    const source = normalizeLabel(this.label) ?? '';
+    return this.labelFit?.source === source
+      ? this.labelFit.display : abbreviateSvgText(source, limit);
+  }
+
   private renderRadial(): TemplateResult {
     const fullText = this.displayText;
-    const text = abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
-    const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', RADIAL_LABEL_CHARACTERS);
+    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
+    const label = this.fittedLabel(RADIAL_LABEL_CHARACTERS);
     const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
     // Dashoffset counts down from the full arc length (nothing revealed) to 0
     // (whole sweep revealed) as ratio goes 0 -> 1 — the classic "draw an SVG
@@ -519,6 +614,7 @@ export class LyraGauge extends LyraElement {
       ${!this.withoutValue
         ? svg`<text
             part="value"
+            ?data-compact=${this.valueFit?.source === fullText && this.valueFit.compact}
             x="50"
             y="52"
             aria-hidden="true"
@@ -537,8 +633,8 @@ export class LyraGauge extends LyraElement {
 
   private renderLinear(): TemplateResult {
     const fullText = this.displayText;
-    const text = abbreviateSvgText(fullText, LINEAR_VALUE_CHARACTERS);
-    const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', LINEAR_LABEL_CHARACTERS);
+    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, LINEAR_VALUE_CHARACTERS);
+    const label = this.fittedLabel(LINEAR_LABEL_CHARACTERS);
     const tooltip = this.captionTooltip(
       fullText, text, label, this.joinText([this.marksText, this.uncertaintyText]),
     );
@@ -613,8 +709,8 @@ export class LyraGauge extends LyraElement {
 
   private renderRing(): TemplateResult {
     const fullText = this.displayText;
-    const text = abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
-    const label = abbreviateSvgText(normalizeLabel(this.label) ?? '', RADIAL_LABEL_CHARACTERS);
+    const text = this.valueFit?.source === fullText ? this.valueFit.display : abbreviateSvgText(fullText, RADIAL_VALUE_CHARACTERS);
+    const label = this.fittedLabel(RADIAL_LABEL_CHARACTERS);
     const tooltip = this.captionTooltip(fullText, text, label, this.uncertaintyText);
     const dashoffset = RING_CIRCUMFERENCE * (1 - this.ratio);
     return html`<svg
@@ -638,6 +734,7 @@ export class LyraGauge extends LyraElement {
       ${!this.withoutValue
         ? svg`<text
             part="value"
+            ?data-compact=${this.valueFit?.source === fullText && this.valueFit.compact}
             x="50"
             y="52"
             aria-hidden="true"

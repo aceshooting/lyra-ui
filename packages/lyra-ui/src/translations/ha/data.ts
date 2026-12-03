@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Canza girman ginshiƙin {label}',
   calendarPreviousMonth: 'Watan da ya gabata',
   calendarNextMonth: 'Wata mai zuwa',
+  calendarPreviousYear: 'Shekarar da ta gabata',
+  calendarNextYear: 'Shekara ta gaba',
+  calendarOpenMonth: 'Buɗe {month}',
+  calendarDayEvents: {
+    one: 'Taro {count}',
+    other: 'Taruka {count}',
+  },
   paginationPage: 'Shafi',
   paginationJumpToPage: 'Je zuwa shafi {page}',
   paginationPageSize: 'Abubuwa a kowane shafi',

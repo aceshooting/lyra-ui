@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Endre størrelse på kolonnen {label}',
   calendarPreviousMonth: 'Forrige måned',
   calendarNextMonth: 'Neste måned',
+  calendarPreviousYear: 'Forrige år',
+  calendarNextYear: 'Neste år',
+  calendarOpenMonth: 'Åpne {month}',
+  calendarDayEvents: {
+    one: '{count} hendelse',
+    other: '{count} hendelser',
+  },
   paginationPage: 'Side',
   paginationJumpToPage: 'Gå til side {page}',
   paginationPageSize: 'Elementer per side',

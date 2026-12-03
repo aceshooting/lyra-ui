@@ -15,6 +15,8 @@ export interface LyraGenMapRegions {
 export interface LyraGenMapOptions {
   /** MapLibre style URL or style specification, assigned as `mapStyle` only by the host adapter. */
   readonly mapStyle: string | Readonly<Record<string, unknown>>;
+  /** Optional host-owned dark basemap; follows the scheme of the rendered map. */
+  readonly mapStyleDark?: string | Readonly<Record<string, unknown>>;
   /** Optional reviewed regions; enables generated `choropleth` values keyed by region id. */
   readonly regions?: LyraGenMapRegions;
 }
@@ -57,11 +59,26 @@ const coordinate: LyraGenSchema = { type: 'number', minimum: -180, maximum: 180 
 const lngLat: LyraGenSchema = { type: 'array', items: coordinate, minItems: 2, maxItems: 2 };
 const marker = object({ id: string(128), lngLat, label }, ['lngLat', 'label']);
 
+function admitStyle(style: LyraGenMapOptions['mapStyle'] | undefined, name: string): LyraGenMapOptions['mapStyle'] {
+  if (typeof style === 'string' && style.length > 0) return style;
+  if (!style || typeof style !== 'object' || Array.isArray(style)) throw new TypeError(`A map catalog needs a host-owned ${name}.`);
+  const copy = structuredClone(style);
+  const remaining: object[] = [copy];
+  while (remaining.length) {
+    const current = remaining.pop()!;
+    if (Object.isFrozen(current)) continue;
+    Object.freeze(current);
+    for (const value of Object.values(current)) {
+      if (value !== null && typeof value === 'object') remaining.push(value as object);
+    }
+  }
+  return copy;
+}
+
 /** The `map` role: bounded markers and camera over a host-owned basemap. */
 function mapComponent(options: LyraGenMapOptions): LyraGenComponent {
-  const style = options?.mapStyle;
-  if (!(typeof style === 'string' ? style.length > 0 : style !== null && typeof style === 'object')) throw new TypeError('A map catalog needs a host-owned mapStyle.');
-  const mapStyle = typeof style === 'string' ? style : Object.freeze(structuredClone(style));
+  const mapStyle = admitStyle(options?.mapStyle, 'mapStyle');
+  const mapStyleDark = options.mapStyleDark === undefined ? undefined : admitStyle(options.mapStyleDark, 'mapStyleDark');
   const regions = options.regions ? admitRegions(options.regions) : undefined;
   const choropleth: LyraGenSchema = object({
     values: { type: 'object', properties: {}, additionalProperties: { type: 'number', minimum: -1e12, maximum: 1e12 }, minProperties: 1, maxProperties: Math.min(1000, regions?.ids.size ?? 1), propertyNames: { maxLength: 128 } },
@@ -72,11 +89,11 @@ function mapComponent(options: LyraGenMapOptions): LyraGenComponent {
     properties: { label, center: lngLat, zoom: { type: 'number', minimum: 0, maximum: 22 }, markers: array(marker, 500), ...(regions ? { choropleth, choroplethLegend: { type: 'boolean' } } : {}) },
     required: ['label'],
     accessibleName: { required: true, properties: ['label'] },
-    hostProperties: ['mapStyle'],
+    hostProperties: mapStyleDark === undefined ? ['mapStyle'] : ['mapStyle', 'mapStyleDark'],
     prepareProperties: (props: Readonly<Record<string, JsonValue>>) => {
       const generated = props['choropleth'] as { readonly values: Readonly<Record<string, number>>; readonly interpolation?: string } | undefined;
       const { choropleth: _omitted, ...rest } = props;
-      return { ...rest, mapStyle, ...(regions && generated ? { choropleth: regionChoropleth(regions, generated.values, generated.interpolation) } : {}) };
+      return { ...rest, mapStyle, ...(mapStyleDark === undefined ? {} : { mapStyleDark }), ...(regions && generated ? { choropleth: regionChoropleth(regions, generated.values, generated.interpolation) } : {}) };
     },
     minimumBlockSize: '18rem',
     useWhen: regions

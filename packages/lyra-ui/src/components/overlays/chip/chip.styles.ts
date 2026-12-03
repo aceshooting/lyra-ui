@@ -120,7 +120,7 @@ export const styles = css`
     max-inline-size: 100%;
     box-sizing: border-box;
     padding: var(--lr-chip-padding-block, var(--_lr-chip-padding-block)) var(--lr-chip-padding-inline, var(--_lr-chip-padding-inline));
-    border: var(--lr-border-width-thin) solid var(--lr-chip-border, var(--_lr-chip-border));
+    border: var(--lr-chip-border-width, var(--lr-border-width-thin)) solid var(--lr-chip-border, var(--_lr-chip-border));
     border-radius: var(--lr-chip-radius, var(--_lr-chip-radius));
     background: var(--lr-chip-bg, var(--_lr-chip-bg));
     color: var(--lr-chip-accent, var(--_lr-chip-accent));
@@ -128,7 +128,7 @@ export const styles = css`
     font-family: var(--lr-chip-font-family, inherit);
     font-size: var(--lr-chip-font-size, var(--_lr-chip-font-size));
     font-weight: var(--lr-font-weight-medium);
-    line-height: var(--lr-line-height-snug);
+    line-height: var(--lr-chip-line-height, var(--lr-line-height-snug));
     /* Pinned only when --lr-chip-height is set, 'auto' otherwise, so a display chip grows to fit
        its content. Interactive and non-interactive alike -- the interactive floor is on the
        toggleable-host rule below. */

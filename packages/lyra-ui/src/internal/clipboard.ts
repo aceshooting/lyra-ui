@@ -90,3 +90,54 @@ export async function writeAcceptedClipboardText(
     return clipboardWriteFailure(text, error);
   }
 }
+
+
+/**
+ * Start a promise-backed clipboard item before yielding to the provider. A browser without
+ * that capability can still attempt a text write once the value arrives. Never retry a
+ * rejected write through another API.
+ */
+export async function writeAcceptedClipboardValue(
+  owner: Window,
+  value: Promise<string>,
+  accepted: () => boolean,
+): Promise<LyraClipboardWriteOutcome | undefined> {
+  const resolved = value.then(text => clipboardWriteSuccess(text), error => clipboardWriteFailure('', error, 'failed'));
+  let item: ClipboardItem | undefined;
+  let clipboard: Clipboard | undefined;
+  let write: Clipboard['write'] | undefined;
+  const produced: { outcome?: LyraClipboardWriteOutcome } = {};
+  try {
+    clipboard = owner.navigator.clipboard;
+    write = clipboard?.write;
+    const { ClipboardItem, Blob } = owner as Window & typeof globalThis;
+    if (typeof ClipboardItem === 'function' && typeof write === 'function') {
+      const content = resolved.then(result => {
+        produced.outcome = result;
+        if (!result.ok) throw result.error;
+        if (!accepted()) throw new Error('The copy request was superseded.');
+        return new Blob([result.text], { type: 'text/plain' });
+      });
+      // If the constructor cannot consume promises, or write fails before reading the item,
+      // the representation can still reject. That rejection already has an outcome path.
+      void content.catch(() => undefined);
+      try {
+        item = new ClipboardItem({ 'text/plain': content });
+      } catch {
+        // Older constructors may only accept a Blob.
+      }
+    }
+    if (!accepted()) return undefined;
+    if (item && clipboard && write) {
+      await write.call(clipboard, [item]);
+      return await resolved;
+    }
+  } catch (error) {
+    const { outcome } = produced;
+    return outcome?.ok === false ? outcome : clipboardWriteFailure(outcome?.text ?? '', error);
+  }
+  const result = await resolved;
+  if (!accepted()) return undefined;
+  if (!result.ok) return result;
+  return writeAcceptedClipboardText(owner, result.text, accepted);
+}

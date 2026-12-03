@@ -16,6 +16,8 @@
 
 ## `lr-graph-query-builder`
 
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+
 Use `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color` to theme field labels.
 

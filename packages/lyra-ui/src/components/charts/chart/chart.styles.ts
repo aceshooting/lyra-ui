@@ -76,6 +76,10 @@ export const styles = css`
     pointer-events: none;
     text-align: center;
   }
+  [part='center']:where([data-fitted]) {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
   [part='reset-zoom-button'] {
     position: absolute;
     inset-block-start: var(--lr-space-xs);

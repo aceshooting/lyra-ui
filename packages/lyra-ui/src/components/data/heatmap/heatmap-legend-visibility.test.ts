@@ -142,3 +142,17 @@ describe('lr-heatmap withoutLegend', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+it('can omit just the caption while retaining the legend and the accessible value label', async () => {
+  const el = await fixture<LyraHeatmap>(html`
+    <lr-heatmap without-legend-caption value-label="measurements" .data=${data}></lr-heatmap>
+  `);
+  const name = el.getAttribute('aria-label');
+  expect(name).to.include('measurements');
+  expect(hasPart(el, 'legend-value-label')).to.equal(false);
+  expect(hasPart(el, 'legend-lo')).to.equal(true);
+  el.withoutLegendCaption = false;
+  await el.updateComplete;
+  expect(hasPart(el, 'legend-value-label')).to.equal(true);
+  expect(el.getAttribute('aria-label')).to.equal(name);
+});

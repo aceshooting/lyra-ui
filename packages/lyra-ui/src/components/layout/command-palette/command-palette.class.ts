@@ -1,3 +1,6 @@
+import { html as staticHtml, literal } from 'lit/static-html.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
+import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -33,7 +36,7 @@ import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../inte
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_commandPaletteEmpty, LYRA_DEFAULT_commandPaletteInputLimit, LYRA_DEFAULT_commandPaletteLabel, LYRA_DEFAULT_commandPalettePlaceholder, LYRA_DEFAULT_commandPaletteResultCount, LYRA_DEFAULT_commandPaletteResults } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_clear } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_tableLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Fallbacks only. The rendered heights come from `--lr-command-palette-row-height` /
@@ -75,6 +78,12 @@ export interface LyraCommand {
   label: string;
   description?: string;
   group?: string;
+  /** A safe navigation URL renders a native link, including for a group's final “see all” command. */
+  href?: string;
+  /** Native browsing context for a link command. */
+  target?: string;
+  /** Author link relationship tokens, merged with target-derived protections. */
+  rel?: string;
   shortcut?: string;
   /** Additional search terms. Runtime non-array values and non-string entries are ignored. */
   keywords?: readonly string[];
@@ -94,6 +103,9 @@ interface CanonicalCommand {
   readonly label: string;
   readonly description?: string;
   readonly group?: string;
+  readonly href?: string;
+  readonly target?: string;
+  readonly rel?: string;
   readonly shortcut?: string;
   readonly keywords: readonly string[];
   readonly disabled: boolean;
@@ -116,6 +128,15 @@ function projectCommand(candidate: unknown): CanonicalCommand | undefined {
     const label = getOwnDataDescriptor(candidate, 'label');
     const description = getOwnDataDescriptor(candidate, 'description');
     const group = getOwnDataDescriptor(candidate, 'group');
+    const link: { href?: string; target?: string; rel?: string } = {};
+    for (const key of ['href', 'target', 'rel'] as const) {
+      const field = getOwnDataDescriptor(candidate, key);
+      if (field === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+      if (field === MISSING_OWN_DATA_DESCRIPTOR || field.value === undefined) continue;
+      if (typeof field.value !== 'string') return undefined;
+      link[key] = field.value;
+    }
+    const href = safeLinkHref(link.href);
     const shortcut = getOwnDataDescriptor(candidate, 'shortcut');
     const keywords = getOwnDataDescriptor(candidate, 'keywords');
     const disabled = getOwnDataDescriptor(candidate, 'disabled');
@@ -162,6 +183,7 @@ function projectCommand(candidate: unknown): CanonicalCommand | undefined {
       ...(descriptionValue === undefined ? {} : { description: descriptionValue }),
       ...(groupValue === undefined ? {} : { group: groupValue }),
       ...(shortcutValue === undefined ? {} : { shortcut: shortcutValue }),
+      ...(href ? { href, target: link.target, rel: resolveGuardedRel(link.rel, link.target) } : {}),
       keywords: keywordValues,
       disabled: disabledValue ?? false,
       ...(iconValue === undefined ? {} : { icon: iconValue }),
@@ -191,6 +213,7 @@ export interface LyraCommandPaletteCloseDetail {
 
 export interface LyraCommandPaletteEventMap {
   'lr-select': CustomEvent<Readonly<{ command: LyraCommand }>>;
+  'lr-retry-request': CustomEvent<null>;
   'lr-query-change': CustomEvent<Readonly<{ query: string }>>;
   'lr-show': CustomEvent<null>;
   'lr-hide': CustomEvent<LyraCommandPaletteCloseDetail>;
@@ -216,6 +239,9 @@ export interface LyraCommandPaletteEventMap {
  * the host re-shows only after the close.
  *
  * @customElement lr-command-palette
+ * @csspart status - Localized manual-search loading or failure message.
+ * @csspart retry-button - Requests another manual search after a failure.
+ * @event lr-retry-request - The user requested another attempt for the current manual query. Detail is null.
  * @event lr-query-change - User input or clearing changed the search text. Detail is `{ query }`.
  * @event lr-select - A command was chosen; detail is `{ command }`.
  * @event lr-show - Emitted before the palette opens. Cancelable: `preventDefault()` keeps it
@@ -290,6 +316,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     commandPalettePlaceholder: LYRA_DEFAULT_commandPalettePlaceholder,
     commandPaletteResultCount: LYRA_DEFAULT_commandPaletteResultCount,
     commandPaletteResults: LYRA_DEFAULT_commandPaletteResults,
+    loading: LYRA_DEFAULT_loading,
+    retry: LYRA_DEFAULT_retry,
+    tableLoadFailed: LYRA_DEFAULT_tableLoadFailed,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -348,6 +377,17 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   @state() private listViewportHeight = COMMAND_ROW_HEIGHT * 10;
   @state() private rowPitch = COMMAND_ROW_HEIGHT;
   @state() private groupPitch = GROUP_ROW_HEIGHT;
+  /** Replaces manual-filter results with a localized busy state while a request is pending. */
+  @property({ type: Boolean }) loading = false;
+  /** Replaces manual-filter results with a localized failure and Retry button. Loading takes priority. */
+  @property({ type: Boolean }) error = false;
+
+  private get remotePending(): boolean { return this.manualFilter && (this.loading || this.error); }
+
+  private get remoteStatus(): string {
+    return this.loading ? this.localize('loading') : this.localize('tableLoadFailed');
+  }
+
   private listId = nextId('command-list');
   private overlay?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -379,6 +419,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private filteredForCommands?: readonly CanonicalCommand[];
   private filteredForQuery = '';
   private filteredForLocale = '';
+  private readonly emptyResults: CanonicalCommand[] = [];
   private filteredRows: CanonicalCommand[] = [];
   private normalizedForCommands?: readonly LyraCommand[];
   private normalizedRows: readonly CanonicalCommand[] = EMPTY_CANONICAL_COMMANDS;
@@ -469,9 +510,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     // moves activeIndex/aria-activedescendant correctly but leaves the highlighted row scrolled
     // out of view. Mirrors lr-combobox's identical fix for the same shape of listbox.
     if (changed.has('activeIndex')) this.scrollActiveIntoView();
-    if (this.open && this.query.trim() !== '') {
+    if (this.open && (this.remotePending || this.query.trim() !== '')) {
       const count = this.filtered.length;
-      const resultText = count === 0
+      const resultText = this.remotePending ? this.remoteStatus : count === 0
         ? this.localize('commandPaletteEmpty')
         : this.localize('commandPaletteResultCount', undefined, {
             count: getNumberFormat(this.effectiveLocale).format(count),
@@ -724,6 +765,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
 
   private get filtered(): CanonicalCommand[] {
+    if (this.remotePending) return this.emptyResults;
     const locale = this.effectiveLocale;
     const query = this.manualFilter ? '' : prepareNeedle(this.query, locale);
     const commands = this.effectiveCommands;
@@ -747,15 +789,16 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     return this.filteredRows;
   }
 
-  private select(command: CanonicalCommand): void {
-    if (!this.selectionStillCurrent(command)) return;
+  private select(command: CanonicalCommand): boolean {
+    if (!this.selectionStillCurrent(command)) return false;
     this.emit('lr-select', { command: command.source });
-    if (!this.selectionStillCurrent(command)) return;
+    if (!this.selectionStillCurrent(command)) return false;
     try {
       command.onSelect?.();
     } finally {
       if (this.isConnected && this.open) this.close('select');
     }
+    return true;
   }
   /** Whitespace-only is blank, so it falls back to the localized name; an explicit empty string
    *  stays the documented opt-out. */
@@ -765,9 +808,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
 
   private selectionStillCurrent(command: CanonicalCommand): boolean {
-    if (!this.isConnected || !this.open) return false;
+    if (!this.isConnected || !this.open || this.remotePending) return false;
     const current = this.effectiveCommands.find((row) => row.commandId === command.commandId);
-    return current?.source === command.source && !current.disabled && current.onSelect === command.onSelect;
+    return current?.source === command.source && !current.disabled && current.onSelect === command.onSelect &&
+      current.href === command.href && current.target === command.target && current.rel === command.rel;
   }
 
   /** First enabled index at or past `from`, walking in `step` direction; -1 when every row that
@@ -810,7 +854,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       const active = rows[this.activeIndex];
       if (active && !isRepeatedActivationKey(event)) {
         event.preventDefault();
-        this.select(active);
+        if (active.href) {
+          this.renderRoot.querySelector<HTMLAnchorElement>(`a[id="${this.optionId(this.activeIndex)}"]`)?.click();
+        } else this.select(active);
       }
     } else if (rows.length && (event.key === 'PageUp' || event.key === 'PageDown')) {
       event.preventDefault();
@@ -966,7 +1012,11 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private renderCommand(row: CommandResultRow, total: number): TemplateResult {
     const command = row.command;
     const active = row.index === this.activeIndex;
-    return html`<button
+    const element = command.href && !command.disabled ? literal`a` : literal`button`;
+    return staticHtml`<${element}
+      href=${command.href && !command.disabled ? command.href : nothing}
+      target=${command.href && !command.disabled ? command.target ?? nothing : nothing}
+      rel=${command.href && !command.disabled ? command.rel ?? nothing : nothing}
       id=${this.optionId(row.index)}
       part="command"
       role="option"
@@ -978,7 +1028,11 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       aria-posinset=${row.index + 1}
       tabindex="-1"
       ?disabled=${command.disabled}
-      @click=${() => this.select(command)}
+      @click=${(event: MouseEvent) => {
+        if (!this.selectionStillCurrent(command)) { event.preventDefault(); return; }
+        if (event.defaultPrevented || (command.href && (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey))) return;
+        if (!this.select(command)) event.preventDefault();
+      }}
     >
       ${command.icon
         ? html`<span part="icon" aria-hidden="true" inert
@@ -989,7 +1043,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       >${command.shortcut
         ? html`<span part="shortcut">${command.shortcut}</span>`
         : nothing}
-    </button>`;
+    </${element}>`;
   }
 
   override render(): TemplateResult {
@@ -1053,6 +1107,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
           part="list"
           id=${this.listId}
           role="listbox"
+          aria-busy=${this.manualFilter && this.loading ? 'true' : 'false'}
           aria-label=${this.localize('commandPaletteResults')}
           @scroll=${this.onListScroll}
         >
@@ -1086,10 +1141,16 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
                   </div>`;
                 })}
               </div>`
-            : html`<div part="empty">
+            : this.remotePending ? nothing : html`<div part="empty">
                 ${this.localize('commandPaletteEmpty')}
               </div>`}
         </div>
+        ${this.remotePending ? html`<div part="status">
+          ${this.remoteStatus}
+          ${!this.loading ? html`<button part="retry-button" type="button" @click=${() => {
+            if (this.open && this.manualFilter && this.error && !this.loading) this.emit('lr-retry-request', null);
+          }}>${this.localize('retry')}</button>` : nothing}
+        </div>` : nothing}
         ${this.nativeModal.renderHelperSlot()}
       </section>
     </div>`, { label: this.dialogName });

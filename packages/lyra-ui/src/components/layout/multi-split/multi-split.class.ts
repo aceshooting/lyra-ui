@@ -1,3 +1,4 @@
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import {
   OWNED_PANEL_ATTRIBUTES,
   snapshotPanelOwnership,
@@ -733,7 +734,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const own = normalizeLabel(panel.getAttribute('aria-label'));
     if (own !== undefined) return own;
     const referenced = resolveIdReferencesIn(panel.getRootNode(), panel.getAttribute('aria-labelledby'));
-    return referenced.map(element => element.textContent?.trim()).filter(Boolean).join(' ') || host;
+    return composedAccessibilityText(referenced, { referencedRoots: true }) || host;
   }
 
   private readonly syncNativeModalGeometry = (): void => {

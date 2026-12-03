@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -92,6 +93,15 @@ export interface StatRow {
  * @cssprop [--lr-stat-gap=var(--lr-space-xs)] - Gap between the card's stacked parts, read by both
  *   `[part="base"]` and the linked-card content wrapper. The compact density reads the same
  *   property with its own current default (`var(--lr-size-0-125rem)`) as its fallback.
+ * @cssprop [--lr-stat-shadow=none] - Resting card shadow. Plain frames omit shadow.
+ * @cssprop [--lr-stat-value-row-gap=var(--lr-space-xs)] - Space between items in the value row.
+ * @cssprop [--lr-stat-unit-font-weight=inherit] - Unit font weight.
+ * @cssprop [--lr-stat-trend-font-size=var(--lr-font-size-sm)] - Trend chip font size.
+ * @cssprop [--lr-stat-trend-font-weight=var(--lr-font-weight-semibold)] - Trend chip font weight.
+ * @cssprop [--lr-stat-trend-padding=var(--lr-size-0-05rem) var(--lr-size-0-4rem)] - Trend chip padding.
+ * @cssprop [--lr-stat-trend-radius=var(--lr-radius)] - Trend chip corner radius.
+ * @cssprop [--lr-stat-row-font-size=var(--lr-font-size-sm)] - Breakdown row font size.
+ * @cssprop --lr-stat-row-value-font-family - Breakdown value font family, falling back to the headline value font family.
  * @cssprop [--lr-stat-rows-gap=var(--lr-size-0-125rem)] - Gap between the breakdown `row`s inside
  *   `[part="rows"]`; the space between sections (caption, sub, spark, rows) is `--lr-stat-gap`.
  * @cssprop [--lr-stat-trend-good-color=var(--lr-color-success)] - Text color of the trend pill
@@ -140,6 +150,10 @@ export interface StatRow {
  * @cssprop [--lr-stat-label-color=var(--lr-color-text-quiet)] - Metric label color.
  * @cssprop [--lr-stat-label-letter-spacing=var(--lr-size-0-04em)] - Metric label letter spacing.
  * @cssprop [--lr-stat-label-text-transform=uppercase] - Metric label case; `none` keeps the authored case.
+ * @cssprop [--lr-stat-unit-font-family=inherit] - Unit font family.
+ * @cssprop [--lr-stat-sub-color=inherit] - Supporting text color.
+ * @cssprop [--lr-stat-sub-font-size=var(--lr-font-size-sm)] - Supporting text size.
+ * @cssprop [--lr-stat-spark-margin=0] - Margin of the spark slot wrapper.
  * @cssprop [--lr-stat-unit-font-size=var(--lr-font-size-md-sm)] - Unit size.
  * @cssprop [--lr-stat-unit-color=var(--lr-color-text-quiet)] - Unit color.
  * @cssprop [--lr-stat-caption-font-size=var(--lr-font-size-sm)] - Caption size.
@@ -227,7 +241,7 @@ export class LyraStat extends LyraElement {
   set rows(value: readonly StatRow[]) {
     const previous = this._rows;
     const snapshot: StatRow[] = [];
-    if (Array.isArray(value)) {
+    if (isRuntimeArray(value)) {
       for (const row of value) {
         try {
           snapshot.push(Object.freeze({

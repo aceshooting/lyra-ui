@@ -39,7 +39,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: '메시지가 완료되었습니다.',
   copyCode: '코드 복사',
   copyCodeIndexed: '코드 {index} 복사',
-  copiedToClipboard: '클립보드에 복사되었습니다',
   codeRegion: '코드',
   codeRegionIndexed: '코드 {index}',
   codeRegionWithLanguage: '{language} 코드',

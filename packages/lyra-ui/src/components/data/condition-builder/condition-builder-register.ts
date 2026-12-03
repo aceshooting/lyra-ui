@@ -6,6 +6,7 @@ import { defineElement } from '../../../internal/prefix.js';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import '../../lr-input.js';
+import '../../lr-number-input.js';
 import '../../lr-button.js';
 import '../../lr-icon-button.js';
 

@@ -1,0 +1,174 @@
+import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
+import '../../lr-map.js';
+import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from '../../lr-map.js';
+
+type CornerControl = FakeMapControl & { onAdd?(): HTMLElement; onRemove?(): void };
+class CornerMap extends ControlMapEngine {
+  static override initialReady = true;
+  private readonly chrome = document.createElement('div');
+
+  constructor(options: Record<string, unknown>) {
+    super(options);
+    this.chrome.className = 'maplibregl-control-container';
+    for (const edge of ['top', 'bottom']) {
+      const row = document.createElement('div');
+      row.className = 'map-control-row map-control-row-' + edge;
+      for (const side of ['left', 'right']) {
+        const corner = document.createElement('div');
+        corner.className = `maplibregl-ctrl-${edge}-${side}`;
+        row.append(corner);
+      }
+      this.chrome.append(row);
+    }
+    (options['container'] as HTMLElement).append(this.chrome, this.canvas);
+  }
+
+  override addControl(control: CornerControl, position = 'bottom-right'): void {
+    super.addControl(control);
+    const item = control.onAdd?.();
+    if (item) this.chrome.querySelector('.maplibregl-ctrl-' + position)!.append(item);
+  }
+
+  override removeControl(control: CornerControl): void {
+    control.onRemove?.();
+    super.removeControl(control);
+  }
+
+  override remove(): void {
+    this.chrome.remove();
+    this.canvas.remove();
+    super.remove();
+  }
+}
+
+const overlays = (visible = true) => [{
+  id: 'networks', label: 'Networks',
+  overlays: [{ id: 'trails', label: 'Trails', visible, picker: {
+    label: 'Trail type', value: 'all', choices: [{ id: 'all', label: 'All trails' }, { id: 'easy', label: 'Easy trails' }],
+  } }, { id: 'survey', label: 'Survey', visible: true, disabled: true }],
+}];
+const layers: LyraMapLayersControlOptions = {
+  basemap: 'streets',
+  basemaps: [{ id: 'streets', label: 'Streets' }, { id: 'terrain', label: 'Terrain' }],
+  groups: overlays(),
+};
+
+const originalContext = HTMLCanvasElement.prototype.getContext;
+beforeEach(() => {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
+    value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
+      return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as []));
+    } });
+});
+afterEach(() => {
+  fixtureCleanup();
+  HTMLCanvasElement.prototype.getContext = originalContext;
+});
+
+async function mount(directory?: LyraMapLayersControlOptions): Promise<LyraMap> {
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const map = document.createElement('lr-map');
+  map.style.inlineSize = '320px';
+  map.style.blockSize = '360px';
+  map.engine = 'maplibre';
+  map.initialization = 'eager';
+  map.mapStyle = LYRA_MAP_EMPTY_STYLE;
+  map.controls = { attribution: false, ...(directory ? { layers: directory } : {}) };
+  map.legend = [{ color: 'blue', label: 'Existing legend' }];
+  map.legendPlacement = 'bottom-end';
+  map.legendClearance = 'corner';
+  (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: CornerMap });
+  wrapper.append(map);
+  await waitUntil(() => map.map !== undefined);
+  await map.updateComplete;
+  return map;
+}
+
+it('uses native groups and emits a controlled choice only when the user changes a value', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const trigger = root.querySelector<HTMLElement>('[part="layers-trigger"]')!;
+  expect(trigger.textContent).to.equal('Layers');
+  trigger.click();
+  const panel = root.querySelector<HTMLElement>('[part="layers-panel"]')!;
+  expect(panel.querySelector('fieldset legend')?.textContent).to.equal('Basemap');
+  await expect(map).to.be.accessible();
+  const [streets, terrain] = panel.querySelectorAll<HTMLInputElement>('input[name="basemap"]');
+  const [trails, survey] = panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  const changes: LyraMapLayerChangeDetail[] = [];
+  map.addEventListener('lr-map-layer-change', (event) => {
+    expect(Object.isFrozen(event.detail)).to.equal(true);
+    changes.push(event.detail);
+  });
+  expect(streets!.checked).to.equal(true);
+  terrain!.click();
+  expect(streets!.checked).to.equal(true);
+  expect(terrain!.checked).to.equal(false);
+  survey!.click();
+  trails!.click();
+  expect(trails!.checked).to.equal(true);
+  const secondary = panel.querySelector('details')!;
+  secondary.querySelector('summary')!.click();
+  const easy = secondary.querySelectorAll<HTMLInputElement>('input')[1]!;
+  easy.click();
+  expect(easy.checked).to.equal(false);
+  await focusByKeyboard(easy);
+  await sendKeys({ press: 'Escape' });
+  expect(secondary.open).to.equal(false);
+  expect(root.activeElement === secondary.querySelector('summary')).to.equal(true);
+  await sendKeys({ press: 'Escape' });
+  expect(root.activeElement === trigger).to.equal(true);
+  expect(trigger.closest('details')?.open).to.equal(false);
+  expect(changes).to.deep.equal([
+    { kind: 'basemap', id: 'terrain' },
+    { kind: 'overlay', id: 'trails', visible: false },
+    { kind: 'picker', id: 'trails', value: 'easy' },
+  ]);
+
+  map.controls = { attribution: false, layers: { ...layers, basemap: 'terrain', groups: overlays(false) } };
+  await map.updateComplete;
+  expect(terrain!.checked).to.equal(true);
+  expect(trails!.checked).to.equal(false);
+  expect(changes.length).to.equal(3);
+  map.strings = { mapLayers: 'Map display', mapBasemap: 'Background map' };
+  await map.updateComplete;
+  expect(trigger.textContent).to.equal('Map display');
+  expect(panel.querySelector('fieldset legend')?.textContent).to.equal('Background map');
+});
+
+it('reserves the open corner for the legend at 320px in either direction and removes it when unset', async () => {
+  const map = await mount();
+  const root = map.shadowRoot!;
+  expect(root.querySelectorAll('[part="layers-control"]').length).to.equal(0);
+  map.controls = { attribution: false, layers };
+  await map.updateComplete;
+  const control = root.querySelector<HTMLElement>('[part="layers-control"]')!;
+  const trigger = control.querySelector('summary')!;
+  const legend = root.querySelector<HTMLElement>('[part="legend"]')!;
+  for (const dir of ['ltr', 'rtl']) {
+    map.dir = dir;
+    await map.updateComplete;
+    await waitUntil(() => legend.getBoundingClientRect().bottom <= control.getBoundingClientRect().top + 1);
+    const closedBottom = legend.getBoundingClientRect().bottom;
+    trigger.click();
+    await waitUntil(() => closedBottom - legend.getBoundingClientRect().bottom > 24);
+    const viewport = map.getBoundingClientRect();
+    const box = control.getBoundingClientRect();
+    expect(box.left).to.be.at.least(viewport.left);
+    expect(box.right).to.be.at.most(viewport.right);
+    expect(legend.getBoundingClientRect().bottom).to.be.at.most(box.top + 1);
+    trigger.click();
+    await waitUntil(() => Math.abs(legend.getBoundingClientRect().bottom - closedBottom) < 1);
+  }
+  map.controls = { attribution: false, layers: { ...layers, position: 'top-left' } };
+  await map.updateComplete;
+  expect(root.querySelectorAll('.maplibregl-ctrl-top-left [part="layers-control"]').length).to.equal(1);
+  map.setAttribute('disabled', '');
+  await waitUntil(() => root.querySelector('[part="layers-control"] details')?.hasAttribute('inert') === true);
+  map.controls = { attribution: false, layers: false };
+  await map.updateComplete;
+  expect(root.querySelectorAll('[part="layers-control"]').length).to.equal(0);
+});

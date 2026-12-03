@@ -6,8 +6,10 @@
       "lr-category-bar",
       "lr-chord",
       "lr-choropleth",
+      "lr-description-list",
       "lr-radial-bar",
       "lr-sankey",
+      "lr-tile-map",
       "lr-time-strip",
       "lr-todo-list",
       "lr-treemap"

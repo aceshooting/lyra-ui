@@ -102,7 +102,7 @@ it('keeps a near-zero span visible and drops metric tracks that are switched off
   const bar = el.shadowRoot!.querySelector<HTMLElement>('[part="row"][data-id="blip"] [part="bar"]')!;
   expect(bar.getBoundingClientRect().width >= 1.5).to.equal(true);
   const row = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
-  const tracks = () => getComputedStyle(row).gridTemplateColumns.split(' ').length;
+  const tracks = () => getComputedStyle(row.parentElement!).gridTemplateColumns.split(' ').length;
   expect(tracks()).to.equal(7);
   const duration = row.querySelector<HTMLElement>('[part="duration"]')!.getBoundingClientRect();
   const rowEnd = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
@@ -111,6 +111,11 @@ it('keeps a near-zero span visible and drops metric tracks that are switched off
   el.withCost = true;
   await el.updateComplete;
   expect(tracks()).to.equal(10);
+  const durations = [...el.shadowRoot!.querySelectorAll('.col-duration, [part="duration"]')];
+  expect(durations).to.have.length(3);
+  const edges = durations.map(cell => cell.getBoundingClientRect().left);
+  expect(edges[1]).to.be.closeTo(edges[0]!, 1);
+  expect(edges[2]).to.be.closeTo(edges[0]!, 1);
 });
 
 it('uses the host accessible name on its inner region', async () => {

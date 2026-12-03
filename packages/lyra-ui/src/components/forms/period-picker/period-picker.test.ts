@@ -1,9 +1,11 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { sendKeys, setViewport } from '@web/test-runner-commands';
 import type { LyraPeriodPicker, LyraPeriodPickerChangeDetail } from './period-picker.class.js';
+import type { LyraKnownDate } from '../../utility/known-date/known-date.class.js';
 import type { LyraDatePicker } from '../date-picker/date-picker.class.js';
 import '../../lr-period-picker.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -22,6 +24,7 @@ expectLocaleFallback('en-GB', [
   'periodPickerApply',
   'rangeStart',
   'rangeEnd',
+  'knownDateDay',
   'knownDateYear',
   'knownDateMonth',
   'nextMonth',
@@ -34,6 +37,23 @@ const part = <T extends HTMLElement = HTMLElement>(el: LyraPeriodPicker, name: s
   el.shadowRoot!.querySelector<T>(`[part~="${name}"]`)!;
 
 const labelText = (el: LyraPeriodPicker): string => part(el, 'label').textContent ?? '';
+
+async function endpoints(el: LyraPeriodPicker): Promise<LyraKnownDate[]> {
+  const fields = [...el.shadowRoot!.querySelectorAll<LyraKnownDate>('lr-known-date')];
+  expect(fields.length).to.equal(2);
+  await customElements.whenDefined(fields[0]!.localName);
+  await Promise.all(fields.map((field) => field.updateComplete));
+  return fields;
+}
+
+function editEndpoint(field: LyraKnownDate, iso: string): void {
+  const values = iso.split('-');
+  for (const [index, name] of ['year', 'month', 'day'].entries()) {
+    const input = field.shadowRoot!.querySelector<HTMLInputElement>(`input[data-field="${name}"]`)!;
+    input.value = values[index] ?? '';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  }
+}
 
 function deepActive(): Element | null {
   let active: Element | null = document.activeElement;
@@ -336,26 +356,108 @@ describe('<lr-period-picker>', () => {
     expect(el.period).to.deep.equal({ granularity: 'week', start: '2026-11-23', end: '2026-11-29' });
   });
 
+  it('uses a message-only locale in both endpoints and the calendar while Intl formats independently', async () => {
+    const locale = 'x-period-endpoint';
+    registerLyraLocale(locale, {
+      ...LYRA_DEFAULT_STRINGS,
+      knownDateDay: 'Catalog day',
+      knownDateMonth: 'Catalog month',
+      knownDateYear: 'Catalog year',
+      nextMonth: 'Catalog next month',
+    });
+    const el = await mount(html`<lr-period-picker locale=${locale} value="custom:2026-03-01/2026-03-10"></lr-period-picker>`);
+    const calendar = (await openPopup(el))!;
+    for (const endpoint of await endpoints(el)) {
+      const labels = [...endpoint.shadowRoot!.querySelectorAll('label[part="field-label"]')];
+      expect(labels.map((label) => label.textContent?.trim())).to.deep.equal(['Catalog month', 'Catalog day', 'Catalog year']);
+    }
+    expect(calendar.shadowRoot!.querySelector('[part="next"]')?.getAttribute('aria-label')).to.equal('Catalog next month');
+  });
+
+  it('orders the editable fields by the component locale and preserves a partially typed date', async () => {
+    const el = await mount(html`<lr-period-picker locale="en-GB" value="custom:2026-03-01/2026-03-10"></lr-period-picker>`);
+    await openPopup(el);
+    const [start] = await endpoints(el);
+    const order = () => [...start!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[data-field]')].map((input) => input.dataset['field']);
+    expect(order()).to.deep.equal(['day', 'month', 'year']);
+    el.locale = 'en-US';
+    await el.updateComplete;
+    await start!.updateComplete;
+    expect(order()).to.deep.equal(['month', 'day', 'year']);
+    const day = start!.shadowRoot!.querySelector<HTMLInputElement>('input[data-field="day"]')!;
+    day.value = '';
+    day.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    await start!.updateComplete;
+    expect(start!.shadowRoot!.querySelector<HTMLInputElement>('input[data-field="year"]')!.value).to.equal('2026');
+    expect(part<HTMLButtonElement>(el, 'apply').disabled).to.equal(true);
+  });
+
+  it('keeps the day calendar beside the mode list even when the intrinsic day grid is narrow', async () => {
+    const previous = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await setViewport({ width: 1024, height: 900 });
+      const el = await mount(html`<lr-period-picker style="position:fixed;left:48%;top:12px;width:14rem"
+        value="day:2026-03-01" .strings=${{ periodPickerCustom: 'Custom period' }}></lr-period-picker>`);
+      await openPopup(el);
+      const list = part(el, 'granularities');
+      const grid = part(el, 'date-picker');
+      await waitUntil(() => grid.getBoundingClientRect().left >= list.getBoundingClientRect().right);
+    } finally {
+      await setViewport(previous);
+    }
+  });
+
+  it('shifts a wide dialog beside long labels and respects its maximum width', async () => {
+    const previous = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await setViewport({ width: 760, height: 450 });
+      const el = await mount(html`<lr-period-picker style="position:fixed;left:48%;top:12px;width:14rem"
+        value="custom:2026-03-01/2026-03-10" .strings=${{ periodPickerCustom: 'Période personnalisée' }}></lr-period-picker>`);
+      await openPopup(el);
+      const popup = part(el, 'popup');
+      const list = part(el, 'granularities');
+      const panel = part(el, 'panel');
+      await waitUntil(() => list.getBoundingClientRect().right <= panel.getBoundingClientRect().left &&
+        popup.getBoundingClientRect().right <= window.innerWidth && popup.getBoundingClientRect().left >= 0);
+      const custom = list.querySelector<HTMLButtonElement>('[data-granularity="custom"]')!;
+      const range = document.createRange();
+      range.selectNodeContents(custom);
+      expect(range.getClientRects().length).to.equal(1);
+      expect(popup.scrollWidth).to.be.at.most(popup.clientWidth + 1);
+      expect(popup.getBoundingClientRect().left).to.be.lessThan(part(el, 'trigger').getBoundingClientRect().left);
+      el.style.setProperty('--lr-period-picker-popup-max-inline-size', '300px');
+      await waitUntil(() => popup.getBoundingClientRect().width <= 301);
+      expect(panel.getBoundingClientRect().top).to.be.at.least(list.getBoundingClientRect().bottom);
+    } finally {
+      await setViewport(previous);
+    }
+  });
+
   it('keeps typed endpoints within bounds and commits both only on Apply', async () => {
     const el = await mount(html`<lr-period-picker value="custom:2026-03-01/2026-03-10" min="2026-01-01"
       today="2026-05-01" to-date .strings=${{ rangeStart: 'From', rangeEnd: 'To' }}></lr-period-picker>`);
     const picker = (await openPopup(el))!;
     expect(picker.captionLayout).to.equal('dropdown');
-    const [from, to] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="date"]');
-    expect(from!.labels![0]!.textContent!.trim()).to.equal('From');
-    expect(to!.labels![0]!.textContent!.trim()).to.equal('To');
+    const [from, to] = await endpoints(el);
+    expect(from!.shadowRoot!.querySelector('legend')!.textContent!.trim()).to.equal('From');
+    expect(to!.shadowRoot!.querySelector('legend')!.textContent!.trim()).to.equal('To');
     expect(from!.value).to.equal('2026-03-01');
     expect(to!.value).to.equal('2026-03-10');
+    await expect(el).to.be.accessible();
+    const outside: string[] = [];
+    for (const name of ['change', 'input', 'lr-input', 'lr-change']) el.addEventListener(name, () => outside.push(name));
     const apply = part<HTMLButtonElement>(el, 'apply');
     for (const end of ['', '2026-02-28', '2026-05-02', '2026-04-15']) {
-      to!.value = end;
-      to!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      editEndpoint(to!, end);
       await el.updateComplete;
       expect(apply.disabled).to.equal(end !== '2026-04-15');
       expect(el.value).to.equal('custom:2026-03-01/2026-03-10');
     }
     expect(picker.value).to.equal('2026-03-01/2026-04-15');
+    expect(outside).to.deep.equal([]);
     apply.click();
+    expect(outside).to.deep.equal(['lr-change']);
     expect(el.value).to.equal('custom:2026-03-01/2026-04-15');
   });
 
@@ -363,10 +465,9 @@ describe('<lr-period-picker>', () => {
     const el = await mount();
     await openPopup(el);
     const picker = (await pressGranularity(el, 'custom'))!;
-    const [from, to] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="date"]');
-    const edit = async (input: HTMLInputElement, value: string) => {
-      input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    const [from, to] = await endpoints(el);
+    const edit = async (input: LyraKnownDate, value: string) => {
+      editEndpoint(input, value);
       await el.updateComplete;
       await picker.updateComplete;
     };
@@ -589,4 +690,63 @@ describe('<lr-period-picker>', () => {
     const popup = part(el, 'popup');
     expect(getComputedStyle(popup).transitionDuration.split(',').every((value) => parseFloat(value) === 0)).to.equal(true);
   });
+});
+
+it('omits the step buttons on request and still applies the bounds to step()', async () => {
+  const el = await mount(html`<lr-period-picker without-steps value="month:2026-01"
+    min="2026-01-01" max="2026-02-28"></lr-period-picker>`);
+  expect(part(el, 'previous') === null).to.equal(true);
+  expect(part(el, 'next') === null).to.equal(true);
+  expect(el.step(-1)).to.equal(false);
+  expect(el.step(1)).to.equal(true);
+  expect(el.value).to.equal('month:2026-02');
+  expect(el.step(1)).to.equal(false);
+  el.withoutSteps = false;
+  await el.updateComplete;
+  expect(part<HTMLButtonElement>(el, 'previous').disabled).to.equal(false);
+  expect(part<HTMLButtonElement>(el, 'next').disabled).to.equal(true);
+});
+
+it('rechecks the period bounds after a step request', async () => {
+  const el = await fixture<LyraPeriodPicker>(html`<lr-period-picker value="month:2026-11"></lr-period-picker>`);
+  el.addEventListener('lr-change-request', () => { el.max = '2026-11-30'; });
+  expect(el.step(1)).to.equal(false);
+  expect(el.value).to.equal('month:2026-11');
+});
+
+it('keeps the existing period when a request listener removes the proposed granularity', async () => {
+  const el = await mount(html`<lr-period-picker value="month:2026-11" granularities="month all"></lr-period-picker>`);
+  await openPopup(el);
+  let changes = 0;
+  el.addEventListener('lr-change', () => changes++);
+  el.addEventListener('lr-change-request', () => { el.granularities = 'month'; }, { once: true });
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-granularity="all"]')!.click();
+  expect(el.value).to.equal('month:2026-11');
+  expect(changes).to.equal(0);
+});
+
+it('keeps a custom range draft uncommitted if a request listener tightens its upper bound', async () => {
+  const el = await mount();
+  await openPopup(el);
+  const picker = (await pressGranularity(el, 'custom'))!;
+  picker.value = '';
+  await picker.updateComplete;
+  for (const date of ['2026-11-03', '2026-11-12']) {
+    picker.shadowRoot!.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)!.click();
+    await el.updateComplete;
+  }
+  el.addEventListener('lr-change-request', () => { el.max = '2026-11-05'; }, { once: true });
+  part<HTMLButtonElement>(el, 'apply').click();
+  expect(el.value).to.equal('month:2026-11');
+});
+
+it('accepts a calendar month that overlaps newly supplied bounds even if both endpoints are outside', async () => {
+  const el = await mount();
+  const picker = (await openPopup(el))!;
+  el.addEventListener('lr-change-request', () => {
+    el.min = '2026-12-10';
+    el.max = '2026-12-20';
+  }, { once: true });
+  picker.shadowRoot!.querySelector<HTMLButtonElement>('[data-view-start="2026-12-01"]')!.click();
+  expect(el.value).to.equal('month:2026-12');
 });

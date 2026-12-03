@@ -1,5 +1,7 @@
+import { calendarDayOf, calendarDayInstant, calendarRangeValue } from '../../../internal/zoned-calendar-day.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -25,7 +27,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import type { LyraDatePickerFirstDayOfWeek, LyraDatePickerGranularity } from '../date-picker/date-picker.class.js';
+import type { DateRange, LyraDatePickerFirstDayOfWeek, LyraDatePickerGranularity } from '../date-picker/date-picker.class.js';
 import { styles } from './period-picker.styles.js';
 import {
   LYRA_PERIOD_GRANULARITIES,
@@ -136,6 +138,7 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * @csspart trigger - The button naming the period and opening the dialog.
  * @csspart label - The period text inside the trigger.
  * @csspart caret - The disclosure chevron inside the trigger.
+ * @cssprop [--lr-period-picker-popup-max-inline-size=var(--lr-size-36rem)] - Maximum dialog width within the available viewport.
  * @csspart popup - The positioned dialog.
  * @csspart granularities - The granularity list on the dialog's start side.
  * @csspart granularity - One granularity button.
@@ -220,6 +223,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
    * stepping and picking there: "month to date", "year to date".
    */
   @property({ type: Boolean, attribute: 'to-date', reflect: true }) toDate = false;
+  /** IANA reporting zone for instant accessors and today. Empty uses the browser zone. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
   /** ISO day that overrides what counts as today; empty uses the system date. */
   @property({ reflect: true }) today = '';
   /** First day of a week: `sun`..`sat`, or `auto` to follow the effective locale. */
@@ -227,6 +232,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
   /** Shows ISO week numbers beside the weekly picker's day grid. */
   @property({ type: Boolean, attribute: 'with-week-numbers', reflect: true }) withWeekNumbers = false;
+  /** Omits the previous and next buttons. Programmatic stepping retains the same bounds. */
+  @property({ type: Boolean, attribute: 'without-steps', reflect: true }) withoutSteps = false;
   /** Disables stepping and the dialog. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Replaces the trigger text: called with the resolved period and the built-in label. */
@@ -259,6 +266,31 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     this.value = formatPeriodValue(normalizePeriod(next, this.firstDay));
   }
 
+  /** First calendar day of the resolved period. Assign an instant to select a day period. */
+  get valueAsDate(): Date | null {
+    return calendarDayInstant(this.period?.start ?? '', this.timeZone);
+  }
+
+  set valueAsDate(next: Date | null) {
+    const day = calendarDayOf(next, this.timeZone);
+    this.value = day ? 'day:' + day : '';
+  }
+
+  /** Resolved period bounds. Named-zone ends include the day's final millisecond.
+   * Assign two instants for a custom period, or a start alone for a day period. */
+  get valueAsRange(): DateRange {
+    const period = this.period;
+    return {
+      from: calendarDayInstant(period?.start ?? '', this.timeZone),
+      to: calendarDayInstant(period?.end ?? '', this.timeZone, 'end'),
+    };
+  }
+
+  set valueAsRange(next: DateRange) {
+    const value = calendarRangeValue(next, this.timeZone);
+    this.value = value ? (value.includes('/') ? 'custom:' : 'day:') + value : '';
+  }
+
   private get firstDay(): number {
     return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
   }
@@ -284,7 +316,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   private get todayIso(): string {
     if (isValidIsoDate(this.today)) return this.today;
     const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return calendarDayOf(now, this.timeZone) || calendarDayOf(now, '');
   }
 
   /** The latest day a period may reach: `max`, further limited to today under `to-date`. */
@@ -323,14 +355,26 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const next = this.stepTarget(direction < 0 ? -1 : 1);
     if (!next) return false;
     const before = this.value;
-    this.request(next);
+    this.request(next, () => {
+      const target = this.stepTarget(direction < 0 ? -1 : 1);
+      return target !== null && formatPeriodValue(target) === formatPeriodValue(next);
+    });
     if (this.value === before) return false;
     this.announcer.announcePolite(this.labelFor(this.period));
     return true;
   }
 
+  private admitsChoice(next: LyraPeriod): boolean {
+    if (!this.offered.includes(next.granularity)) return false;
+    if (!next.start || !next.end) return true;
+    const min = this.isoBound(this.min);
+    const max = this.effectiveMax;
+    const custom = next.granularity === 'custom';
+    return !(min && (custom ? next.start : next.end) < min) && !(max && (custom ? next.end : next.start) > max);
+  }
+
   /** Emits the request for `next` and commits it unless a listener vetoed or answered it. */
-  private request(next: LyraPeriod): boolean {
+  private request(next: LyraPeriod, admitted = () => this.admitsChoice(next)): boolean {
     const value = formatPeriodValue(next);
     if (value === this.value) return true;
     const detail: LyraPeriodPickerChangeDetail = Object.freeze({
@@ -344,8 +388,9 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       emitRequest: (proposed, init: { cancelable: true }) => this.emit('lr-change-request', proposed, init),
       guard: this.valueGuard,
       commit: () => {
+        if (this.disabled || !admitted()) return;
         this.value = value;
-        this.emit('lr-change', detail);
+        this.emit('lr-change', Object.freeze({ ...detail, period: this.period }));
       },
     });
     // A listener that answered the request by writing `value` settled it as surely as the commit.
@@ -465,22 +510,26 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     return this.parse(`custom:${this.customDraft}`);
   }
 
-  private editEndpoint(event: Event, editingStart: boolean): void {
+  private editEndpoint(event: CustomEvent<{ value: string }>, editingStart: boolean): void {
     event.stopPropagation();
     const [start = '', end = ''] = this.customDraft.split('/');
-    const value = (event.currentTarget as HTMLInputElement).value;
+    const { value } = event.detail;
     this.customDraft = editingStart ? `${value}/${end}` : `${start}/${value}`;
   }
 
   private renderEndpoints(): TemplateResult {
     const [start = '', end = ''] = this.customDraft.split('/');
-    return html`<div class="endpoints" @change=${this.stopPickerEvent}>
-      <label>${this.localize('rangeStart')}<input type="date" min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
-        .value=${start}
-        @input=${(event: Event) => this.editEndpoint(event, true)} /></label>
-      <label>${this.localize('rangeEnd')}<input type="date" min=${this.isoBound(this.min) ?? nothing} max=${this.effectiveMax ?? nothing}
-        .value=${end}
-        @input=${(event: Event) => this.editEndpoint(event, false)} /></label>
+    return html`<div class="endpoints" @input=${this.stopPickerEvent} @change=${this.stopPickerEvent}
+      @lr-change=${this.stopPickerEvent}>
+      ${[true, false].map((editingStart) => html`<lr-known-date
+        label=${this.localize(editingStart ? 'rangeStart' : 'rangeEnd')}
+        .locale=${this.renderMessageLocale}
+        .strings=${this.strings}
+        min=${this.isoBound(this.min) ?? nothing}
+        max=${this.effectiveMax ?? nothing}
+        .value=${live(editingStart ? start : end)}
+        @lr-input=${(event: CustomEvent<{ value: string }>) => this.editEndpoint(event, editingStart)}
+      ></lr-known-date>`)}
     </div>`;
   }
 
@@ -564,16 +613,14 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const current = this.parse(this.value);
     const label = this.labelFor(this.resolvePeriod(current));
     const name = hostAriaLabel(this) ?? this.localize('periodPickerLabel');
-    const previousDisabled = !this.stepTarget(-1);
-    const nextDisabled = !this.stepTarget(1);
     return html`<div part="base" role="group" aria-label=${name}>
-      <button
+      ${this.withoutSteps ? nothing : html`<button
         part="previous"
         type="button"
         aria-label=${this.localize('periodPickerPrevious')}
-        ?disabled=${previousDisabled}
+        ?disabled=${!this.stepTarget(-1)}
         @click=${() => this.step(-1)}
-      ><span part="previous-icon" aria-hidden="true">${chevronIcon()}</span></button>
+      ><span part="previous-icon" aria-hidden="true">${chevronIcon()}</span></button>`}
       <button
         part="trigger"
         type="button"
@@ -583,13 +630,13 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         ?disabled=${this.disabled}
         @click=${this.toggle}
       ><span part="label">${label}</span><span part="caret" aria-hidden="true">${chevronIcon()}</span></button>
-      <button
+      ${this.withoutSteps ? nothing : html`<button
         part="next"
         type="button"
         aria-label=${this.localize('periodPickerNext')}
-        ?disabled=${nextDisabled}
+        ?disabled=${!this.stepTarget(1)}
         @click=${() => this.step(1)}
-      ><span part="next-icon" aria-hidden="true">${chevronIcon()}</span></button>
+      ><span part="next-icon" aria-hidden="true">${chevronIcon()}</span></button>`}
       ${this.open ? this.renderPopup(name) : nothing}
     </div>`;
   }
@@ -635,7 +682,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         min=${this.min || nothing}
         max=${this.effectiveMax ?? nothing}
         today=${this.today || nothing}
-        locale=${this.effectiveLocale}
+        .timeZone=${this.timeZone}
+        .locale=${this.renderMessageLocale}
         first-day-of-week=${this.firstDayOfWeek}
         ?with-week-numbers=${this.withWeekNumbers && draft === 'week'}
         .strings=${this.strings}

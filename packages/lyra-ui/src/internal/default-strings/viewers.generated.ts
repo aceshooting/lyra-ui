@@ -110,6 +110,7 @@ export const LYRA_DEFAULT_notebookViewerRawCell: LyraMessage = 'Raw cell {index}
 export const LYRA_DEFAULT_notebookViewerTooManyCells: LyraMessage = 'This notebook has too many cells to display.';
 export const LYRA_DEFAULT_notebookViewerUnrenderedOutput: LyraMessage = 'This output type cannot be displayed.';
 export const LYRA_DEFAULT_notebookViewerUnsupportedVersion: LyraMessage = 'Notebook format {version} is not supported.';
+export const LYRA_DEFAULT_openapiViewerTryIt: LyraMessage = 'Try it';
 export const LYRA_DEFAULT_pageRailLabel: LyraMessage = 'Page thumbnails';
 export const LYRA_DEFAULT_pageRailPage: LyraMessage = 'Page {page}';
 export const LYRA_DEFAULT_pageRailPageHighlighted: LyraMessage = {

@@ -2068,7 +2068,7 @@ describe("data mode", () => {
             { id: "one", title: "ISPARTA" },
             { id: "two", title: "IĞDIR" },
           ]}
-          .strings=${{ threadListMatchAnnounce: "MATCHES {count}" }}
+          .strings=${{ threadListMatchAnnounce: "MATCHES {count}", noMatches: 'Empty results' }}
         ></lr-thread-list>
       `)) as LyraThreadList;
       const liveRegion = el.shadowRoot!.querySelector("lr-live-region")!;
@@ -2086,6 +2086,11 @@ describe("data mode", () => {
       expect(region.textContent).to.equal(
         `MATCHES ${new Intl.NumberFormat("tr-u-nu-arab").format(2)}`
       );
+      el.addEventListener('lr-filter-change', () => { el.threads = []; }, { once: true });
+      input.value = 'i';
+      input.dispatchEvent(new Event('input'));
+      await waitUntil(() => region.textContent === `MATCHES ${new Intl.NumberFormat("tr-u-nu-arab").format(0)}`,
+        'announced the replacement data count');
     });
 
     it("does not announce a match count when the search field is cleared back to empty", async () => {
@@ -5129,4 +5134,42 @@ it('retunes the viewport scrollbar from the theme-level scrollbar hooks, default
   const color = readScrollbarColor(viewport);
   if (color === null) expect(CSS.supports('scrollbar-color', 'red blue')).to.equal(false);
   else expect(color).to.equal('rgb(255, 0, 0) rgb(0, 0, 255)');
+});
+
+it('omits empty metadata and leading content while keeping populated adornments and pinned status', async () => {
+  const list = await fixture<LyraThreadList>(html`
+    <lr-thread-list grouping="none" style="block-size: 30rem"
+      .threads=${[
+        { id: 'template', title: 'Empty template' },
+        { id: 'interpolation', title: 'Empty interpolation' },
+        { id: 'text', title: 'Empty text' },
+        { id: 'pinned', title: 'Pinned', pinned: true },
+        { id: 'populated', title: 'Tagged thread' },
+      ]}
+      .renderStart=${({ id }: { id: string }) =>
+        id === 'populated' ? html`<span>R</span>` : html``}
+      .renderMeta=${({ id }: { id: string }) => {
+        switch (id) {
+          case 'template': return html``;
+          case 'interpolation': return html` ${nothing} `;
+          case 'text': return '';
+          case 'populated': return html`<strong>Research</strong>`;
+          default: return nothing;
+        }
+      }}
+    ></lr-thread-list>
+  `);
+  await waitUntil(() => dataRows(list).length === 5);
+  const rows = new Map(dataRows(list).map((row) => [row.label, row]));
+  for (const label of ['Empty template', 'Empty interpolation', 'Empty text']) {
+    const row = rows.get(label)!;
+    await row.updateComplete;
+    expect(row.querySelectorAll('[slot="start"]')).to.have.length(0);
+    expect(row.shadowRoot!.querySelector<HTMLElement>('[part="start"]')?.hidden).to.equal(true);
+    expect(row.querySelectorAll('[slot="meta"]')).to.have.length(0);
+    expect(row.shadowRoot!.querySelector<HTMLElement>('[part="meta"]')?.hidden).to.equal(true);
+  }
+  expect(rows.get('Pinned')!.querySelector('[slot="meta"] [role="img"]')?.getAttribute('aria-label')).to.equal('Pinned');
+  expect(rows.get('Tagged thread')!.querySelector('[slot="start"] span')?.textContent).to.equal('R');
+  expect(rows.get('Tagged thread')!.querySelector('[slot="meta"] strong')?.textContent).to.equal('Research');
 });

@@ -239,7 +239,22 @@ export const styles = css`
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-sm);
   }
-  [part="empty"] {
+  [part="retry-button"] {
+    min-block-size: var(--lr-icon-button-size);
+    min-inline-size: var(--lr-icon-button-size);
+    cursor: pointer;
+    font: inherit;
+    ${interactiveTransition}
+  }
+  [part="retry-button"]:hover {
+    text-decoration: underline;
+    border-color: var(--lr-color-brand);
+  }
+  [part="retry-button"]:active {
+    border-color: ${activeFill('var(--lr-color-brand)')};
+  }
+  [part="command"] { text-decoration: none; }
+  [part="empty"], [part="status"] {
     padding: var(--lr-space-l);
     color: var(--lr-color-text-quiet);
     text-align: center;

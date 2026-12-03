@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Gbanwee obosara kọlụm {label}',
   calendarPreviousMonth: 'Ọnwa gara aga',
   calendarNextMonth: 'Ọnwa na-abịa',
+  calendarPreviousYear: 'Afọ gara aga',
+  calendarNextYear: 'Afọ na-abịa',
+  calendarOpenMonth: 'Mepee {month}',
+  calendarDayEvents: {
+    other: 'Mmemme {count}',
+  },
   paginationPage: 'Peeji',
   paginationJumpToPage: 'Gaa na peeji {page}',
   paginationPageSize: 'Ihe kwa peeji',

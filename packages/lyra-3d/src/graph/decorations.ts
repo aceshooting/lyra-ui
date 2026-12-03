@@ -289,6 +289,14 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
       case 3: context!.textBaseline = 'middle'; break;
       case 4: context!.textAlign = 'left'; break;
       case 5: context!.fillStyle = `rgba(${foreground.r * 255}, ${foreground.g * 255}, ${foreground.b * 255}, ${foreground.a})`; break;
+      case 6: {
+        const { r, g, b } = foreground;
+        const linear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        context!.shadowColor = luminance > Math.sqrt(0.05 * 1.05) - 0.05 ? 'black' : 'white';
+        break;
+      }
+      case 7: context!.shadowBlur = 2 * labels.ratio; break;
     }
   };
   const finishLabels = (labels: DecorationLabels) => {
@@ -298,7 +306,7 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
   const drawLabels = (view: DecorationProjection, frame: GraphDecorationFrame) => {
     const labels = beginLabels(view, frame); if (!labels) return;
     if (labels.resized) { resources.canvas!.width = labels.width; resources.canvas!.height = labels.height; }
-    for (let operation = 0; operation < 6; operation++) labelContextOperation(operation, labels, view);
+    for (let operation = 0; operation < 8; operation++) labelContextOperation(operation, labels, view);
     const paint = (item: number) => {
       const value = considerLabel(item, labels, view, frame); if (!value) return;
       context!.globalAlpha = value.alpha; context!.fillText(value.text, value.x, value.y, value.width); labels.painted++;
@@ -649,7 +657,7 @@ export function createGraphDecorationsWork(data: GraphPreparedDataColumns, prese
               else owner!.resources!.canvas!.height = owner!.labels!.height;
               result.canvasOperations++; break;
             case 'label-context':
-              if (state.row === 6) { state.phase = 'label-consider'; state.row = 0; continue; }
+              if (state.row === 8) { state.phase = 'label-consider'; state.row = 0; continue; }
               owner!.controller!.labelContextOperation(state.row++, owner!.labels!, owner!.view); result.canvasOperations++; break;
             case 'label-consider': {
               const labels = owner!.labels!, frame = owner!.frame;

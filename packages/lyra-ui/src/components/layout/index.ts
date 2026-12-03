@@ -39,6 +39,7 @@ export * from '../lr-reorder-item.js';
 export * from '../lr-reorder-list.js';
 export * from '../lr-responsive-panel.js';
 export * from '../lr-scroller.js';
+export * from '../lr-section-nav.js';
 export * from '../lr-segmented.js';
 export * from '../lr-split-panel.js';
 export * from '../lr-multi-split.js';

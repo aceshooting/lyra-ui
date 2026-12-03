@@ -440,9 +440,10 @@ describe('lr-graph-query-builder', () => {
         await el.updateComplete;
       }
       el.addEventListener(`lr-query-${action}-request`, () => { el.value = query({ startId: 'new' }); });
-      const accepted = oneEvent(el, `lr-query-${action}`);
+      const accepted: string[] = [];
+      el.addEventListener(`lr-query-${action}`, event => accepted.push(event.detail.query.startId));
       el.shadowRoot!.querySelector<HTMLElement>(`[part="${action}-button"]`)!.click();
-      expect((await accepted).detail.query.startId).to.equal('old');
+      expect(accepted).to.deep.equal(['old']);
       expect(el.value.startId).to.equal('new');
     });
   }
@@ -2143,4 +2144,33 @@ describe('.strings overrides (every localize() key)', () => {
     expect(attrOf('[part="start-input"]', 'error-text')).to.equal('GQ-REQUIRED');
     expect(attrOf('[part="max-hops"]', 'error-text')).to.equal('GQ-HOP-RANGE');
   });
+});
+
+it('preserves a replacement draft and leaves the live query intact when a saved load becomes stale', async () => {
+  const builder = await fixture<LyraGraphQueryBuilder>(html`
+    <lr-graph-query-builder
+      .value=${query({ startId: 'original' })}
+      .savedQueries=${[{ id: 'previous', name: 'Previous', query: query({ startId: 'saved' }) }]}
+    ></lr-graph-query-builder>`);
+  const root = builder.shadowRoot!;
+  const name = root.querySelector('[part="save-name-input"]') as HTMLElement & { value: string };
+  name.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Save draft' } }));
+  await builder.updateComplete;
+
+  const savedNames: string[] = [];
+  builder.addEventListener('lr-query-save', event => savedNames.push(event.detail.name));
+  builder.addEventListener('lr-query-save-request', () => {
+    name.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Replacement draft' } }));
+  }, { once: true });
+  root.querySelector<HTMLButtonElement>('[part="save-button"]')!.click();
+  await builder.updateComplete;
+  expect(savedNames).to.deep.equal(['Save draft']);
+  expect(name.value).to.equal('Replacement draft');
+
+  let loads = 0;
+  builder.addEventListener('lr-query-load', () => { loads += 1; });
+  builder.addEventListener('lr-query-load-request', () => { builder.savedQueries = []; }, { once: true });
+  root.querySelector<HTMLButtonElement>('[part="saved-load-button"]')!.click();
+  expect(builder.value.startId).to.equal('original');
+  expect(loads).to.equal(0);
 });

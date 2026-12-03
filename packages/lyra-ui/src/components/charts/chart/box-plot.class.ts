@@ -276,9 +276,9 @@ function summaryOf(point: LyraBoxPlotSummary): LyraBoxPlotSummary {
  * @cssprop [--lr-chart-legend-item-line-height=inherit] - Line height of each legend item.
  * @cssprop [--lr-chart-legend-item-hover-bg=var(--lr-color-brand-quiet)] - Legend-item hover background.
  * @cssprop --lr-chart-legend-item-active-bg - Legend-item pressed background.
- * @cssprop [--lr-chart-canvas-hover-outline-width=var(--lr-border-width-thin)] - Width of the
+ * @cssprop [--lr-chart-canvas-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] - Width of the
  *   `[part='canvas']` hover-state outline.
- * @cssprop [--lr-chart-canvas-hover-outline-color=var(--lr-chart-grid-color, var(--lr-color-border))] - Color of the
+ * @cssprop [--lr-chart-canvas-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border)))] - Color of the
  *   `[part='canvas']` hover-state outline. Same token and default as `<lr-chart>`.
  * @cssprop [--lr-chart-pattern-step=var(--lr-space-2xs)] - Tile size of the texture painted on
  *   `[part='legend-swatch']` while `forced-colors: active` matches, where the eight-color series
@@ -430,7 +430,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   /** Whether the data table is currently visible. Identical to `withDataTable` whenever
    *  `dataTableToggle` is off. */
   private get dataTableVisible(): boolean {
-    return chartDataTableVisible(this.withDataTable, this.dataTableToggle, this.dataTableExpandedOverride);
+    return this.loadFailed || this.canvasUnavailable || chartDataTableVisible(this.withDataTable, this.dataTableToggle, this.dataTableExpandedOverride);
   }
 
   private toggleDataTable(): void {
@@ -498,7 +498,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           this.ownerWindow !== ownerWindow
         ) return;
         const wasVisible = this.visible;
-        this.visible = entries[0]?.isIntersecting ?? true;
+        this.visible = entries.at(-1)?.isIntersecting ?? true;
         if (this.visible && !wasVisible) this.drawIfVisible();
       });
       this.intersectionObserver = observer;
@@ -1493,13 +1493,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         </div>
       `;
     }
-    if (this.loadFailed) {
-      return html`
-        <div part="base">
-          <div part="error">${this.localize('boxPlotMissingLibrary')}</div>
-        </div>
-      `;
-    }
+    const unavailable = this.loadFailed || this.canvasUnavailable;
     // A blank series label never reaches the name (" and Sales"); all blank uses the fallback.
     const boxLabels = this.dataTableSample().seriesIndexes
       .map((index) => normalizeLabel(this.datasets[index]!.label))
@@ -1514,14 +1508,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return html`
       <div
         part="base"
-        data-legend-position=${this.withLegend
+        data-legend-position=${!unavailable && this.withLegend
           ? chartChromeLegendPlacement(this.legendPosition)
           : nothing}
       >
-        ${this.canvasUnavailable
-          ? html`<div part="error">${this.localize('chartRenderUnavailable')}</div>`
+        ${unavailable
+          ? html`<div part="error">${this.localize(this.loadFailed ? 'boxPlotMissingLibrary' : 'chartRenderUnavailable')}</div>`
           : nothing}
-        <div part="plot" ?hidden=${this.canvasUnavailable}>
+        ${this.loadFailed ? nothing : html`<div part="plot" ?hidden=${unavailable}>
           <canvas
             part="canvas"
             role="application"
@@ -1533,14 +1527,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             @blur=${this.onCanvasBlur}
             @keydown=${this.onCanvasKeyDown}
           ></canvas>
-        </div>
-        ${this.canvasUnavailable ? nothing : this.renderLegend()}
+        </div>`}
+        ${unavailable ? nothing : this.renderLegend()}
         <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
         <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
         ${this.dataTruncationMessage()
           ? html`<p part="data-truncation">${this.dataTruncationMessage()}</p>`
           : nothing}
-        ${this.dataTableToggle && !this.canvasUnavailable
+        ${this.dataTableToggle && !unavailable
           ? html`<button
               part="data-table-toggle"
               type="button"
@@ -1554,7 +1548,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         <div
           id=${this.dataTableId}
           part="data-table"
-          ?data-visually-hidden=${!this.dataTableVisible && !this.canvasUnavailable}
+          ?data-visually-hidden=${!this.dataTableVisible}
         >
           <slot name="data-table" @slotchange=${() => this.requestUpdate()}></slot>
           ${hasCustomDataTable ? nothing : this.renderDataTable()}

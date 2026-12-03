@@ -293,6 +293,31 @@ describe('lr-map layout tokens', () => {
     expect(snapshot()).to.deep.equal(defaults);
   });
 
+  it('sets the preferred legend width in corner and centered placements while preserving its cap', async () => {
+    const { element, root } = await mount();
+    const legend = query(root, '[part="legend"]');
+    element.style.setProperty('--lr-map-legend-inline-size', '160px');
+    element.style.setProperty('--lr-map-legend-font-family', 'monospace');
+    expect(getComputedStyle(legend).inlineSize).to.equal('160px');
+    expect(getComputedStyle(legend).fontFamily).to.equal('monospace');
+    element.legendPlacement = 'top';
+    await element.updateComplete;
+    expect(getComputedStyle(legend).inlineSize).to.equal('160px');
+    element.style.setProperty('--lr-map-legend-max-inline-size', '120px');
+    expect(getComputedStyle(legend).inlineSize).to.equal('120px');
+  });
+
+  it('themes the scale height, font and shadow', async () => {
+    const { element, root } = await mount();
+    element.style.setProperty('--lr-map-scale-block-size', '46px');
+    element.style.setProperty('--lr-map-scale-font-family', 'monospace');
+    element.style.setProperty('--lr-map-scale-shadow', '0 1px 2px rgb(1, 2, 3)');
+    const style = getComputedStyle(query(root, '[part~="scale"]'));
+    expect(style.blockSize).to.equal('46px');
+    expect(style.fontFamily).to.equal('monospace');
+    expect(style.boxShadow).to.equal('rgb(1, 2, 3) 0px 1px 2px 0px');
+  });
+
   it('styles the scale pill from its own tokens and restores the defaults when unset', async () => {
     const { element, root } = await mount();
     const scale = query(root, '.maplibregl-ctrl-scale');

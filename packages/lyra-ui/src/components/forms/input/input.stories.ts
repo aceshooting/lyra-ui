@@ -381,3 +381,18 @@ export const LabelColumnAndGap: Story = {
     </div>
   `,
 };
+
+export const ScopedControlTextSize: Story = {
+  render: () => html`<section style="--lr-theme-form-control-font-size:1.125rem">
+    <lr-input label="Search"></lr-input>
+    <lr-button>Find</lr-button>
+    <lr-button size="s">Reset</lr-button>
+  </section>`,
+};
+
+export const VetoCommit: Story = {
+  render: () => html`<lr-input type="number" label="Lower bound (at most 10)" value="4"
+    @lr-change-request=${(event: CustomEvent<{ value: string }>) => {
+      if (event.detail.value === '' || Number(event.detail.value) > 10) event.preventDefault();
+    }}></lr-input>`,
+};

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { formatLocaleNumber, localeNumberSymbols, parseLocaleNumber } from './number-input-locale.js';
+import { formatLocaleNumber, localeNumberSymbols, parseLocaleNumber } from '../../../internal/number-input-locale.js';
 
 describe('locale number parsing', () => {
   it('reads grouping and decimal separators of dot-grouping locales', () => {

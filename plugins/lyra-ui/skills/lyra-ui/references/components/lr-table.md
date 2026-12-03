@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 62 parts, 77 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 62 parts, 84 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-border`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `caption`: `--lr-table-caption-color`, `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-padding`, `--lr-table-caption-text-align`; `header-cell`: `--lr-table-header-sorted-bg`; `row`: `--lr-table-row-selected-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -17,33 +17,29 @@
 
 ## `lr-table`
 
+`--lr-table-header-cell-padding` controls header spacing and follows `--lr-table-cell-padding`
+when unset. `--lr-table-header-white-space` accepts CSS white-space values. The default is
+`nowrap` in the standard table and `normal` in stacked layout. Both hooks leave body and footer
+cells at their own spacing and wrapping settings.
+
 Sort/select-aware table with a bounded 100-row default page, filtering, pagination, and loading
 states. Sort requests are cancelable; accepted client requests update `sortKey`/`sortDir` and order
 rows, while server mode leaves that state controlled. `columns[].heatValue` opts into a shared heat
 scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing column.
 
+Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid and associate the visible message with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values.
+
 The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
 renders skeleton loading rows.
 
-Effective locale changes recollate and filter the current view while keeping activation and edit
-lookups aligned with the rendered page. Direct row focus uses the same stable-key restoration rules;
-programmatic locale changes do not emit a row action.
+Locale changes recollate and filter the view without activating a row. Header and body have
+separate roving tab stops. After a controlled update, each restores its focused key or uses
+the nearest surviving index. Nested editors retain their own focus behavior. Moving focus
+outside the table takes precedence.
 
-Header cells and body rows use separate roving tab stops. When a controlled `columns` or rendered
-row collection changes while one of those stops owns focus, the table keeps the same stable key if
-it survives and otherwise clamps focus to the nearest surviving index. Moving focus outside the
-table before the update is applied always wins; nested editors and controls keep their independent
-focus contracts.
-
-For historical migration mappings, see the [release history archive](https://github.com/aceshooting/lyra-ui/tree/main/docs/changelog).
-Current property and event contracts follow.
-
-**TypeScript:** `LyraTable<T, K extends string | number = string | number>` takes a second type
-parameter for the row-key type. `K` types `rowKey`'s return value,
-`selectedRowKeys`/`expandedRowKeys`, and every event detail's `rowKey`/`selectedRowKeys`, so
-`LyraTable<Row, number>` reads `event.detail.rowKey` as `number` with no cast. It defaults to the
-`string | number` union, so an untyped element and an existing `LyraTable<Row>` annotation compile
-unchanged.
+**TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
+the `rowKey` return, selected and expanded key sets, and event-detail keys.
+For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`.
 
 **Properties:**
 
@@ -330,6 +326,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
   opt-in self-managed row selection; the default remains presentational
+- `maxSelected?: number` (attribute `max-selected`) — caps multiple selection at a nonnegative
+  whole count. Adding a key at the cap replaces the oldest key. Bulk assignments keep the newest
+  admitted keys in insertion order, including off-page keys. Zero allows no selection. Omission
+  leaves the existing `maxRows` admission limit in place.
 - `selectedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
   toggles membership. Malformed and whitespace-only string keys are omitted, while valid
@@ -356,10 +356,12 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   converter would otherwise treat any attribute value, including the literal string `"false"`, as
   `true`).
 - `loading: boolean = false` (attribute `loading`, reflected) and `loadingLabel?: string`
-  (attribute `loading-label`) — renders busy chrome and suppresses the real rows while loading;
+  (attribute `loading-label`) — controls the busy appearance while loading;
   omission localizes `tableLoading`, while a supplied string (including `''`) renders verbatim
-- `loadingAppearance: 'spinner'|'skeleton' = 'spinner'` (attribute `loading-appearance`, reflected) —
-  how `loading` renders. `'spinner'` replaces the whole grid with an indeterminate spinner.
+- `loadingAppearance: 'spinner'|'skeleton'|'refresh' = 'spinner'` (attribute `loading-appearance`, reflected) —
+  how `loading` renders. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
+  and keeps the filter and header available. A refresh with no visible rows uses the spinner.
+  `'spinner'` replaces the whole grid with an indeterminate spinner.
   `'skeleton'` instead renders the real table — the same `<colgroup>` (declared _and_ drag-resized
   widths included), the same `<thead>`, the filter field and the pagination footer — and fills
   `<tbody>` with placeholder rows, so a cold load sketches the grid's shape rather than collapsing to
@@ -447,14 +449,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `expandedContent?: (row: T) => unknown` (attribute: false) — enables a leading expand toggle and
   renders a full-width detail row beneath expanded records. The visually empty toggle-column
   header has the localized accessible name `details` (overridable through `.strings`). The returned content renders inside
-  the component's shadow root, behind the `expanded-cell` part — page CSS cannot reach it, and
-  `::part(expanded-cell)` only reaches the wrapping `<td>` itself, not the descendants this
-  callback returns (the same `::part()` limitation a column's `cell(row)` anchors run into, see
-  `--lr-table-cell-link-color` below). Style such content by returning already-styled elements —
-  inline `style`, or elements that reference this table's own `--lr-*` design tokens, which
-  inherit across the shadow boundary like any custom property. When script has to reach the
-  rendered panel anyway, `expandedContentElement(rowKey)` (below) resolves that `<td>`;
-  `rowElement(rowKey)` does not, because the panel is a sibling `<tr>` rather than part of the row
+  the table’s shadow root. Style the wrapper with `::part(expanded-cell)` and return styled
+  elements for descendants. Use `expandedContentElement(rowKey)` to access the wrapper.
+
 - `canExpand?: (row: T) => boolean` (attribute: false) — optional per-row gate for expansion
 - `rowExpandLabel?: (row: T, expanded: boolean) => string | undefined` (property only) supplies the name for a row's disclosure. The default is the constant `dataGridToggleRow` name (`Toggle row {row}`) in both states, where `{row}` is the `rowKey` value or else the row's 1-based rendered position; `aria-expanded` carries the state, so a callback should not encode it either. Supply a callback for a more descriptive row name.
 - `expansionMode: 'none'|'single'|'multiple' = 'none'` (attribute `expansion-mode`, reflected) —
@@ -578,20 +575,12 @@ Page Up and Page Down move focus by a page through available rows. The default t
   column (already open from first paint) it moves focus into that editor instead of opening
   anything.
 
-The first three exist for code that has to reach content a `cell(row)`/`expandedContent(row)` callback
-rendered into this component's shadow root — measuring it, scrolling it into view, or applying a
-style `::part()` cannot express, since only pseudo-classes may follow a part selector. One method per
-callback, and the split is not cosmetic: the expansion panel is a **sibling** `<tr part='expanded-row'>`
-of the data row rather than a descendant of it, so `rowElement(rowKey)` cannot reach
-`expandedContent` output at all — use `expandedContentElement(rowKey)` for that half. All three read
-the DOM as it stands, so `await table.updateComplete` first and treat `null` as "not rendered right
-now". The `data-row-key`, `data-col-key` and `data-expanded-row-key` attributes they resolve are
-documented stable API: `data-col-key` is the column's own `key`, while `data-row-key` (on the data
-row) and `data-expanded-row-key` (on the panel row) are a type-tagged encoding of the row key
-(`string:a` vs `number:1`) that keeps a numeric key distinct from the string that stringifies the
-same way. The panel deliberately does **not** repeat `data-row-key`, so a `[data-row-key]` query
-still resolves exactly one element per row. Prefer these three methods over building a selector from
-any of the attributes — a consumer-supplied key is not safe to interpolate into CSS unescaped.
+Await `table.updateComplete` before measuring or scrolling a rendered cell. The expanded
+panel is a sibling of the data row. Stable DOM attributes identify the column
+(`data-col-key`, the column key), data row (`data-row-key`), and expansion panel
+(`data-expanded-row-key`). Row keys include the type prefix, such as `string:a` or
+`number:1`. Only the data row has `data-row-key`. The accessor methods handle arbitrary
+keys without interpolating them into CSS selectors.
 
 The table emits a cancelable `lr-before-page-change` before applying a pager change, including a page-size selector choice. Preventing it preserves the current page (and size) and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
 
@@ -723,7 +712,7 @@ that anchor at rest, and `--lr-table-cell-link-hover-font-weight` /
 `--lr-table-filter-font-size` (default `inherit`); `--lr-table-filter-wrap: wrap` with a
 `--lr-table-filter-basis` (for example `12rem`) stacks the field under its label text once the row is too
 narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-color`,
-`--lr-table-caption-text-align` (default `revert`: the UA centring; `start` aligns with the first column) and `--lr-table-caption-padding`.
+`--lr-table-caption-text-align` (default `revert`: the UA centring; `start` aligns with the first column) and `--lr-table-caption-padding`. Set `--lr-table-caption-text-transform` and `--lr-table-caption-letter-spacing` for caption typography. Both default to `inherit`.
 `--lr-table-reveal-columns-min-size` (default `0`) sets the minimum inline and block size of the
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
@@ -748,7 +737,9 @@ outright — two hooks instead of one preserve that distinction. `--lr-table-fon
 weight, etc.) keeps inheriting from the host regardless of this override. `--lr-table-surface` (default `var(--lr-color-surface)`) is the one surface the frame, resting/striped rows, sticky header and sticky columns, expanded rows and footer all paint, so recolouring a raised panel needs one declaration; `--lr-table-radius` (default `var(--lr-radius-container)`) is the frame radius, and the frame clips painted content to it (`overflow: clip` while `scroll-mode="auto"` content fits, so no scroll container appears and the sticky header still pins to the page; `page` mode clips the same way while content fits and falls back to `overflow: visible` only when the table is wider than its host, so it still overflows the page). `--lr-table-max-height` (default `none`; controls the scrollable
 body's `max-block-size`). `--lr-table-heat-tint-lo` (default `var(--lr-color-brand-quiet)`) and
 `--lr-table-heat-tint-hi` (default `var(--lr-color-brand)`) — the `color-mix()` ramp endpoints
-for heat-tint mode's per-cell background, consulted only on columns/rows that define `heatValue`;
+for heat-tint mode's per-cell background. Each heat cell chooses black or white text from the
+relative luminance of its mixed tint. An explicit `cellStyle` color takes precedence.
+
 `--lr-table-resize-min-width` (default `var(--lr-size-3rem)`) and
 `--lr-table-resize-handle-opacity` (default `0.12`) control resizable-column behavior.
 `--lr-table-resize-handle-hover-bg` (default
@@ -778,7 +769,10 @@ body, group, total, expansion and footer cell rule, and the seam beside a `stick
 frame keeps its own edge, drawn from `--lr-table-border` (a border shorthand, default
 `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`; `none` drops the frame).
 `--lr-table-cell-line-height` (default `inherit`) sets the line height of body cells only.
-The `sort-icon` part styles only the indicator; these tokens style the header cell. Use `::part(sort-icon-inactive)` and
+`--lr-table-header-text-transform` and `--lr-table-header-letter-spacing` control header casing and
+tracking, both defaulting to `inherit`. `--lr-table-sort-icon-color` recolors both active and inactive
+glyphs. Unset, the active glyph follows the header color and the inactive glyph is muted.
+The `sort-icon` part styles only the indicator. Use `::part(sort-icon-inactive)` and
 `::part(sort-icon-active)` to style the two indicator states without private selectors.
 `--lr-table-sort-icon-vertical-align` (default `middle`) moves the icon against the label text, for
 example `text-bottom` or `-0.125em`. Changing the icon's `display` (to `inline-flex`, say) does not

@@ -1642,3 +1642,18 @@ it('renders the loading skeleton without inline style attribute writes (style-sr
   expect(skeleton !== null).to.be.true;
   expect(getComputedStyle(skeleton!).getPropertyValue('--lr-skeleton-border-radius').trim()).not.to.equal('');
 });
+
+describe('compact bulk flag registration', () => {
+  afterEach(() => setFlagUrlResolver(registerLyraFlagPeer()));
+
+  it('renders compact artwork and falls back to the standard vector for a plain flag', async () => {
+    const { registerLyraFlagCompactBulkPeer } = await import('./flag-peer-bulk-compact.js');
+    setFlagUrlResolver(registerLyraFlagCompactBulkPeer());
+    const el = await fixture<LyraFlag>(html`<lr-flag country="es" fidelity="compact"></lr-flag>`);
+    const { flagUrl } = await import('@aceshooting/lyra-flags/compact');
+    expect((await img(el)).getAttribute('src')).to.equal(await flagUrl('es'));
+    el.country = 'fr';
+    await waitUntil(() => el.shadowRoot?.querySelector('img')?.getAttribute('src')?.endsWith('/fr.svg') === true);
+    expect((await img(el)).getAttribute('src')).to.equal(await flagUrl('fr'));
+  });
+});

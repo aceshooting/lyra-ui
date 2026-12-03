@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} 열 크기 조정',
   calendarPreviousMonth: '지난 달',
   calendarNextMonth: '다음 달',
+  calendarPreviousYear: '이전 해',
+  calendarNextYear: '다음 해',
+  calendarOpenMonth: '{month} 열기',
+  calendarDayEvents: {
+    other: '일정 {count}개',
+  },
   paginationPage: '페이지',
   paginationJumpToPage: '페이지로 이동 {page}',
   paginationPageSize: '페이지당 항목 수',

@@ -35,7 +35,8 @@ export const Default: Story = {
 export const VisibleFieldLabel: Story = {
   name: 'Visible field label and hint',
   render: () => html`
-    <lr-segmented label="Time range" label-display="visible" hint="Choose one range."
+    <lr-segmented label="Time range" label-display="visible" label-placement="start" full-width
+      style="--lr-segmented-color: var(--lr-color-text)" hint="Choose one range."
       value="week" .items=${[
         { value: 'day', label: 'Day' },
         { value: 'week', label: 'Week' },
@@ -419,4 +420,11 @@ export const TrailingIconsFullWidth: Story = {
       value="asc"
     ></lr-segmented>
   `,
+};
+
+export const FocusSelectedSegment: Story = {
+  render: () => html`<div>
+    <button @click=${(event: Event) => (event.currentTarget as HTMLElement).parentElement?.querySelector('lr-segmented')?.focus()}>Focus selected range</button>
+    <lr-segmented value="week" .items=${[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]}></lr-segmented>
+  </div>`,
 };

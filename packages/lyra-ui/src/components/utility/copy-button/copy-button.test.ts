@@ -85,6 +85,256 @@ const withClipboard = async (value: unknown, run: () => Promise<void>): Promise<
   }
 };
 
+describe('lazy copy values', () => {
+  it('starts a promise-backed write during activation and suppresses duplicate requests', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'ClipboardItem');
+    let complete!: (text: string) => void;
+    const value = new Promise<string>(resolve => { complete = resolve; });
+    const direct: string[] = [];
+    let item: Promise<Blob> | undefined;
+    let writes = 0;
+    class PendingItem {
+      constructor(readonly data: { 'text/plain': Promise<Blob> }) {}
+    }
+    Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: PendingItem });
+    try {
+      await withClipboard({
+        write([entry]: PendingItem[]) {
+          writes += 1;
+          item = entry!.data['text/plain'];
+          return item.then(() => undefined);
+        },
+        async writeText(text: string) { direct.push(text); },
+      }, async () => {
+        let calls = 0;
+        const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${() => { calls += 1; return value; }}></lr-copy-button>`);
+        const copied = oneEvent(el, 'lr-copy');
+        el.click();
+        expect(writes).to.equal(1);
+        await el.updateComplete;
+        expect(baseButton(el).getAttribute('aria-busy')).to.equal('true');
+        el.click();
+        expect(calls).to.equal(1);
+        complete('Generated text');
+        expect((await copied).detail).to.deep.equal({ ok: true, text: 'Generated text' });
+        expect(await (await item!).text()).to.equal('Generated text');
+        await el.updateComplete;
+        expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+        expect(direct).to.deep.equal([]);
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'ClipboardItem', original);
+      else Reflect.deleteProperty(window, 'ClipboardItem');
+    }
+  });
+
+  it('uses the existing value first and falls back to writeText for a resolved provider', async () => {
+    const writes: string[] = [];
+    await withClipboard({ async writeText(text: string) { writes.push(text); } }, async () => {
+      let providerCalls = 0;
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" value="Assigned"></lr-copy-button>`);
+      el.valueProvider = async () => { providerCalls += 1; return 'Generated'; };
+      let copied = oneEvent(el, 'lr-copy');
+      el.click();
+      await copied;
+      expect(providerCalls).to.equal(0);
+
+      el.value = '';
+      await el.updateComplete;
+      copied = oneEvent(el, 'lr-copy');
+      el.click();
+      await copied;
+      expect(providerCalls).to.equal(1);
+      expect(writes).to.deep.equal(['Assigned', 'Generated']);
+    });
+  });
+
+  it('falls back to writeText if the clipboard item constructor cannot accept promises', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'ClipboardItem');
+    const writes: string[] = [];
+    let itemWrites = 0;
+    class BlobOnlyItem {
+      constructor() { throw new TypeError('Promise-backed items are unavailable'); }
+    }
+    Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: BlobOnlyItem });
+    try {
+      await withClipboard({
+        async write() { itemWrites += 1; },
+        async writeText(text: string) { writes.push(text); },
+      }, async () => {
+        const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${async () => 'Fallback text'}></lr-copy-button>`);
+        const copied = oneEvent(el, 'lr-copy');
+        el.click();
+        expect((await copied).detail).to.deep.equal({ ok: true, text: 'Fallback text' });
+        expect(itemWrites).to.equal(0);
+        expect(writes).to.deep.equal(['Fallback text']);
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'ClipboardItem', original);
+      else Reflect.deleteProperty(window, 'ClipboardItem');
+    }
+  });
+
+  it('preserves the provider failure when the native write consumes a rejected representation', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'ClipboardItem');
+    const failure = new DOMException('The provider rejected the request', 'NotAllowedError');
+    const provider = () => Promise.reject(failure);
+    const writes: string[] = [];
+    class PendingItem {
+      constructor(readonly data: { 'text/plain': Promise<Blob> }) {}
+    }
+    Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: PendingItem });
+    try {
+      await withClipboard({
+        async write([item]: PendingItem[]) { await item!.data['text/plain']; },
+        async writeText(text: string) { writes.push(text); },
+      }, async () => {
+        const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${provider}></lr-copy-button>`);
+        const failed = oneEvent(el, 'lr-copy-error');
+        el.click();
+        const { detail } = await failed;
+        expect(detail.reason).to.equal('failed');
+        expect(detail.error === failure).to.equal(true);
+        expect(writes).to.deep.equal([]);
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'ClipboardItem', original);
+      else Reflect.deleteProperty(window, 'ClipboardItem');
+    }
+  });
+
+  it('reports synchronous provider errors without calling a clipboard method', async () => {
+    const failure = new Error('The provider could not produce text');
+    const provider = () => { throw failure; };
+    let writes = 0;
+    await withClipboard({
+      async write() { writes += 1; },
+      async writeText() { writes += 1; },
+    }, async () => {
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${provider}></lr-copy-button>`);
+      const failed = oneEvent(el, 'lr-copy-error');
+      el.click();
+      const { detail } = await failed;
+      expect(detail.error === failure).to.equal(true);
+      expect(detail.reason).to.equal('failed');
+      expect(writes).to.equal(0);
+    });
+  });
+
+  it('reports a rejected provider with the configured failure label', async () => {
+    const failure = new Error('Provider failed');
+    const writes: string[] = [];
+    await withClipboard({ async writeText(text: string) { writes.push(text); } }, async () => {
+      const provider = () => Promise.reject(failure);
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" error-label="Copy unavailable" .valueProvider=${provider}></lr-copy-button>`);
+      const failed = oneEvent(el, 'lr-copy-error');
+      el.click();
+      const { detail } = await failed;
+      expect(detail.reason).to.equal('failed');
+      expect(detail.error === failure).to.equal(true);
+      await el.updateComplete;
+      expect(baseButton(el).getAttribute('aria-label')).to.equal('Copy unavailable');
+      expect(writes).to.deep.equal([]);
+    });
+  });
+
+  it('reports a denied promise-backed write without retrying via writeText', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'ClipboardItem');
+    const writes: string[] = [];
+    let complete!: (text: string) => void;
+    const value = new Promise<string>(resolve => { complete = resolve; });
+    Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: class PendingItem {} });
+    try {
+      await withClipboard({
+        async write() { throw new DOMException('Denied', 'NotAllowedError'); },
+        async writeText(text: string) { writes.push(text); },
+      }, async () => {
+        const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${() => value}></lr-copy-button>`);
+        const failed = oneEvent(el, 'lr-copy-error');
+        el.click();
+        expect((await failed).detail.reason).to.equal('denied');
+        complete('Late text');
+        await settle(el);
+        expect(writes).to.deep.equal([]);
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'ClipboardItem', original);
+      else Reflect.deleteProperty(window, 'ClipboardItem');
+    }
+  });
+
+  it('clears busy feedback and admits new work when an unsettled provider is replaced', async () => {
+    const writes: string[] = [];
+    await withClipboard({ async writeText(text: string) { writes.push(text); } }, async () => {
+      const waiting = new Promise<string>(() => {});
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${() => waiting}></lr-copy-button>`);
+      el.click();
+      await el.updateComplete;
+      expect(baseButton(el).getAttribute('aria-busy')).to.equal('true');
+
+      el.valueProvider = () => 'Replacement';
+      await el.updateComplete;
+      expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+      const copied = oneEvent(el, 'lr-copy');
+      el.click();
+      expect((await copied).detail).to.deep.equal({ ok: true, text: 'Replacement' });
+      expect(writes).to.deep.equal(['Replacement']);
+    });
+  });
+
+  it('rejects a pending native representation when the provider is removed', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'ClipboardItem');
+    let complete!: (text: string) => void;
+    const value = new Promise<string>(resolve => { complete = resolve; });
+    let representation: Promise<boolean> | undefined;
+    class PendingItem {
+      constructor(readonly data: { 'text/plain': Promise<Blob> }) {}
+    }
+    Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: PendingItem });
+    try {
+      await withClipboard({
+        async write([item]: PendingItem[]) {
+          const content = item!.data['text/plain'];
+          representation = content.then(() => true, () => false);
+          await content;
+        },
+      }, async () => {
+        const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${() => value}></lr-copy-button>`);
+        const events: string[] = [];
+        el.addEventListener('lr-copy', () => events.push('copy'));
+        el.addEventListener('lr-copy-error', () => events.push('error'));
+        el.click();
+        expect(representation !== undefined).to.equal(true);
+        el.valueProvider = undefined;
+        await el.updateComplete;
+        complete('Obsolete text');
+        expect(await representation).to.equal(false);
+        await settle(el);
+        expect(events).to.deep.equal([]);
+      });
+    } finally {
+      if (original) Object.defineProperty(window, 'ClipboardItem', original);
+      else Reflect.deleteProperty(window, 'ClipboardItem');
+    }
+  });
+
+  it('discards a pending value when the active source changes', async () => {
+    const writes: string[] = [];
+    await withClipboard({ async writeText(text: string) { writes.push(text); } }, async () => {
+      let complete!: (text: string) => void;
+      const value = new Promise<string>(resolve => { complete = resolve; });
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" .valueProvider=${() => value}></lr-copy-button>`);
+      el.click();
+      el.value = 'New source';
+      await el.updateComplete;
+      complete('Obsolete source');
+      await settle(el);
+      expect(writes).to.deep.equal([]);
+      expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+    });
+  });
+});
+
 describe('lr-copy-button', () => {
   // The real Clipboard API rejects under an untrusted (scripted) click in a headless browser, so
   // every success-path test would otherwise depend on the runner's focus/permission state. Each

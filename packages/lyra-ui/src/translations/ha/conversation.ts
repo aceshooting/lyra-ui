@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'An kammala saƙon.',
   copyCode: 'Kwafi lambar kwamfuta',
   copyCodeIndexed: 'Kwafi lambar {index}',
-  copiedToClipboard: 'An kwafa zuwa allon riƙewa',
   codeRegion: 'Lambar kwamfuta',
   codeRegionIndexed: 'Lambar {index}',
   codeRegionWithLanguage: 'Lambar {language}',

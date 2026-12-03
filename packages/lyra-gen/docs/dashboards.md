@@ -160,6 +160,18 @@ and layout constraint/edit helpers. `editDashboardLayout()` applies `move`, `res
 (a panel with a new id; `pack` places it in the first free cell) and `remove` (unpinned panels only)
 edits while every other panel keeps its position, so a refinement can grow a dashboard by one panel.
 The host connects these to controls, loads pages and renders keyboard-accessible move/resize actions.
+For component styling inside a generated view, pass application-owned constructed stylesheets
+through `view.viewStyles`. Target stable role markers such as `[data-gen-type="bar-list"]` and the
+rendered component's documented CSS parts. Assign a new array to replace the current sheets,
+and assign an empty array to remove them. Sheets must be constructed in the view's document.
+The view adopts these sheets after its built-in styles.
+
+```js
+const sheet = new CSSStyleSheet();
+sheet.replaceSync('[data-gen-type="bar-list"]::part(label) { white-space: normal; }');
+view.viewStyles = [sheet];
+```
+
 For live values, assign host data to `lr-gen-view.liveData` and let generated nodes display it through
 `liveReads`, with a `poll-status` panel showing each refresh; a `time-range` or `filter-bar` control bound
 to state drives other panels through `reads`. These helpers alone do not supply an automatic dashboard

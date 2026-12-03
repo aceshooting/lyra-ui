@@ -24,6 +24,15 @@ describe('lr-table header, group and button fill tokens', () => {
     expect(cs(el, '[part="header-cell"][aria-sort="ascending"], [part="header-cell"][aria-sort="descending"]').backgroundColor).to.equal('rgb(4, 5, 6)');
   });
 
+  it('themes sortable and ordinary headers without changing body typography', async () => {
+    const el = await make('--lr-table-header-text-transform: uppercase; --lr-table-header-letter-spacing: 2px; --lr-table-sort-icon-color: rgb(10, 20, 30)', columns, 'sort-key="score" sort-indicators="all"');
+    expect(cs(el, '[part="header-cell"]').textTransform).to.equal('uppercase');
+    expect(cs(el, '[part="header-cell"]').letterSpacing).to.equal('2px');
+    expect(cs(el, '[part~="sort-icon"]:not([part~="sort-icon-inactive"])').color).to.equal('rgb(10, 20, 30)');
+    expect(cs(el, '[part~="sort-icon-inactive"]').color).to.equal('rgb(10, 20, 30)');
+    expect(cs(el, '[part="cell"]').textTransform).to.equal('none');
+  });
+
   it('paints --lr-table-group-bg on group cells', async () => {
     const el = await make('--lr-table-group-bg: rgb(7, 8, 9)');
     el.groupBy = (r) => (r.score > 2 ? 'Passing' : 'Needs review');
@@ -106,4 +115,16 @@ describe('lr-table header, group and button fill tokens', () => {
       await resetMouse();
     }
   });
+});
+
+it('uses independent header padding and wrapping while preserving shared cell spacing defaults', async () => {
+  const table = await make('--lr-table-cell-padding: 3px 4px', columns, '', 'inline-size:800px');
+  expect(cs(table, '[part="header-cell"]').paddingTop).to.equal('3px');
+  expect(cs(table, '[part="header-cell"]').whiteSpace).to.equal('nowrap');
+  table.style.setProperty('--lr-table-header-cell-padding', '9px 12px');
+  table.style.setProperty('--lr-table-header-white-space', 'normal');
+  expect(cs(table, '[part="header-cell"]').paddingTop).to.equal('9px');
+  expect(cs(table, '[part="header-cell"]').paddingInlineStart).to.equal('12px');
+  expect(cs(table, '[part="header-cell"]').whiteSpace).to.equal('normal');
+  expect(cs(table, '[part="cell"]').paddingTop).to.equal('3px');
 });

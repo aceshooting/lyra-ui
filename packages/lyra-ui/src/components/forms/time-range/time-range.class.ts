@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -280,7 +281,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     const previous = this._presets;
     if (next === previous) return;
     const rows: PresetRow[] = [];
-    if (Array.isArray(next)) {
+    if (isRuntimeArray(next)) {
       for (let index = 0; index < Math.min(next.length, 256); index += 1) {
         try {
           const raw = next[index];
@@ -301,7 +302,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       })
     ) return;
 
-    this.presetSource = Array.isArray(next) ? new WeakRef(next) : undefined;
+    this.presetSource = isRuntimeArray(next) ? new WeakRef(next) : undefined;
     this._appliedPreset = undefined;
     this.presetRows = rows;
     this._presets = Object.freeze(rows.map((row) => row.source));

@@ -1050,3 +1050,24 @@ describe('subagent panel navigation', () => {
     expect((await activation).detail).to.deep.equal({ runId: 'research', run: runs[0] });
   });
 });
+
+it('marks a current non-link row and renders rich navigation details with a text fallback', async () => {
+  const panel = await fixture<LyraSubagentPanel>(html`
+    <lr-subagent-panel selected-run-id="summary" .navigationRuns=${[
+      { id: 'summary', label: 'Summary', detail: '3 items' },
+      { id: 'audit', label: 'Audit', href: '#audit', detail: 'Audit ready' },
+    ]} .navigationDetailRenderer=${(run: SubagentNavigationRun) =>
+      run.id === 'summary' ? html`<strong>${run.detail}</strong>` : undefined}
+    ></lr-subagent-panel>
+  `);
+  const root = panel.shadowRoot!;
+  expect(root.querySelector('[data-run-id="summary"]')?.closest('li')?.getAttribute('aria-current'))
+    .to.equal('true');
+  expect(root.querySelector('[part="detail"] strong')?.textContent).to.equal('3 items');
+  expect(root.querySelector('[data-run-id="audit"] [part="detail"]')?.textContent).to.equal('Audit ready');
+
+  panel.selectedRunId = 'audit';
+  await panel.updateComplete;
+  expect(root.querySelectorAll('[aria-current]')).to.have.length(1);
+  expect(root.querySelector('a[aria-current="page"]')?.getAttribute('href')).to.equal('#audit');
+});

@@ -4,10 +4,15 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { styles } from './format.styles.js';
-import { byteFormat, formatByteAmount, type LyraFormatBytesUnit, type LyraFormatDisplay } from './format-options.js';
+import { byteFormat, formatByteAmount, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames, type LyraFormatDisplay } from './format-options.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_formatIecUnit } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export type { LyraFormatBytesUnit, LyraFormatDisplay } from './format-options.js';
+
+export type { LyraFormatBytesPer, LyraFormatBytesUnit, LyraFormatBytesUnitNames, LyraFormatDisplay } from './format-options.js';
 
 const DEFAULT_UNIT_STEP = 1000;
 const DEFAULT_DECIMALS = 1;
@@ -24,11 +29,23 @@ const DEFAULT_DECIMALS = 1;
  * @since 4.0.0
  */
 export class LyraFormatBytes extends LyraElement {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    formatIecUnit: LYRA_DEFAULT_formatIecUnit,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
   static override styles = [LyraElement.styles, styles];
   /** Size to format, in `unit`s (bytes by default). A non-finite value renders the default slot instead. */
   @property({ converter: blankNumberConverter(0) }) value = 0;
   /** Unit family of `value`: `'byte'` (default) or `'bit'`. */
   @property() unit: LyraFormatBytesUnit = 'byte';
+  /** Use IEC symbols with binary steps, or SI names with the configured unitStep. */
+  @property({ attribute: 'unit-names' }) unitNames: LyraFormatBytesUnitNames = 'si';
+  /** Time unit when formatting a rate. Omit for a plain quantity. */
+  @property() per?: LyraFormatBytesPer;
   /** Unit label style passed to `Intl.NumberFormat` as `unitDisplay`: `'short'` (default), `'long'` or `'narrow'`. */
   @property() display: LyraFormatDisplay = 'short';
   /** Size of each step in the unit ladder (attribute `unit-step`): `1000` (default) for decimal units, `1024` for binary steps. */
@@ -49,13 +66,15 @@ export class LyraFormatBytes extends LyraElement {
         this.display,
         this.unitStep,
         this.decimals,
+        this.per,
+        this.unitNames,
       );
       try {
-        text = formatByteAmount(this.effectiveLocale || undefined, result.amount, result);
+        text = formatByteAmount(this.effectiveLocale || undefined, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
       } catch {
         // A malformed runtime locale is reachable from untyped JS/markup. The unit/options are
         // already normalized above, so retrying with the runtime locale keeps the value useful.
-        text = formatByteAmount(undefined, result.amount, result);
+        text = formatByteAmount(undefined, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
       }
     }
     return text ? bdi(text) : html`<slot></slot>`;

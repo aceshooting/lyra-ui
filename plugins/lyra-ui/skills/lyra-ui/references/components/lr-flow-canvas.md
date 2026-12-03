@@ -17,6 +17,8 @@
 
 ## `lr-flow-canvas`
 
+Calls to `fit()` and `focusNode()` before layout or while hidden use the next measurable viewport. Edge captions use an ellipsis when the space between their cards is too narrow. The edge keeps its full accessible name.
+
 A pannable/zoomable DAG workflow canvas: positions HTML node cards, draws SVG edges between their
 handles, runs a shared layered auto-layout for unpositioned nodes, and owns all selection/drag/
 connect interaction. Editor gestures are opt-in with `nodes-draggable`,

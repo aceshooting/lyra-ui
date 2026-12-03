@@ -39,7 +39,12 @@ test('bar profiles pin the horizontal index axis through the trusted adapter', (
   assert.deepEqual(horizontal.hostProperties, ['indexAxis']);
   assert.deepEqual(horizontal.prepareProperties!({ label: 'Load', labels: ['a'], datasets: one as JsonValue }), { label: 'Load', labels: ['a'], datasets: one, indexAxis: 'y' });
   assert.equal(chartExtraRoles['bar-list']!.tag, 'lr-bar-list');
-  assert.equal(chartExtraRoles['bar-list']!.prepareProperties, undefined);
+  const listProps = { label: 'Top', items: [{ label: 'First', value: 12 }] };
+  assert.deepEqual(chartExtraRoles['bar-list']!.prepareProperties!(listProps), listProps);
+  const formatted = chartExtraRoles['bar-list']!.prepareProperties!({ ...listProps, format: { style: 'percent' } }, { locale: 'en' });
+  assert.equal(typeof formatted['valueFormatter'], 'function');
+  assert.equal((formatted['valueFormatter'] as (value: number) => string)(0.12), '12%');
+  assert.equal('format' in formatted, false);
   rejects({ id: 'h', type: 'horizontal-bar', props: { label: 'Load', labels: ['a'], datasets: one, indexAxis: 'x' } });
   rejects({ id: 'h', type: 'horizontal-bar', props: { label: 'Load', labels: ['a'], datasets: one, type: 'line' } });
   rejects({ id: 'b', type: 'bar-list', props: { label: 'Top', items: Array.from({ length: 51 }, (_, i) => ({ label: `i${i}`, value: i })) } });

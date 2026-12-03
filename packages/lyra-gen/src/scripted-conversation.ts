@@ -431,9 +431,15 @@ export function connectScriptedConversation<TCopy>(conversation: LyraGenScripted
     const element = options.resolveFocus?.(snapshot.focusTarget, snapshot);
     if (!element) return;
     const owner = element.ownerDocument;
-    const active = owner.activeElement;
+    let active = owner.activeElement;
+    let inside = false;
+    while (active) {
+      if ((view instanceof Node && view.contains(active)) || options.focusScope?.contains(active)) inside = true;
+      const nested = active.shadowRoot?.activeElement;
+      if (!nested) break;
+      active = nested;
+    }
     const lost = !active || active === owner.body || !active.isConnected;
-    const inside = active instanceof Node && ((view instanceof Node && view.contains(active)) || !!options.focusScope?.contains(active));
     if (lost || inside) element.focus({ preventScroll: true });
   };
   const ready = (event: Event): void => {

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'முந்தைய ஸ்லைடு',
   pptxViewerNextSlide: 'அடுத்த ஸ்லைடு',
   pptxViewerSlideOf: '{total}-இல் {current}-வது ஸ்லைடு',
+  openapiViewerTryIt: 'முயன்று பார்க்கவும்',
   documentViewerLabel: 'ஆவணப் பார்வையாளர்',
   documentViewerMissingSanitizer: 'பாதுகாப்பாகக் காட்ட இந்தப் பார்வையாளருக்கு விருப்பமான "dompurify" தொகுப்பை நிறுவ வேண்டும்.',
   docxViewerLabel: 'Word ஆவணம்',

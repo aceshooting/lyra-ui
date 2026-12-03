@@ -10,13 +10,6 @@ export const styles = css`
     /* Fullscreen scrim color -- component-scoped: no shared --lr-*-overlay token exists to resolve
        through, and a host still needs a retheme hook rather than a raw literal. */
     --_lr-widget-overlay-color: var(--lr-color-overlay);
-    --_lr-widget-fullscreen-inset: max(
-        var(--lr-space-l),
-        var(--lr-safe-area-top)
-      )
-      max(var(--lr-space-l), var(--lr-safe-area-inline-end))
-      max(var(--lr-space-l), var(--lr-safe-area-bottom))
-      max(var(--lr-space-l), var(--lr-safe-area-inline-start));
     --_lr-widget-backdrop-inset: 0;
   }
   [part="base"] {
@@ -38,7 +31,7 @@ export const styles = css`
   [part="header"] {
     display: flex;
     flex: 0 0 auto;
-    align-items: center;
+    align-items: var(--lr-widget-header-align-items, center);
     flex-wrap: nowrap;
     min-inline-size: 0;
     gap: var(--lr-widget-gap, var(--lr-space-s));
@@ -90,7 +83,9 @@ export const styles = css`
     white-space: nowrap;
   }
   [part="label"] {
-    font-weight: var(--lr-font-weight-semibold);
+    white-space: var(--lr-widget-label-white-space, nowrap);
+    font-size: var(--lr-widget-label-font-size, inherit);
+    font-weight: var(--lr-widget-label-font-weight, var(--lr-font-weight-semibold));
   }
   [part="sublabel"] {
     font-size: var(--lr-font-size-sm);
@@ -287,12 +282,26 @@ export const styles = css`
     background: var(--lr-widget-overlay-color, var(--_lr-widget-overlay-color));
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-modal));
   }
+  /* Layered logical defaults let the legacy physical shorthand replace all four sides. */
+  @layer widget-inset-axes {
+    :host([fullscreen]) [part="base"] {
+      inset-block: var(--lr-widget-fullscreen-inset-block,
+        max(var(--lr-space-l), var(--lr-safe-area-top)) max(var(--lr-space-l), var(--lr-safe-area-bottom)));
+      inset-inline: var(--lr-widget-fullscreen-inset-inline,
+        max(var(--lr-space-l), var(--lr-safe-area-inline-start)) max(var(--lr-space-l), var(--lr-safe-area-inline-end)));
+    }
+  }
+  @layer widget-inset-edges {
+    :host([fullscreen]) [part="base"] {
+      inset-block-start: var(--lr-widget-fullscreen-inset-block-start, revert-layer);
+      inset-block-end: var(--lr-widget-fullscreen-inset-block-end, revert-layer);
+      inset-inline-start: var(--lr-widget-fullscreen-inset-inline-start, revert-layer);
+      inset-inline-end: var(--lr-widget-fullscreen-inset-inline-end, revert-layer);
+    }
+  }
   :host([fullscreen]) [part="base"] {
     position: fixed;
-    inset: var(
-      --lr-widget-fullscreen-inset,
-      var(--_lr-widget-fullscreen-inset, 0)
-    );
+    inset: var(--lr-widget-fullscreen-inset, revert-layer);
     z-index: calc(var(--lr-overlay-stack-index, var(--lr-layer-modal)) + 1);
     /* Top of the scale: fullscreen is a modal layer above [part="backdrop"] and the only state in
        which this widget stops being resting chrome, so it takes lr-dialog's modal surface family. */

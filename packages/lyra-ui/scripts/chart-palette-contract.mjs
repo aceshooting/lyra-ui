@@ -9,6 +9,19 @@ const luminance = hex => channels(hex).map(value => value <= 0.04045 ? value / 1
   .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 const contrast = (left, right) => (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05);
 
+/** Light-mode categorical marks alternate in tone so neighboring series stay distinguishable. */
+export function checkAdjacentLightChartSeries(colors) {
+  const findings = [];
+  for (let index = 1; index < colors.length; index++) {
+    const pair = colors.slice(index - 1, index + 1);
+    if (pair.some(color => !/^#[a-f0-9]{6}$/i.test(color ?? '')) ||
+        contrast(...pair.map(luminance)) < 1.5) {
+      findings.push(`adjacent chart series ${index} and ${index + 1} must differ by at least 1.5:1`);
+    }
+  }
+  return findings;
+}
+
 /** These fills encode magnitude alongside values/labels/boundaries; they are not text/series ink. */
 export function checkOrderedChartScales(tokens, mode, label) {
   const findings = [];

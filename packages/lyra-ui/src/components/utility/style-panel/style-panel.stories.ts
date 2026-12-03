@@ -33,3 +33,30 @@ export const SelectedAxes: StoryObj = {
   },
   render: () => html`<lr-style-panel axes="mode accent" without-reset style="max-inline-size: 24rem;"></lr-style-panel>`,
 };
+
+export const Topbar: StoryObj = {
+  render: () => html`<lr-style-panel layout="launcher"></lr-style-panel>`,
+};
+
+export const ExtendedAxes: StoryObj = {
+  render: () => html`
+    <lr-style-panel
+      axes="contrast motion shape elevation typography chart-palette accent custom-accent"
+      style="max-inline-size: 24rem"
+    ></lr-style-panel>
+  `,
+};
+
+export const ExtendedLauncher: StoryObj = {
+  render: () => html`
+    <lr-style-panel layout="launcher" axes="mode accent custom-accent typography chart-palette"></lr-style-panel>
+  `,
+};
+
+export const SingleLanguageLauncher: StoryObj = {
+  render: () => html`
+    <lr-style-panel layout="launcher" axes="accent mode" without-reset without-language>
+      <lr-button slot="end">Account</lr-button>
+    </lr-style-panel>
+  `,
+};

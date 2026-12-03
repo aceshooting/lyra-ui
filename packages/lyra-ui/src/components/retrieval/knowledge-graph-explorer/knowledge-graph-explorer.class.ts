@@ -1504,7 +1504,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
         @lr-entity-select=${this.onEntityActivate}
       >
         <div part="toolbar">
-          <lr-input
+          <lr-input .strings=${this.strings}
             part="search"
             type="search"
             .value=${this.query ?? ''}

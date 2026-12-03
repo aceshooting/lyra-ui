@@ -667,3 +667,10 @@ it('uses the system highlight color for selection in a plain frame', async () =>
     await setForcedColors('none');
   }
 });
+
+it('aligns the text column across rows with different label widths', async () => {
+  const el = await fixture(html`<lr-claim-evidence style="inline-size: 900px" .claims=${claims}></lr-claim-evidence>`);
+  const cells = [...el.shadowRoot!.querySelectorAll('[part="claim-text"]')];
+  expect(cells).to.have.length(2);
+  expect(cells[0]!.getBoundingClientRect().left).to.be.closeTo(cells[1]!.getBoundingClientRect().left, 1);
+});

@@ -1878,3 +1878,66 @@ it('themes resting text and the base radius independently of current text color'
   expect(getComputedStyle(base).color).to.equal('rgb(50, 60, 70)');
   expect(getComputedStyle(base).borderRadius).to.equal('17px');
 });
+
+it('keeps the flyout while either hover or keyboard focus remains', async () => {
+  const el = await fixture<LyraAppRailItem>(html`<lr-app-rail-item tooltip icon-only>Home</lr-app-rail-item>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await focusByKeyboard(base);
+  base.dispatchEvent(new MouseEvent('mouseenter'));
+  base.dispatchEvent(new MouseEvent('mouseleave'));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="tooltip"]').length).to.equal(1);
+  base.dispatchEvent(new MouseEvent('mouseenter'));
+  base.blur();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="tooltip"]').length).to.equal(1);
+  base.dispatchEvent(new MouseEvent('mouseleave'));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="tooltip"]').length).to.equal(0);
+});
+
+it('inherits the resting weight and keeps current weight independent', async () => {
+  const parent = await fixture<HTMLElement>(html`<div style="font-weight:300">
+    <lr-app-rail-item href="#one">One</lr-app-rail-item>
+    <lr-app-rail-item current>Two</lr-app-rail-item>
+  </div>`);
+  const weights = () => [...parent.querySelectorAll('lr-app-rail-item')].map(item =>
+    getComputedStyle(item.shadowRoot!.querySelector('[part="base"]')!).fontWeight);
+  expect(weights()[0]).to.equal('300');
+  parent.style.setProperty('--lr-app-rail-item-font-weight', '500');
+  parent.style.setProperty('--lr-app-rail-item-current-font-weight', '800');
+  expect(weights()).to.deep.equal(['500', '800']);
+});
+
+it('emits one activation from the owning base and keeps nested actions independent', async () => {
+  const parent = await fixture<LyraAppRailItem>(html`<lr-app-rail-item expanded>Projects
+    <button slot="end">Settings</button>
+    <lr-app-rail-item slot="children">Archive</lr-app-rail-item>
+  </lr-app-rail-item>`);
+  const child = parent.querySelector('lr-app-rail-item')!;
+  const activated: string[] = [];
+  parent.addEventListener('lr-activate', event => {
+    expect(Object.isFrozen(event.detail)).to.equal(true);
+    expect(event.detail.item === event.target).to.equal(true);
+    activated.push(event.detail.item === parent ? 'parent' : 'child');
+  });
+  child.click();
+  parent.click();
+  parent.querySelector('button')!.click();
+  parent.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!.click();
+  child.disabled = true;
+  child.click();
+  expect(activated).to.deep.equal(['child', 'parent']);
+});
+
+it('projects the visible composed default label into the icon-only flyout', async () => {
+  const label = document.createElement('span');
+  label.attachShadow({ mode: 'open' }).textContent = 'Reports';
+  const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item tooltip icon-only>
+    ${label}<span aria-hidden="true">Decoration</span><span slot="meta">Count</span>
+  </lr-app-rail-item>`);
+  const control = item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await focusByKeyboard(control);
+  await item.updateComplete;
+  expect(item.shadowRoot!.querySelector('[part="tooltip"]')?.textContent?.trim()).to.equal('Reports');
+});

@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Ziņojums pabeigts.',
   copyCode: 'Kopēt kodu',
   copyCodeIndexed: 'Kopēt kodu {index}',
-  copiedToClipboard: 'Nokopēts starpliktuvē',
   codeRegion: 'Kods',
   codeRegionIndexed: 'Kods {index}',
   codeRegionWithLanguage: '{language} kods',

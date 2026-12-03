@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
@@ -25,7 +26,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { buildCsv, downloadBlob, type LyraCsvColumn } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './export-button.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   activateNonmodalOverlay,
   type OverlayHandle,
@@ -223,6 +224,8 @@ export interface LyraExportButtonEventMap {
  * @cssprop --lr-export-button-active-bg - Trigger fill while pressed.
  * @cssprop --lr-export-button-active-color - Trigger label and icon colour while pressed.
  * @cssprop --lr-export-button-active-border-color - Trigger edge colour while pressed.
+ * @cssprop [--lr-export-button-text-transform=none] - Trigger label casing.
+ * @cssprop [--lr-export-button-letter-spacing=normal] - Trigger label tracking.
  * @cssprop --lr-export-button-font-size - Trigger font size. Unset, the trigger inherits the host
  *   font size, or takes the `size` tier's when one is set; menu rows keep their own.
  * @cssprop [--lr-export-button-font-weight=inherit] - Trigger font weight.
@@ -283,7 +286,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (next === this.rowsSource) return;
     this.rowsSource = next;
     const previous = this._rows;
-    const source = Array.isArray(next) ? next : [];
+    const source = isRuntimeArray(next) ? next : [];
     this._rows = Object.freeze(source.map((row) => Object.freeze({ ...row })));
     this.requestUpdate('rows', previous);
   }
@@ -303,7 +306,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (next === this.columnsSource) return;
     this.columnsSource = next;
     const previous = this._columns;
-    const source = Array.isArray(next) ? next : [];
+    const source = isRuntimeArray(next) ? next : [];
     this._columns = Object.freeze(source.map((column) => Object.freeze({ ...column })));
     this.requestUpdate('columns', previous);
   }
@@ -814,7 +817,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       !this.loading &&
       this.injectedHostTabIndex
     ) {
-      const parked = this.ownerDocument.activeElement === this && !shadowFocusTarget(this);
+      const parked = deepActiveElementIn(this.ownerDocument) === this && !shadowFocusTarget(this);
       if (this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
       this.injectedHostTabIndex = false;
       if (parked) this.triggerEl?.focus({ preventScroll: true });
@@ -926,7 +929,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.exportFailed = false;
     const format = this.formatId(formatOption);
     const request = this.emit('lr-export-request', Object.freeze({ format }), { cancelable: true });
-    if (request.defaultPrevented || generation !== this.connectionGeneration) return;
+    if (request.defaultPrevented || generation !== this.connectionGeneration || this.disabled || this.loading ||
+        !this.formats.some(option => this.formatId(option) === format)) return;
 
     if (format !== 'csv' && format !== 'json') {
       // Custom formats are intentionally handler-only: Lyra owns the menu and

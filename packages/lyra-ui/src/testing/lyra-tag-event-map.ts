@@ -116,8 +116,10 @@ import type { LyraDateInputEventMap } from '../components/forms/date-picker/date
 import type { LyraDatePickerEventMap } from '../components/forms/date-picker/date-picker.class.js';
 import type { LyraEmojiPickerEventMap } from '../components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraIconButtonEventMap } from '../components/forms/icon-button/icon-button.class.js';
+import type { LyraDurationInputEventMap } from '../components/forms/input/duration-input.class.js';
 import type { LyraInputEventMap } from '../components/forms/input/input-shared.js';
 import type { LyraNumberInputEventMap } from '../components/forms/input/number-input.class.js';
+import type { LyraRecurrenceInputEventMap } from '../components/forms/input/recurrence-input.class.js';
 import type { LyraTimeInputEventMap } from '../components/forms/input/time-input.class.js';
 import type { LyraLocalePickerEventMap } from '../components/forms/locale-picker/locale-picker.class.js';
 import type { LyraOtpInputEventMap } from '../components/forms/otp-input/otp-input.class.js';
@@ -198,6 +200,7 @@ import type { LyraChipGroupEventMap } from '../components/overlays/chip/chip-gro
 import type { LyraChipEventMap } from '../components/overlays/chip/chip.class.js';
 import type { LyraContextMenuEventMap } from '../components/overlays/context-menu/context-menu.class.js';
 import type { LyraDialogEventMap } from '../components/overlays/dialog/dialog.class.js';
+import type { LyraNotificationListEventMap } from '../components/overlays/notification-list/notification-list.class.js';
 import type { LyraDropdownEventMap } from '../components/overlays/overlay/dropdown.class.js';
 import type { LyraPopoverEventMap } from '../components/overlays/overlay/popover.class.js';
 import type { LyraTooltipEventMap } from '../components/overlays/overlay/tooltip.class.js';
@@ -374,6 +377,7 @@ export interface LyraTagEventTypes {
   'lr-drop-zone': LyraDropZoneEventMap;
   'lr-dropdown': LyraDropdownEventMap;
   'lr-dropdown-item': LyraDropdownItemEventMap;
+  'lr-duration-input': LyraDurationInputEventMap;
   'lr-ebook-viewer': LyraEbookViewerEventMap;
   'lr-element-picker': LyraElementPickerEventMap;
   'lr-email-viewer': LyraEmailViewerEventMap;
@@ -447,6 +451,7 @@ export interface LyraTagEventTypes {
   'lr-neighbor-list': LyraNeighborListEventMap;
   'lr-node-palette': LyraNodePaletteEventMap;
   'lr-notebook-viewer': LyraNotebookViewerEventMap;
+  'lr-notification-list': LyraNotificationListEventMap;
   'lr-number-input': LyraNumberInputEventMap;
   'lr-number-ticker': LyraNumberTickerEventMap;
   'lr-option': LyraOptionEventMap;
@@ -481,6 +486,7 @@ export interface LyraTagEventTypes {
   'lr-random-content': LyraRandomContentEventMap;
   'lr-rating': LyraRatingEventMap;
   'lr-realtime-session': LyraRealtimeSessionEventMap;
+  'lr-recurrence-input': LyraRecurrenceInputEventMap;
   'lr-reorder-item': LyraReorderItemEventMap;
   'lr-reorder-list': LyraReorderListEventMap;
   'lr-resize-observer': LyraResizeObserverEventMap;
@@ -617,6 +623,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-drawer': { 'lr-close-request': true, 'lr-hide': true, 'lr-initial-focus': true, 'lr-request-close': true, 'lr-show': true },
   'lr-dropdown': { 'lr-hide': true, 'lr-select': true, 'lr-show': true },
   'lr-dropdown-item': { 'lr-menu-item-change-request': true },
+  'lr-duration-input': { 'lr-invalid': true },
   'lr-emoji-picker': { 'lr-invalid': true },
   'lr-eval-dataset': { 'lr-example-select-request': true },
   'lr-eval-result': { 'lr-sort-request': true },
@@ -626,7 +633,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-graph-legend': { 'lr-visibility-change-request': true },
   'lr-graph-query-builder': { 'lr-invalid': true, 'lr-query-delete-request': true, 'lr-query-load-request': true, 'lr-query-run-request': true, 'lr-query-save-request': true },
   'lr-histogram': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
-  'lr-input': { 'lr-invalid': true },
+  'lr-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-knowledge-base': { 'lr-retry-request': true, 'lr-sort-request': true },
   'lr-knowledge-graph-explorer': { 'lr-hidden-types-change-request': true, 'lr-pin-change-request': true, 'lr-selection-change-request': true },
   'lr-known-date': { 'lr-invalid': true },
@@ -634,9 +641,10 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-line-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-lite-chart': { 'lr-legend-visibility-change-request': true },
   'lr-locale-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
-  'lr-map': { 'lr-map-anchor-close-request': true, 'lr-map-legend-panel-toggle-request': true, 'lr-map-legend-toggle-request': true, 'lr-map-marker-activate': true, 'lr-map-pick-cancel-request': true, 'lr-map-projection-change-request': true, 'lr-map-terrain-change-request': true },
+  'lr-map': { 'lr-map-anchor-close-request': true, 'lr-map-contextmenu': true, 'lr-map-legend-panel-toggle-request': true, 'lr-map-legend-toggle-request': true, 'lr-map-marker-activate': true, 'lr-map-pick-cancel-request': true, 'lr-map-projection-change-request': true, 'lr-map-terrain-change-request': true },
   'lr-map-anchor': { 'lr-map-anchor-dismiss-request': true },
   'lr-media-card': { 'lr-media-download-request': true },
+  'lr-mention-popover': { 'lr-mention-select': true },
   'lr-menu': { 'lr-select': true },
   'lr-menu-item': { 'lr-menu-item-change-request': true },
   'lr-menubar': { 'lr-select': true },
@@ -646,7 +654,8 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-model-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-multi-split': { 'lr-resize-request': true, 'lr-toggle-request': true },
   'lr-navigation-menu': { 'lr-toggle-request': true },
-  'lr-number-input': { 'lr-invalid': true },
+  'lr-notification-list': { 'lr-notification-open': true },
+  'lr-number-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-otp-input': { 'lr-complete': true, 'lr-invalid': true },
   'lr-page': { 'lr-nav-toggle-request': true },
   'lr-pagination': { 'lr-before-page-change': true, 'lr-before-page-size-change': true },
@@ -663,6 +672,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-radio-button': { 'lr-invalid': true, 'lr-radio-select-request': true },
   'lr-radio-group': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-rating': { 'lr-change-request': true, 'lr-invalid': true },
+  'lr-recurrence-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-reorder-list': { 'lr-reorder-request': true },
   'lr-responsive-panel': { 'lr-close-request': true },
   'lr-rubric-form': { 'lr-invalid': true },

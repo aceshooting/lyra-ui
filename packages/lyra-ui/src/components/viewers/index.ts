@@ -15,6 +15,7 @@ export * from '../lr-html-viewer.js';
 export * from '../lr-include.js';
 export * from '../lr-model-viewer.js';
 export * from '../lr-notebook-viewer.js';
+export * from '../lr-openapi-viewer.js';
 export * from '../lr-page-rail.js';
 export * from '../lr-pdf-viewer.js';
 export * from '../lr-pptx-viewer.js';

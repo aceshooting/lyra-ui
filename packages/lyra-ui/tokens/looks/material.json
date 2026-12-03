@@ -90,27 +90,27 @@
       "dark": "#bbff94"
     },
     "--lr-theme-color-chart-2": {
-      "light": "#4d011a",
+      "light": "#315fdd",
       "dark": "#ffbce8"
     },
     "--lr-theme-color-chart-3": {
-      "light": "#862002",
+      "light": "#4d011a",
       "dark": "#2bd66a"
     },
     "--lr-theme-color-chart-4": {
-      "light": "#503983",
+      "light": "#935e7c",
       "dark": "#bb99cb"
     },
     "--lr-theme-color-chart-5": {
-      "light": "#315fdd",
+      "light": "#862002",
       "dark": "#7888fe"
     },
     "--lr-theme-color-chart-6": {
-      "light": "#935e7c",
+      "light": "#de6906",
       "dark": "#9b6b90"
     },
     "--lr-theme-color-chart-7": {
-      "light": "#de6906",
+      "light": "#503983",
       "dark": "#db3a29"
     },
     "--lr-theme-color-chart-8": {

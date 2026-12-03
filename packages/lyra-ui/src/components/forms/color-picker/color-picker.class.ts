@@ -1,3 +1,4 @@
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -638,6 +639,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   placement: Placement = 'bottom-start';
 
   private _open = false;
+  private readonly openRequest = new ModalOpenRequest();
   private openingFocus?: () => boolean;
   /** Whether the popup is open. Its editor is mounted while open or inline. */
   @property({ type: Boolean, reflect: true })
@@ -646,6 +648,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && !this.effectiveDisabled && !this.readonly;
+    if (this.openRequest.coalesce(normalized)) return;
     if (normalized === this._open) {
       if (next && !normalized) this.removeAttribute('open');
       return;
@@ -660,7 +663,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       this.applyOpenState(normalized);
       return;
     }
-    if (this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented) {
+    this.openRequest.begin(normalized);
+    const request = this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true });
+    const superseded = this.openRequest.superseded(normalized);
+    this.openRequest.finish();
+    if (!this.isConnected || superseded || request.defaultPrevented || (normalized && (this.effectiveDisabled || this.readonly))) {
       // A veto reached through the reflected attribute would otherwise leave `open` present on an
       // element whose property says closed.
       this.toggleAttribute('open', this._open);

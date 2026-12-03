@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
-import type { LyraCategoryBar } from './category-bar.class.js';
+import type { LyraCategoryBar, LyraCategoryBarValueFormatter } from './category-bar.class.js';
 import '../../lr-category-bar.js';
 
 function parts(el: LyraCategoryBar, name: string): HTMLElement[] {
@@ -233,6 +233,21 @@ describe('<lr-category-bar>', () => {
       expect(text(part(el, 'description'))).to.contain('8:00').and.to.contain('12:00');
     });
 
+    it('distinguishes range endpoints from ticks and a marker at a shared boundary', async () => {
+      const format: LyraCategoryBarValueFormatter = (value, role) => role === 'end' ? `end ${value - 1}` : `${role} ${value}`;
+      const el = await fixture<LyraCategoryBar>(html`
+        <lr-category-bar with-labels .values=${[8, 0, 4]} .valueFormatter=${format}></lr-category-bar>
+      `);
+      expect(parts(el, 'range-label').map(text)).to.deep.equal(['tick 0', 'tick 8', 'tick 12']);
+      expect(text(part(el, 'description'))).to.contain('start 0').and.to.contain('end 7');
+      expect(text(part(el, 'description'))).to.contain('start 8').and.to.contain('end 11');
+      el.marker = 8;
+      await el.updateComplete;
+      const description = text(part(el, 'description'));
+      expect(description).to.contain('marker 8').and.to.contain('start 8').and.to.contain('end 11');
+      expect(description).not.to.contain('end 7');
+    });
+
     it('falls back to the locale format when the formatter throws or returns a non-string', async () => {
       const el = await fixture<LyraCategoryBar>(html`<lr-category-bar with-labels .values=${[10, 20]}></lr-category-bar>`);
       const expected = parts(el, 'range-label').map(text);
@@ -261,5 +276,47 @@ it('keeps both endpoint values readable when the first range is a sliver', async
     const a = start.getBoundingClientRect();
     const b = end.getBoundingClientRect();
     expect(dir === 'ltr' ? a.right <= b.left + 1 : b.right <= a.left + 1).to.equal(true);
+  }
+});
+
+it('marks a clipped boundary number in a wide bar', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar with-labels style="inline-size:640px"
+    .values=${[1000, 3, 1000]}></lr-category-bar>`);
+  const boundary = parts(el, 'range-label')[1]!;
+  expect(boundary.scrollWidth).to.be.above(boundary.clientWidth);
+  expect(getComputedStyle(boundary).textOverflow).to.equal('ellipsis');
+});
+
+it('uses absolute values for named comparisons, ticks and descriptions on a shifted scale', async () => {
+  const markers = [{ value: -25, label: 'Estimate' }, { value: -5, label: 'Measured', variant: 'warning' }];
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar min="-40" marker="-50" dir="rtl" with-labels
+    .values=${[10, 10, 10]} .markers=${markers}
+    .valueFormatter=${(value: number, role?: string) => `${role} ${value}`}></lr-category-bar>`);
+  expect(parts(el, 'range-label').map(text)).to.deep.equal(['tick -40', 'tick -30', 'tick -20', 'tick -10']);
+  const points = parts(el, 'marker');
+  expect(points.map(point => point.style.insetInlineStart)).to.deep.equal(['0%', '50%', '100%']);
+  expect(points[0]!.getBoundingClientRect().left).to.be.greaterThan(points[2]!.getBoundingClientRect().left);
+  const description = text(part(el, 'description'));
+  expect(description).to.include('Marker: marker -50, range start -40 to end -30');
+  expect(description).to.include('Estimate: Marker: marker -25, range start -30 to end -20');
+  expect(description).to.include('Measured: Marker: marker -5, range start -20 to end -10');
+  expect(text(part(el, 'marker-legend'))).to.include('Measured: marker -5');
+  expect(getComputedStyle(points[1]!).backgroundColor).not.to.equal(getComputedStyle(points[2]!).backgroundColor);
+  markers[0]!.value = -39;
+  el.label = 'Range';
+  await el.updateComplete;
+  expect(parts(el, 'marker')[1]!.style.insetInlineStart).to.equal('50%');
+});
+
+it('ignores malformed comparison markers and restores a blank or invalid scale origin to zero', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar min="" marker="5" with-labels .values=${[10]}
+    .markers=${[null, { value: NaN, label: 'Missing' }, { value: 8, label: ' ' }]}></lr-category-bar>`);
+  for (const origin of [el.min, Number.POSITIVE_INFINITY]) {
+    el.min = origin;
+    await el.updateComplete;
+    expect(parts(el, 'marker').length).to.equal(1);
+    expect(part(el, 'marker-legend') === null).to.equal(true);
+    expect(parts(el, 'range-label').map(text)).to.deep.equal(['0', '10']);
+    expect(text(part(el, 'description'))).to.equal('Marker: 5, range 0 to 10');
   }
 });

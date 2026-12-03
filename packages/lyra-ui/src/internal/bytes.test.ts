@@ -73,6 +73,7 @@ describe('formatFileSize', () => {
   it('scales on binary rungs through PB with Intl unit wording and at most one fraction digit', () => {
     const intl = (amount: number, unit: string) =>
       new Intl.NumberFormat('en', { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }).format(amount);
+    expect(formatFileSize(1536, 'en', { unitNames: 'iec' })).to.match(/^1\.5\s?KiB$/);
     expect(formatFileSize(0, 'en')).to.equal('0 B');
     expect(formatFileSize(512, 'en')).to.equal('512 B');
     expect(formatFileSize(1023.96, 'en')).to.equal(intl(1, 'kilobyte'));

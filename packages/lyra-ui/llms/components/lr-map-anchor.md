@@ -9,13 +9,19 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 4 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 5 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-map-anchor-close-reservation`; `close-button`: `--lr-map-anchor-close-reservation`, `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-map-anchor`
+
+The standalone and slotted anchor surfaces share `--lr-map-anchor-bg`, `--lr-map-anchor-radius`,
+`--lr-map-anchor-padding` (uniform), `--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`.
+Use `--lr-map-anchor-close-position`, `--lr-map-anchor-close-inset-block-start`,
+`--lr-map-anchor-close-inset-inline-end` and `--lr-map-anchor-close-margin` to move the close action
+over a slotted card.
 
 The popup is sized by the shared positioner through `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`. It is the recommended container for a rich card with a fixed header and scrolling details: the close button owns its own column at the block-start, inline-end corner, so a slotted header never runs under it, and `body` scrolls. `--lr-map-anchor-close-reservation` (default `0px`) adds inline-end padding to `body` for a close button moved over the content through `::part(close-button)`. Its built-in close button is themed with `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`, `--lr-map-popup-close-button-active-bg` and `--lr-map-popup-close-button-active-color`.
 
@@ -49,6 +55,8 @@ with a development warning while it is open, and `focusContent()` returns `false
   and nonmodal Escape ownership. `close()` works either way. The button is named `Close {label}`
   (`mapCloseWithLabel`) with the anchor's name, so several open anchors stay distinguishable, and
   plain `Close` without one.
+- `arrow: boolean = false` (attribute `arrow`, reflected) — shows a pointer toward the projected
+  coordinate as the panel flips and shifts.
 - `label?: string` (attribute `label`) — names the panel, which then becomes a `role="group"`. A host
   `aria-label` wins. Without a name the content owns its semantics; for dialog semantics, put
   `role="dialog"` and its labelling on your content root.
@@ -72,9 +80,10 @@ with a development warning while it is open, and `focusContent()` returns `false
 **Events:**
 
 - `lr-map-anchor-dismiss-request` fires before dismissal. Calling `preventDefault()` keeps the anchor open.
-- `lr-map-anchor-dismiss` fires after an accepted dismissal sets `open = false`. A listener can reopen or remove the anchor. Hiding, disconnecting or assigning `open = false` is silent.
+- `lr-map-anchor-dismiss` fires after an accepted dismissal sets `open = false`. A listener can reopen or remove the anchor. Hiding or assigning `open = false` leaves dismissal and lifecycle listeners silent.
+- To release per-anchor resources, listen for `lr-map-anchor-disconnect` on the anchor or on its former map. The non-cancelable event carries frozen `{ anchor, reason }`. The reason is `disconnect` when the anchor leaves its owner and `map-removed` when the map itself leaves the document with the anchor. A same-task DOM move or adoption into another connected document keeps the attachment live. A later reconnection permits a fresh cleanup notification. The event also covers closed anchors and preserves `open`.
 
-The events bubble across shadow boundaries with frozen `LyraMapAnchorCloseDetail`. The reason is `api`, `close-button` or `escape`. Two names cover the same dismissal, one per anchor kind, both with the same `LyraMapAnchorCloseDetail`:
+The dismissal events bubble across shadow boundaries with frozen `LyraMapAnchorCloseDetail`. The reason is `api`, `close-button` or `escape`. Two names cover the same dismissal, one per anchor kind, both with the same `LyraMapAnchorCloseDetail`:
 
 | Anchor | Veto before | Notification after | Fired by |
 |---|---|---|---|
@@ -85,12 +94,14 @@ The events bubble across shadow boundaries with frozen `LyraMapAnchorCloseDetail
 close glyph.
 
 **CSS parts:** `base` (the positioned panel surface; a `z-index` set here replaces the automatic
-ordering), `body` (the scrolling content wrapper), `close-button` (the localized icon close button),
-`close-icon` (the wrapper of the close glyph).
+ordering), `body` (the scrolling content wrapper), `arrow` (the decorative pointer),
+`close-button` (the localized icon close button), `close-icon` (the wrapper of the close glyph).
 
 **CSS custom states:** `placed`, while the panel is placed and shown.
 
-**Themeable custom properties:** none of its own. The close button follows the map's four
+**Themeable custom properties:** `--lr-map-anchor-arrow-size` sets the pointer's height and
+half-width (default `var(--lr-size-0-375rem)`), and the pointer uses `--lr-map-anchor-bg`.
+The close button follows the map's four
 `--lr-map-popup-close-button-*` properties (`hover-bg`, `hover-color`, `active-bg`, `active-color`),
 which inherit from `lr-map` or any ancestor.
 
@@ -138,7 +149,7 @@ Declaratively, for example with Lit:
 
 ```js
 html`<lr-map .mapStyle=${style}>
-  <lr-map-anchor slot="anchors" open closable label="Place details" .lngLat=${place.lngLat}
+  <lr-map-anchor slot="anchors" open closable arrow label="Place details" .lngLat=${place.lngLat}
     @lr-map-anchor-dismiss=${() => { this.place = null; }}>
     <place-card .place=${place}></place-card>
   </lr-map-anchor>

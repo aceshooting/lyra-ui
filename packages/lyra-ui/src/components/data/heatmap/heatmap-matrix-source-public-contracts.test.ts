@@ -480,6 +480,7 @@ it('clears a rejected source-cell color and accepts a later valid override witho
     .matrixSource=${source} .cellColor=${() => 'rgb(12, 34, 56)'}></lr-heatmap>`);
   await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="cell"]').length === 4);
   expect(getComputedStyle(exactButton(el, 0, 0)).backgroundColor).to.equal('rgb(12, 34, 56)');
+  expect(getComputedStyle(exactButton(el, 0, 0)).webkitTextStrokeWidth).to.equal('2px');
   el.cellColor = () => 'url(https://example.invalid/color.svg)';
   await el.updateComplete;
   expect(getComputedStyle(exactButton(el, 0, 0)).backgroundColor).not.to.equal('rgb(12, 34, 56)');

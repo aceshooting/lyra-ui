@@ -34,7 +34,7 @@ to save.
 [Build a live dashboard](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md) ·
 [Try the scripted demo with sample data](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
 
-`@aceshooting/lyra-ui` gives you 330 free, MIT-licensed web components, from accessible forms and
+`@aceshooting/lyra-ui` gives you 338 free, MIT-licensed web components, from accessible forms and
 charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
 Vue, Angular, Svelte, or plain JavaScript. Lyra supports right-to-left layouts and theming with
 `--lr-*` design tokens.
@@ -136,6 +136,8 @@ This upgrade needs no migration command.
 
 ## Quick Start
 
+**Check application tokens.** From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or narrow the scan with a quoted glob such as `npx lyra-ui check-tokens 'src/**/*.{css,ts,html}'`. The command checks static `var(--lr-…)` reads (including fallbacks), custom-property declarations, and literal CSSOM property names against the installed design tokens and component CSS properties. It reports each unknown name with its file, line, column and nearest known name. Private `--_lr-*` names are ignored. With no arguments it scans the current directory. Directories include CSS, HTML, TS and TSX sources and exclude hidden, dependency and build directories. Exit codes are 0 for a clean scan, 1 for unknown tokens and 2 for input errors.
+
 **Use with AI coding agents.** AI coding agents: run `npx lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install the
 Lyra UI skill for yourself; it prints the installed paths and the step that makes your agent load it
 (add `--json` for machine-readable output).
@@ -217,7 +219,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 315 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 323 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -403,7 +405,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 330 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 338 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -419,6 +421,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 | `<lr-textarea>` | `wa-textarea` / `sl-textarea` | Form-associated multiline field with label/hint/error chrome, auto-resize, native editing passthrough, and caret APIs |
 | `<lr-input>` | `wa-input` / `sl-input` | Form-associated single-line field (`text`/`password`/`email`/`number`/`time`/`search`/`date`/`datetime-local`/`tel`/`url`) with label/hint/error chrome and a built-in password-visibility toggle |
 | `<lr-number-input>` + `<lr-time-input>` | `wa-number-input` / `wa-time-input` | Numeric input and locale-aware segmented time input |
+| `<lr-recurrence-input>` | — | Five-field cron input with localized descriptions, presets and time-zone previews |
 | `<lr-color-picker>` | `wa-color-picker` / `sl-color-picker` | Form-associated native color picker with label/hint chrome |
 | `<lr-checkbox-group>` | `wa-checkbox-group` | Form-associated group of checkboxes with array values and group validation |
 | `<lr-icon>` + `<lr-icon-button>` | `wa-icon` / `sl-icon` / `sl-icon-button` | Dependency-free SVG icons and accessible icon-only actions; migrated icon names outside the eleven-name built-in set require a registered library |
@@ -478,6 +481,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 | `<lr-card>` | `wa-card` / `sl-card` | Generic bordered content container (`header`/`media`/`footer`/`actions` slots) — a direct `<lr-*>` counterpart to `wa-card` |
 | `<lr-details>` + `<lr-accordion>` + `<lr-accordion-item>` | `wa-details` / `wa-accordion` / `wa-accordion-item` / `sl-details` | Native disclosure and coordinated accordion panels |
 | `<lr-breadcrumb>` + `<lr-breadcrumb-item>` | `wa-breadcrumb` / `wa-breadcrumb-item` / `sl-breadcrumb` / `sl-breadcrumb-item` | Responsive navigation trail |
+| `<lr-format-duration>` | — | Locale-aware elapsed duration in days, hours, minutes and seconds |
 | `<lr-format-number>` + `<lr-format-date>` + `<lr-format-bytes>` + `<lr-relative-time>` | `wa-format-*` / `wa-relative-time` / `sl-format-*` / `sl-relative-time` | Locale-aware formatting primitives |
 | `<lr-counter>` | `wa-counter` | Countdown and count-up clock with locale-aware unit labels, per-unit slots and a `finished` slot |
 | `<lr-number-ticker>` | `wa-number-ticker` | Number that counts to its value when scrolled into view, formatted with `Intl.NumberFormat` |
@@ -486,11 +490,12 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 | `<lr-code-block>` | `wa-code-highlighter` | Syntax-highlighted code with a copy button, optional line numbers, line highlighting and collapsing |
 
 **Original components, by area:**
-- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
+- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-duration-input>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
 - **Additional media and interaction primitives:** `<lr-avatar-group>`, `<lr-timeline>`, `<lr-timeline-item>`, `<lr-tour>`, `<lr-help>`.
 - **Task tracking:** experimental `<lr-todo-list>`.
-- **Dashboard atoms:** `<lr-empty>`, `<lr-stat>`, `<lr-table>`, `<lr-gauge>`, `<lr-export-button>`, `<lr-multi-split>`, `<lr-widget>`, `<lr-word-cloud>`, `<lr-bar-list>`, `<lr-radial-bar>`, `<lr-category-bar>`.
-- **Part-to-whole, flow, and geographic charts:** `<lr-treemap>`, `<lr-sankey>`, `<lr-chord>`, `<lr-choropleth>`.
+- **In-page navigation:** `<lr-section-nav>` builds a sticky jump bar from section headings, reveals collapsed details and follows the current section while scrolling.
+- **Dashboard atoms:** `<lr-description-list>`, `<lr-empty>`, `<lr-stat>`, `<lr-table>`, `<lr-gauge>`, `<lr-export-button>`, `<lr-multi-split>`, `<lr-widget>`, `<lr-word-cloud>`, `<lr-bar-list>`, `<lr-radial-bar>`, `<lr-category-bar>`.
+- **Part-to-whole, flow, and geographic charts:** `<lr-treemap>`, `<lr-sankey>`, `<lr-chord>`, `<lr-choropleth>`, `<lr-tile-map>`.
 - **Temporal & graph:** `<lr-time-range>`, experimental `<lr-time-strip>`, `<lr-sequence-playback>`, `<lr-heatmap>`, `<lr-funnel>`, `<lr-sequence-strip>`, `<lr-graph>`.
 - **Flow canvas:** `<lr-flow-canvas>`, `<lr-flow-node>`, `<lr-flow-minimap>`, `<lr-flow-controls>`, `<lr-node-palette>`, `<lr-flow-run-status>`.
 - **Knowledge graph & RAG exploration:** `<lr-graph-legend>`, `<lr-entity-card>`, `<lr-entity-chip>`, `<lr-neighbor-list>`, `<lr-path-strip>`, `<lr-community-card>`, `<lr-chunk-inspector>`, `<lr-source-picker>`, `<lr-provenance-panel>`, `<lr-mind-map>`, `<lr-knowledge-graph-explorer>`, `<lr-graph-query-builder>`, `<lr-entity-dossier>`, `<lr-embedding-explorer>`.
@@ -502,6 +507,8 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 - **Overlays:** `<lr-context-menu>`, `<lr-help>`, experimental `<lr-element-picker>`.
 - **Charts:** `<lr-box-plot>`, `<lr-histogram>`, `<lr-lite-chart>`, `<lr-chart-3d>`.
 - **Map & file transfers:** `<lr-map>`, experimental `<lr-map-anchor>`, `<lr-drop-zone>`, `<lr-transfer-manager>`.
+- **API reference:** `<lr-openapi-viewer>` displays operations and schemas from an OpenAPI document.
+- **Notification inbox:** `<lr-notification-list>` displays read and unread notices, relative timestamps, and controlled read actions.
 - **Conversation & Agent UI:** `<lr-chat-message>`, `<lr-message-parts>`, `<lr-chat-viewport>`, `<lr-prompt-input>`, `<lr-prompt-queue>`, `<lr-selection-toolbar>`, `<lr-realtime-session>`, `<lr-message-actions>`, `<lr-message-feedback>`, `<lr-branch-picker>`, `<lr-typing-indicator>`, `<lr-streaming-text>`, `<lr-streaming-text-core>`, `<lr-thinking-panel>`, `<lr-activity-feed>`, `<lr-task-list>`, `<lr-generation-metrics>`, `<lr-stream-status>`, `<lr-checkpoint>`, `<lr-handoff-divider>`, `<lr-code-block>`, `<lr-artifact-panel>`, `<lr-live-region>`, `<lr-chat-composer>`, `<lr-suggestion-chips>`, `<lr-emoji-picker>`, `<lr-attachment-chip>`, `<lr-attachment-trigger>`, `<lr-mention-popover>`, `<lr-tool-call-block>`, `<lr-tool-call-chip>`, `<lr-tool-result-view>`, `<lr-tool-result-dialog>`, `<lr-tool-approval-dialog>`, `<lr-confirm-bar>`, `<lr-tool-param-form>`, `<lr-change-review>`, `<lr-agent-question>`, `<lr-permission-rules>`, `<lr-permission-grant>`, `<lr-connector-manager>`, `<lr-background-runs>`, `<lr-research-progress>`, `<lr-budget-meter>`, `<lr-tool-select-dialog>`, `<lr-command-palette>`, `<lr-widget-renderer>`, `<lr-json-viewer>`, `<lr-citation-badge>`, `<lr-source-list>`, `<lr-source-card>`, `<lr-conversation-item>`, `<lr-virtual-list>`, `<lr-thread-list>`, `<lr-app-rail>`, `<lr-app-rail-item>`, `<lr-app-rail-group>`, `<lr-navigation-menu>`, `<lr-navigation-menu-item>`, `<lr-menubar>`, `<lr-menubar-item>`, `<lr-responsive-panel>`, `<lr-dock-panel>`, `<lr-model-select>`, `<lr-model-settings-panel>`, `<lr-voice-picker>`, `<lr-audio-visualizer>`, `<lr-push-to-talk>`, `<lr-transcript-feed>`, `<lr-context-meter>`, `<lr-usage-badge>`, `<lr-control-group>`, `<lr-reorder-list>`, `<lr-reorder-item>`, `<lr-pan-zoom>`, `<lr-chip>`, `<lr-chip-group>`, `<lr-kbd>`, `<lr-result-card>`, `<lr-result-field>`, `<lr-document-preview>`, `<lr-document-viewer>`, `<lr-svg-viewer>`, `<lr-image-viewer>`, `<lr-image-editor>`, `<lr-highlight-layer>`, `<lr-html-viewer>`, `<lr-xml-viewer>`, `<lr-dataset-viewer>`, `<lr-contact-viewer>`, `<lr-pdf-viewer>`, `<lr-page-rail>`, `<lr-av-player>`, `<lr-notebook-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-csv-viewer>`, `<lr-geojson-viewer>`, `<lr-model-viewer>`, `<lr-docx-viewer>`, `<lr-email-viewer>`, `<lr-calendar-viewer>`, `<lr-archive-viewer>`, `<lr-ebook-viewer>`, `<lr-pptx-viewer>`, `<lr-file-icon>`, `<lr-media-card>`, `<lr-stepper>`, `<lr-step>`, `<lr-segmented>`, `<lr-swatch-picker>`, `<lr-style-panel>`, `<lr-diff-view>`, `<lr-commit-card>`, `<lr-poll-status>`, `<lr-code-block-core>`, `<lr-code-editor>`, `<lr-terminal>`, `<lr-stack-trace>`, `<lr-trace-tree>`, `<lr-span-waterfall>`, `<lr-test-results>`, `<lr-env-list>`, `<lr-file-tree>`, `<lr-browser-frame>`, `<lr-compare-panel>`, `<lr-rubric-form>`, `<lr-calendar>`, `<lr-markdown-core>`.
 
 ### Citation → document recipe

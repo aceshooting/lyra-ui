@@ -1,7 +1,9 @@
+import { hasSlotContent } from '../../../internal/slot-content.js';
+
 export { chartDataTableVisible } from '../../../internal/chart-data-table.js';
 
 export function hasSlottedChartDataTable(element: Element): boolean {
-  return Array.from(element.children).some((child) => child.getAttribute('slot') === 'data-table');
+  return hasSlotContent(element, 'data-table');
 }
 
 export function hasArraySeriesData(value: unknown): boolean {

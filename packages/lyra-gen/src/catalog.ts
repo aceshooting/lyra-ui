@@ -88,7 +88,7 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
  * Opt-in overlay adding the reviewed live-dashboard roles: a titled `panel` card (`lr-widget`) whose
  * maximize toggle is on and collapse toggle off unless `options.panel` says otherwise, metrics (`gauge`, `sparkline`,
  * `progress-bar`, `progress-ring`, `budget-meter`, `number-ticker`, `funnel`, `poll-status`),
- * structure (`tabs` with `tab` and `tab-panel`, `details`, `timeline` with `timeline-item`) and
+ * structure (`board`, `metric-row`, `tabs` with `tab` and `tab-panel`, `details`, `timeline` with `timeline-item`) and
  * charts (`series-chart`, `treemap`, `sankey`, `word-cloud`). The result has id
  * `<base id>+dashboard` and the base version; the base catalog is not modified. Throws a `TypeError`
  * when the base already defines one of the added roles.
@@ -109,8 +109,8 @@ export interface LyraGenDashboardOptions {
  * one, or `subsetCatalog()` it to the roles a request needs.
  */
 export const liveDashboardRoles: readonly string[] = Object.freeze([
-  'stack', 'row', 'text', 'heading', 'card', 'panel', 'badge', 'alert', 'empty', 'skeleton', 'stat', 'table', 'chart', 'slider', 'switch', 'select', 'option',
-  'gauge', 'sparkline', 'progress-bar', 'progress-ring', 'budget-meter', 'number-ticker', 'funnel', 'poll-status',
+  'stack', 'row', 'text', 'heading', 'card', 'board', 'metric-row', 'panel', 'badge', 'alert', 'empty', 'skeleton', 'stat', 'table', 'chart', 'slider', 'switch', 'select', 'option',
+  'tile-map', 'gauge', 'sparkline', 'progress-bar', 'progress-ring', 'budget-meter', 'number-ticker', 'funnel', 'poll-status',
   'tabs', 'tab', 'tab-panel', 'details', 'series-chart', 'heatmap', 'data-grid', 'time-range', 'filter-bar',
   'format-number', 'relative-time', 'callout', 'tag',
 ]);
@@ -125,7 +125,7 @@ export const liveDashboardCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
 
 /**
  * Opt-in overlay adding the `map` role over a host-owned basemap: generated content supplies only a
- * label, camera (`center`, `zoom`) and at most 500 labelled markers; `options.mapStyle` is assigned by
+ * label, camera (`center`, `zoom`) and at most 500 labelled markers; `options.mapStyle` and optional `options.mapStyleDark` are assigned by
  * the trusted adapter and is never part of the prompt or the generated schema. The result has id
  * `<base id>+map`. Throws a `TypeError` without a style or when the base already defines `map`.
  */

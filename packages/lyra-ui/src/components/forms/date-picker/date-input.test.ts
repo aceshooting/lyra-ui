@@ -2135,3 +2135,31 @@ it('keeps the calendar lr-change-request inside and reports one lr-change from t
     document.removeEventListener('lr-change', onChange);
   }
 });
+
+it('shares the date-input transition completion with lifecycle listeners', async () => {
+  const el = await fixture<LyraDateInput>(html`<lr-date-input label="Details"></lr-date-input>`);
+  for (const action of ['show', 'hide'] as const) {
+    let nested: Promise<void> | undefined;
+    el.addEventListener(`lr-${action}`, () => { nested = el[action](); }, { once: true });
+    const outer = el[action]();
+    expect(nested === outer).to.equal(true);
+    expect(el[action]() === outer).to.equal(true);
+    await outer;
+    expect(el.open).to.equal(action === 'show');
+  }
+  let shown = false;
+  el.addEventListener('lr-after-show', () => { shown = true; }, { once: true });
+  const opening = el.show();
+  el.addEventListener('lr-hide', event => event.preventDefault(), { once: true });
+  const refused = el.hide();
+  expect(el.show() === opening, 'a veto preserves the accepted transition').to.equal(true);
+  await Promise.all([opening, refused]);
+  expect(shown).to.equal(true);
+  await el.hide();
+  let vetoed: Promise<void> | undefined;
+  el.addEventListener('lr-show', event => { vetoed = el.show(); event.preventDefault(); }, { once: true });
+  const result = el.show();
+  expect(result === vetoed).to.equal(true);
+  await result;
+  expect(el.open).to.equal(false);
+});

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Sáídì tó ṣáájú',
   pptxViewerNextSlide: 'Sáídì tó kàn',
   pptxViewerSlideOf: 'Sáídì {current} nínú {total}',
+  openapiViewerTryIt: 'Gbìyànjú rẹ̀',
   documentViewerLabel: 'Olùwò ìwé',
   documentViewerMissingSanitizer: 'Olùwò yìí nílò àpò "dompurify" àṣàyàn láti fi hàn láìléwu.',
   docxViewerLabel: 'Ìwé Word',

@@ -1,5 +1,5 @@
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-gauge.js';
 import type { LyraGauge } from '../../lr-gauge.js';
 
@@ -36,18 +36,23 @@ for (const direction of ['ltr', 'rtl']) {
     const value = gauge.shadowRoot!.querySelector<SVGTextElement>('[part="value"]')!;
     const track = gauge.shadowRoot!.querySelector<SVGLineElement>('[part="track"]')!;
     expect(value.textContent).to.equal('1.234,5');
-    expect(gauge.shadowRoot!.querySelector('title')?.textContent).to.equal('Datenträgerauslastung: 1.234,5');
     const defaultWidth = gauge.getBoundingClientRect().width;
-    const labelWidth = label.getBoundingClientRect().width;
     const valueWidth = value.getBoundingClientRect().width;
     for (const width of [defaultWidth, 110, 320]) {
       wrapper.style.inlineSize = `${width}px`;
       gauge.style.inlineSize = `${width}px`;
+      await waitUntil(() => {
+        const [left, right] = direction === 'rtl' ? [value, label] : [label, value];
+        return left.getBoundingClientRect().right < right.getBoundingClientRect().left;
+      });
+      if (width === 110) {
+        expect(label.textContent).to.match(/…$/u);
+        expect(gauge.shadowRoot!.querySelector('title')?.textContent).to.equal('Datenträgerauslastung: 1.234,5');
+      }
       const bounds = gauge.getBoundingClientRect();
       const labelBounds = label.getBoundingClientRect();
       const valueBounds = value.getBoundingClientRect();
       expect(track.getBoundingClientRect().width).to.be.closeTo(bounds.width, 0.5);
-      expect(labelBounds.width).to.be.closeTo(labelWidth, 0.5);
       expect(valueBounds.width).to.be.closeTo(valueWidth, 0.5);
       for (const caption of [label, value]) {
         const transform = caption.getScreenCTM()!;

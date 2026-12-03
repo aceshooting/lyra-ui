@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -45,7 +46,7 @@ const MAX_ITEM_RECTS = 1_000;
 const FLASH_HOLD_MS = 600;
 
 function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   const output: HighlightLayerItem[] = [];
   const seenIds = new Set<string>();
   const length = Math.min(value.length, MAX_ITEMS);

@@ -27,6 +27,9 @@ export const styles = css`
     --_lr-table-resize-min-width-default: var(--lr-size-3rem);
     --_lr-table-resize-handle-opacity-default: 0.12;
   }
+  tbody:where([inert]) {
+    opacity: var(--lr-opacity-disabled);
+  }
   [part='base'] {
     overflow: auto;
     max-block-size: var(--_lr-fill-stretch, var(--lr-table-max-height, none));
@@ -76,6 +79,8 @@ export const styles = css`
      (centred, inherited type and colour, no padding). */
   [part='caption'] {
     text-align: var(--lr-table-caption-text-align, revert);
+    text-transform: var(--lr-table-caption-text-transform, inherit);
+    letter-spacing: var(--lr-table-caption-letter-spacing, inherit);
     font-size: var(--lr-table-caption-font-size, inherit);
     font-weight: var(--lr-table-caption-font-weight, inherit);
     color: var(--lr-table-caption-color, inherit);
@@ -227,11 +232,13 @@ export const styles = css`
     text-align: start;
     font-size: var(--lr-table-header-font-size, inherit);
     font-weight: var(--lr-table-header-font-weight, var(--lr-font-weight-semibold));
+    text-transform: var(--lr-table-header-text-transform, inherit);
+    letter-spacing: var(--lr-table-header-letter-spacing, inherit);
     color: var(--lr-table-header-color, inherit);
-    padding: var(--lr-table-cell-padding, var(--lr-space-s));
+    padding: var(--lr-table-header-cell-padding, var(--lr-table-cell-padding, var(--lr-space-s)));
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-header-border-color, var(--lr-table-cell-border-color, var(--lr-color-border-subtle)));
     cursor: default;
-    white-space: nowrap;
+    white-space: var(--lr-table-header-white-space, nowrap);
   }
   [part='header-cell'][data-resizable]::after {
     content: '';
@@ -327,10 +334,11 @@ export const styles = css`
     display: inline-block;
     margin-inline-start: var(--lr-space-xs);
     vertical-align: var(--lr-table-sort-icon-vertical-align, middle);
+    color: var(--lr-table-sort-icon-color, inherit);
     transition: transform var(--lr-transition-fast);
   }
   [part~='sort-icon-inactive'] {
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-table-sort-icon-color, var(--lr-color-text-quiet));
   }
   @media (forced-colors: active) {
     [part~='sort-icon-inactive'] {
@@ -596,6 +604,11 @@ export const styles = css`
       var(--lr-table-heat-tint-hi, var(--_lr-table-heat-tint-hi-default)) var(--lr-table-heat-t),
       var(--lr-table-heat-tint-lo, var(--_lr-table-heat-tint-lo-default))
     );
+    /* In linear sRGB, the weighted channels give WCAG relative luminance. At the crossover
+       sqrt(.05 * 1.05) - .05, black and white have equal contrast against the fill. */
+    --_lr-table-heat-ink: round(up, clamp(0, calc(0.1791288 - 0.2126 * r - 0.7152 * g - 0.0722 * b), 1), 1);
+    color: color(from var(--_lr-table-cell-bg) srgb-linear
+      var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) / 1);
     background: var(--_lr-table-cell-bg);
   }
   [part='expand-toggle-cell'] {
@@ -827,7 +840,7 @@ export const styles = css`
   }
   [part='base'][data-stacked] [part='header-cell'] {
     border-block-end: 0;
-    white-space: normal;
+    white-space: var(--lr-table-header-white-space, normal);
   }
   [part='base'][data-stacked] [part='head'] > tr {
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));

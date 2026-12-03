@@ -54,6 +54,7 @@ export function buildCalendarGrid(
   monthLabelText?: (jsMonth: number, year: number) => string | undefined,
   locale?: string,
   maxCells = MAX_CALENDAR_INPUT_DAYS,
+  newestWeeksFirst = false,
 ): {
   cells: CalendarCell[];
   weekCount: number;
@@ -107,8 +108,39 @@ export function buildCalendarGrid(
   const naturalWeekCount = minMax(projectedCells.map((c) => c.week))![1] + 1;
   const spanWasTruncated = naturalWeekCount > weekLimit;
   const weekCount = Math.min(naturalWeekCount, weekLimit);
-  const cells = projectedCells.filter((cell) => cell.week < weekCount);
+  const offset = newestWeeksFirst ? naturalWeekCount - weekCount : 0;
+  const cells = offset
+    ? projectedCells.filter(cell => cell.week >= offset).map(cell => ({ ...cell, week: cell.week - offset }))
+    : projectedCells.filter(cell => cell.week < weekCount);
 
+  return {
+    cells,
+    weekCount,
+    firstWeekStart: offset ? new Date(firstWeekStart.getTime() + offset * 7 * MS_PER_DAY) : firstWeekStart,
+    monthLabels: calendarMonthLabels(cells, monthLabelText, locale),
+    truncated: inputWasTruncated || spanWasTruncated,
+  };
+}
+
+export function recentCalendarWeeks(
+  grid: ReturnType<typeof buildCalendarGrid>,
+  weekCount: number,
+  monthLabelText?: (jsMonth: number, year: number) => string | undefined,
+  locale?: string,
+): ReturnType<typeof buildCalendarGrid> {
+  const offset = grid.weekCount - weekCount;
+  if (offset <= 0) return grid;
+  const cells = grid.cells.filter(cell => cell.week >= offset)
+    .map(cell => ({ ...cell, week: cell.week - offset }));
+  const firstWeekStart = new Date(grid.firstWeekStart.getTime() + offset * 7 * MS_PER_DAY);
+  return { ...grid, cells, weekCount, firstWeekStart, monthLabels: calendarMonthLabels(cells, monthLabelText, locale) };
+}
+
+function calendarMonthLabels(
+  cells: readonly CalendarCell[],
+  monthLabelText: ((jsMonth: number, year: number) => string | undefined) | undefined,
+  locale: string | undefined,
+): { week: number; label: string }[] {
   // Label every distinct (year, month) present in the data, not just months
   // that happen to contain a Sunday-anchored cell — a sparse calendar (few
   // days per month, none landing on a Sunday) would otherwise render zero
@@ -127,14 +159,7 @@ export function buildCalendarGrid(
         getDateTimeFormat(locale, { month: 'short', calendar: 'gregory', timeZone: 'UTC' }).format(cellDate),
     });
   }
-
-  return {
-    cells,
-    weekCount,
-    firstWeekStart,
-    monthLabels,
-    truncated: inputWasTruncated || spanWasTruncated,
-  };
+  return monthLabels;
 }
 
 /** Splits `value`'s rank within `sorted` (ascending, pre-sorted by the caller) into `bucketCount` quartile-style buckets. */

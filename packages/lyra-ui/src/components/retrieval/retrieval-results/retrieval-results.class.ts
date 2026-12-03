@@ -1159,7 +1159,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const rowLabel = normalizeLabel(chunk.source.name) ?? this.localize('untitledSource');
     return html`
       ${!this.withoutSelection
-        ? html`<lr-checkbox
+        ? html`<lr-checkbox .strings=${this.strings}
             part="select"
             data-chunk-id=${chunk.id}
             .checked=${selected}

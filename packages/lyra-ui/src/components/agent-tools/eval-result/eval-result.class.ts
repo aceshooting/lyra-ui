@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
@@ -131,6 +132,11 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     sourceSelectionLoading: LYRA_DEFAULT_sourceSelectionLoading,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => this.renderRoot.querySelectorAll<HTMLElement>('[part="base"]'));
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['runs', 'columns', 'rubricKeys']);
@@ -521,16 +527,16 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     const state = this.sourcePages.state;
     const current = () => this.isConnected && this.sourceMode && this.sourceVersion === version && this.sourceRows === runs;
     if (source && !state.pending && !this.sourcePriming && (this.sourceResult || state.error || this.sourceFailure)) this.sourceTableShown = true;
-    if (source && !this.sourceTableShown) return html`<div part="base"><p part="source-status">${this.localize('loading')}</p></div>`;
+    if (source && !this.sourceTableShown) return html`<div part="base" tabindex="-1"><p part="source-status">${this.localize('loading')}</p></div>`;
     if (!source && runs.length === 0) {
-      return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base" tabindex="-1"><p part="empty">${this.localize('noData')}</p></div>`;
     }
     const selected = this.selectedRun;
     const review = selected && !this.pairFailure && !state.selectionPending ? this.renderReview(selected) : nothing;
     const selectionFailed = source && !!(this.pairFailure || state.selectionError);
     const selectionLoading = source && (state.selectionPending || ((this.selectedRunId === null || this.baselineRunId === null) && this.fallbackId === undefined));
     return html`
-      <div part="base">
+      <div part="base" tabindex="-1">
         <lr-table
           part="grid"
           .columns=${source ? this.sourceColumns() : this.normalizedColumns}

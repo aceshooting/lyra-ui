@@ -18,9 +18,10 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
-import { optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import '../../utility/live-region/live-region.class.js';
 import '../../forms/button/button.class.js';
+import type { ButtonAppearance } from '../../forms/button/button.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './confirm-bar.styles.js';
 import {
@@ -129,11 +130,9 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * The heading labels the `role="group"` and is not a document heading by default; set
  * `heading-level` from `1`–`6` to expose it to heading navigation.
  *
- * Deny/Approve are `<lr-button>`s. Deny is `variant="neutral" appearance="outlined"` and Approve is
- * `variant="brand"` (`"danger"` under `variant="danger"`) at lr-button's default `appearance="accent"`,
- * so the destructive-or-primary action is the loud one and the safe action recedes. Both appearances
- * are stated rather than inherited: a bar whose look depends on another component's default changes
- * silently when that default does. Both are composed children rendered by this component, each
+ * Deny and Approve are composed `<lr-button>`s. Deny uses `variant="neutral"` and Approve
+ * uses `variant="brand"` (`"danger"` under `variant="danger"`). Their appearances are set by
+ * `denyAppearance` (default `outlined`) and `approveAppearance` (default `accent`). Each
  * re-exporting `lr-button`'s own `base`/`label`/`start`/`end`/`spinner` parts under
  * `{deny,approve}-button-{base,label,start,end,spinner}` so `--lr-button-*` theming and a consumer's
  * existing `lr-button` style fragments reach them like every other button in an app.
@@ -206,6 +205,10 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  *   `spinner` part, present only while `pendingAction` is `'approve'`.
  * @csspart status - The decided-state text. Always present in the DOM (`tabindex="-1"`) so focus has
  *   a stable, synchronous landing spot on activation.
+ * @cssprop [--lr-confirm-bar-border-color=var(--lr-color-border-subtle)] - Frame border color. Defaults to `var(--lr-color-danger)` in the danger variant.
+ * @cssprop [--lr-confirm-bar-radius=var(--lr-radius)] - Frame corner radius.
+ * @cssprop [--lr-confirm-bar-heading-font-size=inherit] - Heading font size.
+ * @cssprop [--lr-confirm-bar-heading-font-weight=var(--lr-font-weight-semibold)] - Heading font weight.
  * @cssprop [--lr-confirm-bar-bg=var(--lr-color-surface)] - Resting background of `[part='base']`.
  * `frame="plain"` still paints transparent.
  * @cssprop [--lr-confirm-bar-compact-padding=var(--lr-space-s)] - Padding of `[part='base']` while
@@ -307,6 +310,14 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  specific action as awaiting the host while the other stays interactive, while `disabled`
    *  blocks both regardless of `pendingAction`. Reflects as an attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
+
+  /** Fill treatment of the Deny button. */
+  @property({ attribute: 'deny-appearance', converter: declaredDefaultConverter<ButtonAppearance>('outlined') })
+  denyAppearance: ButtonAppearance = 'outlined';
+
+  /** Fill treatment of the Approve button. */
+  @property({ attribute: 'approve-appearance', converter: declaredDefaultConverter<ButtonAppearance>('accent') })
+  approveAppearance: ButtonAppearance = 'accent';
 
   /** Token-mapped emphasis for destructive proposals. */
   @property({ reflect: true }) variant: ConfirmBarVariant = 'neutral';
@@ -585,12 +596,14 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                 ${renderDenyAction({
                   label: this.localize('deny'), loading: this.pendingAction === 'deny',
                   disabled: this.disabled || this.pendingAction === 'approve',
+                  appearance: this.denyAppearance,
                   onClick: () => this.decide('denied'),
                 })}
                 ${renderApproveAction({
                   label: this.localize('approve'), loading: this.pendingAction === 'approve',
                   disabled: this.disabled || this.pendingAction === 'deny',
                   variant: this.variant === 'danger' ? 'danger' : 'brand',
+                  appearance: this.approveAppearance,
                   onClick: () => this.decide('approved'),
                 })}
               `}

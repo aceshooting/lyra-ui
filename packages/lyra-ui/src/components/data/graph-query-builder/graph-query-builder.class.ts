@@ -1,3 +1,4 @@
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -149,7 +150,7 @@ function boundedString(value: unknown): string {
 }
 
 function stringArray(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return EMPTY_STRINGS;
+  if (!isRuntimeArray(value)) return EMPTY_STRINGS;
   return Object.freeze([
     ...new Set(
       value
@@ -163,7 +164,7 @@ function stringArray(value: unknown): readonly string[] {
 
 function normalizeGraphQuery(value: unknown): GraphQuery {
   const record =
-    value !== null && typeof value === 'object' && !Array.isArray(value) ? value : EMPTY_VALUE;
+    isSafeNonArrayObject(value) ? value : EMPTY_VALUE;
   const direction = readOwnDataValue(record, 'direction');
   return Object.freeze({
     startId: boundedString(readOwnDataValue(record, 'startId')),
@@ -189,16 +190,16 @@ function normalizeGraphQuery(value: unknown): GraphQuery {
 }
 
 function normalizeTypeOptions(value: unknown): readonly GraphQueryTypeOption[] {
-  if (!Array.isArray(value)) return EMPTY_OPTIONS;
+  if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
   return normalizeLabeledOptions(value, MAX_TYPES, MAX_TEXT);
 }
 
 function normalizeSavedQueries(value: unknown): readonly GraphQuerySavedItem[] {
-  if (!Array.isArray(value)) return EMPTY_SAVED;
+  if (!isRuntimeArray(value)) return EMPTY_SAVED;
   const ids = new Set<string>();
   const result: GraphQuerySavedItem[] = [];
   for (const candidate of value.slice(0, MAX_SAVED_QUERIES)) {
-    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+    if (!isSafeNonArrayObject(candidate)) continue;
     const id = boundedString(readOwnDataValue(candidate, 'id'));
     if (id.trim().length === 0 || ids.has(id)) continue;
     ids.add(id);
@@ -903,12 +904,13 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private saveQuery(): void {
     if (this.effectiveDisabled) return;
-    const name = this.saveName.trim();
+    const draft = this.saveName;
+    const name = draft.trim();
     if (!name) return;
     const detail = Object.freeze({ name, query: this._value });
     const request = this.emit('lr-query-save-request', detail, { cancelable: true });
     if (request.defaultPrevented || this.effectiveDisabled || !this.isConnected) return;
-    this.saveName = '';
+    if (this.saveName === draft) this.saveName = '';
     this.emit('lr-query-save', detail);
   }
 
@@ -924,7 +926,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       emitRequest: (requestDetail, init: { cancelable: true }) => this.emit('lr-query-load-request', requestDetail, init),
       guard: this.valueGuard,
       commit: () => {
-        if (this.effectiveDisabled || !this.isConnected) return;
+        if (this.effectiveDisabled || !this.isConnected || !this.savedQueries.includes(item)) return;
         this.setValue({ ...EMPTY_VALUE, ...item.query });
         this.emit('lr-query-load', detail());
       },
@@ -1038,6 +1040,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     return html`
       <div part="filter-group" data-kind=${kind}>
         <lr-select
+          .strings=${this.strings}
           part=${pickerPart}
           label=${pickerLabel}
           placeholder=${this.localize('select')}
@@ -1103,6 +1106,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
         <div part="path-fields">
           <lr-input
+            .strings=${this.strings}
             part="start-input"
             label=${this.localize('graphQueryStartLabel')}
             .value=${value.startId}
@@ -1117,6 +1121,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             @blur=${() => this.markTouched('start-input')}
           ></lr-input>
           <lr-input
+            .strings=${this.strings}
             part="end-input"
             label=${this.localize('graphQueryEndLabel')}
             .value=${value.endId}
@@ -1128,6 +1133,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             }}
           ></lr-input>
           <lr-select
+            .strings=${this.strings}
             part="min-hops"
             label=${this.localize('graphQueryMinHopsLabel')}
             .value=${String(value.minHops)}
@@ -1143,6 +1149,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             ${hops.map((n) => html`<lr-option value=${String(n)}>${hopNumber.format(n)}</lr-option>`)}
           </lr-select>
           <lr-select
+            .strings=${this.strings}
             part="max-hops"
             label=${this.localize('graphQueryMaxHopsLabel')}
             .value=${String(value.maxHops)}
@@ -1178,6 +1185,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         )}
 
         <lr-select
+          .strings=${this.strings}
           part="direction"
           label=${this.localize('graphQueryDirectionLabel')}
           .value=${value.direction}
@@ -1210,6 +1218,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           >${this.localize('graphQuerySavedQueriesLabel')}</div>
           <div part="save-row">
             <lr-input
+              .strings=${this.strings}
               part="save-name-input"
               label=${this.localize('graphQuerySaveNameLabel')}
               .value=${this.saveName}

@@ -1437,3 +1437,19 @@ it('preserves focus moved outside the pager by an lr-page-change listener', asyn
   await grid.updateComplete;
   expect(document.activeElement === outside).to.equal(true);
 });
+
+it('keeps the focus destination chosen by a search-clear listener', async () => {
+  const element = await dataGrid(html`
+    <lr-data-grid with-search .searchTerm=${'ada'} label="People" .columns=${columns} .data=${rows}></lr-data-grid>
+  `);
+  const other = document.createElement('button');
+  element.after(other);
+  try {
+    element.addEventListener('lr-search-change', () => other.focus(), { once: true });
+    element.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-clear"]')!.click();
+    await element.updateComplete;
+    expect(document.activeElement === other).to.equal(true);
+  } finally {
+    other.remove();
+  }
+});

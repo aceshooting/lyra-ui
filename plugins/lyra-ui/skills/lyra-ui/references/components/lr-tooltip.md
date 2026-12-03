@@ -16,6 +16,8 @@
 
 ## `lr-tooltip`
 
+A tooltip attached with `for` occupies no toolbar slot when it has no slotted trigger. A trigger reporting `aria-expanded="true"` on its host or focus control suppresses the tooltip until the next interaction after collapse.
+
 The bubble paints from `--lr-tooltip-bg` and deliberately sits outside the shared overlay-surface family: it
 advertises `--lr-overlay-surface` and `--lr-overlay-border` only because its rules live in the stylesheet module
 `lr-popover` also composes, and it draws no border.

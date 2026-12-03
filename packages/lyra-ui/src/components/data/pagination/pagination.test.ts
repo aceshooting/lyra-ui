@@ -5,6 +5,7 @@ import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-pagination.js";
+import type { LyraNumberInput } from "../../forms/input/number-input.class.js";
 import type { LyraPagination } from "../../lr-pagination.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
@@ -59,6 +60,23 @@ it('switches the compact container layout with the root type scale', async () =>
   } finally {
     root.style.fontSize = original;
   }
+});
+
+it('displays and accepts localized page digits while emitting the canonical page', async () => {
+  const el = await compactPagination(html`<lr-pagination format="compact" locale="en-u-nu-arab"
+    total="120" page-size="10" page="3"></lr-pagination>`);
+  const field = el.shadowRoot!.querySelector<LyraNumberInput>('[part="page-input"]')!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector('input')!;
+  expect(input.value).to.equal('٣');
+  input.value = '٠٤';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  await field.updateComplete;
+  expect(input.value).to.equal('٠٤', 'keeps the typed draft until commit');
+  const requested = oneEvent(el, 'lr-page-change');
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect((await requested).detail.page).to.equal(4);
 });
 
 it("exposes totalPages as the sole derived total plus a localized item-range summary", async () => {

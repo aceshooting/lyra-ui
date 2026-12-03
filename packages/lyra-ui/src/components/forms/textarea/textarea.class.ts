@@ -625,10 +625,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
     this[SET_ANCHORED_VALIDITY](
       { tooShort, tooLong },
-      // Empty exactly when the native textarea itself sees nothing wrong, i.e. when only the
-      // dirty-value supplement above fired — the browser has no message for a value it considers
-      // valid, so fall back to the localized generic one.
-      () => native?.validationMessage || this.localize('valueInvalid')
+      () => this.localize('valueInvalid')
     );
   }
 

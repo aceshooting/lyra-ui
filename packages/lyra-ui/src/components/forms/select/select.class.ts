@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -337,6 +338,10 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * before the user has done anything is hostile.
  * @cssstate blank - Matches while no option is selected.
  * @csspart form-control - The outer wrapper around label, trigger, listbox, error and hint.
+ * @cssprop [--lr-select-listbox-padding=var(--lr-space-xs)] - Inset space of the listbox.
+ * @cssprop --lr-select-option-padding - Option padding, defaulting to the control's size treatment.
+ * @cssprop --lr-select-option-min-block-size - Minimum option block size, defaulting to the control's size treatment.
+ * @cssprop [--lr-select-option-radius=var(--lr-radius)] - Option corner radius.
  * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of a taller field.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the editable text
  *   surface under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
@@ -1314,7 +1319,7 @@ export class LyraSelect<
     return [...this._selectedOptions];
   }
   set selectedOptions(next: LyraOption[]) {
-    const candidates = Array.isArray(next) ? next : [];
+    const candidates = isRuntimeArray(next) ? next : [];
     if (!this._resolvingPendingInitialSelection) {
       this._pendingInitialValue = undefined;
       this._pendingInitialSelectedOptions = !this.hasUpdated

@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { SequenceStripItem } from './sequence-strip-item.js';
 export type { SequenceStripItem } from './sequence-strip-item.js';
 import type { SequenceStripSourceController } from './sequence-strip-source-controller.js';
@@ -16,7 +17,7 @@ import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/n
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { finiteCount, finiteInteger, nearestEnabledIndex } from '../../../internal/numbers.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styles } from './sequence-strip.styles.js';
@@ -337,7 +338,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const epoch = this.sourceController.requests.epoch;
     const owner = this.ownerDocument;
     const focused = shadowFocusTarget(this);
-    const outside = owner.activeElement;
+    const outside = deepActiveElementIn(owner);
     const current = () => this.isConnected && this.ownerDocument === owner && this.source === source
       && this.sourceFocusIntent === intent && this.sourceController.requests.epoch === epoch;
     if (typeof target === 'number' && Number.isSafeInteger(target) && target >= 0 && target < this.sourceController.length) this.sourceCursor = target;
@@ -351,7 +352,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     if (focus) {
       await this.updateComplete;
       if (!current()) return false;
-      const stillOwned = focused ? shadowFocusTarget(this) === focused : owner.activeElement === outside;
+      const stillOwned = focused ? shadowFocusTarget(this) === focused : deepActiveElementIn(owner) === outside;
       if (stillOwned) this.shadowRoot?.querySelector<HTMLElement>('[part="source-exact"]')?.focus();
     }
     return current();
@@ -372,7 +373,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._items;
     const seen = new Set<string>();
     const next: SequenceStripItem[] = [];
-    if (Array.isArray(value)) {
+    if (isRuntimeArray(value)) {
       for (const item of value.slice(0, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
         try {
           if (!item || typeof item.id !== 'string' || item.id.trim().length === 0 || seen.has(item.id)) continue;
@@ -403,7 +404,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._categories;
     const seen = new Set<string>();
     const next: SequenceStripCategory[] = [];
-    if (Array.isArray(value)) {
+    if (isRuntimeArray(value)) {
       for (const category of value.slice(0, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
         try {
           if (!category || typeof category.id !== 'string' || category.id.trim().length === 0 || seen.has(category.id)) continue;

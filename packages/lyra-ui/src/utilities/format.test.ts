@@ -1,5 +1,6 @@
+import '../translations/fr/utility.js';
 import { expect } from '@open-wc/testing';
-import { formatBytes, formatDate, formatNumber, formatRelativeTime } from './format.js';
+import { formatBytes, formatDate, formatNumber, formatRelativeTime, formatScaledUnit } from './format.js';
 import { getNumberFormat } from '../internal/intl-cache.js';
 import { getLyraLocale, setLyraLocale } from '../internal/localization.js';
 
@@ -116,6 +117,19 @@ it('formatBytes accepts a bigint input and scales it to exact digits a JS number
     '123,456,789,012,345.6789012346 PB',
   );
   expect(exact).to.not.equal(naiveFloatEquivalent);
+});
+
+it('formats IEC byte names across locales, exact inputs and rates independently of unitStep', () => {
+  expect(formatBytes(1536n, 'en', { unitNames: 'iec', unitStep: 10 })).to.match(/^1\.5\s?KiB$/);
+  expect(formatBytes('1572864', 'fr', { unitNames: 'iec' })).to.match(/^1,5\s?Mio$/);
+  expect(formatBytes(1048576, 'en', { unitNames: 'iec', per: 'second' })).to.match(/^1\s?MiB\/s$/);
+  expect(formatBytes(1536, 'en', { unitStep: 1024 })).to.match(/^1\.5\s?kB$/);
+});
+
+it('preserves bit units and localized rate wording when applying binary prefixes', () => {
+  const options = { unit: 'bit', unitNames: 'iec', per: 'hour', display: 'long' } as const;
+  expect(formatBytes(1536n, 'en', options)).to.match(/^1\.5\s+Kibit per hour$/);
+  expect(formatBytes('-1536', 'fr', options)).to.match(/^-1,5\s+Kibit par heure$/);
 });
 
 it('formatBytes accepts a decimal string input and preserves its fractional digits exactly', () => {
@@ -275,4 +289,31 @@ describe('omitted locale resolves to the active setLyraLocale() locale, not a ha
       expect(french).to.not.equal(englishExplicit);
     });
   });
+});
+
+it('scales engineering quantities using the active locale and the requested display precision', () => {
+  withActiveLocale(() => {
+    setLyraLocale('fr');
+    const options = { unit: 'Wh', maximumFractionDigits: 1 };
+    expect(formatScaledUnit(1_500_000, options)).to.equal('1,5\u202fMWh');
+    expect(formatScaledUnit('-999950', options)).to.equal('-1\u202fMWh');
+    expect(formatScaledUnit('999949.99999999999999', options)).to.equal('999,9\u202fkWh');
+    expect(formatScaledUnit(-0, options)).to.equal('-0\u202fWh');
+    expect(formatScaledUnit('+.5', { ...options, signDisplay: 'always' })).to.equal('+0,5\u202fWh');
+    expect(formatScaledUnit('999.9', { ...options, maximumSignificantDigits: 2 })).to.equal('1\u202fkWh');
+    expect(formatScaledUnit(0, { ...options, minPrefix: 'k' })).to.equal('0\u202fkWh');
+    expect(formatScaledUnit(1000, { ...options, minPrefix: 'G', maxPrefix: 'M' })).to.equal(undefined);
+    for (const invalid of [NaN, Infinity, '0x10', '.', '1.2.3', '']) {
+      expect(formatScaledUnit(invalid, options)).to.equal(undefined);
+    }
+  });
+});
+
+it('retains the fractional remainder of bigint quantities beyond the finite Number range', () => {
+  const large = 10n ** 400n;
+  const options = { unit: 'W', locale: 'de', maximumFractionDigits: 2, useGrouping: false };
+  expect(formatScaledUnit(-(large * 10n ** 12n + 555_000_000_000n), options))
+    .to.equal('-' + large.toString() + ',56\u202fTW');
+  expect(formatScaledUnit(large, { ...options, maximumSignificantDigits: 2 }))
+    .to.equal((10n ** 388n).toString() + '\u202fTW');
 });

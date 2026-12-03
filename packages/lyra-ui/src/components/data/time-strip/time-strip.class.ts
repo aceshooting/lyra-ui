@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -246,7 +247,7 @@ export class LyraTimeStrip extends LyraElement {
     this.keyboard = null;
   }
 
-  private restoreSegmentFocus = false;
+  private restoreSegmentFocus?: () => boolean;
   private projection?: {
     inputs: readonly unknown[];
     value: ReturnType<LyraTimeStrip['project']>;
@@ -258,7 +259,8 @@ export class LyraTimeStrip extends LyraElement {
     if (changed.size === 0) this.projection = undefined;
     if (changed.has('segments') || changed.has('min') || changed.has('max')) {
       this.hovered = null;
-      this.restoreSegmentFocus = this.shadowRoot?.activeElement?.getAttribute('part') === 'segment';
+      this.restoreSegmentFocus = this.shadowRoot?.activeElement?.getAttribute('part') === 'segment'
+        ? captureFocusContinuity(this) : undefined;
     }
   }
 
@@ -266,14 +268,14 @@ export class LyraTimeStrip extends LyraElement {
     super.updated(changed);
     if (this.restoreSegmentFocus && !this.shadowRoot?.activeElement) {
       const target = this.renderRoot.querySelector<HTMLElement>('[part="segment"][tabindex="0"], [part~="empty"], details > summary');
-      const outside = this.ownerDocument.activeElement;
+      const retainsFocus = this.restoreSegmentFocus;
       queueMicrotask(() => {
-        if (target?.isConnected && !this.shadowRoot?.activeElement && this.ownerDocument.activeElement === outside) {
+        if (target?.isConnected && !this.shadowRoot?.activeElement && retainsFocus()) {
           target.focus();
         }
       });
     }
-    this.restoreSegmentFocus = false;
+    this.restoreSegmentFocus = undefined;
     const tip = () => this.renderRoot.querySelector<HTMLElement>('[role="tooltip"]');
     if (tip()) {
       this.overlay ??= activateNonmodalOverlay({ host: this, panel: tip, onEscape: () => this.hideTooltip() });

@@ -212,6 +212,8 @@ export type LyraDateInputReactProps = LyraReactElementProps<'lr-date-input'>;
 
 export type LyraDatePickerReactProps = LyraReactElementProps<'lr-date-picker'>;
 
+export type LyraDescriptionListReactProps = LyraReactElementProps<'lr-description-list'>;
+
 export type LyraDetailsReactProps = LyraReactElementProps<'lr-details'>;
 
 export type LyraDialogReactProps = LyraReactElementProps<'lr-dialog'>;
@@ -243,6 +245,8 @@ export type LyraDropZoneReactProps = LyraReactElementProps<'lr-drop-zone'>;
 export type LyraDropdownReactProps = LyraReactElementProps<'lr-dropdown'>;
 
 export type LyraDropdownItemReactProps = LyraReactElementProps<'lr-dropdown-item'>;
+
+export type LyraDurationInputReactProps = LyraReactElementProps<'lr-duration-input'>;
 
 export type LyraEbookViewerReactProps = LyraReactElementProps<'lr-ebook-viewer'>;
 
@@ -295,6 +299,8 @@ export type LyraFlowRunStatusReactProps = LyraReactElementProps<'lr-flow-run-sta
 export type LyraFormatBytesReactProps = LyraReactElementProps<'lr-format-bytes'>;
 
 export type LyraFormatDateReactProps = LyraReactElementProps<'lr-format-date'>;
+
+export type LyraFormatDurationReactProps = LyraReactElementProps<'lr-format-duration'>;
 
 export type LyraFormatNumberReactProps = LyraReactElementProps<'lr-format-number'>;
 
@@ -426,9 +432,13 @@ export type LyraNodePaletteReactProps = LyraReactElementProps<'lr-node-palette'>
 
 export type LyraNotebookViewerReactProps = LyraReactElementProps<'lr-notebook-viewer'>;
 
+export type LyraNotificationListReactProps = LyraReactElementProps<'lr-notification-list'>;
+
 export type LyraNumberInputReactProps = LyraReactElementProps<'lr-number-input'>;
 
 export type LyraNumberTickerReactProps = LyraReactElementProps<'lr-number-ticker'>;
+
+export type LyraOpenapiViewerReactProps = LyraReactElementProps<'lr-openapi-viewer'>;
 
 export type LyraOptionReactProps = LyraReactElementProps<'lr-option'>;
 
@@ -504,6 +514,8 @@ export type LyraRatingReactProps = LyraReactElementProps<'lr-rating'>;
 
 export type LyraRealtimeSessionReactProps = LyraReactElementProps<'lr-realtime-session'>;
 
+export type LyraRecurrenceInputReactProps = LyraReactElementProps<'lr-recurrence-input'>;
+
 export type LyraRelativeTimeReactProps = LyraReactElementProps<'lr-relative-time'>;
 
 export type LyraReorderItemReactProps = LyraReactElementProps<'lr-reorder-item'>;
@@ -535,6 +547,8 @@ export type LyraSankeyReactProps = LyraReactElementProps<'lr-sankey'>;
 export type LyraScatterChartReactProps = LyraReactElementProps<'lr-scatter-chart'>;
 
 export type LyraScrollerReactProps = LyraReactElementProps<'lr-scroller'>;
+
+export type LyraSectionNavReactProps = LyraReactElementProps<'lr-section-nav'>;
 
 export type LyraSegmentedReactProps = LyraReactElementProps<'lr-segmented'>;
 
@@ -615,6 +629,8 @@ export type LyraTextareaReactProps = LyraReactElementProps<'lr-textarea'>;
 export type LyraThinkingPanelReactProps = LyraReactElementProps<'lr-thinking-panel'>;
 
 export type LyraThreadListReactProps = LyraReactElementProps<'lr-thread-list'>;
+
+export type LyraTileMapReactProps = LyraReactElementProps<'lr-tile-map'>;
 
 export type LyraTimeInputReactProps = LyraReactElementProps<'lr-time-input'>;
 
@@ -786,6 +802,7 @@ export interface LyraReactIntrinsicElements {
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
   'lr-diff-view': LyraDiffViewReactProps;
@@ -802,6 +819,7 @@ export interface LyraReactIntrinsicElements {
   'lr-drop-zone': LyraDropZoneReactProps;
   'lr-dropdown': LyraDropdownReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
+  'lr-duration-input': LyraDurationInputReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
   'lr-element-picker': LyraElementPickerReactProps;
   'lr-email-viewer': LyraEmailViewerReactProps;
@@ -828,6 +846,7 @@ export interface LyraReactIntrinsicElements {
   'lr-flow-run-status': LyraFlowRunStatusReactProps;
   'lr-format-bytes': LyraFormatBytesReactProps;
   'lr-format-date': LyraFormatDateReactProps;
+  'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
   'lr-gauge': LyraGaugeReactProps;
@@ -893,8 +912,10 @@ export interface LyraReactIntrinsicElements {
   'lr-neighbor-list': LyraNeighborListReactProps;
   'lr-node-palette': LyraNodePaletteReactProps;
   'lr-notebook-viewer': LyraNotebookViewerReactProps;
+  'lr-notification-list': LyraNotificationListReactProps;
   'lr-number-input': LyraNumberInputReactProps;
   'lr-number-ticker': LyraNumberTickerReactProps;
+  'lr-openapi-viewer': LyraOpenapiViewerReactProps;
   'lr-option': LyraOptionReactProps;
   'lr-otp-input': LyraOtpInputReactProps;
   'lr-page': LyraPageReactProps;
@@ -932,6 +953,7 @@ export interface LyraReactIntrinsicElements {
   'lr-random-content': LyraRandomContentReactProps;
   'lr-rating': LyraRatingReactProps;
   'lr-realtime-session': LyraRealtimeSessionReactProps;
+  'lr-recurrence-input': LyraRecurrenceInputReactProps;
   'lr-relative-time': LyraRelativeTimeReactProps;
   'lr-reorder-item': LyraReorderItemReactProps;
   'lr-reorder-list': LyraReorderListReactProps;
@@ -948,6 +970,7 @@ export interface LyraReactIntrinsicElements {
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;
   'lr-scroller': LyraScrollerReactProps;
+  'lr-section-nav': LyraSectionNavReactProps;
   'lr-segmented': LyraSegmentedReactProps;
   'lr-select': LyraSelectReactProps;
   'lr-selection-toolbar': LyraSelectionToolbarReactProps;
@@ -988,6 +1011,7 @@ export interface LyraReactIntrinsicElements {
   'lr-textarea': LyraTextareaReactProps;
   'lr-thinking-panel': LyraThinkingPanelReactProps;
   'lr-thread-list': LyraThreadListReactProps;
+  'lr-tile-map': LyraTileMapReactProps;
   'lr-time-input': LyraTimeInputReactProps;
   'lr-time-range': LyraTimeRangeReactProps;
   'lr-time-strip': LyraTimeStripReactProps;

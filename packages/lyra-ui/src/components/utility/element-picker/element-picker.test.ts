@@ -454,3 +454,8 @@ describe('<lr-element-picker>', () => {
     }
   });
 });
+
+it('names an input from its hidden associated label', async () => {
+  const root = await fixture(html`<div><label hidden for="field">Account name</label><input id="field" value="draft"></div>`);
+  expect(describePickedElement(root.querySelector('input')!)).to.equal('input "Account name"');
+});

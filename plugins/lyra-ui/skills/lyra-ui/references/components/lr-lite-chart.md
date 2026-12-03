@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 32 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 34 parts, 44 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -117,6 +117,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `annotations` adds reference lines and ranges using the chart annotation record shape. Set
   `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
   continuous series accept y annotations. Polar charts do not have these axes.
+  Visible reference and category-band labels use a surface-colored glyph outline, preserving the
+  band fill and data around the text. Reference labels also fit inside the plot, with their full
+  names exposed to assistive technology.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
@@ -487,6 +490,7 @@ must be represented.
 `center` places a label or value at the center of a pie or doughnut plot.
 
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
+`time-band` (filled interval between two prepared time series), `time-readout` (shared nearest-sample text),
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
 `data-selected` when its category index is in `selectedIndices`), `category-target` (the named
@@ -597,3 +601,55 @@ substituted.
   intentional (readable axis labels), matches how most charting libraries pick tick steps.
 
 ---
+
+### Irregular time series
+
+Give `lr-lite-chart` a prepared line series with epoch-millisecond `x` values
+and set `time-axis="hour"`, `"day"`, or `"month"`. Marks follow elapsed time.
+Ticks fall on UTC calendar boundaries and use the chart locale. The chart skips
+boundaries to fit its width and respects a numeric `max-labels` ceiling.
+Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
+source order. Sort timestamped observations before preparing them for a chronological line.
+
+Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
+bound and each reference line as separate series. Bind the optional `timeComparison` property:
+
+```js
+chart.timeComparison = {
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
+  format: (time, rows) => [new Date(time).toISOString(),
+    ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
+};
+```
+
+`lower` and `upper` are prepared series IDs. The `time-band` part fills their overlapping
+time intervals using linear interpolation between adjacent observations. Increasing timestamps
+are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
+`id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
+series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+displayed observation is eligible at any distance. Pointer movement and keyboard focus update
+the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
+Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+accessible series encodings. Category charts continue to support the canvas chart's band
+datasets and dashed lines.
+
+```js
+import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+import { prepareLyraSeriesData } from '@aceshooting/lyra-ui/utilities/data-preparation.js';
+
+const points = observations.map(({ timestamp, temperature }) => ({
+  x: Date.parse(timestamp), y: temperature,
+})).sort((left, right) => left.x - right.x);
+const chart = document.querySelector('lr-lite-chart');
+chart.type = 'line';
+chart.timeAxis = 'day';
+chart.preparedData = await prepareLyraSeriesData([{
+  id: 'temperature', label: 'Temperature',
+  input: { revision: 'v1', count: points.length, read: (start, count) => points.slice(start, start + count) },
+}]);
+```
+
+Set `--lr-lite-chart-point-radius` and `--lr-lite-chart-point-active-radius`
+to CSS lengths to style resting and hovered, focused or selected line points.
+Their transparent pointer targets retain their own radius.

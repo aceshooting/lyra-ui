@@ -3087,3 +3087,35 @@ it('isolates caller option labels from an RTL host direction', async () => {
   expect(isolated('[part="option-label"] > span:first-child')).to.equal('auto:C++');
   expect(isolated('[part="option-sub"]')).to.equal('auto:(beta)');
 });
+
+it('keeps the single-select trigger height when its clear action appears', async () => {
+  const field = await fixture<LyraCombobox>(html`<lr-combobox label="Choice" clearable>
+    <lr-option value="a">Apple</lr-option></lr-combobox>`);
+  const row = field.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+  const height = row.getBoundingClientRect().height;
+  field.value = 'a';
+  await field.updateComplete;
+  const button = field.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
+  expect(button.getBoundingClientRect().height).to.be.at.least(24);
+  expect(row.getBoundingClientRect().height).to.equal(height);
+});
+
+it('keeps the decorative expand glyph inside the editable row pointer target', async () => {
+  const el = await fixture<LyraCombobox>(html`<lr-combobox label="Role"><lr-option value="a">Editor</lr-option></lr-combobox>`);
+  const root = el.shadowRoot!;
+  const indicator = root.querySelector<HTMLElement>('[part="expand-icon"]')!;
+  const row = root.querySelector<HTMLElement>('[part="combobox"]')!;
+  const rect = indicator.getBoundingClientRect();
+  const x = Math.round(rect.left + rect.width / 2);
+  const y = Math.round(rect.top + rect.height / 2);
+  const target = root.elementFromPoint(x, y);
+  expect(row.contains(target)).to.equal(true);
+  expect(indicator.contains(target)).to.equal(false);
+  expect(getComputedStyle(indicator).cursor).to.equal(getComputedStyle(row).cursor);
+  try {
+    await sendMouse({ type: 'click', position: [x, y] });
+    await waitUntil(() => el.open);
+  } finally {
+    await resetMouse();
+  }
+});

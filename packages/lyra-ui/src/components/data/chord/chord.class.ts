@@ -58,6 +58,7 @@ function chordRadii({ width, height }: SvgChartPlotSize): ChordRadii {
 }
 
 interface LabelBox {
+  width: number;
   x: number;
   y: number;
 }
@@ -118,6 +119,7 @@ function ribbonMarkId(source: string, target: string): string {
  * @csspart loading - Shown while loading is set.
  * @csspart error - Shown for malformed or over-limit input.
  * @csspart limit - Shown when a positive pair cannot be represented in the plot.
+ * @cssprop [--lr-chord-label-max-size=100%] - Maximum inline size of a plot label within its available space.
  * @cssprop [--lr-chord-height=clamp(var(--lr-size-16rem), 100cqi, var(--lr-size-30rem))] - Block size of the plot.
  * @status experimental
  * @since 32.0.0
@@ -242,16 +244,18 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
       ${arcTo(endAngle, startAngle, inner, rtl)} Z`;
     const [x, y] = point((startAngle + endAngle) / 2, radii.label ?? outer, rtl);
     const side = x > 22 ? 'after' : x < -22 ? 'before' : 'center';
-    const left = x - (side === 'before' ? LABEL_WIDTH : side === 'center' ? LABEL_WIDTH / 2 : 0);
+    const halfWidth = this.chart.plotSize.width / 2 - EDGE_GAP;
+    const width = side === 'center' ? 2 * (halfWidth - Math.abs(x)) : halfWidth - Math.abs(x);
+    const left = x - (side === 'before' ? width : side === 'center' ? width / 2 : 0);
     const top = y - LABEL_HEIGHT / 2;
     const fits = label && radii.label !== null && endAngle - startAngle >= 0.15 && !labels.some(box =>
-      Math.abs(box.x - left) < LABEL_WIDTH && Math.abs(box.y - top) < LABEL_HEIGHT
+      box.x < left + width && left < box.x + box.width && Math.abs(box.y - top) < LABEL_HEIGHT
     );
-    if (fits) labels.push({ x: left, y: top });
+    if (fits) labels.push({ x: left, y: top, width });
     const align = side === 'center' ? 'center' : (side === 'after') !== rtl ? 'start' : 'end';
     return svg`<path class="arc-shape" d=${path} aria-hidden="true"
       style=${styleMap({ '--_lr-chord-mark-color': svgChartColor(index) })}></path>${fits
-      ? svg`<foreignObject class="entity-label-box" x=${left} y=${top} width=${LABEL_WIDTH}
+      ? svg`<foreignObject class="entity-label-box" x=${left} y=${top} width=${width}
           height=${LABEL_HEIGHT} aria-hidden="true"><div part="entity-label" data-align=${align}>${label}</div></foreignObject>`
       : nothing}`;
   }

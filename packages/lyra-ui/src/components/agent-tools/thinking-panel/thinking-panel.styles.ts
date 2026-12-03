@@ -162,7 +162,7 @@ export const styles = css`
   [part="body"]:hover:not(:focus-visible) {
     outline-width: var(
       --lr-thinking-panel-body-hover-outline-width,
-      var(--lr-focus-ring-width)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-focus-ring-width))
     );
     outline-style: var(
       --lr-thinking-panel-body-hover-outline-style,
@@ -170,7 +170,7 @@ export const styles = css`
     );
     outline-color: var(
       --lr-thinking-panel-body-hover-outline-color,
-      var(--lr-color-border)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     ${focusRingOffsetFrom('--lr-thinking-panel-body-hover-outline-offset', 'inward')}
   }

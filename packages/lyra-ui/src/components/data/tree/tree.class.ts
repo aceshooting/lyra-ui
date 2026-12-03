@@ -1,3 +1,4 @@
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { applyHierarchySourceEffects, captureHierarchySourceEffects, hierarchySourceSummary } from '../../../internal/hierarchy-summary-source.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -99,16 +100,16 @@ type MutableTreeNodeData = {
 };
 
 function arrayLength(value: unknown): number {
-  return Array.isArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+  return isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
 }
 
 function normalizeBadges(value: unknown): { badges?: readonly TreeBadge[]; truncated: boolean } {
-  if (!Array.isArray(value)) return { truncated: value !== undefined };
+  if (!isRuntimeArray(value)) return { truncated: value !== undefined };
   const badges: TreeBadge[] = [];
   const length = arrayLength(value);
   for (let index = 0; index < Math.min(length, TREE_BADGE_LIMIT); index++) {
     const raw = readOwnDataValue(value, String(index));
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    if (!isSafeNonArrayObject(raw)) continue;
     const text = readOwnDataValue(raw, 'text');
     if (typeof text !== 'string') continue;
     const rawTone = readOwnDataValue(raw, 'tone');
@@ -188,7 +189,7 @@ function normalizeTreeData(input: unknown, previous: readonly LyraTreeNodeData[]
   truncated: boolean;
   limitReached: boolean;
 } {
-  if (!Array.isArray(input)) {
+  if (!isRuntimeArray(input)) {
     return {
       data: EMPTY_TREE_DATA,
       declaredChildrenAtPath: new Map(),
@@ -233,7 +234,7 @@ function normalizeTreeData(input: unknown, previous: readonly LyraTreeNodeData[]
     const raw = readOwnDataValue(job.source, String(job.index++));
     inspected++;
     if (inspected === TREE_MAX_INSPECTED_POSITIONS) truncated = true;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    if (!isSafeNonArrayObject(raw)) {
       truncated = true;
       identityFilteredCollections.add(job.target);
       continue;

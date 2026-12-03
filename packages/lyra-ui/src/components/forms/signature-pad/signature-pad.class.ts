@@ -24,7 +24,7 @@ import { installFormControlLabelSupport } from '../../../internal/form-control-l
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { capturePointer } from '../../../internal/pointer-capture.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { dispatchNativeEvent } from '../../../internal/native-event-relay.js';
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
@@ -629,10 +629,11 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
 
   private onClear(): void {
     if (this.inactive || this.readonly || this._strokes.length === 0) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.applyStrokes(EMPTY);
     this.userChange();
     this.emit('lr-clear');
-    this.surface?.focus();
+    if (retainsFocus()) this.surface?.focus();
   }
 
   override render(): TemplateResult {

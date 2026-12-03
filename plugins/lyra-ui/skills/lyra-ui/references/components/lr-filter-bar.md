@@ -9,13 +9,17 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 30 parts, 4 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 30 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `controls`: `--lr-filter-bar-gap`; `end`: `--lr-filter-bar-gap`; `field`: `--lr-filter-bar-field-basis`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-filter-bar`
+
+A checkbox-menu trigger reserves space for the field name. Long selection summaries ellipsize in the remaining space.
+
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
 Dashboard filter row that composes Lyra inputs and removable chips, with reset and loading states.
 
@@ -198,6 +202,7 @@ baked-in label text is visible or screen-reader-only).
 
 `field` wraps one filter's composed control and its validation spacer inside `controls`; its
 flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-size-12rem)`).
+`--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
 `end` slot, the reset button, and the loading status in the `controls` row. Both are byte-identical
 to the previous hardcoded values when unset. `--lr-filter-bar-control-height` gives every filter

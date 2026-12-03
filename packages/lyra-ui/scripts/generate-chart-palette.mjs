@@ -16,6 +16,7 @@
 // ramp: an evenly-lit categorical ramp cannot satisfy the constraint at all.
 // Run: node scripts/generate-chart-palette.mjs
 
+import { checkAdjacentLightChartSeries } from './chart-palette-contract.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assertCanonicalPalette, canonicalPaletteColor, readCanonicalPalette, srgbToLinear, linearToSrgb, toSrgbHex as toHex } from './palette-canonical.mjs';
 import { dirname, join } from 'node:path';
@@ -142,9 +143,14 @@ function solve(surface, mode) {
   if (separation < CVD_TARGET) {
     throw new Error(`the ${mode} ramp only reached ${separation.toFixed(3)} separation, below ${CVD_TARGET}`);
   }
-  // Order by lightness so consecutive series indices read as a deliberate progression rather than
-  // the arbitrary order the search happened to find them in.
-  return chosen.sort((a, b) => (dark ? luminance(b) - luminance(a) : luminance(a) - luminance(b)));
+  const sorted = chosen.sort((a, b) => dark ? luminance(b) - luminance(a) : luminance(a) - luminance(b));
+  if (dark) return sorted;
+  // Alternate lower and upper luminance halves so adjacent thin marks differ in tone.
+  const half = sorted.length / 2;
+  const alternating = sorted.slice(0, half).flatMap((hex, index) => [hex, sorted[index + half]]);
+  const findings = checkAdjacentLightChartSeries(alternating);
+  if (findings.length) throw new Error(findings.join('\n'));
+  return alternating;
 }
 
 /**

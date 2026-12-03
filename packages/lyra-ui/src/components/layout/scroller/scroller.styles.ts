@@ -194,12 +194,12 @@ export const styles = css`
   [part="viewport"]:hover:not(:focus-visible) {
     outline-width: var(
       --lr-scroller-hover-outline-width,
-      var(--lr-border-width-thin)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))
     );
     outline-style: var(--lr-scroller-hover-outline-style, solid);
     outline-color: var(
       --lr-scroller-hover-outline-color,
-      var(--lr-color-border)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     ${focusRingOffsetFrom('--lr-scroller-hover-outline-offset')}
   }

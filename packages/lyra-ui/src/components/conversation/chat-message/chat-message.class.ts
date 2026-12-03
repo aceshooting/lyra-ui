@@ -8,7 +8,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon, retryIcon } from '../../../internal/icons.js';
 import { formatTimeOfDay } from '../../../internal/intl-cache.js';
 import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
-import { activeElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, activeElementIn } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { styles } from './chat-message.styles.js';
@@ -422,8 +422,9 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     // render. Emit first so a no-op or asynchronous listener leaves focus on
     // the still-actionable button; only a synchronous accepted transition
     // moves focus to the always-rendered bubble before the next render.
+    const retainsFocus = captureFocusContinuity(this);
     this.emit('lr-message-retry', { messageId: this.messageId || undefined });
-    if (this.status !== 'failed') this.bubbleEl?.focus();
+    if (retainsFocus() && this.status !== 'failed') this.bubbleEl?.focus();
   };
 
   private authorLabel(): string {

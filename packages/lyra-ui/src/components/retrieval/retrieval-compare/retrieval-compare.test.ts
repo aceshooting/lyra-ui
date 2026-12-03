@@ -543,3 +543,10 @@ it('paints plain rows on both hover and press', async () => {
     await resetMouse();
   }
 });
+
+it('aligns the text column across rows with different label widths', async () => {
+  const el = await fixture(html`<lr-retrieval-compare style="inline-size: 900px" .sets=${[{ id: 'ranked', label: 'Results', chunks: [chunk('a', 1, 1), chunk('b', 0, 10000)] }]}></lr-retrieval-compare>`);
+  const cells = [...el.shadowRoot!.querySelectorAll('[part="chunk-title"]')];
+  expect(cells).to.have.length(2);
+  expect(cells[0]!.getBoundingClientRect().left).to.be.closeTo(cells[1]!.getBoundingClientRect().left, 1);
+});

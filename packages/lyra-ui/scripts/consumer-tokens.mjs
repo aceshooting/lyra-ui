@@ -1,0 +1,144 @@
+import { globSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { extname, join, relative, resolve, sep } from 'node:path';
+
+const usage = `Usage: lyra-ui check-tokens [path or glob ...]
+Check CSS, TypeScript and HTML for unknown Lyra custom property names.
+Directories are scanned recursively. Quote globs to expand them inside the CLI.
+With no arguments, scan the current directory. Exit 1 for findings, 2 for input errors.`;
+
+const extensions = new Set(['.css', '.ts', '.tsx', '.html']);
+const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
+const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
+
+function inventory() {
+  const require = createRequire(import.meta.url);
+  const read = name => JSON.parse(readFileSync(require.resolve('@aceshooting/lyra-ui/' + name), 'utf8'));
+  const tokens = new Set();
+  const visit = group => {
+    const meta = group.$extensions?.['com.aceshooting.lyra'];
+    if (meta?.cssCustomProperty) tokens.add(meta.cssCustomProperty);
+    if (meta?.compatibility?.name) tokens.add(meta.compatibility.name);
+    // A group can also be a token, e.g. color.text alongside color.text.quiet.
+    if (group.$root) visit(group.$root);
+    for (const [key, value] of Object.entries(group)) {
+      if (!key.startsWith('$') && value && typeof value === 'object') visit(value);
+    }
+  };
+  visit(read('design-tokens.json'));
+  for (const module of read('custom-elements.slim.json').modules) {
+    for (const declaration of module.declarations ?? []) {
+      for (const property of declaration.cssProperties ?? []) tokens.add(property.name);
+    }
+  }
+  return [...tokens].sort();
+}
+
+function sourceFiles(targets) {
+  const files = new Set();
+  const visit = (target, found) => {
+    const info = lstatSync(target);
+    if (info.isFile() && extensions.has(extname(target).toLowerCase())) found.add(resolve(target));
+    if (!info.isDirectory()) return;
+    for (const entry of readdirSync(target, { withFileTypes: true })) {
+      if (entry.isSymbolicLink() || entry.name.startsWith('.') || (entry.isDirectory() && ignoredDirectory(entry.name))) continue;
+      visit(join(target, entry.name), found);
+    }
+  };
+  for (const target of targets) {
+    const found = new Set();
+    if (lstatSync(target, { throwIfNoEntry: false })) {
+      visit(target, found);
+    } else {
+      const matches = globSync(target, {
+        exclude: path => String(path).split(sep).some(part => part && part !== '.' && part !== '..' && ignoredDirectory(part)),
+      });
+      // A matched directory does not widen a glob to files outside the pattern.
+      for (const match of matches) {
+        if (extensions.has(extname(match).toLowerCase()) && lstatSync(match).isFile()) found.add(resolve(match));
+      }
+    }
+    if (!found.size) throw new Error(`No source files matched ${target}`);
+    for (const file of found) files.add(file);
+  }
+  return [...files].sort();
+}
+
+function distance(left, right) {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let current = new Array(right.length + 1);
+  for (let i = 0; i < left.length; i++) {
+    current[0] = i + 1;
+    for (let j = 0; j < right.length; j++) {
+      current[j + 1] = Math.min(previous[j + 1] + 1, current[j] + 1, previous[j] + Number(left[i] !== right[j]));
+    }
+    [current, previous] = [previous, current];
+  }
+  return previous[right.length];
+}
+
+function nearest(name, names) {
+  let best;
+  let score = Infinity;
+  for (const candidate of names) {
+    if (Math.abs(name.length - candidate.length) >= score) continue;
+    const edits = distance(name, candidate);
+    if (edits < score) {
+      best = candidate;
+      score = edits;
+    }
+  }
+  return best;
+}
+
+function sourceTokens(text, file) {
+  // Retain original UTF-16 offsets and newlines for editor diagnostics.
+  const blank = comment => comment.replace(/[^\r\n]/g, ' ');
+  let content = text.replace(/\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$)/g, blank);
+  if (/\.tsx?$/i.test(file)) content = content.replace(/(^|\s)\/\/[^\n\r]*/gm, blank);
+  const pattern = /(?<![\w-])var\(\s*(--lr-[\w-]+)(?=\s*[,)])|(?<![\w-])(--lr-[\w-]+)(?=\s*:)|(['"])(--lr-[\w-]+)\3(?=\s*:)|\b(?:setProperty|getPropertyValue|removeProperty)\(\s*(['"])(--lr-[\w-]+)\5/g;
+  const tokens = [];
+  let line = 1;
+  let lineStart = 0;
+  let newline = content.indexOf('\n');
+  for (const match of content.matchAll(pattern)) {
+    const name = match[1] ?? match[2] ?? match[4] ?? match[6];
+    const offset = match.index + match[0].indexOf(name);
+    while (newline >= 0 && newline < offset) {
+      line++;
+      lineStart = newline + 1;
+      newline = content.indexOf('\n', lineStart);
+    }
+    tokens.push({ name, line, column: offset - lineStart + 1 });
+  }
+  return tokens;
+}
+
+export function runCheckTokens(args) {
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(usage);
+    return 0;
+  }
+  try {
+    const option = args.find(arg => arg.startsWith('-'));
+    if (option) throw new Error(`Unknown option ${option}`);
+    const files = sourceFiles(args.length ? args : ['.']);
+    const names = inventory();
+    const known = new Set(names);
+    const suggestions = new Map();
+    let findings = 0;
+    for (const file of files) {
+      for (const { name, line, column } of sourceTokens(readFileSync(file, 'utf8'), file)) {
+        if (known.has(name)) continue;
+        if (!suggestions.has(name)) suggestions.set(name, nearest(name, names));
+        console.error(`${relative(process.cwd(), file)}:${line}:${column}: Unknown token ${name}. Did you mean ${suggestions.get(name)}?`);
+        findings++;
+      }
+    }
+    console.log(`Checked ${files.length} file(s), found ${findings} unknown token reference(s).`);
+    return findings ? 1 : 0;
+  } catch (error) {
+    console.error(`check-tokens: ${error.message}`);
+    return 2;
+  }
+}

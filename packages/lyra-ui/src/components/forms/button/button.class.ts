@@ -202,7 +202,9 @@ export interface LyraButtonEventMap {
  * **Undeclared by default**. Quiet and chromatic plain text move toward body text during hover
  * and press to retain contrast against the moving fill; other appearances keep their resting
  * foreground. An explicit override takes precedence in both pointer states.
- * `appearance="link"` ignores it: its own hover rule sets a higher-specificity colour mix instead.
+ * Link appearance uses its own `--lr-button-link-hover-color` and `--lr-button-link-active-color`.
+ * @cssprop --lr-button-link-hover-color - Hovered link text color. Defaults to a hover mix of the link accent.
+ * @cssprop --lr-button-link-active-color - Pressed link text color. Defaults to a press mix of the link accent.
  * @cssprop --lr-button-hover-border-color - Border color of a non-disabled button while hovered.
  * **Undeclared by default**, so it falls back to whatever border colour the active `appearance`
  * already paints at rest — every appearance's current hover border is unchanged until this is set.

@@ -16,6 +16,10 @@
 
 ## `lr-time-zone-picker`
 
+The `start` and `end` slots forward adornments to both compact and searchable triggers.
+
+Use the `start` and `end` slots for inline trigger adornments in both compact and searchable modes. Mark decorative icons `aria-hidden="true"`.
+
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
 

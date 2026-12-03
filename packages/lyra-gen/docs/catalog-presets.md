@@ -24,6 +24,9 @@ The direct exports are `chatCatalog`, `formsCatalog`, `dataCatalog`, `retrievalC
 
 Common roles are `stack`, `row`, `text`, `heading`, `card`, `badge`, `alert`, `empty`, `skeleton`, and `button`. The role lists are explicit; no unreviewed roles are substituted when a host source catalog lacks one of them.
 
+Generated `alert` nodes open by default. Set `open: false` for an alert that starts closed, and
+`closable: true` to let the reader dismiss it.
+
 ### Companion roles for `subsetCatalog()`
 
 `subsetCatalog()` refuses a role whose required child role is not selected (`catalog.dependency`). A parent can declare some child roles optional with `optionalChildren`; leaving one out is accepted and the role is removed from that parent's allowed children, so a generated `button` under `alert` in a read-only subset is rejected by `validateView()` (`children.type`, or `children.forbidden` when no child remains) instead of being accepted as an unknown role.
@@ -182,6 +185,25 @@ const prompt = buildCatalogPrompt(catalog);
 
 ## Live dashboard roles (opt-in overlay)
 
+Use a `board` to arrange panels in one, two or three columns as the board's container grows.
+A `metric-row` occupies the full board width and gives its `stat` children equal tracks that
+wrap as needed. Place metric rows before the panels to make a KPI strip. A panel accepts an
+optional `span` of `1` (the default), `2` or `'full'`. A two-column panel collapses to a single
+track on narrow boards. Set the span when building the document for a wide chart or table.
+
+```js
+const board = {
+  id: 'activity', type: 'board', children: [
+    { id: 'metrics', type: 'metric-row', children: [
+      { id: 'visits', type: 'stat', props: { label: 'Visits', value: '1,204' } },
+      { id: 'alerts', type: 'stat', props: { label: 'Alerts', value: '6' } },
+    ] },
+    { id: 'latest', type: 'panel', props: { label: 'Latest activity', span: 2 },
+      children: [{ id: 'activity-note', type: 'text', text: 'Traffic increased this week.' }] },
+  ],
+};
+```
+
 `dashboardCatalog(base = initialCatalog)` returns a new catalog with id `${base.id}+dashboard`
 (built-in: `lyra-reviewed+dashboard`) and the base version, adding reviewed roles for live
 dashboards. Every role renders from plain bounded JSON; formatters, callbacks, colors, server modes
@@ -199,13 +221,38 @@ returns the same role for a host-assembled catalog.
 | --- | --- |
 | Metrics and status | `gauge` (up to 8 `thresholds`), `sparkline` (1-500 `values`), `progress-bar`, `progress-ring`, `budget-meter`, `number-ticker`, `funnel` (1-12 `stages`, optional `comparison`), `poll-status` |
 | Structure | `panel` (titled card, maximize on by default), `tabs` with `tab` (slot `nav`, `panel`) and `tab-panel` (`name`), `details`, `timeline` with `timeline-item` (ISO `timestamp`) |
-| Charts | `series-chart` (`lr-chart`: up to 8 series over 200 categories, stacked, area, horizontal, pie, radar or a second axis), `treemap` (three levels), `sankey` (50 nodes, 200 links), `word-cloud` (200 words) |
+| Charts | `series-chart` (`lr-chart`: up to 8 series over 200 categories, stacked, area, horizontal, pie, radar or a second axis), `treemap` (three levels), `sankey` (50 nodes, 200 links), `word-cloud` (200 words), `tile-map` (up to 256 named values on Europe, world, US state or custom grids) |
 | Data and controls | `heatmap` (matrix up to 50 by 50), `data-grid` (16 columns `c0`-`c15`, 500 rows, client-side only), `time-range` (binds `start`/`end`), `filter-bar` (up to 12 select filters, binds `value`) |
 | Values and status | `format-number`, `format-date`, `relative-time`, `format-bytes` (raw values, reader-locale formatting), `callout`, `tag`, `chip`, read-only `rating`, `kbd`, `divider`, `avatar`, `avatar-group` (initials only; images are never generated) |
 | More charts | `donut-chart`, `radial-chart`, `radar-chart`, `horizontal-bar`, `bar-list` (orientation fixed by the trusted adapter), `bubble-chart`, `category-bar`, `tracker` (theme colour tokens only), `chord` |
 | Rich answers and controls | `markdown` (raw HTML shown as text, links and images as plain text), `context-meter`, `stream-status`, `generation-metrics`, bounded `graph` (200 nodes, 400 edges) and `mind-map`, and state-bound controls `segmented`, `toggle-group`, `checkbox-group`, `radio-group`, `number-input`, `date-input` |
 | Technical answers | `code-block`, `json-viewer` (bounded JSON), `diff-view`, `test-results`, `trace-tree`, `span-waterfall` (500 spans) |
 | Structure and statistics | `accordion` with `accordion-item`, read-only `tree` (three levels), `box-plot`, `histogram` (2000 values), `scatter-chart` (1000 points per series) |
+
+The `bar-list`, `treemap` and `slider` roles accept a declarative `format` object. Set
+`style` to `decimal`, `currency`, `percent` or `unit`. For example,
+`"format": {"style":"currency","currency":"EUR","maximumFractionDigits":0}` displays
+whole euros in the view's locale. Unit formats require a supported `unit` and accept
+`unitDisplay`. Percent uses fractions (0.25 displays as 25% in English). Set
+`notation` to `compact` for abbreviated magnitudes. Numeric row values stay available for
+ranking and layout. The adapter supplies the display callback.
+
+To filter a generated grid as the user types, give a `search` node
+`props: { label: 'Filter rows', withoutMode: true }` and `bindings: { query: '/filter' }`.
+Set `reads: { searchTerm: '/filter' }` on the `data-grid` node. The search field omits
+the retrieval modes. The grid updates as the user types a filter of up to 256 characters.
+
+For a matrix heatmap with long row names, set `"rowLabelWidth": "auto"` in the node's
+`props`. The component measures the labels and limits the gutter to 40% of the host width.
+To align multiple heatmaps, set a CSS-pixel width such as `"rowLabelWidth": 96`.
+Generated views accept widths from 0 through 512, including fractional values. Omitting
+the property preserves the built-in 60px gutter.
+
+Set `"fitToWidth": true` for cells that follow the panel width. Optional
+`minCellSize` and `maxCellSize` bound fitted cells to 4–128 CSS pixels. Use
+`cellRadius` (0–12 CSS pixels) to round cells and `colLabelInterval` (integer 1–12)
+to show every Nth column label from the first column. Omitting these settings keeps
+the heatmap's ordinary layout.
 
 `liveDashboardCatalog` (id `lyra-reviewed+dashboard/live`) narrows the overlay to
 `liveDashboardRoles`: the common layout roles, `panel`, `stat`, `table`, `chart`, the `slider`, `switch` and
@@ -214,8 +261,8 @@ relative-time formatting, callouts and tags, with no actions. The full overlay i
 prompt budget; select a preset or `subsetCatalog()` it per request. Controls drive other panels without a
 new revision through `reads`, and host data streams reach them through `liveReads` and `.liveData`.
 
-`mapCatalog(base, { mapStyle })` adds a `map` role (`lr-map`) with id `${base.id}+map`. The host
-supplies the basemap style; the adapter assigns it as `mapStyle`, and it never appears in the prompt
+`mapCatalog(base, { mapStyle, mapStyleDark? })` adds a `map` role (`lr-map`) with id `${base.id}+map`. The host
+supplies the default basemap and can supply a dark basemap for the effective scheme. The adapter assigns these styles to the map, and neither appears in the prompt
 or the generated schema. Generated content supplies only `label`, `center` (`[longitude, latitude]`),
 `zoom` (0-22) and at most 500 labelled `markers`; marker HTML, colors, tiles and engines are refused.
 With `regions: { geojson, idProperty, palette? }` (1-1000 features, each with a unique string id),
@@ -237,3 +284,7 @@ bounded schemas, closed unions become enums, and object data, callbacks, element
 URL-like members are listed for review instead of being exposed. The draft is never registered;
 `check:catalog` proves every overlay role against the component's declared types, and the browser
 conformance suite renders each one in both directions, under reduced motion and with axe.
+
+The `chart` role accepts `valueAxisGutter` (0–1024 pixels or `"auto"`) and
+`maxLabels` (1–200 or `"auto"`). Automatic sizing fits formatted value ticks
+and thins category labels to the available width.

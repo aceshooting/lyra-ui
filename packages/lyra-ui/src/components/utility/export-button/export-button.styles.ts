@@ -71,6 +71,8 @@ export const styles = css`
     font: inherit;
     font-size: var(--_lr-export-button-font-size, inherit);
     font-weight: var(--lr-export-button-font-weight, inherit);
+    text-transform: var(--lr-export-button-text-transform, none);
+    letter-spacing: var(--lr-export-button-letter-spacing, normal);
     ${iconHitTarget}
     cursor: pointer;
     ${interactiveTransition}

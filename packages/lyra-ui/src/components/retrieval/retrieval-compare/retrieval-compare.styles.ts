@@ -33,16 +33,22 @@ export const styles = css`
     font-size: var(--lr-font-size-m);
   }
   [part='chunks'] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--lr-space-s);
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  [part='chunks'] > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
   [part~='chunk'] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     gap: var(--lr-space-xs) var(--lr-space-s);
     inline-size: 100%;
     box-sizing: border-box;

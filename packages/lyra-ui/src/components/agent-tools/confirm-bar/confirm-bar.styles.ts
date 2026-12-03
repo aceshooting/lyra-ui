@@ -29,8 +29,8 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-s);
     padding: var(--lr-space-m);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
-    border-radius: var(--lr-radius);
+    border: var(--lr-border-width-thin) solid var(--lr-confirm-bar-border-color, var(--lr-color-border-subtle));
+    border-radius: var(--lr-confirm-bar-radius, var(--lr-radius));
     /* The RESTING frame's own hook, alongside the dense tier's existing padding/gap levers --
        the default tier every approval prompt actually renders was the only one with no
        component-specific override, so retinting one embedded bar meant a ::part(base) rule or an
@@ -38,10 +38,11 @@ export const styles = css`
     background: var(--lr-confirm-bar-bg, var(--lr-color-surface));
   }
   :host([variant='danger']) [part='base'] {
-    border-color: var(--lr-color-danger);
+    border-color: var(--lr-confirm-bar-border-color, var(--lr-color-danger));
   }
   [part='heading'] {
-    font-weight: var(--lr-font-weight-semibold);
+    font-size: var(--lr-confirm-bar-heading-font-size, inherit);
+    font-weight: var(--lr-confirm-bar-heading-font-weight, var(--lr-font-weight-semibold));
     color: var(--lr-color-text);
   }
   [part='tool-name'] {

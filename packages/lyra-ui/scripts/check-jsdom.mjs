@@ -26,11 +26,12 @@ if (!existsSync(path.join(packageDir, 'dist', 'testing', 'jsdom-shims.js'))) {
   process.exit(1);
 }
 
-const { installJsdomShims } = await import(dist('testing/jsdom-shims.js'));
+const { installJsdomBrowserApiShims, installJsdomShims } = await import(dist('testing/index.js'));
 
 // 1. Plain Node.
 assert.equal(typeof globalThis.Document, 'undefined', 'the check starts without DOM globals');
-installJsdomShims()();
+installJsdomShims({ browserApis: true })();
+installJsdomBrowserApiShims()();
 assert.equal(typeof globalThis.Document, 'undefined', 'the shim adds nothing outside jsdom');
 
 // The globals a jsdom test environment exposes. Node's own Event, EventTarget, AbortSignal and
@@ -38,6 +39,11 @@ assert.equal(typeof globalThis.Document, 'undefined', 'the shim adds nothing out
 // from its navigator.
 const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
 const { window } = dom;
+const { adoptStyles } = await import('@aceshooting/lyra-ui/utilities/adopted-styles.js');
+assert.equal(typeof globalThis.Node, 'undefined');
+const detachedDocument = window.document.implementation.createHTMLDocument();
+assert.equal(adoptStyles(detachedDocument, 'body { color: inherit }'), false);
+assert.equal(adoptStyles(detachedDocument.body.attachShadow({ mode: 'open' }), ':host { display: block }'), false);
 const replaced = new Set(['window', 'self', 'document', 'navigator', 'location', 'Event', 'EventTarget', 'CustomEvent', 'MessageEvent', 'DOMException', 'AbortController', 'AbortSignal']);
 for (const key of Object.getOwnPropertyNames(window)) {
   if (key in globalThis && !replaced.has(key)) continue;
@@ -48,7 +54,16 @@ window.addEventListener('error', (event) => errors.push(event.error ?? event.mes
 process.on('unhandledRejection', (reason) => errors.push(reason));
 
 const hadAdoption = 'adoptedStyleSheets' in window.Document.prototype;
+const mediaBefore = window.matchMedia;
+const animateBefore = window.Element.prototype.animate;
+const canvasBefore = window.HTMLCanvasElement.prototype.getContext;
 const restore = installJsdomShims();
+assert.equal(window.matchMedia, mediaBefore, 'base setup does not opt in to browser APIs');
+const restoreBrowserApis = installJsdomShims({ browserApis: true });
+assert.equal(window.matchMedia('(forced-colors: active)').matches, false);
+assert.equal(window.HTMLCanvasElement.prototype.getContext, canvasBefore, 'preserves the canvas binding');
+assert.equal((await document.createElement('span').animate([]).finished).playState, 'finished');
+assert.deepEqual(new window.IntersectionObserver(() => {}).takeRecords(), []);
 assert.ok('adoptedStyleSheets' in document, 'Document has adoptedStyleSheets');
 assert.ok('adoptedStyleSheets' in window.ShadowRoot.prototype, 'ShadowRoot has adoptedStyleSheets');
 assert.equal(typeof window.CSSStyleSheet.prototype.replaceSync, 'function', 'constructed sheets can be filled');
@@ -95,14 +110,29 @@ const input = elements[4];
 input.required = true;
 await settled(input.updateComplete, 'lr-input update');
 assert.equal(input.checkValidity(), false, 'a required empty lr-input is invalid');
-input.value = 'Ada';
+const { typeIntoControl, chooseRadio, setChecked } = await import('@aceshooting/lyra-ui/testing');
+await typeIntoControl(input, 'Ada');
+assert.equal(input.value, 'Ada');
+await setChecked(elements[3], true);
+assert.equal(elements[3].checked, true);
+await import('@aceshooting/lyra-ui/components/lr-radio-group.js');
+await import('@aceshooting/lyra-ui/components/lr-radio.js');
+const group = document.createElement('lr-radio-group');
+group.innerHTML = '<lr-radio value="email">Email</lr-radio>';
+document.body.append(group);
+await chooseRadio(group, 'email');
+assert.equal(group.value, 'email');
 await settled(input.updateComplete, 'lr-input update');
 assert.equal(input.checkValidity(), true, 'a filled lr-input is valid');
+document.body.replaceChildren();
 assert.deepEqual(errors.map(String), [], 'no error under jsdom');
 
 // 4. Restore.
+restoreBrowserApis();
+assert.equal(window.matchMedia, mediaBefore, 'restore removes shimmed media queries');
+assert.equal(window.Element.prototype.animate, animateBefore, 'restore removes shimmed animations');
+assert.equal(window.HTMLCanvasElement.prototype.getContext, canvasBefore);
 restore();
 if (!hadAdoption) assert.ok(!('adoptedStyleSheets' in window.Document.prototype), 'restore() removes the shim');
-document.body.innerHTML = '';
 window.close();
 console.log(`check-jsdom: ${elements.length} components rendered under jsdom with the shim; token layer adopted.`);

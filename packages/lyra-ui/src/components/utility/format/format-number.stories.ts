@@ -11,3 +11,6 @@ export const CurrencyAndPercent: StoryObj = {
     <p><lr-format-number value="0.375" type="percent" maximum-fraction-digits="1"></lr-format-number></p>
   `,
 };
+export const EngineeringUnits: StoryObj = {
+  render: () => html`<lr-format-number locale="fr" scale="si" unit="Wh" value="1500000"></lr-format-number>`,
+};

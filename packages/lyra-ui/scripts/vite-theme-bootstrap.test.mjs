@@ -34,6 +34,11 @@ test('inserts the classic script immediately after the charset declaration', () 
   assert.doesNotMatch(html, /type=|async|defer/, 'the bootstrap stays a synchronous classic script');
 });
 
+test('places profile defaults in an escaped classic script attribute', () => {
+  const html = configured({ defaults: { look: 'shadcn', accent: null } }).transformIndexHtml(page);
+  assert.match(html, /data-lr-theme-defaults="\{&quot;look&quot;:&quot;shadcn&quot;,&quot;accent&quot;:null\}"/);
+});
+
 test('opts into loading looks below the configured base', () => {
   const plugin = configured({ optionalLooks: true }, { base: '/app/' });
   const html = plugin.transformIndexHtml(page);
@@ -54,6 +59,25 @@ test('serializes configuration as escaped data-lr-* attributes', () => {
 test('honours base and a custom file name', () => {
   assert.match(configured({ fileName: 'assets/boot.js' }, { base: '/app/' }).transformIndexHtml(page), /src="\/app\/assets\/boot\.js"/);
   assert.match(configured({}, { base: './' }).transformIndexHtml(page), /src="\.\/lyra-theme-bootstrap\.js"/);
+});
+
+test('places the bootstrap after charset and every document-head CSP policy in either order', () => {
+  const charset = '<meta charset="utf-8">';
+  const policy = '<META content="default-src &apos;self&apos;" HTTP-EQUIV = "Content-Security-Policy">';
+  const another = "<meta http-equiv='content-security-policy' content='img-src https:'>";
+  const bootstrap = '<script src="/lyra-theme-bootstrap.js"></script>';
+  for (const metadata of [charset + policy, policy + charset, policy + charset + another, another]) {
+    const tail = '<title>Page</title></head><body></body>';
+    assert.equal(configured().transformIndexHtml('<head>' + metadata + tail), '<head>' + metadata + bootstrap + tail);
+  }
+});
+
+test('anchors to active document metadata when templates, comments or raw text contain meta markup', () => {
+  const head = '<head><meta charset=utf-8>';
+  const inert = '<!-- <meta http-equiv="Content-Security-Policy"> -->' +
+    '<template><meta http-equiv="Content-Security-Policy"></template>' +
+    '<script type="application/json">"<meta charset=utf-8>"</script></head>';
+  assert.equal(configured().transformIndexHtml(head + inert), head + '<script src="/lyra-theme-bootstrap.js"></script>' + inert);
 });
 
 test('falls back to the start of head, then to a head-prepend tag, without a charset declaration', () => {

@@ -124,6 +124,15 @@ describe('disabled', () => {
 
 // -- pill / corner radius ----------------------------------------------------
 
+it('sets scoped border width and line height on a chip', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-chip style="--lr-chip-border-width: 0; --lr-chip-line-height: 23px">Review</lr-chip>`);
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  expect(getComputedStyle(base).borderBlockStartWidth).to.equal('0px');
+  expect(getComputedStyle(base).lineHeight).to.equal('23px');
+  el.style.removeProperty('--lr-chip-border-width');
+  expect(parseFloat(getComputedStyle(base).borderBlockStartWidth)).to.be.greaterThan(0);
+});
+
 describe('pill', () => {
   const radius = (el: LyraChip): string =>
     getComputedStyle(el.shadowRoot!.querySelector('[part="base"]') as HTMLElement).borderRadius;

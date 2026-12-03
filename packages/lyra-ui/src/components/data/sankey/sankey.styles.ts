@@ -40,9 +40,11 @@ export const styles = css`
   [part='node-label'],
   [part='link-label'] {
     box-sizing: border-box;
+    max-inline-size: var(--lr-sankey-label-max-size, 100%);
     padding-inline: var(--lr-space-2xs);
     color: var(--lr-color-text);
-    background: color-mix(in oklab, var(--lr-color-surface) 85%, transparent);
+    paint-order: stroke fill;
+    -webkit-text-stroke: var(--lr-size-2px) var(--lr-color-surface);
     font-size: var(--lr-font-size-xs);
     line-height: var(--lr-line-height-compact);
     overflow: hidden;
@@ -55,18 +57,19 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
   }
 
-  /* Node label boxes are placed on a physical side of their bar in SVG coordinates. */
-  [part='node-label']:where([data-align='left']) {
-    /* policy-allow(physical-css): the label hugs the bar to its physical left */
-    text-align: left;
+  [part='node-label'] {
+    unicode-bidi: isolate;
+    margin-inline-end: auto;
+    text-align: start;
   }
 
-  [part='node-label']:where([data-align='right']) {
-    /* policy-allow(physical-css): the label hugs the bar to its physical right */
-    text-align: right;
+  [part='node-label']:where([data-align='end']) {
+    margin-inline: auto 0;
+    text-align: end;
   }
 
   [part='link-label'] {
+    margin-inline: auto;
     text-align: center;
   }
 

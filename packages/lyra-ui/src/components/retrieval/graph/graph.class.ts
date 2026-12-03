@@ -1262,6 +1262,25 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   // `loadLibrary` field/rationale exactly.
   private loadLibrary: () => Promise<D3Modules | null> = loadD3;
   private libraryLoad?: Promise<void>;
+  private deferredCamera?: (ready: boolean) => void;
+
+  private finishDeferredCamera(ready: boolean): void {
+    const resume = this.deferredCamera;
+    this.deferredCamera = undefined;
+    if (resume) {
+      this.syncHostResizeObserver();
+      resume(ready);
+    }
+  }
+
+  private cameraNeedsLayout(): boolean {
+    return !this.hasUpdated || this.loading || !this.clientWidth || !this.clientHeight;
+  }
+
+  private resumeMeasuredCamera(): void {
+    if (this.deferredCamera && !this.cameraNeedsLayout()) this.finishDeferredCamera(true);
+  }
+
   // Invalidates a lazy-load callback when this element disconnects/reconnects. A stale callback
   // must not rebuild a freshly reconnected graph from the previous mount's lifecycle.
   private loadGeneration = 0;
@@ -1571,6 +1590,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         edges: new Map(edges.map((edge) => [graphLinkIdentity(edge), resolve(sanitizeNodeColor(edge.color) ?? edgeDefault)])),
         visibleEdges: new Set(edges.filter((edge) => this.isInteractiveLink(edge, resolve, edgeDefault)).map(graphLinkIdentity)),
         text: resolve(css.getPropertyValue('--lr-color-text').trim()),
+        labelHalo: resolve(css.getPropertyValue('--lr-color-surface').trim()),
         selected: resolve(css.getPropertyValue('--lr-graph-selected-color').trim() || css.getPropertyValue('--lr-color-success').trim()),
         font: css.getPropertyValue('--lr-font').trim() || css.fontFamily,
         fontSize: this.edgeLabelFontPx(),
@@ -1781,6 +1801,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.finishDeferredCamera(false);
     this.sourceRestoreFocus = null;
     this.sourceNavigation++; this.sourceEpoch++; this.sourceInputs = undefined; this.sourcePageInputs = undefined;
     super.disconnectedCallback();
@@ -2378,6 +2399,14 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       }
       return focused ?? false;
     }
+    this.finishDeferredCamera(false);
+    if (!this.loadFailed && (!this.hasUpdated || this.isConnected) && this.cameraNeedsLayout()) {
+      const ready = await new Promise<boolean>(resolve => {
+        this.deferredCamera = resolve;
+        if (this.isConnected) this.syncHostResizeObserver();
+      });
+      if (!ready || !currentSource() || this.view !== '2d' || !this.isConnected) return false;
+    }
     const node = this.simNodes.find((n) => n.id === id);
     if (!node || !this.d3 || !this.zoomedEl || !this.zoomBehavior) return false;
     const current = this.d3.zoomTransform(this.zoomedEl);
@@ -2412,6 +2441,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (this.spatial) this.spatial.fit(options?.padding);
       // The renderer's canvas is only measurable after the update that paints it.
       else if (this.isConnected) void this.ensureSpatial().then(() => this.updateComplete).then(() => { if (this.isConnected && this.view !== '2d') this.spatial?.fit(options?.padding); });
+      return;
+    }
+    this.finishDeferredCamera(false);
+    if (!this.loadFailed && (!this.hasUpdated || this.isConnected) && this.cameraNeedsLayout()) {
+      this.deferredCamera = ready => { if (ready) this.fit(options); };
+      if (this.isConnected) this.syncHostResizeObserver();
       return;
     }
     if (
@@ -2513,7 +2548,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   private syncHostResizeObserver(): void {
-    if (this.view !== '2d' || (this.renderer !== 'canvas' && this.fitTo !== 'container')) {
+    if (this.view !== '2d' || (this.renderer !== 'canvas' && this.fitTo !== 'container' && !this.deferredCamera)) {
       this.hostResizeObserver?.disconnect();
       this.hostResizeObserver = undefined;
       this.hostResizeObserverDocument = undefined;
@@ -2554,6 +2589,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       // surface that does not exist; `applyCanvasInteractions()` marks it dirty the moment it
       // does. `canvasEl` is a live @query, so this tracks the rendered tree rather than a flag.
       if (this.renderer === 'canvas' && this.canvasEl) this.markCanvasDirty();
+      if (this.zoomedEl) this.resumeMeasuredCamera();
     });
     this.hostResizeObserverDocument = this.ownerDocument;
     this.hostResizeObserver.observe(this);
@@ -3664,6 +3700,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loadFailed || this.view !== '2d') this.finishDeferredCamera(false);
     if (this.sourceMode) this.childRegistration = loadLazyChildren(GRAPH_CHILDREN, this.renderRoot) ?? this.childRegistration;
     this.publishSourceComposition();
     if (this.sourceMode && !this.sourcePages.state.pending && this.sourceRestoreFocus) {
@@ -3784,6 +3821,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     }
     if (this.renderer === 'canvas' && cursorOnly) this.scheduleCanvasDraw();
     else this.applyCanvasInteractions(changed);
+    this.resumeMeasuredCamera();
     if (this.focusNodeId == null) {
       this.lastAppliedFocusNodeId = null;
     } else if (

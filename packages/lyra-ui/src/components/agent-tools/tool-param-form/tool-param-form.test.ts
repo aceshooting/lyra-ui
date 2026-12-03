@@ -2696,3 +2696,16 @@ describe("lr-tool-param-form contains the composed lr-select's lr-activate", () 
     await containmentCase('notify', '');
   });
 });
+
+it('uses the schema bounds and effective decimal separator in numeric editors', async () => {
+  await import('../../../translations/de.js');
+  const schema = { type: 'object', properties: { amount: { type: 'number', minimum: 1.5, maximum: 3 } } };
+  const host = await fixture<LyraToolParamForm>(html`<lr-tool-param-form locale="de"
+    .schema=${schema} .value=${{ amount: 2.5 }}></lr-tool-param-form>`);
+  const control = field(host, 'amount').querySelector('lr-number-input')!;
+  await control.updateComplete;
+  expect(control.input!.value).to.equal('2,5');
+  control.value = '3.5';
+  await control.updateComplete;
+  expect(control.validity.rangeOverflow).to.equal(true);
+});

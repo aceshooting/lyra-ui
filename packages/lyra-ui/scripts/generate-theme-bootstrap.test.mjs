@@ -20,7 +20,7 @@ const fixtureRoot = mkdtempSync(join(tmpdir(), 'lyra-theme-bootstrap-'));
 function writeBuiltModule(bootstrap) {
   writeFileSync(
     join(fixtureRoot, 'dist', 'theme', 'theme.js'),
-    `export const lyraThemeBootstrap = ${JSON.stringify(bootstrap)};\nexport const other = 1;\n`,
+    `export const lyraThemeBootstrap = ${JSON.stringify(bootstrap)};\nexport const createThemeColorBootstrap = () => 'void 0;';\n`,
   );
 }
 
@@ -120,6 +120,12 @@ try {
   // 3. --check passes immediately after generation.
   const freshCheck = await checkThemeBootstrapAsset(fixtureRoot);
   assert.deepEqual(freshCheck.findings, []);
+
+  const chromeAsset = join(fixtureRoot, 'dist', 'theme', 'theme-color-bootstrap.js');
+  assert.equal(readFileSync(chromeAsset, 'utf8'), 'void 0;');
+  rmSync(chromeAsset);
+  assert.match((await checkThemeBootstrapAsset(fixtureRoot)).findings.join(' '), /theme-color-bootstrap.js is stale/);
+  await generateThemeBootstrapAsset(fixtureRoot);
 
   // 4. A rebuild that changes the exported string (simulating an edit to theme.ts followed by
   // `pnpm build`, but not yet by asset regeneration) must be caught by --check.

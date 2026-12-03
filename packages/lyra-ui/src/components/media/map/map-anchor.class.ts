@@ -1,7 +1,8 @@
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { composedContains, flattenedParentElement } from '../../../internal/composed-tree.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
@@ -10,7 +11,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorSafeArea } from './map-anchor-options.js';
+import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChildOperation, type MapAnchorOwner } from './map-anchor-seam.js';
 import { styles } from './map-anchor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -21,6 +22,7 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 
 
 export interface LyraMapAnchorEventMap {
+  'lr-map-anchor-disconnect': CustomEvent<LyraMapAnchorDisconnectDetail>;
   'lr-map-anchor-dismiss-request': CustomEvent<LyraMapAnchorCloseDetail>;
   'lr-map-anchor-dismiss': CustomEvent<LyraMapAnchorCloseDetail>;
 }
@@ -73,7 +75,11 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  *   `open = false` assignment is a silent state write.
  * @event lr-map-anchor-dismiss - Frozen `detail: { reason }` after an accepted close has set `open`
  *   to false. Not fired when the panel merely hides, or for removal or disconnect.
+ * @event lr-map-anchor-disconnect - Non-cancelable cleanup notification with frozen `{ reason, anchor }`
+ *   after a genuine disconnection. The former owning map also receives the notification. Same-task
+ *   moves are silent, and later reconnection re-arms the anchor for another removal.
  * @csspart base - The positioned panel surface. A `z-index` set on it replaces automatic ordering.
+ * @csspart arrow - The decorative pointer toward the projected coordinate when `arrow` is set.
  * @csspart body - The scrolling content wrapper. The close button owns its
  *   own column at the block-start, inline-end corner, so a slotted header never runs under it and
  *   long details scroll here while the close button stays visible.
@@ -81,6 +87,16 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  *   `Close {label}` (`mapCloseWithLabel`) with the anchor's accessible name, else `Close`.
  * @csspart close-icon - The wrapper of the close glyph.
  * @cssstate placed - Matches while the panel is placed and shown.
+ * @cssprop [--lr-map-anchor-bg=var(--lr-color-surface-overlay)] - Anchored panel background.
+ * @cssprop [--lr-map-anchor-arrow-size=var(--lr-size-0-375rem)] - Height and half the width of the pointer.
+ * @cssprop [--lr-map-anchor-radius=var(--lr-radius)] - Anchored panel corner radius.
+ * @cssprop [--lr-map-anchor-padding=var(--lr-space-m)] - Uniform padding around anchor content.
+ * @cssprop [--lr-map-anchor-shadow=var(--lr-shadow-m)] - Anchored panel shadow.
+ * @cssprop --lr-map-anchor-body-overflow - Anchor body overflow. Defaults to `auto`, or `clip` for the map slot with `anchor-fill`.
+ * @cssprop [--lr-map-anchor-close-position=relative] - Close action positioning. Use `absolute` to remove it from flow.
+ * @cssprop [--lr-map-anchor-close-inset-block-start=auto] - Logical block-start close action offset.
+ * @cssprop [--lr-map-anchor-close-inset-inline-end=auto] - Logical inline-end close action offset.
+ * @cssprop --lr-map-anchor-close-margin - Uniform close action margin. Unset, the standalone anchor uses the shared extra-small space on every edge and the map slot aligns the action to the inline end with an extra-small gap above.
  * @cssprop [--lr-map-anchor-close-reservation=0px] - Extra inline-end padding of `body`, for a
  *   close button moved over the content through `::part(close-button)`. Logical, so it pads the left edge under RTL.
  * @cssprop --lr-map-popup-close-button-active-bg - Pressed background of `close-button`; defaults to a press-mixed `--lr-color-brand-quiet`.
@@ -118,6 +134,9 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   /** Adds a localized close button and nonmodal Escape ownership. `close()` works either way. */
   @property({ type: Boolean, reflect: true }) closable = false;
 
+  /** Shows a decorative pointer toward the projected coordinate. */
+  @property({ type: Boolean, reflect: true }) arrow = false;
+
   /** Accessible name of the panel, which then becomes a group. A host `aria-label` wins. */
   @property() label?: string;
 
@@ -135,10 +154,24 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   private detachment?: MapAnchorDetachment;
   private autofocusPending = false;
   private attachmentRevision = 0;
+  private connectionOwner?: MapAnchorOwner;
+  private formerOwner?: MapAnchorOwner;
+  private removedWithMap = false;
+  private readonly disconnectNotice = new DeferredTeardown(() => {
+    const owner = this.formerOwner;
+    this.formerOwner = undefined;
+    const retained = owner && (owner.contains(this) || composedContains(owner, this));
+    const reason = this.removedWithMap ? 'map-removed' : 'disconnect';
+    // Snapshot the propagation path before dispatch. A listener may reconnect or remove either node.
+    this.emit('lr-map-anchor-disconnect', Object.freeze({ reason, anchor: this }));
+    if (owner && !retained) owner[MAP_ANCHOR_SEAM](this, 'disconnect', reason);
+  });
   private requestingClose = false;
   private readonly unattachedWarning = new OwnedTimeout(this);
 
   override connectedCallback(): void {
+    this.disconnectNotice.cancel();
+    this.formerOwner = undefined;
     this.attachmentRevision += 1;
     super.connectedCallback();
     const parent = this.parentElement as Partial<MapAnchorOwner> | null;
@@ -149,6 +182,10 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.formerOwner = this.owner ?? this.connectionOwner;
+    this.connectionOwner = undefined;
+    this.removedWithMap = this.formerOwner?.isConnected === false;
+    this.disconnectNotice.schedule();
     this.attachmentRevision += 1;
     this.unattachedWarning.cancel();
     super.disconnectedCallback();
@@ -191,6 +228,18 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
       if ((node as HTMLSlotElement).name === 'anchors') owner = host as MapAnchorOwner;
       else detachment = host.localName === this.localName ? 'nested' : 'slot';
       break;
+    }
+    // A direct or wrapped anchor may leave before its map has rendered the anchors slot.
+    this.connectionOwner = owner;
+    if (!owner && detachment === 'map') {
+      for (let child: Element = this; child.parentElement; child = child.parentElement) {
+        const parent = child.parentElement as Partial<MapAnchorOwner>;
+        if (parent.localName === this.localName) break;
+        if (typeof parent[MAP_ANCHOR_SEAM] === 'function') {
+          if (child.slot === 'anchors') this.connectionOwner = parent as MapAnchorOwner;
+          break;
+        }
+      }
     }
     this.detachment = owner ? undefined : detachment;
     this.attachTo(owner);
@@ -247,8 +296,9 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   override render(): TemplateResult {
     const name = this.getAttribute('aria-label') === '' ? undefined : resolveAccessibleName(this, this.label);
-    return html`<div class="fence" aria-hidden="true"></div><div part="base" hidden role=${name ? 'group' : nothing}
-      aria-label=${name || nothing}><div part="body"><slot @slotchange=${this.onContentChange}></slot></div>${this.closable
+    return html`<div class="fence" aria-hidden="true"></div><div part="base" hidden ?data-arrow=${this.arrow}
+      role=${name ? 'group' : nothing} aria-label=${name || nothing}>${this.arrow
+        ? html`<span part="arrow" aria-hidden="true"></span>` : nothing}<div part="body"><slot @slotchange=${this.onContentChange}></slot></div>${this.closable
         ? html`<button type="button" part="close-button" aria-label=${name ? this.localize('mapCloseWithLabel', undefined, { label: name }) : this.localize('close')} @click=${this.onCloseClick}
           ><span part="close-icon" aria-hidden="true"><slot name="close-icon">${closeIcon()}</slot></span></button>` : nothing}</div>`;
   }

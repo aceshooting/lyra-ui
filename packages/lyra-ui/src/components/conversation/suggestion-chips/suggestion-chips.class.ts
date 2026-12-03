@@ -252,6 +252,15 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     return [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[part~="chip"]')];
   }
 
+  /** Focuses the enabled roving chip, falling back to the first enabled chip. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options) || !this.isConnected || this.disabled) return;
+    const buttons = this.chipButtons();
+    const target = buttons.find(button => button.tabIndex === 0 && !button.disabled)
+      ?? buttons.find(button => !button.disabled);
+    target?.focus(options);
+  }
+
   private focusChip(index: number): void {
     this.chipButtons()[index]?.focus();
   }

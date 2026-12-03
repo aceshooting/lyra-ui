@@ -460,6 +460,38 @@ describe('map construction scheduling', () => {
       expect(h.scheduler.deferred).to.equal(false);
     });
 
+    it('follows the newest report for the host in a visibility batch', () => {
+      const original = window.IntersectionObserver;
+      let report!: IntersectionObserverCallback;
+      class Observer extends original {
+        constructor(callback: IntersectionObserverCallback) {
+          super(callback);
+          report = callback;
+        }
+        override observe(): void {}
+      }
+      window.IntersectionObserver = Observer;
+      const host = document.createElement('div');
+      const unrelated = document.createElement('div');
+      document.body.append(host);
+      let constructions = 0;
+      const scheduler = createMapConstructionScheduler(host, () => { constructions += 1; });
+      const entry = (target: Element, isIntersecting: boolean) => ({ target, isIntersecting }) as IntersectionObserverEntry;
+      try {
+        scheduler.connect('visible');
+        scheduler.setReady(true);
+        report([entry(host, true), entry(host, false), entry(unrelated, true)], {} as IntersectionObserver);
+        expect(scheduler.deferred).to.equal(true);
+        expect(constructions).to.equal(0);
+        report([entry(host, false), entry(host, true)], {} as IntersectionObserver);
+        expect(constructions).to.equal(1);
+      } finally {
+        scheduler.disconnect();
+        host.remove();
+        window.IntersectionObserver = original;
+      }
+    });
+
     it('reports an off-screen host through the owner IntersectionObserver', async () => {
       const host = document.createElement('div');
       host.style.cssText = 'position:absolute;top:400vh;width:10px;height:10px';

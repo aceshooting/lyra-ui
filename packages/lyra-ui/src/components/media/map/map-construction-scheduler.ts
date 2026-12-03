@@ -1,3 +1,5 @@
+import { readIntersecting } from '../../../internal/owned-observer.js';
+
 /** When `<lr-map>` constructs its engine: once visible, at browser idle time, at once, or on the
  *  first user input on the element (optionally also after `initializationDelay`). */
 export type LyraMapInitialization = 'visible' | 'idle' | 'eager' | 'interaction';
@@ -141,8 +143,9 @@ export function createMapConstructionScheduler(host: Element, construct: () => v
         return () => {};
       }
       const observer = new Observer(entries => {
-        if (entries.some(entry => entry.target === host && entry.isIntersecting)) admit();
-        else if (entries.some(entry => entry.target === host)) defer?.();
+        const visible = readIntersecting(entries, host);
+        if (visible === true) admit();
+        else if (visible === false) defer?.();
       });
       observer.observe(host);
       return () => observer.disconnect();

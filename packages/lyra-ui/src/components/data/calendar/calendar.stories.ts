@@ -188,3 +188,15 @@ export const DayParts: Story = {
     `;
   },
 };
+
+export const YearOverview: Story = {
+  render: () => html`
+    <lr-calendar view="year" year="2026" first-day-of-week="mon"
+      .dayParts=${(_day: Date, context: { date: string }) =>
+        context.date === '2026-03-16' ? ['day-training'] : []}
+      .dayContent=${(_day: Date, context: { date: string }) =>
+        context.date === '2026-03-16' ? 'Training' : undefined}>
+      <p slot="legend">Training marks a scheduled session. Select a month to open its details.</p>
+    </lr-calendar>
+  `,
+};

@@ -38,6 +38,11 @@ export const WithActiveFiltersAndScope: Story = {
     ></lr-retrieval-search>`,
 };
 
+export const WithoutMode: Story = {
+  name: 'Without the mode selector',
+  render: () => html`<lr-retrieval-search without-mode placeholder="Filter rows"></lr-retrieval-search>`,
+};
+
 export const Loading: Story = {
   render: () => html`<lr-retrieval-search query="panel degradation curves" loading></lr-retrieval-search>`,
 };

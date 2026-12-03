@@ -18,6 +18,7 @@ export interface GraphBuiltin3dPaint {
   readonly edges: ReadonlyMap<string, string>;
   readonly visibleEdges: ReadonlySet<string>;
   readonly text: string;
+  readonly labelHalo?: string;
   readonly selected: string;
   readonly font: string;
   readonly fontSize: number;
@@ -138,6 +139,11 @@ export class GraphBuiltin3dEngine {
         }
         if (nodeLabels) {
           ctx.fillStyle = paint.text;
+          if (paint.labelHalo) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = paint.labelHalo;
+            ctx.strokeText(entry.node.label ?? entry.node.id, entry.x + entry.screenRadius + 4, entry.y);
+          }
           ctx.fillText(entry.node.label ?? entry.node.id, entry.x + entry.screenRadius + 4, entry.y);
         }
         if (entry.node.expandable) {

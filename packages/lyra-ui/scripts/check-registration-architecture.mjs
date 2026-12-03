@@ -944,6 +944,11 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-virtual-list.ts',
   // The retrieval trace reaches the waterfall source runtime through its embedded span waterfall.
   'src/components/retrieval/retrieval-trace/retrieval-trace.class.ts -> src/components/agent-tools/span-waterfall/span-waterfall.class.ts -> src/components/lr-virtual-list.ts',
+  // The custom-accent axis loads its picker on demand. Only the launcher needs the other controls.
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-color-picker.ts',
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-icon-button.ts',
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-locale-picker.ts',
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-popover.ts',
   // The GeoJSON class entry point loads the JSON viewer only when the optional map peer is absent.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
   // The actual map element is only needed after MapLibre is admitted.

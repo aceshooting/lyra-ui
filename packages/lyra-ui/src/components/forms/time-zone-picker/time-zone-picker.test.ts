@@ -13,6 +13,22 @@ describe('<lr-time-zone-picker>', () => {
     expect(el.input === null).to.equal(true);
   });
 
+  it('forwards trigger adornments through the compact and searchable controls', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`<lr-time-zone-picker label="Zone" value="UTC"
+      .timeZones=${['UTC']}><span slot="start" aria-hidden="true">🌐</span><span slot="end">TZ</span></lr-time-zone-picker>`);
+    for (const searchable of [false, true]) {
+      el.searchable = searchable;
+      const tag = searchable ? 'lr-combobox' : 'lr-select';
+      await waitUntil(() => !!el.shadowRoot!.querySelector(tag)?.shadowRoot);
+      const root = el.shadowRoot!.querySelector(tag)!.shadowRoot!;
+      for (const name of ['start', 'end']) {
+        const slot = root.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)!;
+        expect(slot.assignedElements({ flatten: true })[0]?.getAttribute('slot')).to.equal(name);
+      }
+      expect(el.value).to.equal('UTC');
+    }
+  });
+
   it('preserves explicit order, groups and identifiers and validates unavailable selections', async () => {
     const el = await fixture<LyraTimeZonePicker>(html`<lr-time-zone-picker label="Time zone" value="Europe/Paris" .timeZones=${[
       { code: 'UTC', group: 'Common' }, { code: 'Europe/Paris', label: 'Paris', group: 'Europe' },

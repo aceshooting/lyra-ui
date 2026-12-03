@@ -1,0 +1,58 @@
+import { css } from 'lit';
+import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+
+export const styles = css`
+  :host {
+    display: block;
+    container: lr-description-list / inline-size;
+    contain-intrinsic-inline-size: var(--lr-size-20rem);
+    min-inline-size: 0;
+    --_lr-description-list-row-gap: var(--lr-space-xs);
+  }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) {
+    --_lr-description-list-row-gap: var(--lr-space-2xs);
+  }
+  :host(:is([size='l'], [size='large'], [size='xl'])) {
+    --_lr-description-list-row-gap: var(--lr-space-s);
+  }
+  [part='base'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    row-gap: var(--lr-description-list-row-gap, var(--_lr-description-list-row-gap));
+    column-gap: var(--lr-description-list-column-gap, var(--lr-space-m));
+    margin: 0;
+    font-size: var(--lr-description-list-font-size, var(--lr-font-size-sm));
+    --_lr-description-list-value-column: 2;
+  }
+  slot {
+    display: contents;
+  }
+  [part='label'],
+  ::slotted(dt) {
+    grid-column: 1;
+    color: var(--lr-description-list-label-color, var(--lr-color-text-quiet));
+    font-weight: var(--lr-description-list-label-font-weight, var(--lr-font-weight-medium));
+    overflow-wrap: anywhere;
+  }
+  [part='value'],
+  ::slotted(dd) {
+    grid-column: var(--_lr-description-list-value-column);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  [part='value'][data-align='end'],
+  ::slotted(dd[data-align='end']) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  :host([columns='1']) [part='base'] {
+    grid-template-columns: minmax(0, 1fr);
+    --_lr-description-list-value-column: 1;
+  }
+  @container lr-description-list ${compactContainerQuery} {
+    :host(:not([columns='1'], [columns='2'])) [part='base'] {
+      grid-template-columns: minmax(0, 1fr);
+      --_lr-description-list-value-column: 1;
+    }
+  }
+`;

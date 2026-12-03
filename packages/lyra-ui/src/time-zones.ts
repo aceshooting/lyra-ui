@@ -1,3 +1,5 @@
+export { instantToZonedDate, zonedDateToInstant } from './internal/zoned-calendar-day.js';
+
 export interface LyraTimeZoneEntry {
   readonly code: string;
   readonly label?: string | undefined;

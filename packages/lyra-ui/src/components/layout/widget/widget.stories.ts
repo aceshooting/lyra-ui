@@ -334,3 +334,25 @@ export const OmittedViews: Story = {
     </div>`;
   },
 };
+
+export const WrappingHeader: Story = {
+  render: () => html`<lr-widget
+    label="Quarterly operating expenses by department"
+    style="inline-size: 18rem; --lr-widget-header-align-items: start;
+      --lr-widget-label-white-space: normal; --lr-widget-label-font-size: var(--lr-font-size-sm);
+      --lr-widget-label-font-weight: var(--lr-font-weight-normal)"
+  >
+    <button type="button" slot="actions">Export report</button>
+    Reporting period: January to March
+  </lr-widget>`,
+};
+
+export const HeadingOutline: Story = {
+  render: () => html`
+    <lr-widget label="Energy production" heading-level="2" expandable>
+      <lr-widget label="Monthly totals" heading-level="3">
+        Output increased this month.
+      </lr-widget>
+    </lr-widget>
+  `,
+};

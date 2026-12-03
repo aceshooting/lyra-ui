@@ -67,8 +67,8 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 330,
-    "automatedAccessibility": 329,
+    "componentCount": 338,
+    "automatedAccessibility": 337,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 95,
@@ -245,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 501,
+              "line": 508,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -462,7 +462,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 501,
+              "line": 508,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -1624,6 +1624,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/conversation/agent-workspace/agent-workspace-class-import.test.ts",
+          "src/components/conversation/agent-workspace/agent-workspace-core-register.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-interaction.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-register.test.ts",
           "src/components/conversation/agent-workspace/agent-workspace-registration.test.ts",
@@ -2501,6 +2502,7 @@
         "tests": [
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
+          "src/components/layout/app-rail/app-rail-footprint.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
@@ -2969,6 +2971,7 @@
         "tests": [
           "src/components/layout/app-rail/app-rail-auto-hide.test.ts",
           "src/components/layout/app-rail/app-rail-focus-return.test.ts",
+          "src/components/layout/app-rail/app-rail-footprint.test.ts",
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-row-layout.test.ts",
@@ -3390,6 +3393,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/agent-tools/artifact-panel/artifact-panel-disabled.test.ts",
+              "test": "disables built-in actions immediately and after rendering while leaving slots interactive",
+              "target": "panel",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/artifact-panel/artifact-panel.test.ts",
               "test": "gives a capped body of slotted prose a named tab stop only while it overflows",
               "target": "el",
@@ -3533,6 +3542,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/artifact-panel/artifact-panel-disabled.test.ts",
           "src/components/agent-tools/artifact-panel/artifact-panel-remediation.test.ts",
           "src/components/agent-tools/artifact-panel/artifact-panel.test.ts"
         ],
@@ -4279,7 +4289,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 560,
+              "line": 561,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5286,12 +5296,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -5320,6 +5335,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -5330,6 +5346,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -5355,12 +5372,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -5368,6 +5387,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -5391,6 +5411,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -5817,12 +5838,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -5851,6 +5877,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -5861,6 +5888,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -5886,12 +5914,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -5899,6 +5929,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -5922,6 +5953,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -6898,12 +6930,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -6932,6 +6969,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -6942,6 +6980,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -6967,12 +7006,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -6980,6 +7021,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -7003,6 +7045,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -7718,6 +7761,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "renders every leap-year day once, supplies day callbacks and provides the shared legend",
+              "target": "calendar",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/calendar/calendar.test.ts",
               "test": "exposes month-grid day cells as gridcells with per-day selection state and a full-date accessible name",
               "target": "el",
@@ -7777,8 +7826,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/calendar/calendar.test.ts",
-              "test": "keeps month-event buttons at least 24px in both axes in a narrow allocation",
+              "file": "src/components/data/calendar/calendar-year.test.ts",
+              "test": "reflows the compact months from two columns to one without horizontal overflow",
               "kind": "320px allocation test signal"
             }
           ]
@@ -7879,6 +7928,7 @@
           "src/components/data/calendar/calendar-scale.test.ts",
           "src/components/data/calendar/calendar-source-scale.test.ts",
           "src/components/data/calendar/calendar-week-numbers.test.ts",
+          "src/components/data/calendar/calendar-year.test.ts",
           "src/components/data/calendar/calendar.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -9564,12 +9614,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -9598,6 +9653,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -9608,6 +9664,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -9633,12 +9690,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -9646,6 +9705,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -9669,6 +9729,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -12665,7 +12726,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/code-block/code-block-core.class.ts",
-              "line": 289,
+              "line": 290,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12882,7 +12943,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/code-block/code-block-core.class.ts",
-              "line": 289,
+              "line": 290,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13304,7 +13365,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1324,
+              "line": 1331,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13609,7 +13670,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 19,
+              "line": 20,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13649,6 +13710,7 @@
           "src/components/forms/combobox/choice-catalog-interaction.test.ts",
           "src/components/forms/combobox/combobox-async-options-parity.test.ts",
           "src/components/forms/combobox/combobox-catalog.test.ts",
+          "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
@@ -13664,6 +13726,7 @@
           "src/components/forms/combobox/combobox-server-status.test.ts",
           "src/components/forms/combobox/combobox-source-scale.test.ts",
           "src/components/forms/combobox/combobox-source-state.test.ts",
+          "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
           "src/components/forms/combobox/option.test.ts",
@@ -16114,7 +16177,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 443,
+              "line": 445,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16172,6 +16235,7 @@
         "evidenceGaps": [
           "scale",
           "rtl",
+          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -16254,10 +16318,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -16323,7 +16387,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 543,
+              "line": 558,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16348,7 +16412,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "No component-owned motion declaration or programmatic animation was detected.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -17526,7 +17590,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2467,
+              "line": 2469,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17564,6 +17628,7 @@
           "src/components/data/data-grid/data-grid-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-collection-assignment-order.test.ts",
           "src/components/data/data-grid/data-grid-collection-contracts.test.ts",
+          "src/components/data/data-grid/data-grid-column-alignment.test.ts",
           "src/components/data/data-grid/data-grid-columns.test.ts",
           "src/components/data/data-grid/data-grid-coverage-gaps.test.ts",
           "src/components/data/data-grid/data-grid-coverage.test.ts",
@@ -17595,6 +17660,7 @@
           "src/components/data/data-grid/data-grid-scale.test.ts",
           "src/components/data/data-grid/data-grid-selection.test.ts",
           "src/components/data/data-grid/data-grid-server.test.ts",
+          "src/components/data/data-grid/data-grid-tree-navigation.test.ts",
           "src/components/data/data-grid/data-grid-virtualization.test.ts",
           "src/components/data/data-grid/data-grid.native-scrollbar.test.ts",
           "src/components/data/data-grid/data-grid.test.ts"
@@ -18009,6 +18075,7 @@
           "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
+          "src/components/forms/date-picker/date-input-month-layout.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
           "src/components/forms/date-picker/date-input-public-value-boundaries.test.ts",
@@ -18020,10 +18087,12 @@
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
+          "src/components/forms/date-picker/date-picker-relative-presets.test.ts",
           "src/components/forms/date-picker/date-picker-remediation.test.ts",
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-reporting-zone.test.ts",
           "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
         ],
@@ -18101,6 +18170,12 @@
               "file": "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
               "test": "keeps ${view} navigable without changing the selection, then permits editing after unlock",
               "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/date-picker/date-picker-relative-presets.test.ts",
+              "test": "edits optional time fields through the vetoable picker contract",
+              "target": "picker",
               "state": "populated"
             },
             {
@@ -18276,6 +18351,7 @@
           "src/components/forms/date-picker/date-input-format.test.ts",
           "src/components/forms/date-picker/date-input-granularity.test.ts",
           "src/components/forms/date-picker/date-input-locale-parse.test.ts",
+          "src/components/forms/date-picker/date-input-month-layout.test.ts",
           "src/components/forms/date-picker/date-input-placement-recovery.test.ts",
           "src/components/forms/date-picker/date-input-popup-shortcut.test.ts",
           "src/components/forms/date-picker/date-input-public-value-boundaries.test.ts",
@@ -18287,12 +18363,187 @@
           "src/components/forms/date-picker/date-picker-granularity.test.ts",
           "src/components/forms/date-picker/date-picker-nullish-projections.test.ts",
           "src/components/forms/date-picker/date-picker-readonly-periods.test.ts",
+          "src/components/forms/date-picker/date-picker-relative-presets.test.ts",
           "src/components/forms/date-picker/date-picker-remediation.test.ts",
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-reporting-zone.test.ts",
           "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-description-list",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "accepts native slotted terms and rich descriptions instead of the item fallback",
+              "target": "list",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "renders native description pairs and aligns localized numeric values",
+              "target": "list",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "renders native description pairs and aligns localized numeric values",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "stacks pairs in a narrow allocation and supports explicit columns and density",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/description-list/description-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -18468,7 +18719,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 501,
+              "line": 508,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19699,6 +19950,7 @@
           "src/components/data/document-library/document-library-cursor-lifecycle.test.ts",
           "src/components/data/document-library/document-library-cursor-source.test.ts",
           "src/components/data/document-library/document-library-cursor.property.test.ts",
+          "src/components/data/document-library/document-library-provider-ownership.test.ts",
           "src/components/data/document-library/document-library-record-projection.test.ts",
           "src/components/data/document-library/document-library-registration.test.ts",
           "src/components/data/document-library/document-library-remediation.test.ts",
@@ -20499,12 +20751,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -20533,6 +20790,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -20543,6 +20801,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -20568,12 +20827,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -20581,6 +20842,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -20604,6 +20866,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -21254,6 +21517,12 @@
               "test": "is accessible, both closed and with its menu open",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/overlays/overlay/popover-sizing-tokens.test.ts",
+              "test": "offers an opt-in localized close action with cancellable dismissal and focus return",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -21368,7 +21637,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1204,
+              "line": 1242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21674,6 +21943,218 @@
           "src/components/layout/menu/menu-top-layer.test.ts",
           "src/components/layout/menu/menu.test.ts",
           "src/components/layout/menu/positioning-strategy.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-duration-input",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "uses localized digits, forwards caption and hint, and respects readonly and inherited disablement",
+              "target": "field",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/input.test.ts",
+              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/input-shared.ts",
+              "line": 956,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
+          "src/components/forms/input/editable-direction.test.ts",
+          "src/components/forms/input/event-detail-snapshot.test.ts",
+          "src/components/forms/input/field-adornment-shrink.test.ts",
+          "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-native-value-views.test.ts",
+          "src/components/forms/input/input-remediation.test.ts",
+          "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input.test.ts",
+          "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
+          "src/components/forms/input/number-input-locale.property.test.ts",
+          "src/components/forms/input/number-input-locale.test.ts",
+          "src/components/forms/input/number-input-localized.test.ts",
+          "src/components/forms/input/number-time-input.test.ts",
+          "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
+          "src/components/forms/input/text-controls-modifier-keys.test.ts",
+          "src/components/forms/input/text-controls-remediation.test.ts",
+          "src/components/forms/input/time-input-closed-layout.test.ts",
+          "src/components/forms/input/time-input-locale-request.test.ts",
+          "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-shared.test.ts",
+          "src/components/forms/input/time-input-top-layer.test.ts",
+          "src/components/forms/input/time-input.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -23493,7 +23974,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 213,
+              "line": 215,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24224,7 +24705,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 923,
+              "line": 926,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24263,6 +24744,7 @@
           "src/components/utility/export-button/export-button-closed-layout.test.ts",
           "src/components/utility/export-button/export-button-collection-boundaries.test.ts",
           "src/components/utility/export-button/export-button-menu-toggling.test.ts",
+          "src/components/utility/export-button/export-button-ownership.test.ts",
           "src/components/utility/export-button/export-button-top-layer.test.ts",
           "src/components/utility/export-button/export-button-trigger-type.test.ts",
           "src/components/utility/export-button/export-button.test.ts",
@@ -25037,7 +25519,7 @@
           "evidence": [
             {
               "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 1484,
+              "line": 1485,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26376,6 +26858,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
           "src/components/utility/format/format-remediation.test.ts",
@@ -26549,6 +27032,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
           "src/components/utility/format/format-remediation.test.ts",
@@ -26559,9 +27043,9 @@
       }
     },
     {
-      "tag": "lr-format-number",
+      "tag": "lr-format-duration",
       "family": "utility",
-      "maturity": "stable",
+      "maturity": "experimental",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -26589,8 +27073,8 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "is accessible",
+              "file": "src/components/utility/format/format-duration.test.ts",
+              "test": "renders localized durations and exposes fallback content for invalid input",
               "target": "el",
               "state": "populated"
             }
@@ -26716,6 +27200,181 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-duration.test.ts",
+          "src/components/utility/format/format-native-date.test.ts",
+          "src/components/utility/format/format-options.property.test.ts",
+          "src/components/utility/format/format-remediation.test.ts",
+          "src/components/utility/format/format.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-format-number",
+      "family": "utility",
+      "maturity": "stable",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "narrowAllocation",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/utility/format/format.test.ts",
+              "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/format/format.test.ts",
+              "test": "opts into isolated SI text, reacts to unit and locale changes and exposes fallback content",
+              "target": "field",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/utility/format/format.test.ts",
+              "test": "isolates formatted number and byte text from the surrounding direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local 320px allocation assertion is recorded."
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "No component-local 320px allocation assertion is recorded.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
           "src/components/utility/format/format-remediation.test.ts",
@@ -27123,6 +27782,7 @@
           "src/components/data/gauge/gauge-markers.test.ts",
           "src/components/data/gauge/gauge-remediation-b09.test.ts",
           "src/components/data/gauge/gauge-remediation.test.ts",
+          "src/components/data/gauge/gauge-ring-label.test.ts",
           "src/components/data/gauge/gauge-single-label.test.ts",
           "src/components/data/gauge/gauge-threshold-cost.test.ts",
           "src/components/data/gauge/gauge.test.ts"
@@ -28178,7 +28838,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 966,
+              "line": 968,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28771,8 +29431,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/heatmap/heatmap-canvas-selection.test.ts",
-              "test": "uses calendar date identity for a canvas drag crossing excluded and missing days",
+              "file": "src/components/data/heatmap/heatmap-calendar-window.test.ts",
+              "test": "keeps canvas keyboard activation on the same date as earlier weeks become visible",
               "kind": "320px allocation test signal"
             }
           ]
@@ -28888,6 +29548,7 @@
           "src/components/data/heatmap/heatmap-axis-selection.test.ts",
           "src/components/data/heatmap/heatmap-axis-target-geometry.test.ts",
           "src/components/data/heatmap/heatmap-calendar-spacing.test.ts",
+          "src/components/data/heatmap/heatmap-calendar-window.test.ts",
           "src/components/data/heatmap/heatmap-canvas-selection.test.ts",
           "src/components/data/heatmap/heatmap-coverage-boundaries.test.ts",
           "src/components/data/heatmap/heatmap-coverage.test.ts",
@@ -29231,7 +29892,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-              "line": 257,
+              "line": 258,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29313,6 +29974,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/charts/chart/histogram-data-table.test.ts",
+              "test": "exposes the histogram disclosure and table parts with either renderer",
+              "target": "histogram",
+              "state": "populated"
+            },
             {
               "file": "src/components/charts/chart/histogram.test.ts",
               "test": "is accessible",
@@ -29486,12 +30153,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -29520,6 +30192,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -29530,6 +30203,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -29555,12 +30229,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -29568,6 +30244,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -29591,6 +30268,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -29838,6 +30516,12 @@
               "test": "names a fetched icon through label and stays hidden without one",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/utility/icon/icon.test.ts",
+              "test": "resolves and sanitizes bundled geometry without fetching and mutates private copies",
+              "target": "first",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -30004,6 +30688,7 @@
         "evidenceGaps": [
           "scale",
           "keyboard",
+          "reducedMotion",
           "narrowAllocation",
           "visual",
           "peerFailure",
@@ -30025,6 +30710,18 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/forms/icon-button/icon-button-badge.test.ts",
+              "test": "formats RTL counts and overflow overrides on a link while preserving a slotted name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/icon-button/icon-button-badge.test.ts",
+              "test": "shows a positive badge, caps its display and names the button with the exact count",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/forms/icon-button/icon-button-path.test.ts",
               "test": "renders a decorative path with the normal glyph size and button color",
@@ -30081,17 +30778,17 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/icon-button/icon-button-composition.test.ts",
-              "line": 137,
+              "file": "src/components/forms/icon-button/icon-button-badge.test.ts",
+              "test": "formats RTL counts and overflow overrides on a link while preserving a slotted name",
               "kind": "rendered RTL test signal"
             }
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -30176,7 +30873,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-owned motion declaration or programmatic animation was detected.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -30189,6 +30886,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/icon-button/icon-button-badge.test.ts",
           "src/components/forms/icon-button/icon-button-composition.test.ts",
           "src/components/forms/icon-button/icon-button-geometry-ownership.test.ts",
           "src/components/forms/icon-button/icon-button-path.test.ts",
@@ -30565,6 +31263,7 @@
           "src/components/media/image-editor/image-editor-crop.test.ts",
           "src/components/media/image-editor/image-editor-drag-preview.test.ts",
           "src/components/media/image-editor/image-editor-errors.test.ts",
+          "src/components/media/image-editor/image-editor-markup-inputs.test.ts",
           "src/components/media/image-editor/image-editor-markup.property.test.ts",
           "src/components/media/image-editor/image-editor-markup.test.ts",
           "src/components/media/image-editor/image-editor-pixels.property.test.ts",
@@ -31227,8 +31926,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "leaves a form-less input alone and ignores non-Enter keys",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -31333,7 +32032,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 914,
+              "line": 956,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31369,11 +32068,15 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
@@ -31382,11 +32085,14 @@
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
           "src/components/forms/input/number-input-localized.test.ts",
           "src/components/forms/input/number-time-input.test.ts",
           "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
           "src/components/forms/input/text-controls-modifier-keys.test.ts",
           "src/components/forms/input/text-controls-remediation.test.ts",
           "src/components/forms/input/time-input-closed-layout.test.ts",
@@ -32869,7 +33575,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 408,
+              "line": 409,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33534,12 +34240,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -33568,6 +34279,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -33578,6 +34290,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -33603,12 +34316,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -33616,6 +34331,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -33639,6 +34355,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -33686,6 +34403,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/charts/chart/chart-annotation-label.test.ts",
+              "test": "fits a long axis annotation at the chart edge in ${direction}",
+              "target": "chart",
+              "state": "populated"
+            },
             {
               "file": "src/components/charts/chart/chart-interaction-contracts.test.ts",
               "test": "exposes both axis titles on the populated lite chart to accessibility tools",
@@ -33938,12 +34661,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -33972,6 +34700,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -33982,6 +34711,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -34007,12 +34737,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -34020,6 +34752,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -34043,6 +34776,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -34447,7 +35181,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1047,
+              "line": 1049,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34557,6 +35291,12 @@
               "test": "keeps the collapsible legend accessible open and collapsed",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/media/map/map-layers-control.test.ts",
+              "test": "uses native groups and emits a controlled choice only when the user changes a value",
+              "target": "map",
+              "state": "populated"
             },
             {
               "file": "src/components/media/map/map-legend-icon.test.ts",
@@ -34776,7 +35516,7 @@
           "evidence": [
             {
               "file": "src/components/media/map/map-construction-scheduler.ts",
-              "line": 40,
+              "line": 42,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34889,6 +35629,7 @@
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
+          "src/components/media/map/map-hover-readout.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
           "src/components/media/map/map-image-export-ownership.test.ts",
           "src/components/media/map/map-image-export.test.ts",
@@ -34906,6 +35647,8 @@
           "src/components/media/map/map-large-source-replacement-scale.test.ts",
           "src/components/media/map/map-layer-order.property.test.ts",
           "src/components/media/map/map-layer-order.test.ts",
+          "src/components/media/map/map-layers-control.property.test.ts",
+          "src/components/media/map/map-layers-control.test.ts",
           "src/components/media/map/map-layout-tokens.test.ts",
           "src/components/media/map/map-lazy-runtimes.test.ts",
           "src/components/media/map/map-legend-assignment-order.test.ts",
@@ -34932,6 +35675,7 @@
           "src/components/media/map/map-owned-resources.test.ts",
           "src/components/media/map/map-paint-batch.test.ts",
           "src/components/media/map/map-peer-recovery.test.ts",
+          "src/components/media/map/map-playback-controls.test.ts",
           "src/components/media/map/map-point-icon-recovery.test.ts",
           "src/components/media/map/map-point-images.test.ts",
           "src/components/media/map/map-provider-context-transitions.test.ts",
@@ -34992,6 +35736,7 @@
           "src/components/media/map/map-scene-source-snapshot.property.test.ts",
           "src/components/media/map/map-scene-source-snapshot.test.ts",
           "src/components/media/map/map-scene-status.test.ts",
+          "src/components/media/map/map-scheme-basemap.test.ts",
           "src/components/media/map/map-source-updates.test.ts",
           "src/components/media/map/map-style-failure-supersession.test.ts",
           "src/components/media/map/map-style-input.property.test.ts",
@@ -35153,7 +35898,7 @@
           "evidence": [
             {
               "file": "src/components/media/map/map-construction-scheduler.ts",
-              "line": 40,
+              "line": 42,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35266,6 +36011,7 @@
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
+          "src/components/media/map/map-hover-readout.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
           "src/components/media/map/map-image-export-ownership.test.ts",
           "src/components/media/map/map-image-export.test.ts",
@@ -35283,6 +36029,8 @@
           "src/components/media/map/map-large-source-replacement-scale.test.ts",
           "src/components/media/map/map-layer-order.property.test.ts",
           "src/components/media/map/map-layer-order.test.ts",
+          "src/components/media/map/map-layers-control.property.test.ts",
+          "src/components/media/map/map-layers-control.test.ts",
           "src/components/media/map/map-layout-tokens.test.ts",
           "src/components/media/map/map-lazy-runtimes.test.ts",
           "src/components/media/map/map-legend-assignment-order.test.ts",
@@ -35309,6 +36057,7 @@
           "src/components/media/map/map-owned-resources.test.ts",
           "src/components/media/map/map-paint-batch.test.ts",
           "src/components/media/map/map-peer-recovery.test.ts",
+          "src/components/media/map/map-playback-controls.test.ts",
           "src/components/media/map/map-point-icon-recovery.test.ts",
           "src/components/media/map/map-point-images.test.ts",
           "src/components/media/map/map-provider-context-transitions.test.ts",
@@ -35369,6 +36118,7 @@
           "src/components/media/map/map-scene-source-snapshot.property.test.ts",
           "src/components/media/map/map-scene-source-snapshot.test.ts",
           "src/components/media/map/map-scene-status.test.ts",
+          "src/components/media/map/map-scheme-basemap.test.ts",
           "src/components/media/map/map-source-updates.test.ts",
           "src/components/media/map/map-style-failure-supersession.test.ts",
           "src/components/media/map/map-style-input.property.test.ts",
@@ -36604,7 +37354,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1081,
+              "line": 1084,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36649,6 +37399,8 @@
           "src/components/utility/mention-popover/mention-popover-scale.test.ts",
           "src/components/utility/mention-popover/mention-popover-top-layer.test.ts",
           "src/components/utility/mention-popover/mention-popover.test.ts",
+          "src/components/utility/mention-popover/mention-trigger-lifecycle.test.ts",
+          "src/components/utility/mention-popover/mention-trigger.test.ts",
           "src/components/utility/mention-popover/positioning-strategy.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -38029,7 +38781,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 780,
+              "line": 781,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39771,8 +40523,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "leaves a form-less input alone and ignores non-Enter keys",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -39874,7 +40626,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 914,
+              "line": 956,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39910,11 +40662,15 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
@@ -39923,11 +40679,14 @@
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
           "src/components/forms/input/number-input-localized.test.ts",
           "src/components/forms/input/number-time-input.test.ts",
           "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
           "src/components/forms/input/text-controls-modifier-keys.test.ts",
           "src/components/forms/input/text-controls-remediation.test.ts",
           "src/components/forms/input/time-input-closed-layout.test.ts",
@@ -40990,6 +41749,174 @@
       }
     },
     {
+      "tag": "lr-notification-list",
+      "family": "overlays",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "keyboard",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/overlays/notification-list/notification-list.test.ts",
+              "test": "renders ordered, de-duplicated rows and owns the supplied timestamps",
+              "target": "host",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/notification-list/notification-list.test.ts",
+              "test": "wraps long content in narrow RTL layouts and displays localized labels",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/notification-list/notification-list.test.ts",
+              "test": "wraps long content in narrow RTL layouts and displays localized labels",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Interactive implementation detected without a recorded component keyboard-test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/overlays/notification-list/notification-list.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-number-input",
       "family": "forms",
       "maturity": "stable",
@@ -41019,6 +41946,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/forms/input/number-input-keypad.test.ts",
+              "test": "edits a form-associated value with localized decimal and action keys, limits, and one commit",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/forms/input/number-input-localized.test.ts",
               "test": "keeps spinbutton semantics on the text field and passes axe",
@@ -41051,8 +41984,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "leaves a form-less input alone and ignores non-Enter keys",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -41143,7 +42076,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 914,
+              "line": 956,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41179,11 +42112,15 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
@@ -41192,11 +42129,14 @@
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
           "src/components/forms/input/number-input-localized.test.ts",
           "src/components/forms/input/number-time-input.test.ts",
           "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
           "src/components/forms/input/text-controls-modifier-keys.test.ts",
           "src/components/forms/input/text-controls-remediation.test.ts",
           "src/components/forms/input/time-input-closed-layout.test.ts",
@@ -41378,6 +42318,177 @@
       }
     },
     {
+      "tag": "lr-openapi-viewer",
+      "family": "viewers",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "keyboard",
+          "rtl",
+          "narrowAllocation",
+          "visual",
+          "peerFailure",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer.test.ts",
+              "test": "opens a tagged operation inside a shadow root and renders its schema and example",
+              "target": "host",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local rendered RTL assertion is recorded."
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local 320px allocation assertion is recorded."
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
+              "line": 5,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Interactive implementation detected without a recorded component keyboard-test signal.",
+        "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "No component-local 320px allocation assertion is recorded.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/viewers/openapi-viewer/openapi-reference-behavior.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-reference.property.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-viewer.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-option",
       "family": "forms",
       "maturity": "stable",
@@ -41543,7 +42654,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 19,
+              "line": 20,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41583,6 +42694,7 @@
           "src/components/forms/combobox/choice-catalog-interaction.test.ts",
           "src/components/forms/combobox/combobox-async-options-parity.test.ts",
           "src/components/forms/combobox/combobox-catalog.test.ts",
+          "src/components/forms/combobox/combobox-clear-on-select.test.ts",
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
           "src/components/forms/combobox/combobox-live-option-writes.test.ts",
@@ -41598,6 +42710,7 @@
           "src/components/forms/combobox/combobox-server-status.test.ts",
           "src/components/forms/combobox/combobox-source-scale.test.ts",
           "src/components/forms/combobox/combobox-source-state.test.ts",
+          "src/components/forms/combobox/combobox-stale-results.test.ts",
           "src/components/forms/combobox/combobox.test.ts",
           "src/components/forms/combobox/option-label-cost.test.ts",
           "src/components/forms/combobox/option.test.ts",
@@ -43070,6 +44183,12 @@
             },
             {
               "file": "src/components/forms/period-picker/period-picker.test.ts",
+              "test": "keeps typed endpoints within bounds and commits both only on Apply",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/period-picker/period-picker.test.ts",
               "test": "opens a dialog focused on the pressed granularity and commits a month pick",
               "target": "el",
               "state": "populated"
@@ -43961,12 +45080,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -43995,6 +45119,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -44005,6 +45130,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -44030,12 +45156,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -44043,6 +45171,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -44066,6 +45195,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -44281,12 +45411,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -44315,6 +45450,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -44325,6 +45461,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -44350,12 +45487,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -44363,6 +45502,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -44386,6 +45526,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -44825,6 +45966,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/overlays/overlay/popover-sizing-tokens.test.ts",
+              "test": "offers an opt-in localized close action with cancellable dismissal and focus return",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/overlays/overlay/popover-trigger.test.ts",
               "test": "passes an accessibility audit while hover-opened with the bridge rendered",
               "target": "el",
@@ -44995,7 +46142,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1204,
+              "line": 1242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47130,12 +48277,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -47164,6 +48316,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -47174,6 +48327,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -47199,12 +48353,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -47212,6 +48368,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -47235,6 +48392,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -48940,6 +50098,218 @@
       }
     },
     {
+      "tag": "lr-recurrence-input",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "reducedMotion",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/recurrence-input.test.ts",
+              "test": "submits and resets the expression, validates edits and keeps presets optional",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/editable-direction.test.ts",
+              "test": "resolves ${name} from the editable text while preserving the surrounding direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/input.test.ts",
+              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/input/input-shared.ts",
+              "line": 956,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
+          "src/components/forms/input/editable-direction.test.ts",
+          "src/components/forms/input/event-detail-snapshot.test.ts",
+          "src/components/forms/input/field-adornment-shrink.test.ts",
+          "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
+          "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-native-value-views.test.ts",
+          "src/components/forms/input/input-remediation.test.ts",
+          "src/components/forms/input/input-required.test.ts",
+          "src/components/forms/input/input-text-tokens.test.ts",
+          "src/components/forms/input/input.test.ts",
+          "src/components/forms/input/native-time-input.test.ts",
+          "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
+          "src/components/forms/input/number-input-locale.property.test.ts",
+          "src/components/forms/input/number-input-locale.test.ts",
+          "src/components/forms/input/number-input-localized.test.ts",
+          "src/components/forms/input/number-time-input.test.ts",
+          "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
+          "src/components/forms/input/text-controls-modifier-keys.test.ts",
+          "src/components/forms/input/text-controls-remediation.test.ts",
+          "src/components/forms/input/time-input-closed-layout.test.ts",
+          "src/components/forms/input/time-input-locale-request.test.ts",
+          "src/components/forms/input/time-input-picker-boundaries.test.ts",
+          "src/components/forms/input/time-input-placement-recovery.test.ts",
+          "src/components/forms/input/time-input-popup-columns.test.ts",
+          "src/components/forms/input/time-input-shared.test.ts",
+          "src/components/forms/input/time-input-top-layer.test.ts",
+          "src/components/forms/input/time-input.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-relative-time",
       "family": "utility",
       "maturity": "stable",
@@ -49097,6 +50467,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
           "src/components/utility/format/format-remediation.test.ts",
@@ -50944,6 +52315,12 @@
               "test": "is accessible with an error",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/retrieval-search/retrieval-search.test.ts",
+              "test": "omits the mode selector only while withoutMode is set and keeps submitting the current mode",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -50982,7 +52359,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.test.ts",
-              "line": 1107,
+              "line": 1130,
               "kind": "320px allocation test signal"
             }
           ]
@@ -51045,7 +52422,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
-              "line": 276,
+              "line": 280,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51843,12 +53220,17 @@
           "src/components/charts/chart/box-plot-tooltip.test.ts",
           "src/components/charts/chart/box-plot.test.ts",
           "src/components/charts/chart/chart-active-datum.test.ts",
+          "src/components/charts/chart/chart-annotation-label.test.ts",
           "src/components/charts/chart/chart-annotation-registration.test.ts",
           "src/components/charts/chart/chart-band.test.ts",
           "src/components/charts/chart/chart-bidi.test.ts",
           "src/components/charts/chart/chart-blank-labels.test.ts",
+          "src/components/charts/chart/chart-calendar-and-surfaces.test.ts",
           "src/components/charts/chart/chart-canvas-unavailable.test.ts",
+          "src/components/charts/chart/chart-category-zoom.property.test.ts",
+          "src/components/charts/chart/chart-category-zoom.test.ts",
           "src/components/charts/chart/chart-click-ownership.test.ts",
+          "src/components/charts/chart/chart-colors.property.test.ts",
           "src/components/charts/chart/chart-colors.test.ts",
           "src/components/charts/chart/chart-configuration-boundaries.test.ts",
           "src/components/charts/chart/chart-core-loader.test.ts",
@@ -51877,6 +53259,7 @@
           "src/components/charts/chart/chart-legend-tokens.test.ts",
           "src/components/charts/chart/chart-legend-updates.test.ts",
           "src/components/charts/chart/chart-legend-visibility.test.ts",
+          "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-preload.test.ts",
           "src/components/charts/chart/chart-prepared-data-scale.test.ts",
@@ -51887,6 +53270,7 @@
           "src/components/charts/chart/chart-projection-input.test.ts",
           "src/components/charts/chart/chart-public-edges.test.ts",
           "src/components/charts/chart/chart-public-peer-admission.test.ts",
+          "src/components/charts/chart/chart-raw-dataset-colors.test.ts",
           "src/components/charts/chart/chart-remediation.test.ts",
           "src/components/charts/chart/chart-render-cost.test.ts",
           "src/components/charts/chart/chart-scale.test.ts",
@@ -51912,12 +53296,14 @@
           "src/components/charts/chart/chart.test.ts",
           "src/components/charts/chart/histogram-append-edges.test.ts",
           "src/components/charts/chart/histogram-append-storage-scale.test.ts",
+          "src/components/charts/chart/histogram-bin-label-formatter.test.ts",
           "src/components/charts/chart/histogram-bin.property.test.ts",
           "src/components/charts/chart/histogram-bin.test.ts",
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
+          "src/components/charts/chart/histogram-data-table.test.ts",
           "src/components/charts/chart/histogram-derived-inputs.test.ts",
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
@@ -51925,6 +53311,7 @@
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
+          "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.test.ts",
@@ -51948,6 +53335,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
+          "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -52130,6 +53518,174 @@
           "src/components/layout/scroller/scroller-interaction.test.ts",
           "src/components/layout/scroller/scroller-remediation.test.ts",
           "src/components/layout/scroller/scroller.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-section-nav",
+      "family": "layout",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "narrowAllocation",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/layout/section-nav/section-nav.test.ts",
+              "test": "builds accessible native links from a live section container in RTL",
+              "target": "nav",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/section-nav/section-nav.test.ts",
+              "test": "opens enclosing details, focuses the target on Enter and respects reduced motion and opt-out",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/section-nav/section-nav.test.ts",
+              "test": "builds accessible native links from a live section container in RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local 320px allocation assertion is recorded."
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "No component-local 320px allocation assertion is recorded.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/layout/section-nav/section-nav.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -53022,7 +54578,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 363,
+              "line": 364,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53256,7 +54812,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 596,
+              "line": 597,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54406,7 +55962,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 603,
+              "line": 604,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56839,6 +58395,12 @@
           "evidence": [
             {
               "file": "src/components/utility/style-panel/style-panel.test.ts",
+              "test": "labels opt-in controls through the catalog and honors caller overrides",
+              "target": "panel",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/style-panel/style-panel.test.ts",
               "test": "localizes through .strings, keeps application looks, honours label and disabled, and works under RTL",
               "target": "el",
               "state": "populated"
@@ -56851,8 +58413,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/style-panel/style-panel.test.ts",
-              "test": "moves the glass opacity slider in percent steps and writes the 0-1 value",
+              "file": "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
+              "test": "preserves application activation and skips disabled launcher contents in keyboard order",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -56973,6 +58535,8 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
+          "src/components/utility/style-panel/style-panel-lazy-launcher.test.ts",
           "src/components/utility/style-panel/style-panel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -58114,8 +59678,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "flanks the tablist in each placement and preserves panels named like the slots",
+              "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
+              "line": 10,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -58136,8 +59700,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "bounds and ellipsizes long vertical labels at an exact 320px allocation in LTR and RTL",
+              "file": "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+              "test": "discards a pending route drawer opening after a desktop crossing and reuses the loaded drawer on return",
               "kind": "320px allocation test signal"
             }
           ]
@@ -58200,7 +59764,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 589,
+              "line": 624,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58236,11 +59800,15 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer.test.ts",
           "src/components/layout/tab-group/tab-group-emit-timing.test.ts",
           "src/components/layout/tab-group/tab-group-focus.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
@@ -58392,8 +59960,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "flanks the tablist in each placement and preserves panels named like the slots",
+              "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
+              "line": 10,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -58414,8 +59982,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "bounds and ellipsizes long vertical labels at an exact 320px allocation in LTR and RTL",
+              "file": "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+              "test": "discards a pending route drawer opening after a desktop crossing and reuses the loaded drawer on return",
               "kind": "320px allocation test signal"
             }
           ]
@@ -58490,7 +60058,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 589,
+              "line": 624,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58526,11 +60094,15 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer.test.ts",
           "src/components/layout/tab-group/tab-group-emit-timing.test.ts",
           "src/components/layout/tab-group/tab-group-focus.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
@@ -58689,8 +60261,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "flanks the tablist in each placement and preserves panels named like the slots",
+              "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
+              "line": 10,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -58711,8 +60283,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group.test.ts",
-              "test": "bounds and ellipsizes long vertical labels at an exact 320px allocation in LTR and RTL",
+              "file": "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+              "test": "discards a pending route drawer opening after a desktop crossing and reuses the loaded drawer on return",
               "kind": "320px allocation test signal"
             }
           ]
@@ -58775,7 +60347,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 589,
+              "line": 624,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58811,11 +60383,15 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/layout/tab-group/navigation-contracts.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-lazy.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer-pending.test.ts",
+          "src/components/layout/tab-group/tab-group-drawer.test.ts",
           "src/components/layout/tab-group/tab-group-emit-timing.test.ts",
           "src/components/layout/tab-group/tab-group-focus.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-ancestor.test.ts",
           "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
           "src/components/layout/tab-group/tab-group-key-guards.test.ts",
+          "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
@@ -59221,6 +60797,7 @@
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
           "src/components/data/table/table-cell-tokens.test.ts",
+          "src/components/data/table/table-dynamic-columns.test.ts",
           "src/components/data/table/table-editing.test.ts",
           "src/components/data/table/table-expansion.test.ts",
           "src/components/data/table/table-filter-work.test.ts",
@@ -60207,7 +61784,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 742,
+              "line": 739,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60657,7 +62234,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 911,
+              "line": 921,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60711,6 +62288,168 @@
           "src/components/conversation/thread-list/thread-list-source-scale.test.ts",
           "src/components/conversation/thread-list/thread-list-source.property.test.ts",
           "src/components/conversation/thread-list/thread-list.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-tile-map",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "rtl",
+          "narrowAllocation",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/tile-map/tile-map.test.ts",
+              "test": "renders equal squares, negative values and a localized ranked table without a renderer",
+              "target": "map",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local rendered RTL assertion is recorded."
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local 320px allocation assertion is recorded."
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-11-23",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
+        "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "No component-local 320px allocation assertion is recorded.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/tile-map/tile-layouts.property.test.ts",
+          "src/components/data/tile-map/tile-map.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -60778,8 +62517,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "leaves a form-less input alone and ignores non-Enter keys",
+              "file": "src/components/forms/input/duration-input.test.ts",
+              "test": "submits the current duration on Enter and respects invalid drafts and readonly fields",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -60870,7 +62609,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 914,
+              "line": 956,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60906,11 +62645,15 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/input/duration-input.test.ts",
+          "src/components/forms/input/duration-value.property.test.ts",
           "src/components/forms/input/editable-direction.test.ts",
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
+          "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
@@ -60919,11 +62662,14 @@
           "src/components/forms/input/input.test.ts",
           "src/components/forms/input/native-time-input.test.ts",
           "src/components/forms/input/number-input-immediate-disabled.test.ts",
+          "src/components/forms/input/number-input-keypad.test.ts",
           "src/components/forms/input/number-input-locale.property.test.ts",
           "src/components/forms/input/number-input-locale.test.ts",
           "src/components/forms/input/number-input-localized.test.ts",
           "src/components/forms/input/number-time-input.test.ts",
           "src/components/forms/input/positioning-strategy.test.ts",
+          "src/components/forms/input/recurrence-input.test.ts",
+          "src/components/forms/input/recurrence.property.test.ts",
           "src/components/forms/input/text-controls-modifier-keys.test.ts",
           "src/components/forms/input/text-controls-remediation.test.ts",
           "src/components/forms/input/time-input-closed-layout.test.ts",
@@ -62879,7 +64625,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 627,
+              "line": 628,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64811,7 +66557,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1204,
+              "line": 1242,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65866,7 +67612,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 732,
+              "line": 723,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66121,7 +67867,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 732,
+              "line": 723,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

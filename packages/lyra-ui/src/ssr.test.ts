@@ -77,9 +77,20 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const values = Object.values(LYRA_SSR_STATIC_SAFETY);
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
-    expect(staticSafeCount).to.equal(257);
-    expect(hydrationRequiredCount).to.equal(55);
+    expect(staticSafeCount).to.equal(262);
+    expect(hydrationRequiredCount).to.equal(58);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
+  });
+
+  it('classifies document loading and slot or section discovery separately from computed markup', () => {
+    for (const name of ['lr-openapi-viewer', 'lr-description-list', 'lr-section-nav']) {
+      expect(getLyraSsrMode(name), name).to.equal('render-and-hydrate');
+      expect(getLyraSsrStaticSafety(name), name).to.equal('hydration-required');
+    }
+    for (const name of ['lr-format-duration', 'lr-duration-input', 'lr-recurrence-input', 'lr-notification-list', 'lr-tile-map']) {
+      expect(getLyraSsrMode(name), name).to.equal('render-and-hydrate');
+      expect(getLyraSsrStaticSafety(name), name).to.equal('static-safe');
+    }
   });
 
   it('renders the image editor controls on the server and paints its canvas after hydration', () => {

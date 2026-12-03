@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { html } from 'lit';
+import { html, svg } from 'lit';
 import '../../lr-icon.js';
 import '../../lr-button.js';
 import { registerIconLibrary } from './icon-library.js';
@@ -41,6 +41,42 @@ export const MappedDefaults: Story = {
     },
   },
   render: () => html`<lr-icon name="search" label="Search"></lr-icon>`,
+};
+
+export const BundledLibrary: Story = {
+  render: () => {
+    const symbols = new Map([
+      ['status', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="4"/></svg>'],
+    ]);
+    registerIconLibrary('story-bundled-icons', {
+      inlineSvg: true,
+      resolver: name => symbols.get(name) ?? '',
+    });
+    return html`
+      <lr-button>
+        <lr-icon slot="start" library="story-bundled-icons" name="status"></lr-icon>
+        Status
+      </lr-button>
+    `;
+  },
+};
+
+export const BundledGeometry: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'Place bundled paths, circles, and groups directly in the default slot. Leave name, path, library, and src unset to render without a fetch.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-icon label="Map pin">
+      ${svg`
+        <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path>
+        <circle cx="12" cy="10" r="2.5"></circle>
+      `}
+    </lr-icon>
+  `,
 };
 
 // Demo glyphs are data URLs so the story has no network dependency. A production resolver can

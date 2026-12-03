@@ -24,6 +24,8 @@ const MAX_CONFIGURED_ACCESSIBILITY_TEXT_LIMIT = 100_000;
 type AccessibilityTextTruncationReason = 'ancestors' | 'characters' | 'depth' | 'nodes';
 
 export interface ComposedAccessibilityTextOptions {
+  /** Supplied roots are explicit label targets and contribute text even while hidden. */
+  referencedRoots?: boolean;
   /** Whether a top-level Text node starts visible. Element visibility is resolved from CSS. */
   inheritedTextVisible?: boolean;
   /** Total UTF-16 code-unit ceiling shared by every supplied root. */
@@ -1165,7 +1167,8 @@ export function composedAccessibilityTextResult(
       root,
       0,
       resolved.inheritedTextVisible && ancestorState.inheritedTextVisible,
-      false,
+      resolved.referencedRoots === true && (!validated.available || (root.nodeType === 1 &&
+        (cachedSubtreeExcluded(context, root as Element) || cachedElementState(context, root as Element).visibilityHidden))),
       ancestorState.available,
     );
     processAccessibilityTextWork(context);

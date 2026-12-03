@@ -1,7 +1,9 @@
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
+import type { ButtonAppearance } from '../forms/button/button.class.js';
 
 interface ApprovalButtonOptions {
   label: string;
+  appearance?: ButtonAppearance;
   loading: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -12,7 +14,7 @@ export function renderDenyAction(options: ApprovalButtonOptions): TemplateResult
   return html`<lr-button
     part="deny-button"
     variant="neutral"
-    appearance="outlined"
+    appearance=${options.appearance ?? 'outlined'}
     type="button"
     ?loading=${options.loading}
     ?disabled=${options.disabled}
@@ -27,6 +29,7 @@ export function renderApproveAction(
   return html`<lr-button
     part="approve-button"
     variant=${options.variant}
+    appearance=${options.appearance ?? nothing}
     type="button"
     ?loading=${options.loading}
     ?disabled=${options.disabled}

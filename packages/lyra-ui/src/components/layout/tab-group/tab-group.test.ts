@@ -3340,3 +3340,39 @@ for (const placement of ['top', 'start'] as const) {
     expectOutlineInsideClip(panel!, body);
   });
 }
+
+it('uses a hidden label explicitly referenced by a rich tab descriptor', async () => {
+  const wrapper = await fixture(html`<div>
+    <span id="settings-name" hidden><img alt="Account settings"></span>
+    <lr-tab-group>
+      <lr-tab panel="general" aria-labelledby="settings-name">Fallback</lr-tab>
+      <lr-tab-panel name="general">Body</lr-tab-panel>
+    </lr-tab-group>
+  </div>`);
+  const el = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+  await el.updateComplete;
+  expect(tabButtons(el)[0]!.getAttribute('aria-label')).to.equal('Account settings');
+});
+
+it('centers fitting tabs and keeps the first overflowing tab reachable in both directions', async () => {
+  const group = await fixture<LyraTabGroup>(basic());
+  group.style.setProperty('--lr-tab-group-tablist-justify', 'center');
+  group.style.inlineSize = '640px';
+  const strip = group.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+  for (const dir of ['ltr', 'rtl']) {
+    group.dir = dir;
+    group.style.inlineSize = '640px';
+    await nextFrames();
+    const [first, , last] = tabButtons(group);
+    const fitting = strip.getBoundingClientRect();
+    const left = Math.min(first!.getBoundingClientRect().left, last!.getBoundingClientRect().left);
+    const right = Math.max(first!.getBoundingClientRect().right, last!.getBoundingClientRect().right);
+    expect(left - fitting.left).to.be.closeTo(fitting.right - right, 2);
+    group.style.inlineSize = '100px';
+    await waitUntil(() => strip.scrollWidth > strip.clientWidth);
+    strip.scrollLeft = 0;
+    const bounds = strip.getBoundingClientRect();
+    const firstBox = first!.getBoundingClientRect();
+    expect(dir === 'ltr' ? firstBox.left : firstBox.right).to.be.closeTo(dir === 'ltr' ? bounds.left : bounds.right, 2);
+  }
+});

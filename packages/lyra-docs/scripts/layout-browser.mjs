@@ -34,6 +34,39 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
       await page.screenshot({ path: evidence(`layout-${theme}`) });
     }
   });
+  await check('viewport background follows the host token independently of document paper', async () => {
+    for (const theme of ['light', 'dark']) {
+      const actual = await editor.evaluate(async (host, theme) => {
+        host.setAttribute('data-lr-theme', theme);
+        await host.updateComplete;
+        const viewport = host.querySelector('[data-lr-docx-viewport]');
+        const paper = host.querySelector('.docx-page');
+        const token = '--lr-docx-editor-viewport-bg';
+        const background = node => getComputedStyle(node).backgroundColor;
+        const probe = host.ownerDocument.createElement('span');
+        probe.style.background = 'var(--lr-color-neutral-fill-quiet, #f5f5f5)';
+        viewport.append(probe);
+        try {
+          const expected = background(probe);
+          const initial = background(viewport);
+          host.style.setProperty(token, 'rgb(24, 46, 68)');
+          const custom = background(viewport);
+          host.style.setProperty(token, 'transparent');
+          const transparent = background(viewport);
+          host.style.removeProperty(token);
+          return { expected, initial, custom, transparent, restored: background(viewport), paper: background(paper) };
+        } finally {
+          host.style.removeProperty(token);
+          probe.remove();
+        }
+      }, theme);
+      assert.equal(actual.initial, actual.expected, theme);
+      assert.equal(actual.custom, 'rgb(24, 46, 68)', theme);
+      assert.equal(actual.transparent, 'rgba(0, 0, 0, 0)', theme);
+      assert.equal(actual.restored, actual.expected, theme);
+      assert.equal(actual.paper, 'rgb(255, 255, 255)', theme);
+    }
+  });
   await check('fit width follows phone resizing below fifty percent without changing the document', async () => {
     await editor.evaluate(async element => { element.zoom = 'fit'; await element.updateComplete; });
     for (const width of [390, 320, 800, 390]) {

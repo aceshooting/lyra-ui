@@ -11,3 +11,10 @@ export const BitsAndDisplay: StoryObj = {
     <p><lr-format-bytes value="1000000" unit="byte" display="narrow"></lr-format-bytes></p>
   `,
 };
+export const Throughput: StoryObj = {
+  render: () => html`<lr-format-bytes value="1200000" per="second"></lr-format-bytes>`,
+};
+
+export const BinaryUnits: StoryObj = {
+  render: () => html`<lr-format-bytes value="1572864" unit-names="iec" locale="fr"></lr-format-bytes>`,
+};

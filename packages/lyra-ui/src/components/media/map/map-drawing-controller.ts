@@ -21,7 +21,6 @@ const CLOSE_DISTANCE = 12;
 /** The private element capabilities drawing uses. Generations identify the current engine. */
 export interface MapDrawingHost {
   readonly element: HTMLElement & {
-    readonly mapStyle: unknown;
     readonly drawMode: LyraMapDrawingMode;
     readonly pickMode: boolean;
     readonly overlays: unknown;
@@ -33,6 +32,7 @@ export interface MapDrawingHost {
     unproject(point: readonly [number, number]): readonly [number, number] | undefined;
   };
   map(): MapLibreMapCapability | undefined;
+  basemap(): unknown;
   styleLoaded(): boolean;
   generations(): readonly [style: number, connection: number];
   /** False while the selected engine loads or after initialization failed. */
@@ -158,13 +158,13 @@ export class MapDrawingController {
 
   private admitEdit(snapshot: LyraMapDrawingSnapshot): boolean {
     const host = this.host, element = host.element;
-    const authoredStyle = element.mapStyle, authoredMode = element.drawMode;
+    const authoredStyle = host.basemap(), authoredMode = element.drawMode;
     const previous = this.session, map = host.map(), [style, connection] = host.generations(), epoch = host.epoch();
     if (!map || !host.styleLoaded() || !host.usable() || element.pickMode || !host.actionAllowed() ||
       (previous && this.completing !== previous) || (this.dispatchingState && (!previous || this.completing !== previous))) return false;
     const engine = (): boolean => { const [s, c] = host.generations(); return host.map() === map && s === style && c === connection; };
     const current = (): boolean => engine() && host.epoch() === epoch && !this.editCancelled && this.session === previous &&
-      element.mapStyle === authoredStyle && element.drawMode === authoredMode && !element.pickMode && host.actionAllowed();
+      host.basemap() === authoredStyle && element.drawMode === authoredMode && !element.pickMode && host.actionAllowed();
     let candidate: MapDrawing;
     try {
       const phase = mapOwnValue(snapshot, 'phase'); if (!current() || phase !== 'completed') return false;
@@ -181,7 +181,7 @@ export class MapDrawingController {
     } catch { return false; }
     if (previous) this.clear();
     const admittedEpoch = host.epoch();
-    const owns = (): boolean => engine() && host.epoch() === admittedEpoch && !this.editCancelled && element.mapStyle === authoredStyle &&
+    const owns = (): boolean => engine() && host.epoch() === admittedEpoch && !this.editCancelled && host.basemap() === authoredStyle &&
       (!this.session || this.session === candidate) && !element.pickMode && element.drawMode === 'none';
     if (!owns() || !host.actionAllowed()) return false;
     // The gesture lease outlives a style swap: only the engine instance and connection bound it.

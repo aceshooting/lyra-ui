@@ -57,7 +57,7 @@ const TOPOLOGY = {
 
 export const Default: StoryObj = {
   render: () => html`
-    <lr-choropleth
+    <lr-choropleth style="--lr-choropleth-label-max-size: 16rem"
       label="Infrastructure spending by district"
       description="The central district surrounds a lake. The eastern district spans two islands."
       data-table-toggle

@@ -309,6 +309,41 @@ work and reports `unavailable` with `context-lost`; restoration remounts. States
 instance and resolves `null` for a stale view or epoch. `dispose()` is idempotent and removes the
 native layer. Native rendering resets cached GL state after each custom-layer callback.
 
+## Testing without WebGL
+
+Import `@aceshooting/lyra-map/testing` in Node or jsdom. Use `FakeMap`, `FakeMarker`,
+`FakePopup` and `FakeControl` as constructor replacements in a module mock, or create one map
+per test with `createFakeMap(options)`. Pass a DOM container or `document` for real canvas,
+marker, popup and control elements. With no document the map's state, camera and events still work.
+
+```js
+import { createFakeMap, FakeMarker } from '@aceshooting/lyra-map/testing';
+
+const map = createFakeMap({ center: [4, 52], zoom: 8 });
+map.addSource('sites', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+map.addLayer({ id: 'sites', type: 'circle', source: 'sites' });
+new FakeMarker().setLngLat([4, 52]).addTo(map);
+map.flyTo({ center: [5, 53], zoom: 10 });
+const { style, camera } = map.describe(); // detached state and ordered camera calls
+map.remove();
+```
+
+Source `setData`, ordered layers, filters, paint and layout properties update the style snapshot.
+Use plain serializable data for recorded style and camera arguments. `map.on()` returns an
+unsubscribe handle. Use `off()`, `once()` or `fire(type, data)` to control event delivery. A
+layer-scoped event matches the supplied feature's `layer.id`. Assign fixture features to
+`map.features` for hit queries and seed `loadImage(url)` with `addImage(url, data)`. Projection
+is an identity mapping between longitude/latitude and x/y. Camera calls update state
+synchronously. Rendering, animations, requests and automatic camera events are outside the fixture.
+
+`createFakeLyraMapHost({ document, map })` returns a div in the supplied document. Without a DOM
+it returns a Node EventTarget. Both expose `map`, ready promises, `drawMode`, drawing preferences,
+`editDrawing(snapshot)`, `completeDrawing()`, `cancelDrawing()` and `anchorLngLat`.
+Dispatch `lr-map-draw-complete` with a fixture snapshot to model a user's completed gesture.
+Programmatic edits replay the supplied completed snapshot, including its supplied metrics.
+`closeAnchor()` emits cancelable `lr-map-anchor-close-request` before clearing the coordinate,
+then `lr-map-anchor-close` on acceptance. Each host owns its own state.
+
 ## Right-to-left labels
 
 The pinned renderer includes Arabic shaping and bidirectional text layout. Mixed Arabic, Latin

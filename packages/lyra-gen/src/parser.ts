@@ -5,6 +5,8 @@ export interface MarkupLimits {
   readonly maxLength: number;
   readonly maxDepth: number;
   readonly maxNodes: number;
+  readonly maxComponents?: number;
+  readonly maxComponentDepth?: number;
   readonly maxAttributes: number;
   readonly maxJsonDepth: number;
   readonly maxJsonEntries: number;
@@ -25,8 +27,8 @@ export interface MarkupResult {
   readonly diagnostics: readonly LyraGenDiagnostic[];
   readonly sourceMap: Readonly<Record<string, MarkupNodeSource>>;
 }
-export const MARKUP_LIMITS: Readonly<MarkupLimits> = Object.freeze({
-  maxBytes: 262144, maxLength: 262144, maxDepth: 32, maxNodes: 1000,
+export const MARKUP_LIMITS: Readonly<Required<MarkupLimits>> = Object.freeze({
+  maxBytes: 262144, maxLength: 262144, maxDepth: 32, maxNodes: 1000, maxComponentDepth: 32, maxComponents: 1000,
   maxAttributes: 64, maxJsonDepth: 32, maxJsonEntries: 10000
 });
 export const STRUCTURAL_TAGS = Object.freeze(['stack', 'row', 'grid', 'text', 'heading', 'divider', 'form']);
@@ -36,7 +38,7 @@ const namePart = /[A-Za-z0-9_-]/;
 const white = /[ \t\r\n]/;
 const encoder = new TextEncoder();
 
-function limitsFor(input?: Partial<MarkupLimits>): MarkupLimits {
+function limitsFor(input?: Partial<MarkupLimits>): Required<MarkupLimits> {
   const result = { ...MARKUP_LIMITS };
   for (const key of Object.keys(result) as (keyof MarkupLimits)[]) {
     const value = input?.[key];
@@ -44,14 +46,14 @@ function limitsFor(input?: Partial<MarkupLimits>): MarkupLimits {
   }
   return result;
 }
-function diagnostic(code: string, start: number, end = start): LyraGenDiagnostic {
-  return { code, path: '', severity: 'error', message: `Lyra Markup: ${code}.`, source: { start, end } };
+function diagnostic(code: string, start: number, end = start, path = ''): LyraGenDiagnostic {
+  return { code, path, severity: 'error', message: `Lyra Markup: ${code}.`, source: { start, end } };
 }
-function failed(code: string, start: number, end = start, status: MarkupResult['status'] = 'error'): MarkupResult {
-  return { status, diagnostics: [diagnostic(code, start, end)], sourceMap: {} };
+function failed(code: string, start: number, end = start, status: MarkupResult['status'] = 'error', path = ''): MarkupResult {
+  return { status, diagnostics: [diagnostic(code, start, end, path)], sourceMap: {} };
 }
 class ParseFailure {
-  constructor(readonly code: string, readonly start: number, readonly end: number, readonly incomplete = false) {}
+  constructor(readonly code: string, readonly start: number, readonly end: number, readonly incomplete = false, readonly path = '') {}
 }
 function invalidScalar(value: number): boolean {
   return value === 0 || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)
@@ -85,7 +87,7 @@ class Scanner {
   readonly ids = new Set<string>();
   readonly sourceMap: Record<string, MarkupNodeSource> = Object.create(null) as Record<string, MarkupNodeSource>;
   readonly tags: Set<string>;
-  constructor(public source: string, readonly options: MarkupOptions, readonly limits: MarkupLimits) {
+  constructor(public source: string, readonly options: MarkupOptions, readonly limits: Required<MarkupLimits>) {
     this.tags = new Set(options.allowedTags ?? STRUCTURAL_TAGS);
   }
   error(code: string, start = this.position, incomplete = false): never {
@@ -203,9 +205,11 @@ class Scanner {
     if (!Number.isFinite(number)) this.error('nonfinite-number', start);
     return number;
   }
-  openTag(depth: number): MarkupOpenTag {
+  openTag(depth: number, path: string): MarkupOpenTag {
     if (depth > this.limits.maxDepth) this.error('depth-limit');
     if (++this.nodes > this.limits.maxNodes) this.error('node-limit');
+    if (depth > this.limits.maxComponentDepth) throw new ParseFailure('limit.component-depth', this.position, this.position + 1, false, path);
+    if (this.nodes > this.limits.maxComponents) throw new ParseFailure('limit.components', this.position, this.position + 1, false, path);
     const start = this.position;
     this.expect('<');
     const type = this.name();
@@ -240,15 +244,15 @@ class Scanner {
     this.ids.add(id);
     return { start, type, id, attrs, ranges, selfClosing };
   }
-  node(depth: number): LyraGenNode {
-    const open = this.openTag(depth);
+  node(depth: number, path = '/root'): LyraGenNode {
+    const open = this.openTag(depth, path);
     const { start, type } = open;
     const children: LyraGenNode[] = [];
     let text = '';
     if (!open.selfClosing) {
       while (!this.source.startsWith('</', this.position)) {
         if (this.position === this.source.length) this.error('unfinished-element', start, true);
-        if (this.source[this.position] === '<') children.push(this.node(depth + 1));
+        if (this.source[this.position] === '<') children.push(this.node(depth + 1, `${path}/children/${children.length}`));
         else {
           const textStart = this.position;
           while (this.position < this.source.length && this.source[this.position] !== '<') this.position++;
@@ -336,14 +340,14 @@ export function parseMarkup(source: string, options: MarkupOptions): MarkupResul
     if (scanner.position !== source.length) scanner.error('trailing-content');
     return { status: 'complete', view: { version: '1', catalog: { id: options.catalog.id, version: options.catalog.version }, surfaceId: options.surfaceId, revision: options.revision, root }, diagnostics: [], sourceMap: scanner.sourceMap };
   } catch (error) {
-    if (error instanceof ParseFailure) return failed(error.code, error.start, error.end, error.incomplete ? 'incomplete' : 'error');
+    if (error instanceof ParseFailure) return failed(error.code, error.start, error.end, error.incomplete ? 'incomplete' : 'error', error.path);
     return failed('invalid-input', scanner.position);
   }
 }
 
 /** Element primitives for an incremental reader; each `openTag` call receives one complete start tag. */
 export interface MarkupElementReader {
-  openTag(source: string, depth: number): MarkupOpenTag;
+  openTag(source: string, depth: number, path?: string): MarkupOpenTag;
   closeNode(open: MarkupOpenTag, children: LyraGenNode[], text: string): LyraGenNode;
   decode(raw: string): string;
 }
@@ -351,10 +355,10 @@ export interface MarkupElementReader {
 export function createMarkupElementReader(options: MarkupOptions): MarkupElementReader {
   const scanner = new Scanner('', options, limitsFor(options.limits));
   return {
-    openTag(source, depth) {
+    openTag(source, depth, path = '/root') {
       checkUnicode(source, 0);
       scanner.source = source; scanner.position = 0;
-      const open = scanner.openTag(depth);
+      const open = scanner.openTag(depth, path);
       if (scanner.position !== source.length) scanner.error('trailing-content');
       return open;
     },

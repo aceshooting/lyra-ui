@@ -312,12 +312,15 @@ export type {
 export type {
   DateRange,
   LyraDateRangePreset,
+  LyraDateRangePresetBounds,
+  LyraDatePickerPresetsPlacement,
   LyraDatePickerDayContent,
   LyraDatePickerDisabledDates,
   LyraDatePickerFirstDayOfWeek,
   LyraDatePickerPageBy,
   LyraDatePickerCaptionLayout,
   LyraDatePickerChangeRequestDetail,
+  LyraDatePickerValueDetail,
   LyraDatePickerGranularity,
   LyraDatePickerView,
 } from './components/forms/date-picker/date-picker.class.js';
@@ -511,7 +514,7 @@ export type {
 } from './components/data/data-grid/data-grid.class.js';
 export type { GaugeShape, GaugeTargetKind, LyraGaugeThreshold } from './components/data/gauge/gauge.class.js';
 export type { LyraFunnelStage } from './components/data/funnel/funnel.class.js';
-export type { LyraCategoryBarValueFormatter } from './components/data/category-bar/category-bar.class.js';
+export type { LyraCategoryBarMarker, LyraCategoryBarValueFormatter, LyraCategoryBarValueRole } from './components/data/category-bar/category-bar.class.js';
 export type {
   LyraExportButtonAppearance,
   LyraExportDelimiter,
@@ -661,6 +664,9 @@ export type {
   LyraLiteChartBarInteraction,
   LyraLiteChartCategoryActivateDetail,
   LyraLiteChartCategoryBand,
+  LyraLiteChartTimeComparison,
+  LyraLiteChartTimeReading,
+  LyraChartTimeUnit,
   LyraLiteChartSeries,
   LyraLiteChartType,
   LyraLiteChartScale,
@@ -672,7 +678,7 @@ export type {
   LyraLiteChartTableCellContext,
   LyraLiteChartTableCellFormatter,
 } from './components/charts/chart/lite-chart.class.js';
-export type { LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone } from './components/charts/chart/histogram.class.js';
+export type { LyraHistogramBinLabelFormatter, LyraHistogramRenderer, LyraHistogramSample, LyraHistogramZone } from './components/charts/chart/histogram.class.js';
 export { binValues } from './components/charts/chart/histogram-bin.js';
 export type { ChartHit, RuntimeChart } from './components/charts/chart/chart-types.js';
 export type { HistogramBucket } from './components/charts/chart/histogram-bin.js';
@@ -701,6 +707,7 @@ export type {
   LyraChartPoint,
   LyraChartPreparedData,
   LyraChartScaleType,
+  LyraChartSampling,
   LyraChartSeries,
   LyraChartSnapshotOptions,
   LyraChartSourceCategorySelectDetail,
@@ -796,6 +803,7 @@ export type {
   LyraMapChoroplethNoData,
   LyraMapControlPosition,
   LyraMapControls, LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail,
+  LyraMapLayersControlOptions, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerOverlay, LyraMapLayerChangeDetail,
   LyraMapCameraInterruptDetail, LyraMapCameraInterruptReason,
   LyraMapLegendGradientTick,
   LyraMapNavigationControlOptions,
@@ -831,6 +839,7 @@ export type {
   LyraMapAnchorAvoidSide,
   LyraMapAnchorBoundary,
   LyraMapAnchorCloseDetail,
+  LyraMapAnchorDisconnectDetail,
   LyraMapAnchorCloseReason,
   LyraMapAnchorSafeArea,
   LyraMapAttributionControlOptions,
@@ -850,6 +859,8 @@ export type {
   LyraMapExternalDataLayer,
   LyraMapExternalDataLayerOptions,
   LyraMapFeatureHit,
+  LyraMapHoverReadoutDetail,
+  LyraMapHoverReadoutFormatter,
   LyraMapFeatureOrigin,
   LyraMapFeatureState,
   LyraMapFeatureStateTarget,
@@ -865,6 +876,7 @@ export type {
   LyraMapImageExportOptions,
   LyraMapImageExportType,
   LyraMapInitialization,
+  LyraMapCoordinateCopyDetail,
   LyraMapInteractionDetail,
   LyraMapOverlayGroup,
   LyraMapOverlayGroupOptions,
@@ -961,6 +973,7 @@ export type {
   ComboboxRequest,
   ComboboxSource,
   ComboboxSourceRow,
+  ComboboxStaleResults,
 } from './components/forms/combobox/combobox.class.js';
 export type { CalendarDay } from './components/data/heatmap/calendar-grid.js';
 export type { LyraDrawerPlacement } from './components/overlays/drawer/drawer.class.js';
@@ -1167,6 +1180,7 @@ export type {
   LyraResponsivePanelModeChangeDetail,
   LyraResponsivePanelCloseDetail,
 } from './components/layout/responsive-panel/responsive-panel.class.js';
+export { attachMentionTrigger, type LyraMentionField, type LyraMentionTriggerOptions } from './components/utility/mention-popover/mention-trigger.js';
 export type {
   LyraMentionFocusOptions,
   LyraMentionItem,
@@ -1443,6 +1457,11 @@ export {
   GEMSTONES,
   gemstoneGlyph,
 } from './theme/gemstones.js';
+export type { LyraContrastPreference, LyraMotionPreference } from './theme/preferences.js';
+export type { LyraChartPaletteName } from './theme/options/charts.js';
+export type { LyraElevationPresetName } from './theme/options/elevation.js';
+export type { LyraShapePresetName } from './theme/options/shape.js';
+export type { LyraTypographyPresetName } from './theme/options/typography.js';
 export type { GemstoneAccent, GemstoneKey } from './theme/gemstones.js';
 export type {
   LyraAccent,
@@ -1456,6 +1475,7 @@ export type {
   LyraStyleAxis,
   LyraStyleChangeDetail,
   LyraStyleField,
+  LyraStyleOptions,
   LyraStyleRestore,
   LyraStyleStartOptions,
   LyraSurface,
@@ -1478,7 +1498,7 @@ export type {
   LyraElementPickDetail,
   LyraElementPickerEventMap,
 } from './components/utility/element-picker/element-picker.class.js';
-export type { LyraStylePanelAxis, LyraStylePanelEventMap } from './components/utility/style-panel/style-panel.class.js';
+export type { LyraStylePanelAxis, LyraStylePanelEventMap, LyraStylePanelLayout } from './components/utility/style-panel/style-panel.class.js';
 export { computeLineDiff } from './components/utility/diff-view/diff-line-diff.js';
 export type { LyraDiffOp } from './components/utility/diff-view/diff-line-diff.js';
 export type {
@@ -1574,9 +1594,14 @@ export type {
 export type { LyraStepAttention } from './components/layout/stepper/step.class.js';
 export type { LyraBreadcrumbItemTarget } from './components/layout/breadcrumb/breadcrumb-item.class.js';
 export type {
+  LyraFormatBytesPer,
+  LyraFormatBytesUnitNames,
   LyraFormatBytesUnit,
   LyraFormatDisplay,
 } from './components/utility/format/format-bytes.class.js';
+export type { LyraDurationUnit } from './components/utility/format/format-duration.class.js';
+export type { LyraFormatNumberScale } from './components/utility/format/format-number.class.js';
+export type { LyraSiPrefix } from './utilities/format.js';
 export type { LyraRelativeTimeUnit } from './components/utility/format/relative-time.class.js';
 export type {
   LyraRatingChangeRequestDetail,
@@ -1661,7 +1686,10 @@ export type {
 export type { LyraAppRailEventMap } from './components/layout/app-rail/app-rail.class.js';
 export type { LyraAttachmentChipEventMap } from './components/media/attachment-chip/attachment-chip.class.js';
 export type { LyraAttachmentTriggerEventMap } from './components/media/attachment-trigger/attachment-trigger.class.js';
-export type { LyraChartEventMap } from './components/charts/chart/chart.class.js';
+export type { SeriesColorScale, SeriesColorScaleOptions } from './components/charts/chart/chart-colors.js';
+export type { LyraDescriptionListColumns, LyraDescriptionListItem } from './components/data/description-list/description-list.class.js';
+export type { OpenapiOperationFetcher, OpenapiOperationRequest } from './components/viewers/openapi-viewer/openapi-viewer.class.js';
+export type { LyraChartCategoryRange, LyraChartEventMap } from './components/charts/chart/chart.class.js';
 export type { LyraChatComposerEventMap } from './components/conversation/chat-composer/chat-composer.class.js';
 export type { LyraChatMessageEventMap } from './components/conversation/chat-message/chat-message.class.js';
 export type { LyraCheckboxEventMap } from './components/forms/checkbox/checkbox.class.js';
@@ -2253,6 +2281,7 @@ export type {
   LyraGraphNodeRenderer,
   LyraGraphNodeRenderErrorDetail,
 } from './components/retrieval/graph/graph-node-renderer.js';
+export type { TileMapLayout, TileMapPosition, TileMapRegion } from './components/data/tile-map/tile-map.class.js';
 export type { LyraHeatmapEventMap } from './components/data/heatmap/heatmap.class.js';
 export type {
   LyraChordDatum,
@@ -2285,6 +2314,9 @@ export type {
 } from './components/data/bar-list/bar-list.class.js';
 export type { LyraRadialBarSegment } from './components/data/radial-bar/radial-bar.class.js';
 export type { LyraInputEventMap } from './components/forms/input/input.class.js';
+export type { LyraDurationInputEventMap, LyraDurationInputFormat, LyraDurationInputUnit } from './components/forms/input/duration-input.class.js';
+export type { LyraRecurrenceInputEventMap } from './components/forms/input/recurrence-input.class.js';
+export { describeRecurrence } from './components/forms/input/recurrence.js';
 export type { LyraNumberInputEventMap } from './components/forms/input/number-input.class.js';
 export type { LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
 export type { LyraRadioEventMap } from './components/forms/radio/radio.class.js';
@@ -2526,7 +2558,7 @@ export { CURRENCY_CODES, getCurrencyCatalog, normalizeCurrencyRates, loadCurrenc
 export type { LyraCurrencyCode, LyraCurrencyDisplayEntry, LyraCurrencyRateSnapshot, LyraCurrencyRateLoader, LyraCurrencyRateLoadOptions, LyraCurrencyRateSource } from './currency.js';
 export { COUNTRY_CODES, resolveCountryNames } from './countries.js';
 export type { LyraCountryCode, LyraCountryEntry, LyraCountryCatalog } from './countries.js';
-export { getTimeZoneCodes } from './time-zones.js';
+export { getTimeZoneCodes, instantToZonedDate, zonedDateToInstant } from './time-zones.js';
 export type { LyraTimeZoneEntry, LyraTimeZoneCatalog } from './time-zones.js';
 export { UNIT_CODES, resolveUnitNames } from './units.js';
 export type { LyraUnitCode, LyraUnitEntry, LyraUnitCatalog } from './units.js';
@@ -2566,3 +2598,10 @@ export type {
   MapCameraSession, MapCameraSessionOptions, MapCameraSessionSnapshot, MapCameraSessionMode,
   MapCameraSessionReason, MapCameraSessionErrorCode, MapCameraTrackingStatus, MapCameraTrackingIssue,
 } from './map-camera-session.js';
+
+export type {
+  LyraNotificationListEventMap,
+  NotificationListItem,
+  NotificationOpenDetail,
+  NotificationReadRequestDetail,
+} from './components/overlays/notification-list/notification-list.class.js';

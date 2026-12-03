@@ -49,6 +49,18 @@ describe('lr-filter-bar control height and font tokens', () => {
     }
   });
 
+  it('spaces the active filter row independently of the controls row', async () => {
+    const el = await mount('--lr-filter-bar-row-gap: 2px; --lr-filter-bar-gap: 13px');
+    const base = el.shadowRoot!.querySelector('[part="base"]')!;
+    const controls = el.shadowRoot!.querySelector('[part="controls"]')!;
+    expect(getComputedStyle(base).rowGap).to.equal('2px');
+    expect(getComputedStyle(controls).gap).to.equal('13px');
+    el.style.removeProperty('--lr-filter-bar-row-gap');
+    const defaults = getComputedStyle(base).rowGap;
+    el.style.setProperty('--lr-filter-bar-row-gap', 'var(--lr-space-s)');
+    expect(getComputedStyle(base).rowGap).to.equal(defaults);
+  });
+
   it('keeps each control on its own tier and an ancestor font token while unset', async () => {
     const el = await mount('--lr-input-font-size: 21px');
     const byId = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="field-${id}"] [part="filter-control"]`)!;

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Islaayidii duraa',
   pptxViewerNextSlide: 'Islaayidii itti aanu',
   pptxViewerSlideOf: 'Islaayidii {current} keessaa {total}',
+  openapiViewerTryIt: 'Yaali',
   documentViewerLabel: 'Ilaaltuu dokumantii',
   documentViewerMissingSanitizer: 'Nageenyaan agarsiisuuf ilaaltuun kun paakeejii filannoo "dompurify" fe\'amee qabaachuu barbaada.',
   docxViewerLabel: 'Dokumantii Word',

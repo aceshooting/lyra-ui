@@ -18,6 +18,7 @@ const resolvers = {
   'compact flagUrl': compact.flagUrl,
   'detailed flagUrl': detailed.flagUrl,
   'root bulk resolver': root.createFlagUrlResolver(),
+  'compact bulk resolver': compact.createFlagUrlResolver(),
   'standard bulk resolver': standard.createFlagUrlResolver(),
 };
 
@@ -27,7 +28,7 @@ const exportsOf = namespace => Object.keys(namespace).sort();
 test('every entry point exposes exactly its documented names and shares the loader maps', () => {
   assert.deepEqual(exportsOf(root), ['FLAG_LOADERS', 'FLAG_LOADERS_COMPACT', 'FLAG_LOADERS_DETAILED', 'createFlagUrlResolver', 'flagUrl', 'flagUrls']);
   assert.deepEqual(exportsOf(standard), ['FLAG_LOADERS', 'createFlagUrlResolver', 'flagUrl', 'flagUrls']);
-  assert.deepEqual(exportsOf(compact), ['FLAG_LOADERS_COMPACT', 'flagUrl']);
+  assert.deepEqual(exportsOf(compact), ['FLAG_LOADERS_COMPACT', 'createFlagUrlResolver', 'flagUrl', 'flagUrls']);
   assert.deepEqual(exportsOf(detailed), ['FLAG_LOADERS_DETAILED', 'flagUrl']);
   assert.equal(standard.FLAG_LOADERS, root.FLAG_LOADERS);
   assert.equal(compact.FLAG_LOADERS_COMPACT, root.FLAG_LOADERS_COMPACT);
@@ -115,4 +116,18 @@ test('every standard and detailed flag is a square 1000-unit SVG and every compa
     const { format, width, height } = await sharp(fileURLToPath(await load())).metadata();
     assert.deepEqual({ format, width, height }, { format: 'webp', width: 128, height: 128 }, code);
   }
+});
+
+test('compact bulk shares one table containing exactly one chosen asset per shipped code', async () => {
+  const bulk = await import('@aceshooting/lyra-flags/compact/bulk');
+  const urls = await bulk.flagUrls();
+  assert.equal(await compact.flagUrls(), urls);
+  assert.equal(Object.getPrototypeOf(urls), null);
+  assert.deepEqual(Object.keys(urls).sort(), Object.keys(root.FLAG_LOADERS).sort());
+  const resolve = bulk.createFlagUrlResolver();
+  for (const code of Object.keys(urls)) {
+    assert.equal(urls[code], await compact.flagUrl(code), code);
+    assert.equal(await resolve(code, { variant: 'detailed' }), urls[code]);
+  }
+  assert.equal(await resolve('__proto__'), undefined);
 });

@@ -11,6 +11,7 @@ export const styles = css`
     ${blockHost}
     min-block-size: 0;
   }
+  :host([no-panels]) ::slotted(${unsafeCSS(tag('tab-panel'))}) { display: none; }
   [part~="base"] {
     display: flex;
     flex-direction: column;
@@ -32,6 +33,11 @@ export const styles = css`
     align-items: stretch;
     min-inline-size: 0;
     min-block-size: 0;
+    background: var(--lr-tab-group-nav-bg, transparent);
+    border: var(--lr-tab-group-nav-border, none);
+    border-radius: var(--lr-tab-group-nav-radius, 0);
+    padding: var(--lr-tab-group-nav-padding, 0);
+    box-shadow: var(--lr-tab-group-nav-shadow, none);
   }
   :where([part="nav-start"], [part="nav-end"]) {
     display: flex;
@@ -63,6 +69,10 @@ export const styles = css`
     overflow-y: hidden;
     flex: 1 1 auto;
     min-inline-size: 0;
+  }
+  /* Safe alignment keeps inline-start reachable before overflow measurement, including RTL. */
+  [part~="tablist"]:where([data-horizontal]:not([data-scroll-start], [data-scroll-end])) {
+    justify-content: safe var(--lr-tab-group-tablist-justify);
   }
   [part~="tablist"][data-menu-mode] {
     overflow: clip;
@@ -99,8 +109,25 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-weight: var(--lr-font-weight-medium);
   }
-  [part="overflow-trigger"]:where([aria-selected="true"]) {
+  [part="overflow-trigger"]:where([aria-selected="true"], [data-current-overflow]) {
     color: var(--lr-tab-group-selected-color, var(--lr-color-brand));
+  }
+  [part="overflow-trigger"][data-drawer-trigger] {
+    display: inline-flex;
+    ${iconCentring}
+    margin-inline: 0 auto;
+  }
+  /* Keep the native tablist usable while the optional drawer module loads or is unavailable. */
+  [part="overflow-drawer"]:not(:defined) { display: contents; }
+  [data-drawer-trigger]:has(+ [part="overflow-drawer"]:not(:defined)) { display: none; }
+  [part="overflow-drawer"]:defined > [part~="tablist"] {
+    flex-direction: column;
+    border: 0;
+    overflow: visible;
+  }
+  [part="overflow-drawer"] [part="tab"] {
+    justify-content: start;
+    text-align: start;
   }
   [part="overflow-trigger"][hidden] { display: none; }
   [part="overflow-trigger"] [part="active-tab-indicator"] { inset-block-end: 0; }
@@ -124,7 +151,7 @@ export const styles = css`
     overflow-wrap: anywhere;
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
-  [part="overflow-item"]:where([aria-checked="true"]) { font-weight: var(--lr-font-weight-bold); }
+  [part="overflow-item"]:where(:is([aria-checked="true"], [aria-current="page"])) { font-weight: var(--lr-font-weight-bold); }
   [part="overflow-item"]:where(:disabled) { opacity: var(--lr-opacity-disabled); }
   [part="overflow-trigger"]:where(:hover),
   [part="overflow-item"]:where(:hover:not(:disabled)) {
@@ -236,8 +263,10 @@ export const styles = css`
     position: relative;
     appearance: none;
     text-decoration: none;
-    background: none;
+    --_lr-tab-group-tab-resting-bg: transparent;
+    background: var(--_lr-tab-group-tab-resting-bg);
     border: none;
+    border-radius: var(--lr-tab-group-tab-radius, 0);
     /* Sits over the tablist's own border-block-end so the selected accent underline replaces it
        pixel for pixel. */
     border-block-end: var(--lr-border-width-medium) solid transparent;
@@ -268,14 +297,14 @@ export const styles = css`
   :where([part="tab"]):hover:where(:not([aria-disabled="true"])) {
     color: var(--lr-tab-group-hover-color, var(--lr-color-text));
   }
-  /* Hover lifts only the label colour, so the pressed step adds a surface: the tab's transparent
-     fill mixed toward --lr-color-mix-partner, landing as that colour at --lr-color-mix-active
-     alpha over whatever the tablist sits on. A disabled tab has pointer-events: none and never
-     reaches it. */
+  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):hover {
+    background: var(--lr-tab-group-tab-hover-bg, transparent);
+  }
+  /* Press mixes the tab's resting fill towards the theme's mix partner. */
   :where([part="tab"]):active:where(:not([aria-disabled="true"])) {
     background: var(
       --lr-tab-group-active-bg,
-      ${activeFill('transparent')}
+      ${activeFill('var(--_lr-tab-group-tab-resting-bg)')}
     );
     color: var(
       --lr-tab-group-active-color,
@@ -285,7 +314,8 @@ export const styles = css`
   /* Inline var() fallbacks rather than :host-declared properties: a :host declaration would shadow
      a value a consumer set on an ancestor. Unset, each falls back to the token the rule used
      before the hooks existed, so the rendering is unchanged. */
-  [part="tab"][aria-selected="true"] {
+  [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+    --_lr-tab-group-tab-resting-bg: var(--lr-tab-group-tab-selected-bg, transparent);
     color: var(--lr-tab-group-selected-color, var(--lr-color-brand));
     border-block-end-color: var(
       --indicator-color,
@@ -314,7 +344,7 @@ export const styles = css`
      onto the tablist's clipped rule. */
   [part="tab"]:focus-visible {
     ${focusRingShorthandInsetPastFrame}
-    border-radius: var(--lr-radius);
+    border-radius: var(--lr-tab-group-tab-radius, var(--lr-radius));
   }
   [part="panel"] {
     min-inline-size: 0;
@@ -345,12 +375,12 @@ export const styles = css`
   [part="panel"]:hover:not(:focus-visible) {
     outline-width: var(
       --lr-tab-group-panel-hover-outline-width,
-      var(--lr-border-width-thin)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))
     );
     outline-style: var(--lr-tab-group-panel-hover-outline-style, solid);
     outline-color: var(
       --lr-tab-group-panel-hover-outline-color,
-      var(--lr-color-border)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     ${focusRingOffsetFrom('--lr-tab-group-panel-hover-outline-offset')}
     border-radius: var(--lr-radius);
@@ -381,7 +411,7 @@ export const styles = css`
     border-block-start: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
       var(--track-color, var(--lr-color-border-subtle));
   }
-  :host([placement="bottom"]) [part="tab"][aria-selected="true"] {
+  :host([placement="bottom"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
     border-block-end-color: transparent;
   }
   :host([placement="bottom"]) [part="active-tab-indicator"] {
@@ -469,19 +499,19 @@ export const styles = css`
     mask-image: none;
   }
   /* The selected-tab indicator runs along whichever edge the panels are on. */
-  :host([placement="start"]) [part="tab"][aria-selected="true"],
-  :host([placement="end"]) [part="tab"][aria-selected="true"] {
+  :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
     box-shadow: none;
     border-block-end-color: transparent;
   }
-  :host([placement="start"]) [part="tab"][aria-selected="true"] {
+  :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
     border-inline-end: var(--lr-border-width-thick) solid
       var(
         --indicator-color,
         var(--lr-tab-group-indicator-color, var(--lr-color-brand))
       );
   }
-  :host([placement="end"]) [part="tab"][aria-selected="true"] {
+  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
     border-inline-start: var(--lr-border-width-thick) solid
       var(
         --indicator-color,
@@ -505,5 +535,5 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  ${forcedColorsPart('[part="tab"][aria-selected="true"]')}
+  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"])')}
 `;

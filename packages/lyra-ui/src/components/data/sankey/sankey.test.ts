@@ -255,7 +255,10 @@ describe('<lr-sankey>', () => {
     expect(svg.clientWidth).to.equal(960);
     expect(svg.clientHeight).to.be.within(150, 480);
     expect(svg.getScreenCTM()!.a).to.be.closeTo(1, 0.01);
-    expect(el.shadowRoot!.querySelector('[part~="node-label"]')).to.not.equal(null);
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="node-label"]')!;
+    expect(label.clientWidth).to.be.above(96);
+    el.style.setProperty('--lr-sankey-label-max-size', '64px');
+    expect(label.clientWidth).to.equal(64);
   });
 
   it('lists every node total, including isolated nodes, beside the flow table', async () => {
@@ -272,6 +275,18 @@ describe('<lr-sankey>', () => {
     expect([...totals.querySelectorAll('tbody tr')].map((row) => texts(row.children).join('|')).sort()).to.deep.equal([
       'Direct visits|60 people', 'Dormant|0 people', 'Paid|100 people', 'Referrals|40 people', 'Trial|100 people',
     ]);
+  });
+
+  it('reserves outer space for end labels in a densely staged flow', async () => {
+    const nodes = Array.from({ length: 24 }, (_, i) => ({ id: String(i), label: `Stage ${i + 1}` }));
+    const links = nodes.slice(1).map((node, i) => ({ source: nodes[i]!.id, target: node.id, value: 1 }));
+    const el = await fixture<LyraSankey>(html`<lr-sankey style="inline-size:630px" .nodes=${nodes} .links=${links}></lr-sankey>`);
+    for (const index of [0, nodes.length - 1]) {
+      const node = marks(el, 'node')[index]!;
+      const box = node.querySelector('[part="node-label"]')!.getBoundingClientRect();
+      const bar = node.querySelector('rect')!.getBoundingClientRect();
+      expect(index === 0 ? box.right <= bar.left : box.left >= bar.right).to.equal(true);
+    }
   });
 
   it('keeps first- and last-stage labels against the bars they describe in RTL', async () => {

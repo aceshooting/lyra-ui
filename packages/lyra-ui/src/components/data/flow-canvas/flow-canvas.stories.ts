@@ -38,6 +38,12 @@ export const Default: Story = {
   `,
 };
 
+export const NarrowEdgeCaption: Story = {
+  render: () => html`<lr-flow-canvas style="width:100%;height:24rem" .nodes=${nodes} .edges=${[
+    { ...edges[0]!, label: 'Continue after the input data has been validated' }, edges[1]!,
+  ]}></lr-flow-canvas>`,
+};
+
 export const ReadableRtlCards: Story = {
   render: () => html`
     <div dir="rtl">

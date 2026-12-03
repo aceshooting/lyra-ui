@@ -1,5 +1,5 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
-import { activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { formControlActionRow, activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
@@ -18,7 +18,7 @@ export const styles = css`
        height floor beside it -- see the [part='input-wrapper'] comment. */
     --_lr-token-input-padding: var(--lr-form-control-padding-block)
       var(--lr-space-xs);
-    --_lr-token-input-font-size: var(--lr-font-size-md-sm);
+    --_lr-token-input-font-size: var(--lr-theme-form-control-font-size, var(--lr-font-size-md-sm));
     --_lr-token-input-token-padding: var(--lr-space-2xs) var(--lr-space-xs);
     --_lr-token-input-gap: var(--lr-space-xs);
     --_lr-token-input-token-gap: var(--lr-space-2xs);
@@ -181,6 +181,7 @@ export const styles = css`
   [part="tags"] {
     display: contents;
   }
+  .clear-action { ${formControlActionRow} }
   [part="clear-button"] {
     display: inline-flex;
     flex: 0 0 auto;

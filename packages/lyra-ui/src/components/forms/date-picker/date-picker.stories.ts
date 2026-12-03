@@ -402,3 +402,23 @@ export const CaptionLayouts: Story = {
     </div>
   `,
 };
+
+
+export const RelativePresetsWithTimes: Story = {
+  render: () => html`<lr-date-picker mode="range" presets-placement="start" with-time .presets=${[
+    {
+      label: 'This hour',
+      resolve: (now: Date) => {
+        const part = (value: number) => String(value).padStart(2, '0');
+        const date = `${now.getFullYear()}-${part(now.getMonth() + 1)}-${part(now.getDate())}`;
+        const hour = part(now.getHours());
+        return { start: date, end: date, startTime: `${hour}:00`, endTime: `${hour}:${part(now.getMinutes())}` };
+      },
+    },
+  ]}></lr-date-picker>`,
+};
+
+export const ReportingZone: Story = {
+  render: () => html`<lr-date-picker mode="range" time-zone="America/New_York"
+    value="2024-03-09/2024-03-11"></lr-date-picker>`,
+};

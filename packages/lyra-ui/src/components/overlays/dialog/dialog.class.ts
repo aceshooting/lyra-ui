@@ -505,6 +505,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  the opposite transition (or by a disconnect) never announces a completion that never
    *  happened. */
   private transitionToken = 0;
+  private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private readonly openRequest = new ModalOpenRequest();
   private transitionAnimations: Animation[] = [];
   private initialFocusDecision?: boolean;
@@ -902,27 +903,27 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    */
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
-    if (this.openRequest.coalesce(true)) return Promise.resolve();
+    if (this.openRequest.coalesce(true)) return this.transitionCompletion?.promise ?? Promise.resolve();
     if (this._open) {
       if (returnFocusTo) {
         this.callReturnFocusTo = returnFocusTo;
         this.overlay?.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
       }
-      return Promise.resolve();
+      return this.transitionCompletion?.opening ? this.transitionCompletion.promise : Promise.resolve();
     }
-    this.openRequest.begin(true);
+    const finish = this.beginPreflight(true);
     const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
     const superseded = this.openRequest.superseded(true);
     this.openRequest.finish();
     if (prevented || superseded) {
       this.syncOpenAttribute();
-      return Promise.resolve();
+      return finish();
     }
     this.callReturnFocusTo = returnFocusTo;
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     this.applyOpenState(true);
-    return this.settleTransition('lr-after-show');
+    return finish(this.settleTransition('lr-after-show'));
   }
 
   /**
@@ -948,22 +949,22 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   }
 
   private closeFrom(reason: DialogCloseReason, source: Element): Promise<void> {
-    if (this.openRequest.coalesce(false)) return Promise.resolve();
-    if (!this._open) return Promise.resolve();
-    this.openRequest.begin(false);
+    if (this.openRequest.coalesce(false)) return this.transitionCompletion?.promise ?? Promise.resolve();
+    if (!this._open) return this.transitionCompletion?.opening === false ? this.transitionCompletion.promise : Promise.resolve();
+    const finish = this.beginPreflight(false);
     if (
       this.emit('lr-hide', { source }, { cancelable: true }).defaultPrevented ||
       this.openRequest.superseded(false)
     ) {
       this.openRequest.finish();
       this.syncOpenAttribute();
-      return Promise.resolve();
+      return finish();
     }
     const close = this.emit('lr-close-request', { reason }, { cancelable: true });
     if (close.defaultPrevented || this.openRequest.superseded(false)) {
       this.openRequest.finish();
       this.syncOpenAttribute();
-      return Promise.resolve();
+      return finish();
     }
     this.openRequest.finish();
     this.cancelTransitionAnimations();
@@ -972,7 +973,20 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const settled = this.settleTransition('lr-after-hide');
     this.hideSettled = settled;
     this.emit('lr-close', { reason });
-    return settled;
+    return finish(settled);
+  }
+
+  private beginPreflight(open: boolean): (transition?: Promise<void>) => Promise<void> {
+    let settle!: (transition?: Promise<void>) => void;
+    const completion = new Promise<void>(resolve => { settle = resolve; });
+    const previous = this.transitionCompletion;
+    this.transitionCompletion = { opening: open, promise: completion };
+    this.openRequest.begin(open);
+    return transition => {
+      if (!transition && this.transitionCompletion?.promise === completion) this.transitionCompletion = previous;
+      settle(transition);
+      return completion;
+    };
   }
 
   private applyOpenState(next: boolean): void {

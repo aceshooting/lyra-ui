@@ -1080,6 +1080,7 @@ function cloneFilterValue(value: LyraFilterBarValue): LyraFilterBarValue {
  * @csspart chip - One active-filter `<lr-chip>`.
  * @cssprop [--lr-filter-bar-field-basis=var(--lr-size-12rem)] - Flex-basis of each filter's
  *   `field` wrapper, controlling how many fields fit per row before the row wraps.
+ * @cssprop [--lr-filter-bar-row-gap=var(--lr-space-s)] - Gap between the controls row and the active-filter row.
  * @cssprop [--lr-filter-bar-gap=var(--lr-space-s)] - Gap between filter fields, the `end` slot,
  *   the reset button, and the loading status in the `controls` row.
  * @cssprop --lr-filter-bar-control-height - One control height for every filter type (select,
@@ -2193,6 +2194,7 @@ export class LyraFilterBar<
         ? effectiveValue
         : undefined;
       return html`<lr-combobox
+        .strings=${this.strings}
         part="filter-control"
         exportparts=${COMBOBOX_EXPORT_PARTS}
         data-filter-id=${def.filterId}
@@ -2229,6 +2231,7 @@ export class LyraFilterBar<
       // `{ value: LyraFilterBarValue, filterId }`. The native-style `input`/`change` keep
       // propagating, exactly as they already do from `lr-select`/`lr-date-input`.
       return html`<lr-input
+        .strings=${this.strings}
         part="filter-control"
         exportparts=${INPUT_EXPORT_PARTS}
         data-filter-id=${def.filterId}
@@ -2257,6 +2260,7 @@ export class LyraFilterBar<
 
     if (def.type === 'date' || def.type === 'date-range') {
       return html`<lr-date-input
+        .strings=${this.strings}
         part="filter-control"
         exportparts=${DATE_INPUT_EXPORT_PARTS}
         data-filter-id=${def.filterId}
@@ -2291,6 +2295,7 @@ export class LyraFilterBar<
     // `''` fallback: `<lr-date-input>` has no catalog to mismatch against, so there is nothing for
     // an empty string to collide with there.
     return html`<lr-select
+      .strings=${this.strings}
       part="filter-control"
       exportparts=${SELECT_EXPORT_PARTS}
       data-filter-id=${def.filterId}

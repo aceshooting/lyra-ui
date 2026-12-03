@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
@@ -127,7 +128,7 @@ function parseDelimited(text: string, delimiter: string | null): readonly string
 
 /** A finite, non-negative whole-number limit, or `null` when unset or unusable. */
 function normalizeStringArray(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   try {
     const normalized: string[] = [];
     for (const entry of value) {
@@ -265,6 +266,7 @@ const stringArrayConverter = {
  * @cssprop [--lr-token-input-input-inline-size=var(--lr-size-8rem)] - `flex-basis` of the native text input within the token row.
  * @cssprop [--lr-token-input-min-input-inline-size=var(--lr-size-4rem)] - Inline-size floor of the native text input, so it stays usable once tokens wrap.
  * @cssprop [--lr-token-input-editor-inline-size=var(--lr-size-6rem)] - Inline size of the inline token editor opened by `editable`.
+ * @cssprop --lr-form-control-padding-block - Size-tier block padding used by the default input wrapper padding.
  * @cssprop --lr-token-input-padding - Input-wrapper padding, scaled by `size`.
  * @cssprop --lr-token-input-token-padding - Per-token chip padding, scaled by `size`.
  * @cssprop [--lr-token-input-gap=var(--lr-space-xs)] - Gap between form/row children.
@@ -1076,10 +1078,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.inputValue = '';
       this.updateValue(kept);
       this.emit('lr-clear', null);
-      this.inputEl?.focus();
-    } else if (retainsFocus()) {
-      this.inputEl?.focus();
     }
+    if (retainsFocus()) this.inputEl?.focus();
   }
 
   /** Clears lifecycle-only editing state before focus teardown can turn a blur into a commit. */
@@ -1236,7 +1236,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (restoreFocus && liveIndex >= 0) this.focusTokenPending = liveIndex;
     this.editingIndex = -1;
     this.editDraft = '';
-    if (!stillEditable || liveIndex < 0) return;
+    if (!stillEditable || !this.editable || liveIndex < 0) return;
+    if (!this.allowDuplicates && this.value.some((token, i) => i !== liveIndex && token === next)) return;
     this.updateValue(
       this.value.map((token, i) => (i === liveIndex ? next : token))
     );
@@ -1597,7 +1598,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           @focus=${this.onFocus}
         />
         ${showClear
-          ? html`<button
+          ? html`<span class="clear-action"><button
               part="clear-button"
               type="button"
               aria-label=${this.localize('clear')}
@@ -1605,7 +1606,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
               @click=${(event: MouseEvent) => { event.stopPropagation(); this.clearTokens(); }}
             >
               <span aria-hidden="true" inert><slot name="clear-icon">${closeIcon()}</slot></span>
-            </button>`
+            </button></span>`
           : nothing}
         <span part="end" ?hidden=${!this.slotPresence.has('end')}
           ><slot name="end"></slot

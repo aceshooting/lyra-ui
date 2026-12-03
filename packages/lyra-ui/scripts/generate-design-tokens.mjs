@@ -217,9 +217,8 @@ export function readRuntimeTokenValues(packageDir = defaultPackageDir) {
   // The form-control size ladder lives in its own shared stylesheet, not tokens.styles.ts, because
   // it is adopted only by form controls rather than by every LyraElement. Read just the base tier
   // (before the first `:host([size=...])` override block) and keep only the knobs that chain to a
-  // `--lr-theme-*` input -- height and radius -- matching llms/shared.md's "only height and radius
-  // chain to a theme input" contract; the rest of that block (unthemed height/font-size/padding/gap)
-  // stays internal and is deliberately not added to canonical-tokens.json.
+  // `--lr-theme-*` input: tier heights, default font size and radius. Padding and gap use the
+  // shared spacing scale directly.
   const sizesPath = path.join(packageDir, 'src', 'internal', 'sizes.styles.ts');
   const sizes = readFileSync(sizesPath, 'utf8');
   const sizesTierMarker = sizes.indexOf('${sizeTiersWithDefault}');

@@ -208,7 +208,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-2, #4d011a)",
+          "light": "var(--lr-theme-color-chart-2, #315fdd)",
           "dark": "var(--lr-theme-color-chart-2, #ffbce8)",
           "forcedColors": "LinkText"
         }
@@ -218,7 +218,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-3, #862002)",
+          "light": "var(--lr-theme-color-chart-3, #4d011a)",
           "dark": "var(--lr-theme-color-chart-3, #2bd66a)",
           "forcedColors": "CanvasText"
         }
@@ -228,7 +228,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-4, #503983)",
+          "light": "var(--lr-theme-color-chart-4, #935e7c)",
           "dark": "var(--lr-theme-color-chart-4, #bb99cb)",
           "forcedColors": "Highlight"
         }
@@ -238,7 +238,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-5, #315fdd)",
+          "light": "var(--lr-theme-color-chart-5, #862002)",
           "dark": "var(--lr-theme-color-chart-5, #7888fe)",
           "forcedColors": "LinkText"
         }
@@ -248,7 +248,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-6, #935e7c)",
+          "light": "var(--lr-theme-color-chart-6, #de6906)",
           "dark": "var(--lr-theme-color-chart-6, #9b6b90)",
           "forcedColors": "CanvasText"
         }
@@ -258,7 +258,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "shared",
         "values": {
-          "light": "var(--lr-theme-color-chart-7, #de6906)",
+          "light": "var(--lr-theme-color-chart-7, #503983)",
           "dark": "var(--lr-theme-color-chart-7, #db3a29)",
           "forcedColors": "Highlight"
         }
@@ -1838,7 +1838,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#4d011a",
+          "light": "#315fdd",
           "dark": "#ffbce8"
         }
       },
@@ -1847,7 +1847,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#862002",
+          "light": "#4d011a",
           "dark": "#2bd66a"
         }
       },
@@ -1856,7 +1856,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#503983",
+          "light": "#935e7c",
           "dark": "#bb99cb"
         }
       },
@@ -1865,7 +1865,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#315fdd",
+          "light": "#862002",
           "dark": "#7888fe"
         }
       },
@@ -1874,7 +1874,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#935e7c",
+          "light": "#de6906",
           "dark": "#9b6b90"
         }
       },
@@ -1883,7 +1883,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "type": "color",
         "scope": "theme-input",
         "values": {
-          "light": "#de6906",
+          "light": "#503983",
           "dark": "#db3a29"
         }
       },
@@ -2781,6 +2781,14 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
     "group": "control",
     "tokens": [
       {
+        "name": "--lr-form-control-font-size",
+        "type": "dimension",
+        "scope": "shared",
+        "values": {
+          "light": "var(--lr-theme-form-control-font-size, var(--lr-font-size-m))"
+        }
+      },
+      {
         "name": "--lr-form-control-height-2xs",
         "type": "dimension",
         "scope": "shared",
@@ -2850,6 +2858,14 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-otp-input-segment-size, 2.5em)"
+        }
+      },
+      {
+        "name": "--lr-theme-form-control-font-size",
+        "type": "dimension",
+        "scope": "theme-input",
+        "values": {
+          "light": "initial"
         }
       },
       {
@@ -3108,6 +3124,22 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "theme-input",
         "values": {
           "light": "1.08"
+        }
+      },
+      {
+        "name": "--lr-theme-scroll-region-hover-outline-color",
+        "type": "color",
+        "scope": "theme-input",
+        "values": {
+          "light": "initial"
+        }
+      },
+      {
+        "name": "--lr-theme-scroll-region-hover-outline-width",
+        "type": "dimension",
+        "scope": "theme-input",
+        "values": {
+          "light": "initial"
         }
       }
     ]

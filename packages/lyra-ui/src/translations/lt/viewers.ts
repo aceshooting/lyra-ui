@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Ankstesnė skaidrė',
   pptxViewerNextSlide: 'Kita skaidrė',
   pptxViewerSlideOf: 'Skaidrė {current} iš {total}',
+  openapiViewerTryIt: 'Išbandyti',
   documentViewerLabel: 'Dokumentų peržiūra',
   documentViewerMissingSanitizer: 'Kad galėtų saugiai atvaizduoti turinį, šiai peržiūros priemonei reikia įdiegti pasirenkamą paketą „dompurify“.',
   docxViewerLabel: 'Word dokumentas',

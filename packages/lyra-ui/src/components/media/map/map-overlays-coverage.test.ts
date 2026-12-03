@@ -56,6 +56,29 @@ describe('map overlay failure recovery', () => {
     expect(el.shadowRoot!.querySelectorAll('[part="legend-tick"]')).to.have.length(1);
   });
 
+  it('preserves the gradient after a revoked tick array and renders replacement labels', async () => {
+    const { el } = await liveScriptedMap(map => {
+      map.legendGradient = [[0, '#ffffff'], [100, '#ff0000']];
+      map.legendGradientTicks = [{ value: 25, label: 'Previous threshold' }];
+    });
+    const gradient = el.shadowRoot!.querySelector<HTMLElement>('[part="legend-gradient"]')!;
+    const background = getComputedStyle(gradient).backgroundImage;
+    expect(background).to.include('linear-gradient');
+    expect(el.shadowRoot!.textContent).to.include('Previous threshold');
+    const revoked = Proxy.revocable([50], {});
+    revoked.revoke();
+    el.legendGradientTicks = revoked.proxy;
+    await el.updateComplete;
+    expect(el.legendGradientTicks).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelectorAll('[part="legend-tick"]')).to.have.length(0);
+    expect(getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part="legend-gradient"]')!).backgroundImage)
+      .to.equal(background);
+
+    el.legendGradientTicks = [{ value: 75, label: 'New threshold' }];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="legend-tick"]')?.textContent).to.include('New threshold');
+  });
+
   it('ignores a revoked no-data style while retaining the admitted choropleth', async () => {
     const noData = new Proxy({ color: '#cccccc', label: 'Missing' }, {
       getOwnPropertyDescriptor(target, key) {

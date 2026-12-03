@@ -16,6 +16,8 @@
 
 ## `lr-unit-picker`
 
+The `start` and `end` slots forward adornments to both compact and searchable triggers.
+
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
 

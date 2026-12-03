@@ -1,3 +1,4 @@
+import { AppRailFootprint } from './app-rail-footprint.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -52,7 +53,7 @@ import './app-rail-item.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailPin, LYRA_DEFAULT_navigation, LYRA_DEFAULT_resizeNavigation, LYRA_DEFAULT_toggleNavigation } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_resizeValuePixels } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_details, LYRA_DEFAULT_expand, LYRA_DEFAULT_resizeValuePixels } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraAppRailMode, LyraAppRailModeInput, LyraAppRailPreferredMode } from './app-rail-mode.js';
@@ -61,7 +62,7 @@ export type { LyraAppRailMode, LyraAppRailModeInput, LyraAppRailPreferredMode } 
 export type LyraAppRailPersistField = 'open' | 'width' | 'preferred-mode';
 
 /** Rail-owned controls inside the nav slot whose clicks do not close the mobile overlay. */
-const NON_NAVIGATION_CLICK = '[part~="toggle"], [part~="header-actions"], [part~="meta"], [part~="end"]';
+const NON_NAVIGATION_CLICK = '[data-lr-rail-keep-open], [part~="toggle"], [part~="header-actions"], [part~="meta"], [part~="end"]';
 
 const APP_RAIL_FRAME = optionalLiteralSetConverter<LyraFrame>(['card', 'plain']);
 
@@ -179,7 +180,8 @@ export interface LyraAppRailEventMap {
  * The `mode` stays `'icon-only'` while peeking -- peeking is a presentation of the strip, observable
  * through `peeking`, not a mode change.
  *
- * @slot - Nav items. Use `<lr-app-rail-item>` for the explicit icon/label
+ * @slot - Inspector or filter controls with `content-only`, which hides this slot in the resting
+ *   strip and keeps its mobile dialog open on body clicks. Otherwise, navigation items. Use `<lr-app-rail-item>` for the explicit icon/label
  *   contract that automatically hides labels in `'icon-only'` mode, and
  *   `<lr-app-rail-group>` to title and optionally collapse a section of them --
  *   a slotted group is marked `icon-only` exactly like a slotted item, and
@@ -187,7 +189,7 @@ export interface LyraAppRailEventMap {
  *   links and buttons remain supported, but their compact presentation is the
  *   consumer's responsibility. While the mobile overlay is open, clicking inside this slot closes
  *   it, except on a group's or item's disclosure toggle, a group's `header-actions` and an item's
- *   `meta`/`end` content.
+ *   `meta`/`end` content, and slotted subtrees marked `data-lr-rail-keep-open`.
  * @slot header - Logo/brand content, shown above the nav items in every mode. In desktop icon-only
  *   mode with the built-in collapse control, the brand stacks above the control.
  * @slot collapse-icon - Decorative glyph for the desktop collapse control. The default chevron
@@ -434,6 +436,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     appRailPin: LYRA_DEFAULT_appRailPin,
+    collapse: LYRA_DEFAULT_collapse,
+    details: LYRA_DEFAULT_details,
+    expand: LYRA_DEFAULT_expand,
     navigation: LYRA_DEFAULT_navigation,
     resizeNavigation: LYRA_DEFAULT_resizeNavigation,
     resizeValuePixels: LYRA_DEFAULT_resizeValuePixels,
@@ -454,7 +459,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, modalHostStyles, styles];
   private readonly hostDescription = new HostDescriptionController(
     this,
-    () => this.renderRoot.querySelector<HTMLElement>('[data-native-modal-carrier], [role="navigation"], [role="dialog"]'),
+    () => this.renderRoot.querySelector<HTMLElement>('[data-native-modal-carrier], [part="base"], [part="panel"]'),
   );
 
   /** Below this viewport width, the rail switches from `'full'` to
@@ -504,6 +509,16 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   /** Optional keyboard chord. Requires ctrl, meta, mod or alt; editable targets and pinned or
    * inaccessible rails are ignored. The last eligible palette or rail owns a shared chord. */
   @property({ useDefault: true }) hotkey = '';
+
+  /** Publish the docked host's border-box inline size in CSS pixels to the immediate layout
+   * parent as `--lr-app-rail-inline-footprint`. Mobile mode publishes zero. */
+  @property({ attribute: 'publish-footprint', type: Boolean }) publishFootprint = false;
+  private readonly footprint = new AppRailFootprint(this);
+
+  /** Use the default slot for inspector or filter controls. The docked rail becomes a
+   * complementary landmark, hides its body in the collapsed strip, and keeps the mobile
+   * dialog open when users interact with its contents. */
+  @property({ attribute: 'content-only', type: Boolean, reflect: true }) contentOnly = false;
 
   /** Optional accessible name for the rail's navigation landmark and mobile dialog. A
    *  blank or whitespace-only string is treated as unset and uses the localized fallback. A host-level `aria-label` attribute takes precedence, including an explicit empty
@@ -1346,6 +1361,12 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // value even though `setEffectiveMode()` never "changes" from that default.
     if (this._lastReflectedMode !== this._mode) {
       this._lastReflectedMode = this._mode;
+      if (this.contentOnly && this._mode === 'icon-only' && !this._peeking) {
+        const body = this.renderRoot.querySelector('[part="nav"]');
+        if (body && composedContains(body, deepActiveElement(this.ownerDocument))) {
+          (this.renderRoot.querySelector<HTMLElement>('[part="collapse-toggle"]') ?? this.baseEl)?.focus();
+        }
+      }
       this.setAttribute('mode', this._mode);
     }
     // Flushes whatever `pendingInitialModeAnnouncement` queued for this mount -- the
@@ -1410,6 +1431,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         this.baseEl.style.removeProperty('--_lr-app-rail-peek-width');
       }
     }
+    this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
     this.observeResizerPosition();
     if (!this.resizerPositionObserver.active || changed.has('railWidth') || changed.has('frame') ||
         changed.has('mode') || changed.has('resizable') || changed.has('dir')) this.syncResizerPosition();
@@ -1447,6 +1469,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       queueMicrotask(() => {
         if (!this.isConnected) return;
         this.syncSlottedItems();
+        this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
         this.observeResizerPosition();
         this.syncResizerPosition();
         // disconnectedCallback() hands the trigger lease back (see releaseExternalTriggerA11y),
@@ -1460,6 +1483,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.footprint.disconnect();
     this.resetPeek({ silent: true });
     this.disconnectResizerPosition();
     this.modalSurface.disconnect();
@@ -1965,7 +1989,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   // Closes the mobile overlay on a nav click, except on controls that are not navigation.
   private onNavItemClick = (event: Event): void => {
     if (!this.overlayActive) return;
-    if (event.composedPath().some((node) => isHtmlElement(node) && node.matches(NON_NAVIGATION_CLICK))) return;
+    for (const node of event.composedPath()) {
+      if (node === event.currentTarget) break;
+      if (isHtmlElement(node) && node.matches(NON_NAVIGATION_CLICK)) return;
+    }
     this.setOpen(false);
   };
 
@@ -2133,7 +2160,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private navigationName(): string {
     return (hostAriaLabel(this) === '' || this.accessibleLabel === '')
       ? ''
-      : resolveAccessibleName(this, this.label, this.localize('navigation')) ?? '';
+      : resolveAccessibleName(this, this.label, this.contentOnly ? this.localize('details') : this.localize('navigation')) ?? '';
   }
 
   override render(): TemplateResult {
@@ -2150,7 +2177,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         type="button"
         aria-expanded=${this.open ? 'true' : 'false'}
         aria-controls=${this.navId}
-        aria-label=${this.localize('toggleNavigation')}
+        aria-label=${this.contentOnly ? (this.open ? this.localize('collapse') : this.localize('expand')) : this.localize('toggleNavigation')}
         @click=${this.onToggleClick}
       >
         ${this.open ? closeIcon() : menuIcon()}
@@ -2162,7 +2189,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         aria-label=${
           this.nativeModal.requested ? nothing : this.navigationName()
         }
-        role=${this.nativeModal.requested ? nothing : this.overlayActive ? 'dialog' : 'navigation'}
+        role=${this.nativeModal.requested ? nothing : this.overlayActive ? 'dialog' : this.contentOnly ? 'complementary' : 'navigation'}
         aria-modal=${this.overlayActive && !this.nativeModal.requested ? 'true' : nothing}
         tabindex=${this.overlayActive || !mobile ? '-1' : nothing}
         ?inert=${mobile && !this.open}
@@ -2183,7 +2210,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
                 type="button"
                 aria-expanded=${expanded ? 'true' : 'false'}
                 aria-controls=${this.navRegionId}
-                aria-label=${this.localize('toggleNavigation')}
+                aria-label=${this.contentOnly ? (expanded ? this.localize('collapse') : this.localize('expand')) : this.localize('toggleNavigation')}
                 @click=${this.onCollapseToggleClick}
               ><span part="collapse-icon" aria-hidden="true"
                 ><slot name="collapse-icon" @slotchange=${this.onCollapseIconSlotChange}>${chevronIcon()}</slot></span
@@ -2202,7 +2229,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
             : nothing}
         </div>
         <div part="nav" id=${this.navRegionId}>
-          <slot @slotchange=${this.onNavSlotChange} @click=${this.onNavItemClick}></slot>
+          <slot @slotchange=${this.onNavSlotChange} @click=${this.contentOnly ? nothing : this.onNavItemClick}></slot>
         </div>
         <div part="footer" ?hidden=${!this.hasFooterSlot}>
           <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>

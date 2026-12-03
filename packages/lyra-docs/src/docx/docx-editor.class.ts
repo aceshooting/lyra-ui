@@ -290,6 +290,7 @@ const refused = <T>(code: DocxRefusalCode): DocxResult<T> => ({ ok: false, code 
  * @slot table-delete-row-icon - Decorative icon for the table delete row action; the editor retains its accessible name.
  * @slot table-delete-column-icon - Decorative icon for the table delete column action; the editor retains its accessible name.
  * @slot table-delete-table-icon - Decorative icon for the table delete table action; the editor retains its accessible name.
+ * @cssprop --lr-docx-editor-viewport-bg - Background around document pages. Defaults to the neutral quiet fill.
  * @cssprop --lr-docx-editor-document-max-block-size - Document scroll viewport maximum block size; defaults to 30rem. Set a valid length or none to let the document grow. At a fixed zoom, pages keep their scale and scroll horizontally in narrower allocations; zoom="fit" follows the width.
  * @cssprop --lr-docx-editor-tool-border - Border color for quiet and filled toolbar icon controls. Defaults to the inherited button theme. Mixed-state outlines and dialog or panel text actions keep their own borders.
  * @cssprop --lr-docx-editor-tool-size - Size of toolbar icon controls and target height of the three formatting fields.

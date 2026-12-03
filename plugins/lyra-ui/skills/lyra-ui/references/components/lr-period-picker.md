@@ -9,18 +9,24 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 9 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 15 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-period-picker`
 
+Set `timeZone` (attribute `time-zone`) to an IANA reporting zone. An empty value uses the browser zone. `valueAsDate` reads the
+period's first day and assigning an instant selects a day period. `valueAsRange` reads the
+resolved bounds, including the final millisecond of the end day in a named zone. Assign two
+instants to select a custom range. The zone also determines today and the to-date cutoff.
+An explicit ISO `today` overrides the clock.
+
 A dashboard period navigator, `‹ November 2026 ›`: previous and next buttons around a trigger that
 names the current reporting period. The trigger opens a dialog with the granularity list on its
 start side (All time, Yearly, Monthly, Weekly, Daily, Custom range) and, beside it, an
 `lr-date-picker` matching the pressed granularity: a year grid, a month grid with year paging, a
-week-selecting day grid, a day grid, or a range calendar with editable start and end dates and an Apply button. The day, week and custom views have month and year dropdowns. Both custom endpoints must be within bounds and the end must be on or after the start to apply. The date picker
+week-selecting day grid, a day grid, or a range calendar with editable start and end dates and an Apply button. The day, week and custom views have month and year dropdowns. Each custom endpoint uses labelled day, month and year fields in the effective locale’s order. The calendar and typed values share ISO dates. An incomplete or out-of-bounds endpoint, or an end before the start, disables Apply. The date picker
 registers the first time the dialog opens. Not form-associated: like `lr-date-picker` it navigates
 a reporting period rather than filling a labelled field, so it has no label/hint/error chrome and
 emits only `lr-change-request`/`lr-change`; persist `value` and restore it by assignment.
@@ -62,6 +68,8 @@ stepping is unavailable. Commits always write the canonical form.
   — `sun`..`sat` or `auto` (the effective locale's first day); decides week periods
 - `withWeekNumbers: boolean = false` (attribute `with-week-numbers`, reflected) — shows ISO week
   numbers beside the weekly picker
+- `withoutSteps: boolean = false` (attribute `without-steps`, reflected) — omits both step
+  buttons. The trigger and bounded `step()` method remain available.
 - `disabled: boolean = false` (reflected) — disables the steps and the trigger and closes the dialog
 - `formatLabel?: LyraPeriodLabelFormatter` (attribute: false) — `(period, defaultLabel) => string`;
   replaces the trigger text and the step announcement
@@ -109,6 +117,7 @@ granularities in menu order.
   the form-control tier) and corner radius (default `var(--lr-radius-container)`) of the dialog
 - `--lr-period-picker-trigger-min-inline-size` (default `var(--lr-size-8rem)`): the trigger's
   minimum inline size; below a 20rem container the trigger shrinks to fit
+- `--lr-period-picker-popup-max-inline-size` (default `var(--lr-size-36rem)`): maximum dialog width. The popup shifts within its available space to keep the granularity list beside the calendar, and stacks them when they no longer fit.
 
 **Custom states:** `open` while the dialog is open.
 

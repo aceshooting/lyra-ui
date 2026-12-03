@@ -54,6 +54,7 @@ export const styles = css`
     /* After the "font" shorthand, which would otherwise reset font-size back to the inherited
        one -- mirrors lr-button's own --lr-button-font-size ordering. */
     font-size: var(--lr-app-rail-item-font-size, inherit);
+    font-weight: var(--lr-app-rail-item-font-weight, inherit);
     text-align: start;
     text-decoration: none;
     cursor: pointer;

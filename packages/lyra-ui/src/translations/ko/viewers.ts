@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: '이전 슬라이드',
   pptxViewerNextSlide: '다음 슬라이드',
   pptxViewerSlideOf: '{total}의 슬라이드 {current}',
+  openapiViewerTryIt: '사용해 보기',
   documentViewerLabel: '문서 뷰어',
   documentViewerMissingSanitizer: '안전하게 렌더링하려면 선택적 "dompurify" 패키지를 설치해야 합니다.',
   docxViewerLabel: '워드 문서',

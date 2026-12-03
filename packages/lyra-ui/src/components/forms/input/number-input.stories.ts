@@ -150,3 +150,8 @@ export const PendingStepConstraints: StoryObj = {
     </div>
   `,
 };
+
+export const TouchKeypad: StoryObj = {
+  render: () => html`<lr-number-input keypad without-steppers label="Amount" name="amount"
+    locale="ro" inputmode="none" fraction-digits="2" max-digits="8" step="0.01" value="0"></lr-number-input>`,
+};

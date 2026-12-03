@@ -15,12 +15,12 @@ import { css } from 'lit';
 const lightSpecialistTokens = css`
     /* chart fallback ramp: generated (light) -- see scripts/generate-chart-palette.mjs */
     --lr-color-chart-1: var(--lr-theme-color-chart-1, #0e006e);
-    --lr-color-chart-2: var(--lr-theme-color-chart-2, #4d011a);
-    --lr-color-chart-3: var(--lr-theme-color-chart-3, #862002);
-    --lr-color-chart-4: var(--lr-theme-color-chart-4, #503983);
-    --lr-color-chart-5: var(--lr-theme-color-chart-5, #315fdd);
-    --lr-color-chart-6: var(--lr-theme-color-chart-6, #935e7c);
-    --lr-color-chart-7: var(--lr-theme-color-chart-7, #de6906);
+    --lr-color-chart-2: var(--lr-theme-color-chart-2, #315fdd);
+    --lr-color-chart-3: var(--lr-theme-color-chart-3, #4d011a);
+    --lr-color-chart-4: var(--lr-theme-color-chart-4, #935e7c);
+    --lr-color-chart-5: var(--lr-theme-color-chart-5, #862002);
+    --lr-color-chart-6: var(--lr-theme-color-chart-6, #de6906);
+    --lr-color-chart-7: var(--lr-theme-color-chart-7, #503983);
     --lr-color-chart-8: var(--lr-theme-color-chart-8, #8f81d3);
     /* chart fallback ramp: end */
     --lr-color-chart-sequential-1: var(--lr-theme-color-chart-sequential-1, #e5e5e5);

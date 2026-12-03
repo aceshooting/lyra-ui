@@ -260,3 +260,11 @@ export const LabelPlacementStart: StoryObj = {
     </div>
   `,
 };
+
+export const CappedViewport: Story = {
+  render: () => html`<lr-code-editor
+    label="Configuration"
+    style="block-size: 24rem; --lr-code-editor-max-block-size: 12rem"
+    .value=${'enabled = true\n'.repeat(40)}
+  ></lr-code-editor>`,
+};

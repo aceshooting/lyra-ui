@@ -1,3 +1,6 @@
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { writeAcceptedClipboardText } from '../../../internal/clipboard.js';
+import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
 import { MapCanvasAllocationController, type MapCanvasAllocation } from './map-canvas-target.js';
 import { MapPaintBatch } from './map-paint-batch.js';
 import type { MapExternalSourceEffects } from './map-external-source-effects.js';
@@ -13,6 +16,7 @@ import { snapshotMapStyle } from './map-style-input.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Feature, FeatureCollection } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -27,12 +31,17 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   projectFrozenRows,
   readOwnArrayLength,
+  readOwnDataValue,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { chevronIcon, pauseIcon, playIcon } from '../../../internal/icons.js';
+import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
+import { mapPlaybackControlStyles } from './map-playback-control.styles.js';
+import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
+import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import { pickReadableForeground } from '../../../internal/readable-foreground.js';
@@ -64,11 +73,11 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import type { LyraMapAnchorAvoidObstacle, LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
+import type { LyraMapAnchorAvoidObstacle, LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import type { MapAnchorChildren, MapAnchorController, MapAnchorHost, MapAnchorMapHost } from './map-anchor-controller.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { tag } from '../../../internal/prefix.js';
-export type { LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorBoundary, LyraMapAnchorSafeArea, LyraMapAnchorCloseReason, LyraMapAnchorCloseDetail } from './map-anchor-options.js';
+export type { LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorBoundary, LyraMapAnchorSafeArea, LyraMapAnchorCloseReason, LyraMapAnchorCloseDetail, LyraMapAnchorDisconnectDetail } from './map-anchor-options.js';
 import {
   loadMapControl,
   loadMaplibre,
@@ -148,7 +157,7 @@ export type { LyraMapInteractionOptions, LyraMapBasemapInteraction, LyraMapStyle
 import type { MapHashOwner } from './map-hash-owner.js';
 import type { MapHashCamera } from './map-hash.js';
 import { MAP_HASH_UNNAMED } from './map-hash-option.js';
-import { normalizeMapControlOptions, type NormalizedMapControlOptions, type LyraMapGeolocateControlOptions, type LyraMapAttributionControlOptions, type LyraMapGeolocationErrorCode,
+import { normalizeMapControlOptions, type NormalizedMapControlOptions, type LyraMapControlPosition, type LyraMapGeolocateControlOptions, type LyraMapAttributionControlOptions, type LyraMapGeolocationErrorCode,
   type LyraMapGlobeControlOptions, type LyraMapTerrainControlOptions, type LyraMapNavigationControlOptions, type LyraMapScaleControlOptions } from './map-control-options.js';
 export type { LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapControlPosition, LyraMapScaleUnit, LyraMapNavigationControlOptions, LyraMapScaleControlOptions,
   LyraMapGeolocateControlOptions, LyraMapAttributionControlOptions, LyraMapAttributionLink, LyraMapGeolocationErrorCode } from './map-control-options.js';
@@ -176,6 +185,10 @@ import type { LyraMapImage } from './map-image-admission.js';
 import type { LyraMapImageProvider } from './map-image-provider.js';
 export type { LyraMapImageProvider } from './map-image-provider.js';
 import type { MapLayerOrderGroup } from './map-layer-order.js';
+import { MapLayersControl, projectMapLayers, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from './map-layers-control.js';
+export type {
+  LyraMapLayerChangeDetail, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerOverlay, LyraMapLayersControlOptions,
+} from './map-layers-control.js';
 import type { buildMapExternalLayers } from './map-external-layer-builder.js';
 import type { CanonicalMapExternalLayer, LyraMapExternalDataLayer, LyraMapLabelOptions } from './map-data-layer-model.js';
 import type { CanonicalChoroplethNoData, CanonicalMapChoropleth, CanonicalMapDataLayer, CanonicalPointIcon,
@@ -243,9 +256,11 @@ import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocu
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_mapActivate, LYRA_DEFAULT_mapCancelDrawing, LYRA_DEFAULT_mapCancelPick, LYRA_DEFAULT_mapCloseWithLabel, LYRA_DEFAULT_mapCompleteDrawing, LYRA_DEFAULT_mapControlUnavailable, LYRA_DEFAULT_mapDrawAtCenter, LYRA_DEFAULT_mapDrawingArea, LYRA_DEFAULT_mapDrawingControls, LYRA_DEFAULT_mapDrawingDuplicateVertex, LYRA_DEFAULT_mapDrawingEditInstructions, LYRA_DEFAULT_mapDrawingInvalidCoordinate, LYRA_DEFAULT_mapDrawingInvalidGeometry, LYRA_DEFAULT_mapDrawingLength, LYRA_DEFAULT_mapDrawingTooFewVertices, LYRA_DEFAULT_mapDrawingUnavailable, LYRA_DEFAULT_mapDrawingVertex, LYRA_DEFAULT_mapDrawingVertexLimit, LYRA_DEFAULT_mapDrawingVertices, LYRA_DEFAULT_mapExportUnavailable, LYRA_DEFAULT_mapFeatureStateUnavailable, LYRA_DEFAULT_mapFeedback, LYRA_DEFAULT_mapGeolocateError, LYRA_DEFAULT_mapGeolocateFindLocation, LYRA_DEFAULT_mapGeolocateOutOfBounds, LYRA_DEFAULT_mapGeolocatePermissionDenied, LYRA_DEFAULT_mapGeolocatePositionUnavailable, LYRA_DEFAULT_mapGeolocateTimeout, LYRA_DEFAULT_mapGeolocateUnavailable, LYRA_DEFAULT_mapGlobe, LYRA_DEFAULT_mapHashConflict, LYRA_DEFAULT_mapHashInvalid, LYRA_DEFAULT_mapInitializationFailed, LYRA_DEFAULT_mapLegend, LYRA_DEFAULT_mapMarker, LYRA_DEFAULT_mapMissingLibrary, LYRA_DEFAULT_mapPickAtCenter, LYRA_DEFAULT_mapResetNorth, LYRA_DEFAULT_mapScaleFeet, LYRA_DEFAULT_mapScaleKilometers, LYRA_DEFAULT_mapScaleMeters, LYRA_DEFAULT_mapScaleMiles, LYRA_DEFAULT_mapScaleNauticalMiles, LYRA_DEFAULT_mapScene, LYRA_DEFAULT_mapSceneArc, LYRA_DEFAULT_mapSceneEmpty, LYRA_DEFAULT_mapSceneInvalid, LYRA_DEFAULT_mapSceneLimit, LYRA_DEFAULT_mapSceneMarker, LYRA_DEFAULT_mapSceneModel, LYRA_DEFAULT_mapSceneNext, LYRA_DEFAULT_mapScenePage, LYRA_DEFAULT_mapScenePartial, LYRA_DEFAULT_mapScenePath, LYRA_DEFAULT_mapScenePrevious, LYRA_DEFAULT_mapSceneUnavailable, LYRA_DEFAULT_mapSquareKilometers, LYRA_DEFAULT_mapSquareMeters, LYRA_DEFAULT_mapStyleRequired, LYRA_DEFAULT_mapTerrain, LYRA_DEFAULT_mapToggleAttribution, LYRA_DEFAULT_mapUndoDrawing, LYRA_DEFAULT_mapWebglUnavailable } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_close, LYRA_DEFAULT_items, LYRA_DEFAULT_legendTypeHidden, LYRA_DEFAULT_legendTypeShown, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationSummary, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_avPlayerPlaybackRate, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerRateOption, LYRA_DEFAULT_mapActivate, LYRA_DEFAULT_mapBasemap, LYRA_DEFAULT_mapCancelDrawing, LYRA_DEFAULT_mapCancelPick, LYRA_DEFAULT_mapCloseWithLabel, LYRA_DEFAULT_mapCompleteDrawing, LYRA_DEFAULT_mapControlUnavailable, LYRA_DEFAULT_mapCopyCoordinates, LYRA_DEFAULT_mapDrawAtCenter, LYRA_DEFAULT_mapDrawingArea, LYRA_DEFAULT_mapDrawingControls, LYRA_DEFAULT_mapDrawingDuplicateVertex, LYRA_DEFAULT_mapDrawingEditInstructions, LYRA_DEFAULT_mapDrawingInvalidCoordinate, LYRA_DEFAULT_mapDrawingInvalidGeometry, LYRA_DEFAULT_mapDrawingLength, LYRA_DEFAULT_mapDrawingTooFewVertices, LYRA_DEFAULT_mapDrawingUnavailable, LYRA_DEFAULT_mapDrawingVertex, LYRA_DEFAULT_mapDrawingVertexLimit, LYRA_DEFAULT_mapDrawingVertices, LYRA_DEFAULT_mapExportUnavailable, LYRA_DEFAULT_mapFeatureStateUnavailable, LYRA_DEFAULT_mapFeedback, LYRA_DEFAULT_mapGeolocateError, LYRA_DEFAULT_mapGeolocateFindLocation, LYRA_DEFAULT_mapGeolocateOutOfBounds, LYRA_DEFAULT_mapGeolocatePermissionDenied, LYRA_DEFAULT_mapGeolocatePositionUnavailable, LYRA_DEFAULT_mapGeolocateTimeout, LYRA_DEFAULT_mapGeolocateUnavailable, LYRA_DEFAULT_mapGlobe, LYRA_DEFAULT_mapHashConflict, LYRA_DEFAULT_mapHashInvalid, LYRA_DEFAULT_mapInitializationFailed, LYRA_DEFAULT_mapLayers, LYRA_DEFAULT_mapLegend, LYRA_DEFAULT_mapMarker, LYRA_DEFAULT_mapMissingLibrary, LYRA_DEFAULT_mapOpenInMaps, LYRA_DEFAULT_mapPickAtCenter, LYRA_DEFAULT_mapPlaybackControls, LYRA_DEFAULT_mapPlaybackFollow, LYRA_DEFAULT_mapResetNorth, LYRA_DEFAULT_mapScaleFeet, LYRA_DEFAULT_mapScaleKilometers, LYRA_DEFAULT_mapScaleMeters, LYRA_DEFAULT_mapScaleMiles, LYRA_DEFAULT_mapScaleNauticalMiles, LYRA_DEFAULT_mapScene, LYRA_DEFAULT_mapSceneArc, LYRA_DEFAULT_mapSceneEmpty, LYRA_DEFAULT_mapSceneInvalid, LYRA_DEFAULT_mapSceneLimit, LYRA_DEFAULT_mapSceneMarker, LYRA_DEFAULT_mapSceneModel, LYRA_DEFAULT_mapSceneNext, LYRA_DEFAULT_mapScenePage, LYRA_DEFAULT_mapScenePartial, LYRA_DEFAULT_mapScenePath, LYRA_DEFAULT_mapScenePrevious, LYRA_DEFAULT_mapSceneUnavailable, LYRA_DEFAULT_mapSquareKilometers, LYRA_DEFAULT_mapSquareMeters, LYRA_DEFAULT_mapStyleRequired, LYRA_DEFAULT_mapTerrain, LYRA_DEFAULT_mapToggleAttribution, LYRA_DEFAULT_mapUndoDrawing, LYRA_DEFAULT_mapWebglUnavailable, LYRA_DEFAULT_play, LYRA_DEFAULT_playbackPosition } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_close, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_items, LYRA_DEFAULT_legendTypeHidden, LYRA_DEFAULT_legendTypeShown, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationSummary, LYRA_DEFAULT_pause, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+const MAP_PLAYBACK_RATES = [0.25, 0.5, 1, 2, 4, 8] as const;
 
 /** A caller-authored GeoJSON source diff; feature IDs must be unique and stable. */
 export type LyraMapSourceDataDiff = MapLibreSourceDataDiff;
@@ -729,6 +744,10 @@ export interface LyraMapChoroplethNoData {
   readonly color?: string | undefined;
   /** Outline color, drawn on no-data features only. Without it they have no distinct outline. */
   readonly strokeColor?: string | undefined;
+  /** Independent outline width in CSS pixels, clamped to 0–200. With strokeColor, a positive
+   * width draws a full-opacity line on missing-value polygons. Zero hides their outline.
+   * Omitting the width uses the native fill outline. */
+  readonly strokeWidth?: number | undefined;
   /** Legend caption. Caller data, rendered verbatim; defaults to the localized "No data". */
   readonly label?: string | undefined;
 }
@@ -1408,6 +1427,8 @@ export interface LyraMapTerrainChangeDetail {
   readonly source: 'control';
 }
 export interface LyraMapControls {
+  /** Basemap radios, grouped overlay switches and optional pickers driven by application state. */
+  readonly layers?: false | LyraMapLayersControlOptions | undefined;
   /** Component-owned projection toggle; showing it does not acquire a projection override. */
   readonly globe?: boolean | LyraMapGlobeControlOptions | undefined;
   /** Component-owned terrain toggle; enabling uses this explicit existing raster elevation source. */
@@ -1958,6 +1979,11 @@ export interface LyraMapInteractionPosition {
   /** Viewport y of `point`. */
   readonly clientY: number;
 }
+export interface LyraMapCoordinateCopyDetail {
+  readonly lngLat: readonly [number, number];
+  readonly text: string;
+  readonly success: boolean;
+}
 export interface LyraMapInteractionDetail extends LyraMapInteractionPosition {
   readonly lngLat: readonly [number, number];
   readonly hit?: LyraMapFeatureHit;
@@ -1976,6 +2002,13 @@ export interface LyraMapPointerDetail {
   /** The pointer position in the map's container, `[x, y]` CSS pixels (see `project()`). */
   readonly point: LyraMapPoint;
 }
+/** The admitted feature underneath a hover or keyboard inspection point, if any. */
+export interface LyraMapHoverReadoutDetail extends LyraMapPointerDetail {
+  readonly hit?: LyraMapFeatureHit;
+}
+
+/** Formats a feature value or independently samples data at the geographic coordinate. */
+export type LyraMapHoverReadoutFormatter = (detail: LyraMapHoverReadoutDetail) => string | null | undefined;
 const MAX_FEATURE_COORDINATES = 100_000;
 const GEOMETRY_TYPES = new Set(['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon']);
 /** A frozen copy of a peer geometry, or `null` when it is not usable GeoJSON or too large. */
@@ -2051,6 +2084,7 @@ export interface LyraMapEventMap {
   'lr-map-terrain-change-request': CustomEvent<LyraMapTerrainChangeDetail>;
   'lr-map-pick-cancel-request': CustomEvent<Readonly<{ source: 'control' }>>;
   'lr-map-pick-cancel': CustomEvent<Readonly<{ source: 'control' }>>;
+  'lr-map-anchor-disconnect': CustomEvent<LyraMapAnchorDisconnectDetail>;
   'lr-map-anchor-close-request': CustomEvent<LyraMapAnchorCloseDetail>;
   'lr-map-anchor-close': CustomEvent<LyraMapAnchorCloseDetail>;
   'lr-map-draw-start': CustomEvent<LyraMapDrawingSnapshot>;
@@ -2062,6 +2096,7 @@ export interface LyraMapEventMap {
   'lr-map-feature-leave': CustomEvent<LyraMapInteractionDetail>;
   'lr-map-pointer-move': CustomEvent<LyraMapPointerDetail>;
   'lr-map-pointer-leave': CustomEvent<null>;
+  'lr-map-coordinate-copy': CustomEvent<LyraMapCoordinateCopyDetail>;
   'lr-map-contextmenu': CustomEvent<LyraMapInteractionDetail>;
   'lr-map-pick': CustomEvent<LyraMapPickDetail>;
   'lr-map-playback-progress': CustomEvent<LyraMapPlaybackProgressDetail>;
@@ -2079,6 +2114,8 @@ export interface LyraMapEventMap {
   'lr-map-marker-activate': CustomEvent<LyraMapMarkerActivationDetail>;
   /** Cancelable proposal to change one legend category's visibility. */
   'lr-map-legend-toggle-request': CustomEvent<LyraMapLegendToggleDetail>;
+  /** Selection requested through the layers control. */
+  'lr-map-layer-change': CustomEvent<LyraMapLayerChangeDetail>;
   /** Cancelable proposal to open or collapse the legend panel. */
   'lr-map-legend-panel-toggle-request': CustomEvent<LyraMapLegendPanelToggleDetail>;
   'lr-map-view-change': CustomEvent<LyraMapViewChangeDetail>;
@@ -2230,7 +2267,9 @@ export interface LyraMapEventMap {
  * @event lr-map-feature-leave - Disconnect clears hover silently. Pointer left its previous admitted feature; frozen `detail: { lngLat, hit, feature }`, the detail its enter carried.
  * @event lr-map-pointer-move - Fired at most once per animation frame while a mouse pointer moves over the map, whatever lies under it, carrying the frozen `detail: { lngLat, point }` (`LyraMapPointerDetail`): the coordinate and the container position, for tooltips and coordinate read-outs. Not fired while the map is inert or disabled.
  * @event lr-map-pointer-leave - Disconnect clears pointer ownership silently. The pointer left the map after an `lr-map-pointer-move`; `detail` is `null`.
- * @event lr-map-contextmenu - Frozen `detail: { lngLat, hit?, feature? }`; does not prevent the native context menu.
+ * @event lr-map-contextmenu - Cancelable coordinate interaction. Preventing the event vetoes the optional coordinate menu. The native menu stays available by default.
+ * @csspart coordinate-menu-popup - The optional coordinate action menu surface.
+ * @event lr-map-coordinate-copy - Settled coordinate clipboard write with frozen `detail: { lngLat, text, success }`.
  * @event lr-map-projection-change - A component-owned globe control accepted a desired projection, `detail: { projection, source: 'control' }`. The property is assigned before this noncancelable event; await `whenIdle()` for application. Programmatic assignments do not emit it.
  * @event lr-map-camera-interrupt - A `createMapCameraSession()` action (viewpoint transition, tour or follow) ended without the session asking, `detail: { reason }`: `'user'` for a drag, wheel, touch or keyboard gesture (which continues), `'external'` for another camera command or `center`/`zoom` assignment, `'style'` for a `mapStyle`, `projection` or `terrain` change, `'engine'` for a lost rendering context. Noncancelable; never emitted without a session or on disconnect.
  * @event lr-map-terrain-change - A component-owned terrain control accepted desired terrain, `detail: { terrain, source: 'control' }`. The property is assigned before this noncancelable event; await `whenIdle()` for application. Programmatic assignments do not emit it.
@@ -2245,9 +2284,17 @@ export interface LyraMapEventMap {
  * @event lr-map-terrain-change-request - Cancelable terrain-control proposal with the same detail as lr-map-terrain-change.
  * @event lr-map-pick-cancel-request - Cancelable proposal with frozen `{ source: 'control' }` before the cancel button turns pick mode off.
  * @event lr-map-pick-cancel - The cancel button has turned pick mode off. Carries the accepted request detail.
+ * @event lr-map-anchor-disconnect - A child anchor was genuinely disconnected. Frozen detail identifies the removed anchor and its disconnect reason.
  * @event lr-map-anchor-close-request - Cancelable proposal with the close reason before retiring the slot anchor.
  * @event lr-map-anchor-close - Frozen `detail: { reason }` after an actually open anchor closes by API, close action or Escape.
+ * @csspart playback-controls - The opt-in route transport below the map.
+ * @csspart playback-toggle - The play or pause button.
+ * @csspart playback-position - The elapsed-time scrub slider.
+ * @csspart playback-time - The elapsed time and duration readout.
+ * @csspart playback-rate - The playback speed selector.
+ * @csspart playback-follow-button - The camera-follow toggle.
  * @csspart anchor-close - Optional localized anchor close button.
+ * @csspart hover-readout - Plain-text tooltip shown for `hoverReadoutFormatter` results.
  * @event lr-map-draw-start - Frozen drawing snapshot after the first accepted vertex, before change.
  * @event lr-map-draw-change - Frozen drawing snapshot after an accepted vertex, undo or vertex edit; explicit completed edits include recomputed geometry and spherical metrics.
  * @event lr-map-draw-complete - Frozen valid geometry and spherical metrics; temporary drawing clears after dispatch.
@@ -2386,6 +2433,9 @@ export interface LyraMapEventMap {
  * @csspart controls-top-right - Native or deferred top-right control corner.
  * @csspart controls-bottom-left - Native or deferred bottom-left control corner.
  * @csspart controls-bottom-right - Native or deferred bottom-right control corner.
+ * @csspart layers-control - Corner-mounted layers disclosure.
+ * @csspart layers-trigger - Layers disclosure summary.
+ * @csspart layers-panel - Scrollable groups and choices inside the open layers disclosure.
  * @csspart container - The MapLibre container. Its generated canvas is the actual focusable map
  *   region and receives the host-first accessible name and effective locale.
  * @slot anchor - Content placed at `anchorLngLat`: above the point, flipped below near the top edge
@@ -2397,6 +2447,15 @@ export interface LyraMapEventMap {
  * @csspart anchor-body - The scrolling wrapper of the slotted anchor content (`min-block-size: 0`),
  *   so a card with a fixed header and long details scrolls inside the panel. Under `anchorFill` it
  *   does not scroll and shrinks the slotted content to the panel instead.
+ * @cssprop [--lr-map-anchor-bg=var(--lr-color-surface-overlay)] - Anchored panel background.
+ * @cssprop [--lr-map-anchor-radius=var(--lr-radius)] - Anchored panel corner radius.
+ * @cssprop [--lr-map-anchor-padding=var(--lr-space-m)] - Uniform padding around anchor content.
+ * @cssprop [--lr-map-anchor-shadow=var(--lr-shadow-m)] - Anchored panel shadow.
+ * @cssprop --lr-map-anchor-body-overflow - Anchor body overflow. Defaults to `auto`, or `clip` for the map slot with `anchor-fill`.
+ * @cssprop [--lr-map-anchor-close-position=relative] - Close action positioning. Use `absolute` to remove it from flow.
+ * @cssprop [--lr-map-anchor-close-inset-block-start=auto] - Logical block-start close action offset.
+ * @cssprop [--lr-map-anchor-close-inset-inline-end=auto] - Logical inline-end close action offset.
+ * @cssprop --lr-map-anchor-close-margin - Uniform close action margin. Unset, the standalone anchor uses the shared extra-small space on every edge and the map slot aligns the action to the inline end with an extra-small gap above.
  * @cssprop [--lr-map-anchor-close-reservation=0px] - Inline-end padding of `anchor-body`, reserving
  *   room for an `anchor-close` button moved to the header corner through `::part(anchor-close)`.
  *   Under `anchorFill` the body takes none; slotted content inherits the token, so a card header
@@ -2470,6 +2529,9 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-scale-padding-block=var(--lr-space-2xs)] - Block padding of the scale; the
  *   block end adds the ruler's own height to it.
  * @cssprop [--lr-map-scale-padding-inline=var(--lr-space-xs)] - Inline padding of the scale.
+ * @cssprop [--lr-map-scale-block-size=auto] - Height of the scale control pill.
+ * @cssprop [--lr-map-scale-shadow=none] - Scale control shadow.
+ * @cssprop [--lr-map-scale-font-family=var(--lr-font)] - Scale label font family.
  * @cssprop [--lr-map-scale-font-size=var(--lr-font-size-xs)] - Font size of the scale label.
  * @cssprop [--lr-map-scale-color=var(--lr-color-text)] - Text and ruler color of the scale.
  * @csspart error - Visible localized message shown instead of `container` when `mapStyle` is
@@ -2491,6 +2553,8 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-legend-max-block-size] - Maximum block size of the legend panel; defaults to
  *   the space left between both control rows and their insets.
  * @cssprop [--lr-map-legend-columns=1] - Number of equal columns the legend rows flow into.
+ * @cssprop [--lr-map-legend-inline-size=auto] - Preferred legend width, capped by the legend's maximum, which defaults to the available space.
+ * @cssprop [--lr-map-legend-font-family=inherit] - Legend font family.
  * @cssprop [--lr-map-legend-font-size=var(--lr-font-size-xs)] - Legend text size.
  * @cssprop [--lr-map-legend-gap=var(--lr-space-xs)] - Gap between legend sections, rows and stacked slotted cards.
  * @cssprop [--lr-map-legend-row-gap=var(--lr-map-legend-gap)] - Gap between the rows of one legend
@@ -2548,6 +2612,7 @@ export interface LyraMapEventMap {
  * fallbacks preserve native peer controls and map data paint.
  * @event lr-map-scene-state - `detail: { revision, state, code? }`. Accepted scene status: `loading`, then `ready`, `partial` or `unavailable` with a code such as `altitude` or `model`; `empty` for an empty scene. Rejected updates report `error` and retain the preceding accepted revision.
  * @event lr-map-scene-activate - `detail: { id, kind, layerId?, source, position? }`. A current interactive scene object was activated without moving the camera, or a pointer click hit an `addMapCustomLayer()` layer (`kind: 'custom'` with its `layerId`).
+ * @event lr-map-layer-change - A user selected a basemap, toggled an overlay or chose an overlay option. The application updates map data and the controlled selection.
  * @csspart scene-panel - Accessible accepted scene object panel.
  * @csspart scene-toggle - Expands or collapses the scene object list.
  * @csspart scene-list - The current page of accepted scene objects.
@@ -2564,18 +2629,25 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    avPlayerPlaybackRate: LYRA_DEFAULT_avPlayerPlaybackRate,
+    avPlayerPosition: LYRA_DEFAULT_avPlayerPosition,
+    avPlayerRateOption: LYRA_DEFAULT_avPlayerRateOption,
     close: LYRA_DEFAULT_close,
+    copiedToClipboard: LYRA_DEFAULT_copiedToClipboard,
+    copyFailed: LYRA_DEFAULT_copyFailed,
     items: LYRA_DEFAULT_items,
     legendTypeHidden: LYRA_DEFAULT_legendTypeHidden,
     legendTypeShown: LYRA_DEFAULT_legendTypeShown,
     loading: LYRA_DEFAULT_loading,
     map: LYRA_DEFAULT_map,
     mapActivate: LYRA_DEFAULT_mapActivate,
+    mapBasemap: LYRA_DEFAULT_mapBasemap,
     mapCancelDrawing: LYRA_DEFAULT_mapCancelDrawing,
     mapCancelPick: LYRA_DEFAULT_mapCancelPick,
     mapCloseWithLabel: LYRA_DEFAULT_mapCloseWithLabel,
     mapCompleteDrawing: LYRA_DEFAULT_mapCompleteDrawing,
     mapControlUnavailable: LYRA_DEFAULT_mapControlUnavailable,
+    mapCopyCoordinates: LYRA_DEFAULT_mapCopyCoordinates,
     mapDrawAtCenter: LYRA_DEFAULT_mapDrawAtCenter,
     mapDrawingArea: LYRA_DEFAULT_mapDrawingArea,
     mapDrawingControls: LYRA_DEFAULT_mapDrawingControls,
@@ -2603,10 +2675,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     mapHashConflict: LYRA_DEFAULT_mapHashConflict,
     mapHashInvalid: LYRA_DEFAULT_mapHashInvalid,
     mapInitializationFailed: LYRA_DEFAULT_mapInitializationFailed,
+    mapLayers: LYRA_DEFAULT_mapLayers,
     mapLegend: LYRA_DEFAULT_mapLegend,
     mapMarker: LYRA_DEFAULT_mapMarker,
     mapMissingLibrary: LYRA_DEFAULT_mapMissingLibrary,
+    mapOpenInMaps: LYRA_DEFAULT_mapOpenInMaps,
     mapPickAtCenter: LYRA_DEFAULT_mapPickAtCenter,
+    mapPlaybackControls: LYRA_DEFAULT_mapPlaybackControls,
+    mapPlaybackFollow: LYRA_DEFAULT_mapPlaybackFollow,
     mapResetNorth: LYRA_DEFAULT_mapResetNorth,
     mapScaleFeet: LYRA_DEFAULT_mapScaleFeet,
     mapScaleKilometers: LYRA_DEFAULT_mapScaleKilometers,
@@ -2635,6 +2711,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     mapWebglUnavailable: LYRA_DEFAULT_mapWebglUnavailable,
     noData: LYRA_DEFAULT_noData,
     paginationSummary: LYRA_DEFAULT_paginationSummary,
+    pause: LYRA_DEFAULT_pause,
+    play: LYRA_DEFAULT_play,
+    playbackPosition: LYRA_DEFAULT_playbackPosition,
     zoomIn: LYRA_DEFAULT_zoomIn,
     zoomOut: LYRA_DEFAULT_zoomOut,
   };
@@ -2648,8 +2727,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     'lr-map-feature-leave',
     'lr-map-pointer-move',
     'lr-map-contextmenu',
+    'lr-map-coordinate-copy',
     'lr-map-pick',
-    'lr-map-anchor-close',
+    'lr-map-anchor-close', 'lr-map-anchor-disconnect',
     'lr-map-draw-start', 'lr-map-draw-change', 'lr-map-draw-complete', 'lr-map-draw-cancel', 'lr-map-draw-vertex-end',
     'lr-map-legend-panel-toggle-request',
     'lr-map-legend-toggle-request',
@@ -2927,6 +3007,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    *  event-detail snapshotter must not walk. The marker is already a frozen canonical record; its
    *  `unsafeHtml` value therefore reaches both Popup and activation consumers by identity. */
   protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-map-anchor-disconnect': Object.freeze(['anchor']),
     'lr-map-click': Object.freeze(['feature']),
     // Already a bounded, deeply frozen copy; walking a large geometry again would be wasted work.
     'lr-map-feature-enter': Object.freeze(['feature']),
@@ -2939,6 +3020,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze([
     'center',
     'mapStyle',
+    'mapStyleDark',
     'overlays',
     'choropleth',
     'markers',
@@ -2956,11 +3038,32 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   ]);
   protected static override readonly identityCollectionObjectProperties = Object.freeze([
     'mapStyle',
+    'mapStyleDark',
     'choropleth',
     'overlays',
   ]);
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, styles, srOnly, mapPlaybackControlStyles, mapHoverReadoutStyles];
+  @state() private hoverReadoutRevision = 0;
+  // @renderController MapHoverReadout
+  private readonly hoverReadout = new MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
+  private hoverFormatter?: LyraMapHoverReadoutFormatter;
+  private keyboardReadoutCanvas?: HTMLCanvasElement;
+  private hoverReadoutDescribed = false;
+
+  /** Formats a cursor-following readout or samples any caller-owned data at the supplied coordinate.
+   * Return plain text to show, or null or undefined to hide. Keyboard focus inspects the map center.
+   * The default is off. */
+  @property({ attribute: false })
+  get hoverReadoutFormatter(): LyraMapHoverReadoutFormatter | undefined { return this.hoverFormatter; }
+  set hoverReadoutFormatter(value: LyraMapHoverReadoutFormatter | undefined) {
+    const previous = this.hoverFormatter;
+    const formatter = typeof value === 'function' ? value : undefined;
+    if (previous === formatter) return;
+    this.hoverFormatter = formatter;
+    this.hoverReadout.clear();
+    this.requestUpdate('hoverReadoutFormatter', previous);
+  }
   private readonly hostDescription = new HostDescriptionController(
     this, () => {
       try { return (this._map?.getCanvas?.() as HTMLCanvasElement | undefined) ?? null; }
@@ -2978,6 +3081,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   constructor() {
     super();
     new ThemeWatcher(this, () => {
+      this.selectBasemap();
       this.geographicSceneRender?.refreshPresentation();
       if (!this.syncPaintTheme()) return;
       const coordinated = this.refreshThemePaint();
@@ -3034,10 +3138,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       changed: () => { this.readiness.check(); this.flushMapLoad(); this.controlLifecycle?.refreshSceneControls(); },
       failed: () => { this.failInitialization('initialization-failed'); },
     });
-    const generation = this._styleGeneration, connection = this._connectGeneration, style = this.mapStyle, request = this.sceneRequest;
+    const generation = this._styleGeneration, connection = this._connectGeneration, style = this.activeMapStyle, request = this.sceneRequest;
     this.sceneConfiguration.sync(map, generation,
       () => this.isConnected && this._map === map && this._styleGeneration === generation &&
-        this._connectGeneration === connection && this.mapStyle === style && this.sceneRequest === request,
+        this._connectGeneration === connection && this.activeMapStyle === style && this.sceneRequest === request,
       this.projection, this.terrainInvalid ? {} : this.terrain);
   }
 
@@ -3251,6 +3355,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * each corner is navigation, scale, geolocate, attribution, regardless of import completion order.
    * A requested control
    * whose code cannot load leaves localized feedback while the map remains usable.
+   * `layers` adds a native disclosure at the bottom inline-end by default. Basemaps, overlay
+   * groups and optional per-overlay pickers read the selection from its options and emit
+   * `lr-map-layer-change`. The open disclosure takes space in its corner like other controls.
    */
   @property({ attribute: false }) controls?: Readonly<LyraMapControls>;
 
@@ -3543,6 +3650,31 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private _mapStyle?: Readonly<LyraMapStyleSpecification> | string;
   private _mapStyleSource?: Readonly<LyraMapStyleSpecification> | string;
   private _mapStyleRevision = 0;
+  private _mapStyleDark?: Readonly<LyraMapStyleSpecification> | string;
+  private _mapStyleDarkSource?: Readonly<LyraMapStyleSpecification> | string;
+  private _mapStyleDarkRevision = 0;
+  @state() private activeMapStyle?: Readonly<LyraMapStyleSpecification> | string;
+
+  private usesDarkBasemap(): boolean {
+    const view = ownerWindow(this);
+    const schemes = view?.getComputedStyle(this).colorScheme.split(/\s+/) ?? [];
+    const light = schemes.includes('light'), dark = schemes.includes('dark');
+    if (light !== dark) return dark;
+    // Without the theme stylesheet the style API still publishes its resolved mode on the scope.
+    for (let scope: Element | null = this; scope; scope = flattenedParentElement(scope)) {
+      const mode = scope.getAttribute('data-lr-theme') ?? scope.getAttribute('data-lr-mode');
+      if (mode === 'light' || mode === 'dark') return mode === 'dark';
+      if (mode === 'system') break;
+    }
+    return !!view?.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  }
+
+  private selectBasemap(): void {
+    const selected = this._mapStyleDark !== undefined && this.isConnected && this.usesDarkBasemap()
+      ? this._mapStyleDark : this._mapStyle;
+    if (selected !== this.activeMapStyle) this.activeMapStyle = selected;
+  }
+
   /** Required MapLibre style URL or peer-neutral style specification. No provider is contacted
    * unless a consumer assigns this property. Generated text accepts a nonempty glyph URL or
    * native font-faces with at most 64 families, 256 faces per family and 64 Unicode ranges per face. */
@@ -3554,10 +3686,28 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this._mapStyleSource = value;
     if (value === this._mapStyle) return;
     const previous = this._mapStyle;
-    const snapshot = snapshotMapStyle(value, this.ownerDocument.defaultView) as Readonly<LyraMapStyleSpecification> | string | undefined;
+    const snapshot = snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined;
     if (revision !== this._mapStyleRevision) return;
     this._mapStyle = snapshot;
+    this.selectBasemap();
     this.requestUpdate('mapStyle', previous);
+  }
+  /** Optional dark-scheme basemap URL or style specification. Assign together with mapStyle,
+   * the light-scheme fallback. Both engines restore overlays and generated layers on a swap.
+   * The inherited CSS color-scheme selects the branch, with the system preference as fallback. */
+  @property({ attribute: false })
+  get mapStyleDark(): Readonly<LyraMapStyleSpecification> | string | undefined { return this._mapStyleDark; }
+  set mapStyleDark(value: Readonly<LyraMapStyleSpecification> | string | undefined) {
+    if (value === this._mapStyleDarkSource) return;
+    const revision = ++this._mapStyleDarkRevision;
+    this._mapStyleDarkSource = value;
+    if (value === this._mapStyleDark) return;
+    const previous = this._mapStyleDark;
+    const snapshot = snapshotMapStyle(value, ownerWindow(this)) as Readonly<LyraMapStyleSpecification> | string | undefined;
+    if (revision !== this._mapStyleDarkRevision) return;
+    this._mapStyleDark = snapshot;
+    this.selectBasemap();
+    this.requestUpdate('mapStyleDark', previous);
   }
   private _legend = EMPTY_MAP_LEGEND;
   private _legendSource?: unknown;
@@ -4097,6 +4247,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private readonly trackGroupKey = Symbol('playback');
   private trackPlayer?: ReturnType<typeof createTrackPlayback>;
   private trackRate = 1;
+  private trackTime = 0;
   private trackHead?: [number, number];
   private trackIndex = 0;
   private trackPaint = projectTrackPlaybackPaint(undefined);
@@ -4140,6 +4291,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.paintTrack();
     this.requestUpdate('playbackPaint', previous);
   }
+  /** Shows route playback controls below the canvas. A track with a positive duration enables them. */
+  @property({ attribute: 'playback-controls', type: Boolean, reflect: true }) playbackControls = false;
+
   /** Whether the connected map's track clock is currently running. */
   get playbackPlaying(): boolean { return this.isConnected && (this.trackPlayer?.playing ?? false); }
   /** Center on the playback head as it moves. Reduced motion follows observed positions with instant camera jumps. */
@@ -4191,6 +4345,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.trackPlayer?.dispose();
     this.trackPlayer = undefined;
     this.trackHead = undefined;
+    this.trackTime = this.trackPoints[0]?.time ?? 0;
     if (!this.isConnected || !this.trackPoints.length) {
       if (this.overlayGroups.delete(this.trackGroupKey)) this.overlayGroupsChanged();
       return;
@@ -4206,6 +4361,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         this.followTrackHead();
       }
       if (!this.isConnected || this.trackPoints !== points) return;
+      this.trackTime = detail.time;
+      if (this.playbackControls) this.requestUpdate();
       this.emit('lr-map-playback-progress', detail);
       if (ended && this.isConnected && this.trackPoints === points) this.emit('lr-map-playback-ended', detail);
     });
@@ -4431,6 +4588,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   // this class of bug entirely, but that would be a larger redesign.
   private _appliedChoroplethSourceId?: string;
   private _appliedFillLayerId?: string;
+  private noDataOutlineId?: string;
+  private noDataOutlineField?: string;
   // Maps the declarative public source id to the component-owned MapLibre id used for it. The
   // generated ids prevent a base style from being updated or removed merely because it happens to
   // use the same id as one of this component's data layers.
@@ -4529,6 +4688,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * earlier selector over a later one. Selectors re-match after each style swap; `styleLayers`
    * lists what they match against. */
   @property({ attribute: false }) interactiveBasemapLayers: readonly LyraMapBasemapInteraction[] = [];
+  /** Offer coordinate actions on secondary click or the canvas context-menu key. */
+  @property({ type: Boolean, attribute: 'coordinate-menu' }) coordinateMenu = false;
+  /** Optional external map URL with {lat} and {lng} placeholders. */
+  @property({ attribute: 'maps-url-template' }) mapsUrlTemplate = '';
+  @state() private coordinateTarget?: LyraMapInteractionDetail;
+  @state() private coordinateFeedback = '';
+  private coordinateWriting = false;
+
   /** Pick coordinates by clicking the map or using the localized center-pick button. */
   @property({ type: Boolean, attribute: 'pick-mode' })
   get pickMode(): boolean { return this._pickMode; }
@@ -4735,7 +4902,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       const revision = this.sourceDataRevisions.get(source);
       const connection = this._connectGeneration;
       const generation = this._styleGeneration;
-      const style = this.mapStyle;
+      const style = this.activeMapStyle;
       const dataLayers = this.dataLayers;
       const leaves = await new Promise<Feature[] | undefined>((resolve, reject) => {
         const pending = lookup.call(source, clusterId, limit, offset, (error, result) => {
@@ -4746,7 +4913,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       });
       if (!this.isConnected || !this._styleLoaded || this._map !== map ||
         this._connectGeneration !== connection || this._styleGeneration !== generation ||
-        this.mapStyle !== style || this.dataLayers !== dataLayers ||
+        this.activeMapStyle !== style || this.dataLayers !== dataLayers ||
         this._appliedDataLayerIds.get(publicId) !== resolved || map.getSource(resolved) !== source ||
         this._appliedGeoJson.get(resolved) !== projection || this.sourceDataRevisions.get(source) !== revision) return [];
       return Array.isArray(leaves) ? structuredClone(leaves.slice(0, limit)) : [];
@@ -4908,10 +5075,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (!map || typeof map.setMinZoom !== 'function' || typeof map.setMaxZoom !== 'function') return;
     const revision = ++this.zoomLimitRevision;
     const authoredZoom = this.zoom, minZoom = this.minZoom, maxZoom = this.maxZoom;
-    const connection = this._connectGeneration, generation = this._styleGeneration, style = this.mapStyle;
+    const connection = this._connectGeneration, generation = this._styleGeneration, style = this.activeMapStyle;
     const [min, max] = this.zoomLimits;
     const current = (): boolean => this.isConnected && this._map === map && this.zoomLimitRevision === revision &&
-      this._connectGeneration === connection && this._styleGeneration === generation && this.mapStyle === style &&
+      this._connectGeneration === connection && this._styleGeneration === generation && this.activeMapStyle === style &&
       Object.is(this.zoom, authoredZoom) && Object.is(this.minZoom, minZoom) && Object.is(this.maxZoom, maxZoom);
     this.writeCamera(() => {
       try {
@@ -5442,6 +5609,54 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Native control ownership, loaded once the engine first needs a control (attribution by default). */
   private controlLifecycle?: MapControlsLifecycle;
   private controlPeer?: { readonly map: MapLibreMapCapability; readonly adapter: MapControlLifecyclePeer };
+  private layersControl?: { readonly control: MapLayersControl; readonly position: LyraMapControlPosition };
+  private layersConfig?: {
+    readonly source: unknown;
+    readonly label: string;
+    readonly basemapLabel: string;
+    readonly disabled: boolean;
+  };
+
+  private removeLayersControl(): void {
+    const installed = this.layersControl;
+    this.layersControl = undefined;
+    if (!installed) return;
+    try { this._map?.removeControl?.(installed.control); } catch { /* Still release the control's DOM. */ }
+    installed.control.onRemove();
+  }
+
+  private syncLayersControl(): void {
+    const map = this._map;
+    if (!map?.addControl || !map.removeControl) return;
+    const source = isSafeNonArrayObject(this.controls)
+      ? readOwnDataValue(this.controls, 'layers')
+      : undefined;
+    if (!source && !this.layersControl) return;
+    const label = this.localize('mapLayers'), basemapLabel = this.localize('mapBasemap');
+    const disabled = this.interactionBlocked;
+    const previous = this.layersConfig;
+    if (previous && previous.source === source && previous.label === label && previous.basemapLabel === basemapLabel &&
+        previous.disabled === disabled) return;
+    this.layersConfig = { source, label, basemapLabel, disabled };
+    const options = projectMapLayers(source, label, basemapLabel, disabled);
+    if (!options || this.layersControl?.position !== options.position) this.removeLayersControl();
+    if (!options) return;
+    const installed = this.layersControl;
+    if (installed) {
+      installed.control.update(options);
+      return;
+    }
+    // @renderController MapLayersControl
+    const control = new MapLayersControl(this, detail => {
+      if (this.isConnected && !this.mapInteractionBlocked() && this._map === map && this.layersControl?.control === control) {
+        this.emit('lr-map-layer-change', detail);
+      }
+    });
+    control.update(options);
+    this.layersControl = { control, position: options.position };
+    try { map.addControl(control, options.position); }
+    catch { this.removeLayersControl(); }
+  }
 
   private readonly scaleLabels = new Map<string, 'ft' | 'm' | 'km' | 'mi' | 'nm'>();
 
@@ -5471,6 +5686,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private syncControls(): void {
     const map = this._map;
     if (!map) return;
+    this.syncLayersControl();
     const ready = this.controlsReadiness.begin();
     const input = this.controls, connection = this._connectGeneration;
     const projected = normalizeMapControlOptions(input);
@@ -5725,6 +5941,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** @internal The registry child anchors use: attachment, changes, and their close and focus requests. */
   [MAP_ANCHOR_SEAM](anchor: MapAnchorChild, operation: MapAnchorOwnerOperation, value?: unknown): unknown {
+    if (operation === 'disconnect') {
+      this.emit('lr-map-anchor-disconnect', { anchor, reason: value === 'map-removed' ? 'map-removed' : 'disconnect' });
+      return;
+    }
     if (operation === 'attach') this.childAnchorSet.add(anchor);
     if (operation === 'detach') this.childAnchorSet.delete(anchor);
     if (anchor.open && this.childAnchorSet.has(anchor)) this.openChildAnchors.add(anchor);
@@ -6096,6 +6316,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.selectBasemap();
     if (!this.trackPlayer && this.trackPoints.length) this.resetTrackPlayback();
     // A same-task DOM move keeps the native map, its camera, markers and custom layers.
     if (this.detached.cancel()) { this.resumeAfterMove(); return; }
@@ -6177,7 +6398,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // Retain the successfully-loaded peer even when configuration is not ready yet, so assigning
       // `mapStyle` later can retry without a second import or reconnect.
       this._maplibreModule = mod;
-      if (!hasMapStyle(this.mapStyle)) {
+      if (!hasMapStyle(this.activeMapStyle)) {
         this.failInitialization('style-required');
         return;
       }
@@ -6212,6 +6433,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.dismissCoordinateMenu();
+    this.hoverReadout.clear();
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -6262,7 +6485,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   private failInitialization(reason: MapFailureReason, partialMap?: MapLibreMapCapability): void {
-    const connection = this._connectGeneration, generation = this._styleGeneration, style = this.mapStyle;
+    const connection = this._connectGeneration, generation = this._styleGeneration, style = this.activeMapStyle;
     this.readiness.fail();
     this.controlsReadiness.fail();
     try {
@@ -6273,7 +6496,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
     this.disposeMap(false);
     const publish = (): void => {
-      if (!this.isConnected || this._connectGeneration !== connection || this._styleGeneration !== generation || this.mapStyle !== style || this._map) return;
+      if (!this.isConnected || this._connectGeneration !== connection || this._styleGeneration !== generation || this.activeMapStyle !== style || this._map) return;
       this.loading = false;
       this.failure = reason;
       this.announcements.announceAssertive(this.failureMessage(reason));
@@ -6286,7 +6509,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const generation = this._connectGeneration;
     const module = this._maplibreModule;
     this.scheduleAfterUpdate(() => {
-      if (!this.isConnected || generation !== this._connectGeneration || module !== this._maplibreModule || hasMapStyle(this.mapStyle)) return;
+      if (!this.isConnected || generation !== this._connectGeneration || module !== this._maplibreModule || hasMapStyle(this.activeMapStyle)) return;
       this.failInitialization('style-required');
     }, 'map-style-required');
   }
@@ -6322,6 +6545,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.stopObservingPeerChrome();
     this.optionalFeatureWorkStarted = false;
     this.controlLifecycle?.dispose();
+    this.removeLayersControl();
+    this.layersConfig = undefined;
     this.controlPeer = undefined;
     this.attributionState = undefined;
     this.setControlOutlines([]);
@@ -6351,6 +6576,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.reflectedCamera = undefined;
     this._appliedChoroplethSourceId = undefined;
     this._appliedFillLayerId = undefined;
+    this.noDataOutlineId = undefined;
     this.appliedChoroplethPaintKey = undefined;
     this._appliedDataLayerIds.clear();
     this._appliedDataLayerShapes.clear();
@@ -6410,7 +6636,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       !this.visible ||
       !this.isConnected
     ) return;
-    if (!hasMapStyle(this.mapStyle)) {
+    if (!hasMapStyle(this.activeMapStyle)) {
       this.scheduleStyleRequiredFailure();
       return;
     }
@@ -6435,7 +6661,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     try {
       candidate = new mod.Map({
         container: this.containerEl,
-        style: this.mapStyle as never,
+        style: this.activeMapStyle as never,
         center: hashCamera ? [...hashCamera.center] : this.safeCenter,
         zoom: hashCamera ? finiteRange(hashCamera.zoom, this.safeZoom, ...this.zoomLimits) : this.safeZoom,
         ...(this.zoomLimitsRequested ? { minZoom: this.zoomLimits[0], maxZoom: this.zoomLimits[1] } : {}),
@@ -6476,6 +6702,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.peerEvents.subscribe(candidate, 'contextmenu', event => { if (this._map === candidate) this.handleMapInteraction('contextmenu', event); });
       this.peerEvents.subscribe(candidate, 'mousemove', event => {
         if (this._map !== candidate) return;
+        this.keyboardReadoutCanvas = undefined;
         this.schedulePointerReport(candidate!, event);
         this.drawingController?.preview(mapCoordinates(mapOwnValue(event, 'lngLat')));
         this.handleMapInteraction('mousemove', event);
@@ -6485,6 +6712,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       });
       this.peerEvents.subscribe(candidate, 'movestart', (event: Readonly<Record<string, unknown>> | undefined) => {
         if (this._map !== candidate) return;
+        this.dismissCoordinateMenu(); this.hoverReadout.clear();
         if (event?.['originalEvent']) this.clusterZoomToken += 1;
         this.cameraSessionMovement(event);
       });
@@ -6493,19 +6721,20 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         this.clusterZoomToken += 1; this.cameraSessionMovement(event);
       });
       for (const eventName of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
-        this.peerEvents.subscribe(candidate, eventName, event => { if (this._map === candidate) this.cameraSessionMovement(event); });
+        this.peerEvents.subscribe(candidate, eventName, event => { if (this._map === candidate) { this.dismissCoordinateMenu(); this.cameraSessionMovement(event); } });
       }
       this.peerEvents.subscribe(candidate, 'boxzoomend', () => {
         if (this._map === candidate) this.boxZoomSettling = true;
       });
       this.peerEvents.subscribe(candidate, 'move', () => {
-        if (this._map === candidate) { this.anchorController?.invalidate(); this.childAnchors?.invalidate(); this.scheduleMoveReport(candidate!); this.drawingController?.scheduleHandles(); }
+        if (this._map === candidate) { this.dismissCoordinateMenu(); this.anchorController?.invalidate(); this.childAnchors?.invalidate(); this.scheduleMoveReport(candidate!); this.drawingController?.scheduleHandles(); }
       });
       this.peerEvents.subscribe(candidate, 'moveend', (event) => {
         if (this._map !== candidate) return;
         this.flushMoveReport(candidate!);
         this.writeHash(candidate!);
         if (this._map !== candidate) return;
+        if (this.keyboardReadoutCanvas) this.refreshKeyboardReadout(candidate!);
         // The peer merges a fit's event data into its movement events, and attaches the DOM event
         // behind every gesture-driven move (including its own navigation buttons). The one gesture
         // it does not tag is a box zoom: `boxzoomend` carries the mouseup, then the peer animates
@@ -6601,9 +6830,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private beginStyleReadiness(map: MapLibreMapCapability, initial: boolean, mutate?: () => void, waitForStyleLoad = false): void {
     const connection = this._connectGeneration;
     const styleGeneration = this._styleGeneration;
-    const style = this.mapStyle;
+    const style = this.activeMapStyle;
     const current = (): boolean => this.isConnected && this._map === map &&
-      connection === this._connectGeneration && styleGeneration === this._styleGeneration && style === this.mapStyle;
+      connection === this._connectGeneration && styleGeneration === this._styleGeneration && style === this.activeMapStyle;
     let started = false;
     const startRestoration = (): void => {
       if (started || !current()) return;
@@ -6621,6 +6850,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!current()) return;
       this._appliedChoroplethSourceId = undefined;
       this._appliedFillLayerId = undefined;
+      this.noDataOutlineId = undefined;
       this.appliedChoroplethPaintKey = undefined;
       this._appliedDataLayerIds.clear();
       this.plannedDataLayerIds.clear();
@@ -6713,12 +6943,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (args[0] === 'zoom' && !this.reflectingCamera) this.zoomLimitRevision = (this.zoomLimitRevision ?? 0) + 1;
     super.requestUpdate(...args);
     const valueChanged = args[0] === undefined || !Object.is(args[1], Reflect.get(this, args[0]));
-    if (this.isConnected && valueChanged && ['mapStyle', 'projection', 'terrain', 'minZoom', 'maxZoom', 'maxBounds', 'cameraPadding'].includes(String(args[0]))) {
+    if (this.isConnected && valueChanged && ['activeMapStyle', 'projection', 'terrain', 'minZoom', 'maxZoom', 'maxBounds', 'cameraPadding'].includes(String(args[0]))) {
       this.cameraSessionConfigurationRevision += 1;
     }
     if (this.cameraSession && valueChanged && !this.reflectingCamera) {
       const property = args[0];
-      if (property === 'mapStyle' || property === 'projection' || property === 'terrain') this.interruptCameraSession('style', true);
+      if (property === 'activeMapStyle' || property === 'projection' || property === 'terrain') this.interruptCameraSession('style', true);
       else if (property === 'minZoom' || property === 'maxZoom' || property === 'maxBounds' || property === 'cameraPadding') this.interruptCameraSession('external', true);
       else if (property === 'center' || property === 'zoom') {
         const shown = this._map && readPeerCamera(this._map);
@@ -6731,20 +6961,20 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.sceneControlsRequestPending = true;
       this.controlLifecycle?.refreshSceneControls();
     }
-    if (valueChanged && args[0] === 'mapStyle' && this.isUpdatePending) {
+    if (valueChanged && args[0] === 'activeMapStyle' && this.isUpdatePending) {
       this.sceneControlsRequestPending = true; this.controlLifecycle?.refreshSceneControls();
     }
-    if (valueChanged && (args[0] === undefined || ['mapStyle', 'dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0])))) {
+    if (valueChanged && (args[0] === undefined || ['activeMapStyle', 'dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0])))) {
       this.drawingConfigRevision = (this.drawingConfigRevision ?? 0) + 1;
     }
     // A library context update (host aria/dir, inherited locale or direction) re-derives presentation only.
     const contextUpdate = args[0] === LYRA_CONTEXT_UPDATE;
-    if (valueChanged && (args[0] === undefined || contextUpdate || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'mapStyle', 'dir'].includes(String(args[0])))) {
+    if (valueChanged && (args[0] === undefined || contextUpdate || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'activeMapStyle', 'dir'].includes(String(args[0])))) {
       this.anchorSyncRequested = true;
       // A new coordinate retries an anchor runtime whose import failed.
       if (args[0] === 'anchorLngLat' && this.anchorLoad === 'failed') this.anchorLoad = undefined;
       const anchor = this.anchorController;
-      if (anchor && !anchor.closing && (args[0] === 'mapStyle' || args[0] === 'anchorLngLat' && !this.anchorLngLat)) anchor.hide(true, true);
+      if (anchor && !anchor.closing && (args[0] === 'activeMapStyle' || args[0] === 'anchorLngLat' && !this.anchorLngLat)) anchor.hide(true, true);
       else anchor?.stop();
     }
     const drawing = this.drawingController?.active === true;
@@ -6752,7 +6982,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     // Arming again retries a drawing runtime whose import failed.
     if (valueChanged && args[0] === 'drawMode' && this.drawingLoad === 'failed') this.drawingLoad = undefined;
     if (valueChanged && args[0] === 'pickMode' && this.pickMode && (drawing || this.drawMode === 'line' || this.drawMode === 'polygon')) this.cancelMapDrawing('pick-mode');
-    if (valueChanged && this.isUpdatePending && (args[0] === undefined || ['mapStyle', 'dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0])))) {
+    if (valueChanged && this.isUpdatePending && (args[0] === undefined || ['activeMapStyle', 'dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0])))) {
       this.interactionGeneration = (this.interactionGeneration ?? 0) + 1;
       this.featureStates?.cancel();
     }
@@ -6761,7 +6991,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (this.failure) this.controlsReadiness.fail();
     }
     if (valueChanged && this.readiness && this.isConnected && this.isUpdatePending) {
-      if (args[0] === 'mapStyle' && !Object.is(args[1], this.mapStyle)) { this.sceneConfiguration?.cancel(); this.readiness.reset(); }
+      if (args[0] === 'activeMapStyle' && !Object.is(args[1], this.activeMapStyle)) { this.sceneConfiguration?.cancel(); this.readiness.reset(); }
       else if (args[0] === undefined || ['projection', 'terrain', 'center', 'zoom', 'minZoom', 'maxZoom', 'cameraPadding', 'maxBounds', 'dataLayers',
         'choropleth', 'markers', 'hiddenCategories', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0]))) this.readiness.invalidate();
     }
@@ -6825,6 +7055,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (!this.coordinateMenu && this.coordinateTarget) this.dismissCoordinateMenu();
     this.repairActionBarFocus();
     if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') ||
       changed.has('playbackFollowZoom') || changed.has('playbackFollowMinZoom')) {
@@ -6856,7 +7087,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     // reverse order — module loads first, visibility follows — is the
     // common case and is instead handled at the end of the
     // `loadMaplibre().then()` chain in connectedCallback() above).
-    if (changed.has('mapStyle')) {
+    if (changed.has('activeMapStyle')) {
       this.cancelImageExport();
       this.drawingController?.styleChanging();
       this.drawingController?.cancelResources(true);
@@ -6868,18 +7099,18 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (this.featureStateLoad === 'failed') this.featureStateLoad = undefined;
     }
 
-    if (!changed.has('mapStyle') && (changed.has('projection') || changed.has('terrain'))) this.syncSceneConfiguration();
+    if (!changed.has('activeMapStyle') && (changed.has('projection') || changed.has('terrain'))) this.syncSceneConfiguration();
 
     // Provider configuration replaces its image reservation; finish it before resource work
     // reserves the same atlas, including when both first load the ownership runtime.
     if (changed.has('imageProvider') && this._map) this.syncImageProvider();
 
-    if (changed.has('mapStyle') && !hasMapStyle(this.mapStyle) && this._maplibreModule) {
+    if (changed.has('activeMapStyle') && !hasMapStyle(this.activeMapStyle) && this._maplibreModule) {
       this.scheduleStyleRequiredFailure();
-    } else if (changed.has('mapStyle') && !this._map && this._maplibreModule && hasMapStyle(this.mapStyle)) {
+    } else if (changed.has('activeMapStyle') && !this._map && this._maplibreModule && hasMapStyle(this.activeMapStyle)) {
       this.tryConstructMap();
-    } else if (changed.has('mapStyle') && this._map) {
-      const replaceStyle = typeof this._map.prepareFeatures === 'function' || typeof this.mapStyle === 'string' || !this._styleLoaded;
+    } else if (changed.has('activeMapStyle') && this._map) {
+      const replaceStyle = typeof this._map.prepareFeatures === 'function' || typeof this.activeMapStyle === 'string' || !this._styleLoaded;
       this._styleLoaded = false;
       this._styleLayers = EMPTY_STYLE_LAYERS; this._styleSources = EMPTY_STYLE_SOURCES;
       const map = this._map;
@@ -6893,7 +7124,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         this.geographicSceneRender?.invalidateStyle();
         this.notifyCustomLayers(callbacks => callbacks.styleInvalidated());
         if (!this.isConnected || this._map !== map) return;
-        map.setStyle(this.mapStyle as never, replaceStyle ? { diff: false } : undefined);
+        map.setStyle(this.activeMapStyle as never, replaceStyle ? { diff: false } : undefined);
       }, replaceStyle);
     } else if (this._styleLoaded && (this.refreshingGeoJson || changed.has('dataLayers') || changed.has('choropleth') ||
       changed.has('overlays') || changed.has('images') || changed.has('styleOverrides') || changed.has('interactiveBasemapLayers') ||
@@ -6908,7 +7139,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.constructionMode = constructionMode; this.constructionDelay = constructionDelay;
       this.constructionScheduler?.reconfigure(constructionMode, constructionDelay);
     }
-    this.constructionScheduler?.setReady(!!this.containerEl && this._webglReady && !!this._maplibreModule && hasMapStyle(this.mapStyle));
+    this.constructionScheduler?.setReady(!!this.containerEl && this._webglReady && !!this._maplibreModule && hasMapStyle(this.activeMapStyle));
     if (changed.has('hiddenCategories') && this._map && this._styleLoaded) this.refreshThemePaint();
     this.syncCanvasAllocation();
     if (changed.has('cameraPadding') && this._map) {
@@ -6919,8 +7150,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (changed.has('maxBounds') && this._map) this.writeCamera(() => this.applyMaxBounds());
     if ((changed.has('minZoom') || changed.has('maxZoom')) && this._map) this.applyZoomLimits();
     if (changed.has('controls') && this._map) this.syncControls();
+    else if (this._map) this.syncLayersControl();
     if (changed.has('drawingMeasurements')) this.drawingController?.scheduleHandles();
-    if (changed.has('pickMode') || changed.has('interactionBlocked')) { this.clearMapHover(); this.syncMapCursor(); }
+    if (changed.has('pickMode') || changed.has('interactionBlocked')) {
+      this.hoverReadout.clear(); this.clearMapHover(); this.syncMapCursor();
+    }
+    if (changed.has('hoverReadoutRevision') && this.hoverReadoutDescribed !== this.hoverReadout.keyboardActive) {
+      this.syncMapCanvasDescription();
+    }
     if (changed.has('hash') || changed.has('hashFormat')) { this.syncHash(); this.applyHash(); }
     if (this._map && (this.anchorSyncRequested || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'dir', 'strings', 'lang', 'locale'].some(name => changed.has(name)))) { this.anchorSyncRequested = false; this.syncAnchor(); }
     if (changed.has('markers') && this._map) this.applyMarkers();
@@ -6987,10 +7224,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         : EMPTY_DERIVED_LEGEND;
     }
     if (
-      changed.has('mapStyle') &&
+      changed.has('activeMapStyle') &&
       !this._map &&
       this._maplibreModule &&
-      hasMapStyle(this.mapStyle)
+      hasMapStyle(this.activeMapStyle)
     ) {
       if (!this._webglReady) this._webglReady = supportsWebGL2(this);
       this.failure = this._webglReady ? undefined : 'webgl-unavailable';
@@ -7071,9 +7308,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const map = this._map;
     if (!map || !this._styleLoaded || !this.isConnected) return false;
     const style = this._styleGeneration, connection = this._connectGeneration, generation = this.featureGeneration;
-    const styleInput = this.mapStyle, data = this.dataLayers, choropleth = this.choropleth, hidden = this.hiddenCategories;
+    const styleInput = this.activeMapStyle, data = this.dataLayers, choropleth = this.choropleth, hidden = this.hiddenCategories;
     const current = () => this.isConnected && this._map === map && this._styleLoaded && this._styleGeneration === style &&
-      this._connectGeneration === connection && this.featureGeneration === generation && this.mapStyle === styleInput &&
+      this._connectGeneration === connection && this.featureGeneration === generation && this.activeMapStyle === styleInput &&
       this.dataLayers === data && this.choropleth === choropleth && this.hiddenCategories === hidden;
     const previous = this.mapPaintBatchActive; this.mapPaintBatchActive = true;
     try { this.mapPaintBatch.run(map, style, current, apply); return true; }
@@ -7130,7 +7367,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (this._appliedFillLayerId) {
       const choropleth = this.canonicalChoropleth;
       if (choropleth && choropleth.stops.length > 0) {
-        this.setMapPaint(this._appliedFillLayerId, 'fill-color', this.choroplethColorExpression(choropleth) as never);
+        const fill = this.choroplethColorExpression(choropleth);
+        this.setMapPaint(this._appliedFillLayerId, 'fill-color', fill as never);
+        if (choropleth.noData?.strokeColor) {
+          this.setMapPaint(this._appliedFillLayerId, 'fill-outline-color', (this.choroplethOutlineExpression(choropleth, fill) ?? null) as never);
+          if (this._appliedChoroplethSourceId) this.syncNoDataOutline(choropleth, this._appliedChoroplethSourceId);
+        }
       }
       this.setMapPaint(this._appliedFillLayerId, 'fill-opacity', fillOpacity);
     }
@@ -7314,7 +7556,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const opted = this.basemapInteractionTargets();
     if (opted?.length && this.stateRoutingAvailable) {
       const nativeOwned = new Set([...routes.map(route => route.nativeSource), ...owned.sources.map(source => source.id), ...this.externalSourceIds.values(), ...[...this.externalSourceIds.values()].map(id => `${id}-hit-source`), ...(this.drawingController?.sourceId ? [this.drawingController.sourceId] : [])]);
-      const style = map.getStyle?.() ?? this.mapStyle;
+      const style = map.getStyle?.() ?? this.activeMapStyle;
       if (!current()) return [];
       const sources = mapOwnValue(style, 'sources');
       const groups = new Map<string, Set<string>>();
@@ -7440,6 +7682,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.interactionBlocked = blocked;
     const unchanged = (): boolean => current() && this._map === map && this.mapInteractionBlocked() === blocked;
     if (blocked) {
+      this.dismissCoordinateMenu(); this.hoverReadout.clear();
       this.cancelMapDrawing('disabled');
       if (!unchanged()) return;
       this.clearMapHover();
@@ -7468,10 +7711,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private observeMapInteractions(canvas: HTMLCanvasElement): void {
     const map = this._map;
     const current = (): boolean => this._map === map && this.isConnected;
-    const cancel = (): void => { if (current()) { this.cancelMapDrawing('pointercancel'); if (!this.drawingController?.active) { this.clearMapHover(); this.mapCursor.clear(); } } };
+    const cancel = (): void => { if (current()) { this.hoverReadout.clear(); this.cancelMapDrawing('pointercancel'); if (!this.drawingController?.active) { this.clearMapHover(); this.mapCursor.clear(); } } };
     const down = (): void => { this.suppressDrawingClick = false; };
     const click = (event: MouseEvent): void => { if (this.suppressDrawingClick) { this.suppressDrawingClick = false; event.preventDefault(); event.stopImmediatePropagation(); } };
     const key = (event: KeyboardEvent): void => {
+      if (current() && this.coordinateMenu && !event.repeat && !event.isComposing && !event.defaultPrevented &&
+        !event.ctrlKey && !event.altKey && !event.metaKey && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+        this.activateMapCenter('contextmenu', event);
+        return;
+      }
       if (!current() || !this.keyboardActivation || (event.key !== 'Enter' && event.key !== ' ') || event.repeat || event.isComposing || event.keyCode === 229 ||
         event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (this.pickMode || this.drawMode !== 'none' || this.drawingController?.active || !this.mapInteractionAllowed()) return;
@@ -7481,8 +7729,38 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     canvas.addEventListener('pointercancel', cancel, true);
     canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('click', click, true);
     canvas.addEventListener('keydown', key);
+    const inspect = (event: FocusEvent): void => {
+      if (!current() || !this.hoverFormatter || !isKeyboardFocusEvent(event)) return;
+      this.keyboardReadoutCanvas = canvas;
+      this.refreshKeyboardReadout(map!);
+    };
+    const blur = (): void => { this.keyboardReadoutCanvas = undefined; this.hoverReadout.clear(); };
+    const dismiss = (event: KeyboardEvent): void => { if (event.key === 'Escape') blur(); };
+    canvas.addEventListener('focus', inspect);
+    canvas.addEventListener('blur', blur);
+    canvas.addEventListener('keydown', dismiss);
     this.pointerCleanup = () => { canvas.removeEventListener('pointercancel', cancel, true); canvas.removeEventListener('pointerdown', down, true);
-      canvas.removeEventListener('click', click, true); canvas.removeEventListener('keydown', key); };
+      canvas.removeEventListener('click', click, true); canvas.removeEventListener('keydown', key);
+      canvas.removeEventListener('focus', inspect); canvas.removeEventListener('blur', blur);
+      canvas.removeEventListener('keydown', dismiss); blur(); };
+  }
+
+  private refreshKeyboardReadout(map: MapLibreMapCapability): void {
+    const canvas = this.keyboardReadoutCanvas;
+    const formatter = this.hoverFormatter;
+    if (!canvas || !formatter) return;
+    this.hoverReadout.clear();
+    void this.updateComplete.then(() => {
+      if (this._map !== map || this.hoverFormatter !== formatter || this.keyboardReadoutCanvas !== canvas ||
+        this.renderRoot instanceof ShadowRoot && this.renderRoot.activeElement !== canvas) return;
+      try {
+        const lngLat = mapCoordinates(map.getCenter());
+        const point = lngLat && this.project(lngLat);
+        if (point && lngLat) this.handleMapInteraction('inspect', {
+          point: { x: point[0], y: point[1] }, lngLat: { lng: lngLat[0], lat: lngLat[1] },
+        });
+      } catch { /* The peer could not report a view center. */ }
+    });
   }
 
   private readonly pointerFrame = new OwnedFrame(this);
@@ -7511,6 +7789,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Drops a queued pointer report and reports the leave of a pointer that was reported inside. */
   private endPointerReports(emit = true): void {
+    this.hoverReadout.clear();
     this.pointerFrame.cancel(); this.pendingPointer = undefined;
     const inside = this.pointerInside; this.pointerInside = false;
     if (inside && emit && this.isConnected) this.emit('lr-map-pointer-leave');
@@ -7603,6 +7882,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private drawingHost(): MapDrawingHost {
     return {
       element: this,
+      basemap: () => this.activeMapStyle,
       map: () => this._map,
       styleLoaded: () => this._styleLoaded,
       generations: () => [this._styleGeneration, this._connectGeneration],
@@ -7681,7 +7961,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   };
 
   /** A keyboard click at the camera centre, through the same hit query and dispatch as a pointer click. */
-  private activateMapCenter(): void {
+  private activateMapCenter(kind: 'click' | 'contextmenu' = 'click', originalEvent?: KeyboardEvent): void {
     const map = this._map;
     if (!map) return;
     try {
@@ -7689,8 +7969,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!lngLat || this._map !== map) return;
       const point = map.project?.([lngLat[0], lngLat[1]]) as { readonly x?: unknown; readonly y?: unknown } | undefined;
       const x = point?.x, y = point?.y;
-      if (!isFiniteCoordinate(x) || !isFiniteCoordinate(y) || this._map !== map) return;
-      this.handleMapInteraction('click', { point: { x, y }, lngLat: { lng: lngLat[0], lat: lngLat[1] } }, 'keyboard');
+      if (this._map !== map || (kind === 'click' && (!isFiniteCoordinate(x) || !isFiniteCoordinate(y)))) return;
+      const position = isFiniteCoordinate(x) && isFiniteCoordinate(y) ? { x, y } :
+        { x: this.containerEl!.clientWidth / 2, y: this.containerEl!.clientHeight / 2 };
+      this.handleMapInteraction(kind, { point: position, lngLat: { lng: lngLat[0], lat: lngLat[1] }, originalEvent }, 'keyboard');
     } catch { /* An unavailable centre does not produce a click. */ }
   }
 
@@ -7705,22 +7987,84 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return { point: Object.freeze([px, py] as const), clientX: rect.left + container.clientLeft + px, clientY: rect.top + container.clientTop + py };
   }
 
-  private handleMapInteraction(kind: 'click' | 'contextmenu' | 'mousemove', event: { readonly point: unknown; readonly lngLat: unknown },
+  private dismissCoordinateMenu(): void {
+    if (!this.coordinateTarget) return;
+    this.coordinateTarget = undefined;
+    this.coordinateWriting = false;
+    this.coordinateFeedback = '';
+  }
+
+  private async openCoordinateMenu(target: LyraMapInteractionDetail): Promise<void> {
+    await this.updateComplete;
+    await loadLazyChildren('map', this.renderRoot);
+    const menu = this.renderRoot.querySelector<HTMLElement & {
+      updateComplete: Promise<boolean>;
+      showAt(point: { x: number; y: number; contextElement: HTMLElement }, options: { returnFocusTo: HTMLElement }): void;
+    }>('[data-coordinate-menu]');
+    await menu?.updateComplete;
+    if (this.coordinateTarget !== target || !this.coordinateMenu || !this.mapInteractionAllowed() || !menu?.showAt) return;
+    const canvas = this._map!.getCanvas();
+    menu.showAt({ x: target.clientX, y: target.clientY, contextElement: canvas }, { returnFocusTo: canvas });
+  }
+
+  private async copyMapCoordinates(target: LyraMapInteractionDetail): Promise<void> {
+    if (this.coordinateWriting) return;
+    this.coordinateWriting = true;
+    const menu = this.renderRoot.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
+    const accepted = (): boolean => !!menu?.open && this.coordinateMenu && this.isConnected &&
+      this.coordinateTarget === target && !this.mapInteractionBlocked();
+    const text = `${target.lngLat[1].toFixed(6)}, ${target.lngLat[0].toFixed(6)}`;
+    const outcome = await writeAcceptedClipboardText(this.ownerDocument.defaultView, text, accepted);
+    if (!outcome || !accepted()) return;
+    this.coordinateWriting = false;
+    this.coordinateFeedback = this.localize(outcome.ok ? 'copiedToClipboard' : 'copyFailed');
+    this.announcements.announcePolite(this.coordinateFeedback);
+    this.emit('lr-map-coordinate-copy', Object.freeze({ lngLat: target.lngLat, text, success: outcome.ok }));
+  }
+
+  private renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
+    const [lng, lat] = target.lngLat;
+    const url = typeof this.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(this.mapsUrlTemplate
+      .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
+    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup"
+      @lr-after-hide=${() => { if (this.coordinateTarget === target) this.dismissCoordinateMenu(); }}
+      @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
+        if (event.detail.item.hasAttribute('data-copy-coordinates')) {
+          event.preventDefault();
+          void this.copyMapCoordinates(target);
+        }
+      }}>
+      <lr-menu-item data-copy-coordinates>${this.coordinateFeedback || this.localize('mapCopyCoordinates')}</lr-menu-item>
+      ${url ? html`<lr-menu-item href=${url} target="_blank" rel="noopener noreferrer">${this.localize('mapOpenInMaps')}</lr-menu-item>` : nothing}
+    </lr-context-menu>`;
+  }
+
+  private handleMapInteraction(kind: 'click' | 'contextmenu' | 'mousemove' | 'inspect', event: { readonly point: unknown; readonly lngLat: unknown; readonly originalEvent?: unknown },
     trigger: 'pointer' | 'keyboard' = 'pointer'): void {
+    const previous = this.coordinateTarget;
+    try {
+      this.dispatchMapInteraction(kind, event, trigger);
+    } finally {
+      if (previous && previous === this.coordinateTarget && (kind === 'click' || kind === 'contextmenu')) this.dismissCoordinateMenu();
+    }
+  }
+
+  private dispatchMapInteraction(kind: 'click' | 'contextmenu' | 'mousemove' | 'inspect',
+    event: { readonly point: unknown; readonly lngLat: unknown; readonly originalEvent?: unknown }, trigger: 'pointer' | 'keyboard'): void {
     const drawing = this.drawingController;
     if (kind === 'click' && trigger === 'pointer' && (this.suppressDrawingClick || drawing?.consumeClick())) { this.suppressDrawingClick = false; return; }
     if (drawing?.dispatching) return;
     if (this.queryingMap) { this.interactionQuery++; return; }
-    if (!this.mapInteractionAllowed()) { this.clearMapHover(); return; }
+    if (!this.mapInteractionAllowed()) { this.hoverReadout.clear(); this.clearMapHover(); return; }
     const map = this._map!;
-    const generation = this.interactionGeneration, query = ++this.interactionQuery, style = this.mapStyle;
-    const current = (): boolean => this._map === map && generation === this.interactionGeneration && query === this.interactionQuery && style === this.mapStyle && this.mapInteractionAllowed();
+    const generation = this.interactionGeneration, query = ++this.interactionQuery, style = this.activeMapStyle;
+    const current = (): boolean => this._map === map && generation === this.interactionGeneration && query === this.interactionQuery && style === this.activeMapStyle && this.mapInteractionAllowed();
     let lngLat: readonly [number, number] | undefined;
     let hit: LyraMapFeatureHit | undefined, rule: AppliedMapInteraction | undefined, raw: Feature | undefined;
     this.queryingMap = true;
     try {
       lngLat = mapCoordinates(mapOwnValue(event, 'lngLat'));
-      if (!lngLat || !current()) return;
+      if (!lngLat || !current()) { if (kind === 'mousemove') this.hoverReadout.clear(); return; }
       if (kind === 'click' && drawing?.active && !this.pickMode) { if (!drawing.editing) drawing.add(lngLat); return; }
       let features: unknown;
       const rules = this.interactions;
@@ -7741,7 +8085,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       }, queryRenderedFeatures: (point, options) => {
         features = map.queryRenderedFeatures([point.x, point.y], { layers: [...options.layers] }); return features;
       } }, mapOwnValue(event, 'point') as { readonly x: number; readonly y: number }, rules.map(({ layerId, owner, interactive, priority }) => ({ layerId, owner, interactive, priority })), { current });
-      if (!current() || result.status !== 'hit' && result.status !== 'none') return;
+      if (!current()) return;
+      if (result.status !== 'hit' && result.status !== 'none') { if (kind === 'mousemove') this.hoverReadout.clear(); return; }
       if (result.status === 'hit') {
         rule = rules.find(row => row.layerId === result.hit.layerId); if (!rule) return;
         const native = result.hit;
@@ -7753,6 +8098,21 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!current()) return;
     } finally { this.queryingMap = false; }
     if (!lngLat) return;
+    if (kind === 'mousemove' || kind === 'inspect') {
+      const formatter = this.hoverFormatter, container = this.containerEl;
+      if (formatter && container) {
+        const point = mapOwnValue(event, 'point'), x = mapOwnValue(point, 'x'), y = mapOwnValue(point, 'y');
+        if (!isFiniteCoordinate(x) || !isFiniteCoordinate(y)) this.hoverReadout.clear();
+        else {
+          const detail = Object.freeze({ lngLat: Object.freeze([wrapLongitude(lngLat[0]), lngLat[1]] as const),
+            point: Object.freeze([x, y] as const), ...(hit ? { hit } : {}) });
+          const readingCurrent = (): boolean => current() && this.hoverFormatter === formatter && this.containerEl === container;
+          if (kind === 'inspect') this.hoverReadout.sample(container, formatter, detail, readingCurrent, true);
+          else this.hoverReadout.queue(container, formatter, detail, readingCurrent);
+        }
+      }
+      if (kind === 'inspect') return;
+    }
     // The detached feature is built only for a detail that is dispatched, never per pointer move.
     const interaction = (): LyraMapInteractionDetail => Object.freeze({ lngLat, ...this.interactionPosition(mapOwnValue(event, 'point')),
       ...(hit ? { hit, feature: detachedMapFeature(raw, hit) } : {}) });
@@ -7764,7 +8124,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       }
       if (current()) this.syncMapCursor(); return;
     }
-    if (kind === 'contextmenu') { this.emit('lr-map-contextmenu', interaction()); return; }
+    if (kind === 'contextmenu') {
+      const detail = interaction();
+      const request = this.emit('lr-map-contextmenu', detail, { cancelable: true });
+      if (this.coordinateMenu && !request.defaultPrevented && current()) {
+        const original = event.originalEvent as Event | undefined;
+        original?.preventDefault?.();
+        this.coordinateFeedback = '';
+        this.coordinateWriting = false;
+        this.coordinateTarget = detail;
+        void this.openCoordinateMenu(detail);
+      }
+      return;
+    }
     if (this.pickMode) { this.emit('lr-map-pick', Object.freeze({ ...interaction(), trigger: 'pointer' } satisfies LyraMapPickDetail)); return; }
     const clickToken = ++this.clusterZoomToken;
     const origin = rule?.cluster ? 'cluster' : rule?.origin;
@@ -7777,6 +8149,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   private cancelFeaturePreparation(): void {
+    this.dismissCoordinateMenu();
+    this.hoverReadout.clear();
     this.retainedOverlayInteractions = false;
     this.interactionGeneration++; this.featureStates?.cancel(); this.clearMapHover();
     this.ownedFeatures?.cancel();
@@ -7799,7 +8173,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const choropleth = this.canonicalChoropleth;
     if (choropleth) {
       sources['choropleth'] = { type: 'geojson', data: choropleth.geojson };
-      if (choropleth.stops.length) add('choropleth', ['fill']);
+      if (choropleth.stops.length) add('choropleth', choropleth.noData?.strokeColor && (choropleth.noData.strokeWidth ?? 0) > 0 ? ['fill', 'line'] : ['fill']);
     }
     for (const [index, layer] of this.canonicalDataLayers.entries()) {
       const source = `data-${index}`;
@@ -7977,7 +8351,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const generation = this.featureGeneration;
     const connection = this._connectGeneration;
     const styleGeneration = this._styleGeneration;
-    const style = this.mapStyle;
+    const style = this.activeMapStyle;
     const dataLayers = this.dataLayers;
     const choropleth = this.choropleth;
     const { overlays, images, styleOverrides } = this.ownedOverlayInput();
@@ -8005,7 +8379,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.preparingFeatures = true;
     const current = (): boolean => this.isConnected && this._map === map &&
       generation === this.featureGeneration && connection === this._connectGeneration &&
-      styleGeneration === this._styleGeneration && style === this.mapStyle &&
+      styleGeneration === this._styleGeneration && style === this.activeMapStyle &&
       dataLayers === this.dataLayers && choropleth === this.choropleth &&
       this.sameOwnedOverlayInput(overlays, images, styleOverrides) && imageProvider === this.imageProvider &&
       interactiveBasemapLayers === this.interactiveBasemapLayers &&
@@ -8080,7 +8454,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         const applyOwned = (): Promise<void> => owned.reconcile(map, styleGeneration, ownedInput, {
           owner: this, signal: controller.signal, isCurrent: current,
           beforeSourceChange: change => { this.featureStates?.refreshNative('overlay', change.id); },
-          isGeneratedLayer: id => this.externalFeatures?.ownsLayer(id) === true || id === this._appliedFillLayerId || [...this._appliedDataLayerIds.values()]
+          isGeneratedLayer: id => this.externalFeatures?.ownsLayer(id) === true || id === this._appliedFillLayerId || id === this.noDataOutlineId || [...this._appliedDataLayerIds.values()]
             .some(sourceId => DATA_LAYER_SUFFIXES.some(suffix => id === `${sourceId}${suffix}`)),
           resolve: (value, property) => this.resolveStyleOverride(value, property),
           styleLayers: () => this._styleLayers,
@@ -8146,7 +8520,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           const owner = this.basemapOrder ??= new runtime.MapBasemapOrder();
           const generated = new Set(orderGroups.flatMap(group => group.layerIds));
           basemapOrderDraft = owner.stage(this.nativeLayerOrder(map), ownedInput.styleOverrides as readonly LyraMapStyleOverride[], this._styleLayers,
-            id => generated.has(id) || id === this._appliedFillLayerId || this.ownedFeatures?.ownsLayer(id) === true ||
+            id => generated.has(id) || id === this._appliedFillLayerId || id === this.noDataOutlineId || this.ownedFeatures?.ownsLayer(id) === true ||
               this.externalFeatures?.ownsLayer(id) === true || this.drawingController?.ownsLayer(id) === true);
         }
         const planned = basemapOrderDraft ? basemapOrderDraft.plan(this.nativeLayerOrder(map), orderGroups)
@@ -8198,7 +8572,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         const revisions = new Map(this._canonicalExternalLayers.filter(row => row.kind === 'canvas').map(row =>
           [identities.external.get(row.sourceId)!, row.redrawRevision ?? 0] as const));
         const live = () => this.isConnected && this._map === map && this._styleGeneration === styleGeneration &&
-          this._connectGeneration === connection && this.mapStyle === style;
+          this._connectGeneration === connection && this.activeMapStyle === style;
         void effects.reconcile(map, styleGeneration, externalInput.sources, revisions, {
           owner: this, signal: controller.signal, isCurrent: current, isLive: live,
           canPauseCanvas: id => {
@@ -8277,7 +8651,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       return;
     }
     const { geojson, geojsonProjection, stops } = choropleth;
-    const sourceId = this.resolveChoroplethSourceId(choropleth.sourceId);
+    const sourceId = this.resolveChoroplethSourceId(choropleth.sourceId, Boolean(choropleth.noData?.strokeColor && choropleth.noData.strokeWidth));
     const fillLayerId = `${sourceId}-fill`;
 
     if (this._appliedChoroplethSourceId && this._appliedChoroplethSourceId !== sourceId) {
@@ -8337,6 +8711,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         },
       });
     }
+    this.syncNoDataOutline(choropleth, sourceId);
     this.appliedChoroplethPaintKey = paintKey;
     this._appliedFillLayerId = fillLayerId;
   }
@@ -8384,6 +8759,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     choropleth: CanonicalMapChoropleth,
     colorExpr: unknown[],
   ): unknown[] | undefined {
+    if (choropleth.noData?.strokeWidth !== undefined) return undefined;
     const stroke = choropleth.noData?.strokeColor;
     if (!stroke) return undefined;
     const resolved = resolvedMapPaintColor(this, stroke, true);
@@ -8392,20 +8768,48 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return ['case', choroplethHasValueExpression(choropleth.field), colorExpr, resolved];
   }
 
+  private syncNoDataOutline(choropleth: CanonicalMapChoropleth, sourceId: string): void {
+    const map = this._map;
+    if (!map) return;
+    const { strokeWidth, strokeColor } = choropleth.noData ?? {};
+    const color = strokeWidth && strokeColor ? resolvedMapPaintColor(this, strokeColor, true) : undefined;
+    if (this.noDataOutlineId && (!color || this.noDataOutlineField !== choropleth.field)) {
+      if (map.getLayer(this.noDataOutlineId)) this.removeMapLayer(this.noDataOutlineId);
+      this.noDataOutlineId = undefined;
+    }
+    if (!color || !strokeWidth) return;
+    const id = `${sourceId}-no-data-outline`;
+    if (this.noDataOutlineId === id && map.getLayer(id)) {
+      this.setMapPaint(id, 'line-color', color);
+      this.setMapPaint(id, 'line-width', strokeWidth);
+      return;
+    }
+    const order = this.nativeLayerOrder(map);
+    const fill = order.indexOf(`${sourceId}-fill`);
+    map.addLayer({ id, type: 'line', source: sourceId,
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', choroplethHasValueExpression(choropleth.field)]] as never,
+      paint: { 'line-color': color, 'line-width': strokeWidth, 'line-opacity': 1 },
+    }, fill < 0 ? undefined : order[fill + 1]);
+    this.noDataOutlineId = id;
+    this.noDataOutlineField = choropleth.field;
+  }
+
   /**
    * Keeps the choropleth out of caller-controlled data-layer and existing native resource
    * namespaces, including registered overlays. Its own applied IDs remain reusable. Repeatedly
    * prefixing is intentional: a consumer may legitimately supply both `shared` and
    * `lr-choropleth-shared`, so a single conditional prefix is not sufficient.
    */
-  private resolveChoroplethSourceId(sourceId: string): string {
+  private resolveChoroplethSourceId(sourceId: string, withOutline = false): string {
     const dataSourceIds = new Set(this.canonicalDataLayers.map((layer) => layer.sourceId));
     let resolved = sourceId;
     for (let attempt = 0; attempt < 512; attempt += 1) {
       const sourceTaken = resolved !== this._appliedChoroplethSourceId && Boolean(this._map?.getSource(resolved));
       const fillId = `${resolved}-fill`;
       const fillTaken = fillId !== this._appliedFillLayerId && Boolean(this._map?.getLayer(fillId));
-      if (!dataSourceIds.has(resolved) && !sourceTaken && !fillTaken) return resolved;
+      const outline = `${resolved}-no-data-outline`;
+      const outlineTaken = withOutline && outline !== this.noDataOutlineId && Boolean(this._map?.getLayer(outline));
+      if (!dataSourceIds.has(resolved) && !sourceTaken && !fillTaken && !outlineTaken) return resolved;
       resolved = `lr-choropleth-${resolved}`;
     }
     throw new Error('Map source namespace is unavailable.');
@@ -8415,6 +8819,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private removeChoropleth(): void {
     if (!this._map || !this._appliedChoroplethSourceId) return;
     this.featureStates?.refreshNative('choropleth', this._appliedChoroplethSourceId);
+    if (this.noDataOutlineId && this._map.getLayer(this.noDataOutlineId)) this.removeMapLayer(this.noDataOutlineId);
     if (this._appliedFillLayerId && this._map.getLayer(this._appliedFillLayerId)) {
       this.removeMapLayer(this._appliedFillLayerId);
     }
@@ -8426,6 +8831,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this._appliedGeoJson.delete(this._appliedChoroplethSourceId);
     this._appliedChoroplethSourceId = undefined;
     this._appliedFillLayerId = undefined;
+    this.noDataOutlineId = undefined;
     this.appliedChoroplethPaintKey = undefined;
   }
 
@@ -8442,9 +8848,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   private applyDataLayers(transactionCurrent?: () => boolean): void {
     if (!this._map) return;
-    const map = this._map, dataLayers = this.dataLayers, style = this.mapStyle, generation = this.featureGeneration;
+    const map = this._map, dataLayers = this.dataLayers, style = this.activeMapStyle, generation = this.featureGeneration;
     const current = transactionCurrent ?? (() => this.isConnected && this._map === map && dataLayers === this.dataLayers &&
-      style === this.mapStyle && generation === this.featureGeneration);
+      style === this.activeMapStyle && generation === this.featureGeneration);
     const check = (): void => { if (!current()) throw new DOMException('Map update superseded.', 'AbortError'); };
     check();
     this.syncPaintTheme();
@@ -9200,7 +9606,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     } catch {
       // A peer that cannot report its style yet falls back to the declarative specification.
     }
-    return this.styleHasTextFonts(this.mapStyle);
+    return this.styleHasTextFonts(this.activeMapStyle);
   }
 
   /** Allocates a private source/layer namespace that cannot overwrite base-style resources. */
@@ -9776,18 +10182,26 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       : this.localize('close'));
   }
 
+  private syncMapCanvasDescription(canvas = this._map?.getCanvas?.() as HTMLCanvasElement | undefined): void {
+    this.hoverReadoutDescribed = this.hoverReadout.keyboardActive;
+    if (canvas) {
+      const ids: string[] = [];
+      if (this.legend.length || this.legendGradient.length >= 2 || this.hasLegendSlot ||
+        this.hasLegendStartSlot || this.legendProjection.truncated || this.hasDerivedLegend()) ids.push('map-legend');
+      if (this.hoverReadoutDescribed) ids.push('map-hover-readout');
+      if (ids.length) canvas.setAttribute('aria-describedby', ids.join(' '));
+      else canvas.removeAttribute('aria-describedby');
+    }
+    this.hostDescription.refresh();
+  }
+
   private syncMapSemantics(markers = true): void {
     const canvas = this._map?.getCanvas?.() as HTMLCanvasElement | undefined;
     if (canvas) {
       canvas.setAttribute('aria-label', this.effectiveMapLabel);
       canvas.setAttribute('lang', this.effectiveLocale);
-      if (this.legend.length || this.legendGradient.length >= 2 || this.hasLegendSlot ||
-        this.hasLegendStartSlot || this.legendProjection.truncated || this.hasDerivedLegend()) {
-        canvas.setAttribute('aria-describedby', 'map-legend');
-      }
-      else canvas.removeAttribute('aria-describedby');
     }
-    this.hostDescription.refresh();
+    this.syncMapCanvasDescription(canvas);
     this.syncPeerChromeParts();
     if (!markers) return;
     for (const [key, marker] of this._markerInstances) {
@@ -9873,7 +10287,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * source of truth, so the two branches can never drift, and an unset map renders the plain
    * inert row markup.
    */
-  private renderLegendRowContent(entry: LyraMapLegendEntry): TemplateResult {
+  private renderLegendRowContent(entry: LyraMapLegendEntry, noData?: CanonicalChoroplethNoData): TemplateResult {
     const paint = sanitizeCssColor(entry.color);
     return html`${entry.icon
                       ? html`<span
@@ -9890,7 +10304,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
                           data-pattern=${entry.pattern}
                           aria-hidden="true"
                           inert
-                          style=${styleMap(paint ? { backgroundColor: paint } : {})}
+                          style=${styleMap({ backgroundColor: paint, border: noData?.strokeWidth && noData.strokeColor ? `${noData.strokeWidth}px solid ${noData.strokeColor}` : undefined })}
                         ></span>`}
                     <span>${entry.label}</span>`;
   }
@@ -10076,7 +10490,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         role="listitem"
         aria-posinset=${String(index + 1)}
         aria-setsize=${String(rows.length)}
-      >${this.renderLegendRowContent(entry)}</div>`)}
+      >${this.renderLegendRowContent(entry, index === rows.length - 1 ? this.canonicalChoropleth?.noData : undefined)}</div>`)}
     </div>`;
   }
 
@@ -10092,6 +10506,38 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (value) base.style.setProperty(name, `calc(var(--lr-map-controls-inset-${edge}, 0px) + ${value}px)`);
       else base.style.removeProperty(name);
     }
+  }
+
+  private renderPlaybackControls(): TemplateResult {
+    const start = this.trackPoints[0]?.time ?? 0;
+    const duration = (this.trackPoints.at(-1)?.time ?? start) - start;
+    const elapsed = this.trackTime - start;
+    const disabled = duration <= 0 || this.interactionBlocked;
+    const playing = this.playbackPlaying;
+    const timeLabel = this.localize('avPlayerPosition', undefined, {
+      current: formatMediaTime(elapsed / 1_000, this.effectiveLocale),
+      duration: formatMediaTime(duration / 1_000, this.effectiveLocale),
+    });
+    return html`<div part="playback-controls" role="group" aria-label=${this.localize('mapPlaybackControls')}>
+      <button part="playback-toggle" type="button" aria-label=${this.localize(playing ? 'pause' : 'play')}
+        ?disabled=${disabled} @click=${() => { if (this.playbackPlaying) this.pauseTrack(); else this.playTrack(); }}>
+        ${playing ? pauseIcon() : playIcon()}
+      </button>
+      <input part="playback-position" type="range" min="0" max=${duration} step="any"
+        .value=${String(elapsed)} aria-label=${this.localize('playbackPosition')} aria-valuetext=${timeLabel}
+        ?disabled=${disabled} @input=${(event: Event) => { this.seekTrack((this.trackPoints[0]?.time ?? 0) + (event.currentTarget as HTMLInputElement).valueAsNumber); }}>
+      <span part="playback-time" aria-hidden="true">${timeLabel}</span>
+      <select part="playback-rate" aria-label=${this.localize('avPlayerPlaybackRate')} ?disabled=${disabled}
+        @change=${(event: Event) => { this.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>
+        ${withCurrentRate(MAP_PLAYBACK_RATES, this.playbackSpeed).map(rate => html`<option value=${rate}
+          .selected=${rate === this.playbackSpeed}>${this.localize('avPlayerRateOption', undefined, {
+            rate: formatPlaybackRate(rate, this.effectiveLocale),
+          })}</option>`)}
+      </select>
+      <button part="playback-follow-button" type="button" ?disabled=${disabled}
+        aria-pressed=${String(this.playbackFollow)}
+        @click=${() => { this.playbackFollow = !this.playbackFollow; }}>${this.localize('mapPlaybackFollow')}</button>
+    </div>`;
   }
 
   override render(): TemplateResult {
@@ -10176,6 +10622,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
             @pointerdown=${(event: PointerEvent) => { this.suppressDrawingClick = false; drawing.begin(event, handle.index); }}
             @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
             @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}
+        ${this.coordinateMenu && this.coordinateTarget ? keyed(this.coordinateTarget, this.renderCoordinateMenu(this.coordinateTarget)) : nothing}
+        ${this.hoverFormatter ? this.hoverReadout.render(this.containerEl, this.effectiveDirection) : nothing}
         <div class="anchor-boundary" aria-hidden="true"></div>
         <div part="anchor" hidden @focusin=${this.onAnchorFocus}><div part="anchor-body"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></div>${this.anchorClosable
           ? html`<button type="button" part="anchor-close" @click=${() => { this.anchorController?.close('close-button'); }}>${this.localize('close')}</button>` : nothing}</div>
@@ -10220,6 +10668,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
             </div>`
           : nothing}
       </div>
+      ${this.playbackControls ? this.renderPlaybackControls() : nothing}
     `;
   }
 }

@@ -57,10 +57,12 @@ test('arrows terminate at target radius and reuse edge picking indices without p
 });
 
 test('labels are plain text on one bounded texture, cached between particle frames and honor zoom gates', () => {
-  const { decorations, viewport, frame, canvas, calls } = fixture({ labels: ['<img onerror=alert(1)>', 'second'], edgeLabels: ['edge'], withEdgeLabels: true });
+  const { decorations, viewport, frame, canvas, calls, context } = fixture({ labels: ['<img onerror=alert(1)>', 'second'], edgeLabels: ['edge'], withEdgeLabels: true });
   decorations.update(frame);
   assert.equal(viewport.scene.children.length, 1); assert.equal(calls.length, 3);
   assert.equal(calls[0][0], '<img onerror=alert(1)>');
+  assert.equal(context.shadowColor, 'white');
+  assert.ok(context.shadowBlur > 0);
   const texture = viewport.scene.children[0].material.uniforms.labels.value;
   const version = texture.version;
   decorations.update({ ...frame, time: 100 }); assert.equal(texture.version, version);

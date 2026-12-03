@@ -1,3 +1,5 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
@@ -194,6 +196,15 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="search-input"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['examples', 'exportFormats']);
@@ -452,9 +463,9 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   private get normalizedExamples(): EvalExample[] {
     if (this.normalizedFor !== this.examples) {
       this.normalizedFor = this.examples;
-      const deduped = firstByIdentity(Array.isArray(this.examples) ? this.examples : [], (example) => example.id);
+      const deduped = firstByIdentity(isRuntimeArray(this.examples) ? this.examples : [], (example) => example.id);
       // A malformed `tags` value (string, number, object) must not reach the consumers below, which iterate it.
-      this.normalizedCache = deduped.map((example) => (Array.isArray(example.tags) ? example : { ...example, tags: undefined }));
+      this.normalizedCache = deduped.map((example) => (isRuntimeArray(example.tags) ? example : { ...example, tags: undefined }));
     }
     return this.normalizedCache;
   }
@@ -591,7 +602,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   }
 
   private formatTags(tags: readonly string[] | undefined): string {
-    return Array.isArray(tags) && tags.length ? getListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(tags) : '';
+    return isRuntimeArray(tags) && tags.length ? getListFormat(this.effectiveLocale, { type: 'unit', style: 'short' }).format(tags) : '';
   }
 
   private onAddClick = (): void => {
@@ -665,7 +676,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
         >
           ${this.localize('evalDatasetRemoveExample')}
         </button>
-        <lr-file-input
+        <lr-file-input .strings=${this.strings}
           part="import"
           accept=${this.accept}
           aria-label=${this.localize('evalDatasetImportLabel')}
@@ -705,7 +716,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     const contain = (event: Event): void => event.stopPropagation();
     return html`
       <div part="search">
-        <lr-input
+        <lr-input .strings=${this.strings}
           part="search-input"
           exportparts="input:search-input-field, clear-button:search-clear"
           type="search"
@@ -812,7 +823,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           : '';
 
     return html`
-      <div part="base">
+      <div part="base" tabindex="-1">
         ${this.renderToolbar()}
         ${this.searchable ? this.renderSearch() : nothing}
         ${tags.length > 0 ? this.renderTagFilter(tags) : nothing}

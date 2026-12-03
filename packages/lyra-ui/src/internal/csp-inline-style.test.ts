@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
-import { styleMap } from './style-map.js';
-import { adoptStyles } from './adopted-styles.js';
+import { styleMap, type StyleInfo } from '../utilities/style-map.js';
+import { adoptStyles } from '../utilities/adopted-styles.js';
 import { resolveIsDarkTheme } from './shiki/dark-theme.js';
 import { recordInlineStyleWrites } from '../../test/inline-style-writes.js';
 import { confirm } from '../components/overlays/dialog/confirm.js';
@@ -64,7 +64,7 @@ describe('style-src CSP without unsafe-inline', () => {
     const host = document.createElement('div');
     document.body.append(host);
     try {
-      const view = (info: Record<string, string | undefined>) => html`<span style=${styleMap(info)}></span>`;
+      const view = (info: Readonly<StyleInfo>) => html`<span style=${styleMap(info)}></span>`;
       const writes = await recordInlineStyleWrites(() => {
         render(view({ outlineStyle: 'solid', '--x': '4px', 'outline-width': 'var(--x) !important' }), host);
       });
@@ -72,7 +72,8 @@ describe('style-src CSP without unsafe-inline', () => {
       const span = host.querySelector('span')!;
       expect(getComputedStyle(span).outlineWidth).to.equal('4px');
       expect(span.style.getPropertyPriority('outline-width')).to.equal('important');
-      render(view({ outlineStyle: 'dashed', '--x': undefined }), host);
+      render(view({ outlineStyle: 'dashed', flexGrow: 3, '--x': null }), host);
+      expect(getComputedStyle(span).flexGrow).to.equal('3');
       expect(span.style.outlineStyle).to.equal('dashed');
       expect(span.style.getPropertyValue('--x')).to.equal('');
       expect(span.style.getPropertyValue('outline-width')).to.equal('');
@@ -95,6 +96,21 @@ describe('style-src CSP without unsafe-inline', () => {
     } finally {
       probe.remove();
     }
+  });
+
+  it('adopts shared application styles in shadow roots under the active CSP', async () => {
+    const host = document.createElement('section');
+    document.body.append(host);
+    try {
+      const first = host.attachShadow({ mode: 'open' });
+      const second = document.createElement('section').attachShadow({ mode: 'open' });
+      const css = ':host { border-top: 3px dashed; }';
+      expect(adoptStyles(first, css)).to.equal(true);
+      expect(adoptStyles(second, css)).to.equal(true);
+      expect(first.adoptedStyleSheets[0] === second.adoptedStyleSheets[0]).to.equal(true);
+      expect(getComputedStyle(host).borderTopWidth).to.equal('3px');
+      expect(await settledViolations()).to.deep.equal([]);
+    } finally { host.remove(); }
   });
 
   it('lr-select paints option status dots', async () => {

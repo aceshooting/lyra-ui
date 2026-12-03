@@ -5306,6 +5306,7 @@ describe("'checkbox-menu' filter type", () => {
       ></lr-filter-bar>`
     );
     await trigger(el);
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="filter-control-label"]')!;
     const summary = el.shadowRoot!.querySelector('[part="filter-control-input"]') as HTMLElement;
     // overflow, text-overflow and min-inline-size are ALL ignored on a non-replaced inline box, so
     // the blockified computed display is the evidence that those declarations are not inert.
@@ -5315,6 +5316,15 @@ describe("'checkbox-menu' filter type", () => {
       () => summary.scrollWidth > summary.clientWidth,
       'the summary overflows its own box, so the ellipsis has something to hide'
     );
+    for (const dir of ['ltr', 'rtl']) {
+      el.dir = dir;
+      expect(label.clientWidth).to.be.greaterThan(0);
+      expect(label.scrollWidth, dir).to.equal(label.clientWidth);
+      expect(summary.scrollWidth, dir).to.be.greaterThan(summary.clientWidth);
+      const name = label.getBoundingClientRect();
+      const value = summary.getBoundingClientRect();
+      expect(dir === 'rtl' ? name.left - value.right : value.left - name.right).to.be.greaterThan(0);
+    }
   });
 
   it('maps filter-control-field onto the frame that paints, not the chrome-less button host', async () => {

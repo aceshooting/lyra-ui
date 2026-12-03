@@ -87,18 +87,29 @@ export function acquireSanitizedIconResource(target: OwnerFetchTarget): Resource
       if (isAbortError(error)) throw error;
       throw new IconResourceError(isResourceLimitError(error) ? 'too-large' : 'load', error);
     }
-    if (raw.trim() === '') return null;
-
-    const sanitizer = await loadDompurify();
-    if (!sanitizer) throw new IconResourceError('sanitizer');
-    const fragment = sanitizePassiveMarkupFragment(sanitizer, raw, document, 'passive-svg');
-    const node = fragment.firstElementChild;
-    if (!(node instanceof SVGSVGElement)) {
-      throw new IconResourceError('load', new Error('response is not an SVG document'));
-    }
-    stripExternalResourceSinks(node);
-    return node;
+    return sanitizeIconMarkup(raw);
   });
+}
+
+/** Applies the response byte cap to a bundled document before using the shared sanitizer. */
+export async function sanitizeInlineIconResource(raw: string): Promise<SVGSVGElement | null> {
+  if (raw.length > MAX_ICON_BYTES || new TextEncoder().encode(raw).byteLength > MAX_ICON_BYTES) {
+    throw new IconResourceError('too-large');
+  }
+  return sanitizeIconMarkup(raw);
+}
+
+async function sanitizeIconMarkup(raw: string): Promise<SVGSVGElement | null> {
+  if (raw.trim() === '') return null;
+  const sanitizer = await loadDompurify();
+  if (!sanitizer) throw new IconResourceError('sanitizer');
+  const fragment = sanitizePassiveMarkupFragment(sanitizer, raw, document, 'passive-svg');
+  const node = fragment.firstElementChild;
+  if (!(node instanceof SVGSVGElement)) {
+    throw new IconResourceError('load', new Error('resource is not an SVG document'));
+  }
+  stripExternalResourceSinks(node);
+  return node;
 }
 
 /** @internal Test isolation for the process-wide canonical SVG cache. */

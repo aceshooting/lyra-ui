@@ -190,3 +190,10 @@ export const CopyFailure: Story = {
     <p id="copy-button-error-log" style="font-family: monospace; margin-top: 0.5rem;">(no event yet)</p>
   `,
 };
+
+
+export const GeneratedValue: Story = {
+  render: () => html`<lr-copy-button
+    .valueProvider=${async () => JSON.stringify({ status: 'ready' }, null, 2)}
+  ></lr-copy-button>`,
+};

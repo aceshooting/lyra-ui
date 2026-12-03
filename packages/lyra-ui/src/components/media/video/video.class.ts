@@ -1049,7 +1049,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       ) {
         return;
       }
-      const visible = entries[0]?.isIntersecting ?? true;
+      const visible = entries.at(-1)?.isIntersecting ?? true;
       const video = this.videoEl;
       if (!video) return;
       if (!visible) {

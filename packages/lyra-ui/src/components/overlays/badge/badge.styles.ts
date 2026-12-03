@@ -68,6 +68,7 @@ export const styles = css`
     max-inline-size: 100%;
     min-block-size: var(--lr-badge-min-height, var(--_lr-badge-min-height));
     box-sizing: border-box;
+    padding-block: var(--lr-badge-padding-block, 0);
     padding-inline: var(--lr-badge-padding-inline, var(--_lr-badge-padding-inline));
     border: var(--lr-border-width-thin) solid var(--lr-badge-border, var(--lr-badge-stroke, var(--_lr-badge-stroke)));
     border-radius: var(--lr-badge-radius, var(--_lr-badge-radius));

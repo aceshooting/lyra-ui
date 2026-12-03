@@ -163,15 +163,15 @@ export const chartSurfaceStyles = css`
     transition: outline-color var(--lr-transition-fast);
   }
   [part='canvas']:hover {
-    outline: var(--lr-chart-canvas-hover-outline-width, var(--lr-border-width-thin)) solid
+    outline: var(--lr-chart-canvas-hover-outline-width, var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))) solid
       var(
         --lr-chart-canvas-hover-outline-color,
-        var(--lr-chart-grid-color, var(--lr-color-border))
+        var(--lr-theme-scroll-region-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border)))
       );
     ${focusRingOffset}
   }
   [part='canvas']:active {
-    outline-color: ${activeFill('var(--lr-chart-canvas-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border)))')};
+    outline-color: ${activeFill('var(--lr-chart-canvas-hover-outline-color, var(--lr-theme-scroll-region-hover-outline-color, var(--lr-chart-grid-color, var(--lr-color-border))))')};
   }
   [part='canvas']:focus-visible {
     ${focusRing}

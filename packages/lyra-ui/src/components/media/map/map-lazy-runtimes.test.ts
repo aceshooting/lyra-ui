@@ -164,6 +164,24 @@ describe('lr-map on-demand runtimes', () => {
     expect(peer.sources.size).to.equal(0);
   });
 
+  it('does not import projection for a revoked row array, and loads when a readable replacement arrives', async () => {
+    const gate = hold(loadMapDataLayerRuntime, dataLayerRuntime);
+    const row = { sourceId: 'live', geojson: { type: 'FeatureCollection' as const, features: [] } };
+    const input = Proxy.revocable([row], {});
+    input.revoke();
+    const { element, peer } = await mount(el => { el.controls = { attribution: false }; el.dataLayers = input.proxy; });
+    await settle(element, peer);
+    expect(gate.imports).to.equal(0);
+    element.dataLayers = [row];
+    await waitUntil(() => gate.imports === 1);
+    expect(peer.sources.size).to.equal(0);
+    gate.release();
+    await settle(element, peer);
+    expect(peer.sources.size).to.equal(1);
+    expect(gate.imports).to.equal(1);
+    expect(element.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
   it('renders armed drawing controls at once and starts the session once its runtime loads, with whenIdle covering the load', async () => {
     const gate = hold(loadMapDrawingRuntime, drawingRuntime);
     const { element, peer } = await mount(el => { el.drawMode = 'line'; });

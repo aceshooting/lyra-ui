@@ -73,6 +73,19 @@ describe('scripted conversation with lr-gen-view', () => {
     expect(readyRevisions).to.deep.equal([1, 2, 3]);
   });
 
+  it('restores a choice while the focus scope is inside an application shadow root', async () => {
+    const { host, conversation } = await mount();
+    await waitUntil(() => conversation.snapshot.rendered);
+    const application = await fixture<HTMLElement>(html`<div></div>`);
+    const root = application.attachShadow({ mode: 'open' });
+    root.append(host);
+    const back = host.querySelector<HTMLButtonElement>('[data-back]')!;
+    back.focus();
+    conversation.choose('weather');
+    await waitUntil(() => conversation.snapshot.rendered && conversation.snapshot.document?.revision === 2);
+    expect(root.activeElement?.getAttribute('data-choice')).to.equal('focus');
+  });
+
   it('control edits re-render without moving focus and a superseded build never reaches the view', async () => {
     const releases: Array<() => void> = [];
     const { host, view, conversation, readyRevisions } = await mount((path, controls) => {

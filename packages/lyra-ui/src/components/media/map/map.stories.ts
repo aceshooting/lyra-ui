@@ -9,7 +9,10 @@ import type {
   LyraMapChoroplethLayer,
   LyraMapEventMap,
   LyraMapGeoJsonDataLayer,
+  LyraMapHoverReadoutFormatter,
   LyraMapLegendEntry,
+  LyraMapLayerChangeDetail,
+  LyraMapLayersControlOptions,
   LyraMapMarker,
   LyraMapMarkerActivationDetail,
   LyraMapOverlays,
@@ -170,6 +173,59 @@ export const NativeEngine: Story = {
     map.style.blockSize = '20rem';
     host.replaceChildren(map);
   })}></div>`,
+};
+
+export const ThemedBasemap: Story = {
+  parameters: { docs: { description: { story: 'Switch the local color scheme to change the basemap while keeping the map mounted.' } } },
+  render: () => html`<section style="color-scheme:light">
+    <select aria-label="Basemap color scheme" @change=${(event: Event) => {
+      const select = event.currentTarget as HTMLSelectElement;
+      if (select.parentElement) select.parentElement.style.colorScheme = select.value;
+    }}><option value="light">Light</option><option value="dark">Dark</option></select>
+    <lr-map style="height:20rem" .mapStyle=${OFFLINE_RASTER_STYLE}
+      .mapStyleDark=${{ ...OFFLINE_RASTER_STYLE, layers: OFFLINE_RASTER_STYLE.layers.map(layer => ({
+        ...layer, paint: { 'raster-brightness-max': 0.3 },
+      })) }}></lr-map>
+  </section>`,
+};
+
+export const LayerSwitcher: Story = {
+  render: () => {
+    let basemap = 'street';
+    let visible = true;
+    let stop = 'museum';
+    const controls = (): LyraMapLayersControlOptions => ({
+      basemap,
+      basemaps: [{ id: 'street', label: 'Street grid' }, { id: 'minimal', label: 'Minimal' }],
+      groups: [{
+        id: 'places', label: 'Places',
+        overlays: [{ id: 'stops', label: 'Tour stop', visible, picker: {
+          label: 'Stop', value: stop, choices: [{ id: 'museum', label: 'Museum' }, { id: 'garden', label: 'Garden' }],
+        } }],
+      }],
+    });
+    const markers = (): readonly LyraMapMarker[] => !visible ? [] : stop === 'museum'
+      ? [{ id: 'museum', lngLat: [2.3358, 48.8615], label: 'Museum' }]
+      : [{ id: 'garden', lngLat: [2.327, 48.8638], label: 'Garden' }];
+    return html`<lr-map style="height: 20rem" center="[2.332, 48.863]" zoom="13"
+      legend-placement="bottom-end" legend-clearance="corner"
+      .mapStyle=${OFFLINE_RASTER_STYLE} .markers=${markers()} .legend=${legend()}
+      .controls=${{ attribution: false, layers: controls() }}
+      @lr-map-layer-change=${(event: CustomEvent<LyraMapLayerChangeDetail>) => {
+        const map = event.currentTarget as LyraMap;
+        const change = event.detail;
+        if (change.kind === 'basemap') {
+          basemap = change.id;
+          map.mapStyle = basemap === 'street' ? OFFLINE_RASTER_STYLE : LYRA_MAP_EMPTY_STYLE;
+        } else if (change.kind === 'overlay') {
+          visible = change.visible;
+        } else {
+          stop = change.value;
+        }
+        map.markers = markers();
+        map.controls = { attribution: false, layers: controls() };
+      }}></lr-map>`;
+  },
 };
 
 export const Default: Story = {
@@ -345,7 +401,7 @@ export const BoundedSemanticLegend: Story = {
     }));
     return html`
       <lr-map
-        style="height: 20rem"
+        style="height: 20rem; --lr-map-legend-inline-size: 12rem; --lr-map-legend-font-family: var(--lr-font-mono)"
         .legend=${entries}
         .mapStyle=${OFFLINE_RASTER_STYLE}
       ></lr-map>
@@ -990,7 +1046,9 @@ export const RouteCategories: Story = {
 
 export const NavigationAndScale: Story = {
   parameters: { docs: { description: { story: 'Standard MapLibre NavigationControl and ScaleControl added through the public map getter receive shadow-root styles, localized button names and public CSS parts. Positions follow text direction. The legend reserves room for controls and attribution; ScaleControl owns unit formatting and viewport updates.' } } },
-  render: () => html`<lr-map label="Map with navigation controls" .mapStyle=${OFFLINE_RASTER_STYLE}
+  render: () => html`<lr-map label="Map with navigation controls"
+    style="--lr-map-scale-shadow: var(--lr-shadow-s); --lr-map-scale-block-size: 2rem; --lr-map-scale-font-family: var(--lr-font-mono)"
+    .mapStyle=${OFFLINE_RASTER_STYLE}
     .legendGradient=${[[0, storyColor('brand')], [100, storyColor('danger')]]}
     @lr-map-load=${async (event: Event) => {
       const el = event.currentTarget as import('../../lr-map.js').LyraMap;
@@ -1299,7 +1357,7 @@ export const ChoroplethNoData: Story = {
         [40, storyColor('warning')],
         [80, storyColor('danger')],
       ],
-      noData: { color: storyColor('noData'), strokeColor: storyColor('danger'), label: 'Not surveyed' },
+      noData: { color: storyColor('noData'), strokeColor: storyColor('danger'), strokeWidth: 2, label: 'Not surveyed' },
       geojson: valueSquares(AREA_VALUES),
     };
     let readout: HTMLElement | undefined;
@@ -2649,31 +2707,35 @@ export const RoutePlayback: Story = {
       { time: 3000, longitude: 2.34, latitude: 48.86 },
       { time: 8000, longitude: 2.37, latitude: 48.87 },
     ];
-    let map: LyraMap | undefined;
-    let toggle: HTMLButtonElement | undefined;
-    let position: HTMLInputElement | undefined;
     let note: HTMLElement | undefined;
     return html`<div>
-      <button type="button" ${ref(node => { toggle = node as HTMLButtonElement | undefined; })}
-        @click=${() => map?.playbackPlaying ? map.pauseTrack() : map?.playTrack()}>Play</button>
-      <label>Track time <input type="range" min="0" max="8000" step="1" value="0"
-        ${ref(node => { position = node as HTMLInputElement | undefined; })}
-        @input=${(event: Event) => map?.seekTrack((event.currentTarget as HTMLInputElement).valueAsNumber)}></label>
-      <label>Speed <select @change=${(event: Event) => { if (map) map.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>
-        <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
-      </select></label>
-      <label><input type="checkbox" @change=${(event: Event) => { if (map) map.playbackFollow = (event.currentTarget as HTMLInputElement).checked; }}> Follow head</label>
-      <p ${ref(node => { note = node as HTMLElement | undefined; })}>${notes[0]}</p>
-      <lr-map ${ref(node => { map = node as LyraMap | undefined; })} .mapStyle=${LYRA_MAP_EMPTY_STYLE}
+      <lr-map playback-controls .mapStyle=${LYRA_MAP_EMPTY_STYLE}
         .center=${[2.345, 48.86]} .zoom=${12} .playbackTrack=${track}
         .playbackFollowDuration=${80} .playbackFollowMinZoom=${13}
         .playbackPaint=${{ trailWidth: 5, trailOpacity: 0.8, headRadius: 8, headStrokeWidth: 3 }}
         @lr-map-playback-progress=${(event: LyraMapEventMap['lr-map-playback-progress']) => {
-          if (toggle) toggle.textContent = map?.playbackPlaying ? 'Pause' : 'Play';
-          if (position) position.valueAsNumber = event.detail.time;
           if (note) note.textContent = notes[event.detail.index] ?? '';
         }}
         @lr-map-playback-ended=${() => { if (note) note.textContent = 'Playback complete'; }}></lr-map>
+      <p ${ref(node => { note = node as HTMLElement | undefined; })}>${notes[0]}</p>
     </div>`;
   },
+};
+
+export const HoverReadout: Story = {
+  render: () => {
+    const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+    const sample: LyraMapHoverReadoutFormatter = ({ lngLat: [longitude, latitude] }) => {
+      if (Math.abs(longitude) > 30 || Math.abs(latitude - 45) > 20) return null;
+      const temperature = 18 - (latitude - 45) / 2 + longitude / 6;
+      return `Sample temperature: ${number.format(temperature)} °C`;
+    };
+    return html`<lr-map .mapStyle=${LYRA_MAP_EMPTY_STYLE} .center=${[0, 45]} .zoom=${4}
+      .hoverReadoutFormatter=${sample}></lr-map>`;
+  },
+};
+
+export const CoordinateMenu: Story = {
+  render: () => html`<lr-map coordinate-menu maps-url-template="https://www.openstreetmap.org/?mlat={lat}&mlon={lng}"
+    .mapStyle=${LYRA_MAP_EMPTY_STYLE} .center=${[2.35, 48.86]} .zoom=${12}></lr-map>`,
 };

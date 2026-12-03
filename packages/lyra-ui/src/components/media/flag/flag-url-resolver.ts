@@ -1,3 +1,4 @@
+import { browserRegistry } from '../../../internal/browser-registry.js';
 import { DEV_DIAGNOSTICS, devWarn, devWarnOnce } from '../../../internal/dev-warning.js';
 import { classifyOptionalPeerImportError } from '../../../internal/optional-peer-failure.js';
 
@@ -154,15 +155,22 @@ export function loadBulkFlagUrl(
   return loadPeer(importFlags, bulkResolver);
 }
 
-let flagUrlResolver: Promise<LyraFlagUrlResolver | null> | undefined;
-let flagResolverGeneration = 0;
-const flagResolverSubscribers = new Set<(generation: number) => void>();
-/**
- * One-shot guard for `warnMissingFlagResolver()`. A table of 200 flags shares one diagnostic
- * rather than emitting 200 identical lines. Re-armed by `setFlagUrlResolver()`, so a later
- * registration generation that is still resolver-less warns again.
- */
-let warnedMissingFlagResolver = false;
+function createFlagRegistry() {
+  return {
+    resolver: undefined as Promise<LyraFlagUrlResolver | null> | undefined,
+    generation: 0,
+    subscribers: new Set<(generation: number) => void>(),
+    warnedMissing: false,
+  };
+}
+
+const registryKey = Symbol.for('@aceshooting/lyra-ui.flag-resolver.v1');
+declare global {
+  interface Window {
+    [registryKey]?: ReturnType<typeof createFlagRegistry>;
+  }
+}
+const registry = browserRegistry(createFlagRegistry, (view, create) => view[registryKey] ??= create());
 
 /**
  * Explains the one failure this component otherwise reports only as a visible
@@ -174,8 +182,8 @@ let warnedMissingFlagResolver = false;
  * itself is missing.
  */
 export function warnMissingFlagResolver(code: string): void {
-  if (warnedMissingFlagResolver || !DEV_DIAGNOSTICS) return;
-  warnedMissingFlagResolver = true;
+  if (registry.warnedMissing || !DEV_DIAGNOSTICS) return;
+  registry.warnedMissing = true;
   devWarn(
     `<lr-flag> could not resolve the code "${code}" because no flag resolver is registered. `
       + `Import the optional peer entry once at startup -- import `
@@ -188,10 +196,10 @@ export function warnMissingFlagResolver(code: string): void {
 export function setFlagUrlResolver(
   value: LyraFlagUrlResolver | Promise<LyraFlagUrlResolver | null> | null,
 ): void {
-  flagUrlResolver = value === null ? Promise.resolve(null) : Promise.resolve(value);
-  warnedMissingFlagResolver = false;
-  flagResolverGeneration++;
-  for (const subscriber of [...flagResolverSubscribers]) subscriber(flagResolverGeneration);
+  registry.resolver = value === null ? Promise.resolve(null) : Promise.resolve(value);
+  registry.warnedMissing = false;
+  registry.generation++;
+  for (const subscriber of [...registry.subscribers]) subscriber(registry.generation);
 }
 
 /**
@@ -200,19 +208,19 @@ export function setFlagUrlResolver(
  * it isn't installed.
  */
 export function loadFlagUrlResolver(): Promise<LyraFlagUrlResolver | null> {
-  if (!flagUrlResolver) {
+  if (!registry.resolver) {
     // The core component intentionally has no optional-peer import in its
     // module graph. Import `flag-peer.js` when country/language resolution is
     // wanted; otherwise a flag with no pre-resolved `src` simply renders empty.
-    flagUrlResolver = Promise.resolve(null);
+    registry.resolver = Promise.resolve(null);
   }
-  return flagUrlResolver;
+  return registry.resolver;
 }
 
 
-export function getFlagResolverGeneration(): number { return flagResolverGeneration; }
+export function getFlagResolverGeneration(): number { return registry.generation; }
 
 export function subscribeFlagResolver(subscriber: (generation: number) => void): () => void {
-  flagResolverSubscribers.add(subscriber);
-  return () => flagResolverSubscribers.delete(subscriber);
+  registry.subscribers.add(subscriber);
+  return () => registry.subscribers.delete(subscriber);
 }

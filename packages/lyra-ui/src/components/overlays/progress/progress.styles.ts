@@ -169,10 +169,7 @@ export const ringStyles = css`
   }
   /* The diameter size ladder. Both spellings of every non-'m' tier are matched, matching
      internal/sizes.styles.ts's own convention; 'm'/'medium' need no rule of their own since the
-     unconditional --_lr-progress-ring-size above already IS that tier. Only the diameter scales --
-     matching sibling <lr-progress-bar>'s own size, which likewise scales exactly one dimension --
-     so the track/indicator stroke width and the center label's font size are untouched by this
-     ladder. */
+     unconditional --_lr-progress-ring-size above already IS that tier. The label font follows the resolved diameter below. */
   :host([size='2xs']) {
     --_lr-progress-ring-size: var(--lr-size-1-25rem);
   }
@@ -261,14 +258,15 @@ export const ringStyles = css`
   }
   [part="label"] {
     position: absolute;
-    inset-inline: 0;
-    padding-inline: var(--lr-space-2xs);
+    inline-size: 68%;
+    max-block-size: 35%;
+    line-height: var(--lr-line-height-compact);
     overflow: hidden;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--lr-color-text);
-    font-size: var(--lr-font-size-sm);
+    font-size: min(var(--lr-font-size-sm), calc(var(--lr-progress-ring-size, var(--size, var(--_lr-progress-ring-size))) / 4));
   }
   @keyframes lr-progress-ring-spin {
     from {

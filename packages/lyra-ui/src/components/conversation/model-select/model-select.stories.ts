@@ -199,6 +199,10 @@ export const ThemeableGeometryAndStates: Story = {
         max-inline-size: var(--lr-size-24rem);
         --lr-model-select-gap: var(--lr-space-s);
         --lr-model-select-radius: var(--lr-radius-pill);
+        --lr-select-listbox-padding: var(--lr-space-s);
+        --lr-select-option-padding: var(--lr-space-xs) var(--lr-space-m);
+        --lr-select-option-min-block-size: var(--lr-form-control-height-l);
+        --lr-select-option-radius: var(--lr-radius);
         --lr-model-select-trigger-hover-bg: var(--lr-color-brand-quiet);
         --lr-model-select-trigger-active-bg: var(--lr-color-brand-border-normal);
         --lr-model-select-trigger-border-color: var(--lr-color-warning);
@@ -401,4 +405,8 @@ export const LabelPlacementStart: StoryObj = {
       <lr-model-select label="Model" label-placement="start" hint="Used for new threads" .catalog=${OLLAMA_CATALOG}></lr-model-select>
     </div>
   `,
+};
+
+export const SearchableCatalog: Story = {
+  render: () => html`<lr-model-select label="Model" searchable .catalog=${OPENAI_CATALOG}></lr-model-select>`,
 };

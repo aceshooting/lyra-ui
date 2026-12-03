@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Баған өлшемін өзгерту: {label}',
   calendarPreviousMonth: 'Алдыңғы ай',
   calendarNextMonth: 'Келесі ай',
+  calendarPreviousYear: 'Алдыңғы жыл',
+  calendarNextYear: 'Келесі жыл',
+  calendarOpenMonth: '{month} айын ашу',
+  calendarDayEvents: {
+    one: '{count} іс-шара',
+    other: '{count} іс-шара',
+  },
   paginationPage: 'Бет',
   paginationJumpToPage: 'Бетке өту: {page}',
   paginationPageSize: 'Беттегі элементтер',

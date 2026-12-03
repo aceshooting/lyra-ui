@@ -1,6 +1,6 @@
 import type { LyraToolStatus } from '../../../internal/shared-unions.js';
 import type { LyraVariant } from '../../../internal/variants.js';
-import { isPlainRecord } from '../../../internal/object-guards.js';
+import { isPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
 import type {
   FlowEdge,
   FlowHandle,
@@ -142,11 +142,12 @@ export function normalizeFlowVariant(value: unknown): LyraVariant | undefined {
 export function snapshotFlowHandles(
   value: unknown,
 ): readonly FlowHandle[] | undefined {
-  if (!Array.isArray(value)) return undefined;
+  if (!isRuntimeArray(value)) return undefined;
   const result: FlowHandle[] = [];
   const seen = new Set<string>();
-  for (const handle of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
     try {
+      const handle = item as FlowHandle | null | undefined;
       const id = handle?.id;
       if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) continue;
       const label = handle?.label;
@@ -165,13 +166,14 @@ export function snapshotFlowHandles(
 }
 
 export function snapshotFlowNodes(value: unknown, onTruncate?: () => void): readonly FlowNode[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   if (value.length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   const budget: FlowDataBudget = { remaining: MAX_FLOW_COLLECTION_NODES, truncated: false, seen: new WeakMap(), onTruncate };
   const nodes: FlowNode[] = [];
   const seen = new Set<string>();
-  for (const node of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
     try {
+      const node = item as FlowNode | null | undefined;
       const id = node?.id;
       if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
       const data = isPlainRecord(node?.data) ? snapshotFlowData(node.data, budget) : undefined;
@@ -200,12 +202,13 @@ export function snapshotFlowNodes(value: unknown, onTruncate?: () => void): read
 }
 
 export function snapshotFlowEdges(value: unknown, onTruncate?: () => void): readonly FlowEdge[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   if (value.length > MAX_FLOW_COLLECTION_ENTRIES) onTruncate?.();
   const edges: FlowEdge[] = [];
   const seen = new Set<string>();
-  for (const edge of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
+  for (const item of value.slice(0, MAX_FLOW_COLLECTION_ENTRIES)) {
     try {
+      const edge = item as FlowEdge | null | undefined;
       const id = edge?.id;
       if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
       const tone = normalizeFlowVariant(edge?.tone);

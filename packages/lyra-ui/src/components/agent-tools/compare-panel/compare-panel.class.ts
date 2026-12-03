@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { tag } from '../../../internal/prefix.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -78,6 +79,14 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     compareVoteTie: LYRA_DEFAULT_compareVoteTie,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
+  }
 
   private emitVoteRequest(detail: LyraComparePanelEventMap['lr-vote-request']['detail']): CustomEvent {
     const request = this.emit('lr-vote-request', Object.freeze(detail), { cancelable: true });
@@ -331,7 +340,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     const labelBText = normalizeLabel(this.labelB) ?? this.localize('compareResponseB');
     return html`
       <div
-        part="base"
+        part="base" tabindex="-1"
         role=${overallSemanticRole(this, 'group') ?? nothing}
         aria-label=${overallSemanticLabel(this, this.localize('comparePanel')) ?? nothing}
       >

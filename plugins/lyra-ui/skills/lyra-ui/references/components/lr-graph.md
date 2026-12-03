@@ -378,6 +378,8 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   force simulation pauses while the graph is offscreen. SVG cursor movement retains the existing
   item markup; it does not rebuild every node and link template.
 
+In 2D, a camera request made before the first render or while hidden waits for a measurable viewport. A newer camera request supersedes the pending request.
+
 **Methods:** `focusNode(id, options?: { zoom? })` and `fit(options?: { padding?: number })` control the
 camera; `getNodePosition(id)` returns the current `{ x, y }` in graph-local drawing coordinates, or
 `undefined` when the id is not currently simulated.

@@ -1,3 +1,7 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -201,7 +205,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   get builtinPresets(): readonly LyraImageEditorBuiltinPreset[] { return this._builtinPresets; }
   set builtinPresets(value: readonly LyraImageEditorBuiltinPreset[]) {
     const accepted: LyraImageEditorBuiltinPreset[] = [];
-    const choices = Array.isArray(value) ? value : defaultLooks;
+    const choices = isRuntimeArray(value) ? value : defaultLooks;
     for (let index = 0; index < Math.min(choices.length, 32); index++) {
       const look = choices[index];
       if ((look === 'monochrome' || look === 'vivid') && !accepted.includes(look)) accepted.push(look);
@@ -384,8 +388,17 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.explicitAnnotationsPending = false;
   }
 
+  private childRegistration?: Promise<boolean>;
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.childRegistration;
+    return complete;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.childRegistration = loadLazyChildren('image-editor', this.renderRoot) ?? this.childRegistration;
     // A server-rendered image can finish before hydration attaches its load listener.
     if (changed.has('src') && !this.image && !this.failed) {
       const source = this.renderRoot.querySelector('img');
@@ -651,9 +664,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     };
     const slider = html`<input name=${key} type="range" min=${min} max=${max} step=${step}
       .value=${String(displayed)} @input=${onInput}>`;
-    return html`<div class="adjustment"><label><span>${label}</span>${slider}</label>
-      <input name=${`${key}-number`} aria-label=${label} type="number" min=${min} max=${max} step=${step}
-        .value=${live(String(displayed))} @change=${onInput}></div>`;
+    const numeric = needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)
+      ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} name=${`${key}-number`} aria-label=${label}
+          .strings=${this.strings} min=${min} max=${max} step=${step} .value=${String(displayed)} @change=${onInput}></lr-number-input>`
+      : html`<input name=${`${key}-number`} aria-label=${label} type="number" lang=${this.effectiveLocale} min=${min} max=${max} step=${step}
+          .value=${live(String(displayed))} @change=${onInput}>`;
+    return html`<div class="adjustment"><label><span>${label}</span>${slider}</label>${numeric}</div>`;
   }
 
   private cropChoices(): Map<string, string> {

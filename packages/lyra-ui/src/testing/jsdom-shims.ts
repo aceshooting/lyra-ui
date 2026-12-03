@@ -210,15 +210,125 @@ export function installJsdomFormAssociatedShim(targets: JsdomFormAssociatedTarge
   };
 }
 
+type BrowserApiWindow = Partial<Window & typeof globalThis>;
+
+function jsdomWindow(window: BrowserApiWindow): boolean {
+  try {
+    return /\bjsdom\//.test(window.navigator?.userAgent ?? '');
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Installs every jsdom shim this package ships ({@link installJsdomAdoptedStyleSheetsShim} and
- * {@link installJsdomFormAssociatedShim}). A no-op outside jsdom. Call it from a `setupFiles` entry
- * before anything imports Lit. Returns a function that removes them all.
+ * Installs inert browser APIs on a jsdom window where they are missing. Media queries never
+ * match, observers deliver no entries, and animations settle immediately without painting or
+ * dispatching animation events. A missing canvas getContext returns null. A canvas method
+ * already provided by jsdom or a canvas backend is preserved, even if it returns null.
+ *
+ * Pass a jsdom window explicitly when it is separate from the test globals. Installs only once
+ * per missing method and returns an idempotent function that restores the prior descriptors.
  */
-export function installJsdomShims(): () => void {
+export function installJsdomBrowserApiShims(window: object | undefined = globalThis.window): () => void {
+  if (!window || !jsdomWindow(window as BrowserApiWindow)) return () => {};
+  const view = window as BrowserApiWindow;
+  const OwnerEventTarget = view.EventTarget;
+  if (!OwnerEventTarget) return () => {};
+  const restore: Array<() => void> = [];
+  const install = (target: object | undefined, name: string, value: unknown): void => {
+    if (!target || typeof value !== 'function' || typeof Reflect.get(target, name) === 'function') return;
+    const previous = Object.getOwnPropertyDescriptor(target, name);
+    if (previous?.configurable === false) return;
+    Object.defineProperty(target, name, { configurable: true, writable: true, value });
+    restore.push(() => {
+      if (Object.getOwnPropertyDescriptor(target, name)?.value !== value) return;
+      if (previous) Object.defineProperty(target, name, previous);
+      else Reflect.deleteProperty(target, name);
+    });
+  };
+
+  const matchMedia = (query: string): MediaQueryList =>
+    Object.assign(new OwnerEventTarget(), {
+      matches: false,
+      media: String(query),
+      onchange: null,
+      addListener(): void {},
+      removeListener(): void {},
+    });
+  class InertResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  class InertIntersectionObserver extends InertResizeObserver {
+    readonly root: Element | Document | null;
+    readonly rootMargin: string;
+    readonly scrollMargin: string;
+    readonly thresholds: number[];
+
+    constructor(_callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
+      super();
+      this.root = options.root ?? null;
+      this.rootMargin = options.rootMargin ?? '0px';
+      this.scrollMargin = options.scrollMargin ?? '0px';
+      this.thresholds = Array.isArray(options.threshold) ? [...options.threshold] : [options.threshold ?? 0];
+    }
+    takeRecords(): IntersectionObserverEntry[] { return []; }
+  }
+
+  install(view, 'matchMedia', matchMedia);
+  install(view, 'ResizeObserver', InertResizeObserver);
+  install(view, 'IntersectionObserver', InertIntersectionObserver);
+  if (globalThis.window === window && globalThis !== window) {
+    install(globalThis, 'matchMedia', view.matchMedia?.bind(view));
+    install(globalThis, 'ResizeObserver', view.ResizeObserver);
+    install(globalThis, 'IntersectionObserver', view.IntersectionObserver);
+  }
+  install(view.Element?.prototype, 'animate', () => {
+    const animation = new OwnerEventTarget();
+    return Object.assign(animation, {
+      id: '',
+      currentTime: 0,
+      effect: null,
+      playState: 'finished',
+      ready: Promise.resolve(animation),
+      finished: Promise.resolve(animation),
+      cancel(): void {},
+      finish(): void {},
+      pause(): void {},
+      play(): void {},
+      reverse(): void {},
+      updatePlaybackRate(): void {},
+    });
+  });
+  install(view.Element?.prototype, 'getAnimations', () => []);
+  install(view.HTMLCanvasElement?.prototype, 'getContext', () => null);
+
+  return () => {
+    for (const reset of restore.splice(0).reverse()) reset();
+  };
+}
+
+/** Options for {@link installJsdomShims}. */
+export interface JsdomShimOptions {
+  /** Install the optional inert shims for media queries, observers, animations, and canvas. */
+  browserApis?: boolean | undefined;
+}
+
+/**
+ * Installs jsdom stylesheet and form-association shims, and optionally inert browser APIs.
+ * A no-op outside jsdom. Call it from a `setupFiles` entry before importing Lit.
+ * Returns a function that restores the original environment.
+ */
+export function installJsdomShims(options: JsdomShimOptions = {}): () => void {
   const restoreSheets = installJsdomAdoptedStyleSheetsShim();
   const restoreForms = installJsdomFormAssociatedShim();
+  const restoreBrowser = options.browserApis ? installJsdomBrowserApiShims() : () => {};
+  let installed = true;
   return () => {
+    if (!installed) return;
+    installed = false;
+    restoreBrowser();
     restoreForms();
     restoreSheets();
   };

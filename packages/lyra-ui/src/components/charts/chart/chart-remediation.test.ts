@@ -112,14 +112,14 @@ class HeldIntersectionObserver implements IntersectionObserver {
   unobserve(): void {}
   disconnect(): void {}
   takeRecords(): IntersectionObserverEntry[] { return []; }
-  deliver(visible?: boolean): void {
+  deliver(...visibility: boolean[]): void {
     const target = this.target!;
     const rect = target.getBoundingClientRect();
-    this.callback(visible === undefined ? [] : [{
+    this.callback(visibility.map(visible => ({
       target, time: performance.now(), isIntersecting: visible,
       intersectionRatio: visible ? 1 : 0,
       boundingClientRect: rect, intersectionRect: rect, rootBounds: null,
-    }], this);
+    })), this);
   }
 }
 for (const tag of chartTags) {
@@ -140,7 +140,7 @@ for (const tag of chartTags) {
       current.requestUpdate();
       await current.updateComplete;
       expect(peer(current) === undefined, 'offscreen chart stays unconstructed').to.be.true;
-      observer.deliver(true);
+      observer.deliver(false, true);
       await liveChart(current);
       current.remove();
       // A genuine disconnect (not a same-task move, which keeps the drawn chart).

@@ -102,10 +102,10 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-space-2xs) var(--lr-space-s);
+    gap: var(--lr-context-meter-legend-gap, var(--lr-space-2xs) var(--lr-space-s));
     margin-block-start: var(--lr-space-xs);
-    font-size: var(--lr-font-size-xs);
-    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-context-meter-legend-font-size, var(--lr-font-size-xs));
+    color: var(--lr-context-meter-legend-color, var(--lr-color-text-quiet));
   }
   [part~='legend-item'] {
     display: inline-flex;
@@ -117,7 +117,7 @@ export const styles = css`
     flex: none;
     inline-size: var(--lr-context-meter-legend-swatch-size, var(--lr-size-0-625rem));
     block-size: var(--lr-context-meter-legend-swatch-size, var(--lr-size-0-625rem));
-    border-radius: var(--lr-radius-xs);
+    border-radius: var(--lr-context-meter-legend-swatch-radius, var(--lr-radius-xs));
     /* The chip reproduces the option's data colour as [part~='segment'] does -- same tone ladder,
        same inline custom-property escape -- so a swatch can never disagree with its band. */
     background: var(--lr-color-border);
@@ -140,6 +140,9 @@ export const styles = css`
   [part='legend-label'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  [part='legend-value'] {
+    font-weight: var(--lr-context-meter-legend-value-font-weight, inherit);
   }
   /* --- interactive mode ------------------------------------------------- */
   /* Interactive mode swaps each band and each legend row for a real control, so the reset below only

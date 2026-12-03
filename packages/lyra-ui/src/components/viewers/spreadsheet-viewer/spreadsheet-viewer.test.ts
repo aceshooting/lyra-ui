@@ -2122,3 +2122,13 @@ it('renders and searches small General numbers without rounding to zero', async 
     expect(await el.search('0.000042')).to.equal(1);
   } finally { restore(); }
 });
+
+it('opens a replacement workbook on its first sheet for an unqualified cell range', async () => {
+  const sheets = [{ name: 'First', rows: [['First header'], ['One']] }, { name: 'Second', rows: [['Second header'], ['Two']] }];
+  const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .workbook=${{ sheets }}></lr-spreadsheet-viewer>`);
+  await waitUntil(() => !!el.shadowRoot?.querySelector('[part="tabs"]'));
+  expect(await el.scrollToAnchor({ kind: 'cell-range', sheet: 'Second', range: 'A2' })).to.equal(true);
+  el.workbook = { sheets: [sheets[0]!] };
+  await el.updateComplete;
+  expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'A2' })).to.equal(true);
+});

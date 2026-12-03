@@ -383,3 +383,14 @@ export const ThemedEqualHeightTiles: Story = {
     </div>
   `,
 };
+
+export const UnitAndSupportingText: Story = {
+  render: () => html`
+    <lr-stat label="Completion rate" value="94.2" unit="%" delta-percent="5"
+      .rows=${[{ label: 'Previous', value: '89.7%' }]}
+      style="--lr-stat-unit-font-family: var(--lr-font-mono); --lr-stat-sub-color: var(--lr-color-text-quiet); --lr-stat-sub-font-size: var(--lr-font-size-xs); --lr-stat-spark-margin: var(--lr-space-xs) 0; --lr-stat-value-row-gap: 0; --lr-stat-unit-font-weight: var(--lr-font-weight-bold); --lr-stat-trend-radius: var(--lr-radius-pill); --lr-stat-trend-padding: var(--lr-space-2xs) var(--lr-space-s); --lr-stat-shadow: var(--lr-shadow-s); --lr-stat-row-value-font-family: var(--lr-font-mono)">
+      <span slot="sub">Last 30 days</span>
+      <lr-sparkline slot="spark" label="Completion rate trend" .values=${[81, 85, 84, 89, 92, 94.2]}></lr-sparkline>
+    </lr-stat>
+  `,
+};

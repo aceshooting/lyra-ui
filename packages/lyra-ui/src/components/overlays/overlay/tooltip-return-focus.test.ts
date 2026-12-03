@@ -106,6 +106,27 @@ describe('lr-tooltip returnFocusTo', () => {
     expect(activeId(), 'a hidden target falls back to the trigger').to.equal('trigger');
   });
 
+  it('uses the live focus-return property when a manual tooltip closes from its content', async () => {
+    const s = await scene();
+    await s.tooltip.show();
+    await focusByKeyboard(s.inner, s.root);
+    s.tooltip.returnFocusTo = s.target;
+    await s.tooltip.updateComplete;
+    expect(activeId()).to.equal('inner');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !s.tooltip.open && activeId() === 'target');
+  });
+
+  it('discards the focus target of a vetoed opening before the trigger opens again', async () => {
+    const s = await scene();
+    s.tooltip.addEventListener('lr-show', event => event.preventDefault(), { once: true });
+    await s.tooltip.show({ returnFocusTo: s.target });
+    expect(s.tooltip.open).to.equal(false);
+    await s.tooltip.show();
+    await escapeFromContent(s);
+    expect(activeId()).to.equal('trigger');
+  });
+
   it('lets the property supply a showAt() focus-return target', async () => {
     const s = await scene();
     s.tooltip.returnFocusTo = s.target;

@@ -19,6 +19,7 @@ import {
 } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
+import { isCompiledTemplateResult, isTemplateResult } from 'lit/directive-helpers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -142,6 +143,15 @@ const THREADS_AND_SLOTTED_CONTENT_WARNING_KEY =
   'lyra-thread-list:threads-and-slotted-content';
 const THREADS_AND_SLOTTED_CONTENT_WARNING =
   '<lr-thread-list>: both `threads` and slotted content were supplied; `threads` data mode wins and the default slot is ignored.';
+
+function hasRenderedContent(value: unknown): boolean {
+  if (value == null || value === nothing) return false;
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (isTemplateResult(value) && !isCompiledTemplateResult(value)) {
+    return value.strings.some((text) => text.trim().length > 0) || value.values.some(hasRenderedContent);
+  }
+  return true;
+}
 
 /**
  * `<lr-thread-list>` — the conversation sidebar: a grouped, searchable list of chat sessions with
@@ -688,16 +698,16 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   ) => TemplateResult;
 
   /** Data mode only: renders non-interactive content in the row's start slot, before its label
-   *  and excerpt. The callback runs during the virtualized row render. */
+   *  and excerpt. An empty template omits the start wrapper. */
   @property({ attribute: false }) renderStart?: (
     thread: LyraChatThread
   ) => TemplateResult;
 
   /** Data mode only: renders the row's meta content. Built-in pin metadata remains available when
-   *  present, and this result is appended in the same meta region. */
+   *  present. Empty text, empty templates, or a nullish value or `nothing` omit the custom wrapper. */
   @property({ attribute: false }) renderMeta?: (
     thread: LyraChatThread
-  ) => TemplateResult;
+  ) => TemplateResult | string | typeof nothing | null | undefined;
 
   /** Data mode only: renders the row's excerpt content into the row item's own `excerpt` slot,
    *  which wins over its plain-string `excerpt` property whenever it has assigned content -- see
@@ -1182,7 +1192,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     }
     const count = this.model().visible.length;
     this.emit('lr-filter-change', { text, matchCount: count });
-    this.announceMatchCount(count);
+    if (this.isConnected && this.dataMode && !this.sourceMode) this.announceMatchCount(this.model().visible.length);
   }
 
   private onSearchInput = (e: Event): void => {
@@ -1612,6 +1622,20 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     }));
   };
 
+  private renderRowStart(thread: LyraChatThread): TemplateResult | typeof nothing {
+    const content = this.renderStart?.(thread);
+    return hasRenderedContent(content)
+      ? html`<span slot="start" part="row-start" inert>${content}</span>`
+      : nothing;
+  }
+
+  private renderRowMeta(thread: LyraChatThread): TemplateResult | typeof nothing {
+    const content = this.renderMeta?.(thread);
+    return hasRenderedContent(content)
+      ? html`<span slot="meta" part="row-meta">${content}</span>`
+      : nothing;
+  }
+
   private renderRow = (item: unknown): unknown => {
     const thread = item as LyraChatThread;
     const source = sourceThread(thread);
@@ -1645,11 +1669,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
           });
         }}
       >
-        ${this.renderStart
-          ? html`<span slot="start" part="row-start" inert
-              >${this.renderStart(source)}</span
-            >`
-          : nothing}
+        ${this.renderRowStart(source)}
         ${this.renderExcerpt
           ? html`<span slot="excerpt" part="row-excerpt" data-lr-virtual-list-mark
               >${this.renderExcerpt(source)}</span
@@ -1667,11 +1687,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
           : html`<span slot="meta" part="row-meta pin-icon"
               ><span role="img" aria-label=${this.localize('threadGroupPinned')}>${pinIcon()}</span> </span
             >`}
-        ${this.renderMeta
-          ? html`<span slot="meta" part="row-meta"
-              >${this.renderMeta(source)}</span
-            >`
-          : nothing}
+        ${this.renderRowMeta(source)}
         ${this.rowActions.length > 0 || this.renderActions
           ? this.renderRowActions(thread)
           : nothing}

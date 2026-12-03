@@ -43,7 +43,7 @@ export const styles = css`
   [part='base'] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-space-s);
+    gap: var(--lr-filter-bar-row-gap, var(--lr-space-s));
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -141,10 +141,14 @@ export const styles = css`
     gap: var(--lr-space-xs);
     min-inline-size: 0;
   }
-  /* Both runs ellipsis-truncate rather than overflow: the label wrapper they sit in clips
-     (overflow: hidden), and a hard clip mid-word reads as a rendering fault where an ellipsis reads
-     as "there is more". The screen-reader-only label run is out of flow, so it is unaffected. */
-  .checkbox-menu [part='filter-control-label'],
+  /* Reserve the field name before measuring the space available for its selection. */
+  .checkbox-menu [part='filter-control-label'] {
+    flex: none;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .checkbox-menu [part='filter-control-input'] {
     min-inline-size: 0;
     overflow: hidden;

@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Silayidin da ya gabata',
   pptxViewerNextSlide: 'Silayidi na gaba',
   pptxViewerSlideOf: 'Silayidi {current} cikin {total}',
+  openapiViewerTryIt: 'Gwada',
   documentViewerLabel: 'Mai duba takarda',
   documentViewerMissingSanitizer: 'Wannan mai dubawa yana buƙatar a girka fakitin zaɓi na "dompurify" don nuna abun cikin lafiya.',
   docxViewerLabel: 'Takardar Word',

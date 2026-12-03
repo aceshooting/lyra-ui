@@ -1865,3 +1865,29 @@ describe('lr-confirm-bar decided footer', () => {
     expect(getComputedStyle(footer).display).to.equal('flex');
   });
 });
+
+it('supports independent button appearances and themed frame and heading styles', async () => {
+  const bar = await fixture<LyraConfirmBar>(html`<lr-confirm-bar variant="danger"></lr-confirm-bar>`);
+  const root = bar.shadowRoot!;
+  const deny = root.querySelector<LyraButton>('[part="deny-button"]')!;
+  const approve = root.querySelector<LyraButton>('[part="approve-button"]')!;
+  expect([deny.appearance, approve.appearance, approve.variant]).to.deep.equal(['outlined', 'accent', 'danger']);
+  bar.setAttribute('deny-appearance', 'plain');
+  bar.approveAppearance = 'outlined';
+  bar.style.setProperty('--lr-confirm-bar-border-color', 'rgb(25, 30, 35)');
+  bar.style.setProperty('--lr-confirm-bar-radius', '7px');
+  bar.style.setProperty('--lr-confirm-bar-heading-font-size', '19px');
+  bar.style.setProperty('--lr-confirm-bar-heading-font-weight', '500');
+  await bar.updateComplete;
+  await approve.updateComplete;
+  await deny.updateComplete;
+  expect([deny.appearance, approve.appearance, approve.variant]).to.deep.equal(['plain', 'outlined', 'danger']);
+  const base = getComputedStyle(root.querySelector('[part="base"]')!);
+  const heading = getComputedStyle(root.querySelector('[part="heading"]')!);
+  expect([base.borderTopColor, base.borderTopLeftRadius, heading.fontSize, heading.fontWeight])
+    .to.deep.equal(['rgb(25, 30, 35)', '7px', '19px', '500']);
+
+  bar.removeAttribute('deny-appearance');
+  await bar.updateComplete;
+  expect(deny.appearance).to.equal('outlined');
+});

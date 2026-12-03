@@ -254,6 +254,13 @@ export const styles = css`
     ${anchoredPopupReveal}
     transition-duration: var(--_lr-motion-duration, var(--hide-duration, var(--lr-transition-fast)));
   }
+  [part="popup"]:where([data-two-months], [data-side-presets]) {
+    inline-size: max-content;
+    max-inline-size: min(
+      var(--lr-popover-viewport-clamp),
+      var(--lr-positioner-available-inline-size, 100vi)
+    );
+  }
   [part="date-picker"]::part(base) {
     background: transparent;
     border: none;

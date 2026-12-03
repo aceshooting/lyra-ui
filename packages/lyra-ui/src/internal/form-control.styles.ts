@@ -1,14 +1,22 @@
 import { css, type CSSResult } from 'lit';
 import { visuallyHidden } from './a11y.js';
 
-/** Resizes explicit non-medium select and combobox options while preserving the original medium geometry. */
+/** Shares option geometry across select and combobox, including their explicit size tiers. */
 export const formControlListboxOptionSizes = css`
+  [part="listbox"] {
+    padding: var(--lr-select-listbox-padding, var(--lr-space-xs));
+  }
+  [part="option"] {
+    min-block-size: var(--lr-select-option-min-block-size, auto);
+    padding: var(--lr-select-option-padding, var(--lr-space-xs) var(--lr-space-s));
+    border-radius: var(--lr-select-option-radius, var(--lr-radius));
+  }
   /* The shared size ladder computes both padding axes for the current tier.
      @internalcssprop --lr-form-control-padding-block
      @internalcssprop --lr-form-control-padding-inline */
   :host(:where([size="2xs"], [size="xs"], [size="s"], [size="small"], [size="l"], [size="large"], [size="xl"])) [part="option"] {
-    min-block-size: var(--_lr-sized-option-min-height, var(--lr-size-24px));
-    padding: var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline);
+    min-block-size: var(--lr-select-option-min-block-size, var(--_lr-sized-option-min-height, var(--lr-size-24px)));
+    padding: var(--lr-select-option-padding, var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline));
     font-size: var(--lr-form-control-font-size);
   }
   @media (hover: none), (pointer: coarse) {

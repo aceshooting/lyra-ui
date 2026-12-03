@@ -1,3 +1,4 @@
+import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { LyraPopover } from './popover.class.js';
 import type { LyraTooltip } from './tooltip.class.js';
@@ -168,6 +169,122 @@ describe('popover peer and transition lifecycle', () => {
 
     expect(first.open).to.equal(false);
     expect(second.open).to.equal(true);
+  });
+
+  it('coordinates keyboard openings across shadow roots and respects a mixed group peer veto', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-popover group="toolbar"><button slot="trigger">Filters</button>Filters</lr-popover>
+      <div></div>
+    </div>`);
+    const first = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    const root = wrapper.querySelector('div')!.attachShadow({ mode: 'open' });
+    const dropdown = document.createElement('lr-dropdown') as LyraDropdown;
+    dropdown.group = 'toolbar';
+    dropdown.innerHTML = '<button slot="trigger">Columns</button><lr-dropdown-item>Title</lr-dropdown-item>';
+    root.append(dropdown);
+    await dropdown.updateComplete;
+    await first.show();
+    const veto = (event: Event): void => event.preventDefault();
+    first.addEventListener('lr-hide', veto);
+    await dropdown.show();
+    expect([first.open, dropdown.open]).to.deep.equal([true, false]);
+    first.removeEventListener('lr-hide', veto);
+    const trigger = dropdown.querySelector('button')!;
+    await focusByKeyboard(trigger);
+    let restored = false;
+    first.querySelector('button')!.addEventListener('focus', () => { restored = true; });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => dropdown.open && !first.open);
+    expect(restored).to.equal(false);
+  });
+
+  it('retains grouped ancestors and separates renamed, detached and ungrouped peers', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-popover group="left"><button slot="trigger">Parent</button>
+        <lr-popover group="left"><button slot="trigger">Child</button>Child</lr-popover>
+      </lr-popover>
+      <lr-popover><button slot="trigger">Independent</button>Standalone</lr-popover>
+      <lr-popover group="right"><button slot="trigger">Other</button>Other</lr-popover>
+    </div>`);
+    const [parent, child, independent, other] = Array.from(wrapper.querySelectorAll<LyraPopover>('lr-popover'));
+    await parent!.show();
+    await child!.show();
+    await independent!.show();
+    await other!.show();
+    expect([parent!.open, child!.open, independent!.open, other!.open]).to.deep.equal([true, true, true, true]);
+    parent!.remove();
+    other!.group = 'left';
+    await other!.hide();
+    await other!.show();
+    expect([parent!.open, child!.open, other!.open]).to.deep.equal([true, true, true]);
+    wrapper.append(parent!);
+    expect(other!.open).to.equal(false);
+    expect(independent!.open).to.equal(true);
+  });
+
+  it('moves group membership between owner documents on adoption', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-popover group="toolbar"><button slot="trigger">First</button>First</lr-popover>
+      <lr-popover group="toolbar"><button slot="trigger">Second</button>Second</lr-popover>
+      <iframe></iframe>
+    </div>`);
+    const first = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    const second = wrapper.querySelectorAll<LyraPopover>('lr-popover')[1]!;
+    const frameDocument = wrapper.querySelector('iframe')!.contentDocument!;
+    await first.show();
+    frameDocument.body.append(frameDocument.adoptNode(first));
+    await second.show();
+    expect([first.open, second.open]).to.deep.equal([true, true]);
+    wrapper.append(document.adoptNode(first));
+    await first.updateComplete;
+    expect([first.open, second.open]).to.deep.equal([true, false]);
+  });
+
+  it('silently reconciles initially open grouped popovers and dropdowns across shadow roots', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><div></div></div>`);
+    const root = wrapper.querySelector('div')!.attachShadow({ mode: 'open' });
+    const staging = document.createElement('div');
+    staging.innerHTML = `
+      <lr-popover open group="initial-group">
+        <button slot="trigger">Filters</button>Filters
+      </lr-popover>
+      <lr-dropdown open group="initial-group">
+        <button slot="trigger">Actions</button><lr-dropdown-item>Copy</lr-dropdown-item>
+      </lr-dropdown>`;
+    const popover = staging.querySelector<LyraPopover>('lr-popover')!;
+    const dropdown = staging.querySelector<LyraDropdown>('lr-dropdown')!;
+    const events: string[] = [];
+    for (const element of [popover, dropdown]) {
+      for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) {
+        element.addEventListener(type, () => { events.push(type); });
+      }
+    }
+    wrapper.append(popover);
+    await popover.updateComplete;
+    expect(popover.open).to.equal(true);
+    root.append(dropdown);
+    await waitUntil(() => !popover.open && dropdown.open, 'the later grouped peer owns the initial open state');
+    await Promise.all([popover.updateComplete, dropdown.updateComplete]);
+    expect([popover.hasAttribute('open'), dropdown.hasAttribute('open')]).to.deep.equal([false, true]);
+    expect(events).to.deep.equal([]);
+  });
+
+  it('keeps initially open ungrouped markup and a previously open grouped popover independent', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-popover group="initial-group"><button slot="trigger">Filters</button>Filters</lr-popover>
+    </div>`);
+    const grouped = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    await grouped.show();
+    const ordinary = document.createElement('lr-popover') as LyraPopover;
+    ordinary.innerHTML = '<button slot="trigger">Details</button><p>Details</p>';
+    ordinary.open = true;
+    wrapper.append(ordinary);
+    await ordinary.updateComplete;
+    expect([grouped.open, ordinary.open]).to.deep.equal([true, true]);
+
+    await ordinary.hide({ focusTrigger: false });
+    await ordinary.show();
+    expect([grouped.open, ordinary.open]).to.deep.equal([true, true]);
   });
 
   it('silently reconciles initially open same-root markup to the later-connected popover', async () => {

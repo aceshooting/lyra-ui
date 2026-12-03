@@ -435,6 +435,113 @@ describe('lr-map interaction and retained state integration', () => {
     expect(peer.queryCount).to.equal(1); expect(menus.length).to.equal(1); expect(prevented).to.equal(false);
     expect((menus[0] as { hit: { source: string } }).hit.source).to.equal('points');
   });
+  it('honors a coordinate menu veto, keeps the default native, and cancels pending opens when the camera moves', async () => {
+    const { element, peer } = await mount();
+    const native = () => new MouseEvent('contextmenu', { cancelable: true });
+    const dispatch = (originalEvent: MouseEvent) => peer.fire('contextmenu', { originalEvent, point: { x: 2, y: 3 }, lngLat: { lng: 8, lat: 4 } });
+    const baseline = native();
+    dispatch(baseline);
+    expect(baseline.defaultPrevented).to.equal(false);
+    expect(element.shadowRoot!.querySelectorAll('[data-coordinate-menu]').length).to.equal(0);
+    element.coordinateMenu = true;
+    await element.updateComplete;
+    element.addEventListener('lr-map-contextmenu', event => event.preventDefault(), { once: true });
+    const vetoed = native();
+    dispatch(vetoed);
+    expect(vetoed.defaultPrevented).to.equal(false);
+    const accepted = native();
+    dispatch(accepted);
+    expect(accepted.defaultPrevented).to.equal(true);
+    peer.fire('movestart');
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[data-coordinate-menu]').length).to.equal(0);
+  });
+
+  it('opens localized coordinate actions at keyboard center, guards map links and restores focus on Escape', async () => {
+    const { element, peer } = await mount(el => {
+      el.coordinateMenu = true;
+      el.mapsUrlTemplate = 'https://maps.example/@{lat},{lng},17z';
+      el.dir = 'rtl';
+      el.strings = { mapOpenInMaps: 'View location', mapCopyCoordinates: 'Copy position' };
+    });
+    const container = element.shadowRoot!.querySelector<HTMLElement>('[part="container"]')!;
+    container.append(peer.canvas);
+    peer.canvas.tabIndex = 0;
+    await focusByKeyboard(peer.canvas);
+    const gesture = new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, cancelable: true, bubbles: true });
+    peer.canvas.dispatchEvent(gesture);
+    expect(gesture.defaultPrevented).to.equal(true);
+    const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
+    await waitUntil(() => !!menu()?.open);
+    const link = menu()!.querySelector('[href]')!;
+    expect(link.getAttribute('href')).to.equal(`https://maps.example/@${peer.center.lat.toFixed(6)},${peer.center.lng.toFixed(6)},17z`);
+    expect(link.textContent).to.equal('View location');
+    expect(link.getAttribute('rel')).to.equal('noopener noreferrer');
+    expect(menu()!.querySelector('[data-copy-coordinates]')!.textContent).to.equal('Copy position');
+    expect(getComputedStyle(menu()!).direction).to.equal('rtl');
+    for (const template of ['javascript:alert({lat})', 'data:text/html,test', 'blob:https://maps.example/id', 'file:///map', '']) {
+      element.mapsUrlTemplate = template;
+      await element.updateComplete;
+      expect(menu()!.querySelectorAll('[href]').length).to.equal(0);
+    }
+    await waitUntil(() => element.shadowRoot!.activeElement?.hasAttribute('data-copy-coordinates') === true,
+      'the keyboard menu focuses its first action');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !menu()?.open);
+    expect(element.shadowRoot!.activeElement?.localName).to.equal('canvas');
+    element.mapsUrlTemplate = 'https://maps.example/?q={lat},{lng}';
+    await element.updateComplete;
+    fire(peer, 'contextmenu');
+    await waitUntil(() => !!menu()?.open);
+    await expect(menu()!).to.be.accessible();
+    const external = menu()!.querySelector('[href]')!;
+    const selection = new CustomEvent('lr-select', { detail: { item: external }, cancelable: true, bubbles: true });
+    external.dispatchEvent(selection);
+    expect(selection.defaultPrevented).to.equal(false);
+    await waitUntil(() => !menu()?.open);
+  });
+
+  it('reports the clipboard result, supports retry, and discards a late result after dismissal', async () => {
+    const { element, peer } = await mount(el => { el.coordinateMenu = true; });
+    element.shadowRoot!.querySelector('[part="container"]')!.append(peer.canvas);
+    const nav = element.ownerDocument.defaultView!.navigator;
+    const previous = Object.getOwnPropertyDescriptor(nav, 'clipboard');
+    const texts: string[] = [];
+    let release!: () => void;
+    const copies = capture(element, 'lr-map-coordinate-copy');
+    try {
+      Object.defineProperty(nav, 'clipboard', { configurable: true, value: { writeText(text: string) {
+        texts.push(text);
+        if (texts.length === 1) return Promise.reject(new Error('Denied'));
+        if (texts.length === 2) return Promise.resolve();
+        return new Promise<void>(resolve => { release = resolve; });
+      } } });
+      fire(peer, 'contextmenu');
+      const menu = () => element.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
+      await waitUntil(() => !!menu()?.open);
+      const item = menu()!.querySelector<HTMLElement>('[data-copy-coordinates]')!;
+      item.click();
+      await waitUntil(() => copies.length === 1);
+      expect(item.textContent).to.equal('Copy failed');
+      item.click();
+      await waitUntil(() => copies.length === 2);
+      expect(copies).to.deep.equal([false, true].map(success => ({ lngLat: [1, 2], text: '2.000000, 1.000000', success })));
+      expect(item.textContent).to.equal('Copied to clipboard');
+      item.click();
+      await waitUntil(() => texts.length === 3);
+      item.click();
+      expect(texts.length).to.equal(3);
+      peer.fire('zoomstart');
+      release();
+      await element.updateComplete;
+      expect(copies.length).to.equal(2);
+      expect(menu() === null).to.equal(true);
+    } finally {
+      if (previous) Object.defineProperty(nav, 'clipboard', previous);
+      else Reflect.deleteProperty(nav, 'clipboard');
+    }
+  });
+
   it('retains numeric zero and string IDs separately and waits for idle after native replay', async () => {
     const { element, peer } = await mount(el => { el.dataLayers = [row()]; });
     expect(element.setFeatureState(address(0), { selected: true })).to.equal(true); expect(element.setFeatureState(address('0'), { selected: false })).to.equal(true);
@@ -466,6 +573,7 @@ describe('lr-map interaction and retained state integration', () => {
     peer.hits = [hit(peer, 'base-circle')]; const clicks = capture(element, 'lr-map-click'); fire(peer);
     expect((clicks[0] as { hit: { origin: string; source: string } }).hit).to.include({ origin: 'basemap', source: 'basemap' }); expect(peer.queryCount).to.equal(1);
   });
+
   it('rejects all retained targets atomically above 256 basemap sources while keeping hit queries usable', async () => {
     const { element, peer } = await mount(); const layers = [];
     for (let index = 0; index < 257; index++) {

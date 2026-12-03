@@ -60,6 +60,14 @@ export const Sizes: Story = {
   `,
 };
 
+export const CompactBorderlessTag: Story = {
+  render: () => html`
+    <lr-chip size="xs" style="--lr-chip-border-width: 0; --lr-chip-line-height: var(--lr-line-height-1-4)">
+      In review
+    </lr-chip>
+  `,
+};
+
 export const Removable: Story = {
   parameters: {
     docs: {

@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, writeNormalizedOwnedCollection } from '../../../internal/collection-snapshot.js';
@@ -231,11 +232,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   private wasLimited = false;
 
   private get sourceEntries(): readonly LyraSourceEntry[] {
-    return Array.isArray(this.sources) ? this.sources : EMPTY_SOURCE_ENTRIES;
+    return isRuntimeArray(this.sources) ? this.sources : EMPTY_SOURCE_ENTRIES;
   }
 
   private get selectedIds(): readonly string[] {
-    return Array.isArray(this.selectedSourceIds)
+    return isRuntimeArray(this.selectedSourceIds)
       ? this.selectedSourceIds
       : EMPTY_SOURCE_IDS;
   }
@@ -303,7 +304,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       }
       seenObjects.add(source);
       seenIds.add(source.id);
-      const declaredGroup = Array.isArray(source.children);
+      const declaredGroup = isRuntimeArray(source.children);
       const entry: LyraSourceEntry = {
         id: source.id,
         label: source.label,
@@ -322,7 +323,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       frame.target.push(node);
       nodes.push(node);
       byEntry.set(entry, node);
-      const children = Array.isArray(source.children) ? source.children : [];
+      const children = isRuntimeArray(source.children) ? source.children : [];
       if (children.length && frame.depth >= MAX_SOURCE_DEPTH) limited = true;
       if (children.length && frame.depth < MAX_SOURCE_DEPTH)
         stack.push({
@@ -771,7 +772,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     return html`
       <div part="base" tabindex="-1">
         ${!this.withoutSearch
-          ? html`<lr-input
+          ? html`<lr-input .strings=${this.strings}
               part="search"
               .size=${this.size ?? 'm'}
               placeholder=${this.localize('search')}
@@ -787,7 +788,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
           : nothing}
         ${!this.withoutSelectAll
           ? html`<div part="select-all">
-              <lr-checkbox
+              <lr-checkbox .strings=${this.strings}
                 part="select-all-control"
                 aria-label=${this.localize('selectAllSources')}
                 .checked=${live(selectAllState === 'true')}

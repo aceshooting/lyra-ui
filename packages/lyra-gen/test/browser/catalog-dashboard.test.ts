@@ -16,7 +16,10 @@ const overlayRoles = Object.keys(overlay.components).filter(role => !Object.hasO
 
 /** Authored independently of the reviewed examples; every overlay role needs one (checked below). */
 const scenarios: Readonly<Record<string, LyraGenNode>> = {
+  board: { id: 'subject', type: 'board', children: [{ id: 'child', type: 'panel', props: { label: 'Details' } }] },
+  'metric-row': { id: 'subject', type: 'metric-row', children: [{ id: 'stat-child', type: 'stat', props: { label: 'Visits', value: '12' } }] },
   panel: { id: 'subject', type: 'panel', props: { label: 'Disk usage' }, children: [{ id: 'panel-text', type: 'text', text: '86% used across 4 volumes.' }] },
+  'tile-map': { id: 'subject', type: 'tile-map', props: { label: 'Regional sales', regions: [{ code: 'FR', value: 22 }, { code: 'LU', value: 45 }], withDataTable: true } },
   gauge: { id: 'subject', type: 'gauge', props: { label: 'Disk usage', value: 86, min: 0, max: 100, valueText: '86%', thresholds: [{ at: 0, variant: 'success' }, { at: 70, variant: 'warning' }, { at: 85, variant: 'danger' }] } },
   sparkline: { id: 'subject', type: 'sparkline', props: { label: 'Error rate this week', values: [3, 2, 4, 1, 0, 2, 1], mark: 'bar', trend: 'negative' } },
   'progress-bar': { id: 'subject', type: 'progress-bar', props: { label: 'Backfill progress', value: 65, max: 100, withValue: true, variant: 'brand' } },
@@ -99,6 +102,205 @@ async function mount(root: LyraGenNode, catalog: LyraGenCatalog = overlay, dir: 
 }
 
 describe('dashboard overlay rendered qualification', () => {
+  it('lays out equal metrics and one-, two- and full-column panels from the board allocation', async () => {
+    const root: LyraGenNode = { id: 'subject', type: 'board', children: [
+      { id: 'metrics', type: 'metric-row', children: [
+        { id: 'visits', type: 'stat', props: { label: 'Visits', value: '12' } },
+        { id: 'events', type: 'stat', props: { label: 'Events', value: '20' } },
+        { id: 'alerts', type: 'stat', props: { label: 'Alerts', value: '6' } },
+      ] },
+      { id: 'narrow', type: 'panel', props: { label: 'Summary', span: 1 } },
+      { id: 'wide', type: 'panel', props: { label: 'Incidents', span: 2 }, children: [{
+        id: 'issues', type: 'table', props: {
+          caption: 'Incidents',
+          columns: ['Date', 'Source', 'Status', 'Priority', 'Owner'].map((label, index) => ({ key: `c${index}`, label })),
+          rows: [{ c0: 'Monday', c1: 'Service', c2: 'Open', c3: 'Low', c4: 'Team' }],
+        },
+      }] },
+      { id: 'full', type: 'panel', props: { label: 'All activity', span: 'full' } },
+    ] };
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const { host, subject } = await mount(root, liveDashboardCatalog, dir);
+      expect(Object.hasOwn(host.elementForNode('wide')!, 'span')).to.equal(false);
+      const rect = (id: string) => host.elementForNode(id)!.getBoundingClientRect();
+      const bounds = () => subject.getBoundingClientRect();
+      host.style.inlineSize = '940px';
+      expect(rect('metrics').width).to.be.closeTo(bounds().width, 1);
+      expect(rect('visits').width).to.be.closeTo(rect('events').width, 1);
+      expect(rect('visits').top).to.be.closeTo(rect('events').top, 1);
+      expect(rect('alerts').width).to.be.closeTo(rect('events').width, 1);
+      expect(rect('alerts').top).to.be.closeTo(rect('events').top, 1);
+      expect(rect('wide').top).to.be.closeTo(rect('narrow').top, 1);
+      expect(rect('wide').width).to.be.greaterThan(2 * rect('narrow').width);
+      expect(rect('full').width).to.be.closeTo(bounds().width, 1);
+
+      host.style.inlineSize = '650px';
+      expect(rect('wide').top).to.be.at.least(rect('narrow').bottom);
+      expect(rect('wide').width).to.be.closeTo(bounds().width, 1);
+      expect(rect('narrow').width).to.be.lessThan(bounds().width);
+
+      host.style.inlineSize = '320px';
+      for (const id of ['metrics', 'narrow', 'wide', 'full']) {
+        expect(rect(id).width).to.be.closeTo(bounds().width, 1);
+      }
+      expect(rect('alerts').top).to.be.at.least(rect('events').bottom);
+      expect(rect('wide').top).to.be.at.least(rect('narrow').bottom);
+
+      const current = host.document!;
+      const wide = host.elementForNode('wide')!;
+      host.style.inlineSize = '940px';
+      host.document = { ...current, revision: current.revision + 1, root: {
+        ...root, children: root.children!.map(node => node.id === 'wide' ? { ...node, props: { label: 'Incidents', span: 1 } } : node),
+      } };
+      await host.updateComplete;
+      expect(host.elementForNode('wide') === wide).to.equal(true);
+      expect(rect('wide').width).to.be.closeTo(rect('narrow').width, 1);
+    }
+  });
+
+  it('wraps a generated Bar List label through host view styles and restores component defaults', async () => {
+    const { host, subject } = await mount({ id: 'subject', type: 'bar-list', props: {
+      label: 'Top pages',
+      items: [{ label: 'A customer-facing page with a long display title', value: 42 }],
+    } });
+    host.style.inlineSize = '640px';
+    const label = subject.shadowRoot!.querySelector('[part="label"]')!;
+    const original = getComputedStyle(label).whiteSpace;
+    const wrapped = new CSSStyleSheet();
+    wrapped.replaceSync('[data-gen-type="bar-list"]::part(label) { white-space: normal; }');
+    host.viewStyles = [wrapped, wrapped];
+    await host.updateComplete;
+    expect(getComputedStyle(label).whiteSpace).to.equal('normal');
+    expect(host.shadowRoot!.adoptedStyleSheets.filter(sheet => sheet === wrapped).length).to.equal(1);
+
+    const preserve = new CSSStyleSheet();
+    host.shadowRoot!.adoptedStyleSheets = [...host.shadowRoot!.adoptedStyleSheets, preserve];
+    const replacement = new CSSStyleSheet();
+    replacement.replaceSync('[data-gen-type="bar-list"]::part(label) { white-space: pre-line; }');
+    host.viewStyles = [replacement];
+    await host.updateComplete;
+    expect(getComputedStyle(label).whiteSpace).to.equal('pre-line');
+    expect(host.shadowRoot!.adoptedStyleSheets.includes(preserve)).to.equal(true);
+    expect(host.shadowRoot!.adoptedStyleSheets.includes(wrapped)).to.equal(false);
+    expect(host.elementForNode('subject') === subject).to.equal(true);
+
+    const parent = host.parentElement!;
+    host.remove();
+    parent.append(host);
+    await host.updateComplete;
+    expect(getComputedStyle(label).whiteSpace).to.equal('pre-line');
+
+    host.viewStyles = [];
+    await host.updateComplete;
+    expect(getComputedStyle(label).whiteSpace).to.equal(original);
+  });
+
+  it('filters a generated grid from a search field with its retrieval modes hidden', async () => {
+    const root: LyraGenNode = { id: 'root', type: 'stack', children: [
+      { id: 'subject', type: 'search', props: { label: 'Filter colors', query: '', withoutMode: true }, bindings: { query: '/filter' } },
+      { id: 'colors', type: 'data-grid', props: {
+        label: 'Colors', columns: [{ field: 'c0', label: 'Color' }], data: [{ c0: 'Red' }, { c0: 'Blue' }],
+      }, reads: { searchTerm: '/filter' } },
+    ] };
+    const { host, subject } = await mount(root);
+    expect(subject.shadowRoot!.querySelector('[part="mode"]') === null).to.equal(true);
+    const grid = host.shadowRoot!.querySelector<UpdatingElement & { filteredCount: number }>('[data-gen-id="colors"]')!;
+    const field = subject.shadowRoot!.querySelector<UpdatingElement>('[part="query"]')!;
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector('input')!;
+    expect(grid.filteredCount).to.equal(2);
+    input.value = 'blue';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await waitUntil(() => grid.filteredCount === 1 && grid.shadowRoot!.querySelector('[part~="row"]')?.textContent?.includes('Blue') === true,
+      'The input filters the rendered rows');
+  });
+
+  it('forwards matrix label widths while preserving the default gutter', async () => {
+    const data = { kind: 'matrix', rowLabels: ['Luxembourg and surrounding towns'], colLabels: ['Mon'], values: [[9]] };
+    for (const width of [undefined, 'auto', 96.5] as const) {
+      const props = { label: 'Temperature', data, ...(width === undefined ? {} : { rowLabelWidth: width }) };
+      const { subject } = await mount({ id: 'subject', type: 'heatmap', props });
+      const heatmap = subject as UpdatingElement & { rowLabelWidth?: number | 'auto'; matrixGeometry?: { padLeft: number } };
+      heatmap.style.inlineSize = '600px';
+      expect(heatmap.rowLabelWidth).to.equal(width);
+      await waitUntil(() => {
+        const gutter = heatmap.matrixGeometry?.padLeft;
+        return width === 'auto' ? gutter !== undefined && gutter > 60 && gutter <= 240 : gutter === (width ?? 60);
+      }, 'Matrix row gutter follows the generated property');
+    }
+  });
+
+  it('opens a generated warning in the live dashboard catalog with sibling content', async () => {
+    const { subject } = await mount({ id: 'root', type: 'stack', children: [
+      { id: 'summary', type: 'text', text: 'Regional results' },
+      { id: 'subject', type: 'alert', props: { variant: 'warning' }, text: 'One source has incomplete data.' },
+    ] }, liveDashboardCatalog);
+    const base = subject.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await waitUntil(() => !base.hidden && base.getBoundingClientRect().height > 0, 'Generated warning is visible');
+    expect(subject.textContent).to.include('One source has incomplete data.');
+  });
+
+  it('fits bounded rounded heatmap cells and paints sparse column labels in the live catalog', async () => {
+    const data = {
+      kind: 'matrix', rowLabels: ['Traffic'],
+      colLabels: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'],
+      values: [Array.from({ length: 12 }, (_, index) => index + 1)],
+    };
+    type Heatmap = UpdatingElement & {
+      fitToWidth: boolean;
+      colLabelInterval: number;
+      matrixGeometry?: { cellSize: number; cellRadius?: number };
+    };
+    const { subject: plain } = await mount({ id: 'subject', type: 'heatmap', props: { label: 'Traffic', data } }, liveDashboardCatalog);
+    const unchanged = plain as Heatmap;
+    expect(unchanged.fitToWidth).to.equal(false);
+    expect(unchanged.colLabelInterval).to.equal(1);
+    await waitUntil(() => unchanged.matrixGeometry?.cellSize === 22, 'Default geometry uses the fixed cell size');
+    expect(unchanged.matrixGeometry?.cellRadius).to.equal(undefined);
+
+    const { subject } = await mount({ id: 'subject', type: 'heatmap', props: {
+      label: 'Traffic', data, fitToWidth: true, minCellSize: 20, maxCellSize: 28, cellRadius: 4, colLabelInterval: 3,
+    } }, liveDashboardCatalog);
+    const fitted = subject as Heatmap;
+    fitted.style.inlineSize = '288px';
+    await waitUntil(() => fitted.matrixGeometry?.cellSize === 20, 'Narrow allocation reaches the requested floor');
+    expect(fitted.matrixGeometry?.cellRadius).to.equal(4);
+
+    const canvas = fitted.shadowRoot!.querySelector<HTMLCanvasElement>('canvas[part="canvas"]')!;
+    const context = canvas.getContext('2d')!;
+    const fillText = context.fillText.bind(context);
+    const painted = new Set<string>();
+    context.fillText = (...args) => { painted.add(args[0]); fillText(...args); };
+    try {
+      fitted.style.inlineSize = '630px';
+      await waitUntil(() => fitted.matrixGeometry?.cellSize === 28 && painted.has('J'), 'Wide allocation reaches the cap and paints column labels');
+      expect(data.colLabels.filter(label => painted.has(label))).to.deep.equal(['A', 'D', 'G', 'J']);
+    } finally {
+      Reflect.deleteProperty(context, 'fillText');
+    }
+  });
+
+  it('renders formatted ranking values and treemap table cells with the view locale', async () => {
+    const format = { style: 'currency', currency: 'EUR' };
+    const catalog = overlay;
+    for (const role of ['bar-list', 'treemap']) {
+      const props: NonNullable<LyraGenNode['props']> = role === 'bar-list'
+        ? { label: 'Spend', format, items: [{ label: 'Compute', value: 12.5 }] }
+        : { label: 'Spend', format, withDataTable: true, nodes: [{ id: 'compute', label: 'Compute', value: 12.5 }] };
+      const document: LyraGenView = {
+        version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: 'spend', revision: 0,
+        root: { id: 'subject', type: role, props },
+      };
+      const host = await fixture<LyraGenViewElement>(html`<lr-gen-view lang="en" .catalog=${catalog}
+        .document=${document}></lr-gen-view>`);
+      await waitUntil(() => host.status === 'ready');
+      const chart = host.shadowRoot!.querySelector<UpdatingElement>('[data-gen-id="subject"]')!;
+      await chart.updateComplete;
+      const text = chart.shadowRoot!.querySelector(role === 'bar-list' ? '[part="value"]' : 'tbody')?.textContent;
+      expect(text).to.include(new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' }).format(12.5));
+    }
+  });
+
   it('keeps an explicit populated scenario for every overlay role', () => {
     expect(Object.keys(scenarios).sort()).to.deep.equal([...overlayRoles].sort());
   });
@@ -109,20 +311,28 @@ describe('dashboard overlay rendered qualification', () => {
         const { host, subject } = await mount(root, overlay, dir);
         expect(subject.localName).to.equal(overlay.components[role]!.tag);
         for (const [key, value] of Object.entries(findSubject(root).props ?? {})) expect(Reflect.get(subject, key)).to.deep.equal(value);
+        if (role === 'tree') {
+          // A pre-expanded branch fades in. Check its settled child text and background together.
+          const parent = subject.querySelector<UpdatingElement>('[role="treeitem"][expanded]');
+          expect(parent != null).to.equal(true);
+          await parent!.updateComplete;
+          const children = parent!.shadowRoot!.querySelector('[part="children"]')!;
+          await Promise.all(children.getAnimations().map(animation => animation.finished));
+        }
         await expect(host).to.be.accessible();
       }
     });
   }
 
-  it('settles every overlay role under reduced motion', async () => {
-    await setReducedMotion('reduce');
-    try {
-      for (const root of Object.values(scenarios)) {
+  for (const [role, root] of Object.entries(scenarios)) {
+    it(`settles the ${role} role under reduced motion`, async () => {
+      await setReducedMotion('reduce');
+      try {
         const { host } = await mount(root);
         await expect(host).to.be.accessible();
-      }
-    } finally { await setReducedMotion('no-preference'); }
-  });
+      } finally { await setReducedMotion('no-preference'); }
+    });
+  }
 
   it('maximizes a generated panel card and restores it in place under host policy', async () => {
     const root: LyraGenNode = { id: 'root', type: 'stack', children: [
@@ -170,11 +380,13 @@ describe('dashboard overlay rendered qualification', () => {
 
   it('renders a generated map with host-owned style and bounded markers', () => withoutMapPeerWarning(async () => {
     const mapStyle = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dde4ea' } }] };
-    const catalog = mapCatalog(overlay, { mapStyle });
+    const mapStyleDark = { version: 8, sources: {}, layers: [{ id: 'night', type: 'background' }] };
+    const catalog = mapCatalog(overlay, { mapStyle, mapStyleDark });
     const root: LyraGenNode = { id: 'subject', type: 'map', props: { label: 'Regional offices', center: [10, 50], zoom: 3, markers: [{ id: 'berlin', lngLat: [13.4, 52.52], label: 'Berlin' }, { id: 'madrid', lngLat: [-3.7, 40.42], label: 'Madrid' }] } };
     const { host, subject } = await mount(root, catalog);
     expect(subject.localName).to.equal('lr-map');
     expect(JSON.stringify(Reflect.get(subject, 'mapStyle'))).to.equal(JSON.stringify(mapStyle));
+    expect(JSON.stringify(Reflect.get(subject, 'mapStyleDark'))).to.equal(JSON.stringify(mapStyleDark));
     expect((Reflect.get(subject, 'markers') as readonly { label: string }[]).map(marker => marker.label)).to.deep.equal(['Berlin', 'Madrid']);
     expect(Reflect.get(subject, 'label')).to.equal('Regional offices');
     await expect(host).to.be.accessible();

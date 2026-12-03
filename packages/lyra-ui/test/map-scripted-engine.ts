@@ -11,6 +11,7 @@ interface ScriptedLayer {
   readonly id: string;
   readonly type: string;
   readonly source?: string;
+  readonly filter?: unknown;
   paint: Record<string, unknown>;
 }
 
@@ -235,8 +236,8 @@ export class ScriptedOverlayMap {
     return this.layers.get(id);
   }
 
-  addLayer(layer: { id: string; type: string; source?: string; paint?: Record<string, unknown> }): this {
-    this.layers.set(layer.id, { id: layer.id, type: layer.type, source: layer.source, paint: { ...layer.paint } });
+  addLayer(layer: { id: string; type: string; source?: string; paint?: Record<string, unknown>; filter?: unknown }): this {
+    this.layers.set(layer.id, { id: layer.id, type: layer.type, source: layer.source, ...(layer.filter ? { filter: layer.filter } : {}), paint: { ...layer.paint } });
     return this;
   }
 

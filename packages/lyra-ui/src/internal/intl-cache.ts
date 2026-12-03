@@ -327,3 +327,20 @@ export function getSegmenter(locale: string | undefined, options?: Intl.Segmente
     (safeLocale, captured) => new Intl.Segmenter(safeLocale, captured),
   );
 }
+
+interface DurationFormatter {
+  format(duration: { days: number; hours: number; minutes: number; seconds: number }): string;
+}
+
+type DurationUnitStyle = NonNullable<Intl.NumberFormatOptions['unitDisplay']>;
+const durationFormatCache = new Map<string, DurationFormatter>();
+
+/** Returns a shared duration formatter when the runtime implements Intl.DurationFormat. */
+export function getDurationFormat(locale: string | undefined, style: DurationUnitStyle): DurationFormatter | undefined {
+  const { DurationFormat } = Intl as typeof Intl & {
+    DurationFormat?: new (locale: string, options: { style: DurationUnitStyle }) => DurationFormatter;
+  };
+  if (!DurationFormat) return undefined;
+  const safeLocale = resolveIntlLocale(locale);
+  return getCached(durationFormatCache, cacheKey(safeLocale, { style }), () => new DurationFormat(safeLocale, { style }));
+}

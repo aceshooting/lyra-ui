@@ -206,6 +206,30 @@ it('honors a listener withdrawing creation while proposing the new row', async (
   expect(combo.querySelectorAll('lr-option').length).to.equal(0);
 });
 
+it('keeps a create picker open on refusal and emits only the accepted action', async () => {
+  const combo = await fixture<LyraCombobox>(html`<lr-combobox open allow-create clear-on-select></lr-combobox>`);
+  const activated: string[] = [];
+  combo.addEventListener('lr-activate', event => activated.push(event.detail.value));
+  for (const [label, allowed] of [['Rejected', false], ['Accepted', true]] as const) {
+    combo.allowCreate = true;
+    combo.inputValue = label;
+    await combo.updateComplete;
+    const create = combo.shadowRoot!.querySelector<HTMLElement>('[data-create]')!;
+    const input = combo.shadowRoot!.querySelector<HTMLElement>('[part="combobox-input"]')!;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    await combo.updateComplete;
+    expect(input.hasAttribute('aria-activedescendant')).to.equal(true);
+    expect(combo.currentOption === undefined).to.equal(true);
+    if (!allowed) combo.addEventListener('lr-change-request', () => { combo.allowCreate = false; }, { once: true });
+    create.click();
+    await combo.updateComplete;
+    expect(combo.open).to.equal(!allowed);
+    expect(combo.value).to.equal('');
+    expect([...combo.querySelectorAll('lr-option')].map(option => option.value)).to.deep.equal(allowed ? [label] : []);
+    expect(activated).to.deep.equal(allowed ? [label] : []);
+  }
+});
+
 it('fails an independently aborted source without leaving the value loading', async () => {
   const combo = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0" value="missing" multiple open></lr-combobox>`);
   let reject!: (reason: Error) => void;

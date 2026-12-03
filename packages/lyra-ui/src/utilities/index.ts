@@ -45,6 +45,8 @@ export type {
   OverlayHandle,
   OverlayRestoreFocusTarget,
 } from './overlay-manager.js';
+export { adoptStyles } from './adopted-styles.js';
+export { styleMap, type StyleInfo } from './style-map.js';
 export { lockScroll } from './scroll-lock.js';
 export {
   acquireAnnouncementSink,
@@ -111,9 +113,11 @@ export type { LyraPlainClickInput } from './plain-click.js';
 export { composedParentElement, deepElementFromPoint } from './element-from-point.js';
 export type { LyraDeepElementFromPointOptions, LyraDeepHitExclude } from './element-from-point.js';
 export type { ResolveCssLengthOptions } from './css-length.js';
-export { formatBytes, formatDate, formatNumber, formatRelativeTime } from './format.js';
+export { formatBytes, formatDate, formatDuration, formatNumber, formatRelativeTime } from './format.js';
 export type {
+  LyraDurationUnit,
   LyraFormatBytesOptions,
+  LyraFormatDurationOptions,
   LyraFormatRelativeTimeOptions,
   LyraFormattableNumber,
 } from './format.js';

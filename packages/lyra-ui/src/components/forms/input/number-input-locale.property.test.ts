@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { formatLocaleNumber, parseLocaleNumber } from './number-input-locale.js';
+import { formatLocaleNumber, parseLocaleNumber } from '../../../internal/number-input-locale.js';
 
 const locale = fc.constantFrom('de', 'en', 'fr', 'ro', 'en-IN', 'ar-EG', 'de-CH', 'es', 'pl');
 const canonical = fc

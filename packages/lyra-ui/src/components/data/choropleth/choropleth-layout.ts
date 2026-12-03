@@ -9,6 +9,7 @@ export interface ChoroplethMark {
   label: string;
   value: number | null;
   path: string;
+  labelWidth: number;
   labelX: number | null;
   labelY: number | null;
   position: number | null;
@@ -99,7 +100,7 @@ function alignPolygons(polygons: Polygon[]): void {
 }
 
 /** Find a filled horizontal interval using the same even-odd rule as the rendered path. */
-function interior(polygon: Polygon): Point | undefined {
+function interior(polygon: Polygon): [number, number, number] | undefined {
   let low = Infinity;
   let high = -Infinity;
   for (const p of polygon.rings[0]!) {
@@ -108,7 +109,7 @@ function interior(polygon: Polygon): Point | undefined {
   }
   const levels = [...new Set(polygon.rings.flatMap(ring => ring.map(p => p[1])))].sort((a, b) => a - b);
   let best = 0;
-  let point: Point | undefined;
+  let point: [number, number, number] | undefined;
   for (const fraction of [0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0625, 0.9375]) {
     let y = low + fraction * (high - low);
     // At a vertex an even-odd interval can coincide with a horizontal boundary.
@@ -135,7 +136,7 @@ function interior(polygon: Polygon): Point | undefined {
       const x = left + width / 2;
       if (width > best && x > left && x < cuts[i]!) {
         best = width;
-        point = [x, y];
+        point = [x, y, width];
       }
     }
   }
@@ -202,6 +203,7 @@ export function layoutChoropleth(
     const value = region.value !== null && Number.isFinite(region.value) ? region.value : null;
     const position = value !== null && result.domain ? finiteRatio(value, result.domain[0], result.domain[1], 0.5) : null;
     result.regions.push({ id: region.id, label: region.label, value, position, path,
+      labelWidth: label ? label[2] / dx * w : 0,
       labelX: label ? px(label[0]) : null, labelY: label ? py(label[1]) : null });
   }
   return result;

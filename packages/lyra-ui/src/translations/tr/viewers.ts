@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Önceki slayt',
   pptxViewerNextSlide: 'Sonraki slayt',
   pptxViewerSlideOf: '{total} slayttan {current}. slayt',
+  openapiViewerTryIt: 'Dene',
   documentViewerLabel: 'Belge görüntüleyici',
   documentViewerMissingSanitizer: 'Bu görüntüleyicinin güvenli biçimde içerik oluşturması için isteğe bağlı "dompurify" paketi yüklenmelidir.',
   docxViewerLabel: 'Word belgesi',

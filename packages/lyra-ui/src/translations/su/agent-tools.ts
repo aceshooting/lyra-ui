@@ -147,7 +147,6 @@ const strings: LyraLocaleStrings = {
   toolCount: {
     other: '{count} pakakas',
   },
-  otherCategory: 'Séjénna',
   traceTree: 'Tangkal trace',
   traceTreeSpanStatus: '{name} — {status}',
   traceTreeMetricLabel: '{label}: {value}',
@@ -162,7 +161,6 @@ const strings: LyraLocaleStrings = {
   tokensIn: 'Token asup',
   tokensOut: 'Token kaluar',
   cost: 'Biaya',
-  duration: 'Lilana',
   spanWaterfall: 'Garis waktu span',
   spanStartedAtOffset: 'dimimitian dina +{value}',
   compareResponseA: 'Jawaban A',

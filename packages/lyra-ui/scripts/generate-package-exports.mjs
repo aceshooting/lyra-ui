@@ -24,6 +24,7 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/charts/chart/chart-core-loader.ts',
   'src/components/charts/chart/chart-feature-loader.ts',
   'src/components/charts/chart/chart-preload.ts',
+  'src/components/conversation/agent-workspace/agent-workspace-core-register.ts',
   'src/components/conversation/agent-workspace/agent-workspace-register.ts',
   'src/components/conversation/code-block/code-loader.ts',
   'src/components/conversation/code-block/shiki-oniguruma.ts',
@@ -65,6 +66,7 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/media/flag/flag-peer.ts',
   'src/components/media/flag/flag-peer-bulk.ts',
   'src/components/media/flag/flag-peer-bulk-standard.ts',
+  'src/components/media/flag/flag-peer-bulk-compact.ts',
   'src/components/media/flag/language-map.ts',
   'src/components/media/map/map-loader.ts',
   'src/components/overlays/dialog/confirm.ts',
@@ -170,6 +172,7 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
 
 export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/a11y.ts',
+  'src/utilities/adopted-styles.ts',
   'src/utilities/anchor-target.ts',
   'src/utilities/animation-registry.ts',
   'src/utilities/announcer.ts',
@@ -194,6 +197,7 @@ export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/positioner.ts',
   'src/utilities/prefix.ts',
   'src/utilities/scroll-lock.ts',
+  'src/utilities/style-map.ts',
   'src/utilities/scoped-registry.ts',
   'src/utilities/scoped-registry-loader.ts',
   'src/utilities/theme.ts',

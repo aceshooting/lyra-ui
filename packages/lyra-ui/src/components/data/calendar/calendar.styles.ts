@@ -107,6 +107,67 @@ export const styles = css`
      event's fill snaps while lr-button/lr-icon-button ease. */
   [part='agenda-event'] { padding: var(--lr-space-s); border: 0; border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-brand); background: var(--_lr-calendar-agenda-event-background, var(--lr-color-surface)); color: var(--_lr-calendar-agenda-event-foreground, var(--lr-color-text)); font: inherit; text-align: start; cursor: pointer; ${interactiveTransition} }
   @container (max-inline-size: 28rem) { [part~='day'] { min-block-size: var(--lr-calendar-day-min-block-size-narrow, var(--lr-size-4rem)); } [part='event'] { font-size: var(--lr-font-size-xs); } }
+  [part='year'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--lr-icon-button-size))), 1fr));
+    gap: var(--lr-space-m);
+    align-items: start;
+  }
+  [part='year-month'] {
+    min-inline-size: 0;
+    overflow: auto;
+  }
+  [part='year-month'] [part='grid'], :host([show-week-numbers]) [part='year-month'] [part='grid'] {
+    grid-template-columns: repeat(7, minmax(var(--lr-icon-button-size), 1fr));
+  }
+  [part='month-select'] {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: var(--lr-icon-button-size);
+    min-block-size: var(--lr-icon-button-size);
+    border: 0;
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+    cursor: pointer;
+    font: inherit;
+    font-weight: var(--lr-font-weight-semibold);
+    overflow-wrap: anywhere;
+    ${interactiveTransition}
+  }
+  [part='month-select']:hover {
+    background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet));
+  }
+  [part='month-select']:active {
+    background: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
+  }
+  [part='month-select']:focus-visible { ${focusRingInwardOffset} }
+  [part='year-month'] [part~='day'], [part='year-blank'] {
+    box-sizing: border-box;
+    min-block-size: var(--lr-icon-button-size);
+    padding: var(--lr-space-2xs);
+    text-align: center;
+    font-size: var(--lr-font-size-xs);
+  }
+  [part='year-blank'] {
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
+    background: var(--lr-calendar-day-outside-bg, var(--lr-color-surface));
+  }
+  [part='year-month'] [part='weekday'] {
+    padding: var(--lr-space-2xs);
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
+    font-size: var(--lr-font-size-xs);
+  }
+  [part='year-event-count'] {
+    pointer-events: none;
+    overflow-wrap: anywhere;
+    color: var(--lr-color-text-quiet);
+    font-variant-numeric: tabular-nums;
+  }
+  [part='legend']::slotted(*) { margin-block-start: var(--lr-space-m); }
+
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
 
   @media (forced-colors: active) {
@@ -119,6 +180,7 @@ export const styles = css`
     }
     [part~='day']:hover,
     button[part~='nav']:hover,
+    [part='month-select']:hover,
     [part='agenda-event']:hover {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(var(--lr-border-width-thin) * -1);

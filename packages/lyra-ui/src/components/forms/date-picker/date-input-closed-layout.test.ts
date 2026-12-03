@@ -45,3 +45,13 @@ it('preserves the date-input popup close transition while removing the settled c
   expect(panel.getBoundingClientRect().width).to.equal(0);
   expect(panel.hasAttribute('hidden')).to.equal(true);
 });
+
+it('settles its calendar before the first range open completes', async () => {
+  const field = await fixture<LyraDateInput>(html`
+    <lr-date-input mode="range" value="2026-03-16/2026-03-17"></lr-date-input>`);
+  expect(field.shadowRoot!.querySelector('[part="date-picker"]') === null).to.equal(true);
+  await field.show();
+  const picker = field.shadowRoot!.querySelector('[part="date-picker"]');
+  expect(picker?.matches(':defined')).to.equal(true);
+  expect(picker?.shadowRoot?.querySelector('[data-date="2026-03-16"]')?.getAttribute('aria-selected')).to.equal('true');
+});

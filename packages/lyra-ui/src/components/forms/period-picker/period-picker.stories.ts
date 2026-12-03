@@ -39,6 +39,15 @@ export const WeekToDate: Story = {
   ></lr-period-picker>`,
 };
 
+export const LocalizedCustomDates: Story = {
+  render: () => html`<lr-period-picker
+    locale="en-GB"
+    value="custom:2026-03-01/2026-03-10"
+    .strings=${{ rangeStart: 'From', rangeEnd: 'To', periodPickerCustom: 'Choose a custom reporting period' }}
+    style="--lr-period-picker-popup-max-inline-size: 38rem"
+  ></lr-period-picker>`,
+};
+
 export const SubsetAndCustomRange: Story = {
   render: () =>
     html`<lr-period-picker granularities="month custom all" .strings=${{ rangeStart: 'From', rangeEnd: 'To' }} value="custom:2026-01-05/2026-03-01"></lr-period-picker>`,
@@ -59,4 +68,9 @@ export const Narrow: Story = {
   render: () => html`<div style="inline-size: 320px">
     <lr-period-picker value="custom:2026-01-05/2026-03-01"></lr-period-picker>
   </div>`,
+};
+
+
+export const WithoutSteps: Story = {
+  render: () => html`<lr-period-picker without-steps value="month:2026-11"></lr-period-picker>`,
 };

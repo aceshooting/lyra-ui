@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 10 parts, 34 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `step`: `--lr-stepper-current-font-weight`; `step-check`: `--lr-stepper-check-color`; `step-index`: `--lr-stepper-current-index-bg`, `--lr-stepper-index-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -193,7 +193,11 @@ Further CSS parts: `stepper`: Child mode: the outer wrapper, a `<nav>` landmark 
 otherwise a labelled `role="group"`. `summary`: Child mode: visually hidden "Step X of Y" text for
 assistive technology.
 
-**Themeable custom properties:** `--lr-stepper-hover-bg` (default
+**Themeable custom properties:** `--lr-stepper-step-padding` (default `var(--lr-space-2xs)`), `--lr-stepper-step-radius` (default
+`var(--lr-radius)`) and `--lr-stepper-step-min-block-size` (default `auto`) size the step targets.
+`--lr-stepper-step-color` (default `var(--lr-color-text-quiet)`) sets resting step text.
+
+`--lr-stepper-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-stepper-hover-color` (default
 `var(--lr-color-text)`) style a hovered non-disabled step. `--lr-stepper-active-bg` (default
 `color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner)

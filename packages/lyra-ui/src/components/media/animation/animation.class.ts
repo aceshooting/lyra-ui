@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
@@ -67,7 +68,7 @@ const MAX_VISIBILITY_THRESHOLDS = 1_000;
 function snapshotVisibilityThreshold(
   value: unknown
 ): number | readonly number[] {
-  if (!Array.isArray(value)) {
+  if (!isRuntimeArray(value)) {
     const threshold = typeof value === 'number' ? finiteNumber(value, -1) : -1;
     return threshold >= 0 && threshold <= 1 ? threshold : 0;
   }

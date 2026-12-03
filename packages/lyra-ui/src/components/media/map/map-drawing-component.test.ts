@@ -518,6 +518,29 @@ describe('lr-map drawing integration', () => {
     expect(element.editDrawing(completed())).to.equal(true);
     expect(element.cancelDrawing()).to.equal(true);
   });
+
+  it('releases the gesture lease when the renderer changes style during edit admission', async () => {
+    const { element, peer } = await mount();
+    const disable = peer.doubleClickZoom.disable;
+    const replacement = { ...LYRA_MAP_EMPTY_STYLE, name: 'Updated drawing style' };
+    peer.doubleClickZoom.disable = () => {
+      disable();
+      element.mapStyle = replacement;
+    };
+    try {
+      expect(element.editDrawing(completed())).to.equal(false);
+    } finally { peer.doubleClickZoom.disable = disable; }
+    expect(peer.zoomGesture).to.equal(true);
+    await settle(element, peer);
+    expect(peer.sources.size).to.equal(0);
+    expect(element.shadowRoot!.querySelector('[part="drawing-controls"]') === null).to.equal(true);
+    expect(element.editDrawing(completed())).to.equal(true);
+    await settle(element, peer);
+    expect(peer.sources.size).to.equal(1);
+    expect(element.cancelDrawing()).to.equal(true);
+    await settle(element, peer);
+    expect(peer.zoomGesture).to.equal(true);
+  });
   it('rejects collision with an active session and cancels pending snapshot reflection reentry', async () => {
     const { element, peer } = await drawing(); await vertex(element, peer, 1, 1);
     expect(element.editDrawing(completed())).to.equal(false); expect(element.drawMode).to.equal('line');

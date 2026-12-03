@@ -1,4 +1,6 @@
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { activeFill, focusRing, focusRingOffsetInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import {
   anchoredPopupSettle,
   overlaySurface,
@@ -81,14 +83,54 @@ export const styles = css`
   }
   [part~='popup'] { --_lr-popup-exit-transform: translateY(var(--lr-size-neg-0-25rem)); }
   ${anchoredPopupSettle}
-  [part~='content'] { padding: var(--lr-overlay-content-padding, var(--lr-space-m)); }
+  [part~='content'] {
+    box-sizing: border-box;
+    padding: var(--lr-overlay-content-padding, var(--lr-space-m));
+    max-block-size: var(--lr-overlay-content-max-block-size, none);
+    overflow: auto;
+  }
+  [part~='popup']:where([data-closable]) {
+    display: flex;
+    flex-direction: column;
+  }
+  [part~='popup']:where([data-closable]) [part~='content'] {
+    min-block-size: 0;
+  }
+  [part='close-button'] {
+    ${iconHitTarget}
+    display: inline-flex;
+    align-self: flex-end;
+    flex: none;
+    margin: var(--lr-space-xs);
+    padding: 0;
+    border: 0;
+    border-radius: var(--lr-radius);
+    background: transparent;
+    color: var(--lr-color-text-quiet);
+    font: inherit;
+    ${iconCentring}
+    ${interactiveTransition}
+    cursor: pointer;
+  }
+  [part='close-button']:where(:hover) {
+    background: var(--lr-color-brand-quiet);
+    color: var(--lr-color-brand);
+  }
+  [part='close-button']:where(:active) {
+    background: ${activeFill('var(--lr-color-brand-quiet)')};
+    color: var(--lr-color-brand);
+  }
+  [part='close-button']:focus-visible {
+    ${focusRing}
+    ${focusRingOffsetInset}
+  }
   /* An arrow protrudes past the popup's edge, so the scroll container moves inwards for it -- an
      overflow: auto popup would clip the arrow away entirely. Scoped to the arrow case so an
      arrowless popover keeps its box model exactly. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }
   [part~='popup']:where([data-has-arrow]) [part~='content'] {
-    overflow: auto;
-    max-block-size: var(--lr-positioner-available-block-size, var(--lr-size-20rem));
+    --_lr-overlay-content-available: var(--lr-positioner-available-block-size, var(--lr-size-20rem));
+    max-block-size: min(var(--lr-overlay-content-max-block-size, var(--_lr-overlay-content-available)), var(--_lr-overlay-content-available));
   }
   [part~='arrow'] {
     position: absolute;
@@ -115,6 +157,8 @@ export const tooltipStyles = css`
     box-sizing: border-box;
     inline-size: 100%;
   }
+  :host(:state(external-trigger)) { display: contents; }
+  :host(:state(external-trigger)) [part='trigger'] { display: none; }
   /* position: absolute from the start, matching the mapped non-hoisted default. Physical top/left
      here too, for the same RTL over-constraint reason as the popover above. */
   /* policy-allow(physical-css): same physical property positioner.ts's place() writes; see above. */

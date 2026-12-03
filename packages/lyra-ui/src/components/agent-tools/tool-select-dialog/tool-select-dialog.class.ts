@@ -33,8 +33,8 @@ import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache
 import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_noMatchesQuery, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_searchToolsPlaceholder, LYRA_DEFAULT_selectTools, LYRA_DEFAULT_toolCount, LYRA_DEFAULT_toolSelectCustomizeHint, LYRA_DEFAULT_toolSelectLimit, LYRA_DEFAULT_toolSelectNoneAvailable, LYRA_DEFAULT_toolSelectSummary, LYRA_DEFAULT_useDefaultTools } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_noMatchesQuery, LYRA_DEFAULT_searchToolsPlaceholder, LYRA_DEFAULT_selectTools, LYRA_DEFAULT_toolCount, LYRA_DEFAULT_toolSelectCustomizeHint, LYRA_DEFAULT_toolSelectLimit, LYRA_DEFAULT_toolSelectNoneAvailable, LYRA_DEFAULT_toolSelectSummary, LYRA_DEFAULT_useDefaultTools } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -296,11 +296,11 @@ interface ToolProjection {
  *   Block gutter of the search field.
  * @cssprop [--lr-tool-select-dialog-search-radius=var(--lr-form-control-radius)] - Corner radius
  *   of the search field.
- * @cssprop [--lr-tool-select-dialog-body-hover-outline-width=var(--lr-border-width-thin)] -
+ * @cssprop [--lr-tool-select-dialog-body-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] -
  *   Outline width of the mouse-hover preview on `[part="body"]`.
  * @cssprop [--lr-tool-select-dialog-body-hover-outline-style=solid] - Outline style of the
  *   mouse-hover preview on `[part="body"]`.
- * @cssprop [--lr-tool-select-dialog-body-hover-outline-color=var(--lr-color-border)] - Outline
+ * @cssprop [--lr-tool-select-dialog-body-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))] - Outline
  *   color of the mouse-hover preview on `[part="body"]`. Set to `transparent` to opt out of the
  *   hover treatment entirely.
  * @cssprop [--lr-tool-select-dialog-body-hover-outline-offset=calc(-1 * var(--lr-border-width-thin))] -
@@ -808,7 +808,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     const rowDisabled = Boolean(tool.disabled) || this.useDefaults;
     return html`
       <li part="tool-row" ?data-disabled=${rowDisabled}>
-        <lr-checkbox
+        <lr-checkbox .strings=${this.strings}
           part="tool-checkbox"
           value=${tool.id}
           .checked=${live(selectedIds.has(tool.id))}

@@ -71,10 +71,10 @@ test('the panorama pauses video frame observation while its container is scrolle
   assert.equal(observers.length, 1);
   assert.equal(observer.target, browser.container, 'the container is what scrolls out of view');
   assert.equal(native.size, 1, 'a visible, playing video is being observed');
-  observer.callback([{ isIntersecting: false }]);
-  assert.equal(native.size, 0, 'scrolling away cancels the pending frame request');
+  observer.callback([{ isIntersecting: true }, { isIntersecting: false }]);
+  assert.equal(native.size, 0, 'a newer offscreen report cancels the pending frame request');
   observer.callback([{ isIntersecting: false }, { isIntersecting: true }]);
-  assert.equal(native.size, 1, 'any intersecting entry resumes observation');
+  assert.equal(native.size, 1, 'a newer visible report resumes observation');
   engine.dispose();
   assert.equal(observer.disconnected, 1);
   assert.equal(native.size, 0);

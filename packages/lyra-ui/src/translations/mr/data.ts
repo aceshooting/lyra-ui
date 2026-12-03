@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} स्तंभाचा आकार बदला',
   calendarPreviousMonth: 'मागील महिना',
   calendarNextMonth: 'पुढील महिना',
+  calendarPreviousYear: 'मागील वर्ष',
+  calendarNextYear: 'पुढील वर्ष',
+  calendarOpenMonth: '{month} उघडा',
+  calendarDayEvents: {
+    one: '{count} कार्यक्रम',
+    other: '{count} कार्यक्रम',
+  },
   paginationPage: 'पृष्ठ',
   paginationJumpToPage: '{page} व्या पृष्ठावर जा',
   paginationPageSize: 'प्रति पृष्ठ आयटम',

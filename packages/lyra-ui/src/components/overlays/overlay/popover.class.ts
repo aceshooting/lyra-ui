@@ -19,6 +19,7 @@ import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
+import { closeIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import type {
   PlaceStrategy,
@@ -70,7 +71,7 @@ import { glassPopoverStyles } from './popover-glass.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_popover } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_close, LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Default anchor-offset distance (px), passed to Floating UI's `offset()` middleware. */
@@ -94,6 +95,7 @@ function supportsTriggerExpansion(element: HTMLElement): boolean {
 /** Monotonic connection order makes initial same-root ownership deterministic even when several
  * server-rendered popovers release their hydration guards in different tasks. */
 let popoverConnectionSequence = 0;
+const groupedPopovers = new WeakMap<Document, Set<LyraPopover>>();
 
 /** Semantic role vocabulary for a popover surface or mapped trigger contract. */
 /**
@@ -270,6 +272,7 @@ export interface LyraPopoverEventMap {
  * @csspart popup - The positioned popup; also carries `dialog` and `popup__popup` aliases.
  * @csspart dialog - Mapped alias on the positioned popup.
  * @csspart popup__popup - Exported popup alias on the positioned popup.
+ * @csspart close-button - The localized close action when `closable` is set.
  * @csspart content - The content wrapper; also carries the `body` alias.
  * @csspart body - Mapped alias on the content wrapper.
  * @csspart arrow - The arrow element, rendered unless `without-arrow` is set. Its part name also
@@ -284,6 +287,8 @@ export interface LyraPopoverEventMap {
  *   this width instead of `20rem`; the available viewport space is always a hard limit.
  * @cssprop [--lr-overlay-min-inline-size=0px] - Minimum inline size of the popup, capped by the
  *   available viewport space.
+ * @cssprop --lr-overlay-content-max-block-size - Caps the scrollable content box in both arrow modes.
+ *   The close button, when present, stays outside the scrolling content.
  * @cssprop [--lr-overlay-content-padding=var(--lr-space-m)] - Padding of the `content` part.
  * @cssprop [--arrow-size=var(--lr-overlay-arrow-size,var(--lr-size-0-375rem))] - Half-width of the
  * arrow square.
@@ -315,6 +320,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    close: LYRA_DEFAULT_close,
     menuLabel: LYRA_DEFAULT_menuLabel,
     popover: LYRA_DEFAULT_popover,
   };
@@ -325,6 +331,35 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     new GlassScrollLayer(this, '[part~="popup"]');
   }
   static override styles = [LyraElement.styles, styles, glassPopoverStyles];
+  /** Shows a localized close action above the content. */
+  @property({ type: Boolean, reflect: true }) closable = false;
+
+  private _group = '';
+  private groupMembers?: Set<LyraPopover>;
+  /** Named document-wide dismissal group shared by popovers and dropdowns. An empty name uses
+   * the component's ordinary peer behavior. Changing the name applies to subsequent openings.
+   * @default ''
+   */
+  @property({ reflect: true })
+  get group(): string { return this._group; }
+  set group(value: string) {
+    this._group = typeof value === 'string' ? value.trim() : '';
+    this.syncGroupMembership();
+  }
+
+  private syncGroupMembership(): void {
+    this.groupMembers?.delete(this);
+    this.groupMembers = undefined;
+    if (!this.isConnected || !this._open || !this._group) return;
+    let members = groupedPopovers.get(this.ownerDocument);
+    if (!members) {
+      members = new Set();
+      groupedPopovers.set(this.ownerDocument, members);
+    }
+    members.add(this);
+    this.groupMembers = members;
+  }
+
   private _open = false;
   private openingFocus?: () => boolean;
   /** Whether the popover is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
@@ -914,6 +949,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     }
     super.connectedCallback();
     this.connectionSequence = ++popoverConnectionSequence;
+    this.syncGroupMembership();
     // On the host, not the trigger: focus moving OUT of slotted popup content fires `focusout` on
     // that content, which never reaches a listener bound to the trigger element.
     this.addEventListener('focusin', this.onSurfaceFocusIn);
@@ -958,6 +994,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   private teardownOnDisconnect(): void {
     this.connectionSequence = 0;
+    this.groupMembers?.delete(this);
+    this.groupMembers = undefined;
     this.anchorIdentity.stop();
     this.invalidatePositioning();
     this.stopLightDismiss();
@@ -1603,6 +1641,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const old = this._open;
     this.openingFocus = next ? captureFocusContinuity(this) : undefined;
     this._open = next;
+    this.syncGroupMembership();
     setCustomState(this.popoverInternals, 'open', next);
     this.requestUpdate('open', old);
   }
@@ -1655,44 +1694,46 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     return composedContains(peer, this) || (trigger !== undefined && composedContains(peer, trigger));
   }
 
-  /** Generic DOM-anchored popovers are a same-root singleton, except for a peer containing this
-   * popover or its trigger. Dropdown subclasses and virtual `showAt()` surfaces are intentionally
-   * outside that contract. A peer veto leaves the newcomer closed; focus never jumps through the
-   * retiring peer's trigger during the handoff. */
-  private closePopoverPeers(): boolean {
-    if (this.virtualAnchor || this.localName !== tag('popover')) return true;
+  private popoverPeers(): LyraPopover[] {
+    if (!this.isConnected) return [];
+    if (this.group) {
+      return Array.from(groupedPopovers.get(this.ownerDocument) ?? [])
+        .filter(peer => peer.group === this.group);
+    }
+    if (this.virtualAnchor || this.localName !== tag('popover')) return [];
     const root = this.getRootNode() as Document | ShadowRoot;
-    for (const peer of root.querySelectorAll<LyraPopover>(tag('popover'))) {
-      if (peer === this || !peer.open || peer.virtualAnchor) continue;
+    return Array.from(root.querySelectorAll<LyraPopover>(tag('popover')))
+      .filter(peer => !peer.group && !peer.virtualAnchor);
+  }
+
+  /** A veto leaves the newcomer closed. Keep an enclosing peer open for nested surfaces. */
+  private closePopoverPeers(): boolean {
+    const owner = this.ownerDocument;
+    const wasConnected = this.isConnected;
+    const group = this.group;
+    for (const peer of this.popoverPeers()) {
+      if (peer === this || !peer.open || peer.group !== group || peer.ownerDocument !== owner || !peer.isConnected) continue;
       if (this.hasPopoverAncestor(peer)) continue;
       void peer.hide({ focusTrigger: false });
-      if (peer.open) return false;
+      if (peer.open || (wasConnected && !this.isConnected) || this.ownerDocument !== owner || this.group !== group) return false;
     }
     return true;
   }
 
   /** Reconciles initially open public popovers after connection without inventing a show/hide
-   * lifecycle. The most recently connected peer owns the root; mapped dropdowns, virtual
-   * surfaces, and peers in another document/shadow root remain independent. */
+   * lifecycle. The most recently connected peer owns the group or ungrouped root. */
   private reconcileInitialPopoverPeers(): void {
-    if (
-      !this.isConnected ||
-      !this._open ||
-      this.virtualAnchor ||
-      this.localName !== tag('popover')
-    ) {
-      return;
-    }
-    const root = this.getRootNode() as Document | ShadowRoot;
+    if (!this.isConnected || !this._open) return;
     const peers: LyraPopover[] = [];
-    let winner: LyraPopover | undefined;
-    for (const peer of root.querySelectorAll<LyraPopover>(tag('popover'))) {
-      if (!peer.isConnected || !peer._open || peer.virtualAnchor || !(peer.connectionSequence > 0)) continue;
+    // An ungrouped dropdown or virtual anchor deliberately has no peer candidates.
+    let winner: LyraPopover = this;
+    for (const peer of this.popoverPeers()) {
+      if (!peer.isConnected || !peer._open || !(peer.connectionSequence > 0)) continue;
       peers.push(peer);
-      if (!winner || peer.connectionSequence > winner.connectionSequence) winner = peer;
+      if (peer.connectionSequence > winner.connectionSequence) winner = peer;
     }
     if (winner !== this) {
-      if (!winner?.hasPopoverAncestor(this)) this.closeForInitialPeerReconciliation();
+      if (!winner.hasPopoverAncestor(this)) this.closeForInitialPeerReconciliation();
       return;
     }
     for (const peer of peers) {
@@ -1791,8 +1832,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         ?inert=${this.popupHidden || (this.open && !this.anchorPositioned)}
         ?data-hidden=${!this.open || !this.anchorPositioned} ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupPointerEnter} @mouseleave=${this.onPopupPointerLeave}
-        @click=${this.onPopupClick}>
+        ?data-closable=${this.closable} @click=${this.onPopupClick}>
         <span class="glass-scroll-layer" aria-hidden="true"></span>
+        ${this.closable ? html`<button type="button" part="close-button"
+          role=${popupRole === 'menu' ? 'menuitem' : nothing}
+          aria-label=${this.localize('close')} @click=${() => { void this.hide(); }}>${closeIcon()}</button>` : nothing}
         <div part=${this.contentPartNames}>${this.renderPopupContent()}</div>
         ${this.rendersArrow
           ? html`<span part=${this.arrowPartNames + ' arrow-' + this.resolvedSide}></span>`

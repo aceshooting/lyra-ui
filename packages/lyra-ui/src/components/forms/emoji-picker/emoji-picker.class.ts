@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -95,7 +96,7 @@ function snapshotEmojiGroups(
   itemSnapshots: WeakMap<object, EmojiPickerItem>,
   replacements: Map<EmojiPickerItem, EmojiPickerItem>,
 ): readonly EmojiPickerGroup[] {
-  if (!Array.isArray(source)) return Object.freeze([]);
+  if (!isRuntimeArray(source)) return Object.freeze([]);
   const groups: EmojiPickerGroup[] = [];
   let remaining = MAX_EMOJIS;
   let limited = source.length > MAX_EMOJI_GROUPS;

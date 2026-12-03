@@ -1,3 +1,4 @@
+import { calendarDayInstant, calendarDayOf } from '../../../internal/zoned-calendar-day.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -545,13 +546,16 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.lastCommittedValue = super.value;
   }
 
-  /** The composite value as a local-midnight `Date`, or `null` while incomplete/invalid. */
+  /** IANA zone for converting the complete calendar date to or from an instant. Empty uses browser-local midnight. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
+
+  /** The first instant of the selected day, or null while incomplete or unresolvable. */
   get valueAsDate(): Date | null {
-    return this.value ? parseISO(this.value) : null;
+    return this.value ? calendarDayInstant(this.value, this.timeZone) : null;
   }
 
   set valueAsDate(next: Date | null) {
-    this.value = next ? formatISO(next) : '';
+    this.value = calendarDayOf(next, this.timeZone);
   }
 
   private parseStrictISO(value: string): Date | null {

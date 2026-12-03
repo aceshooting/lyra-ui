@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Oldingi slayd',
   pptxViewerNextSlide: 'Keyingi slayd',
   pptxViewerSlideOf: '{total} tadan {current}-slayd',
+  openapiViewerTryIt: 'Sinab koʻrish',
   documentViewerLabel: 'Hujjat koʻruvchisi',
   documentViewerMissingSanitizer: 'Xavfsiz chiqarish uchun bu koʻruvchiga ixtiyoriy "dompurify" paketini oʻrnatish kerak.',
   docxViewerLabel: 'Word hujjati',

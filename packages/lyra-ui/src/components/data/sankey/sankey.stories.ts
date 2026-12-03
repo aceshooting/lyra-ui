@@ -35,7 +35,7 @@ const LINKS: readonly LyraSankeyLink[] = [
 
 export const Default: StoryObj = {
   render: () => html`
-    <lr-sankey
+    <lr-sankey style="--lr-sankey-label-max-size: 16rem"
       label="Trial conversions"
       description="Visitor acquisition through trial and conversion"
       .nodes=${NODES}

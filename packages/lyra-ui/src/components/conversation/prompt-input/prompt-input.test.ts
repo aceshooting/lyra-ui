@@ -1889,7 +1889,7 @@ it('does not leak a descendant control\'s own native focus/blur as the composite
   expect(blurs[0]?.target === el).to.be.true;
 });
 
-it("does not render empty chips/footer wrappers and tracks live/reconnected slot content", async () => {
+it("keeps the footer slot stable while tracking live and reconnected slot content", async () => {
   const container = await fixture(
     html`<div><lr-prompt-input></lr-prompt-input></div>`
   );
@@ -1897,6 +1897,8 @@ it("does not render empty chips/footer wrappers and tracks live/reconnected slot
   expect(el.shadowRoot!.querySelector('[part="chips"]') === null).to.be.true;
   expect(el.shadowRoot!.querySelector('[part="footer"]') === null).to.be.true;
 
+  const footerSlot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="footer"]')!;
+  expect(footerSlot.parentElement?.hidden).to.equal(true);
   const chip = document.createElement("span");
   chip.slot = "chips";
   chip.textContent = "report.pdf";
@@ -1910,6 +1912,8 @@ it("does not render empty chips/footer wrappers and tracks live/reconnected slot
       el.shadowRoot!.querySelector('[part="footer"]') !== null
   );
 
+  expect(el.shadowRoot!.querySelector('slot[name="footer"]') === footerSlot).to.equal(true);
+  expect(footerSlot.assignedElements().map(element => element.textContent)).to.deep.equal(["Footer"]);
   chip.remove();
   footer.remove();
   await waitUntil(
@@ -1918,6 +1922,8 @@ it("does not render empty chips/footer wrappers and tracks live/reconnected slot
       el.shadowRoot!.querySelector('[part="footer"]') === null
   );
 
+  expect(el.shadowRoot!.querySelector('slot[name="footer"]') === footerSlot).to.equal(true);
+  expect(footerSlot.parentElement?.hidden).to.equal(true);
   el.remove();
   const reconnectedChip = document.createElement("span");
   reconnectedChip.slot = "chips";

@@ -1,11 +1,16 @@
 import { expect } from '@open-wc/testing';
-import { isConstructor, isRuntimeArray } from './object-guards.js';
+import { isConstructor, isPlainRecord, isRuntimeArray } from './object-guards.js';
 
 function revokedProxy<T extends object>(target: T): T {
   const { proxy, revoke } = Proxy.revocable(target, {});
   revoke();
   return proxy;
 }
+
+it('rejects revoked records and arrays in isPlainRecord', () => {
+  expect(isPlainRecord(revokedProxy({}))).to.equal(false);
+  expect(isPlainRecord(revokedProxy([]))).to.equal(false);
+});
 
 describe('isRuntimeArray', () => {
   it('accepts arrays from any realm and proxies of arrays', () => {

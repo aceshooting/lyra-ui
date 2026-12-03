@@ -1,6 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
-import { mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
+import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { focusRing, focusRingOffsetInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -24,6 +24,7 @@ export const styles = css`
   [part~='base'] {
     ${mapOverlayPanelLayer}
     ${mapOverlayPanel}
+    ${mapAnchorSurface}
     display: flex;
     overflow: hidden;
   }
@@ -31,13 +32,35 @@ export const styles = css`
   [part~='base']:where([hidden]) {
     display: none !important;
   }
+  [part~='base']:where([data-arrow]) {
+    overflow: visible;
+  }
+  [part~='arrow'] {
+    --_lr-map-anchor-arrow-size: var(--lr-map-anchor-arrow-size, var(--lr-size-0-375rem));
+    position: absolute;
+    width: calc(2 * var(--_lr-map-anchor-arrow-size));
+    height: var(--_lr-map-anchor-arrow-size);
+    background: var(--lr-map-anchor-bg, var(--lr-color-surface-overlay));
+    pointer-events: none;
+    visibility: hidden;
+  }
+  [part~='arrow']:where([data-side='bottom']) {
+    bottom: calc(-1 * var(--_lr-map-anchor-arrow-size));
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    visibility: inherit;
+  }
+  [part~='arrow']:where([data-side='top']) {
+    top: calc(-1 * var(--_lr-map-anchor-arrow-size));
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    visibility: inherit;
+  }
   [part~='body'] {
     flex: 1 1 auto;
     min-inline-size: 0;
-    overflow: auto;
+    overflow: var(--lr-map-anchor-body-overflow, auto);
     overscroll-behavior: contain;
-    padding: var(--lr-space-m);
-    padding-inline-end: calc(var(--lr-space-m) + var(--lr-map-anchor-close-reservation, 0px));
+    padding: var(--lr-map-anchor-padding, var(--lr-space-m));
+    padding-inline-end: calc(var(--lr-map-anchor-padding, var(--lr-space-m)) + var(--lr-map-anchor-close-reservation, 0px));
   }
   /* Its own column at the block-start, inline-end corner, so content never renders under it. */
   [part~='close-button'] {
@@ -45,7 +68,8 @@ export const styles = css`
     flex: none;
     align-self: flex-start;
     display: inline-flex;
-    margin: var(--lr-space-xs);
+    ${mapAnchorClosePlacement}
+    margin: var(--lr-map-anchor-close-margin, var(--lr-space-xs));
     ${mapOverlayCloseButton}
     transition: var(--lr-transition-interactive);
     ${iconCentring}

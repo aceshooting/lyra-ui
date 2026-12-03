@@ -3,6 +3,7 @@ import '../../lr-activity-feed.js';
 import type { LyraActivityFeed } from './activity-feed.class.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 it('keeps the newest 10,000 activity entries', async () => {
   expectDevWarning('lyra-collection-truncated:lr-activity-feed:entries');
@@ -28,6 +29,18 @@ it('discloses newest-entry retention and clears the notice', async () => {
   el.entries = [];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});
+
+it('announces a retention limit that is reached after the feed has mounted', async () => {
+  const notice = 'The newest audit entries remain available';
+  const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed
+    .strings=${{ activityFeedInputLimit: notice }}></lr-activity-feed>`);
+  expect(sinkTexts().includes(notice)).to.equal(false);
+  expectDevWarning('lyra-collection-truncated:lr-activity-feed:entries');
+  el.entries = Array.from({ length: 10_001 }, (_, index) => ({ id: String(index), text: 'Recorded activity' }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal(notice);
+  await waitUntil(() => sinkTexts().includes(notice), 'the live region announces the new limit');
 });
 
 it('refreshes virtual callback output after an explicit coalesced update', async () => {

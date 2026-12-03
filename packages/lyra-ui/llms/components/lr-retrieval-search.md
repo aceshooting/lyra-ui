@@ -29,6 +29,8 @@ at the same size tier, so the toolbar row renders as one flush line.
   user types and reports it through `lr-input`; a host reassignment always wins
 - `mode: LyraRetrievalMode = 'hybrid'` — `LyraRetrievalMode = RetrievalQuery['mode'] = 'vector' |
 'keyword' | 'hybrid'`, re-exported here rather than redefined
+- `withoutMode: boolean = false` (reflected, attribute `without-mode`) — omits the mode selector for
+  a plain text search or filter; `mode` still travels in the `lr-search` detail
 - `filters: Record<string, unknown> = {}` (attribute: false) — arbitrary metadata filters, rendered
   as removable `"{key}: {value}"` chips. A non-record runtime value normalizes to an empty record.
   Controlled
@@ -94,7 +96,7 @@ scope: string[] }`) — a chip's remove button was activated; the complete alrea
 **Slots:** none.
 
 **CSS parts:** `base` (the `role="search"` landmark unless a non-empty host label owns the
-component), `row`, `query`, `mode`, `submit` (reads
+component), `row`, `query`, `mode` (omitted while `withoutMode` is set), `submit` (reads
 "Search" while idle, "Cancel" while `loading`), `filters` (omitted entirely when both `filters` and
 `scope` are empty), `spinner` (only while `loading`), `error` (neutral visible message, only when
 `errorText` is non-empty and not `loading`), `empty` (only when `empty` and neither `loading` nor

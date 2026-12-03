@@ -37,3 +37,24 @@ it('replaces a pending hide delay without letting its obsolete timer close a sti
     await el.hide();
   }
 });
+
+it('cancels a queued hover when the trigger expands even if it collapses before the delay ends', async () => {
+  const el = await fixture<LyraTooltip>(html`<lr-tooltip trigger="hover" show-delay="100" content="More actions">
+    <button slot="trigger" aria-expanded="false">Actions</button></lr-tooltip>`);
+  const trigger = el.querySelector('button')!;
+  let shows = 0;
+  el.addEventListener('lr-show', () => { shows++; });
+  trigger.dispatchEvent(new MouseEvent('mouseenter'));
+  trigger.setAttribute('aria-expanded', 'true');
+  await Promise.resolve();
+  trigger.setAttribute('aria-expanded', 'false');
+  // wait-reason: pass the original delayed show and verify that collapsing did not resurrect it.
+  await aTimeout(200);
+  expect(shows).to.equal(0);
+  expect(el.open).to.equal(false);
+  el.showDelay = 0;
+  await el.updateComplete;
+  trigger.dispatchEvent(new MouseEvent('mouseenter'));
+  expect(el.open).to.equal(true);
+  await el.hide();
+});

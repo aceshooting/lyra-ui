@@ -109,11 +109,41 @@ assertIsolatedNodeImport(
   `
 );
 assertIsolatedNodeImport(
+  'jsdom browser API shims bridge and restore separated test globals',
+  `
+    import assert from 'node:assert/strict';
+    import { JSDOM } from 'jsdom';
+    import { installJsdomShims } from '@aceshooting/lyra-ui/testing';
+    ${noBrowserGlobals}
+    for (const name of ['matchMedia', 'ResizeObserver', 'IntersectionObserver']) {
+      assert.equal(globalThis[name], undefined, name);
+    }
+    const { window: jsdomWindow } = new JSDOM();
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: jsdomWindow });
+    const restore = installJsdomShims({ browserApis: true });
+    try {
+      assert.equal(globalThis.matchMedia('(forced-colors: active)').matches, false);
+      assert.equal(globalThis.ResizeObserver, jsdomWindow.ResizeObserver);
+      assert.equal(globalThis.IntersectionObserver, jsdomWindow.IntersectionObserver);
+      assert.equal(jsdomWindow.document.createElement('span').getAnimations().length, 0);
+    } finally {
+      restore();
+      restore();
+      delete globalThis.window;
+      jsdomWindow.close();
+    }
+    for (const name of ['matchMedia', 'ResizeObserver', 'IntersectionObserver']) {
+      assert.equal(globalThis[name], undefined, name);
+    }
+    ${noBrowserGlobals}
+  `
+);
+assertIsolatedNodeImport(
   'document-less style runtime and requested-axis attributes',
   `
     import assert from 'node:assert/strict';
     import {
-      defineLyraLook, getLyraStyle, lyraStyleAttributes, parseLyraStyleRecord,
+      defineLyraLook, exportLyraStyle, getLyraStyle, importLyraStyle, lyraStyleAttributes, parseLyraStyleRecord,
       resetLyraStyle, setLyraStyle, startLyraStyle,
     } from '@aceshooting/lyra-ui/theme.js';
     ${noBrowserGlobals}
@@ -138,6 +168,17 @@ assertIsolatedNodeImport(
     background.dark = '#999999'; overrides['--lr-theme-color-text-normal'] = '#999999';
     assert.equal(selected.accentBackground.dark, '#222222');
     assert.equal(selected.overrides['--lr-theme-color-text-normal'], '#123456');
+    const exported = exportLyraStyle();
+    const record = JSON.parse(exported);
+    const parsedRequest = importLyraStyle(JSON.stringify({ ...record, motion: 'reduce', typography: 'automatic' }));
+    assert.equal(parsedRequest.motion, 'reduce');
+    assert.equal(lyraStyleAttributes(parsedRequest)['data-lr-typography'], 'automatic');
+    assert.equal(exportLyraStyle(), exported);
+    assert.throws(() => importLyraStyle(JSON.stringify({ ...record, motion: 'faster' })), TypeError);
+    const otherProfile = startLyraStyle({ storageKey: 'other-style', defaults: { shape: 'square', accent: null } });
+    assert.equal(otherProfile.shape, 'square');
+    assert.equal(otherProfile.accent, null);
+    assert.equal(otherProfile.look, 'shadcn');
     assert.deepEqual(getLyraStyle(), selected);
     assert.deepEqual(startLyraStyle(), selected);
     assert.deepEqual(lyraStyleAttributes(selected), {

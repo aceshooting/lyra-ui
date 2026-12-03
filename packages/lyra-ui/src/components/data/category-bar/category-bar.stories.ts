@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import type { LyraCategoryBarValueFormatter } from './category-bar.class.js';
 import '../../lr-category-bar.js';
 
 const meta: Meta = {
@@ -63,4 +64,27 @@ export const CustomValueFormatter: StoryObj = {
     .valueFormatter=${(hours: number) => `${Math.floor(hours)}:${String(Math.round((hours % 1) * 60)).padStart(2, '0')}`}
     style="max-inline-size: 28rem"
   ></lr-category-bar>`,
+};
+
+/** Whole-number score ranges use an inclusive last score in their accessible description. */
+export const InclusiveRangeDescriptions: StoryObj = {
+  render: () => {
+    const format: LyraCategoryBarValueFormatter = (score, role) => String(role === 'end' ? score - 1 : score);
+    return html`<lr-category-bar
+      label="Score bands"
+      marker="40"
+      with-labels
+      .values=${[40, 30, 30]}
+      .variants=${['danger', 'warning', 'success']}
+      .valueFormatter=${format}
+      style="max-inline-size: 28rem"
+    ></lr-category-bar>`;
+  },
+};
+
+export const ComparisonMarkers: StoryObj = {
+  render: () => html`<lr-category-bar label="Service response time" min="100" with-labels
+    .values=${[20, 40, 20]} .variants=${['neutral', 'success', 'neutral']}
+    .markers=${[{ value: 128, label: 'Estimate' }, { value: 166, label: 'Measured', variant: 'warning' }]}
+    .valueFormatter=${(value: number) => `${value} ms`}></lr-category-bar>`,
 };

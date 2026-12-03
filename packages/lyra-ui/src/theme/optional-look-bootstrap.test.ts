@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { getLyraStyle, lyraThemeBootstrap, selectLyraLook, setLyraStyle, startLyraStyle } from './theme.js';
+import { exportLyraStyle, getLyraStyle, importLyraStyle, lyraThemeBootstrap, selectLyraLook, setLyraStyle, startLyraStyle } from './theme.js';
 
 const loaderUrl = new URL('./optional-look-bootstrap.mjs', import.meta.url);
 const looks = new URL('../looks/', import.meta.url).href;
@@ -125,6 +125,7 @@ it('commits only the newest loaded look and preserves intervening style changes'
   };
   try {
     setLyraStyle({ look: 'shadcn' });
+    const preset = exportLyraStyle();
     const terminal = selectLyraLook('terminal');
     const data = selectLyraLook('data');
     setLyraStyle({ mode: 'dark' });
@@ -135,6 +136,12 @@ it('commits only the newest loaded look and preserves intervening style changes'
     older.resolve(true);
     expect(await terminal).to.equal(null);
     expect(getLyraStyle().look).to.equal('data');
+
+    const pending = selectLyraLook('terminal');
+    importLyraStyle(preset);
+    expect(await pending).to.equal(null);
+    expect(getLyraStyle().look).to.equal('shadcn');
+    expect(exportLyraStyle()).to.equal(preset);
   } finally {
     if (previousLoader) doc[loaderKey] = previousLoader;
     else delete doc[loaderKey];

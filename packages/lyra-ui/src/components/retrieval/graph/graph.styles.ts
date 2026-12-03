@@ -292,6 +292,9 @@ export const styles = css`
     ${focusRing}
   }
   [part="label"] {
+    paint-order: stroke;
+    stroke: var(--lr-color-surface);
+    stroke-width: var(--lr-border-width-thick);
     font-size: var(--lr-font-size-2xs);
     fill: var(--lr-color-text);
     font-family: var(--lr-font);

@@ -17,6 +17,12 @@
 
 ## `lr-input`
 
+For a whole-value rule on `lr-input`, `lr-number-input`, or `lr-native-time-input`, listen for
+the cancelable `lr-change-request`. Its `detail.value` and `detail.previousValue` are strings.
+Typing updates the live value and form data. Calling `preventDefault()` when the user commits
+restores the previous value in the editor and form, and suppresses `change` and `lr-change`.
+Number fields propose canonical decimal strings even when the editor displays localized digits.
+
 Field text can use tabular figures with `--lr-input-font-variant-numeric: tabular-nums` (default `inherit`); `lr-number-input` shares the sheet and honours it. `--lr-input-line-height` (default `inherit`) sets the field text line height. Numeric content (`type="number"`, and `lr-number-input` in either form) renders left to right so digits and signs keep their order; `--lr-input-number-direction` (default `ltr`) changes that inline direction, for example `rtl` to start the number at the right edge of a right-to-left form. The component never sets `dir` itself. Every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`) beside the size, weight and colour tokens.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in
@@ -219,7 +225,8 @@ fired on every user-driven edit) and `lr-change` (`detail: { value }`, fired on 
 `change` timing), `blur`/`focus` (re-dispatched bubbling + composed from the internal native input's
 own `blur`/`focus`), and
 `lr-clear` (no detail, fired after the clear action's `input`/`lr-input`/`change`/`lr-change`
-sequence). `lr-invalid` (no detail) fires when a validity check finds the input invalid.
+sequence). The cancelable `lr-change-request` carries the proposed and previous strings before commit.
+`lr-invalid` (no detail) fires when a validity check finds the input invalid.
 `lr-input-settled` (`detail: { value }`, non-cancelable) fires once, `debounce` ms after the last
 keystroke, alongside the per-keystroke `input`/`lr-input` pair; see `debounce` above for the flush
 and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finite.
@@ -233,7 +240,7 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 `password-toggle`, `password-toggle-button`
 (present only when `type="password"` **and** `password-toggle` is set), `start`, `end`,
 `prefix` (alias of `start`), `suffix` (alias of `end`),
-`clear-button` (non-empty clearable `text`/`search` inputs only),
+`clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
 `hint`/`form-control-help-text` (compatibility names on the same hint node), and `error`.
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment

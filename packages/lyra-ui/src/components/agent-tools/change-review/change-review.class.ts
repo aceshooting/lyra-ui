@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -91,6 +92,14 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
+  }
+
   protected static override collectionSupport = collectionSupport;
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
   protected static override readonly ownedCollectionProperties = Object.freeze(['files']);
@@ -177,7 +186,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     });
     const label = this.label ?? this.localize('changeReviewLabel');
     const level = resolveHeadingLevel(this.headingLevel, '2');
-    return html`<div part="base" role="group" aria-label=${ifDefined(resolveAccessibleName(this, label))}>
+    return html`<div part="base" tabindex="-1" role="group" aria-label=${ifDefined(resolveAccessibleName(this, label))}>
       ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}
       ${visible.length === 0 ? html`<p part="empty">${this.localize('changeReviewEmpty')}</p>` : repeat(visible, ({ file }) => file.id, ({ file, hunks }) => html`
         <details part="file" open>

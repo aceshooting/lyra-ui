@@ -1,7 +1,11 @@
 /** A style axis the bootstrap can restore, or `'all'`. */
-export type LyraThemeBootstrapRestoreAxis = 'all' | 'look' | 'surface' | 'density' | 'mode' | 'accent';
+export type LyraThemeBootstrapRestoreAxis = 'all' | 'look' | 'surface' | 'density' | 'mode' | 'accent' | 'contrast' | 'motion' | 'shape' | 'elevation' | 'typography' | 'chartPalette';
 
 export interface LyraThemeBootstrapPluginOptions {
+  /** Add the browser chrome color synchronization to the emitted classic script. */
+  themeColorMeta?: boolean | 'surface' | undefined;
+  /** Serialized to the classic script’s data-lr-theme-defaults attribute. */
+  defaults?: import('../theme/theme.js').LyraThemeBootstrapOptions['defaults'] | undefined;
   /** Written as `data-lr-theme-storage-key`; default: the bootstrap's `lyra-theme` key. */
   storageKey?: string | undefined;
   /** Written as `data-lr-theme-restore`; unknown axes are dropped. Default: the whole profile. */

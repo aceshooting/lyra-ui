@@ -95,4 +95,15 @@ export const styles = css`
   [part='feedback'] {
     ${visuallyHidden}
   }
+
+  [part='copy-icon'][data-pending] > svg {
+    animation: var(
+      --_lr-motion-animation,
+      lr-copy-button-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite
+    );
+  }
+
+  @keyframes lr-copy-button-spin {
+    to { transform: rotate(1turn); }
+  }
 `;

@@ -1006,6 +1006,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     const attachments = this.effectiveAttachments;
     const queue = this.effectiveQueue;
     const hasChips = attachments.length > 0 || this.slotPresence.has('chips');
+    const hasFooter = this.slotPresence.has('footer');
     return html`<section
       part="base"
       aria-label=${label}
@@ -1099,9 +1100,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
           this.closeSuggestions();
         }}
       ></lr-mention-popover>
-      ${this.slotPresence.has('footer')
-        ? html`<div part="footer"><slot name="footer"></slot></div>`
-        : html`<slot name="footer" hidden aria-hidden="true"></slot>`}
+      <div part=${hasFooter ? 'footer' : nothing} ?hidden=${!hasFooter}>
+        <slot name="footer"></slot>
+      </div>
     </section>`;
   }
 }

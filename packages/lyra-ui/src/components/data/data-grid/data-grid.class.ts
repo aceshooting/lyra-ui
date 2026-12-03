@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
@@ -68,7 +69,7 @@ import type {} from '../../layout/menu/dropdown-item.class.js';
 import { styles } from './data-grid.styles.js';
 import type { DataGridAppearance, DataGridCellContextMenuDetail, DataGridColumn, DataGridCopyOptions, DataGridCsvOptions, DataGridExportOptions, DataGridFacets, DataGridFilter, DataGridKey, DataGridPageDetail, DataGridPinSide, DataGridRequest, DataGridResponse, DataGridScrollOptions, DataGridSelectable, DataGridSize, DataGridSortingState, DataGridState, LyraDataGridEventMap, SortingState } from './data-grid-types.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 export * from './data-grid-types.js';
 import { selectableConverter, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
@@ -402,7 +403,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const previous = this._columnOrder;
     const seen = new Set<string>();
     const next = freezeSnapshot(
-      Array.isArray(value)
+      isRuntimeArray(value)
         ? value.filter((id): id is string => {
             if (typeof id !== 'string' || id.trim() === '' || seen.has(id))
               return false;
@@ -549,7 +550,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const assignment = ++this.filterAssignment;
     const previous = this._filters;
     const next: DataGridFilter[] = [];
-    if (Array.isArray(value)) {
+    if (isRuntimeArray(value)) {
       for (const filter of value) {
         try {
           if (!filter || typeof filter.id !== 'string') continue;
@@ -583,7 +584,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const next =
       typeof value === 'string'
         ? value
-        : Array.isArray(value)
+        : isRuntimeArray(value)
         ? freezeSnapshot(
             value.filter((item): item is string => typeof item === 'string')
           )
@@ -654,7 +655,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const assignment = ++this.pageSizeOptionsAssignment;
     if (this.isRebind('pageSizeOptions', value, this._pageSizeOptions)) return;
     const previous = this._pageSizeOptions;
-    const next = freezeSnapshot(Array.isArray(value) ? value : []);
+    const next = freezeSnapshot(isRuntimeArray(value) ? value : []);
     if (assignment !== this.pageSizeOptionsAssignment) return;
     this._pageSizeOptions = next;
     this.requestUpdate('pageSizeOptions', previous);
@@ -772,7 +773,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         this.pendingInitialSelectedRows.assignment = assignment;
       return;
     }
-    const candidates = Array.isArray(next) ? next : [];
+    const candidates = isRuntimeArray(next) ? next : [];
     // Before this element's first update, Lit property bindings from an enclosing template commit
     // in source order -- `.selectedRows=${…}` can run before a later `.data=${…}` in the very same
     // synchronous pass, while `allSourceRows` (derived from `data`/`rowKey`) is still the pre-`data`
@@ -821,7 +822,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const assignment = ++this.sortAssignment;
     const previous = this._sort;
     const next: DataGridSortingState[number][] = [];
-    if (Array.isArray(value)) {
+    if (isRuntimeArray(value)) {
       for (const item of value) {
         try {
           if (!item || typeof item.id !== 'string') continue;
@@ -2052,10 +2053,11 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private onClearSearch = (): void => {
     if (this.searchTerm === '') return;
     const previousPage = this.page;
+    const retainsFocus = captureFocusContinuity(this);
     this.applySearchTermChange('');
     this.emit('lr-search-change', Object.freeze({ searchTerm: '' }));
     this.emitPageReset(previousPage);
-    this.renderRoot.querySelector<HTMLInputElement>('[part="search"]')?.focus();
+    if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="search"]')?.focus();
   };
 
   /** A user edit of the built-in search box: apply it, then report it like the column filters'
@@ -3636,6 +3638,26 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     return columns.length > 0
       ? columns.join(' ')
       : 'minmax(var(--lr-size-7rem), 1fr)';
+  }
+
+  /** Row floor derived from the column definitions alone. Header and rows are separate grids, so a
+   *  floor measured from one row's text would resize that row's flexible tracks only. */
+  private get gridMinInlineSize(): string {
+    return this.memoize('gridMinInlineSize', [this.visibleColumns, this.columnWidths, this.selectionEnabled], () => {
+      let pixels = 0;
+      let fallbacks = this.visibleColumns.length === 0 ? 1 : 0;
+      for (const { column, id } of this.visibleColumns) {
+        const bounds = this.columnBounds(column);
+        const width = this.columnWidths.get(id) ?? column.width;
+        if (width !== undefined && Number.isFinite(width) && width > 0)
+          pixels += finiteRange(width, bounds.minimum, bounds.minimum, bounds.maximum);
+        else if (Number.isFinite(column.maxWidth) && (column.maxWidth ?? 0) > 0) pixels += bounds.maximum;
+        else if (bounds.minimum > 0) pixels += bounds.minimum;
+        else fallbacks += 1;
+      }
+      const selection = this.selectionEnabled ? ' + var(--lr-icon-button-size)' : '';
+      return `calc(${pixels}px + ${fallbacks} * var(--lr-size-7rem)${selection})`;
+    });
   }
 
   private resolvedColumnWidths?: readonly number[];
@@ -5593,7 +5615,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         ${this.renderToolbar()}
         <div
           part="table"
-          style=${styleMap({ '--data-grid-columns': this.gridTemplate })}
+          style=${styleMap({ '--data-grid-columns': this.gridTemplate, '--data-grid-min-inline-size': this.gridMinInlineSize })}
           role=${role}
           aria-label=${accessibleName ?? nothing}
           aria-multiselectable=${this.selectionEnabled

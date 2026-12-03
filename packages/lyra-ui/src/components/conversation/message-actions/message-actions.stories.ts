@@ -103,3 +103,11 @@ export const Narrow320px: Story = {
 export const Disabled: Story = {
   render: () => html`<lr-message-actions disabled .controls=${['copy', 'regenerate', 'edit', 'feedback']}></lr-message-actions>`,
 };
+
+export const ActionSpacing: Story = {
+  render: () => html`
+    <lr-message-actions style="--lr-message-actions-gap: var(--lr-space-s)"
+      .controls=${['copy', 'regenerate', 'edit']}
+      copy-text="An example response"></lr-message-actions>
+  `,
+};

@@ -22,7 +22,7 @@ it('keeps ordinary rows non-interactive and gives validated row colors precedenc
   const hits = root.elementsFromPoint(Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2));
   expect(hits.indexOf(label)).to.be.at.least(0);
   expect(hits.indexOf(label)).to.be.lessThan(hits.indexOf(root.querySelector('[part="bar"]')!));
-  expect(getComputedStyle(label).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(label).textShadow).to.not.equal('none');
   el.items = [{ ...rows[0]!, variant: 'danger', color: 'red; background-image:url(https://invalid.example/x)' }];
   await el.updateComplete;
   const bar = root.querySelector<HTMLElement>('[part="bar"]')!;
@@ -115,7 +115,7 @@ it('allows pointer and keyboard activation of a rich label independently of sele
   await expect(el).to.be.accessible();
   expect(accessibleName(toggle)).to.equal('First category 10');
   el.style.setProperty('--lr-color-surface', 'rgb(41, 52, 63)');
-  expect(getComputedStyle(label).backgroundColor).to.equal('rgb(41, 52, 63)');
+  expect(getComputedStyle(label).textShadow).to.include('rgb(41, 52, 63)');
   let clicks = 0;
   label.addEventListener('click', () => { clicks++; });
   const bounds = label.getBoundingClientRect();
@@ -201,7 +201,7 @@ it('backs plain and slotted labels over every bar fill in static and selectable 
       el.style.setProperty('--lr-bar-list-bar-color', sharedFill);
       for (const label of labels()) {
         const style = getComputedStyle(label);
-        expect(style.backgroundColor).to.equal('rgb(23, 24, 25)');
+        expect(style.textShadow).to.include('rgb(23, 24, 25)');
         expect(style.color).to.equal('rgb(245, 246, 247)');
       }
     }

@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -108,10 +109,11 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   private snapshotEntries(value: unknown): readonly EnvEntry[] {
     const next: EnvEntry[] = [];
     const seen = new Set<string>();
-    this.omittedEntryCount = Array.isArray(value) ? Math.max(0, value.length - MAX_ENV_ENTRIES) : 0;
-    if (Array.isArray(value)) {
-      for (const candidate of value.slice(0, MAX_ENV_ENTRIES)) {
+    this.omittedEntryCount = isRuntimeArray(value) ? Math.max(0, value.length - MAX_ENV_ENTRIES) : 0;
+    if (isRuntimeArray(value)) {
+      for (const item of value.slice(0, MAX_ENV_ENTRIES)) {
         try {
+          const candidate = item as EnvEntry | null | undefined;
           if (!candidate || typeof candidate.name !== 'string' || typeof candidate.value !== 'string') continue;
           const name = candidate.name;
           if (name.trim().length === 0 || seen.has(name)) continue;

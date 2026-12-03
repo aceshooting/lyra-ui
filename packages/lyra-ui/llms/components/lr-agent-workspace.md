@@ -35,6 +35,19 @@ shell and its ordinary message/composer children. Import the run, timeline, retr
 grounding-summary and context-inspector entries too when those panels can receive data. The default
 entry registers each panel the first time the workspace has data for it.
 
+For a text transcript with a bounded bundle, import this alternative once in the application:
+
+```ts
+import '@aceshooting/lyra-ui/components/conversation/agent-workspace/agent-workspace-core-register.js';
+```
+
+It registers the same `lr-agent-workspace` tag, with the same message identities, 500-message
+window, slots, composer and lazy details panels. The built-in transcript renders each ordered text
+part through `lr-markdown-core` and falls back to `message.text` when a message has no text parts.
+Structured controls and reasoning parts require the standard entry or a slotted transcript.
+Choose one workspace registration per custom element registry. The core entry omits the full
+Markdown highlighter and rich message-parts renderer.
+
 This is the single component that binds the most of the provider-neutral vocabulary exported from
 `@aceshooting/lyra-ui/ai` at once; a host that already holds `ChatMessage[]`,
 `AgentRun`, `RetrievalChunk[]`, `Citation[]`, and `GroundingAssessment` can wire this up with no
@@ -63,8 +76,10 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   `{ id: string; status: AgentStatus; startedAt?: number; endedAt?: number; model?: string;
 costEstimate?: number; steps: AgentStep[] }` (epoch-ms timestamps). `null` omits the run section
 - `metrics: AgentRunMetric[] = []` (attribute: false) — `lr-agent-run`'s own
-  `AgentRunMetric { id: string; label: string; value: string | number; variant?: BadgeVariant }`,
-  e.g. token counts or latency
+  `AgentRunMetric { id: string; label: string; value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: BadgeVariant }`.
+  Numeric values use the effective locale.
+- `runWithoutCancel: boolean = false` (attribute `run-without-cancel`) hides the run panel's Cancel action.
+- `runWithoutRetry: boolean = false` (attribute `run-without-retry`) hides its Retry action.
 - `tools: ToolTimelineEntry[] = []` (attribute: false) — `lr-tool-timeline`'s
   `ToolTimelineEntry extends ToolInvocation` (i.e. `{ id, name, args, status, result?, error? }` from
   `@aceshooting/lyra-ui/ai`) plus `{ startedAt?: number; endedAt?: number; retryCount?: number;

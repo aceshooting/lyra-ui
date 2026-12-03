@@ -173,6 +173,29 @@ it('renders a query lr-input, a 3-item vector/keyword/hybrid mode segmented, and
   expect(submitButtonOf(el) != null).to.equal(true);
 });
 
+it('omits the mode selector only while withoutMode is set and keeps submitting the current mode', async () => {
+  const el = await fixture<LyraRetrievalSearch>(
+    html`<lr-retrieval-search without-mode mode="keyword" query="pump"></lr-retrieval-search>`
+  );
+  expect(el.withoutMode).to.equal(true);
+  expect(modeOf(el) === null).to.equal(true);
+  expect(queryInputOf(el) === null).to.equal(false);
+  const search = oneEvent(el, 'lr-search');
+  submitButtonOf(el).click();
+  const { detail } = (await search) as CustomEvent<RetrievalQuery>;
+  expect(detail.mode).to.equal('keyword');
+  await expect(el).to.be.accessible();
+  el.withoutMode = false;
+  await el.updateComplete;
+  expect(modeOf(el) === null).to.equal(false);
+});
+
+it('renders the mode selector by default', async () => {
+  const el = await fixture<LyraRetrievalSearch>(html`<lr-retrieval-search></lr-retrieval-search>`);
+  expect(el.withoutMode).to.equal(false);
+  expect(modeOf(el) === null).to.equal(false);
+});
+
 it('updates query as the composed lr-input reports user edits', async () => {
   const el = (await fixture(
     html`<lr-retrieval-search></lr-retrieval-search>`
@@ -1397,4 +1420,21 @@ it('announces the first error that arrives after the element was moved', async (
   await el.updateComplete;
   const sink = document.querySelector('[data-lr-live-region="assertive"]')!;
   expect(sink.lastElementChild?.textContent).to.equal('Failure after the move');
+});
+
+it('moves focus into the query field when the focused mode selector disappears', async () => {
+  const el = await fixture<LyraRetrievalSearch>(html`<lr-retrieval-search></lr-retrieval-search>`);
+  const mode = el.shadowRoot!.querySelector<HTMLElement>('[part="mode"]')!;
+  await focusByKeyboard(mode.shadowRoot!.querySelector<HTMLElement>('[tabindex="0"]')!);
+  el.withoutMode = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('query');
+});
+
+it('exposes the host clear label on the composed query input', async () => {
+  const el = await fixture<LyraRetrievalSearch>(html`<lr-retrieval-search query="solar"
+    .strings=${{ clear: 'Remove query' }}></lr-retrieval-search>`);
+  const field = el.shadowRoot!.querySelector('lr-input')!;
+  await field.updateComplete;
+  expect(field.shadowRoot!.querySelector('[part="clear-button"]')?.getAttribute('aria-label')).to.equal('Remove query');
 });

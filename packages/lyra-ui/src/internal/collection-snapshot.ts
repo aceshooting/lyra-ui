@@ -204,6 +204,12 @@ function nativeDateTime(value: object): number | typeof OMIT_COLLECTION_VALUE {
   }
 }
 
+/** Reads the epoch from a native Date or its owned snapshot without invoking caller methods. */
+export function getCollectionDateTime(value: object): number | undefined {
+  const time = nativeDateTime(value);
+  return time === OMIT_COLLECTION_VALUE ? undefined : time;
+}
+
 /** A Date has mutable internal slots that `Object.freeze()` cannot protect. Keep its familiar
  * read API and realm-specific `instanceof` behavior behind a proxy whose target is unreachable,
  * while rejecting both normal mutators and borrowed `Date.prototype` mutators. */

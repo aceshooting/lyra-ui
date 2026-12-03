@@ -114,3 +114,15 @@ for (const wrap of ['off', 'soft'] as const) {
       .to.be.closeTo(frame.getBoundingClientRect().top + frame.clientTop, 1);
   });
 }
+
+it('caps the editor scroll viewport when a maximum block size is supplied', async () => {
+  const editor = await fixture<LyraCodeEditor>(html`
+    <lr-code-editor resize="auto" style="block-size: 24rem" .value=${'one line\n'.repeat(60)}>
+    </lr-code-editor>
+  `);
+  const viewport = editor.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
+  expect(getComputedStyle(viewport).maxBlockSize).to.equal('none');
+  editor.style.setProperty('--lr-code-editor-max-block-size', '12rem');
+  expect(viewport.clientHeight).to.be.at.most(192);
+  expect(viewport.scrollHeight).to.be.greaterThan(viewport.clientHeight);
+});

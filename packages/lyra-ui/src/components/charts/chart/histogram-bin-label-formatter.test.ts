@@ -1,0 +1,84 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-histogram.js';
+import type { LyraHistogram } from './histogram.class.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
+
+const formatBin = (lower: number, upper: number, upperInclusive: boolean): string =>
+  `[${lower}, ${upper}${upperInclusive ? ']' : ')'}`;
+
+it('formats automatic and categorized fixed bins without changing their membership', async () => {
+  const el = await fixture<LyraHistogram>(html`
+    <lr-histogram renderer="builtin" bins="2" with-data-table .values=${[0, 5, 10]}></lr-histogram>
+  `);
+  const defaultLabels = [...el.labels];
+  const plot = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+  el.binLabelFormatter = formatBin;
+  await waitUntil(() => plot.labels[0] === '[0, 5)');
+  expect([...plot.labels]).to.deep.equal(['[0, 5)', '[5, 10]']);
+  expect(el.datasets[0]!.data).to.deep.equal([1, 2]);
+
+  el.binLabelFormatter = () => { throw new Error('formatter failed'); };
+  await waitUntil(() => plot.labels[0] === defaultLabels[0]);
+  expect([...plot.labels]).to.deep.equal(defaultLabels);
+  el.binLabelFormatter = undefined;
+
+  el.binEdges = [0, 2.25, 10];
+  el.samples = [{ value: 0, category: 'A' }, { value: 2.25, category: 'A' }, { value: 10, category: 'B' }];
+  el.binLabelFormatter = formatBin;
+  await waitUntil(() => plot.labels[0] === '[0, 2.25)');
+  expect([...plot.labels]).to.deep.equal(['[0, 2.25)', '[2.25, 10]']);
+  expect(el.datasets.map(series => series.data)).to.deep.equal([[1, 1], [0, 1]]);
+});
+
+it('uses the exact prepared bounds in the plot and accessible table on formatter replacement', async () => {
+  const el = await fixture<LyraHistogram>(html`
+    <lr-histogram with-data-table .distribution=${{
+      revision: 1, counts: { sourceCount: 3, validCount: 3, invalidCount: 0 },
+      domain: { min: 2, max: 8 }, edges: [0, 4, 8], binCounts: [1, 2], belowCount: 0, aboveCount: 0,
+    }}></lr-histogram>
+  `);
+  el.binLabelFormatter = formatBin;
+  await waitUntil(() => el.chart?.data.labels?.[0] === '[0, 4)', undefined, { timeout: 10_000 });
+  expect(el.chart!.data.labels).to.deep.equal(['[0, 4)', '[4, 8]']);
+  expect(el.chart!.data.datasets[0]!.data).to.deep.equal([1, 2]);
+  el.binLabelFormatter = (lower, upper) => `<${lower}–${upper}>`;
+  await waitUntil(() => el.chart?.data.labels?.[0] === '<0–4>');
+  const table = el.shadowRoot!.querySelector('table')!;
+  expect(table.textContent).to.include('<0–4>');
+  expect(table.textContent).to.include('<4–8>');
+});
+
+for (const renderer of ['chartjs', 'builtin'] as const) {
+  for (const [bins, label] of [[2, 'x'.repeat(1025)], [1000, 'x'.repeat(70)]] as const) {
+    it(`keeps ${bins} prepared bins readable when formatter labels exceed the budget in ${renderer}`, async () => {
+      const binCounts = Array.from({ length: bins }, () => 1);
+      const el = await fixture<LyraHistogram>(html`
+        <lr-histogram renderer=${renderer} max-records="1000" with-data-table .distribution=${{
+          revision: 1, counts: { sourceCount: bins, validCount: bins, invalidCount: 0 },
+          domain: { min: 0, max: bins }, edges: Array.from({ length: bins + 1 }, (_, index) => index),
+          binCounts, belowCount: 0, aboveCount: 0,
+        }}></lr-histogram>
+      `);
+      const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart');
+      const labels = () => lite?.labels ?? el.chart?.data.labels;
+      const counts = () => lite?.datasets[0]?.data ?? el.chart?.data.datasets[0]?.data;
+      const accessibleData = () => (lite?.shadowRoot ?? el.shadowRoot)?.querySelector('[part~="data-table"]');
+      await waitUntil(() => labels()?.length === bins && Boolean(accessibleData()));
+      const defaults = [...labels()!];
+
+      el.binLabelFormatter = () => label;
+      await el.updateComplete;
+      await lite?.updateComplete;
+      expect(Boolean(el.shadowRoot!.querySelector('[part="error"]'))).to.equal(false);
+      expect(labels()).to.deep.equal(defaults);
+      expect(counts()).to.deep.equal(binCounts);
+      expect(accessibleData()?.textContent).to.include(defaults[0]);
+
+      el.binLabelFormatter = formatBin;
+      await waitUntil(() => labels()?.[0] === '[0, 1)');
+      el.binLabelFormatter = undefined;
+      await waitUntil(() => labels()?.[0] === defaults[0]);
+      expect(labels()).to.deep.equal(defaults);
+    });
+  }
+}

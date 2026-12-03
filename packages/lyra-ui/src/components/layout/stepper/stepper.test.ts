@@ -1737,6 +1737,16 @@ describe("state-styling cssprops", () => {
     ) as HTMLElement;
   }
 
+  it('sizes the step target and keeps its resting color independent of current and error', async () => {
+    const el = await themed(overrides +
+      '--lr-stepper-step-padding: 4px 9px; --lr-stepper-step-min-block-size: 44px; --lr-stepper-step-radius: 8px; --lr-stepper-step-color: rgb(1, 2, 3)');
+    const pending = getComputedStyle(stepEl(el, 'pending'));
+    expect([pending.padding, pending.minBlockSize, pending.borderRadius, pending.color])
+      .to.deep.equal(['4px 9px', '44px', '8px', 'rgb(1, 2, 3)']);
+    expect(getComputedStyle(stepEl(el, 'current')).color).to.equal('rgb(0, 51, 102)');
+    expect(getComputedStyle(stepEl(el, 'error')).color).to.equal('rgb(102, 0, 0)');
+  });
+
   it("recolors current/error steps and the current index chip from an ancestor, not a :host-declared prop", async () => {
     const el = await themed(overrides);
     const current = stepEl(el, "current");

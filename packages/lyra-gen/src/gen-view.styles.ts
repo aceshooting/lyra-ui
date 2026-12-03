@@ -21,6 +21,37 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-m);
   }
+  :where([data-gen-type='board']):has(> [data-gen-board-grid]) {
+    container: lr-gen-board / inline-size;
+  }
+  :where([data-gen-board-grid]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--lr-space-m);
+    align-items: stretch;
+  }
+  :where([data-gen-type='metric-row']:not([hidden])) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--lr-size-8rem)), 1fr));
+    gap: var(--lr-space-s);
+  }
+  :where([data-gen-board-grid] > [data-gen-panel-span='full']) {
+    grid-column: 1 / -1;
+  }
+  @container lr-gen-board (min-width: 36rem) {
+    :where([data-gen-board-grid]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :where([data-gen-board-grid] > [data-gen-panel-span='2']) {
+      grid-column: span 2;
+    }
+  }
+  @container lr-gen-board (min-width: 54rem) {
+    :where([data-gen-board-grid]) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   :where(h2[data-gen-type='heading']) {
     font-size: var(--lr-gen-heading-font-size, var(--lr-font-size-lg));
     font-weight: var(--lr-gen-heading-font-weight, var(--lr-font-weight-semibold));

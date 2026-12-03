@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'שקופית קודמת',
   pptxViewerNextSlide: 'השקופית הבאה',
   pptxViewerSlideOf: 'שקופית {current} מתוך {total}',
+  openapiViewerTryIt: 'נסו',
   documentViewerLabel: 'מציג מסמכים',
   documentViewerMissingSanitizer: 'כדי להציג מסמך זה בבטחה, יש להתקין את החבילה האופציונלית "dompurify".',
   docxViewerLabel: 'מסמך וורד',

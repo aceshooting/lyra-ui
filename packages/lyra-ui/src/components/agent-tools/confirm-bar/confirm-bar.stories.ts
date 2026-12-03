@@ -274,3 +274,15 @@ export const RestingBackgroundToken: Story = {
     ></lr-confirm-bar>
   `,
 };
+
+export const QuietActions: Story = {
+  render: () => html`<lr-confirm-bar
+    heading="Save the changes?"
+    deny-appearance="plain"
+    approve-appearance="outlined"
+    style="--lr-confirm-bar-border-color: var(--lr-color-border);
+      --lr-confirm-bar-radius: var(--lr-radius-xs);
+      --lr-confirm-bar-heading-font-size: var(--lr-font-size-sm);
+      --lr-confirm-bar-heading-font-weight: var(--lr-font-weight-normal)"
+  ></lr-confirm-bar>`,
+};

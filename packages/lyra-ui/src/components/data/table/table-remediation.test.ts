@@ -1,4 +1,7 @@
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import '../../../translations/de/data.js';
+import '../../../translations/de/shared.js';
+import '../../../translations/sv/data.js';
+import '../../../translations/sv/shared.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { render } from 'lit';
@@ -11,8 +14,6 @@ const rows: Row[] = [{ id: 'ä', name: 'ä' }, { id: 'z', name: 'z' }];
 const columns: TableColumn<Row>[] = [{ key: 'name', label: 'Name', sortable: true, editTrigger: 'double-click', editValue: (row) => row.name, cell: (row) => row.name }];
 const rowKey = (row: Row) => row.id;
 
-expectLocaleFallback('de', ['next', 'paginationLabel', 'paginationPage', 'previous', 'tableFilterLabel', 'tableFilterPlaceholder']);
-expectLocaleFallback('sv', ['next', 'paginationLabel', 'paginationPage', 'previous', 'tableEditCell', 'tableFilterLabel', 'tableFilterPlaceholder']);
 
 describe('table live derived rows and responsive bands', () => {
   it('treats removed filter-text as absence and recovers without changing null readback', async () => {
@@ -39,6 +40,8 @@ describe('table live derived rows and responsive bands', () => {
       const element = wrapper.querySelector<LyraTable<Row>>('lr-table')!;
       if (!inherited) element.lang = 'de';
       await element.updateComplete;
+      const pagerLabel = () => element.shadowRoot!.querySelector('lr-pagination')?.shadowRoot?.querySelector('nav')?.getAttribute('aria-label');
+      await waitUntil(() => pagerLabel() === 'Seitennavigation');
       const displayed = () => element.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key]')!;
       expect(displayed().textContent).to.contain('ä');
       const activated: Row[] = [];
@@ -48,6 +51,7 @@ describe('table live derived rows and responsive bands', () => {
       displayed().focus();
       (inherited ? wrapper : element).lang = 'sv';
       await waitUntil(() => displayed().textContent?.includes('z') === true);
+      await waitUntil(() => pagerLabel() === 'Sidnumrering');
       expect(activated.length).to.equal(1);
       expect(element.shadowRoot!.activeElement?.getAttribute('data-row-key')).to.equal(displayed().getAttribute('data-row-key'));
       await sendKeys({ press: 'Enter' });
@@ -59,6 +63,7 @@ describe('table live derived rows and responsive bands', () => {
       await element.updateComplete;
       const editor = cell.querySelector<HTMLInputElement>('[part="cell-editor"]');
       expect(editor?.value).to.equal('z');
+      expect(editor?.getAttribute('aria-label')).to.equal('Redigera Name');
       const edits: Row[] = [];
       element.addEventListener('lr-cell-edit', (event) => edits.push((event as CustomEvent<{ row: Row }>).detail.row));
       editor!.value = 'Renamed';

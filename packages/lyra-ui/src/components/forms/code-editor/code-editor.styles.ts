@@ -62,6 +62,7 @@ export const styles = css`
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     block-size: 100%;
+    max-block-size: var(--lr-code-editor-max-block-size, none);
     contain: size;
     contain-intrinsic-block-size: var(
       --lr-code-editor-min-block-size,

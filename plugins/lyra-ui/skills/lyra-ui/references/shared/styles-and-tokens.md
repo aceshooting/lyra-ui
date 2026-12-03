@@ -27,14 +27,13 @@ defaults to; the meanings are fixed here.
   back whatever you assigned.
 
 Every tier resolves through one set of `--lr-form-control-*` knobs — `height`, `font-size`,
-`padding-inline`, `padding-block`, `gap`, `radius`. Only `height` and `radius` chain to a matching
-`--lr-theme-form-control-*` input (`--lr-theme-form-control-height-2xs`…`-xl` and
-`--lr-theme-form-control-radius`); `font-size`, `padding-inline`, `padding-block` and `gap` read the
-shared `--lr-font-size-*`/`--lr-space-*` scale directly and have no per-control theme input of their
-own. So a button, an input, a select and a combobox at the same tier line up in a toolbar row, and
-an application can retune the whole control scale's height and corner radius from one place without
-touching a component; retuning font size or padding means changing the shared type/space tokens
-instead.
+`padding-inline`, `padding-block`, `gap`, `radius`. Set `--lr-theme-form-control-height-2xs` through `-xl` for tier heights and
+`--lr-theme-form-control-radius` for the shared corner radius. Set
+`--lr-theme-form-control-font-size` on a theme scope to choose the default text size for
+buttons, inputs, number and date inputs, textareas, selects and comboboxes. The default `m`
+and its `medium` alias use that input. Smaller and larger tiers use their own type sizes.
+Per-component font-size overrides take precedence. Editable surfaces still apply their
+coarse-pointer font-size minimum. Padding and gap follow the shared space scale.
 
 These are exported TypeScript **type aliases**, never `enum`s: an `enum` is nominal, so
 `el.variant = 'brand'` would stop type-checking, and it emits a runtime object that costs bytes in a
@@ -198,6 +197,8 @@ behavior. For an independent Shine preference, set `--lr-gemstone-selected-anima
 and picker; remove that declaration for Shine ON. OFF preserves the halo and selected accent.
 Application and OS reduced motion still take precedence; persist Shine independently from motion.
 See the composition guide for the controlled picker and preference wiring.
+
+Use `<lr-style-panel layout="launcher"></lr-style-panel>` to apply the registered locale and style choices from a topbar.
 
 The four separate topbar controls—gemstone, mode, design, language—stay square `2.75rem` targets
 (44px at a 16px root), with localized names and tooltips. Use the built-in `gem`, `sun`/`moon` (`monitor` for System) and `sliders-horizontal`
@@ -413,7 +414,8 @@ and the mode it sees. The list is closed: `:root`; the mode scopes `.lr-light`, 
 `[data-lr-theme]` (any value); the style-axis boundaries `[data-lr-mode]`, `[data-lr-look]`,
 `[data-lr-accent]`, the per-role `[data-lr-accent-neutral]`, `[data-lr-accent-success]`,
 `[data-lr-accent-warning]`, `[data-lr-accent-danger]`, `[data-lr-density]`, `[data-lr-contrast]`,
-`[data-lr-motion]`; a look's scoped
+`[data-lr-motion]`, `[data-lr-shape]`, `[data-lr-elevation]`, `[data-lr-typography]`, and
+`[data-lr-chart-palette]`; a look's scoped
 `.light` / `.dark` aliases; the design-token fixture scopes `.lr-token-light`, `.lr-token-dark`,
 `[data-lr-design-token-mode]`; and the mode-neutral marker **`data-lr-theme-scope`**.
 
@@ -1001,7 +1003,7 @@ code. See each control's own reference page for its exact pair.
 - **`--lr-theme-icon-button-size`** (default `2.25rem`) backs `--lr-icon-button-size`, the tappable
   box of **every** icon-only control in the library — `lr-icon-button` itself, and the
   expand/clear/toggle affordances inside `lr-date-input`, `lr-combobox`, `lr-input`, and
-  `lr-select`. It is a _floor_, not a fixed size. Keep the resolved value **at or above 24px**
+  `lr-select`, plus the interactive `lr-switch` target. It is a minimum size. Keep the resolved value **at or above 24px**
   (WCAG 2.2 SC 2.5.8 target size); the default leaves headroom. Lowering it below that shrinks
   every affordance in the library at once.
 - **`--lr-icon-button-size-scope`** resizes icon buttons for **one subtree** instead of the whole
@@ -1272,22 +1274,55 @@ import { startLyraStyle } from "@aceshooting/lyra-ui/theme.js";
 startLyraStyle(); // adopts the saved style, follows the OS while mode is System, never writes
 ~~~
 
-`startLyraStyle()` always reads the runtime's own `localStorage['lyra-theme']` record. Without
-options it applies the whole profile in it. A page whose bootstrap restores only some axes passes
+Pass the same `defaults` object to `createLyraThemeBootstrap()` or
+`lyraThemeBootstrapPlugin()` and to `startLyraStyle()`. For example,
+`{ defaults: { look: 'shadcn', surface: 'solid', density: 'compact', accent: null } }`
+sets four axes on first visit. Load the selected look's stylesheet as usual. A valid saved choice
+wins for its own axis. Startup leaves storage untouched, and `resetLyraStyle()` restores the
+configured defaults for the selected fields. Omitted defaults use Lyra's built-in choices.
+For a classic script tag, pass JSON using
+`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null}'`.
+
+`startLyraStyle()` reads `localStorage['lyra-theme']` by default. To use an application-owned
+record, pass the same `storageKey` to the bootstrap or Vite plugin and to
+`startLyraStyle({ storageKey })`. The start reads the selected record, and subsequent reads,
+changes and resets use that key until the next start. Starting again without a key selects
+`lyra-theme`. A page whose bootstrap restores only some axes passes
 the same policy, `startLyraStyle({ restore: ['mode', 'accent'] })`: this start and every later
 root apply -- `setLyraStyle()`, `resetLyraStyle()`, `lr-style-panel` and operating-system mode
 flips -- then write only those axes, leaving the host's attributes and inline styles alone, while
 storage still keeps the whole profile. Show the matching axes in the panel
 (`<lr-style-panel axes="mode accent">`). Unknown entries are ignored, a policy without a known
-axis restores everything, and each call replaces the previous policy. A page whose bootstrap uses
-an application-owned storage key does not pair with it; it calls `setLyraStyle()` with the policy
-it wants.
+axis restores everything, and each call replaces the previous policy.
+
+The style record also accepts optional `contrast` (`system`, `more`), `motion` (`system`,
+`reduce`), `shape` (`null`, `rounded`, `square`), `elevation` (`null`, `flat`, `raised`,
+`tonal`), `typography` and `chartPalette`. Use a typography preset name or `automatic` to
+follow the document language. Automatic chart colors follow the current look. To choose another
+palette, use `lyra`, `shadcn` or `material`. The shape, elevation, typography and palette rules
+ship in `theme.css` and `theme-core.css`. Load `preferences.css` for the contrast and motion CSS
+overrides. Reduced motion also reaches JavaScript through the shared preference reader.
+The restore policy and reset list accept the same field names. Older records omit these choices.
+
+~~~ts
+import { exportLyraStyle, importLyraStyle } from '@aceshooting/lyra-ui/theme.js';
+
+const json = exportLyraStyle();
+const restored = importLyraStyle(json);
+~~~
+
+Export includes runtime look tokens, independent overrides, and optional selections.
+Import accepts a versioned JSON string of up to 2,097,152 UTF-16 code units. Invalid input throws
+before the selected storage record or the document changes. On the server it returns the parsed
+snapshot. For server-rendered attributes, pass a stored record through `parseLyraStyleRecord()`
+and `lyraStyleAttributes()`.
 
 **Bundling the classic asset with Vite.** A `<script src>` pointing into the package is not
 served by Vite and warns that a classic script cannot be bundled. The Node-only plugin at
-`@aceshooting/lyra-ui/vite/theme-bootstrap.js` inserts the tag right after `<meta charset>`,
+`@aceshooting/lyra-ui/vite/theme-bootstrap.js` inserts the tag after the head's
+charset declaration and any Content-Security-Policy meta elements,
 serves the asset during development and emits it into the build below `base`. Its
-`storageKey`, `restore` and `modeAttributes` options become the tag's `data-lr-theme-*`
+`storageKey`, `restore`, `defaults` and `modeAttributes` options become the tag's `data-lr-theme-*`
 attributes; `fileName` (default `lyra-theme-bootstrap.js`) names the public file. Vite is not a
 dependency of this package; import the plugin only from the Vite configuration.
 
@@ -1301,9 +1336,23 @@ export default defineConfig({
 });
 ~~~
 
+To tint mobile browser chrome with the actual document surface, enable `themeColorMeta: true` (or
+`'surface'`) in `lyraThemeBootstrapPlugin()` or `createLyraThemeBootstrap()`, and call
+`startLyraStyle({ themeColorMeta: true })`. A static CSP deployment can load the classic
+`@aceshooting/lyra-ui/theme-color-bootstrap.js` companion immediately after `theme-bootstrap.js`.
+The parser uses the restored look and mode before CSS arrives, then reads `--lr-color-surface`
+from the loaded cascade. Runtime changes, including system-mode changes, refresh the color before
+`lr-style-change`. A scoped component theme affects only its own surface.
+
+The opt-in inserts one managed `meta[name="theme-color"]` before existing theme-color tags.
+Their media queries and colors stay available as fallbacks. To enable it with a style selection,
+call `setLyraStyle({ mode: 'dark' }, { themeColorMeta: true })`. Later setters retain the policy.
+Pass `{ themeColorMeta: false }` to release the managed tag and restore the host's fallback tags.
+The option applies to the current document and is absent from exported and saved style profiles.
+
 Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstrap.js` into the
 static `public/` directory as part of the build (re-copy on every package upgrade), then reference
-it by hand after the charset declaration:
+it by hand after the charset declaration and any CSP meta elements:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
 
 #### Vite theme bootstrap plugin types in v34
@@ -1705,3 +1754,11 @@ the public surface continues to own scrolling, focus and author overflow hooks.
 `lr-av-player` additionally offers `controls-surface="clear"`, restricted to its owned toolbar and
 backed by its own dark gradient scrim. It requires the glass stylesheet for translucency; without
 that stylesheet it retains an opaque scrim. Native audio/video controls stay browser-owned.
+
+### Scroll-region hover outlines
+
+Set `--lr-theme-scroll-region-hover-outline-width` and `--lr-theme-scroll-region-hover-outline-color`
+on a theme scope to change the pointer-hover outline on scrollers, virtual lists, tab panels,
+carousel viewports, thinking-panel and tool-select-dialog bodies, and chart canvases. Use `0px`
+for the width to hide the hover outline. Each component's own hover-outline tokens take precedence.
+Keyboard focus continues to use the focus-ring tokens.

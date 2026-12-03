@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -19,7 +19,7 @@
 One horizontal bar split into consecutive threshold ranges, with an optional marker pointing at a
 value on the same scale. `values` lists each range's width from the inline start: `[40, 30, 30]`
 draws 0 to 40, 40 to 70 and 70 to 100. Non-finite and negative widths count as zero and draw
-nothing; the scale runs from 0 to the sum of `values`. Each range takes its color from the matching
+nothing. The scale runs from `min` to `min` plus the sum of `values`. Each range takes its color from the matching
 `variants` entry (`--lr-color-<variant>-fill-loud`), otherwise from `--lr-color-chart-1` to
 `--lr-color-chart-8` by position. A `marker` outside the scale is pinned to the nearer end while its
 text keeps the real value; a marker on a boundary belongs to the range that starts there.
@@ -39,18 +39,34 @@ locale. `values` and `variants` are owned collections. When no range has a posit
 
 - `values: readonly number[] = []` (property only; range widths)
 - `variants?: readonly LyraVariant[]` (property only; matched by position)
-- `marker?: number` (attribute `marker`; unset or non-finite draws no marker)
+- `min: number = 0` sets the absolute scale origin. Range widths stay relative to each other.
+- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker)
+- `markers: readonly LyraCategoryBarMarker[] = []` adds named comparison markers alongside
+  `marker`. Each entry has a finite absolute `value`, a nonblank `label`, and an optional
+  semantic `variant`. The component snapshots the array on assignment. Each valid point appears
+  in the visible `marker-legend` and contributes its value and range to the accessible description.
 - `label: string = ''` (accessible name of the group)
 - `withLabels: boolean = false` (attribute `with-labels`, reflected)
-- `valueFormatter?: (value: number) => string` (property only; formats scale labels, the marker value
-  and the accessible description, e.g. hours as `8:00`; a formatter that throws or returns a
-  non-string falls back to the locale number format; unset keeps the locale format)
+- `valueFormatter?: LyraCategoryBarValueFormatter` (property only; receives `(value, role)`).
+  The role is `'start'` or `'end'` for range endpoints in the accessible description, `'tick'` for
+  visible boundary labels, and `'marker'` for the marker value in the description. A formatter can
+  use `'end'` to display the last included integer in a range while leaving the boundary tick at
+  its real value. A formatter that throws or returns a non-string falls back to the locale number
+  format. The locale format is also used when the property is unset.
+
+- **`components-data-category-bar-category-bar-contracts`** — Labelled range marker type.
+  Import `@aceshooting/lyra-ui/components/lr-category-bar.js`.
+  `LyraCategoryBarMarker {
+    readonly value: number;
+    readonly label: string;
+    readonly variant?: LyraVariant;
+  }`
 
 **Events:** none.
 
 **Slots:** none.
 
-**CSS parts:** `base`, `bar`, `range`, `marker`, `labels`, `range-label`, `description`, `empty`
+**CSS parts:** `base`, `bar`, `range`, `marker`, `marker-legend`, `labels`, `range-label`, `description`, `empty`
 
 **Themeable custom properties:** `--lr-category-bar-size` (bar block size, default
 `var(--lr-size-0-5rem)`), `--lr-category-bar-marker-color` (default `var(--lr-color-text)`).

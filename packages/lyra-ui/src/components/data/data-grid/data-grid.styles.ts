@@ -249,9 +249,18 @@ export const styles = css`
   [part="column-menu"],
   [part="filter-panel"] {
     display: flex;
-    flex-wrap: wrap;
+    flex: 1 1 100%;
     align-items: center;
     gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  [part="filter-panel"] input[type="search"] {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+  /* The tracks do not grow for an open filter, so it takes a line of its own inside the cell. */
+  :where([part~="header-cell"]:has([part="filter-panel"])) {
+    flex-wrap: wrap;
   }
 
   [part~="column-menu-button"],
@@ -271,7 +280,7 @@ export const styles = css`
     z-index: var(--lr-layer-dropdown);
     display: grid;
     grid-template-columns: var(--data-grid-columns);
-    min-inline-size: max-content;
+    min-inline-size: var(--data-grid-min-inline-size);
     min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--header-row-height, var(--_lr-data-grid-header-row-height)));
     border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
       solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
@@ -370,7 +379,7 @@ export const styles = css`
     content: '';
     display: grid;
     grid-template-columns: var(--data-grid-columns);
-    min-inline-size: max-content;
+    min-inline-size: var(--data-grid-min-inline-size);
     block-size: 0;
   }
 
@@ -379,7 +388,7 @@ export const styles = css`
   [part="footer-row"] {
     display: grid;
     grid-template-columns: var(--data-grid-columns);
-    min-inline-size: max-content;
+    min-inline-size: var(--data-grid-min-inline-size);
     min-block-size: max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), var(--row-height, var(--_lr-data-grid-row-height)));
     border-block-end: var(--border-width, var(--_lr-data-grid-border-width))
       solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));

@@ -74,6 +74,19 @@ export const Ring: Story = {
   `,
 };
 
+export const RingWithLongLabels: Story = {
+  render: () => html`
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem">
+      <lr-gauge shape="ring" value="72" lang="de" label="Wärmeübertragungsleistung"
+        style="inline-size: 154px"></lr-gauge>
+      <lr-gauge shape="ring" value="62" lang="ar" dir="rtl" label="استهلاك الطاقة الكهرومائية"
+        style="inline-size: 160px"></lr-gauge>
+      <lr-gauge shape="ring" value="84" lang="de" label="Wärmeübertragungsleistung"
+        style="inline-size: 260px; font-size: 24px"></lr-gauge>
+    </div>
+  `,
+};
+
 export const WithValueText: Story = {
   render: () => html`<lr-gauge value="72" max="100" label="Temp" .valueText=${'72°F'}></lr-gauge>`,
 };

@@ -2015,6 +2015,16 @@ describe('virtualized cell part styling', () => {
     fontProbe.remove();
   });
 
+  it('aligns sources across long code prompts and empty markdown gutters', async () => {
+    const notebook = { ...NOTEBOOK, cells: NOTEBOOK.cells.map(cell =>
+      cell.cell_type === 'code' ? { ...cell, execution_count: 123456789012345 } : cell) };
+    const { vlistRoot } = await mount(notebook, 'inline-size: 900px');
+    const cells = [...vlistRoot.querySelectorAll('[part="cell-source"]')];
+    expect(cells).to.have.length(3);
+    const edges = cells.map(cell => cell.getBoundingClientRect().left);
+    expect(edges[1]).to.be.closeTo(edges[0]!, 1);
+  });
+
   it('collapses the cell grid to one column in a narrow container', async () => {
     const { vlistRoot } = await mount(NOTEBOOK, 'inline-size: 320px');
     const cell = vlistRoot.querySelector('[part~="cell"]') as HTMLElement;

@@ -10,7 +10,7 @@ import { attwCommandArguments, parsePackedConsumerArguments } from './packed-att
 import { PACKED_TARBALL_ENVIRONMENT, packedManifest, suppliedPackedTarball, writePackedUiOverride } from './packed-tarball-input.mjs';
 import { checkPublishedCompatibilitySync, readCurrentCompatibilityContext } from '../packages/lyra-ui/scripts/check-published-compatibility.mjs';
 import { checkPublishedFieldHistorySync } from '../packages/lyra-ui/scripts/published-field-compatibility-io.mjs';
-import { preservePackedTarball, verifyPackedMigrationConsumers, writeResolvedMigrationEntry, verifyResolvedMigrationBrowser } from './packed-migration-consumer.mjs';
+import { preservePackedTarball, runMigrationProcess, verifyPackedMigrationConsumers, writeResolvedMigrationEntry, verifyResolvedMigrationBrowser } from './packed-migration-consumer.mjs';
 import { verifyPacked3dConsumer } from './packed-3d-consumer.mjs';
 import { verifyPackedMapConsumer } from './packed-map-consumer.mjs';
 import { verifyPackedGenConsumer } from './packed-gen-consumer.mjs';
@@ -632,6 +632,17 @@ async function verifyPackedMigrationCli(fixtureDir) {
   }
 }
 
+async function verifyPackedTokenCli(fixtureDir) {
+  const project = join(fixtureDir, 'token-cli');
+  const executable = join(fixtureDir, 'node_modules', '.bin', binName('lyra-ui'));
+  await mkdir(project, { recursive: true });
+  await writeFile(join(project, 'theme.css'), 'p { --lr-activity-feed-bg: var(--lr-color-text); }');
+  await run(executable, ['check-tokens', '*.css'], project, 'packed token CLI inventories');
+  await writeFile(join(project, 'theme.css'), 'p { color: var(--lr-color-texts, red); }');
+  const { stderr } = await runMigrationProcess(executable, ['check-tokens', '.'], project, 1);
+  assert.match(stderr, /theme\.css:1:\d+: Unknown token --lr-color-texts\. Did you mean --lr-color-text\?/);
+}
+
 async function verifyPackedInitAgents(fixtureDir) {
   const projectDir = join(fixtureDir, 'init-agents-project');
   await mkdir(projectDir, { recursive: true });
@@ -748,6 +759,15 @@ await import('@aceshooting/lyra-ui/components/lr-map.js');
 // from the package's "exports" map (only 'utilities/' is semver-covered), so importing it here
 // would assert a contract the package does not offer -- and Node fails it with
 // ERR_PACKAGE_PATH_NOT_EXPORTED.
+const { typeIntoControl, chooseRadio, setChecked } = await import('@aceshooting/lyra-ui/testing');
+if ([typeIntoControl, chooseRadio, setChecked].some(driver => typeof driver !== 'function')) {
+  throw new Error('Public testing entry must expose the text, radio and checkbox drivers');
+}
+const { styleMap } = await import('@aceshooting/lyra-ui/utilities/style-map.js');
+const { adoptStyles } = await import('@aceshooting/lyra-ui/utilities/adopted-styles.js');
+if (typeof styleMap !== 'function' || typeof adoptStyles !== 'function') {
+  throw new Error('Public style utility imports must expose the directive and stylesheet helper');
+}
 const prefix = await import('@aceshooting/lyra-ui/utilities/prefix.js');
 
 if ('LyraEmpty' in root || typeof granularClass.LyraEmpty !== 'function') {
@@ -917,6 +937,12 @@ console.log('Lit-free gemstone data import passed.');
   defineElement,
   tag,
 } from '@aceshooting/lyra-ui';
+${withOptionalPeers ? `import { flagUrls } from '@aceshooting/lyra-flags/compact';
+import { createFlagUrlResolver } from '@aceshooting/lyra-flags/compact/bulk';
+import { registerLyraFlagCompactBulkPeer } from '@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-compact.js';
+const urls: Promise<Record<string, string>> = flagUrls();
+const selected: Promise<string | undefined> = createFlagUrlResolver()('es', { variant: 'detailed' });
+void [urls, selected, registerLyraFlagCompactBulkPeer()];` : ''}
 import { LyraEmpty } from '@aceshooting/lyra-ui/components/overlays/empty/empty.class.js';
 import { LyraDialog } from '@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js';
 import { LyraTable } from '@aceshooting/lyra-ui/components/data/table/table.class.js';
@@ -1263,6 +1289,7 @@ export const loaded = true;
     ssrHydration: `import '@aceshooting/lyra-ui/hydration.js';
 export const loaded = true;
 `,
+    compactFlagBulk: `import '@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-compact.js';\nexport const loaded = true;\n`,
     flag: `import flagUrl from '@aceshooting/lyra-flags/flags/fr.svg';\nexport { flagUrl };\n`,
     codeBlock: `import '@aceshooting/lyra-ui/components/lr-code-block.js';\nexport const loaded = true;\n`,
     shikiOniguruma: `import { createShikiOnigurumaEngine } from '@aceshooting/lyra-ui/components/conversation/code-block/shiki-oniguruma.js';\nglobalThis.packedShikiEngine = createShikiOnigurumaEngine;\n`,
@@ -1499,6 +1526,14 @@ async function runBundle(fixtureDir, entry, config, noOptionalPeers, maplibreMaj
   const bundledModuleIds = graph.chunks.flatMap((chunk) =>
     chunk.modules.map((moduleId) => moduleId.replaceAll('\\\\', '/')),
   );
+  if (entry === 'compactFlagBulk') {
+    assert.ok(bundledModuleIds.some(id => id.endsWith('/flags/eager-compact.js')), 'compact table was retained');
+    assert.ok(!bundledModuleIds.some(id => id.includes('/flags/loaders/') || id.includes('/flags/detailed/')
+      || id.includes('/flags/compact/loaders/')), 'bulk registration reached a per-code loader or detailed artwork');
+    assert.ok(output.files.some(file => file.endsWith('.webp')) && output.files.some(file => file.endsWith('.svg')),
+      'compact and fallback artwork must remain independently loadable');
+    assert.doesNotMatch(javascript, /data:image\/(?:webp|svg\+xml)[;,]/iu);
+  }
   const chunksByName = new Map(graph.chunks.map((chunk) => [chunk.fileName, chunk]));
   const pendingInitialChunks = graph.chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
   const initialChunkNames = new Set();
@@ -1905,6 +1940,7 @@ async function main() {
 
     await verifyPackedMigrationCli(coreFixture);
     await verifyPackedInitAgents(coreFixture);
+    await verifyPackedTokenCli(coreFixture);
     const compatibilityHistoryDirectory = join(uiPackage, 'scripts/fixtures/compatibility-history');
     const publishedHistory = checkPublishedCompatibilitySync(compatibilityHistoryDirectory);
     const migrationProof = await verifyPackedMigrationConsumers({
@@ -1964,6 +2000,7 @@ async function main() {
         config.fixture === 'core',
       );
     }
+    await runBundle(optionalFixture, 'compactFlagBulk', { fixture: 'optional' }, false);
     await runBundle(maplibreV5Fixture, 'map', bundleEntries.map, false, 5);
     await runBundle(optionalFixture, 'migratedX', { fixture: 'optional' }, false);
     await verifyResolvedMigrationBrowser({

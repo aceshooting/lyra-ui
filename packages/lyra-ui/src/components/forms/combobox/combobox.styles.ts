@@ -1,5 +1,5 @@
 import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
-import { activeFill, activeTint, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { formControlActionRow, activeFill, activeTint, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
@@ -337,17 +337,13 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
   }
 
-  /* no-hover-state: [part='expand-icon'] is a decorative aria-hidden dropdown indicator -- the
-     whole [part='combobox'] row opens the listbox, so the glyph owes no pointer feedback.
-     [part='clear-button'] shares this rule but is a real button with its own :hover further down.
-     */
+  .clear-action { ${formControlActionRow} }
   [part="clear-button"],
   [part="expand-icon"] {
     flex: 0 0 auto;
     display: inline-flex;
     border: none;
     background: none;
-    cursor: pointer;
     color: var(--lr-color-text-quiet);
     padding: var(--lr-space-xs);
     ${iconCentring}
@@ -373,6 +369,7 @@ export const styles = css`
      24px WCAG 2.5.8 minimum), matching lr-input's/lr-date-input's own clear-button ladder so a
      compact combobox row does not get forced to the full 40px floor. */
   [part="clear-button"] {
+    cursor: pointer;
     font: inherit;
     min-inline-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
     min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
@@ -456,7 +453,6 @@ export const styles = css`
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     inline-size: max-content;
-    padding: var(--lr-space-xs);
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts). The popup is the
        public arm the private trigger pair never had: retinting it no longer means retinting the
        page surface every card and input reads. */
@@ -523,9 +519,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     inline-size: 100%;
-    padding: var(--lr-space-xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid transparent;
-    border-radius: var(--lr-radius);
     background: none;
     color: inherit;
     font: inherit;

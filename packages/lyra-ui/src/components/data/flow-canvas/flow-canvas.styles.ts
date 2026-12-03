@@ -190,11 +190,17 @@ export const styles = css`
     opacity: 0.6;
   }
   [part='edge-label'] {
-    fill: var(--lr-color-text);
-    font: var(--lr-font-size-xs) / 1 var(--lr-font);
-    text-anchor: middle;
-    stroke: var(--lr-color-surface);
-    stroke-width: var(--lr-size-3px);
+    color: var(--lr-color-text);
+    font: var(--lr-font-size-xs) / 1.25 var(--lr-font);
+    overflow: visible;
+    pointer-events: none;
+  }
+  .edge-caption {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: center;
+    text-shadow: 0 0 var(--lr-size-3px) var(--lr-color-surface);
   }
   .limits {
     display: grid;

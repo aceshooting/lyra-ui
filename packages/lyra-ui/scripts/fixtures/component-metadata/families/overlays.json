@@ -2,7 +2,8 @@
   "family": "overlays",
   "assignments": {
     "new-component-experimental": [
-      "lr-help"
+      "lr-help",
+      "lr-notification-list"
     ],
     "published-stable": [
       "lr-badge",

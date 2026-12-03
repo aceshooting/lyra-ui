@@ -8,14 +8,17 @@ export const styles = css`
     ${containerHost}
   }
   [part='list'] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--lr-space-s);
     margin: 0;
     padding: 0;
     list-style: none;
   }
   [part~='claim'] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     min-inline-size: 0;
     overflow: hidden;
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
@@ -54,7 +57,8 @@ export const styles = css`
   }
   [part='claim-trigger'] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     gap: var(--lr-space-s);
     align-items: center;
     inline-size: 100%;
@@ -87,6 +91,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     white-space: nowrap;
   }
+  [part='explanation'], [part='evidence'] { grid-column: 1 / -1; }
   [part='explanation'] {
     margin: 0;
     padding: 0 var(--lr-space-s) var(--lr-space-s);
@@ -108,8 +113,8 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   @container ${compactContainerQuery} {
-    [part='claim-trigger'] {
-      grid-template-columns: 1fr;
+    [part='list'], [part='claim-trigger'] {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   [part='limit'] {

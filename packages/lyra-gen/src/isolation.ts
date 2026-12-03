@@ -47,7 +47,7 @@ export const ISOLATABLE_SCHEMA_CODES: readonly string[] = Object.freeze([
  */
 export const BOUNDARY_DIAGNOSTIC_CODES: readonly string[] = Object.freeze([
   'json.accessor', 'json.array', 'json.cycle', 'json.duplicate-key', 'json.key', 'json.number', 'json.prototype', 'json.syntax', 'json.type', 'json.unreadable',
-  'limit.array', 'limit.bytes', 'limit.depth', 'limit.keys', 'limit.nodes', 'limit.string', 'limit.validation',
+  'limit.array', 'limit.bytes', 'limit.component-depth', 'limit.components', 'limit.depth', 'limit.keys', 'limit.nodes', 'limit.string', 'limit.validation',
   'view.invalid', 'view.catalog', 'view.member',
   'identity.invalid', 'identity.duplicate', 'identity.binding',
   'binding.invalid', 'binding.unknown', 'binding.pointer', 'action.unknown',
@@ -144,6 +144,7 @@ export function validatePatchedView(next: import('./types.js').LyraGenView, prev
 
 /** One recorded effect of validating a node subtree, replayed in order when the subtree recurs. */
 type ValidationEvent =
+  | { readonly kind: 'component'; readonly path: string; readonly depth: number }
   | { readonly kind: 'issue'; readonly code: string; readonly path: string; readonly message: string; readonly hint: string | undefined; readonly boundary: boolean }
   | { readonly kind: 'id'; readonly id: string; readonly path: string; readonly duplicate: boolean }
   | { readonly kind: 'binding'; readonly pointer: string; readonly path: string; readonly unique: boolean }
@@ -215,7 +216,7 @@ export function validateCanonicalView(input: unknown, catalog: import('./types.j
 }
 
 /** Returns undefined only with a cache, when the incremental pass cannot prove an identical result. */
-function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions, limits: Readonly<import('./types.js').LyraGenLimits>, allowedMarkers: ReadonlySet<string>, cache: ViewValidationCache | undefined): import('./types.js').LyraGenValidationResult | undefined {
+function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions, limits: Readonly<Required<import('./types.js').LyraGenLimits>>, allowedMarkers: ReadonlySet<string>, cache: ViewValidationCache | undefined): import('./types.js').LyraGenValidationResult | undefined {
   const admitted = admitJson(input, limits, cache?.nodes).result;
   if (!admitted.ok) return cache ? undefined : admitted;
   const view = admitted.value;
@@ -312,6 +313,18 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const URL_SINK_HINT = 'Remove this entry; URL properties accept only literal values that the content policy admits.';
   const POINTER_HINT = 'Use a JSON Pointer string that starts with "/", for example "/filters/region".';
   const MAPPING_HINT = 'Use an object mapping declared property names to JSON Pointer strings, for example {"value": "/filters/region"}.';
+  let componentCount = 0;
+  let componentFailure: LyraGenDiagnostic | undefined;
+  const countComponent = (path: string, depth: number): void => {
+    const code = depth > limits.maxComponentDepth ? 'limit.component-depth'
+      : ++componentCount > limits.maxComponents ? 'limit.components' : undefined;
+    if (code) {
+      componentFailure = { code, path, severity: 'error', message: code === 'limit.components'
+        ? 'The view exceeds the component count limit.' : 'The view exceeds the component nesting limit.' };
+      throw ABORT;
+    }
+    log?.push({ kind: 'component', path, depth });
+  };
   /** Re-apply a recorded subtree in order; cross-node checks run against this pass's state. */
   const replay = (record: VisitRecord): JsonValue | undefined => {
     const start = log!.length;
@@ -319,6 +332,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     for (let index = record.start; index < record.end; index++) {
       const event = record.log[index]!;
       switch (event.kind) {
+        case 'component': countComponent(event.path, event.depth); break;
         case 'issue': issue(event.code, event.path, event.message, event.hint, event.boundary); break;
         case 'id': if (claimId(event.id, event.path) !== event.duplicate) differs = true; break;
         case 'binding': if (claimBinding(event.pointer, event.path) !== event.unique) differs = true; break;
@@ -335,21 +349,22 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     return record.result;
   };
   /** Validate one node, replaying a recorded subtree validated in the same context. */
-  const visit = (value: JsonValue | undefined, path: string, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
-    if (!cache || expanded || !object(value) || (parent !== undefined && typeof parent.type !== 'string')) return visitNode(value, path, parent, inForm, expanded);
+  const visit = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
+    if (!cache || expanded || !object(value) || (parent !== undefined && typeof parent.type !== 'string')) return visitNode(value, path, depth, parent, inForm, expanded);
     const key = `${path}\u0000${parent === undefined ? '' : `:${parent.type}`}\u0000${inForm ? 1 : 0}${inTemplateAt(path) ? 1 : 0}\u0000${view['surfaceId'] as string}`;
     const records = cache.visits.get(value);
     const found = records?.find(record => record.key === key);
     if (found) return replay(found);
     const start = log!.length;
     const before = expansions;
-    const result = visitNode(value, path, parent, inForm, expanded);
+    const result = visitNode(value, path, depth, parent, inForm, expanded);
     const record: VisitRecord = { key, log: log!, start, end: log!.length, result, expanded: expansions !== before };
     if (records) records.push(record); else cache.visits.set(value, [record]);
     return result;
   };
   /** Validate one node; returns the node to keep (the block's expansion, a rebuilt parent, or the input). `expanded` skips identity registration for a block's own replacement. */
-  const visitNode = (value: JsonValue | undefined, path: string, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
+  const visitNode = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
+    if (!expanded) countComponent(path, depth);
     if (!object(value)) { issue('node.invalid', path, 'Expected a node object.', 'Each node is an object with at least an id and a catalog type.'); return value; }
     const startErrors = errorCount;
     if (Object.keys(value).some(key => !isNodeMember(key))) issue('node.member', path, 'Unknown node member.', unknownNameHint(Object.keys(value).find(key => !isNodeMember(key)), [...nodeMembers], 'Node members', ''));
@@ -509,7 +524,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (expanded) issue('block.expansion', path, 'Block expansion cannot produce another expandable block.', undefined, true);
       else {
         if (Array.isArray(value['children']) && value['children'].length) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', 'Remove children; this block takes its content from its properties.');
-        if (errorCount === startErrors) return expand(value, component.expand, path, parent, inForm);
+        if (errorCount === startErrors) return expand(value, component.expand, path, depth, parent, inForm);
       }
     }
     if (value['children'] !== undefined) {
@@ -518,7 +533,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (value['children'].length && !component.children) issue('children.forbidden', `${path}/children`, 'This component does not accept children.', `Remove children; place them in a sibling container${component.text ? ', or use text' : ''}.`);
         const next = value['children'].map((child, index) => {
           if (Array.isArray(component.children) && object(child) && !component.children.includes(child['type'] as string)) issue('children.type', `${path}/children/${index}`, 'Child component type is not allowed here.', unknownNameHint(child['type'], component.children, 'Allowed child types', 'This component accepts no children.'));
-          return visit(child, `${path}/children/${index}`, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
+          return visit(child, `${path}/children/${index}`, depth + 1, value as unknown as LyraGenNode, inForm || component.tag === 'form') ?? child;
         });
         if (next.some((child, index) => child !== (value['children'] as JsonValue[])[index])) return Object.freeze({ ...value, children: Object.freeze(next) });
       }
@@ -526,7 +541,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     return value;
   };
   /** Run a trusted block expansion for a node whose own members are already valid, then validate the result in its place. */
-  const expand = (value: Record<string, JsonValue>, run: (node: LyraGenNode) => LyraGenNode, path: string, parent: LyraGenNode | undefined, inForm: boolean): JsonValue | undefined => {
+  const expand = (value: Record<string, JsonValue>, run: (node: LyraGenNode) => LyraGenNode, path: string, depth: number, parent: LyraGenNode | undefined, inForm: boolean): JsonValue | undefined => {
     expansions++;
     let produced: unknown;
     try { produced = run(value as unknown as LyraGenNode); } catch (error) {
@@ -542,10 +557,11 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (result['id'] !== value['id']) { issue('block.expansion', path, 'An expanded block must retain its identity.', undefined, true); return value; }
     if (Array.isArray(result['children']) && result['children'].some((child, index) => object(child) && child['id'] !== `${value['id'] as string}--${index}`)) { issue('block.expansion', path, 'Expanded children must use the identities <id>--<index>.', undefined, true); return value; }
     addExpansion(path);
-    return visit(result, path, parent, inForm, true);
+    return visit(result, path, depth, parent, inForm, true);
   };
   let root: JsonValue | undefined;
-  try { root = visit(view['root'], '/root'); } catch (error) {
+  try { root = visit(view['root'], '/root', 1); } catch (error) {
+    if (componentFailure) return { ok: false, diagnostics: [componentFailure] };
     if (error === ABORT) return undefined;
     throw error;
   }

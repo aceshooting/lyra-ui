@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Breite der Spalte {label} ändern',
   calendarPreviousMonth: 'Voriger Monat',
   calendarNextMonth: 'Nächster Monat',
+  calendarPreviousYear: 'Vorheriges Jahr',
+  calendarNextYear: 'Nächstes Jahr',
+  calendarOpenMonth: '{month} öffnen',
+  calendarDayEvents: {
+    one: '{count} Termin',
+    other: '{count} Termine',
+  },
   paginationPage: 'Seite',
   paginationJumpToPage: 'Zu Seite {page} springen',
   paginationPageSize: 'Einträge pro Seite',

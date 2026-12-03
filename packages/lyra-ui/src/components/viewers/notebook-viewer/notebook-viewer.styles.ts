@@ -35,7 +35,7 @@ export const styles = css`
      semantics; the part token is what the stylesheet keys off. */
   lr-virtual-list::part(cell) {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: var(--lr-size-4rem) minmax(0, 1fr);
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
@@ -86,7 +86,8 @@ export const styles = css`
     ${focusRingOffsetInset}
   }
   lr-virtual-list::part(cell-gutter) {
-    min-inline-size: var(--lr-size-4rem);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     color: var(--lr-color-text-quiet);
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-xs);

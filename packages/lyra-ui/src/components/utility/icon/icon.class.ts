@@ -16,9 +16,10 @@ import {
   getIconLibrary,
   ICON_DEFAULTS_CHANGED,
   subscribeIconLibrary,
+  type LyraIconLibraryMutator,
 } from './icon-library.js';
 import { resolveSpriteSheetHref } from './icon-sprite.js';
-import { acquireSanitizedIconResource, IconResourceError } from './icon-resource.js';
+import { acquireSanitizedIconResource, IconResourceError, sanitizeInlineIconResource } from './icon-resource.js';
 import { styles } from './icon.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -93,8 +94,9 @@ export interface LyraIconEventMap {
 
 /** `<lr-icon>` — an SVG icon primitive. Renders a built-in named path with no network access at
  * all, or resolves a name through a registered icon library, or fetches one SVG document from
- * `src`. Remote markup is byte-capped, sanitized with DOMPurify, and rendered only if the whole
- * pipeline succeeds; anything else fails closed with a localized alert and no partial markup.
+ * `src`. A library registered with `inlineSvg: true` resolves complete SVG documents bundled by
+ * the application. Resolved markup is byte-capped and sanitized with DOMPurify before rendering.
+ * Failed loads display a localized alert and render no partial markup.
  * Matching loads share a bounded cache of canonical sanitized SVGs. Each instance deep-clones the
  * canonical node before its trusted library mutator runs, so cached state is never mutated.
  * The mirrored upstreams' icon-name vocabularies are not bundled. The default library contains
@@ -104,9 +106,10 @@ export interface LyraIconEventMap {
  * library is registered, including through `registerIconLibrary('default', { resolver })`.
  * @customElement lr-icon
  * @slot - Optional custom SVG/path content when no `name`, `path`, `library`, or `src` resolves.
- * @event lr-load - A remote icon finished loading and is in the DOM. `detail: { src }`.
- * @event lr-error - A remote icon could not be resolved, fetched, or sanitized.
- *   `detail: { src, error }`.
+ * @event lr-load - A resolved icon finished loading. `detail: { src }` uses the icon name for
+ *   inline assets and the URL for fetched icons and sprite references.
+ * @event lr-error - An icon could not be resolved, fetched, or sanitized.
+ *   `detail: { src, error }` uses the icon name for inline assets.
  * @csspart svg - The rendered SVG, whether built-in or fetched.
  * @csspart use - Every `<use>` element in the rendered SVG.
  * @csspart error - The visually hidden, `aria-hidden` mirror shown when a remote icon fails. The
@@ -252,7 +255,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       queueMicrotask(() => {
         if (this.isConnected) this.syncCustomNodes();
       });
-      if (this.hasRemoteSource()) this.scheduleAfterUpdate(() => void this.load());
+      if (this.hasResolvedSource()) this.scheduleAfterUpdate(() => void this.load());
     }
   }
 
@@ -365,7 +368,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     return this.getAttribute('aria-label') ?? this.label;
   }
 
-  private hasRemoteSource(): boolean {
+  private hasResolvedSource(): boolean {
     return Boolean(this.src || (this.name && this.library && getIconLibrary(this.library)));
   }
 
@@ -386,7 +389,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       return;
     }
 
-    // Only a remote load can fail; mount the region before any failure text.
+    // Mount the region before any resource failure text.
     this.errorAnnouncementSink.current('assertive');
     this.fetchState = { kind: 'loading' };
     let source = this.src;
@@ -398,7 +401,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
           this.variant || getDefaultIconVariant(),
         );
         if (!this.isConnected || generation !== this.generation) return;
-        if (typeof source !== 'string') throw new TypeError('icon resolver did not return a URL');
+        if (typeof source !== 'string') throw new TypeError('icon resolver did not return a string');
       }
     } catch (error) {
       await this.fail('load', generation, this.name, error);
@@ -406,6 +409,19 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     }
     if (!source) {
       if (this.isConnected && generation === this.generation) this.fetchState = { kind: 'idle' };
+      return;
+    }
+
+    if (library?.inlineSvg) {
+      const name = this.name;
+      try {
+        if (library.spriteSheet) throw new TypeError('inline SVG and sprite sheet modes cannot be combined');
+        const canonical = await sanitizeInlineIconResource(source);
+        await this.publishSanitizedIcon(canonical, generation, name, library.mutator);
+      } catch (error) {
+        const reason = error instanceof IconResourceError ? error.reason : 'load';
+        await this.fail(reason, generation, name, error);
+      }
       return;
     }
 
@@ -438,27 +454,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       lease = acquireSanitizedIconResource(fetchTarget);
       this.resourceLease = lease;
       const canonical = await lease.promise;
-      if (!this.isConnected || generation !== this.generation) return;
-      if (!canonical) {
-        // A valid response that simply has nothing to draw is not a failure.
-        this.fetchState = { kind: 'empty' };
-        await this.updateComplete;
-        if (!this.isConnected || generation !== this.generation) return;
-        this.emit('lr-load', { src: safeSource });
-        return;
-      }
-
-      // The shared cache owns an immutable canonical sanitized node. Every instance gets a deep
-      // clone before trusted library code may adjust it, so one mutator cannot poison another
-      // library, a direct `src`, or a later cache hit.
-      const node = this.ownerDocument.importNode(canonical, true) as SVGSVGElement;
-      library?.mutator?.(node);
-      if (!this.isConnected || generation !== this.generation) return;
-
-      this.fetchState = { kind: 'loaded', node };
-      await this.updateComplete;
-      if (!this.isConnected || generation !== this.generation) return;
-      this.emit('lr-load', { src: safeSource });
+      await this.publishSanitizedIcon(canonical, generation, safeSource, library?.mutator);
     } catch (error) {
       const reason = error instanceof IconResourceError ? error.reason : 'load';
       await this.fail(reason, generation, safeSource, error);
@@ -466,6 +462,27 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       if (this.resourceLease === lease) this.resourceLease = undefined;
       lease?.release();
     }
+  }
+
+  private async publishSanitizedIcon(
+    canonical: SVGSVGElement | null,
+    generation: number,
+    src: string,
+    mutator: LyraIconLibraryMutator | undefined,
+  ): Promise<void> {
+    if (!this.isConnected || generation !== this.generation) return;
+    if (canonical) {
+      // Import a private clone into the instance's document before running trusted consumer code.
+      const node = this.ownerDocument.importNode(canonical, true) as SVGSVGElement;
+      mutator?.(node);
+      if (!this.isConnected || generation !== this.generation) return;
+      this.fetchState = { kind: 'loaded', node };
+    } else {
+      this.fetchState = { kind: 'empty' };
+    }
+    await this.updateComplete;
+    if (!this.isConnected || generation !== this.generation) return;
+    this.emit('lr-load', { src });
   }
 
   private async fail(reason: IconErrorReason, generation: number, src: string, error: unknown): Promise<void> {

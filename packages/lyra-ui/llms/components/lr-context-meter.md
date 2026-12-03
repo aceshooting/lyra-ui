@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 19 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-context-meter-segment-color`; `segment`: `--lr-context-meter-segment-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -151,7 +151,12 @@ legitimately clickable in a budget meter. Also `limit` (the notice showing how m
 
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
-two can never disagree. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
+two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap shorthand
+(default `var(--lr-space-2xs) var(--lr-space-s)`). `--lr-context-meter-legend-font-size` (default
+`var(--lr-font-size-xs)`) and `--lr-context-meter-legend-color` (default `var(--lr-color-text-quiet)`)
+style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
+the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
+absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
 sizes a legend chip on both axes. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default

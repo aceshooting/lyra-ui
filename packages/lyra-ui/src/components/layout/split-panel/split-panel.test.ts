@@ -1689,3 +1689,68 @@ it('renders the start position without inline style attribute writes (style-src 
   expect(value.endsWith('%')).to.equal(true);
   expect(Number.parseFloat(value)).to.be.closeTo(40, 0.5);
 });
+
+describe('divider storage and reset', () => {
+  const name = 'split-panel-layout-test';
+  const key = `lr-split-panel:${name}:position`;
+  let previous: string | null;
+  beforeEach(() => { previous = localStorage.getItem(key); localStorage.removeItem(key); });
+  afterEach(() => {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  });
+
+  it('restores a committed percentage on a new mount and respects an explicit default-valued binding', async () => {
+    const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} default-position="30"
+      style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    expect(split.position).to.be.closeTo(30, 0.01);
+    keydown(split, 'ArrowRight');
+    const restored = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} default-position="30"
+      style="inline-size:600px;block-size:100px"></lr-split-panel>`);
+    expect(restored.position).to.be.closeTo(31, 0.01);
+    const controlled = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} .position=${50}
+      style="inline-size:600px;block-size:100px"></lr-split-panel>`);
+    expect(controlled.position).to.be.closeTo(50, 0.01);
+  });
+
+  it('restores pixels from the primary edge and routes both reset gestures through the cancelable resize', async () => {
+    const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} primary="end" dir="rtl"
+      default-position="25" style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    keydown(split, 'ArrowRight');
+    const pixels = split.positionInPixels;
+    const restored = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} primary="end" dir="rtl"
+      default-position="25" style="inline-size:600px;block-size:100px"></lr-split-panel>`);
+    expect(restored.positionInPixels).to.be.closeTo(pixels, 1);
+    let resets = 0;
+    restored.addEventListener('lr-reset', () => resets++);
+    restored.addEventListener('lr-resize-request', event => event.preventDefault(), { once: true });
+    keydown(restored, 'Enter');
+    expect(resets).to.equal(0);
+    expect(restored.positionInPixels).to.be.closeTo(pixels, 1);
+    divider(restored).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(resets).to.equal(1);
+    expect(restored.position).to.be.closeTo(25, 0.01);
+    restored.position = 40;
+    keydown(restored, 'Enter');
+    expect(resets).to.equal(2);
+    expect(restored.position).to.be.closeTo(25, 0.01);
+    restored.disabled = true;
+    restored.position = 40;
+    keydown(restored, 'Enter');
+    divider(restored).dispatchEvent(new MouseEvent('dblclick'));
+    expect(resets).to.equal(2);
+    expect(restored.position).to.be.closeTo(40, 0.01);
+  });
+
+  it('ignores malformed storage and leaves reset gestures inert without a default', async () => {
+    localStorage.setItem(key, '{"version":1,"primary":null,"value":105}');
+    const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name}
+      style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    expect(split.position).to.equal(50);
+    split.position = 60;
+    divider(split).dispatchEvent(new MouseEvent('dblclick'));
+    keydown(split, 'Enter');
+    expect(split.position).to.equal(60);
+    expect(localStorage.getItem(key)).to.equal('{"version":1,"primary":null,"value":105}');
+  });
+});

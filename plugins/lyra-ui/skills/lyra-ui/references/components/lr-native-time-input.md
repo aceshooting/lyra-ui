@@ -88,7 +88,8 @@ discarding intrinsic validity; `resetValidity()` clears only that consumer layer
 the current intrinsic constraints, leaving `value`/`defaultValue` and prior interaction state
 unchanged.
 
-**Events:** native-style `input` and `change`; bubbling, composed `focus` and `blur` bridges; the
+**Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
+native-style `input` and `change`; bubbling, composed `focus` and `blur` bridges; the
 `lr-input` / `lr-change` aliases with `{ value }`;
 `lr-clear` after the inherited clear action; and `lr-invalid` when a validity check fails. It also inherits `lr-input-settled` (`detail: { value }`, non-cancelable), which fires once
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`

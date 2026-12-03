@@ -236,6 +236,14 @@ export const formControlIconHitTarget = css`
   min-block-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), var(--lr-form-control-height)));
 `;
 
+/** Keeps an in-flow action centered on a wrapping field row without adding its hit target to the row height. */
+export const formControlActionRow = css`
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: max(0px, calc(var(--lr-form-control-height) - 2 * var(--lr-form-control-padding-block) - 2 * var(--lr-border-width-thin)));
+`;
+
 /** Selectors for {@link disclosureChevron}; author-controlled CSS, never user input. */
 export interface DisclosureChevronSelectors {
   /** The chevron glyph wrapper. */

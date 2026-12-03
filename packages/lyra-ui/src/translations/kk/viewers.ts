@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Алдыңғы слайд',
   pptxViewerNextSlide: 'Келесі слайд',
   pptxViewerSlideOf: 'Слайд {current}, барлығы {total}',
+  openapiViewerTryIt: 'Сынап көру',
   documentViewerLabel: 'Құжатты қарау құралы',
   documentViewerMissingSanitizer: 'Қауіпсіз көрсету үшін бұл қарау құралына қосымша «dompurify» бумасын орнату қажет.',
   docxViewerLabel: 'Word құжаты',

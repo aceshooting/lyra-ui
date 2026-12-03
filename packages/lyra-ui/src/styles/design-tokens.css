@@ -27,12 +27,12 @@
     --lr-theme-color-brand-on-normal: rgb(0 0 0);
     --lr-theme-color-brand-on-quiet: rgb(0 0 0);
     --lr-theme-color-chart-1: #0e006e;
-    --lr-theme-color-chart-2: #4d011a;
-    --lr-theme-color-chart-3: #862002;
-    --lr-theme-color-chart-4: #503983;
-    --lr-theme-color-chart-5: #315fdd;
-    --lr-theme-color-chart-6: #935e7c;
-    --lr-theme-color-chart-7: #de6906;
+    --lr-theme-color-chart-2: #315fdd;
+    --lr-theme-color-chart-3: #4d011a;
+    --lr-theme-color-chart-4: #935e7c;
+    --lr-theme-color-chart-5: #862002;
+    --lr-theme-color-chart-6: #de6906;
+    --lr-theme-color-chart-7: #503983;
     --lr-theme-color-chart-8: #8f81d3;
     --lr-theme-color-chart-diverging-1: #9a3412;
     --lr-theme-color-chart-diverging-2: #f5f5f5;
@@ -117,6 +117,7 @@
     --lr-theme-font-weight-medium: 500;
     --lr-theme-font-weight-normal: 400;
     --lr-theme-font-weight-semibold: 600;
+    --lr-theme-form-control-font-size: initial;
     --lr-theme-form-control-height-2xs: 1.25rem;
     --lr-theme-form-control-height-l: 2.5rem;
     --lr-theme-form-control-height-m: 2.25rem;
@@ -146,6 +147,8 @@
     --lr-theme-otp-input-segment-size: 2.5em;
     --lr-theme-popover-viewport-clamp: 92vw;
     --lr-theme-scroll-fade-size: 2rem;
+    --lr-theme-scroll-region-hover-outline-color: initial;
+    --lr-theme-scroll-region-hover-outline-width: initial;
     --lr-theme-shadow-color: 0 0 0;
     --lr-theme-shadow-l: 0 10px 15px -3px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.1), 0 4px 6px -4px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.1);
     --lr-theme-shadow-m: 0 4px 6px -1px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.1), 0 2px 4px -2px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.1);
@@ -400,6 +403,7 @@
     --lr-theme-font-weight-medium: 500;
     --lr-theme-font-weight-normal: 400;
     --lr-theme-font-weight-semibold: 600;
+    --lr-theme-form-control-font-size: initial;
     --lr-theme-form-control-height-2xs: 1.25rem;
     --lr-theme-form-control-height-l: 2.5rem;
     --lr-theme-form-control-height-m: 2.25rem;
@@ -429,6 +433,8 @@
     --lr-theme-otp-input-segment-size: 2.5em;
     --lr-theme-popover-viewport-clamp: 92vw;
     --lr-theme-scroll-fade-size: 2rem;
+    --lr-theme-scroll-region-hover-outline-color: initial;
+    --lr-theme-scroll-region-hover-outline-width: initial;
     --lr-theme-shadow-color: 0 0 0;
     --lr-theme-shadow-l: 0 10px 15px -3px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.3), 0 4px 6px -4px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.3);
     --lr-theme-shadow-m: 0 4px 6px -1px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.3), 0 2px 4px -2px rgb(var(--lr-theme-shadow-color, 0 0 0) / 0.3);

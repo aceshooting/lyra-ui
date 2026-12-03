@@ -340,6 +340,9 @@ describe('lr-artifact-panel', () => {
       expect(((await next) as CustomEvent<{ versionId: string }>).detail.versionId).to.equal('v2');
       await el.updateComplete;
       expect(announcements).to.deep.equal(['Version 1 of 3', 'Version 2 of 3']);
+      el.addEventListener('lr-version-change', () => { el.activeVersionId = 'v3'; }, { once: true });
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="version-previous"]')!.click();
+      expect(announcements.at(-1)).to.equal('Version 3 of 3');
     } finally {
       live.announce = original;
     }

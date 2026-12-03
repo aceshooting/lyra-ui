@@ -20,3 +20,19 @@ it('serves the nested navigation and current page before hydration and updates s
   await panel.updateComplete;
   expect(panel.shadowRoot!.querySelector('a[aria-current="page"]')?.getAttribute('href')).to.equal('/research');
 });
+
+it('marks a current structural row before and after hydration', async () => {
+  const template = html`
+    <lr-subagent-panel selected-run-id="summary" .navigationRuns=${[
+      { id: 'summary', label: 'Summary', detail: 'Three completed runs' },
+    ]}></lr-subagent-panel>
+  `;
+  const server = await ssrStaticDocument(template);
+  const serverRow = server.querySelector('lr-subagent-panel')!.shadowRoot!.querySelector('li');
+  expect(serverRow?.getAttribute('aria-current')).to.equal('true');
+
+  const panel = await ssrFixture<LyraSubagentPanel>(template);
+  const row = panel.shadowRoot!.querySelector('li');
+  expect(row?.getAttribute('aria-current')).to.equal('true');
+  expect(row?.querySelector('[part="detail"]')?.textContent).to.equal('Three completed runs');
+});

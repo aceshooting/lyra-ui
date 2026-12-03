@@ -3,8 +3,11 @@ import {
   applyLyraStyleScope,
   createLyraThemeBootstrap,
   getLyraStyle,
+  exportLyraStyle,
+  importLyraStyle,
   lyraThemeBootstrap,
   setLyraStyle,
+  resetLyraStyle,
   startLyraStyle,
   type LyraAccentBackground,
   type LyraMode,
@@ -776,6 +779,103 @@ describe('startLyraStyle', () => {
     window.matchMedia = originalMatchMedia;
   });
 
+  it('uses the bootstrap storage key for reads, updates and resets until the next start', () => {
+    const key = 'theme-test-profile';
+    const original = localStorage.getItem(key);
+    const defaultRecord = JSON.stringify({ version: 2, mode: 'system' });
+    try {
+      localStorage.setItem(STORAGE_KEY, defaultRecord);
+      localStorage.setItem(key, JSON.stringify({ version: 2, mode: 'dark' }));
+      new Function(createLyraThemeBootstrap({ storageKey: key }))();
+      expect(document.documentElement.getAttribute('data-lr-mode')).to.equal('dark');
+      watchStorageWrites();
+      expect(startLyraStyle({ storageKey: key }).mode).to.equal('dark');
+      expect(writes).to.deep.equal([]);
+      setLyraStyle({ mode: 'light' });
+      expect(getLyraStyle().mode).to.equal('light');
+      expect(JSON.parse(localStorage.getItem(key)!).mode).to.equal('light');
+      resetLyraStyle(['mode']);
+      expect(JSON.parse(localStorage.getItem(key)!).mode).to.equal('system');
+      expect(localStorage.getItem(STORAGE_KEY)).to.equal(defaultRecord);
+      localStorage.removeItem(key);
+      expect(getLyraStyle().mode).to.equal('system');
+      startLyraStyle();
+      setLyraStyle({ mode: 'dark' });
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).mode).to.equal('dark');
+      expect(localStorage.getItem(key)).to.equal(null);
+    } finally {
+      startLyraStyle();
+      if (original === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, original);
+    }
+  });
+
+  it('restores saved axes over host defaults before paint and at runtime, then resets selected axes', async () => {
+    const response = await fetch(new URL('../density.css', import.meta.url));
+    if (!response.ok) throw new Error('Missing density stylesheet fixture');
+    const densitySheet = new CSSStyleSheet();
+    densitySheet.replaceSync(await response.text());
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, densitySheet];
+    const defaults = { look: 'shadcn', surface: 'solid', density: 'compact', mode: 'light', accent: null } as const;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, mode: 'dark', density: 'unknown' }));
+    try {
+      watchStorageWrites();
+      new Function(createLyraThemeBootstrap({ defaults }))();
+      const root = document.documentElement;
+      const attributes = () => ['look', 'surface', 'density', 'mode', 'accent'].map(axis => root.getAttribute('data-lr-' + axis));
+      expect(attributes()).to.deep.equal(['shadcn', 'solid', 'compact', 'dark', 'none']);
+      const style = startLyraStyle({ defaults });
+      expect(attributes()).to.deep.equal(['shadcn', 'solid', 'compact', 'dark', 'none']);
+      expect(style.accent).to.equal(null);
+      expect(writes).to.deep.equal([]);
+      setLyraStyle({ density: 'touch' });
+      expect(resetLyraStyle(['mode']).mode).to.equal('light');
+      expect(getLyraStyle().density).to.equal('touch');
+      expect(resetLyraStyle().density).to.equal('compact');
+    } finally {
+      localStorage.removeItem(STORAGE_KEY);
+      startLyraStyle();
+    }
+  });
+
+  it('round-trips optional axes as one validated preset and leaves historical profiles sparse', () => {
+    const key = 'lyra-test-optional-profile';
+    const original = localStorage.getItem(key);
+    const root = document.documentElement;
+    const language = root.lang;
+    try {
+      localStorage.removeItem(key);
+      expect(startLyraStyle({ storageKey: key }).shape).to.equal(undefined);
+      const old = JSON.parse(exportLyraStyle());
+      expect(old).not.to.have.property('shape');
+      root.lang = 'ja';
+      setLyraStyle({ shape: 'square', elevation: 'flat', typography: 'automatic', chartPalette: 'material', contrast: 'more', motion: 'reduce' });
+      const json = exportLyraStyle();
+      const saved = JSON.parse(json);
+      expect(saved.typography).to.equal('automatic');
+      expect(root.getAttribute('data-lr-motion')).to.equal('reduce');
+      expect(getComputedStyle(root).getPropertyValue('--lr-theme-font-family-body')).to.contain('Noto Sans JP');
+      root.lang = 'ko';
+      expect(getComputedStyle(root).getPropertyValue('--lr-theme-font-family-body')).to.contain('Noto Sans KR');
+      expect(getComputedStyle(root).getPropertyValue('--lr-theme-border-radius-button').trim()).to.equal('0px');
+      expect(getComputedStyle(root).getPropertyValue('--lr-theme-shadow-m').trim()).to.equal('none');
+      resetLyraStyle(['shape', 'motion']);
+      expect(root.hasAttribute('data-lr-shape')).to.equal(false);
+      expect(getLyraStyle().motion).to.equal(undefined);
+      expect(importLyraStyle(json).chartPalette).to.equal('material');
+      for (const bad of [JSON.stringify({ ...saved, motion: 'force' }), JSON.stringify({ ...saved, version: 3 }), 'x'.repeat(2097153)]) {
+        expect(() => importLyraStyle(bad)).to.throw();
+        expect(exportLyraStyle()).to.equal(json);
+      }
+      expect(importLyraStyle(JSON.stringify(old)).elevation).to.equal(undefined);
+    } finally {
+      root.lang = language;
+      startLyraStyle();
+      if (original === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, original);
+    }
+  });
+
   it('adopts the default System style and follows the OS without creating a saved record', () => {
     resetRoot();
     watchStorageWrites();
@@ -1325,6 +1425,16 @@ describe('lyraThemeBootstrap script-tag configuration', () => {
     expect(() => withCurrentScript(null, () => new Function(lyraThemeBootstrap)())).to.not.throw();
     expect(document.documentElement.getAttribute('data-theme')).to.equal('light');
     expect(document.documentElement.getAttribute('data-lr-theme')).to.equal('light');
+  });
+
+  it('reads the host defaults JSON from the classic script and ignores malformed JSON', () => {
+    withCurrentScript(scriptTag({ 'data-lr-theme-defaults': '{"density":"compact","accent":null}' }), () =>
+      new Function(lyraThemeBootstrap)());
+    expect(document.documentElement.getAttribute('data-lr-density')).to.equal('compact');
+    expect(document.documentElement.getAttribute('data-lr-accent')).to.equal('none');
+    withCurrentScript(scriptTag({ 'data-lr-theme-defaults': '{' }), () =>
+      new Function(createLyraThemeBootstrap({ defaults: { density: 'touch' } }))());
+    expect(document.documentElement.getAttribute('data-lr-density')).to.equal('touch');
   });
 
   it('reads a valid data-lr-theme-storage-key override from the hosting <script>', () => {

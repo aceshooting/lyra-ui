@@ -500,7 +500,8 @@ export function repairUnavailableControlFocus(
     if (branch || !rendersAsFocusTarget(candidate, ownerDocument.defaultView?.getComputedStyle(candidate).visibility)) continue;
     // The browser also enforces CSS visibility and closed native disclosure boundaries.
     candidate.focus();
-    if (deepActiveElementIn(ownerDocument) === candidate) return true;
+    const focused = deepActiveElementIn(ownerDocument);
+    if (focused === candidate || composedContains(candidate, focused)) return true;
   }
   return false;
 }

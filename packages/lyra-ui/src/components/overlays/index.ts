@@ -9,6 +9,7 @@ export * from '../lr-context-menu.js';
 export * from '../lr-dialog.js';
 export * from '../lr-drawer.js';
 export * from '../lr-empty.js';
+export * from '../lr-notification-list.js';
 export * from '../lr-kbd.js';
 export * from '../lr-dropdown.js';
 export * from '../lr-popover.js';

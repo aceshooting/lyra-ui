@@ -1,3 +1,6 @@
+import { GEMSTONE_LABEL_KEYS } from './internal/gemstone-labels.js';
+import type { GemstoneKey } from './theme/gemstones-data.js';
+import { resolveLyraString } from './internal/localization.js';
 import {
   getLyraLocale,
   getLyraLocaleDirection,
@@ -202,4 +205,10 @@ export function bridgeLyraLocale(options: LyraLocaleBridgeOptions = {}): LyraLoc
       localeBridgeStates.delete(target);
     }
   };
+}
+
+
+/** Resolve a built-in gemstone name using the host locale and optional message overrides. */
+export function localizedGemstoneName(host: Element, gemstone: GemstoneKey, overrides?: LyraLocaleStrings): string {
+  return resolveLyraString(host, GEMSTONE_LABEL_KEYS[gemstone], overrides);
 }

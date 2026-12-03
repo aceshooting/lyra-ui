@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Ujumbe umekamilika.',
   copyCode: 'Nakili msimbo',
   copyCodeIndexed: 'Nakili msimbo {index}',
-  copiedToClipboard: 'Imenakiliwa kwenye ubao wa kunakili',
   codeRegion: 'Msimbo',
   codeRegionIndexed: 'Msimbo {index}',
   codeRegionWithLanguage: 'Msimbo wa {language}',

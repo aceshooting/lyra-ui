@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { seriesPalette, translucentAreaColor } from './chart-colors.js';
+import { createSeriesColorScale, seriesPalette, translucentAreaColor } from './chart-colors.js';
 
 describe('chart theme color resolution', () => {
   it('reads the document theme when no scope is given and the fallback ramp for a null scope', () => {
@@ -37,4 +37,25 @@ describe('chart theme color resolution', () => {
       scope.remove();
     }
   });
+});
+
+it('shares a ranked color across filters and reads the current token in each theme scope', () => {
+  const order = ['Search', 'Referral', 'Direct'];
+  const scale = createSeriesColorScale(order, { maxNamed: 2 });
+  order.reverse();
+  expect(scale.fold('Search')).to.equal('Search');
+  expect(scale.fold('Direct')).to.equal(scale.otherKey);
+  expect(scale.fold('New')).to.equal(scale.otherKey);
+  expect(scale.colorOf('Direct')).to.equal('var(--lr-color-text-quiet)');
+  const swatch = document.createElement('span');
+  document.body.append(swatch);
+  try {
+    swatch.style.color = scale.colorOf('Referral');
+    for (const color of ['rgb(34, 48, 180)', 'rgb(184, 96, 142)']) {
+      swatch.style.setProperty('--lr-color-chart-2', color);
+      expect(getComputedStyle(swatch).color).to.equal(color);
+    }
+  } finally {
+    swatch.remove();
+  }
 });

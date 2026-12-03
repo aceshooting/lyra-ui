@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} ಕಾಲಮ್‌ನ ಗಾತ್ರ ಬದಲಿಸಿ',
   calendarPreviousMonth: 'ಹಿಂದಿನ ತಿಂಗಳು',
   calendarNextMonth: 'ಮುಂದಿನ ತಿಂಗಳು',
+  calendarPreviousYear: 'ಹಿಂದಿನ ವರ್ಷ',
+  calendarNextYear: 'ಮುಂದಿನ ವರ್ಷ',
+  calendarOpenMonth: '{month} ತೆರೆಯಿರಿ',
+  calendarDayEvents: {
+    one: '{count} ಕಾರ್ಯಕ್ರಮ',
+    other: '{count} ಕಾರ್ಯಕ್ರಮಗಳು',
+  },
   paginationPage: 'ಪುಟ',
   paginationJumpToPage: '{page}ನೇ ಪುಟಕ್ಕೆ ಹೋಗಿ',
   paginationPageSize: 'ಪ್ರತಿ ಪುಟಕ್ಕೆ ಐಟಂಗಳು',

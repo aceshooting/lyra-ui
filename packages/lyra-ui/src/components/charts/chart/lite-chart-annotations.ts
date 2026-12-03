@@ -2,6 +2,7 @@ import { nothing, svg, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraChartAnnotation } from './chart-types.js';
+import { categoryBandLabelPrefix, categoryBandLabelX } from './lite-chart-category-bands.js';
 
 type AxisProjection = {
   min: number;
@@ -16,6 +17,8 @@ interface AnnotationProjection {
   top: number;
   width: number;
   height: number;
+  fontSize: number;
+  locale: string | undefined;
 }
 
 export function renderLiteChartAnnotations(
@@ -36,6 +39,18 @@ export function renderLiteChartAnnotations(
     const right = plot.left + plot.width;
     const bottom = plot.top + plot.height;
     const label = normalizeLabel(annotation.label);
+    const inset = Math.min(plot.width / 2, 2);
+    const labelLeft = plot.left + inset;
+    const labelRight = right - inset;
+    const available = labelRight - labelLeft;
+    const center = horizontal ? plot.left + plot.width / 2 : start + length / 2;
+    const glyphWidth = Math.max(1, plot.fontSize * 1.5);
+    const characters = Math.floor(available / glyphWidth);
+    const visibleLabel = !label || label.length <= characters ? label
+      : `${categoryBandLabelPrefix(label, Math.max(0, characters - 1), plot.locale)}…`;
+    const labelX = categoryBandLabelX(center, labelLeft, labelRight,
+      Math.min(available, (visibleLabel?.length ?? 0) * glyphWidth));
+    const labelY = horizontal ? Math.max(plot.top + 3, start - plot.fontSize - 3) : plot.top + 3;
     return [svg`<g part="annotation" role=${label ? 'img' : nothing} aria-label=${label ?? nothing}
       aria-hidden=${label ? nothing : 'true'}
       style=${styleMap({ '--_lr-lite-chart-annotation-ink': `var(--lr-color-${annotation.tone ?? 'neutral'})` })}>
@@ -44,9 +59,10 @@ export function renderLiteChartAnnotations(
             y1=${horizontal ? first : plot.top} y2=${horizontal ? first : bottom}></line>`
         : svg`<rect x=${horizontal ? plot.left : start} y=${horizontal ? start : plot.top}
             width=${horizontal ? plot.width : length} height=${horizontal ? length : plot.height}></rect>`}
-      ${label ? svg`<text x=${horizontal ? plot.left + plot.width / 2 : start + length / 2}
-        y=${horizontal ? Math.max(plot.top, start - 3) : plot.top + 3} text-anchor="middle"
-        dominant-baseline=${horizontal ? 'auto' : 'hanging'}>${label}</text>` : nothing}
+      ${label ? svg`<text x=${labelX} y=${labelY} text-anchor="middle" dominant-baseline="hanging"
+        aria-hidden="true" visibility=${characters < 1 ? 'hidden' : nothing}
+        data-full-label=${label} data-label-center=${center}
+        data-label-left=${labelLeft} data-label-right=${labelRight}>${visibleLabel}</text>` : nothing}
     </g>`];
   });
 }

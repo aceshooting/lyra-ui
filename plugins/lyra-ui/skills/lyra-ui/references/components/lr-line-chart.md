@@ -18,6 +18,8 @@
 
 ## Typed subclasses: `lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart`
 
+The inherited `sampling` attribute accepts `auto` (default) or `none`. For category line and bar plots, `none` admits up to 10,000 category × series positions before the regular budget applies. Other plot types keep their own admission rules.
+
 Each is `LyraChart` with a named default `type` — respectively `line`, `bar`, `pie`, `doughnut`,
 `radar`, `polarArea`, `bubble`, `scatter`. In parity with the mirrored tags, `type` remains writable
 and accepts the full `LyraChartType` vocabulary; the tag name is a convenient default, not a lock.
@@ -36,7 +38,7 @@ for `scatter`/`bubble` with linear scales. Changing `type`
 can therefore make a previously admitted descriptor incompatible; it does not convert the
 descriptor. Whole-source counts/domains, aggregate gap/overlay/table admission, explicit exact
 point reveal, bounded displayed CSV export and refresh/unset behavior follow the core contract.
-Series/category zoom stays summary-only; spatial zoom updates and queries its explicit viewport.
+Zoom on prepared series and category descriptors uses their bounded summaries. Spatial zoom updates and queries its explicit viewport.
 The spatial contract includes complete all-series density, bounded representatives plus independent
 selected/revealed exact overlays, semantic radius/original coordinates, and the spatial event/table/CSV
 routes described above. Scatter/bubble typed class entries re-export spatial source/point/series,
@@ -64,7 +66,7 @@ of every entry in these lists.**
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
-**Events:** `lr-zoom` (`detail: { zoomed: boolean }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
+**Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
 index, label, value }`), `lr-legend-visibility-change-request` (cancelable), and
 `lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, and the
 complete `hiddenDatasets` snapshot).

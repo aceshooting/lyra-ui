@@ -4,7 +4,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { checkIcon, copyIcon, errorCircleIcon } from '../../../internal/icons.js';
+import { checkIcon, copyIcon, errorCircleIcon, spinnerIcon } from '../../../internal/icons.js';
 import { acquireNativeControlDescription } from '../../../internal/native-control-description.js';
 import { acquireResolvedAriaRelationship } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -20,6 +20,8 @@ import {
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
   writeClipboardText,
+  writeAcceptedClipboardText,
+  writeAcceptedClipboardValue,
   type LyraClipboardWriteOutcome,
   type LyraClipboardWriteFailure,
   type LyraClipboardWriteSuccess,
@@ -31,7 +33,7 @@ import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The `feedback-duration` default, in milliseconds: the mirrored upstream default. Deliberately
@@ -52,7 +54,7 @@ export type LyraCopyButtonTooltip = 'full' | 'copy' | 'none';
 /** Side on which the copy button's tooltip appears. */
 export type LyraCopyButtonTooltipPlacement = 'top' | 'right' | 'bottom' | 'left';
 
-type CopyStatus = 'rest' | 'success' | 'error';
+type CopyStatus = 'rest' | 'pending' | 'success' | 'error';
 
 function isElementValue(value: unknown): value is Element {
   if (value === null || typeof value !== 'object') return false;
@@ -94,7 +96,8 @@ export interface LyraCopyButtonEventMap {
  *
  * When `from` is set it takes precedence over `value`: an element id copies `textContent`,
  * `id[attribute]` copies an attribute, and `id.property` copies a property. An empty value, a
- * missing source, or a rejected Clipboard API call enters the error state. Native `dir` and
+ * missing source, or a rejected Clipboard API call enters the error state. When both properties
+ * are empty, an optional `valueProvider` can produce the text on activation. Native `dir` and
  * `lang` remain inherited global attributes. Renderer bookkeeping and manifest-inferred form
  * metadata are deliberately not component properties; this control is not form-associated.
  *
@@ -167,6 +170,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     copied: LYRA_DEFAULT_copied,
     copy: LYRA_DEFAULT_copy,
     copyFailed: LYRA_DEFAULT_copyFailed,
+    loading: LYRA_DEFAULT_loading,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -174,6 +178,10 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** The plain text to copy. */
   @property() value = '';
+
+  /** Lazily produces text on activation when both `from` and `value` are empty.
+   * May return a string or a promise. Only one provider activation runs while pending. */
+  @property({ attribute: false }) valueProvider?: (() => string | Promise<string>) | undefined;
 
   /** Id-based source expression. Takes precedence over `value`; supports `id`, `id[attr]`, and
    * `id.property`. */
@@ -269,10 +277,15 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    *  clipboard promise that settles late can tell whether its outcome still describes the text
    *  the button is currently showing. */
   private copyGeneration = 0;
+  private pendingProvider?: () => string | Promise<string>;
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && (changed.has('value') || changed.has('from'))) this.resetFeedback();
+    if (this.hasUpdated && (
+      changed.has('value') || changed.has('from') ||
+      (this.pendingProvider !== undefined && this.pendingProvider !== this.valueProvider) ||
+      (this.disabled && this.status === 'pending')
+    )) this.resetFeedback();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -381,6 +394,8 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   private setStatus(status: CopyStatus): void {
     this.status = status;
+    if (status !== 'pending') this.pendingProvider = undefined;
+    this.internals.ariaBusy = status === 'pending' ? 'true' : null;
     setCustomState(this.internals, 'success', status === 'success');
     setCustomState(this.internals, 'error', status === 'error');
   }
@@ -552,27 +567,63 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     this.copyTimer = { owner, handle, generation };
   }
 
-  private reportCopy(outcome: LyraClipboardWriteOutcome, generation: number, owner?: Window): void {
+  private reportCopy(outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
     reportCopyOutcome({
       announce: ok => this.showStatus(ok ? 'success' : 'error'),
       emit: (name, detail) => this.emit(name, detail ?? null),
-    }, outcome, () => this.isCurrentCopy(generation, owner));
+    }, outcome, current);
   }
 
   private async copy(): Promise<void> {
-    if (this.disabled) return;
+    if (this.disabled || this.status === 'pending') return;
     const generation = ++this.copyGeneration;
     const owner = this.isConnected ? this.ownerDocument.defaultView : null;
+    const provider = this.valueProvider;
+    if (!this.from && !this.value && typeof provider === 'function') {
+      if (owner) await this.copyFromProvider(provider, generation, owner);
+      return;
+    }
     let text = '';
     try {
       text = this.resolveCopyText();
     } catch (error) {
-      this.reportCopy(copyOutcome('failure', { text, error }), generation);
+      this.reportCopy(copyOutcome('failure', { text, error }), () => this.isCurrentCopy(generation));
       return;
     }
     if (!owner) return;
     const outcome = await writeClipboardText(owner, text);
-    this.reportCopy(outcome, generation, owner);
+    this.reportCopy(outcome, () => this.isCurrentCopy(generation, owner));
+  }
+
+  private async copyFromProvider(
+    provider: () => string | Promise<string>,
+    generation: number,
+    owner: Window,
+  ): Promise<void> {
+    const current = () => this.isCurrentCopy(generation, owner) &&
+      !this.disabled && !this.from && !this.value && this.valueProvider === provider;
+    this.cancelFeedbackTimer();
+    this.pendingProvider = provider;
+    this.setStatus('pending');
+    let outcome: LyraClipboardWriteOutcome | undefined;
+    try {
+      const result = provider();
+      const requireText = (text: unknown): string => {
+        if (typeof text !== 'string' || text.length === 0) throw new CopySourceError('The copy provider returned no text.');
+        return text;
+      };
+      outcome = typeof result === 'string'
+        ? await writeAcceptedClipboardText(owner, requireText(result), current)
+        : await writeAcceptedClipboardValue(owner, Promise.resolve(result).then(requireText), current);
+    } catch (error) {
+      outcome = copyOutcome('failure', { text: '', error });
+    }
+    if (!this.isCurrentCopy(generation, owner)) return;
+    if (!current() || !outcome) {
+      this.setStatus('rest');
+      return;
+    }
+    this.reportCopy(outcome, current);
   }
 
   private isCurrentCopy(generation: number, owner?: Window): boolean {
@@ -624,6 +675,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   };
 
   private statusLabel(status: CopyStatus): string {
+    if (status === 'pending') return this.localize('loading');
     const label = status === 'success' ? this.successLabel : status === 'error' ? this.errorLabel : this.copyLabel;
     return label === ''
       ? ''
@@ -631,6 +683,9 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   }
 
   private renderIcon(): TemplateResult {
+    if (this.status === 'pending') {
+      return html`<span part="copy-icon" data-pending aria-hidden="true">${spinnerIcon()}</span>`;
+    }
     if (this.status === 'error') {
       return html`<span part="error-icon" aria-hidden="true"><slot name="error-icon">${errorCircleIcon()}</slot></span>`;
     }
@@ -679,6 +734,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
                 exportparts="button:base-control"
                 ?disabled=${this.disabled}
                 aria-label=${buttonLabel}
+                aria-busy=${this.status === 'pending' ? 'true' : nothing}
                 @click=${this.onClick}
               >
                 ${this.renderIcon()}

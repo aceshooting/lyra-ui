@@ -48,12 +48,12 @@ import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewR
 /** Every event the internal `<lr-map>` raises. The record type makes a newly added map event a
  *  type error here until it is listed, so none can escape as if it were this viewer's own. */
 const MAP_CHILD_EVENTS: Readonly<Record<keyof LyraMapEventMap, 1>> = {
-  'lr-map-anchor-close': 1, 'lr-map-anchor-close-request': 1, 'lr-map-attribution-toggle': 1,
-  'lr-map-camera-interrupt': 1, 'lr-map-click': 1, 'lr-map-contextmenu': 1, 'lr-map-draw-cancel': 1,
+  'lr-map-anchor-close': 1, 'lr-map-anchor-close-request': 1, 'lr-map-anchor-disconnect': 1, 'lr-map-attribution-toggle': 1,
+  'lr-map-camera-interrupt': 1, 'lr-map-click': 1, 'lr-map-contextmenu': 1, 'lr-map-coordinate-copy': 1, 'lr-map-draw-cancel': 1,
   'lr-map-draw-change': 1, 'lr-map-draw-complete': 1, 'lr-map-draw-start': 1,
   'lr-map-draw-vertex-end': 1, 'lr-map-export-error': 1, 'lr-map-feature-enter': 1,
   'lr-map-feature-leave': 1, 'lr-map-geolocate': 1, 'lr-map-geolocate-error': 1,
-  'lr-map-geolocate-out-of-bounds': 1, 'lr-map-idle': 1, 'lr-map-legend-panel-toggle-request': 1,
+  'lr-map-geolocate-out-of-bounds': 1, 'lr-map-idle': 1, 'lr-map-layer-change': 1, 'lr-map-legend-panel-toggle-request': 1,
   'lr-map-legend-toggle-request': 1, 'lr-map-load': 1, 'lr-map-marker-activate': 1, 'lr-map-move': 1,
   'lr-map-pick': 1, 'lr-map-pick-cancel': 1, 'lr-map-pick-cancel-request': 1,
   'lr-map-playback-ended': 1, 'lr-map-playback-progress': 1, 'lr-map-pointer-leave': 1, 'lr-map-pointer-move': 1,

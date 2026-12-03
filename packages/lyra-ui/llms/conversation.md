@@ -488,6 +488,8 @@ can cover the other. Both surfaces use `white-space: pre` and scroll horizontall
 
 ## `lr-markdown-core`
 
+For a complete conversation shell with this renderer, see the core registration under `lr-agent-workspace` below.
+
 Assign a new `languages` map to update available grammars.
 Math rendering caps explicit sizes at 20 em and macro expansion at 1,000. Targeted HTML forms receive the same `rel` protection as links.
 
@@ -1585,6 +1587,8 @@ duration of an edit rather than just visually swapping content (a row mid-edit _
 
 ## `lr-model-select`
 
+Set `searchable` with `allow-custom` omitted to filter options by model ID or label and commit only enabled catalog choices. The selected model stays visible across filtered pages and a localized announcement reports the match count. For a provider with more than 1,024 models, listen to `lr-input` events with a defined `detail.query`, search the full catalog in the host or provider, and assign up to 1,024 matching rows to `.catalog`. Discard stale asynchronous responses when a newer query arrives. The empty query requests the initial page.
+
 Popup sizing uses the available space reported by `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`.
 
 `--lr-model-select-trigger-hover-bg` and `--lr-model-select-trigger-active-bg` set the trigger background on hover and press.
@@ -1822,6 +1826,10 @@ both modes), `option`, `option-icon` (an object-shaped catalog row's optional de
 icon), `option-label`, `option-badge` (the "not in catalog" badge on a synthetic stale-value row),
 `empty` (the no-matching-models message), `expand-icon` (the dropdown chevron, present in both modes), `hint` (the hint
 message), `error` (the error message)
+
+The listbox and option rows share `--lr-select-listbox-padding`, `--lr-select-option-padding`,
+`--lr-select-option-min-block-size` and `--lr-select-option-radius` with `lr-select` and `lr-combobox`.
+Unset, the popup keeps its existing padding and radius.
 
 **Themeable custom properties:** `--lr-model-select-trigger-padding` (default
 `var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline)`) —
@@ -2562,7 +2570,9 @@ sets the hovered line button's text color.
 settable scroll cap; a `max-height` attribute writes the same property inline on `body` and wins),
 `--lr-code-block-font` (default
 `var(--lr-font-mono)`, the library's shared monospace stack), `--lr-code-block-tab-size` (default `2` — tab width for the
-rendered code, applied to `[part='pre']`), `--lr-code-block-active-line-outline-color` (default
+rendered code, applied to `[part='pre']`), `--lr-code-block-line-height` (default
+`var(--lr-line-height-normal)`, applied to the pre element with the gutter's minimum row height
+preserved for numbered lines), `--lr-code-block-active-line-outline-color` (default
 `var(--lr-color-brand)` — the outline around the line marked active by `active-highlight-id`),
 `--lr-code-block-highlighted-line-bg` (default `var(--lr-color-warning-quiet)` — the background of a
 line marked by `highlight-lines` or a `line-range` entry in `highlights`, in both the light and
@@ -2786,6 +2796,7 @@ The check glyph after a successful copy while `copyAppearance` is `'icon'`.
 `--lr-code-block-gutter-bg*` state tokens. `--lr-code-block-max-height`
 (independently settable; an authored `max-height` attribute wins inline),
 `--lr-code-block-font`, `--lr-code-block-tab-size` (default `2`, applied to `[part='pre']`),
+`--lr-code-block-line-height` (default `var(--lr-line-height-normal)`),
 `--lr-code-block-active-line-outline-color` (default `var(--lr-color-brand)`),
 `--lr-code-block-highlighted-line-bg` (default `var(--lr-color-warning-quiet)`),
 `--lr-code-block-language-bg` (default `var(--lr-color-brand-quiet)`), and
@@ -3099,6 +3110,9 @@ count as focus within the toolbar in Chromium and WebKit.
 label. `accessibleLabel: string | null =
 null` (attribute `aria-label`) — overrides the toolbar's computed accessible name, winning over
 `label` and the localized default; attribute-reflects from a host-level `aria-label`.
+
+**Themeable custom properties:** `--lr-message-actions-gap` sets the spacing between toolbar controls
+(default `var(--lr-space-2xs)`).
 
 **Methods:** `finalizePendingSubmit(submissionId: string): boolean` and
 `revertPendingSubmit(submissionId: string): boolean` settle only the current built-in feedback
@@ -3605,6 +3619,8 @@ inline style) still wins over the built-in one.
 
 ## `lr-suggestion-chips`
 
+Call `focus(options?)` to focus the enabled roving chip or the first enabled chip.
+
 Set `disabled` to disable the entire row. Re-enabling it restores the availability of each suggestion.
 
 Customize the appearance with `--lr-suggestion-chips-gap`, `--lr-suggestion-chips-chip-bg`, `--lr-suggestion-chips-chip-color`, `--lr-suggestion-chips-chip-border-color`, `--lr-suggestion-chips-chip-radius` and `--lr-suggestion-chips-chip-padding-inline`.
@@ -3917,13 +3933,16 @@ its own items, a dropdown trigger opening its menu) stay with that control rathe
 focus to another row. Unset renders only the built-in
 `rowActions`.
 `renderStart?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — renders non-interactive
-start-side content in each virtualized row. `renderExcerpt?: (thread: LyraChatThread) => TemplateResult`
+start-side content in each virtualized row. Return an empty template to omit the leading space.
+`renderExcerpt?: (thread: LyraChatThread) => TemplateResult`
 (attribute: false) — renders rich content into the row item's own `excerpt` slot, winning over the
 plain-string `excerpt` property (e.g. a server-highlighted search-match snippet), while leaving the
 built-in label layout and inline-rename affordance untouched. `<mark>` descendants returned by this
 hook receive the default, component-themeable highlight treatment documented below.
-`renderMeta?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — appends structured
-metadata in the row's meta region.
+`renderMeta?: (thread: LyraChatThread) => TemplateResult | string | typeof nothing | null | undefined`
+(attribute: false) — appends structured metadata in the row's meta region. Return `nothing`,
+`undefined`, `null`, an empty string, or an empty template to omit the custom metadata wrapper.
+Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.
 Excerpt, meta and row-content output is part of the row's accessible name, so keep it short,
@@ -4762,6 +4781,19 @@ shell and its ordinary message/composer children. Import the run, timeline, retr
 grounding-summary and context-inspector entries too when those panels can receive data. The default
 entry registers each panel the first time the workspace has data for it.
 
+For a text transcript with a bounded bundle, import this alternative once in the application:
+
+```ts
+import '@aceshooting/lyra-ui/components/conversation/agent-workspace/agent-workspace-core-register.js';
+```
+
+It registers the same `lr-agent-workspace` tag, with the same message identities, 500-message
+window, slots, composer and lazy details panels. The built-in transcript renders each ordered text
+part through `lr-markdown-core` and falls back to `message.text` when a message has no text parts.
+Structured controls and reasoning parts require the standard entry or a slotted transcript.
+Choose one workspace registration per custom element registry. The core entry omits the full
+Markdown highlighter and rich message-parts renderer.
+
 This is the single component that binds the most of the provider-neutral vocabulary exported from
 `@aceshooting/lyra-ui/ai` at once; a host that already holds `ChatMessage[]`,
 `AgentRun`, `RetrievalChunk[]`, `Citation[]`, and `GroundingAssessment` can wire this up with no
@@ -4790,8 +4822,10 @@ metadata?: Record<string, unknown> }`. Each entry renders as an `lr-chat-message
   `{ id: string; status: AgentStatus; startedAt?: number; endedAt?: number; model?: string;
 costEstimate?: number; steps: AgentStep[] }` (epoch-ms timestamps). `null` omits the run section
 - `metrics: AgentRunMetric[] = []` (attribute: false) — `lr-agent-run`'s own
-  `AgentRunMetric { id: string; label: string; value: string | number; variant?: BadgeVariant }`,
-  e.g. token counts or latency
+  `AgentRunMetric { id: string; label: string; value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: BadgeVariant }`.
+  Numeric values use the effective locale.
+- `runWithoutCancel: boolean = false` (attribute `run-without-cancel`) hides the run panel's Cancel action.
+- `runWithoutRetry: boolean = false` (attribute `run-without-retry`) hides its Retry action.
 - `tools: ToolTimelineEntry[] = []` (attribute: false) — `lr-tool-timeline`'s
   `ToolTimelineEntry extends ToolInvocation` (i.e. `{ id, name, args, status, result?, error? }` from
   `@aceshooting/lyra-ui/ai`) plus `{ startedAt?: number; endedAt?: number; retryCount?: number;

@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Muuta sarakkeen kokoa: {label}',
   calendarPreviousMonth: 'Edellinen kuukausi',
   calendarNextMonth: 'Seuraava kuukausi',
+  calendarPreviousYear: 'Edellinen vuosi',
+  calendarNextYear: 'Seuraava vuosi',
+  calendarOpenMonth: 'Avaa kuukausi {month}',
+  calendarDayEvents: {
+    one: '{count} tapahtuma',
+    other: '{count} tapahtumaa',
+  },
   paginationPage: 'Sivu',
   paginationJumpToPage: 'Siirry sivulle {page}',
   paginationPageSize: 'Kohteita sivulla',

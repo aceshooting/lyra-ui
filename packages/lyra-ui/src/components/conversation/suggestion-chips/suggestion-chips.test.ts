@@ -787,3 +787,53 @@ it('honors component paint and spacing tokens', async () => {
   expect([style.backgroundColor, style.color, style.borderTopColor]).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)', 'rgb(7, 8, 9)']);
   expect([style.borderTopLeftRadius, style.paddingInlineStart, getComputedStyle(el.shadowRoot!.querySelector('.row')!).columnGap]).to.deep.equal(['11px', '13px', '17px']);
 });
+
+it('forwards host focus to the enabled roving chip after replacing suggestions', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips wrap .suggestions=${suggestions}></lr-suggestion-chips>
+  `);
+  const second = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-suggestion-id="b"]')!;
+  await focusByKeyboard(second);
+  el.suggestions = [suggestions[1]!, suggestions[0]!];
+  await el.updateComplete;
+  el.focus({ preventScroll: true });
+  expect((el.shadowRoot!.activeElement as HTMLElement)?.dataset['suggestionId']).to.equal('b');
+});
+
+it('does not move focus into a disabled, unavailable, or disconnected suggestion row', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <button>Continue</button>
+    <lr-suggestion-chips wrap .suggestions=${suggestions}></lr-suggestion-chips>
+  </div>`);
+  const outside = wrapper.querySelector('button')!;
+  const chips = wrapper.querySelector('lr-suggestion-chips')!;
+  await focusByKeyboard(outside);
+  chips.disabled = true;
+  chips.focus();
+  expect(document.activeElement === outside).to.equal(true);
+
+  chips.disabled = false;
+  chips.suggestions = suggestions.map(suggestion => ({ ...suggestion, disabled: true }));
+  await chips.updateComplete;
+  chips.focus();
+  expect(document.activeElement === outside).to.equal(true);
+
+  chips.suggestions = suggestions;
+  await chips.updateComplete;
+  chips.remove();
+  chips.focus();
+  expect(document.activeElement === outside).to.equal(true);
+});
+
+it('delivers an initial host focus request after its first enabled chip renders', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><button>Open prompts</button></div>`);
+  const outside = wrapper.querySelector('button')!;
+  await focusByKeyboard(outside);
+  const chips = document.createElement('lr-suggestion-chips');
+  chips.wrap = true;
+  chips.suggestions = [{ ...suggestions[0]!, disabled: true }, suggestions[1]!];
+  wrapper.append(chips);
+  chips.focus({ preventScroll: true });
+  await waitUntil(() => chips.shadowRoot?.activeElement?.getAttribute('data-suggestion-id') === 'b');
+  expect(chips.shadowRoot?.querySelector('[data-suggestion-id="b"]')?.getAttribute('tabindex')).to.equal('0');
+});

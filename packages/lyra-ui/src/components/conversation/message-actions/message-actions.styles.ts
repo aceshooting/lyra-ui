@@ -43,7 +43,7 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--lr-space-2xs);
+    gap: var(--lr-message-actions-gap, var(--lr-space-2xs));
     max-inline-size: 100%;
   }
   /* Both built-in actions ARE lr-icon-buttons now, so the hit-area floor, the radius, the

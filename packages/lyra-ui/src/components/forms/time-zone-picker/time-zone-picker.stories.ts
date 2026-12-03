@@ -30,7 +30,7 @@ export const SearchableGroups: StoryObj = {
       { code: 'Europe/London', label: 'London office', group: 'Europe' },
       { code: 'America/New_York', group: 'Americas' },
       { code: 'Asia/Tokyo', group: 'Asia' },
-    ]}></lr-time-zone-picker>`,
+    ]}><span slot="start" aria-hidden="true">🌐</span></lr-time-zone-picker>`,
 };
 
 export const RestrictedCatalog: StoryObj = {

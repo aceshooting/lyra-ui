@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify` — see `llms/peers.md`
-- **Themeable via** 3 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 4 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -69,6 +69,13 @@ unreachable sanitizer chunk. To use `icon`, `path` or `src` with the lean entry,
 - `accessibleLabel: string = ''` (attribute: `aria-label`) — the typed override for the button's
   accessible name; wins over `label`
 - `label: string = ''` — accessible name when `accessibleLabel` is unset
+- `badge: number = 0` — positive count rendered at the top inline-end corner in the `badge` part.
+  Blank, invalid, and nonpositive values hide it.
+- `badgeMax: number = 99` (attribute: `badge-max`) — largest count displayed in full. A count of
+  120 displays “99+” by default. Override the visible cap pattern with
+  `strings.iconButtonBadgeOverflow` (`{max}`). The accessible name includes the localized exact count.
+- `badgeAttention: boolean = false` (attribute: `badge-attention`) — pulse once per count change
+  when reduced motion is off.
 - `disabled: boolean = false` (reflected)
 - `href?: string`, `target?: string`, `download?: string` — a safe `href` (the same
   `http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative allowlist as `<lr-button>`) renders a native anchor;
@@ -127,8 +134,7 @@ sibling of it, not piped through `<lr-icon>`: the internal `<lr-icon>` mounts on
 set, so with `icon` left empty your content is the button's only child. That is what lets a
 complete element — an `<svg>`, an `<img>`, an `<lr-flag>` — render at its own natural aspect ratio
 instead of being forced into a 1:1 box. Setting both `icon` and slotted content renders both, side
-by side; that is a valid composition, not a fallback. No wrapper sits between the slot and the
-native control, and that control declares no overflow clip. A glow painted around slotted content
+by side. The native control allows overflow. A glow painted around slotted content
 therefore keeps its full silhouette instead of being cut to the glyph's box. The
 `gemstoneAccentPicker` trigger's `gemstoneSelectedGlyphStyles` halo relies on this.
 
@@ -145,8 +151,8 @@ node. This is narrowly scoped to that whitelist: a complete `<svg>`, `<img>`, or
 (e.g. `<lr-flag>`) is never touched by it and keeps rendering as an untouched sibling at its own
 natural aspect ratio.
 
-**CSS parts:** `base`/`button` (the same native button or anchor), `fallback` (only present in the
-DOM while at least one top-level slotted element needs the bare-geometry fallback above)
+**CSS parts:** `base`/`button` (the same native button or anchor), `badge` (visible count indicator),
+`fallback` (present when a top-level slotted element needs the bare-geometry fallback).
 
 `lr-icon-button` already rests plain (transparent fill, no border, inherited colour), so it needs
 no appearance attribute or reset rules to sit quietly in a toolbar.

@@ -42,6 +42,11 @@ first valid unique ID wins. Reassign after changes. A visible keyboard alternati
 hotspots with arrows, Home/End and Previous/Next navigation. `lr-panorama-hotspot-select` carries
 `{ hotspot, id, index }`.
 
+Once the spherical renderer is ready, it displays angular hotspots and hides the flat image's
+region highlights, fit, rotation and annotation controls. Set `projection="flat"` to show these
+controls again. Calling `scrollToAnchor()` with a region or its highlight ID also returns to
+the flat image. Assigning the declarative `anchor` property preserves the selected projection.
+
 Disabled fit, rotate and annotate controls retain their resting paint on hover and press. Enabled
 controls keep their token-driven feedback.
 

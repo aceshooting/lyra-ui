@@ -1772,7 +1772,10 @@ describe('lr-video public contract', () => {
       const stub = stubPlayback(nativeVideo(el), false);
       callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       expect(stub.playCalls).to.equal(0);
-      callback([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
+      callback(
+        [{ isIntersecting: true } as IntersectionObserverEntry, { isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
       expect(stub.pauseCalls).to.equal(1);
       callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
       await aTimeout(0);

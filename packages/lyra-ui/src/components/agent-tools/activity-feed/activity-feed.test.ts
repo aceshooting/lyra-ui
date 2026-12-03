@@ -1916,6 +1916,37 @@ it('dispatches a native header click through the cancelable lifecycle when the h
   expect(toggles).to.deep.equal([true]);
 });
 
+it('dispatches an ordinary host click before the header exists without opening the feed', () => {
+  const el = document.createElement('lr-activity-feed');
+  let clickedOnHost = false;
+  let requests = 0;
+  el.addEventListener('click', event => { clickedOnHost = event.composedPath()[0] === el; });
+  el.addEventListener('lr-toggle-request', () => { requests++; });
+  el.click();
+  expect(clickedOnHost).to.equal(true);
+  expect(requests).to.equal(0);
+  expect(el.expanded).to.equal(false);
+});
+
+it('keeps post-hoc scrolling separate from live tail following', async () => {
+  const el = await fixture<LyraActivityFeed>(html`<lr-activity-feed expanded mode="post-hoc"
+    style="--lr-activity-feed-max-height: 120px" .entries=${makeEntries(20)}></lr-activity-feed>`);
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  el.follow = false;
+  await el.updateComplete;
+  expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+
+  let changes = 0;
+  el.addEventListener('lr-follow-change', () => { changes++; });
+  const scrolled = oneEvent(body, 'scroll');
+  body.scrollTop = body.scrollHeight;
+  await scrolled;
+
+  expect(body.scrollTop).to.be.greaterThan(0);
+  expect(el.follow).to.equal(false);
+  expect(changes).to.equal(0);
+});
+
 it('does not add a second scroll region around the virtual list', async () => {
   const el = (await fixture(html`
     <lr-activity-feed expanded virtualize-at="0" .entries=${makeEntries(300)}></lr-activity-feed>

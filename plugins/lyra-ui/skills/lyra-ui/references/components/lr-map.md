@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` — see `llms/peers.md`
-- **Themeable via** 93 parts, 95 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 104 parts, 109 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `anchor-body`: `--lr-map-anchor-close-reservation`; `anchor-close`: `--lr-map-anchor-close-reservation`; `initialization-activate`: `--lr-map-initialization-activate-label-display`; `initialization-activate-label`: `--lr-map-initialization-activate-label-display`; `initialization-placeholder`: `--lr-map-initialization-placeholder-bg`; `initialization-skeleton`: `--lr-map-initialization-skeleton-display`; `legend-disclosure`: `--lr-map-legend-disclosure-font-weight`, `--lr-map-legend-disclosure-min-height`, `--lr-map-legend-disclosure-padding`; `legend-group-heading`: `--lr-map-legend-group-heading-color`, `--lr-map-legend-group-heading-padding`; `legend-toggle`: `--lr-map-legend-toggle-font-weight`, `--lr-map-legend-toggle-min-height`, `--lr-map-legend-toggle-padding`; `popup-close-button`: `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -33,6 +33,23 @@ allocation) is re-read. A genuine disconnect releases all of it one microtask la
 element is detached, public reads and commands such as `project()`, `unproject()`,
 `getVisibleBounds()`, `fitBounds()`, `editDrawing()` and `updateSourceData()` return their
 unavailable result, and legend requests answered after the removal are not committed.
+
+Set `controls.layers` to show a Layers disclosure in a native control corner. It defaults to
+`position: 'bottom-right'` (bottom inline-end). Native radios show the selected `basemap` from
+`basemaps`. Each entry in `groups` has an `id`, a `label` and an `overlays` list. An overlay's
+`visible` controls its checkbox. A `picker: { label, value, choices }` adds a second disclosure
+with radio options, for example to select which trail type an overlay shows. Choices have
+`id`, `label` and optional `disabled`. A disabled overlay also disables its picker choices.
+The host can change either built-in label through `strings.mapLayers` or `strings.mapBasemap`.
+
+The bubbling, composed `lr-map-layer-change` event carries frozen
+`{ kind: 'basemap', id }`, `{ kind: 'overlay', id, visible }` or `{ kind: 'picker', id, value }` detail.
+Apply the choice to the corresponding `mapStyle`, `overlays` or `dataLayers` and replace
+`controls.layers` with the accepted selection. Programmatic updates are silent. Use unique
+overlay IDs across groups. The control mounts only when the map and at least one choice are
+available. Its open height counts toward `legendClearance` for its corner or row, and keyboard
+Escape closes the current disclosure and returns focus to its summary. The `::part(layers-control)`,
+`::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
 
 The base reports the engine's loading state through `aria-busy`. An application can set
 `aria-busy` on the host independently. Removing that attribute resumes the loading-state mirror.
@@ -76,7 +93,9 @@ var(--lr-color-border)`; `none` removes it) draws the line between buttons. The 
 `--lr-map-scale-border` (default `none`), `--lr-map-scale-padding-block` (default
 `var(--lr-space-2xs)`; the block end adds the ruler's height), `--lr-map-scale-padding-inline`
 (default `var(--lr-space-xs)`), `--lr-map-scale-font-size` (default `var(--lr-font-size-xs)`) and
-`--lr-map-scale-color` (default `var(--lr-color-text)`).
+`--lr-map-scale-color` (default `var(--lr-color-text)`). The pill also reads
+`--lr-map-scale-block-size` (default `auto`), `--lr-map-scale-shadow` (default `none`) and
+`--lr-map-scale-font-family` (default `var(--lr-font)`).
 
 ```css
 lr-map.branded {
@@ -175,6 +194,19 @@ loading failure rejects with `MapReadinessError`. A style-only change preserves 
 barrier. A completed promise describes its captured configuration; call again after assigning
 `controls`.
 
+Assign `mapStyle` and the optional `mapStyleDark` to use different light and dark basemaps.
+Both accept a style URL or a style specification as a property. A single `mapStyle` works in
+every mode. The pair follows the map's inherited color scheme, including scoped Lyra modes
+and operating-system preference changes. Switching the active style restores declarative
+overlays, images and generated layers through the same readiness lifecycle as a direct replacement.
+For a point outline that follows the light or dark surface, set its `strokeColor` to
+`'var(--lr-color-surface)'`. The map resolves the token on the host.
+
+```js
+map.mapStyle = lightBasemap;
+map.mapStyleDark = darkBasemap;
+```
+
 URL `mapStyle` replacements and new objects on the modular peer use `setStyle(style, { diff: false })`.
 Readiness waits for the replacement's committed `style.load` before capturing its catalog and
 restoring owned layers, images and style overrides. Superseding an unfinished replacement also
@@ -265,6 +297,19 @@ mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, {
 ### Route playback
 
 Assign a timestamped GPS point list to `.playbackTrack` to show a route head and the trail so far.
+
+Set `playback-controls` (`playbackControls`, default false) for a transport row below the map
+canvas. The map's configured block size includes the row. It shares the map's playback clock and
+provides play/pause, elapsed-time scrubbing,
+rate selection and camera follow. Its controls are disabled when the track has no positive
+time span. The scrubber displays time relative to the first point. `seekTrack()` and playback
+event payloads continue to use absolute track timestamps.
+
+Programmatic playback, rate and follow changes are reflected in the controls. Seek while playing
+to continue from the new position. A natural end leaves the scrubber at the final point, and the
+next Play starts again from the first point. Keep using `lr-map-playback-progress` and
+`lr-map-playback-ended` for application content such as photos.
+
 `LyraMapTrackPoint { readonly time: number; readonly longitude: number; readonly latitude: number }`
 uses epoch or elapsed milliseconds and WGS84 degrees. Supply up to 16,384 observations in
 strictly increasing time order. Assignment snapshots the points, stops playback and starts at
@@ -633,7 +678,16 @@ Interactive layers accept an optional `priority`. Enroll basemap layers explicit
 `lr-map-click`, `lr-map-contextmenu`, `lr-map-feature-enter`, and `lr-map-feature-leave` report routed interaction data;
 every interaction detail, `lr-map-pick` included, carries `point` (container CSS pixels, as `project()`
 reports) and viewport `clientX`/`clientY` (`LyraMapInteractionPosition`); a keyboard activation reports
-the view centre. Open a menu at the pointer without touching the engine:
+the view centre. Enable `coordinateMenu` (attribute `coordinate-menu`, default false) for a
+coordinate action menu on secondary click, the Context Menu key or Shift+F10 on the map canvas.
+The copy action writes latitude then longitude with six decimal places and shows localized feedback.
+A settled write emits `lr-map-coordinate-copy` with frozen `{ lngLat, text, success }`.
+Set `mapsUrlTemplate` (attribute `maps-url-template`, default empty) to add a web link, for example
+`https://www.openstreetmap.org/?mlat={lat}&mlon={lng}`. The menu inherits direction and can be
+styled through `::part(coordinate-menu-popup)`. Prevent `lr-map-contextmenu` to veto opening.
+Escape returns focus to the canvas. Moving the map or clicking elsewhere dismisses the menu.
+
+Open a custom menu at the pointer without touching the engine:
 
 ```ts
 map.addEventListener('lr-map-contextmenu', (event) => {
@@ -748,7 +802,12 @@ content synchronously; `closeAnchor()` closes a currently visible anchor. Both r
 The close button is exposed as `anchor-close`. The panel (`anchor`) is a column: the slotted content
 scrolls inside `anchor-body` (`min-block-size: 0`) and `anchor-close` below it stays visible. A
 consumer that moves `anchor-close` to the header corner through `::part(anchor-close)` sets
-`--lr-map-anchor-close-reservation` to pad that logical edge of `anchor-body`. For a rich card with
+`--lr-map-anchor-close-reservation` to pad that logical edge of `anchor-body`. Both this surface
+and `lr-map-anchor` use `--lr-map-anchor-bg`, `--lr-map-anchor-radius`, `--lr-map-anchor-padding`,
+`--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`. To place the close action over a
+card, set `--lr-map-anchor-close-position: absolute`, its logical offsets through
+`--lr-map-anchor-close-inset-block-start` and `--lr-map-anchor-close-inset-inline-end`, and
+optionally `--lr-map-anchor-close-margin: 0`. Use a uniform length for the padding token. For a rich card with
 a fixed header and scrolling details, prefer an `lr-map-anchor` child: its close button owns its own
 column at the block-start, inline-end corner, so the header never runs under it, and its `body`
 scrolls. To keep such a card in the `anchor` slot, set `anchorFill = false` (attribute `anchor-fill`,
@@ -1050,7 +1109,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
   drawing or scene bars share the map. An unsupported value normalizes to `'bottom-start'`. Size and type it with
   `--lr-map-legend-inset-block`, `--lr-map-legend-inset-inline`, `--lr-map-legend-max-inline-size`,
   `--lr-map-legend-max-block-size`, `--lr-map-legend-columns` (equal row columns, default 1),
-  `--lr-map-legend-font-size`, `--lr-map-legend-gap`, `--lr-map-legend-row-gap` (rows of one list or
+  `--lr-map-legend-font-size`, `--lr-map-legend-font-family` (default `inherit`),
+  `--lr-map-legend-inline-size` (auto-sized when unset and capped by the maximum), `--lr-map-legend-gap`, `--lr-map-legend-row-gap` (rows of one list or
   section only, default `--lr-map-legend-gap`), `--lr-map-legend-group-columns` (equal columns the
   rows of one group flow into, default 1), `--lr-map-legend-padding`, `--lr-map-legend-border`
   (border shorthand, default `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`),
@@ -1123,7 +1183,7 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   colour, so a legend whose first band starts at the data minimum needs no extra configuration.
   Stop colors and `stepBaseColor` accept CSS custom-property references; Lyra resolves them from
   the live host cascade before passing the expression to MapLibre's WebGL renderer.
-  `noData?: LyraMapChoroplethNoData { color?: string; strokeColor?: string; label?: string }`
+  `noData?: LyraMapChoroplethNoData { color?: string; strokeColor?: string; strokeWidth?: number; label?: string }`
   says how features without a usable value look and read, instead of splitting the data into a
   second layer. A feature has no value when its `field` property is missing, `null` or not a number;
   without `noData` such a feature is not painted by the choropleth at all (the expression cannot
@@ -1131,7 +1191,10 @@ string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, strin
   every interpolation, `color` defaults to the neutral data tone and takes the same CSS colours and
   `var(--lr-…)` references as `stops`, and the colour follows live theme changes. `strokeColor`
   adds an outline drawn on no-data features only (other features keep the default outline, their own
-  fill colour); omitted, nothing distinct is drawn. `label` is caller data, trimmed and bounded to
+  fill colour); omitted, nothing distinct is drawn. Set `strokeWidth` with `strokeColor` to draw
+  a separate line on missing-value polygons. Its opacity is independent of the fill and its width
+  is clamped to 0–200 CSS pixels. Zero removes the stroke. The derived legend swatch shows its color and width.
+  `label` is caller data, trimmed and bounded to
   256 characters, shown verbatim as the legend caption under `choroplethLegend` (default: the
   localized "No data"). `noData: {}` accepts every default. A click on such a feature reports
   `noData: true` in the `lr-map-click` detail.
@@ -1808,6 +1871,9 @@ viewportMap.addEventListener('lr-map-view-change', (event) => {
 | `map.fitBounds()` / `flyTo()` / `easeTo()` / `jumpTo()` | the same-named element methods, which write back into `center`/`zoom` |
 
 **Events:** `lr-map-pick-cancel-request` and `lr-map-pick-cancel` carry frozen `{ source: 'control' }`. The cancel button emits the cancelable request before leaving pick mode and the latter event after the change. Assigning `pickMode` stays silent.
+- `lr-map-anchor-disconnect` reports a child anchor leaving its map with frozen `{ anchor, reason }` detail.
+- `lr-map-layer-change` reports a user choice of basemap, overlay visibility or picker value.
+- `lr-map-coordinate-copy` reports the settled clipboard write with frozen `{ lngLat, text, success }` detail.
 - `lr-map-playback-progress` supplies
   `LyraMapPlaybackProgressDetail { readonly time: number; readonly index: number }`. Use `index`
   to look up the latest reached observation in the original list, such as an associated photo.
@@ -1893,8 +1959,16 @@ updates. `generation` increases monotonically across reconnects and style replac
 Interactions: `lr-map-feature-enter` and `lr-map-feature-leave` (frozen `LyraMapInteractionDetail
 { lngLat, point, clientX, clientY, hit?, feature? }`) report the pointer entering a different admitted feature and leaving the previous
 one; `lr-map-pointer-move` (frozen `LyraMapPointerDetail { lngLat, point }`, at most once per frame) and
-`lr-map-pointer-leave` (detail `null`) report the pointer itself; `lr-map-contextmenu` (same detail) reports a secondary click without preventing the native
-context menu; `lr-map-pick` (frozen `LyraMapPickDetail { lngLat, hit?, trigger }`, `trigger` being
+`lr-map-pointer-leave` (detail `null`) report the pointer itself. Assign `.hoverReadoutFormatter` to
+show a cursor-following readout. The formatter receives a frozen `LyraMapHoverReadoutDetail`
+with `lngLat`, container `point` and an optional admitted `hit`. Format `hit.properties` to show a
+data layer or choropleth value. Use `lngLat` to sample application-owned raster or grid data even
+without a hit. Return plain text to show, or return `null` or `undefined` to hide the readout.
+It stays inside the map in either direction and clears on leave, blur, hidden layout, and
+disconnect. Keyboard focus on the map canvas inspects the camera center and associates
+the result with the canvas description. Escape dismisses the readout.
+`lr-map-contextmenu` (interaction detail) reports a secondary click and preserves the native
+context menu by default; `lr-map-pick` (frozen `LyraMapPickDetail { lngLat, hit?, trigger }`, `trigger` being
 `'pointer' | 'keyboard'`) reports a pick-mode selection, a keyboard pick using the camera center.
 `lr-map-anchor-close` (frozen `LyraMapAnchorCloseDetail { reason }`) fires after an open anchor
 closes by `closeAnchor()`, its close button or Escape.
@@ -1958,11 +2032,14 @@ second key (a gradient card under a categorical one) needs no measured offset:
 </lr-map>
 ```
 
-**CSS parts:** `base`, `container`, `legend`, `legend-disclosure`, `legend-disclosure-icon`,
+**CSS parts:** `base`, `container`, `layers-control`, `layers-trigger`, `layers-panel`, `coordinate-menu-popup` (the coordinate menu), `playback-controls` (the transport row),
+`playback-toggle` (play/pause), `playback-position` (scrubber), `playback-time` (elapsed time and
+duration), `playback-rate` (speed selector), `playback-follow-button` (camera-follow toggle),
+`legend`, `legend-disclosure`, `legend-disclosure-icon`,
 `legend-group`, `legend-group-heading`, `legend-swatch`, `legend-toggle`,
 `legend-toggle-hidden`, `legend-gradient`, `legend-lo`,
 `legend-hi`, `legend-ticks`, `legend-tick`, `legend-derived`, `legend-limit`, `anchor`,
-`anchor-body`, `anchor-close`, `marker`, `popup`, `popup-content`, `popup-close-button`, `attribution`,
+`anchor-body`, `anchor-close`, `hover-readout`, `marker`, `popup`, `popup-content`, `popup-close-button`, `attribution`,
 `attribution-toggle`, `attribution-content`, `navigation`, `zoom-in`, `zoom-out`, `compass`, `scale`,
 `geolocate`, `geolocate-control`, `controls`, `controls-top`, `controls-bottom`, `controls-top-left`, `controls-top-right`,
 `controls-bottom-left`, `controls-bottom-right`, `zoom-in-icon`, `zoom-out-icon`, `compass-icon`,

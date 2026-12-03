@@ -232,3 +232,11 @@ export const HairlineDivider: Story = {
     </lr-split-panel>
   `,
 };
+
+export const RememberedDivider: Story = {
+  render: () => html`<lr-split-panel storage-key="storybook-workbench" default-position="35" primary="start"
+      style="block-size:12rem">
+    <section slot="start">Outline</section>
+    <section slot="end">Content</section>
+  </lr-split-panel>`,
+};

@@ -13,6 +13,10 @@ nodes; it is not an HTML injection API. Script tags, arbitrary HTML, inline styl
 properties and prototype-related keys are outside the contract. Do not bypass a rejected result by
 passing the same input to `innerHTML`, an HTML viewer or a JavaScript evaluator.
 
+Application CSS can be applied through the host's property-only `lr-gen-view.viewStyles` hook.
+Pass constructed stylesheets created from trusted application CSS in the view's document. The
+generated document has no stylesheet field, and a board panel's span is a bounded layout choice.
+
 Only properties listed in the active catalog are admitted. Registering a Lyra UI component does
 not expose all of its properties to generated content. The reviewed catalog has no URL sinks.
 Custom catalogs must declare each URL-bearing property with `urlSinks`; common URL property names
@@ -188,3 +192,17 @@ by generated content.
 The [threat matrix](threat-matrix.md) connects these boundaries to named fixtures. Application
 callbacks, optional peers and provider retention policies require their own review; this inventory
 is not a security certification or a completed network/qualification campaign.
+
+### Rendered component budgets
+
+Pass `limits: { maxComponents: 120, maxComponentDepth: 8 }` to
+`validateView` or the JSON view stream to bound a generated surface. The root
+counts as one component at depth one. Children of expanded catalog blocks
+count toward the same budget. Property values, bindings and catalog metadata
+consume the independent JSON limits. Both strict and isolated recovery reject
+the whole view on overflow. Diagnostics use `limit.components` or
+`limit.component-depth` and identify the first offending component by JSON Pointer.
+
+Markup, fenced Markup islands and Lines accept the same two syntax limits.
+When validating a parsed view for rendering, pass the component budget to
+`validateView` as well, so it applies after catalog block expansion.

@@ -1,6 +1,15 @@
+import { resolveLimits } from './schema.js';
 import { validateView } from './runtime.js';
 import { validateCanonicalView, ViewValidationCache } from './isolation.js';
 import type { LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
+
+/** Preview expansion observes both the host validation budget and explicit syntax component limits. */
+export function previewComponentLimits(validation: Partial<LyraGenLimits> | undefined, syntax?: Partial<Pick<LyraGenLimits, 'maxComponents' | 'maxComponentDepth'>>): Partial<LyraGenLimits> | undefined {
+  if (syntax?.maxComponents === undefined && syntax?.maxComponentDepth === undefined) return validation;
+  const host = resolveLimits(validation);
+  const parser = resolveLimits(syntax);
+  return { ...host, maxComponents: Math.min(host.maxComponents, parser.maxComponents), maxComponentDepth: Math.min(host.maxComponentDepth, parser.maxComponentDepth) };
+}
 
 /**
  * A validated preview of a view that is still streaming. It carries the surface and revision the

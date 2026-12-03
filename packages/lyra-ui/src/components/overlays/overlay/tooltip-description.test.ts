@@ -403,3 +403,28 @@ it('updates the fallback without redisplaying closed slotted content', async () 
     observer.disconnect();
   }
 });
+
+it('suppresses slotted and external tooltips while their popup control is expanded', async () => {
+  for (const external of [false, true]) {
+    const host = await fixture<HTMLElement>(external
+      ? html`<div><lr-select id="trigger" label="Style"></lr-select><lr-tooltip for="trigger" content="Styles" show-delay="0"></lr-tooltip></div>`
+      : html`<div><lr-tooltip content="Styles" show-delay="0"><button slot="trigger">Style</button></lr-tooltip></div>`);
+    const tooltip = host.querySelector('lr-tooltip')!;
+    const select = host.querySelector('lr-select');
+    await tooltip.updateComplete;
+    if (select) await select.updateComplete;
+    const trigger = host.querySelector('button') ?? select!;
+    const control = select ? select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')! : trigger;
+    await tooltip.show();
+    expect(tooltip.open).to.equal(true);
+    control.setAttribute('aria-expanded', 'true');
+    await waitUntil(() => !tooltip.open);
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    await tooltip.show();
+    expect(tooltip.open).to.equal(false);
+    control.setAttribute('aria-expanded', 'false');
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    await waitUntil(() => tooltip.open);
+    await tooltip.hide();
+  }
+});

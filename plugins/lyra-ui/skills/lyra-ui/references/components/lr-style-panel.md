@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -22,25 +22,50 @@ same settings panel. It composes `lr-segmented` (colour mode with sun/moon/monit
 density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in `gemstone` mode
 (accent) and an `lr-button` reset, all with localized labels. Experimental.
 
+The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
+Set `layout="launcher"` for a topbar with separate accent, mode, design and language controls.
+The mode button switches directly to the opposite resolved light or dark mode. The design dialog
+includes the full mode selector when `axes` includes `mode`, so System remains available.
+The accent and design dialogs open in the top layer. The language picker offers
+registered locales and applies the selection. Import the optional flag resolver to display national
+flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in
+`slot="language"` to keep its locale list, loading callback, change listeners and persistence.
+For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the same properties
+and emits the same events as a standalone picker. Set `without-language` to omit the slot and
+fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
+Place application controls inside the same wrapping group with `slot="end"`, for example
+`<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+The default
+`layout="panel"` displays the appearance controls inline.
+
 Each control writes its own axis through `setLyraStyle()`, which persists and applies it like any
 other caller. The panel re-reads the style on every window `lr-style-change`, so another panel, an
 application call or an operating-system mode flip updates it too. The glass opacity slider runs
 from 0 to 1 in steps of 0.01, the same scale as `surfaceOpacity`, and shows the value as a
 percentage; it is disabled while the surface is `solid`. The reset button calls `resetLyraStyle()` with only the fields
-of the axes the panel shows (`accent` also resets `accentBackground`). A custom accent colour that is
+of the axes the panel shows (both accent controls reset `accent` and `accentBackground`). A custom accent colour that is
 not a named gemstone leaves no swatch selected; a `mode` of `unset` leaves no mode segment selected.
+
+Opt in to `contrast`, `motion`, `shape`, `elevation`, `typography`, `chart-palette`, and
+`custom-accent` through `axes`. Contrast and motion follow the system until explicitly selected.
+Shape and elevation can follow the look. Automatic typography follows the document language.
+The chart palette control includes a preview of the current categorical palette. The custom accent
+control edits the same accent as the gemstone picker and offers a no-accent action. Its color
+picker registers on the first client render that uses it. Import the color-picker registration
+before rendering the panel on the server when that axis is present.
 
 **Properties:**
 
 - `axes: string = 'mode look surface surface-opacity density accent'` — space-separated controls
   to render, in order (`LyraStylePanelAxis` names one). Unknown tokens and duplicates are dropped; a
-  list with none renders every control.
+  list with none renders the same six default controls.
 - `looks: readonly LyraLookEntry[] = LYRA_LOOKS` (property only) — the looks the look control
   offers. Built-in entries show their localized name through `labelKey`; an application entry
   without `labelKey` shows its `name`. A non-array value falls back to `LYRA_LOOKS`.
 - `label?: string` — accessible name of the `role="group"` container; omitted, the localized
   "Appearance" (`stylePanelLabel`). An empty string is kept.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
+- `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
@@ -48,9 +73,12 @@ style through this panel; the same detail as the window `lr-style-change` the ch
 that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, request and
 popup events stay inside the panel.
 
+**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
+
 **CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
-`accent-picker`, `reset`.
+`accent-picker`, `reset`. Opt-in controls expose `contrast`, `motion`, `shape`, `elevation`,
+`typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
@@ -61,7 +89,13 @@ like the other captions.
 `stylePanelSurfaceGlass`, `stylePanelSurfaceOpacity`, `stylePanelDensity`,
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
 `stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
-and the look names `styleLookShadcn` … `styleLookHighContrast`.
+and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
+`stylePanelContrast`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
+`stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,
+`stylePanelElevationFlat`, `stylePanelElevationRaised`, `stylePanelElevationTonal`,
+`stylePanelTypography`, `stylePanelChartPalette`, `stylePanelCustomAccent`,
+`stylePanelNoAccent`, `stylePanelAutomatic`, and `stylePanelLookDefault`. The typography
+control names language and script presets using `Intl.DisplayNames` in the panel locale.
 
 ```html
 <script type="module">
@@ -70,4 +104,5 @@ and the look names `styleLookShadcn` … `styleLookHighContrast`.
 
 <lr-style-panel></lr-style-panel>
 <lr-style-panel axes="mode accent" without-reset></lr-style-panel>
+<lr-style-panel axes="contrast motion shape elevation typography chart-palette custom-accent"></lr-style-panel>
 ```

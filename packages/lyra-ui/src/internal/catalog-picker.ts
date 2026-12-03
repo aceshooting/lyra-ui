@@ -156,6 +156,7 @@ interface CatalogPickerHost extends HTMLElement {
 interface CatalogPickerControllerOptions<T extends LyraCatalogEntry> {
   catalog: () => LyraCatalog<T> | undefined;
   allowCustom: () => boolean;
+  searchableCatalog?: () => boolean;
   isReadonly: () => boolean;
   locale: () => string;
   searchableFields: (entry: T) => readonly string[];
@@ -247,7 +248,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   // Rows, display rows, lowercased search keys and filter results are therefore derived once per
   // (catalog, value, locale, query) instead of on every getter read during a render or keystroke.
   private normalizedMemo?: { readonly source: LyraCatalog<T> | undefined; readonly rows: T[] };
+  private pinnedSelection?: T;
   private effectiveMemo?: {
+    readonly searchableCatalog: boolean;
     readonly rows: T[];
     readonly value: string;
     readonly entries: DisplayCatalogEntry<T>[];
@@ -260,6 +263,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private filteredMemo?: {
     readonly entries: DisplayCatalogEntry<T>[];
     readonly query: string;
+    readonly count: number;
     readonly locale: string;
     readonly result: DisplayCatalogEntry<T>[];
   };
@@ -273,8 +277,12 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     return rows;
   }
 
+  private get searchableCatalog(): boolean {
+    return this.options.searchableCatalog?.() === true && !this.options.allowCustom();
+  }
+
   get closedMode(): boolean {
-    return this.normalizedCatalog.length > 0 && !this.options.allowCustom();
+    return !this.searchableCatalog && this.normalizedCatalog.length > 0 && !this.options.allowCustom();
   }
 
   private get isReadonly(): boolean {
@@ -284,9 +292,21 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   get effectiveEntries(): DisplayCatalogEntry<T>[] {
     const rows = this.normalizedCatalog;
     const memo = this.effectiveMemo;
-    if (memo && memo.rows === rows && memo.value === this._value) return memo.entries;
+    const searchableCatalog = this.searchableCatalog;
+    if (memo && memo.rows === rows && memo.value === this._value && memo.searchableCatalog === searchableCatalog) return memo.entries;
     const entries = withSyntheticCatalogValue(rows, this._value);
-    this.effectiveMemo = { rows, value: this._value, entries };
+    if (searchableCatalog && this._value) {
+      const current = rows.find(row => row.id === this._value);
+      if (current) this.pinnedSelection = current;
+      else {
+        const pinned = this.pinnedSelection?.id === this._value ? this.pinnedSelection : undefined;
+        const row = pinned ? { ...pinned, synthetic: false }
+          : { id: this._value, label: this._value, synthetic: true } as DisplayCatalogEntry<T>;
+        if (entries.at(-1)?.synthetic) entries.pop();
+        entries.push(row);
+      }
+    } else this.pinnedSelection = undefined;
+    this.effectiveMemo = { rows, value: this._value, entries, searchableCatalog };
     return entries;
   }
 
@@ -318,8 +338,21 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       const rowKeys = keys.keys;
       result = entries.filter((_, index) => rowKeys[index]!.some((value) => value.includes(needle)));
     }
-    this.filteredMemo = { entries, query, locale, result };
+    let count = result.length;
+    if (this.searchableCatalog && this._value) {
+      const selected = this.entryFor(this._value);
+      if (selected) {
+        const index = result.indexOf(selected);
+        if (index < 0) result.push(selected);
+        else if (!this.indexesFor(this.normalizedCatalog).has(selected.id)) count--;
+      }
+    }
+    this.filteredMemo = { entries, query, locale, result, count };
     return result;
+  }
+
+  get matchCount(): number {
+    return this.filteredEntries.length && this.filteredMemo ? this.filteredMemo.count : 0;
   }
 
   get visibleEntries(): DisplayCatalogEntry<T>[] {
@@ -509,6 +542,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       return;
     }
     const old = this._value;
+    if (this.searchableCatalog) this.pinnedSelection = this.normalizedCatalog.find(entry => entry.id === normalized);
     if (!this.settingDefaultValue) this.valueDirty = true;
     this._value = normalized;
     this.options.onValueChange(normalized, old);
@@ -557,7 +591,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   commitValue(next: string): void {
-    if (this.isReadonly || this.requestingChange) return;
+    if (this.isReadonly || this.liveDisabled || this.requestingChange) return;
+    if (this.searchableCatalog && next !== this._value && !this.admitsCatalogValue(next)) return;
     if (next === this._value) {
       this.hide();
       return;
@@ -581,6 +616,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       ) return;
     }
     // Read after any request: a listener may have replaced the catalog.
+    if (this.searchableCatalog && !this.admitsCatalogValue(next)) return;
     const inCatalog = this.indexesFor(this.normalizedCatalog).has(next);
     this.value = next;
     this.hide();
@@ -593,6 +629,12 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     dispatchNativeEvent(this.host, 'input');
     this.options.emitInput(detail);
     dispatchNativeEvent(this.host, 'change');
+  }
+
+  private admitsCatalogValue(value: string): boolean {
+    const rows = this.normalizedCatalog;
+    const index = this.indexesFor(rows).get(value);
+    return index !== undefined && rows[index]?.disabled !== true;
   }
 
   commitFreeText(): void {
@@ -758,7 +800,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       event.stopPropagation();
       return;
     }
-    if (!this._open) this.setQuery(this.labelFor(this._value));
+    if (!this._open) this.setQuery(this.searchableCatalog ? '' : this.labelFor(this._value));
     this.show();
     this.handleControlFocus(event);
   }
@@ -868,7 +910,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     setNativeRangeText(input, replacement, start, end, selectMode);
     this.setQuery(input.value);
     this.setActiveIndex(-1);
-    this.value = input.value;
+    if (!this.searchableCatalog) this.value = input.value;
   }
 
   connected(hasUpdated: boolean): void {

@@ -207,6 +207,8 @@ export type LyraDateInputVueProps = LyraVueCustomElement<'lr-date-input'>;
 
 export type LyraDatePickerVueProps = LyraVueCustomElement<'lr-date-picker'>;
 
+export type LyraDescriptionListVueProps = LyraVueCustomElement<'lr-description-list'>;
+
 export type LyraDetailsVueProps = LyraVueCustomElement<'lr-details'>;
 
 export type LyraDialogVueProps = LyraVueCustomElement<'lr-dialog'>;
@@ -238,6 +240,8 @@ export type LyraDropZoneVueProps = LyraVueCustomElement<'lr-drop-zone'>;
 export type LyraDropdownVueProps = LyraVueCustomElement<'lr-dropdown'>;
 
 export type LyraDropdownItemVueProps = LyraVueCustomElement<'lr-dropdown-item'>;
+
+export type LyraDurationInputVueProps = LyraVueCustomElement<'lr-duration-input'>;
 
 export type LyraEbookViewerVueProps = LyraVueCustomElement<'lr-ebook-viewer'>;
 
@@ -290,6 +294,8 @@ export type LyraFlowRunStatusVueProps = LyraVueCustomElement<'lr-flow-run-status
 export type LyraFormatBytesVueProps = LyraVueCustomElement<'lr-format-bytes'>;
 
 export type LyraFormatDateVueProps = LyraVueCustomElement<'lr-format-date'>;
+
+export type LyraFormatDurationVueProps = LyraVueCustomElement<'lr-format-duration'>;
 
 export type LyraFormatNumberVueProps = LyraVueCustomElement<'lr-format-number'>;
 
@@ -421,9 +427,13 @@ export type LyraNodePaletteVueProps = LyraVueCustomElement<'lr-node-palette'>;
 
 export type LyraNotebookViewerVueProps = LyraVueCustomElement<'lr-notebook-viewer'>;
 
+export type LyraNotificationListVueProps = LyraVueCustomElement<'lr-notification-list'>;
+
 export type LyraNumberInputVueProps = LyraVueCustomElement<'lr-number-input'>;
 
 export type LyraNumberTickerVueProps = LyraVueCustomElement<'lr-number-ticker'>;
+
+export type LyraOpenapiViewerVueProps = LyraVueCustomElement<'lr-openapi-viewer'>;
 
 export type LyraOptionVueProps = LyraVueCustomElement<'lr-option'>;
 
@@ -499,6 +509,8 @@ export type LyraRatingVueProps = LyraVueCustomElement<'lr-rating'>;
 
 export type LyraRealtimeSessionVueProps = LyraVueCustomElement<'lr-realtime-session'>;
 
+export type LyraRecurrenceInputVueProps = LyraVueCustomElement<'lr-recurrence-input'>;
+
 export type LyraRelativeTimeVueProps = LyraVueCustomElement<'lr-relative-time'>;
 
 export type LyraReorderItemVueProps = LyraVueCustomElement<'lr-reorder-item'>;
@@ -530,6 +542,8 @@ export type LyraSankeyVueProps = LyraVueCustomElement<'lr-sankey'>;
 export type LyraScatterChartVueProps = LyraVueCustomElement<'lr-scatter-chart'>;
 
 export type LyraScrollerVueProps = LyraVueCustomElement<'lr-scroller'>;
+
+export type LyraSectionNavVueProps = LyraVueCustomElement<'lr-section-nav'>;
 
 export type LyraSegmentedVueProps = LyraVueCustomElement<'lr-segmented'>;
 
@@ -610,6 +624,8 @@ export type LyraTextareaVueProps = LyraVueCustomElement<'lr-textarea'>;
 export type LyraThinkingPanelVueProps = LyraVueCustomElement<'lr-thinking-panel'>;
 
 export type LyraThreadListVueProps = LyraVueCustomElement<'lr-thread-list'>;
+
+export type LyraTileMapVueProps = LyraVueCustomElement<'lr-tile-map'>;
 
 export type LyraTimeInputVueProps = LyraVueCustomElement<'lr-time-input'>;
 
@@ -781,6 +797,7 @@ export interface LyraVueGlobalComponents {
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;
   'lr-diff-view': LyraDiffViewVueProps;
@@ -797,6 +814,7 @@ export interface LyraVueGlobalComponents {
   'lr-drop-zone': LyraDropZoneVueProps;
   'lr-dropdown': LyraDropdownVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
+  'lr-duration-input': LyraDurationInputVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
   'lr-element-picker': LyraElementPickerVueProps;
   'lr-email-viewer': LyraEmailViewerVueProps;
@@ -823,6 +841,7 @@ export interface LyraVueGlobalComponents {
   'lr-flow-run-status': LyraFlowRunStatusVueProps;
   'lr-format-bytes': LyraFormatBytesVueProps;
   'lr-format-date': LyraFormatDateVueProps;
+  'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
   'lr-gauge': LyraGaugeVueProps;
@@ -888,8 +907,10 @@ export interface LyraVueGlobalComponents {
   'lr-neighbor-list': LyraNeighborListVueProps;
   'lr-node-palette': LyraNodePaletteVueProps;
   'lr-notebook-viewer': LyraNotebookViewerVueProps;
+  'lr-notification-list': LyraNotificationListVueProps;
   'lr-number-input': LyraNumberInputVueProps;
   'lr-number-ticker': LyraNumberTickerVueProps;
+  'lr-openapi-viewer': LyraOpenapiViewerVueProps;
   'lr-option': LyraOptionVueProps;
   'lr-otp-input': LyraOtpInputVueProps;
   'lr-page': LyraPageVueProps;
@@ -927,6 +948,7 @@ export interface LyraVueGlobalComponents {
   'lr-random-content': LyraRandomContentVueProps;
   'lr-rating': LyraRatingVueProps;
   'lr-realtime-session': LyraRealtimeSessionVueProps;
+  'lr-recurrence-input': LyraRecurrenceInputVueProps;
   'lr-relative-time': LyraRelativeTimeVueProps;
   'lr-reorder-item': LyraReorderItemVueProps;
   'lr-reorder-list': LyraReorderListVueProps;
@@ -943,6 +965,7 @@ export interface LyraVueGlobalComponents {
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;
   'lr-scroller': LyraScrollerVueProps;
+  'lr-section-nav': LyraSectionNavVueProps;
   'lr-segmented': LyraSegmentedVueProps;
   'lr-select': LyraSelectVueProps;
   'lr-selection-toolbar': LyraSelectionToolbarVueProps;
@@ -983,6 +1006,7 @@ export interface LyraVueGlobalComponents {
   'lr-textarea': LyraTextareaVueProps;
   'lr-thinking-panel': LyraThinkingPanelVueProps;
   'lr-thread-list': LyraThreadListVueProps;
+  'lr-tile-map': LyraTileMapVueProps;
   'lr-time-input': LyraTimeInputVueProps;
   'lr-time-range': LyraTimeRangeVueProps;
   'lr-time-strip': LyraTimeStripVueProps;

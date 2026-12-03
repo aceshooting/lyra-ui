@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { installJsdomAdoptedStyleSheetsShim, installJsdomFormAssociatedShim, installJsdomShims } from './jsdom-shims.js';
+import { installJsdomAdoptedStyleSheetsShim, installJsdomBrowserApiShims, installJsdomFormAssociatedShim, installJsdomShims } from './jsdom-shims.js';
 
 interface FakeSheetPrototype {
   replaceSync?: (text: string) => void;
@@ -281,5 +281,124 @@ describe('jsdom shim environment detection and partial targets', () => {
     }
     expect(internalsPrototype['setFormValue'] === setFormValue, 'restore leaves the platform member alone').to.equal(true);
     expect('validity' in internalsPrototype).to.equal(false);
+  });
+});
+
+
+describe('installJsdomBrowserApiShims', () => {
+  it('fills only missing APIs and restores descriptors once', async () => {
+    class Element {}
+    class HTMLCanvasElement {
+      getContext(): object { return {}; }
+    }
+    const view = { navigator: { userAgent: 'jsdom/31.0.1' }, EventTarget, Element, HTMLCanvasElement };
+    const installed = view as unknown as Window & typeof globalThis;
+    const context = HTMLCanvasElement.prototype.getContext;
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      const repeat = installJsdomBrowserApiShims(view);
+      const media = installed.matchMedia('(forced-colors: active)');
+      repeat();
+      expect(media.matches).to.equal(false);
+      expect(media.media).to.equal('(forced-colors: active)');
+      expect(typeof installed.matchMedia).to.equal('function');
+      const element = new Element() as unknown as HTMLElement;
+      const animation = element.animate([]);
+      await animation.finished;
+      expect(animation.playState).to.equal('finished');
+      expect(element.getAnimations()).to.deep.equal([]);
+      const observer = new installed.IntersectionObserver(() => { throw new Error('No layout reports expected'); });
+      expect(observer.takeRecords()).to.deep.equal([]);
+      observer.disconnect();
+      new installed.ResizeObserver(() => { throw new Error('No layout reports expected'); }).disconnect();
+      expect(HTMLCanvasElement.prototype.getContext === context).to.equal(true);
+    } finally {
+      restore();
+    }
+    expect('matchMedia' in view).to.equal(false);
+    expect('animate' in Element.prototype).to.equal(false);
+    expect('getAnimations' in Element.prototype).to.equal(false);
+    expect('ResizeObserver' in view).to.equal(false);
+    expect('IntersectionObserver' in view).to.equal(false);
+
+    const restoreAgain = installJsdomBrowserApiShims(view);
+    try {
+      restore();
+      expect('matchMedia' in view).to.equal(true);
+    } finally {
+      restoreAgain();
+    }
+  });
+
+  it('restores previous descriptors without replacing a later test double', () => {
+    class Element {}
+    const view = { EventTarget, Element, navigator: { userAgent: 'jsdom/31.0.1' } };
+    Object.defineProperty(view, 'ResizeObserver', { value: undefined, configurable: false });
+    const previous = { value: undefined, configurable: true, enumerable: true, writable: true };
+    Object.defineProperty(Element.prototype, 'animate', previous);
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      expect(typeof Reflect.get(Element.prototype, 'animate')).to.equal('function');
+      expect(Reflect.get(view, 'ResizeObserver')).to.equal(undefined);
+      const replacement = () => ({ matches: true });
+      Reflect.set(view, 'matchMedia', replacement);
+      restore();
+      expect(Object.getOwnPropertyDescriptor(Element.prototype, 'animate')).to.deep.equal(previous);
+      expect(Reflect.get(view, 'matchMedia') === replacement).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('uses null for a missing canvas method and ignores a real browser', () => {
+    class FakeCanvas {}
+    const view = { EventTarget, HTMLCanvasElement: FakeCanvas, navigator: { userAgent: 'jsdom/31.0.1' } };
+    const browserMedia = window.matchMedia;
+    const restoreBrowser = installJsdomBrowserApiShims(window);
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      expect(window.matchMedia === browserMedia).to.equal(true);
+      const canvas = new FakeCanvas() as unknown as HTMLCanvasElement;
+      expect(canvas.getContext('2d')).to.equal(null);
+    } finally {
+      restore();
+      restoreBrowser();
+    }
+    expect('getContext' in FakeCanvas.prototype).to.equal(false);
+  });
+
+  it('keeps observer options without sharing the supplied threshold array', () => {
+    const view = { navigator: { userAgent: 'jsdom/31.0.1' }, EventTarget };
+    const restore = installJsdomBrowserApiShims(view);
+    try {
+      const { IntersectionObserver: Observer } = view as unknown as typeof globalThis;
+      const root = document.createElement('section');
+      const thresholds = [0, 0.5];
+      const observer = new Observer(() => { throw new Error('No layout reports expected'); }, {
+        root, rootMargin: '8px', scrollMargin: '4px', threshold: thresholds,
+      });
+      thresholds.push(1);
+      expect(observer.root === root).to.equal(true);
+      expect(observer.rootMargin).to.equal('8px');
+      expect(observer.scrollMargin).to.equal('4px');
+      expect(observer.thresholds).to.deep.equal([0, 0.5]);
+      expect(new Observer(() => {}, { threshold: 1 }).thresholds).to.deep.equal([1]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('ignores a window without a readable navigator or a usable EventTarget', () => {
+    const withoutNavigator = { EventTarget };
+    const inaccessibleNavigator = {
+      EventTarget,
+      get navigator(): never { throw new DOMException('Access denied', 'SecurityError'); },
+    };
+    const withoutEventTarget = { navigator: { userAgent: 'jsdom/31.0.1' } };
+    for (const view of [withoutNavigator, inaccessibleNavigator, withoutEventTarget]) {
+      installJsdomBrowserApiShims(view)();
+      expect('matchMedia' in view).to.equal(false);
+      expect('IntersectionObserver' in view).to.equal(false);
+    }
   });
 });

@@ -192,3 +192,19 @@ it('a first update that throws drops the queued focus without an extra rejection
     window.removeEventListener('error', onError);
   }
 });
+
+it('preserves a newer focus destination within the same application shadow root', async () => {
+  const host = await container();
+  const root = host.attachShadow({ mode: 'open' });
+  const first = document.createElement('button');
+  const second = document.createElement('button');
+  root.append(first, second);
+  first.focus();
+  const el = document.createElement(tag('input')) as LyraElement;
+  root.append(el);
+  el.focus();
+  second.focus();
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(root.activeElement === second).to.equal(true);
+});

@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 315
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 323
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -1303,14 +1303,13 @@ defaults to; the meanings are fixed here.
   back whatever you assigned.
 
 Every tier resolves through one set of `--lr-form-control-*` knobs — `height`, `font-size`,
-`padding-inline`, `padding-block`, `gap`, `radius`. Only `height` and `radius` chain to a matching
-`--lr-theme-form-control-*` input (`--lr-theme-form-control-height-2xs`…`-xl` and
-`--lr-theme-form-control-radius`); `font-size`, `padding-inline`, `padding-block` and `gap` read the
-shared `--lr-font-size-*`/`--lr-space-*` scale directly and have no per-control theme input of their
-own. So a button, an input, a select and a combobox at the same tier line up in a toolbar row, and
-an application can retune the whole control scale's height and corner radius from one place without
-touching a component; retuning font size or padding means changing the shared type/space tokens
-instead.
+`padding-inline`, `padding-block`, `gap`, `radius`. Set `--lr-theme-form-control-height-2xs` through `-xl` for tier heights and
+`--lr-theme-form-control-radius` for the shared corner radius. Set
+`--lr-theme-form-control-font-size` on a theme scope to choose the default text size for
+buttons, inputs, number and date inputs, textareas, selects and comboboxes. The default `m`
+and its `medium` alias use that input. Smaller and larger tiers use their own type sizes.
+Per-component font-size overrides take precedence. Editable surfaces still apply their
+coarse-pointer font-size minimum. Padding and gap follow the shared space scale.
 
 These are exported TypeScript **type aliases**, never `enum`s: an `enum` is nominal, so
 `el.variant = 'brand'` would stop type-checking, and it emits a runtime object that costs bytes in a
@@ -1474,6 +1473,8 @@ behavior. For an independent Shine preference, set `--lr-gemstone-selected-anima
 and picker; remove that declaration for Shine ON. OFF preserves the halo and selected accent.
 Application and OS reduced motion still take precedence; persist Shine independently from motion.
 See the composition guide for the controlled picker and preference wiring.
+
+Use `<lr-style-panel layout="launcher"></lr-style-panel>` to apply the registered locale and style choices from a topbar.
 
 The four separate topbar controls—gemstone, mode, design, language—stay square `2.75rem` targets
 (44px at a 16px root), with localized names and tooltips. Use the built-in `gem`, `sun`/`moon` (`monitor` for System) and `sliders-horizontal`
@@ -1689,7 +1690,8 @@ and the mode it sees. The list is closed: `:root`; the mode scopes `.lr-light`, 
 `[data-lr-theme]` (any value); the style-axis boundaries `[data-lr-mode]`, `[data-lr-look]`,
 `[data-lr-accent]`, the per-role `[data-lr-accent-neutral]`, `[data-lr-accent-success]`,
 `[data-lr-accent-warning]`, `[data-lr-accent-danger]`, `[data-lr-density]`, `[data-lr-contrast]`,
-`[data-lr-motion]`; a look's scoped
+`[data-lr-motion]`, `[data-lr-shape]`, `[data-lr-elevation]`, `[data-lr-typography]`, and
+`[data-lr-chart-palette]`; a look's scoped
 `.light` / `.dark` aliases; the design-token fixture scopes `.lr-token-light`, `.lr-token-dark`,
 `[data-lr-design-token-mode]`; and the mode-neutral marker **`data-lr-theme-scope`**.
 
@@ -2277,7 +2279,7 @@ code. See each control's own reference page for its exact pair.
 - **`--lr-theme-icon-button-size`** (default `2.25rem`) backs `--lr-icon-button-size`, the tappable
   box of **every** icon-only control in the library — `lr-icon-button` itself, and the
   expand/clear/toggle affordances inside `lr-date-input`, `lr-combobox`, `lr-input`, and
-  `lr-select`. It is a _floor_, not a fixed size. Keep the resolved value **at or above 24px**
+  `lr-select`, plus the interactive `lr-switch` target. It is a minimum size. Keep the resolved value **at or above 24px**
   (WCAG 2.2 SC 2.5.8 target size); the default leaves headroom. Lowering it below that shrinks
   every affordance in the library at once.
 - **`--lr-icon-button-size-scope`** resizes icon buttons for **one subtree** instead of the whole
@@ -2548,22 +2550,55 @@ import { startLyraStyle } from "@aceshooting/lyra-ui/theme.js";
 startLyraStyle(); // adopts the saved style, follows the OS while mode is System, never writes
 ~~~
 
-`startLyraStyle()` always reads the runtime's own `localStorage['lyra-theme']` record. Without
-options it applies the whole profile in it. A page whose bootstrap restores only some axes passes
+Pass the same `defaults` object to `createLyraThemeBootstrap()` or
+`lyraThemeBootstrapPlugin()` and to `startLyraStyle()`. For example,
+`{ defaults: { look: 'shadcn', surface: 'solid', density: 'compact', accent: null } }`
+sets four axes on first visit. Load the selected look's stylesheet as usual. A valid saved choice
+wins for its own axis. Startup leaves storage untouched, and `resetLyraStyle()` restores the
+configured defaults for the selected fields. Omitted defaults use Lyra's built-in choices.
+For a classic script tag, pass JSON using
+`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null}'`.
+
+`startLyraStyle()` reads `localStorage['lyra-theme']` by default. To use an application-owned
+record, pass the same `storageKey` to the bootstrap or Vite plugin and to
+`startLyraStyle({ storageKey })`. The start reads the selected record, and subsequent reads,
+changes and resets use that key until the next start. Starting again without a key selects
+`lyra-theme`. A page whose bootstrap restores only some axes passes
 the same policy, `startLyraStyle({ restore: ['mode', 'accent'] })`: this start and every later
 root apply -- `setLyraStyle()`, `resetLyraStyle()`, `lr-style-panel` and operating-system mode
 flips -- then write only those axes, leaving the host's attributes and inline styles alone, while
 storage still keeps the whole profile. Show the matching axes in the panel
 (`<lr-style-panel axes="mode accent">`). Unknown entries are ignored, a policy without a known
-axis restores everything, and each call replaces the previous policy. A page whose bootstrap uses
-an application-owned storage key does not pair with it; it calls `setLyraStyle()` with the policy
-it wants.
+axis restores everything, and each call replaces the previous policy.
+
+The style record also accepts optional `contrast` (`system`, `more`), `motion` (`system`,
+`reduce`), `shape` (`null`, `rounded`, `square`), `elevation` (`null`, `flat`, `raised`,
+`tonal`), `typography` and `chartPalette`. Use a typography preset name or `automatic` to
+follow the document language. Automatic chart colors follow the current look. To choose another
+palette, use `lyra`, `shadcn` or `material`. The shape, elevation, typography and palette rules
+ship in `theme.css` and `theme-core.css`. Load `preferences.css` for the contrast and motion CSS
+overrides. Reduced motion also reaches JavaScript through the shared preference reader.
+The restore policy and reset list accept the same field names. Older records omit these choices.
+
+~~~ts
+import { exportLyraStyle, importLyraStyle } from '@aceshooting/lyra-ui/theme.js';
+
+const json = exportLyraStyle();
+const restored = importLyraStyle(json);
+~~~
+
+Export includes runtime look tokens, independent overrides, and optional selections.
+Import accepts a versioned JSON string of up to 2,097,152 UTF-16 code units. Invalid input throws
+before the selected storage record or the document changes. On the server it returns the parsed
+snapshot. For server-rendered attributes, pass a stored record through `parseLyraStyleRecord()`
+and `lyraStyleAttributes()`.
 
 **Bundling the classic asset with Vite.** A `<script src>` pointing into the package is not
 served by Vite and warns that a classic script cannot be bundled. The Node-only plugin at
-`@aceshooting/lyra-ui/vite/theme-bootstrap.js` inserts the tag right after `<meta charset>`,
+`@aceshooting/lyra-ui/vite/theme-bootstrap.js` inserts the tag after the head's
+charset declaration and any Content-Security-Policy meta elements,
 serves the asset during development and emits it into the build below `base`. Its
-`storageKey`, `restore` and `modeAttributes` options become the tag's `data-lr-theme-*`
+`storageKey`, `restore`, `defaults` and `modeAttributes` options become the tag's `data-lr-theme-*`
 attributes; `fileName` (default `lyra-theme-bootstrap.js`) names the public file. Vite is not a
 dependency of this package; import the plugin only from the Vite configuration.
 
@@ -2577,9 +2612,23 @@ export default defineConfig({
 });
 ~~~
 
+To tint mobile browser chrome with the actual document surface, enable `themeColorMeta: true` (or
+`'surface'`) in `lyraThemeBootstrapPlugin()` or `createLyraThemeBootstrap()`, and call
+`startLyraStyle({ themeColorMeta: true })`. A static CSP deployment can load the classic
+`@aceshooting/lyra-ui/theme-color-bootstrap.js` companion immediately after `theme-bootstrap.js`.
+The parser uses the restored look and mode before CSS arrives, then reads `--lr-color-surface`
+from the loaded cascade. Runtime changes, including system-mode changes, refresh the color before
+`lr-style-change`. A scoped component theme affects only its own surface.
+
+The opt-in inserts one managed `meta[name="theme-color"]` before existing theme-color tags.
+Their media queries and colors stay available as fallbacks. To enable it with a style selection,
+call `setLyraStyle({ mode: 'dark' }, { themeColorMeta: true })`. Later setters retain the policy.
+Pass `{ themeColorMeta: false }` to release the managed tag and restore the host's fallback tags.
+The option applies to the current document and is absent from exported and saved style profiles.
+
 Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstrap.js` into the
 static `public/` directory as part of the build (re-copy on every package upgrade), then reference
-it by hand after the charset declaration:
+it by hand after the charset declaration and any CSP meta elements:
 `<script src="/theme-bootstrap.js" data-lr-theme-restore="mode accent"></script>`.
 
 #### Vite theme bootstrap plugin types in v34
@@ -2815,6 +2864,54 @@ application rule therefore beats them regardless of load order. A third opt-in a
 [`tokens-root.css`](#reading-the-resolved-tokens-from-your-own-components--tokens-rootcss), is not a
 style sheet in the same sense — it declares custom properties only: the document token layer that
 the first connected Lyra element would otherwise adopt, available before any component connects.
+
+Native `<dialog class="lr-surface-chrome">` supports both solid and glass surfaces. Open it with
+`showModal()` to use the browser’s modal positioning and centering.
+
+### Layout utilities in a Lit shadow root
+
+With Vite, import the published CSS as text and adopt it in the component's static styles.
+The imported sheet declares the same layer order inside the shadow root. Put layered application
+overrides after it. Use `unsafeCSS` only with trusted build-time CSS.
+
+```ts
+import { LitElement, css, html, unsafeCSS } from 'lit';
+import utilities from '@aceshooting/lyra-ui/utilities.css?inline';
+
+class DashboardShell extends LitElement {
+  static styles = [unsafeCSS(utilities), css`
+    @layer lr-overrides { .tiles { --lr-layout-gap: var(--lr-space-l); } }
+  `];
+
+  render() {
+    return html`<main class="tiles lr-grid-12"><section class="lr-span-6 lr-stack">
+      <header class="lr-cluster"><slot name="actions"></slot></header>
+      <slot></slot>
+    </section></main>`;
+  }
+}
+```
+
+### Glass surface chrome in a Lit shadow root
+
+Adopt the published glass stylesheet alongside the utility stylesheet when the shadow template
+contains native bars or panels. Apply `.lr-surface-chrome` to the element inside the shadow root
+that paints the surface. Set the surface and opacity on the surrounding document or theme scope
+using the normal theme entry point. Its custom properties inherit into the shadow root, and the
+adopted material supplies the same dark fill, Solid surface and accessibility preference rules.
+
+```ts
+import { LitElement, html, unsafeCSS } from 'lit';
+import glass from '@aceshooting/lyra-ui/surfaces/glass.css?inline';
+
+class AppChrome extends LitElement {
+  static styles = [unsafeCSS(glass)];
+
+  render() {
+    return html`<header class="lr-surface-chrome"><slot></slot></header>`;
+  }
+}
+```
 
 ### Utility class inventory
 
@@ -3360,6 +3457,11 @@ Every built-in string — button labels, accessible names, descriptions, validat
 announcements, empty/loading states — resolves through the locale runtime. Consumer data and slotted
 content are never translated.
 
+Separately bundled compatible copies of Lyra in one browser window share locale selection,
+catalog registrations and their change notifications. A translation family imported later
+immediately updates mounted components that use its locale. Separate browser windows and
+server module graphs retain independent registries.
+
 Two knobs exist on **every** `lr-*` element, inherited from `LyraElement` and therefore not repeated
 in the per-component sections:
 
@@ -3386,6 +3488,50 @@ setLyraLocale("fr"); // page-level selection; see the precedence order below
   document.querySelector("lr-toast").strings = { close: "Fermer" };
 </script>
 ```
+
+### Lazy translation families in Vite development
+
+When a route imports a translation family for the first time, Vite can discover a new dependency
+after startup and rerun its development optimizer. List the public localization entry and the
+family subpaths the application actually imports in `optimizeDeps.include`. For example, a French
+settings route using form controls and utility components can configure:
+
+```js
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  resolve: { dedupe: ['@aceshooting/lyra-ui'] },
+  optimizeDeps: {
+    include: [
+      '@aceshooting/lyra-ui/localization.js',
+      '@aceshooting/lyra-translations/fr/shared.js',
+      '@aceshooting/lyra-translations/fr/forms.js',
+      '@aceshooting/lyra-translations/fr/utility.js',
+    ],
+  },
+});
+```
+
+Include the corresponding public entries for other locales and families your routes load. The
+optimizer prepares modules for development. The application still imports them to register the
+messages, then selects the locale:
+
+```ts
+import { setLyraLocale } from '@aceshooting/lyra-ui/localization.js';
+
+await Promise.all([
+  import('@aceshooting/lyra-translations/fr/shared.js'),
+  import('@aceshooting/lyra-translations/fr/forms.js'),
+  import('@aceshooting/lyra-translations/fr/utility.js'),
+]);
+setLyraLocale('fr');
+```
+
+If the route imports the full French catalog, use its aggregate entry
+`@aceshooting/lyra-translations/fr.js` in the import and optimizer list. Keep the application
+and its dependencies on the same public UI package resolution in development and production.
+Shared workspace build roots can use the owning application's resolver described in
+[One runtime per document](./shared/imports-and-registration.md#one-runtime-per-document).
 
 **Which locale a component ends up using.** Four sources, first answer wins:
 
@@ -4329,6 +4475,17 @@ import { installJsdomShims } from '@aceshooting/lyra-ui/testing';
 installJsdomShims();
 ```
 
+For components that call browser-only APIs, opt in with `installJsdomShims({ browserApis: true })`.
+The extra shims return nonmatching media queries, never deliver resize or intersection reports,
+and finish animations immediately without painting or dispatching animation events. A missing
+`getContext()` returns `null`. Existing canvas methods stay in place, including a real canvas
+backend and jsdom's own missing-backend stub.
+
+You can install just this group with `installJsdomBrowserApiShims()`. Pass an explicit
+`JSDOM.window` when testing a separate window. Both installers return a restore function. For
+layout, viewport visibility, motion, and canvas rendering assertions, use a real browser. For
+DOM-only tests that depend on a particular observation, provide a test double that emits it.
+
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
@@ -4370,6 +4527,9 @@ a downstream suite reverse-engineering internal detail shapes or shadow-part sel
 
 ```ts
 import {
+  typeIntoControl,
+  chooseRadio,
+  setChecked,
   chooseOption,
   chooseSwatch,
   chooseCurrency,
@@ -4380,6 +4540,9 @@ import {
   activateStep,
 } from '@aceshooting/lyra-ui/testing';
 
+await typeIntoControl(input, 'Ada');
+await chooseRadio(radioGroup, 'email');
+await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
 await chooseSwatch(swatchPicker, 'ruby'); // clicks the matching swatch radio
 await chooseCurrency(currencyPicker, 'EUR'); // opens the composed listbox, clicks the EUR option
@@ -4389,6 +4552,17 @@ await submitConfirmDecision(confirmBar, 'approved'); // clicks [part="approve-bu
 await toggleSwitch(switchEl); // calls switchEl.click(), lr-switch's own activation path
 await activateStep(stepper, 'review'); // clicks the [part="step"] button for that stepId (or pass an index)
 ```
+
+`typeIntoControl(control, text)` replaces the entire native editor contents in an input,
+textarea, number input or native time input. It dispatches a cancelable `beforeinput`, an
+`input` for the replacement and a native `change` to commit. The component produces its own
+events and form value. A veto or listener replacement takes precedence. An unchanged value
+stays silent. Mount an enabled, writable control before calling the driver.
+
+`chooseRadio(group, value)` clicks the first available matching radio or radio button owned
+by the group. `setChecked(checkbox, checked)` clicks once when the checked state needs to
+change. An already matching checkbox stays untouched, including its indeterminate state.
+Both use the control's activation path and preserve a listener's veto or replacement.
 
 `chooseSwatch(picker, value)` clicks the `<lr-swatch-picker>` radio whose value matches (the first
 enabled one when values repeat). When it resolves, `lr-change` (only if the selection moved) and
@@ -4579,11 +4753,9 @@ are already fully resolved.
 
 **Which tags an entry registers, and which message keys it can reach (`registrations.json`).** A
 stable per-tag entry (`@aceshooting/lyra-ui/components/lr-<name>.js`) can define more than one
-custom element: importing `lr-table.js` also registers `<lr-empty>`, `<lr-pagination>`,
-`<lr-skeleton>` and `<lr-spinner>`, because `lr-table`'s registration entry imports those composed
-children's own registration entries — `<lr-empty>` and `<lr-spinner>` before defining `<lr-table>`
-itself, `<lr-pagination>` and `<lr-skeleton>` lazily, the first time the table pages or shows
-skeleton rows.
+custom element. The table entry registers `<lr-empty>` and `<lr-spinner>` immediately. It loads
+`<lr-pagination>`, `<lr-skeleton>` and `<lr-number-input>` when a pager, skeleton row or localized
+numeric cell editor first renders.
 `custom-elements.json` declares one custom element per family source module, with no field for a
 stable per-tag entry specifier and none for the extra tags importing it registers as a side effect.
 For that, read the generated `@aceshooting/lyra-ui/registrations.json` instead (`schemaVersion: 1`):
@@ -4892,6 +5064,11 @@ number }`.
   The options form takes `AllDefinedWaitOptions { readonly match?: (tagName: string) => boolean;
   readonly additionalElements?: string | readonly string[]; readonly root?: LyraDefinitionRoot;
   readonly timeout?: number }`.
+- **`adopted-styles`** exposes `adoptStyles(root: Document | ShadowRoot, cssText: string): boolean`
+  for constructing and sharing a stylesheet in the target document.
+- **`style-map`** exposes the CSSOM-backed `styleMap` Lit directive. Its declarations use
+  `StyleInfo { [name: string]: string | number | undefined | null }`.
+
 - **`css-length` → `resolveCssLength(value, options?)`** — resolves finite numbers and CSS
   `px`/`rem`/`em`/`%`/`vw`/`vh` lengths to pixels without allocating DOM. Supply `host` for live
   font and owner-realm context, `percentBase` for percentages, and an optional `viewportBasis` for
@@ -4923,18 +5100,30 @@ inlineSize: number; blockSize: number }> }`.
   `LyraDeepElementFromPointOptions { readonly exclude?: LyraDeepHitExclude | undefined; readonly root?: DocumentOrShadowRoot | undefined }`
   and `LyraDeepHitExclude = Iterable<Element | null | undefined> | ((element: Element) => boolean)`.
 - **`format` → `formatNumber(value, locale?, options?)`, `formatDate(value, locale?, options?)`,
-  `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
+  `formatDuration(seconds, locale?, options?)`, `formatRelativeTime(value, locale?, options?)`, and `formatBytes(value, locale?, options?)`** —
   pure, string-returning wrappers over the same memoized `Intl` formatter cache and locale
   resolution `<lr-format-number>`, `<lr-format-date>`, `<lr-relative-time>`, and `<lr-format-bytes>`
   render through. Reach for these when you need a formatted **string** rather than a rendered
   element: interpolating into a message template, populating a text-only property on another
   component (a stat tile's value, a chart tick label, a badge's cost text), building a search
   predicate, or composing an accessibility announcement.
-  An omitted `locale` (or the explicit `'auto'` sentinel) on any of the four resolves to the page's
+  An omitted `locale` (or the explicit `'auto'` sentinel) on each formatter resolves to the page's
   active `setLyraLocale()` locale, exactly like a rendered `<lr-*>` component with no closer
   `locale`/`lang` override — not a hardcoded `'en'`. It falls back to `'en'` only once no active
   locale has ever been set, so an app that never calls `setLyraLocale()` sees no change. An
   explicit BCP-47 tag always stays authoritative over the active locale.
+  `formatDuration(seconds, locale?, { style, largestUnit, smallestUnit, maxUnits })` formats elapsed
+  seconds with localized day, hour, minute and second units. Choose `long`, `short` (default), or
+  `narrow`. The range defaults to `day` through `second`. Larger units roll into `largestUnit`.
+  Smaller units and units beyond `maxUnits` truncate toward zero. `maxUnits` counts nonzero units
+  and defaults to four. A result below the selected precision displays zero in the smallest unit.
+  Non-finite values return `undefined`. `formatBytes(value, locale, { per: 'second' })` formats a throughput rate;
+  `minute` and `hour` are also supported. Supply the quantity measured per the selected interval.
+
+  `formatScaledUnit(value, { unit, locale?, minPrefix?, maxPrefix?, unitSeparator?, ...digits })`
+  from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
+  Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
+  scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
   `formatNumber()` and `formatBytes()` accept a `bigint` or a decimal/integer string, not just a
   `number`, for exact-precision input (large ids, monetary amounts, exact byte counts) — a plain
   `number` is a float64 and cannot exactly represent an integer beyond `Number.MAX_SAFE_INTEGER` or
@@ -4960,7 +5149,26 @@ bigint | string, locale?: string, options?: LyraFormatBytesOptions): string | un
   `LyraFormatRelativeTimeOptions { readonly unit?: LyraRelativeTimeUnit | 'auto'; readonly format?:
 LyraFormatDisplay; readonly numeric?: LyraRelativeTimeNumeric; readonly now?: number }` and
   `LyraFormatBytesOptions { readonly unit?: LyraFormatBytesUnit; readonly display?:
-LyraFormatDisplay; readonly unitStep?: number; readonly decimals?: number }`.
+LyraFormatDisplay; readonly unitStep?: number; readonly decimals?: number; readonly per?: LyraFormatBytesPer;
+readonly unitNames?: LyraFormatBytesUnitNames }`. Choose `unitNames: 'iec'` for binary scaling and IEC unit symbols.
+  The scaled-unit helper takes `formatScaledUnit(value: LyraFormattableNumber, options: LyraScaledUnitOptions): string | undefined`.
+  `LyraSiPrefix = '' | 'k' | 'M' | 'G' | 'T'` limits the decimal prefix.
+  `LyraScaledUnitOptions {
+    readonly unit: string;
+    readonly locale?: string | undefined;
+    readonly minPrefix?: LyraSiPrefix | undefined;
+    readonly maxPrefix?: LyraSiPrefix | undefined;
+    readonly unitSeparator?: string | undefined;
+    minimumIntegerDigits?: number;
+    minimumFractionDigits?: number;
+    maximumFractionDigits?: number;
+    minimumSignificantDigits?: number;
+    maximumSignificantDigits?: number;
+    useGrouping?: Intl.NumberFormatOptions['useGrouping'];
+    signDisplay?: Intl.NumberFormatOptions['signDisplay'];
+  }`
+  The elapsed-time helper takes `formatDuration(seconds: number, locale?: string, options?: LyraFormatDurationOptions): string | undefined`.
+  Its options are `LyraFormatDurationOptions { readonly style?: LyraFormatDisplay; readonly largestUnit?: LyraDurationUnit; readonly smallestUnit?: LyraDurationUnit; readonly maxUnits?: number }`.
 
   ```ts
   import { formatBytes, formatRelativeTime } from "@aceshooting/lyra-ui/utilities/format.js";
@@ -5164,6 +5372,10 @@ number; clearTimeout(handle: number): void }`.
   stop(); // restores whatever <html> carried before
   ```
 
+  `localizedGemstoneName(host: Element, gemstone: GemstoneKey, overrides?: LyraLocaleStrings): string`
+  resolves a named accent using the host locale. Use the resulting name as the `name` value of
+  `styleSelectedAccent` when rendering a selected-accent caption.
+
   `resolveLyraScopedString(/* public names: host, key, defaults, overrides, fallback, values */):
 unknown` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
 override → fallback → registered-locale-catalog resolution chain, but against a caller-supplied
@@ -5182,6 +5394,35 @@ so a bundler drops the unused catalog; an unbundled graph that imports it still 
 
 - `formResetCallback()` restores the _content attribute_ default, so `el.value = 'x'` never redefines
   what `form.reset()` restores to (native `defaultValue`/`defaultSelected` semantics).
+
+### Dynamic styling under a strict Content Security Policy
+
+Use the public `styleMap` directive for client-side Lit bindings under
+`style-src 'self'; style-src-attr 'none'`. Supply the entire attribute value as one expression.
+Keys may be camelCase, dash-case, or custom property names. Use units for lengths and numbers for
+unitless properties. A removed key, `null`, or `undefined` removes its declaration on the next render.
+
+~~~ts
+import { html } from 'lit';
+import { styleMap, type StyleInfo } from '@aceshooting/lyra-ui/utilities/style-map.js';
+import { adoptStyles } from '@aceshooting/lyra-ui/utilities/adopted-styles.js';
+
+const marker = (position: number) => {
+  const declarations: StyleInfo = { insetInlineStart: `${position}%`, flexGrow: 1 };
+  return html`<span class="marker" style=${styleMap(declarations)}></span>`;
+};
+
+adoptStyles(document, '.marker { position: absolute; }');
+~~~
+
+The directive writes through `element.style` from its first client render. Server rendering
+serializes those declarations as a style attribute. For styling that must apply before hydration
+under the same policy, deliver a permitted external stylesheet and render classes.
+
+`adoptStyles(root: Document | ShadowRoot, cssText: string): boolean` appends a constructed
+sheet, preserving previously adopted sheets. Use it for trusted, reusable stylesheet text.
+A document shares a sheet across its shadow roots and repeated calls adopt it once per root.
+The return value is `false` when the environment cannot construct or adopt the sheet.
 
 ### Shared simulation clock and irregular time indices
 
@@ -6385,6 +6626,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
   'lr-diff-view': LyraDiffViewReactProps;
@@ -6400,6 +6642,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelReactProps;
   'lr-drop-zone': LyraDropZoneReactProps;
   'lr-dropdown': LyraDropdownReactProps;
+  'lr-duration-input': LyraDurationInputReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
   'lr-element-picker': LyraElementPickerReactProps;
@@ -6427,6 +6670,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusReactProps;
   'lr-format-bytes': LyraFormatBytesReactProps;
   'lr-format-date': LyraFormatDateReactProps;
+  'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
   'lr-gauge': LyraGaugeReactProps;
@@ -6492,8 +6736,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListReactProps;
   'lr-node-palette': LyraNodePaletteReactProps;
   'lr-notebook-viewer': LyraNotebookViewerReactProps;
+  'lr-notification-list': LyraNotificationListReactProps;
   'lr-number-input': LyraNumberInputReactProps;
   'lr-number-ticker': LyraNumberTickerReactProps;
+  'lr-openapi-viewer': LyraOpenapiViewerReactProps;
   'lr-option': LyraOptionReactProps;
   'lr-otp-input': LyraOtpInputReactProps;
   'lr-page': LyraPageReactProps;
@@ -6531,6 +6777,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentReactProps;
   'lr-rating': LyraRatingReactProps;
   'lr-realtime-session': LyraRealtimeSessionReactProps;
+  'lr-recurrence-input': LyraRecurrenceInputReactProps;
   'lr-relative-time': LyraRelativeTimeReactProps;
   'lr-reorder-item': LyraReorderItemReactProps;
   'lr-reorder-list': LyraReorderListReactProps;
@@ -6548,6 +6795,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartReactProps;
   'lr-scroller': LyraScrollerReactProps;
   'lr-segmented': LyraSegmentedReactProps;
+  'lr-section-nav': LyraSectionNavReactProps;
   'lr-select': LyraSelectReactProps;
   'lr-selection-toolbar': LyraSelectionToolbarReactProps;
   'lr-sequence-playback': LyraSequencePlaybackReactProps;
@@ -6587,6 +6835,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaReactProps;
   'lr-thinking-panel': LyraThinkingPanelReactProps;
   'lr-thread-list': LyraThreadListReactProps;
+  'lr-tile-map': LyraTileMapReactProps;
   'lr-time-input': LyraTimeInputReactProps;
   'lr-time-range': LyraTimeRangeReactProps;
   'lr-time-zone-picker': LyraTimeZonePickerReactProps;
@@ -6846,6 +7095,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
   'lr-diff-view': LyraComponentTypeMap['lr-diff-view']['element'];
@@ -6861,6 +7111,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraComponentTypeMap['lr-drilldown-panel']['element'];
   'lr-drop-zone': LyraComponentTypeMap['lr-drop-zone']['element'];
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
+  'lr-duration-input': LyraComponentTypeMap['lr-duration-input']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
   'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
@@ -6888,6 +7139,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraComponentTypeMap['lr-flow-run-status']['element'];
   'lr-format-bytes': LyraComponentTypeMap['lr-format-bytes']['element'];
   'lr-format-date': LyraComponentTypeMap['lr-format-date']['element'];
+  'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
@@ -6953,8 +7205,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraComponentTypeMap['lr-neighbor-list']['element'];
   'lr-node-palette': LyraComponentTypeMap['lr-node-palette']['element'];
   'lr-notebook-viewer': LyraComponentTypeMap['lr-notebook-viewer']['element'];
+  'lr-notification-list': LyraComponentTypeMap['lr-notification-list']['element'];
   'lr-number-input': LyraComponentTypeMap['lr-number-input']['element'];
   'lr-number-ticker': LyraComponentTypeMap['lr-number-ticker']['element'];
+  'lr-openapi-viewer': LyraComponentTypeMap['lr-openapi-viewer']['element'];
   'lr-option': LyraComponentTypeMap['lr-option']['element'];
   'lr-otp-input': LyraComponentTypeMap['lr-otp-input']['element'];
   'lr-page': LyraComponentTypeMap['lr-page']['element'];
@@ -6992,6 +7246,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraComponentTypeMap['lr-random-content']['element'];
   'lr-rating': LyraComponentTypeMap['lr-rating']['element'];
   'lr-realtime-session': LyraComponentTypeMap['lr-realtime-session']['element'];
+  'lr-recurrence-input': LyraComponentTypeMap['lr-recurrence-input']['element'];
   'lr-relative-time': LyraComponentTypeMap['lr-relative-time']['element'];
   'lr-reorder-item': LyraComponentTypeMap['lr-reorder-item']['element'];
   'lr-reorder-list': LyraComponentTypeMap['lr-reorder-list']['element'];
@@ -7009,6 +7264,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];
+  'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
   'lr-select': LyraComponentTypeMap['lr-select']['element'];
   'lr-selection-toolbar': LyraComponentTypeMap['lr-selection-toolbar']['element'];
   'lr-sequence-playback': LyraComponentTypeMap['lr-sequence-playback']['element'];
@@ -7048,6 +7304,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraComponentTypeMap['lr-textarea']['element'];
   'lr-thinking-panel': LyraComponentTypeMap['lr-thinking-panel']['element'];
   'lr-thread-list': LyraComponentTypeMap['lr-thread-list']['element'];
+  'lr-tile-map': LyraComponentTypeMap['lr-tile-map']['element'];
   'lr-time-input': LyraComponentTypeMap['lr-time-input']['element'];
   'lr-time-range': LyraComponentTypeMap['lr-time-range']['element'];
   'lr-time-zone-picker': LyraComponentTypeMap['lr-time-zone-picker']['element'];
@@ -7178,6 +7435,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
   'lr-diff-view': LyraDiffViewSvelteProps;
@@ -7193,6 +7451,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelSvelteProps;
   'lr-drop-zone': LyraDropZoneSvelteProps;
   'lr-dropdown': LyraDropdownSvelteProps;
+  'lr-duration-input': LyraDurationInputSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
   'lr-element-picker': LyraElementPickerSvelteProps;
@@ -7220,6 +7479,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusSvelteProps;
   'lr-format-bytes': LyraFormatBytesSvelteProps;
   'lr-format-date': LyraFormatDateSvelteProps;
+  'lr-format-duration': LyraFormatDurationSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
@@ -7285,8 +7545,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListSvelteProps;
   'lr-node-palette': LyraNodePaletteSvelteProps;
   'lr-notebook-viewer': LyraNotebookViewerSvelteProps;
+  'lr-notification-list': LyraNotificationListSvelteProps;
   'lr-number-input': LyraNumberInputSvelteProps;
   'lr-number-ticker': LyraNumberTickerSvelteProps;
+  'lr-openapi-viewer': LyraOpenapiViewerSvelteProps;
   'lr-option': LyraOptionSvelteProps;
   'lr-otp-input': LyraOtpInputSvelteProps;
   'lr-page': LyraPageSvelteProps;
@@ -7324,6 +7586,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentSvelteProps;
   'lr-rating': LyraRatingSvelteProps;
   'lr-realtime-session': LyraRealtimeSessionSvelteProps;
+  'lr-recurrence-input': LyraRecurrenceInputSvelteProps;
   'lr-relative-time': LyraRelativeTimeSvelteProps;
   'lr-reorder-item': LyraReorderItemSvelteProps;
   'lr-reorder-list': LyraReorderListSvelteProps;
@@ -7341,6 +7604,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
+  'lr-section-nav': LyraSectionNavSvelteProps;
   'lr-select': LyraSelectSvelteProps;
   'lr-selection-toolbar': LyraSelectionToolbarSvelteProps;
   'lr-sequence-playback': LyraSequencePlaybackSvelteProps;
@@ -7380,6 +7644,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaSvelteProps;
   'lr-thinking-panel': LyraThinkingPanelSvelteProps;
   'lr-thread-list': LyraThreadListSvelteProps;
+  'lr-tile-map': LyraTileMapSvelteProps;
   'lr-time-input': LyraTimeInputSvelteProps;
   'lr-time-range': LyraTimeRangeSvelteProps;
   'lr-time-zone-picker': LyraTimeZonePickerSvelteProps;
@@ -7451,10 +7716,15 @@ These named interfaces and helper signatures are available to typed integrations
   isJsdom?: () => boolean;
 }`
   `installJsdomFormAssociatedShim(targets?: JsdomFormAssociatedTargets): () => void`
-  `installJsdomShims(): () => void`
+  `installJsdomShims(options?: JsdomShimOptions): () => void`
+  `JsdomShimOptions { browserApis?: boolean | undefined }`
+  `installJsdomBrowserApiShims(window?: object): () => void`
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
+  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
+  `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
   `chooseOption(owner: LyraOptionListElement, value: string): Promise<void>`
   `submitConfirmDecision(owner: LyraConfirmBar | LyraToolApprovalDialog, decision: ApprovalDecision): Promise<void>`
   `toggleSwitch(switchEl: LyraSwitch): Promise<void>`
@@ -7502,11 +7772,16 @@ These named interfaces and helper signatures are available to typed integrations
 - **`theme-theme-contracts`** — Shared utility contracts.
   `createLyraThemeBootstrap(options?: LyraThemeBootstrapOptions): string`
   `LyraThemeBootstrapOptions {
+  themeColorMeta?: boolean | 'surface' | undefined;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
+  themeColorMeta?: boolean | 'surface' | undefined;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraThemeSemanticRole = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'`
@@ -7515,7 +7790,15 @@ These named interfaces and helper signatures are available to typed integrations
   ``LyraThemeTokenName = `--lr-theme-${string}```
   `LyraThemeTokenValue = string | { light?: string | null; dark?: string | null }`
   `LyraThemeTokens = Readonly<Record<LyraThemeTokenName, LyraThemeTokenValue>>`
-  `LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent'`
+  `LyraStyleOptions {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
+}`
+  `LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent' | keyof LyraStyleOptions`
   `LyraStyleField = LyraStyleAxis | 'accentBackground' | 'overrides' | 'surfaceOpacity'`
   `LyraLookId = 'lyra' | 'shadcn' | 'material' | (string & {})`
   `LyraSurface = 'solid' | 'glass'`
@@ -7530,6 +7813,8 @@ These named interfaces and helper signatures are available to typed integrations
   `applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void`
   `defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look>`
   `getLyraStyle(): Readonly<LyraStyle>`
+  `exportLyraStyle(): string`
+  `importLyraStyle(json: string): Readonly<LyraStyle>`
   `lyraThemeBootstrap: string`
   `LYRA_LOOKS: readonly LyraLookEntry[]`
   `LyraLookEntry {
@@ -7549,6 +7834,12 @@ These named interfaces and helper signatures are available to typed integrations
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }`
   `LyraStyleChoices {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   look?: LyraLookId | LyraLook | null | undefined;
   surface?: LyraSurface | null | undefined;
   density?: LyraDensity | null | undefined;
@@ -7562,6 +7853,12 @@ These named interfaces and helper signatures are available to typed integrations
   The same applies to colors in semantic accent maps and in theme token overrides. The style APIs
   normalize these inputs before publishing a `LyraStyle`.
   `LyraStyle {
+  readonly contrast?: LyraContrastPreference | undefined;
+  readonly motion?: LyraMotionPreference | undefined;
+  readonly shape?: LyraShapePresetName | null | undefined;
+  readonly elevation?: LyraElevationPresetName | null | undefined;
+  readonly typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  readonly chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   readonly look: LyraLookId;
   readonly lookForm: 'stylesheet' | 'runtime';
   readonly surface: LyraSurface;
@@ -7575,6 +7872,12 @@ These named interfaces and helper signatures are available to typed integrations
   readonly resolvedMode: 'light' | 'dark' | null;
 }`
   `LyraStyleScopeChoices {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   look?: LyraLookId | LyraLook | undefined;
   surface?: LyraSurface | undefined;
   density?: LyraDensity | undefined;
@@ -7586,7 +7889,7 @@ These named interfaces and helper signatures are available to typed integrations
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
-  `setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle>`
+  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
@@ -7680,6 +7983,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;
   'lr-diff-view': LyraDiffViewVueProps;
@@ -7695,6 +7999,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelVueProps;
   'lr-drop-zone': LyraDropZoneVueProps;
   'lr-dropdown': LyraDropdownVueProps;
+  'lr-duration-input': LyraDurationInputVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
   'lr-element-picker': LyraElementPickerVueProps;
@@ -7722,6 +8027,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusVueProps;
   'lr-format-bytes': LyraFormatBytesVueProps;
   'lr-format-date': LyraFormatDateVueProps;
+  'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
   'lr-gauge': LyraGaugeVueProps;
@@ -7787,8 +8093,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListVueProps;
   'lr-node-palette': LyraNodePaletteVueProps;
   'lr-notebook-viewer': LyraNotebookViewerVueProps;
+  'lr-notification-list': LyraNotificationListVueProps;
   'lr-number-input': LyraNumberInputVueProps;
   'lr-number-ticker': LyraNumberTickerVueProps;
+  'lr-openapi-viewer': LyraOpenapiViewerVueProps;
   'lr-option': LyraOptionVueProps;
   'lr-otp-input': LyraOtpInputVueProps;
   'lr-page': LyraPageVueProps;
@@ -7826,6 +8134,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentVueProps;
   'lr-rating': LyraRatingVueProps;
   'lr-realtime-session': LyraRealtimeSessionVueProps;
+  'lr-recurrence-input': LyraRecurrenceInputVueProps;
   'lr-relative-time': LyraRelativeTimeVueProps;
   'lr-reorder-item': LyraReorderItemVueProps;
   'lr-reorder-list': LyraReorderListVueProps;
@@ -7843,6 +8152,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartVueProps;
   'lr-scroller': LyraScrollerVueProps;
   'lr-segmented': LyraSegmentedVueProps;
+  'lr-section-nav': LyraSectionNavVueProps;
   'lr-select': LyraSelectVueProps;
   'lr-selection-toolbar': LyraSelectionToolbarVueProps;
   'lr-sequence-playback': LyraSequencePlaybackVueProps;
@@ -7882,6 +8192,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaVueProps;
   'lr-thinking-panel': LyraThinkingPanelVueProps;
   'lr-thread-list': LyraThreadListVueProps;
+  'lr-tile-map': LyraTileMapVueProps;
   'lr-time-input': LyraTimeInputVueProps;
   'lr-time-range': LyraTimeRangeVueProps;
   'lr-time-zone-picker': LyraTimeZonePickerVueProps;
@@ -8463,6 +8774,14 @@ the public surface continues to own scrolling, focus and author overflow hooks.
 `lr-av-player` additionally offers `controls-surface="clear"`, restricted to its owned toolbar and
 backed by its own dark gradient scrim. It requires the glass stylesheet for translucency; without
 that stylesheet it retains an opaque scrim. Native audio/video controls stay browser-owned.
+
+### Scroll-region hover outlines
+
+Set `--lr-theme-scroll-region-hover-outline-width` and `--lr-theme-scroll-region-hover-outline-color`
+on a theme scope to change the pointer-hover outline on scrollers, virtual lists, tab panels,
+carousel viewports, thinking-panel and tool-select-dialog bodies, and chart canvases. Use `0px`
+for the width to hide the hover outline. Each component's own hover-outline tokens take precedence.
+Keyboard focus continues to use the focus-ring tokens.
 
 ### Host accessible names and compatibility properties
 

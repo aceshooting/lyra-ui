@@ -7,3 +7,5 @@
 export declare function flagUrl(code: string): Promise<string | undefined>;
 
 export { FLAG_LOADERS_COMPACT } from './flags/generated-compact.js';
+
+export { flagUrls, createFlagUrlResolver } from './compact-bulk.js';

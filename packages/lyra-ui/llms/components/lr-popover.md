@@ -9,13 +9,15 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 10 parts, 15 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `content`: `--lr-overlay-content-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-popover`
+
+Set `group="toolbar"` on popovers and dropdowns to coordinate openings across shadow roots in the same document. Opening a member closes open peers with the same nonempty name through cancelable `lr-hide`, without returning focus to their triggers. A veto keeps the newcomer closed. A nested member keeps its enclosing popover or dropdown open. Changing a name applies to subsequent openings.
 
 A click-triggered, light-dismiss floating surface positioned with the shared Floating UI positioner.
 
@@ -300,7 +302,7 @@ Removing the sole connected direct anchor or sole interaction anchor from an ope
 structural teardown: it force-closes even if an `lr-hide` listener would veto an ordinary close. If
 a live slotted/`for` positioning fallback remains, the popover rebinds to it and stays open instead.
 
-Public DOM-anchored `lr-popover` instances form a same-root singleton. A later ordinary `show()`
+Ungrouped public DOM-anchored `lr-popover` instances form a same-root singleton. A later ordinary `show()`
 first requests the existing peer's cancelable close and remains closed if that peer vetoes. Initial
 open markup stays lifecycle-silent: after the hydration-safe first-render boundary, the
 later-connected instance wins and the earlier peer closes structurally without a veto or lifecycle
@@ -322,7 +324,7 @@ method-promise settlement.
 **Slots:** `trigger` (the interactive element that toggles the popover), default (popover content;
 an enabled, non-inert descendant with `data-popover="close"` closes its nearest owning popover).
 
-**CSS parts:** `trigger`; `popup dialog popup__popup`; `content body`;
+**CSS parts:** `close-button` (localized dismiss action shown when `closable` is set), `trigger`; `popup dialog popup__popup`; `content body`;
 `arrow popup__arrow` (rendered unless suppressed); and `hover-bridge` (the invisible quad, rendered
 only while a `hover` popover with `hover-bridge` set is open). Names grouped together are aliases on
 the same node. The arrow's part attribute also carries the **resolved side** as a second token — `arrow-top`,
@@ -337,7 +339,10 @@ popup shrink-wraps) is an assertive popup width; with it set and no maximum give
 falls back to that width instead of `20rem`, and the available viewport space is always a hard
 limit. `--lr-overlay-min-inline-size` (default `0px`) floors the popup for short content, itself
 capped by the available space. `--lr-overlay-content-padding` (default `var(--lr-space-m)`) pads
-`[part~="content"]`. Rendering the arrow switches `[part~="popup"]` to
+`[part~="content"]`. Set `--lr-overlay-content-max-block-size` to cap and scroll that content with or
+without an arrow. Set `closable` (default `false`) to keep a localized `close-button` above the
+scrolling content. It follows `hide()` for the cancelable close lifecycle and focus return.
+Rendering the arrow switches `[part~="popup"]` to
 `overflow: visible` so it is not clipped, moving the scroll container onto `[part~="content"]`.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):

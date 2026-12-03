@@ -29,6 +29,7 @@ export const styles = css`
        only one with no lever, so retinting one board meant a ::part(base) rule or an app-wide
        --lr-color-surface change. frame='plain' still wins below: it opts out of chrome entirely. */
     background: var(--lr-stat-bg, var(--lr-color-surface));
+    box-shadow: var(--lr-stat-shadow, none);
     block-size: 100%;
     box-sizing: border-box;
     color: inherit;
@@ -174,7 +175,7 @@ export const styles = css`
     min-inline-size: 0;
     align-items: var(--lr-stat-value-row-align, baseline);
     justify-content: var(--lr-stat-align, normal);
-    gap: var(--lr-space-xs);
+    gap: var(--lr-stat-value-row-gap, var(--lr-space-xs));
   }
   /* The preformatted strings are first-strong bidi runs, so 2.4 MiB/s and -3.2% keep their
      order under an RTL base direction. */
@@ -243,6 +244,8 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
+    font-family: var(--lr-stat-unit-font-family, inherit);
+    font-weight: var(--lr-stat-unit-font-weight, inherit);
     font-size: var(--lr-stat-unit-font-size, var(--lr-font-size-md-sm));
     color: var(--lr-stat-unit-color, var(--lr-color-text-quiet));
   }
@@ -250,13 +253,10 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    font-size: var(--lr-font-size-sm);
-    font-weight: var(--lr-font-weight-semibold);
-    border-radius: var(--lr-radius);
-    /* 0.05rem/0.4rem map to no --lr-space-* step (--lr-space-xs, the smallest, is 0.25rem):
-       rounding the vertical value up to xs would 5x the padding and blow out the compact chip,
-       so both stay literal. */
-    padding: var(--lr-size-0-05rem) var(--lr-size-0-4rem);
+    font-size: var(--lr-stat-trend-font-size, var(--lr-font-size-sm));
+    font-weight: var(--lr-stat-trend-font-weight, var(--lr-font-weight-semibold));
+    border-radius: var(--lr-stat-trend-radius, var(--lr-radius));
+    padding: var(--lr-stat-trend-padding, var(--lr-size-0-05rem) var(--lr-size-0-4rem));
     align-self: var(--lr-stat-align, flex-start);
   }
   [part='trend'][data-direction='up'] svg {
@@ -291,6 +291,7 @@ export const styles = css`
   [part='spark'] {
     /* Consumers compose their own <lr-sparkline slot="spark">; this part only reserves width. */
     display: block;
+    margin: var(--lr-stat-spark-margin, 0);
   }
   [part='spark'][hidden] {
     display: none;
@@ -298,7 +299,8 @@ export const styles = css`
   [part='sub'] {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-    font-size: var(--lr-font-size-sm);
+    color: var(--lr-stat-sub-color, inherit);
+    font-size: var(--lr-stat-sub-font-size, var(--lr-font-size-sm));
     font-weight: var(--lr-font-weight-semibold);
   }
   [part='sub'][hidden] {
@@ -331,7 +333,7 @@ export const styles = css`
     align-items: baseline;
     justify-content: space-between;
     gap: var(--lr-space-xs);
-    font-size: var(--lr-font-size-sm);
+    font-size: var(--lr-stat-row-font-size, var(--lr-font-size-sm));
   }
   [part='row-label'] {
     min-inline-size: 0;
@@ -342,7 +344,7 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
-    font-family: var(--lr-stat-value-font-family, inherit);
+    font-family: var(--lr-stat-row-value-font-family, var(--lr-stat-value-font-family, inherit));
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
   }
@@ -391,6 +393,7 @@ export const styles = css`
     border: 0;
     border-radius: 0;
     background: transparent;
+    box-shadow: none;
     block-size: auto;
   }
   :host([frame='plain']) .linked-shell,

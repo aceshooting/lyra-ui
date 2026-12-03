@@ -1,4 +1,4 @@
-import { PartialViewTracker, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
+import { PartialViewTracker, previewComponentLimits, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
 import { isSafeKey, parseJson } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
 
@@ -23,12 +23,14 @@ export interface LyraGenLinesLimits {
   /** Nesting levels, the root included. */
   readonly maxDepth: number;
   readonly maxNodes: number;
+  readonly maxComponentDepth?: number;
+  readonly maxComponents?: number;
   /** Values after the type and id on one line. */
   readonly maxFields: number;
 }
 /** Default and hard ceilings; overrides can only lower them. */
-export const LINES_LIMITS: Readonly<LyraGenLinesLimits> = Object.freeze({
-  maxLength: 262144, maxBytes: 262144, maxLineLength: 65536, maxDepth: 32, maxNodes: 1000, maxFields: 64,
+export const LINES_LIMITS: Readonly<Required<LyraGenLinesLimits>> = Object.freeze({
+  maxLength: 262144, maxBytes: 262144, maxLineLength: 65536, maxDepth: 32, maxNodes: 1000, maxComponentDepth: 32, maxComponents: 1000, maxFields: 64,
 });
 
 export interface LyraGenLinesOptions {
@@ -89,7 +91,7 @@ const reservedWords = new Set(['true', 'false', 'null']);
 const controlPattern = /[\u0000-\u001f\u007f-\u009f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u;
 const encoder = new TextEncoder();
 
-function limitsFor(input?: Partial<LyraGenLinesLimits>): LyraGenLinesLimits {
+function limitsFor(input?: Partial<LyraGenLinesLimits>): Required<LyraGenLinesLimits> {
   const result = { ...LINES_LIMITS };
   for (const key of Object.keys(result) as (keyof LyraGenLinesLimits)[]) {
     const value = input?.[key];
@@ -266,7 +268,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
   const limits = limitsFor(options.limits);
   // Every completed line is a complete node, so previews may follow each line (minCodeUnits defaults to 0);
   // the tracker's quarter-of-input spacing still keeps preview validation linear in the stream length.
-  const tracker = options.progressive ? new PartialViewTracker(catalog, { minCodeUnits: 0, ...options.progressive }, options.validationLimits, options.normalize) : undefined;
+  const tracker = options.progressive ? new PartialViewTracker(catalog, { minCodeUnits: 0, ...options.progressive }, previewComponentLimits(options.validationLimits, options.limits), options.normalize) : undefined;
   const reference = { id: catalog.id, version: catalog.version };
   const stack: OpenNode[] = [];
   const counters = new Map<string, number>();
@@ -332,6 +334,8 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     // Closed siblings are counted; an open sibling at this level is closed before this node is added.
     const siblings = parent ? parent.children.length + (stack.length > level ? 1 : 0) : 0;
     const path = parent ? `${parent.path}/children/${siblings}` : '/root';
+    if (level + 1 > limits.maxComponentDepth) throw new LinesFailure('limit.component-depth', 'The view exceeds the component nesting limit.', 0, indent, path);
+    if (nodes > limits.maxComponents) throw new LinesFailure('limit.components', 'The view exceeds the component count limit.', 0, line.length, path);
     const reader: LineReader = new LineReader(line, options.valueLimits, path);
     reader.position = indent;
     const typeMatch = typePattern.exec(line.slice(indent));

@@ -341,8 +341,11 @@ export function drawGraphScene(
     ctx.fillStyle = scene.labelColor;
     for (const label of scene.nodeLabels) {
       const width = measuredLabelWidth(ctx, label, scene.font);
-      if (!outside(label.x, label.y, label.x + width, label.y, Math.max(16, parseFloat(scene.font) || 16)))
-        ctx.fillText(label.text, label.x, label.y);
+      if (outside(label.x, label.y, label.x + width, label.y, Math.max(16, parseFloat(scene.font) || 16))) continue;
+      ctx.lineWidth = thick;
+      ctx.strokeStyle = scene.labelHaloColor;
+      ctx.strokeText(label.text, label.x, label.y);
+      ctx.fillText(label.text, label.x, label.y);
     }
   }
 

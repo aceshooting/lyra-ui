@@ -219,7 +219,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
 
   /** When set, a real stretched `<a href=...>` renders behind the card's consumer slots for a
    *  whole-card link (e.g. a wide CTA tile). Slotted controls remain independent actions; clicks
-   *  in noninteractive card content still follow the link. Unset (the default) renders a plain
+   *  in noninteractive card content retain their native button and modifier keys. Unset (the default) renders a plain
    *  `<div>`. */
   @property() href?: string | undefined;
 
@@ -327,7 +327,39 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     this.emit('lr-card-activate', null);
   };
 
-  private onLinkedContentClick = (e: Event): void => {
+  private usesLinkedPointerCapture(event: MouseEvent): boolean {
+    return event.button === 1 || (event.button === 0 && (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey));
+  }
+
+  private onLinkedContentPress = (event: PointerEvent): void => {
+    if (!event.isTrusted || this.disabled || event.defaultPrevented || this.hasSelectionInside()) return;
+    if (!this.usesLinkedPointerCapture(event)) return;
+    if (containsNestedInteractive(event, event.currentTarget)) return;
+    // A captured pointer releases on the real link, so the browser receives the trusted click
+    // or auxclick and applies its own tab/window policy for this gesture.
+    this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]')?.setPointerCapture(event.pointerId);
+  };
+
+  private onLinkedPointerActivation = (event: MouseEvent): void => {
+    if (!event.isTrusted || event.detail === 0 || !this.usesLinkedPointerCapture(event)) return;
+    if (this.outsideLink(event)) event.preventDefault();
+  };
+
+  private outsideLink(event: MouseEvent): boolean {
+    const rect = (event.currentTarget as HTMLAnchorElement).getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX >= rect.right || event.clientY < rect.top || event.clientY >= rect.bottom;
+  }
+
+  private onLinkedPointerMove = (event: PointerEvent): void => {
+    const link = event.currentTarget as HTMLAnchorElement;
+    if (!link.hasPointerCapture(event.pointerId)) return;
+    if (this.outsideLink(event)) {
+      link.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  private onLinkedContentClick = (e: MouseEvent): void => {
+    if (e.type === 'auxclick' && e.button !== 1) return;
     // Returning BEFORE the stopPropagation() below is deliberate: a disabled card swallows its own
     // navigation proxy, not the consumer's click event.
     if (this.disabled) return;
@@ -335,10 +367,17 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // Replace the proxy source click with the native anchor click. Without containment, both
     // composed events escape the card and one physical activation looks like two application
     // clicks even though navigation happens only once.
+    const anchor = this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]');
+    if (!anchor) return;
     e.stopPropagation();
-    this.renderRoot
-      .querySelector<HTMLAnchorElement>('a[part~="base"][href]')
-      ?.click();
+    const Mouse = this.ownerDocument.defaultView?.MouseEvent ?? MouseEvent;
+    const activation = new Mouse(e.type, {
+      bubbles: true, cancelable: true, composed: true, view: this.ownerDocument.defaultView,
+      button: e.button, buttons: e.buttons, detail: e.detail,
+      ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey,
+      clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY,
+    });
+    if (!anchor.dispatchEvent(activation)) e.preventDefault();
   };
 
   override connectedCallback(): void {
@@ -479,6 +518,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
           <a
             part="base"
             href=${disabled ? nothing : href}
+            @pointermove=${this.onLinkedPointerMove}
+            @click=${this.onLinkedPointerActivation}
+            @auxclick=${this.onLinkedPointerActivation}
             target=${this.target || nothing}
             rel=${this.resolvedRel ?? nothing}
             data-actionable="true"
@@ -494,7 +536,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
             id="linked-content"
             class="linked-content"
             ?data-disabled=${disabled}
+            @pointerdown=${this.onLinkedContentPress}
             @click=${this.onLinkedContentClick}
+            @auxclick=${this.onLinkedContentClick}
           >
             ${body}
           </div>

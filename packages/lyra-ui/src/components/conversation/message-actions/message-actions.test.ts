@@ -1654,3 +1654,16 @@ it('resolves whitespace names on the role owner and preserves an explicitly empt
   await el.updateComplete;
   expect(owner()).to.equal('');
 });
+
+it('inherits the custom gap between actions from its theme scope', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div style="--lr-message-actions-gap: 13px">
+      <lr-message-actions .controls=${['regenerate', 'edit']}></lr-message-actions>
+    </div>
+  `);
+  const toolbar = wrapper.querySelector('lr-message-actions')!.shadowRoot!.querySelector('[part="base"]')!;
+  expect(getComputedStyle(toolbar).columnGap).to.equal('13px');
+  wrapper.style.removeProperty('--lr-message-actions-gap');
+  wrapper.style.setProperty('--lr-space-2xs', '4px');
+  expect(getComputedStyle(toolbar).columnGap).to.equal('4px');
+});

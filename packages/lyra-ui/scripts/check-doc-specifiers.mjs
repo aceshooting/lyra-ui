@@ -115,7 +115,8 @@ export function collectDocumentedSpecifiers(packageDir = defaultPackageDir) {
       pattern.lastIndex = 0;
       let match;
       while ((match = pattern.exec(contents)) !== null) {
-        const specifier = match[2];
+        // Vite resolves the exported CSS asset before applying its inline-text transform.
+        const specifier = match[2].replace(/\.css\?inline$/, '.css');
         if (specifier !== packageName && !specifier.startsWith(`${packageName}/`)) continue;
         if (!found.has(specifier)) found.set(specifier, new Set());
         found.get(specifier).add(relative(packageDir, file).replaceAll('\\', '/'));

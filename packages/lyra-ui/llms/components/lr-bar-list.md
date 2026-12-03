@@ -22,6 +22,7 @@ values are real text.
 
 The rows are a `<ul role="list">` named by `label` (a host `aria-label` wins; blank falls back to the
 localized generic chart name). Each row's text reads "label value"; bars are `aria-hidden`. Bars
+share a value column so their lengths use the same scale. Bars
 are measured against `max` when it is a positive finite number, otherwise against the largest value
 in `items`; values above the scale fill the track, and zero, negative or missing values draw an
 empty bar. A missing or non-finite value shows the localized no-data text and always sorts last.

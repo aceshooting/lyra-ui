@@ -243,7 +243,7 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - Rendering many flags at once **and** leaving every `<lr-flag>` on the default
   `fidelity="standard"`: import
   `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-standard.js` instead of
-  `flag-peer-bulk.js` (never more than one of the three peer entries — each
+  `flag-peer-bulk.js` (only one flag peer entry — each
   `setFlagUrlResolver()` call replaces the previous resolver). It registers
   `@aceshooting/lyra-flags/standard`'s `createFlagUrlResolver()`, which is backed by the same
   standard-tier-only eager map as the root's, without statically importing the detailed and
@@ -254,6 +254,11 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   exists for. The tradeoff is the tier commitment: `fidelity="compact"/"detailed"` on an individual
   element resolves to that code's standard asset instead (a silent no-op, not an error), so use
   `flag-peer-bulk.js` when per-instance fidelity must actually be honoured.
+- For an icon-scale country table, import
+  `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-compact.js` once and render
+  `<lr-flag country="es" fidelity="compact"></lr-flag>`. The shared URL table selects a WebP
+  where available and a standard SVG elsewhere. All instances use that tier regardless of
+  individual fidelity. Image requests follow the flags rendered on the page.
 - 65 of `@aceshooting/lyra-flags`' 249 flags (any whose design includes a detailed coat of
   arms/seal/emblem, e.g. `es`, `pt`, `sv`) ship **three** fidelity tiers, selected via the
   `fidelity` property (`flagUrl(code, { variant: fidelity })` under the hood): `"compact"` — a tiny WebP raster for

@@ -14,6 +14,11 @@ export const CATALOG_PICKER_CHILD_EVENTS = Object.freeze([
   'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide',
 ]);
 
+/** Contains an alias at the owned child that emitted it. */
+export function stopChildEvent(event: Event): void {
+  event.stopPropagation();
+}
+
 /** Prevent an owned control's event from looking like a host event on an ancestor. */
 export function containShadowChildEvent(event: Event): void {
   const target = event.target;

@@ -39,7 +39,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'မက်ဆေ့ချ် ပြီးပါပြီ။',
   copyCode: 'ကုဒ် ကူးယူရန်',
   copyCodeIndexed: 'ကုဒ် {index} ကူးယူရန်',
-  copiedToClipboard: 'ကလစ်ဘုတ်သို့ ကူးယူပြီး',
   codeRegion: 'ကုဒ်',
   codeRegionIndexed: 'ကုဒ် {index}',
   codeRegionWithLanguage: '{language} ကုဒ်',

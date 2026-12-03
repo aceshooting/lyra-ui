@@ -237,13 +237,16 @@ its own items, a dropdown trigger opening its menu) stay with that control rathe
 focus to another row. Unset renders only the built-in
 `rowActions`.
 `renderStart?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — renders non-interactive
-start-side content in each virtualized row. `renderExcerpt?: (thread: LyraChatThread) => TemplateResult`
+start-side content in each virtualized row. Return an empty template to omit the leading space.
+`renderExcerpt?: (thread: LyraChatThread) => TemplateResult`
 (attribute: false) — renders rich content into the row item's own `excerpt` slot, winning over the
 plain-string `excerpt` property (e.g. a server-highlighted search-match snippet), while leaving the
 built-in label layout and inline-rename affordance untouched. `<mark>` descendants returned by this
 hook receive the default, component-themeable highlight treatment documented below.
-`renderMeta?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — appends structured
-metadata in the row's meta region.
+`renderMeta?: (thread: LyraChatThread) => TemplateResult | string | typeof nothing | null | undefined`
+(attribute: false) — appends structured metadata in the row's meta region. Return `nothing`,
+`undefined`, `null`, an empty string, or an empty template to omit the custom metadata wrapper.
+Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.
 Excerpt, meta and row-content output is part of the row's accessible name, so keep it short,

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { localizedGemstoneName, resolveLyraString } from '../../../localization.js';
 import { LitElement, css, html, type TemplateResult } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import {
@@ -16,6 +17,9 @@ import '../../lr-swatch-picker.js';
 import '../../lr-icon-button.js';
 import '../../lr-popover.js';
 
+const selectedGemstoneLabel = (host: Element, selected: GemstoneKey): string =>
+  resolveLyraString(host, 'styleSelectedAccent', undefined, undefined, { name: localizedGemstoneName(host, selected) });
+
 const accents = () => [
   { value: 'blue', color: 'var(--lr-color-brand)', label: 'Blue' },
   { value: 'green', color: 'var(--lr-color-success)', label: 'Green' },
@@ -24,11 +28,11 @@ const accents = () => [
   { value: 'red', color: 'var(--lr-color-danger)', label: 'Red' },
 ];
 
-const gemstoneAccents = (order = GEMSTONE_KEYS) =>
+const gemstoneAccents = (order: readonly GemstoneKey[] = GEMSTONE_KEYS, host: Element = document.documentElement) =>
   order.map((key) => ({
     value: key,
     color: GEMSTONES[key].fill,
-    label: key[0]!.toUpperCase() + key.slice(1),
+    label: localizedGemstoneName(host, key),
     gemstone: key,
   }));
 
@@ -237,15 +241,15 @@ export const GemstoneGlyphOutsidePicker: Story = {
     <button
       class="gemstone-trigger"
       type="button"
-      aria-label="Selected accent: Emerald"
-      title="Selected accent: Emerald"
+      aria-label=${selectedGemstoneLabel(document.documentElement, 'emerald')}
+      title=${selectedGemstoneLabel(document.documentElement, 'emerald')}
       data-lr-gemstone-selected
     >
       ${gemstoneGlyph()}
     </button>
     <lr-swatch-picker
       mode="gemstone"
-      aria-label="Selected accent: Emerald"
+      aria-label=${selectedGemstoneLabel(document.documentElement, 'emerald')}
       .items=${gemstoneAccents(['emerald', 'ruby', 'amethyst', 'sapphire', 'hematite'])}
       value="emerald"
     ></lr-swatch-picker>
@@ -257,14 +261,6 @@ export const GemstoneGlyphOutsidePicker: Story = {
  *  localized strings and the accent it applies (`--accent-color` here); the library parts stay
  *  controlled. */
 const gemstoneAccentPickerTag = 'app-gemstone-accent-picker';
-// English sample copy; applications provide these strings through their locale catalogs.
-const gemstoneAccentCopy = {
-  selectedAccent: (name: string) => `Selected accent: ${name}`,
-  shine: 'Shine',
-};
-const gemstoneName = (key: GemstoneKey): string =>
-  key[0]!.toUpperCase() + key.slice(1);
-
 class AppGemstoneAccentPicker extends LitElement {
   static override styles = [
     gemstoneSelectedGlyphStyles,
@@ -337,7 +333,6 @@ class AppGemstoneAccentPicker extends LitElement {
   ];
 
   // Built once: a fresh array on every render would re-create every swatch and drop focus.
-  private readonly items = gemstoneAccents();
   private selected: GemstoneKey = 'emerald';
   private shineOff = false;
 
@@ -351,8 +346,7 @@ class AppGemstoneAccentPicker extends LitElement {
   };
 
   override render(): TemplateResult {
-    const name = gemstoneName(this.selected);
-    const selectedAccentLabel = gemstoneAccentCopy.selectedAccent(name);
+    const selectedAccentLabel = selectedGemstoneLabel(this, this.selected);
     return html`
       <lr-popover
         class="gemstone-accent-picker"
@@ -378,7 +372,7 @@ class AppGemstoneAccentPicker extends LitElement {
           <lr-swatch-picker
             mode="gemstone"
             aria-label=${selectedAccentLabel}
-            .items=${this.items}
+            .items=${gemstoneAccents(GEMSTONE_KEYS, this)}
             .value=${this.selected}
             @lr-change=${this.onAccentChange}
           ></lr-swatch-picker>
@@ -391,7 +385,7 @@ class AppGemstoneAccentPicker extends LitElement {
                 this.requestUpdate();
               }}
             />
-            ${gemstoneAccentCopy.shine}
+            Shine
           </label>
         </div>
       </lr-popover>

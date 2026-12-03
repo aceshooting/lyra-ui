@@ -1,4 +1,4 @@
-import type { LyraThemeTokens, LyraThemeTokenName } from '../theme.js';
+import type { LyraThemeTokens, LyraThemeTokenName } from '../../internal/theme-token-types.js';
 
 export type LyraChartPaletteName = 'lyra' | 'shadcn' | 'material';
 export type LyraChartPaletteMode = 'light' | 'dark';
@@ -14,7 +14,7 @@ export interface LyraChartPalette {
 // separation of the established chart ramp. Ordered magnitude scales are look-specific.
 /* categorical options: generated -- see scripts/generate-chart-palette.mjs */
 const LIGHT_CATEGORIES = Object.freeze([
-  '#0e006e', '#4d011a', '#862002', '#503983', '#315fdd', '#935e7c', '#de6906', '#8f81d3',
+  '#0e006e', '#315fdd', '#4d011a', '#935e7c', '#862002', '#de6906', '#503983', '#8f81d3',
 ]);
 const DARK_CATEGORIES = Object.freeze([
   '#bbff94', '#ffbce8', '#2bd66a', '#bb99cb', '#7888fe', '#9b6b90', '#db3a29', '#555de3',

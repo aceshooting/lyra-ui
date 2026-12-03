@@ -61,6 +61,22 @@ it('moves partially clipped virtual rows into view with the default nearest alig
   expect(row.getBoundingClientRect().bottom).to.be.at.most(body.getBoundingClientRect().bottom + 1);
 });
 
+it('accepts a revoked collection as an empty sort, filter, grouping or selection', async () => {
+  const element = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid label="Ranks"></lr-data-grid>`);
+  const revoked = Proxy.revocable<never[]>([], {});
+  revoked.revoke();
+  element.filters = revoked.proxy;
+  element.sort = revoked.proxy;
+  element.groupBy = revoked.proxy;
+  element.selectedRows = revoked.proxy;
+  element.columnOrder = revoked.proxy;
+  element.pageSizeOptions = revoked.proxy;
+  expect(element.filters.length).to.equal(0);
+  expect(element.sort.length).to.equal(0);
+  expect(element.groupBy).to.equal(null);
+  expect(element.selectedRows.length).to.equal(0);
+});
+
 it('contains revoked column definitions and recovers with a later valid column', async () => {
   const revokedColumns = Proxy.revocable([{ field: 'rank', label: 'Rank' }], {});
   revokedColumns.revoke();

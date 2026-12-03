@@ -253,3 +253,55 @@ describe('graph source composition authority', () => {
     expect(await result).to.equal(undefined);
   });
 });
+
+for (const renderer of ['svg', 'canvas'] as const) {
+  it(`recenters a composed ${renderer} graph without selecting and revokes the camera lease on provider replacement`, async () => {
+    const provider = source();
+    const graph = await fixture<LyraGraph>(html`<lr-graph width="420" height="300" renderer=${renderer}
+      source-page-size="1" .graphSource=${provider}></lr-graph>`);
+    const selected: unknown[] = [];
+    graph.addEventListener('lr-selection-change', event => selected.push(event.detail));
+    setGraphSourceComposition(graph, { search: '', nodeTypes: [], empty: false, accepted: () => undefined });
+    const lease = await focusGraphSourceComposition(graph, 'node:b');
+    expect(typeof lease).to.equal('function');
+    expect(lease!()).to.equal(true);
+    expect(graph.getNodeScreenPosition('b') !== undefined).to.equal(true);
+    expect(graph.selectedNodeIds).to.deep.equal([]);
+    expect(selected).to.deep.equal([]);
+    graph.graphSource = source();
+    expect(lease!()).to.equal(false);
+    expect(await graph.focusNode('missing')).to.equal(false);
+  });
+}
+
+it('rejects activations on previous diagram controls while the new provider is admitting its first scene', async () => {
+  const graph = await fixture<LyraGraph>(html`<lr-graph selection-mode="multiple"
+    .nodes=${[{ id: 'a', shape: 'diamond' }, { id: 'b' }]}
+    .edges=${[{ id: 'ab', source: 'a', target: 'b' }]}></lr-graph>`);
+  const root = graph.shadowRoot!;
+  await waitUntil(() => root.querySelector('[part="link"][role="button"]') !== null);
+  const old = ['[part="node"]', '[part="link"]'].map(selector => root.querySelector(selector)!);
+  const seen: string[] = [];
+  for (const type of ['lr-node-activate', 'lr-edge-activate', 'lr-selection-change']) {
+    graph.addEventListener(type, () => seen.push(type));
+  }
+  graph.graphSource = source();
+  for (const control of old) control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(seen).to.deep.equal([]);
+  expect(await graph.focusNode('a')).to.equal(true);
+  root.querySelector('[part="node"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(seen).to.deep.equal(['lr-node-activate', 'lr-selection-change']);
+});
+
+it('preserves world coordinates when the SVG projection temporarily has no screen transform', async () => {
+  const graph = await fixture<LyraGraph>(html`<lr-graph .nodes=${[{ id: 'a', position: { x: 12, y: 24 } }]}></lr-graph>`);
+  await waitUntil(() => graph.getNodeScreenPosition('a') !== undefined);
+  const surface = graph.shadowRoot!.querySelector('svg')!;
+  const world = graph.getNodePosition('a');
+  Object.defineProperty(surface, 'getScreenCTM', { configurable: true, value: () => null });
+  try {
+    expect(graph.getNodeScreenPosition('a')).to.equal(undefined);
+    expect(graph.getNodePosition('a')).to.deep.equal(world);
+  } finally { Reflect.deleteProperty(surface, 'getScreenCTM'); }
+  expect(graph.getNodeScreenPosition('a') !== undefined).to.equal(true);
+});

@@ -54,6 +54,7 @@ try {
         exports: {
           '.': './dist/lyra.js',
           './components/media/flag/flag-peer.js': './dist/components/media/flag/flag-peer.js',
+          './utilities.css': './dist/styles/utilities.css',
           './utilities/*': './dist/utilities/*',
         },
       },
@@ -93,6 +94,11 @@ try {
       + 'export { KEY, PROTOCOL, place };\n'
   );
 
+  write('llms/inline.md', "import css from '@aceshooting/lyra-ui/utilities.css?inline';");
+  assert.ok(collectDocumentedSpecifiers(root).has('@aceshooting/lyra-ui/utilities.css'));
+  write('llms/inline.md', "import css from '@aceshooting/lyra-ui/missing.css?inline';");
+  assert.ok(checkDocumentedSpecifiers(root, []).findings.some(message => message.includes('/missing.css is documented')));
+  write('llms/inline.md', "import css from '@aceshooting/lyra-ui/utilities.css?inline';");
   const { findings } = checkDocumentedSpecifiers(root, []);
   assert.deepEqual(findings, [
     '@aceshooting/lyra-ui/components/data/flow/flow-types.js is documented as an import in '
@@ -153,6 +159,7 @@ try {
           './components/media/flag/flag-peer.js': './dist/components/media/flag/flag-peer.js',
           './components/media/flag/flag-peer-bulk.js':
             './dist/components/media/flag/flag-peer-bulk.js',
+          './utilities.css': './dist/styles/utilities.css',
           './utilities/*': './dist/utilities/*',
         },
       },

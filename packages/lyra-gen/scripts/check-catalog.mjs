@@ -101,13 +101,21 @@ const adapterProperties = new Set(['map.choropleth']);
 /** Properties typed `unknown` that accept any JSON; the schema checks above already bound depth, keys, items and strings. */
 const jsonDataProperties = new Set(['json-viewer.data', 'geojson.data']);
 /** Generated-only inputs a reviewed adapter consumes and replaces with host properties; proven by running the adapter. */
-const adapterInputs = new Map([['slider.format', component => {
-  const prepared = component.prepareProperties({ label: 'Proof', value: 80, format: { style: 'unit', unit: 'percent' } }, { locale: 'en' });
-  assert.equal(Object.hasOwn(prepared, 'format'), false, 'slider.format: adapter must consume the generated format');
-  assert.equal(prepared.valueFormatter(80, 'value'), '80%', 'slider.format: adapter formats through Intl');
-  assert.throws(() => component.prepareProperties({ label: 'Proof', format: { style: 'currency' } }, { locale: 'en' }), 'slider.format: currency needs a currency');
-  return { property: 'slider.format', mode: 'adapter-input' };
-}]]);
+const adapterInputs = new Map(['slider', 'bar-list', 'treemap'].map(role => [`${role}.format`, component => {
+  const property = `${role}.format`;
+  assert.ok(component.hostProperties.includes('valueFormatter'), `${property}: formatter must be host-owned`);
+  const prepared = component.prepareProperties({ label: 'Proof', format: { style: 'unit', unit: 'percent' } }, { locale: 'en' });
+  assert.equal(Object.hasOwn(prepared, 'format'), false, `${property}: adapter must consume the generated format`);
+  assert.equal(prepared.valueFormatter(80, 'value'), '80%', `${property}: adapter formats through Intl`);
+  assert.throws(() => component.prepareProperties({ label: 'Proof', format: { style: 'currency' } }, { locale: 'en' }), `${property}: currency needs a currency`);
+  return { property, mode: 'adapter-input' };
+}]));
+// The renderer consumes this closed layout vocabulary before assigning widget properties.
+adapterInputs.set('panel.span', component => {
+  assert.equal(component.tag, 'lr-widget');
+  assert.deepEqual(component.properties.span, { anyOf: [{ type: 'integer', minimum: 1, maximum: 2 }, { type: 'string', enum: ['full'] }] });
+  return { property: 'panel.span', mode: 'renderer-layout' };
+});
 function verifyChoroplethAdapter(component) {
   const layer = component.prepareProperties({ label: 'Proof', choropleth: { values: { north: 1, south: 3 } } }).choropleth;
   assert.equal(typeof layer.sourceId, 'string', 'map.choropleth: adapter sourceId');

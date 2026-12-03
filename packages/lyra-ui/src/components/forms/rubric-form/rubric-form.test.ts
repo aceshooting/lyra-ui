@@ -3413,3 +3413,16 @@ it('uses the current aggregate for a comment commit without a preceding edit', a
   field.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'Saved' } }));
   expect((await committed).detail).to.deep.equal({ previousValue: { notes: 'Saved' }, value: { notes: 'Saved' } });
 });
+
+it('forwards a rubric override to the required comment editor and updates it live', async () => {
+  const keys: RubricKey[] = [{ key: 'note', type: 'comment', required: true }];
+  const el = await fixture<LyraRubricForm>(html`<lr-rubric-form .keys=${keys}
+    .strings=${{ fieldRequired: 'Add a note' }}></lr-rubric-form>`);
+  const editor = el.shadowRoot!.querySelector('lr-textarea')!;
+  await editor.updateComplete;
+  expect(editor.validationMessage).to.equal('Add a note');
+  el.strings = { fieldRequired: 'A note is required' };
+  await el.updateComplete;
+  await editor.updateComplete;
+  expect(editor.validationMessage).to.equal('A note is required');
+});

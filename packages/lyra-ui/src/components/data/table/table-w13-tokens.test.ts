@@ -54,6 +54,27 @@ describe('lr-table filter tokens', () => {
 });
 
 describe('lr-table caption tokens', () => {
+  for (const width of [320, 1280]) {
+    it(`inherits caption typography and applies independent caption tokens at ${width}px`, async () => {
+      const table = await make('', 'text-transform: lowercase; letter-spacing: 1px', columns, `width:${width}px`);
+      table.removeAttribute('aria-label');
+      await table.updateComplete;
+      const caption = table.shadowRoot!.querySelector('caption')!;
+      const authored = caption.textContent;
+      const typography = (element: Element) => {
+        const style = getComputedStyle(element);
+        return [style.textTransform, style.letterSpacing];
+      };
+      expect(typography(caption)).to.deep.equal(['lowercase', '1px']);
+      table.style.setProperty('--lr-table-caption-text-transform', 'uppercase');
+      table.style.setProperty('--lr-table-caption-letter-spacing', '3px');
+      expect(typography(caption)).to.deep.equal(['uppercase', '3px']);
+      expect(typography(table.shadowRoot!.querySelector('th')!)).to.deep.equal(['lowercase', '1px']);
+      expect(caption.textContent).to.equal(authored);
+      expect(table.shadowRoot!.querySelector('table')!.getAttribute('aria-labelledby')).to.equal(caption.id);
+    });
+  }
+
   it('keeps the UA caption look unset and applies the caption tokens when set', async () => {
     const plain = await make('', '');
     const base = cs(plain, '[part="caption"]');

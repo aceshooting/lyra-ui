@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
@@ -228,6 +229,9 @@ export interface ComboboxSourceResult {
 }
 
 type ComboboxOccurrence = LyraOption | ComboboxSourceRow;
+
+/** Whether a changed query keeps its previous suggestions during the source debounce. */
+export type ComboboxStaleResults = 'keep' | 'loading';
 
 /** Async row provider for a remote-backed combobox. Receives the current query and an options bag
  *  carrying an `AbortSignal` and the component's hard row ceiling. Forward the signal to
@@ -495,6 +499,7 @@ export interface LyraComboboxEventMap<Multiple extends boolean = boolean> {
     }>
   >;
   'lr-change-request': LyraComboboxEventMap<Multiple>['lr-change'];
+  'lr-select': CustomEvent<Readonly<{ value: string; row: ComboboxSourceRow; data: unknown }>>;
   'lr-activate': CustomEvent<{ value: string }>;
   'lr-source-error': CustomEvent<{ error: unknown; query: string }>;
   /** A `source` call is about to be made; `signal` aborts when the request is superseded. */
@@ -612,6 +617,7 @@ export type LyraComboboxSourceErrorEvent =
  * @event lr-change-request - Cancelable selection proposal with `{ value, previousValue, data }`. Veto it or write the controlled value to handle the change.
  * @event lr-change - Selection committed, with the same detail as `lr-input`. Programmatic
  * writes and filter edits do not emit selection events.
+ * @event lr-select - A clear-on-select row action was accepted. Detail contains the row value, row, and its data.
  * @event lr-activate - Fired on every activation of an available listbox row -- a click, or
  *   Enter on the active row -- whether or not the selection actually moved. `detail: { value }`
  *   carries the activated option's own value, always a single string even in `multiple` mode.
@@ -677,6 +683,10 @@ export type LyraComboboxSourceErrorEvent =
  * `preventDefault()` also cancels the native `invalid` event behind it, suppressing the
  * browser's own validation bubble so an app can present the failure its own way.
  * @csspart form-control - The outer wrapper around label, combobox, listbox, error and hint.
+ * @cssprop [--lr-select-listbox-padding=var(--lr-space-xs)] - Inset space of the listbox.
+ * @cssprop --lr-select-option-padding - Option padding, defaulting to the control's size treatment.
+ * @cssprop --lr-select-option-min-block-size - Minimum option block size, defaulting to the control's size treatment.
+ * @cssprop [--lr-select-option-radius=var(--lr-radius)] - Option corner radius.
  * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of a taller field.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the editable text
  *   surface under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
@@ -757,6 +767,7 @@ export type LyraComboboxSourceErrorEvent =
  * @csspart retry-button - The retry control inside the failed-load state.
  * @csspart hint - The hint message.
  * @csspart form-control-help-text - Alias for the hint container.
+ * @cssprop --lr-form-control-padding-block - Size-tier block padding used by the default input container padding.
  * @cssprop --lr-combobox-trigger-padding - Padding inside the input container.
  * @cssprop [--lr-combobox-color=inherit] - Trigger text color. Defaults to the inherited text
  *   color, and to `--lr-color-on-brand` under `appearance="accent"`.
@@ -897,7 +908,11 @@ export class LyraCombobox<
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-select': Object.freeze(['row', 'data']),
+  });
   protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-select',
     'lr-input',
     'lr-change',
     'lr-change-request',
@@ -980,6 +995,9 @@ export class LyraCombobox<
   /** Allows a nonmatching query to be created as a new option through the cancelable `lr-create`
    * veto point. The default action appends and selects an `<lr-option>`. */
   @property({ type: Boolean, attribute: 'allow-create' }) allowCreate = false;
+  /** Treats single-select row picks as actions. Reports the pick and clears the query and selection.
+   * Free-text commits and multiple selection keep their usual behavior. */
+  @property({ type: Boolean, attribute: 'clear-on-select' }) clearOnSelect = false;
   /** Lets a single-select combobox commit arbitrary text without adding an option. */
   @property({ type: Boolean, attribute: 'allow-custom-value' })
   allowCustomValue = false;
@@ -1187,6 +1205,13 @@ export class LyraCombobox<
   /** Optional bounded async row source. Receives `{ signal, limit: 2000 }`; may return a legacy
    * readonly row array or `{ rows, total? }`. Results are clone-normalized under row/text ceilings. */
   @property({ attribute: false }) source: ComboboxSource | null = null;
+
+  /** How source suggestions behave during a changed query's debounce. `keep` retains them until
+   * the request starts. `loading` immediately replaces them with the loading status and prevents
+   * activation of the old rows. Applies to `source` and `dataSource`.
+   * @default 'keep' */
+  @property({ attribute: 'stale-results' }) staleResults: ComboboxStaleResults = 'keep';
+
   /**
    * Async option provider in the single-argument call shape: it receives `{ query, signal }` and
    * returns options, or a promise of them. Accepted results are option objects
@@ -1351,6 +1376,28 @@ export class LyraCombobox<
    * idref.
    */
   @state() private sourceFailed = false;
+  private sourceResult?: { query: string; source: ComboboxSource };
+
+  private get hidesStaleSourceResults(): boolean {
+    return Boolean(this.source) && this.staleResults === 'loading';
+  }
+
+  private get sourceRowsAreStale(): boolean {
+    return this.hidesStaleSourceResults &&
+      (this.sourceResult?.source !== this.source || this.sourceResult?.query !== this.query);
+  }
+
+  private get sourceErrorShown(): boolean {
+    return this.sourceFailed && !this.sourceRowsAreStale;
+  }
+
+  private get pending(): boolean {
+    if (this.loading || this.sourceLoading) return true;
+    if (!this.sourceRowsAreStale) return false;
+    const request = this.sourceDebounce.pendingValue;
+    return request?.source === this.source && request?.query === this.query;
+  }
+
   /**
    * True once a `source` call has settled at least once (success or rejection) since the last
    * time `source` itself was assigned. Distinguishes "not yet known" (this stays `false`, from
@@ -1711,7 +1758,16 @@ export class LyraCombobox<
     if (changed.has('open') && this.openVetoed) {
       this.closeCleanupPending = false;
     } else if (changed.has('open') && !this.open) {
+      let abort: AbortController | undefined;
+      if (this.hidesStaleSourceResults && changed.get('open') === true) {
+        this.clearSourceTimer();
+        abort = this.sourceAbort;
+        this.sourceAbort = undefined;
+        this.sourceToken++;
+        this.sourceLoading = false;
+      }
       this.finalizeCloseState();
+      abort?.abort();
     }
     if (changed.has('server') && !this.source && changed.get('server') !== undefined) {
       // Leaving or entering server mode retires any request the previous mode had in flight.
@@ -1728,6 +1784,7 @@ export class LyraCombobox<
       this.sourceLoading = false;
       this.sourceFailed = false;
       this.sourceEverSettled = false;
+      this.sourceResult = undefined;
       this.asyncRows = [];
       this.multiplePreferences = [];
       this._sourceTotal = 0;
@@ -1750,7 +1807,7 @@ export class LyraCombobox<
       this.asyncRows.length === 0
     ) {
       this._sourceWarmed = true;
-      this.runSource('');
+      this.runSource(this.hidesStaleSourceResults && this.open ? this.query : '');
     }
   }
 
@@ -2042,6 +2099,7 @@ export class LyraCombobox<
     this.refreshQueued = false;
     this.sourceLoading = false;
     this.sourceFailed = false;
+    this.sourceResult = undefined;
     if (this.asyncRows.length) this.asyncRows = [];
     this._sourceTotal = 0;
     this._sourceTruncated = false;
@@ -2169,7 +2227,7 @@ export class LyraCombobox<
     markVetoGuardWrite(this.selectionGuard);
     const values: string[] = [];
     const seen = new Set<string>();
-    if (Array.isArray(next)) {
+    if (isRuntimeArray(next)) {
       for (const candidate of next) {
         let value: unknown;
         try {
@@ -2257,7 +2315,7 @@ export class LyraCombobox<
   private loadingRowShown = false;
 
   private syncLoadingStates(): void {
-    setCustomState(this.internals, 'loading', this.loading || this.sourceLoading);
+    setCustomState(this.internals, 'loading', this.pending);
     setCustomState(this.internals, 'showing-loading-row', this.loadingRowShown);
   }
 
@@ -2830,7 +2888,7 @@ export class LyraCombobox<
   private lastRenderedRows: readonly ComboboxSourceRow[] = [];
   private get renderedRows(): { rows: readonly ComboboxSourceRow[]; overflow: number } {
     // A server request keeps its slotted options visible. Other pending lists render only status.
-    if (this.sourceFailed || (!this.serverRequests && (this.loading || this.sourceLoading))) {
+    if (this.sourceErrorShown || this.sourceRowsAreStale || (!this.serverRequests && this.pending)) {
       return { rows: [], overflow: 0 };
     }
     const active = this.navigableRows(this.lastRenderedRows)[this.activeIndex]?.value;
@@ -2985,6 +3043,7 @@ export class LyraCombobox<
       this.explicitInputValue = false;
       this.textEdited = false;
       if (queryChanged && this.source) {
+        this.sourceResult = undefined;
         this.asyncRows = [];
         this.sourceFailed = false;
         this._sourceTotal = 0;
@@ -3106,7 +3165,7 @@ export class LyraCombobox<
   private reconnectOpenPopup(): void {
     if (!this.isConnected || !this.open) return;
     this.activateListboxOverlay();
-    if (this.source && this.asyncRows.length === 0) this.runSource(this.query);
+    if (this.source && (this.asyncRows.length === 0 || this.sourceRowsAreStale)) this.runSource(this.query);
   }
 
   /**
@@ -3180,7 +3239,7 @@ export class LyraCombobox<
         if (this.refreshQueued) {
           this.refreshQueued = false;
           this.runSource(this.query);
-        } else if (this.source && this.asyncRows.length === 0) {
+        } else if (this.source && (this.asyncRows.length === 0 || this.sourceRowsAreStale)) {
           this.runSource(this.query);
         } else if (this.serverRequests) {
           // Opening requests at once rather than after the typing debounce. Deferred a microtask
@@ -3248,7 +3307,7 @@ export class LyraCombobox<
 
   /** Native notifications use Event; typed selection details belong to the lr-prefixed pair.
    * Text editing retains the original InputEvent metadata. */
-  private emitValueEvents(rowData?: readonly unknown[]): void {
+  private emitValueEvents(rowData?: readonly unknown[], action?: { value: string; previousValue: string }): void {
     // Pinned to the un-narrowed class. Inside the class body `Multiple` is an unresolved type
     // parameter, which leaves the detail type an unresolved conditional that no concrete argument
     // list can be checked against -- the same reason `<lr-popover>`'s own lifecycle emits resolve
@@ -3256,7 +3315,7 @@ export class LyraCombobox<
     const self = this as unknown as LyraCombobox<boolean>;
     const data = rowData ? [...rowData] : this.resolveSelectedRowSlots().map((row) => row?.data);
     const previousValue = (this.multiple ? [...this.previousSelection] : this.previousSelection[0] ?? '') as LyraPickerDetailValue<boolean>;
-    const detail = { value: self.value, previousValue, data };
+    const detail = { value: action?.value ?? self.value, previousValue: action?.previousValue ?? previousValue, data };
     emitValueEvents(self, 'input', detail, detail => self.emit('lr-input', detail));
     emitValueEvents(self, 'change', detail, detail => self.emit('lr-change', detail));
   }
@@ -3280,7 +3339,7 @@ export class LyraCombobox<
   ): boolean {
     if (this.requestingSelection) return false;
     const self = this as unknown as LyraCombobox<boolean>;
-    const { multiple, open, source, sourceToken } = this;
+    const { multiple, open, source, sourceToken, commitsText, clearOnSelect } = this;
     const proposedRows = occurrences
       ? occurrences.map((occurrence, index) => this.rowForOccurrence(occurrence, values[index]!))
       : this.resolveSelectedRowSlots(values, row);
@@ -3294,7 +3353,8 @@ export class LyraCombobox<
         emitRequest: (detail, init: { cancelable: true }) => self.emit('lr-change-request', detail, init),
         guard: this.selectionGuard,
         commit: () => {
-          if (this.interactionBarred || this.multiple !== multiple || this.open !== open || this.source !== source || this.sourceToken !== sourceToken) return;
+          if (this.interactionBarred || this.multiple !== multiple || this.open !== open ||
+              this.source !== source || this.sourceToken !== sourceToken || this.commitsText !== commitsText || this.clearOnSelect !== clearOnSelect) return;
           if (option && (!this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')?.assignedElements({ flatten: true }).includes(option) ||
               !isCatalogOptionAvailable(option, this) || option.value !== row?.value || !Object.is(option.data, row?.data))) return;
           accepted = true;
@@ -3323,7 +3383,7 @@ export class LyraCombobox<
   private commitCustomValue(inputValue: string): void {
     if (isLiveDisabled(this) || this.readonly || this.multiple || !inputValue) return;
     const selectionChanged = this._selected[0] !== inputValue;
-    if (selectionChanged && !this.acceptsSelection([inputValue])) return;
+    if (selectionChanged && (!this.acceptsSelection([inputValue]) || !this.allowCustomValue)) return;
     this.touched = true;
     this._selectedLabelCache.set(inputValue, inputValue);
     this.assignValue(inputValue);
@@ -3352,6 +3412,26 @@ export class LyraCombobox<
     if (isLiveDisabled(this) || this.readonly || row.disabled || (sourceOption && !isCatalogOptionAvailable(sourceOption, this))) return;
     if (row.createInput !== undefined) {
       this.createOption(row.createInput);
+      return;
+    }
+    if (this.clearOnSelect && !this.multiple) {
+      const value = this.commitsText ? row.label : row.value;
+      const previousValue = this._selected[0] ?? '';
+      if (!this.acceptsSelection([value], row, [row])) return;
+      if (createdOption) {
+        if (!this.allowCreate) return;
+        this.append(createdOption);
+      }
+      this.touched = true;
+      this.setValue([], true);
+      this.query = '';
+      this.explicitInputValue = false;
+      this.textEdited = false;
+      void this.hide();
+      if (this.source || this.serverRequests) this.runSource(this.query);
+      this.emitValueEvents([row.data], { value, previousValue });
+      this.emit('lr-select', { value: row.value, row: Object.freeze({ ...row }), data: row.data });
+      this.emit('lr-activate', { value: row.value });
       return;
     }
     if (this.commitsText) {
@@ -3523,6 +3603,13 @@ export class LyraCombobox<
     }
     this.sourceDebounce.delayMs = this._sourceDelay;
     this.sourceDebounce.push(request);
+    if (this.sourceRowsAreStale && !this.isUpdatePending) {
+      // Opening can schedule from updated(), after the current render. Paint the status without
+      // scheduling a Lit update from inside that completed render.
+      queueMicrotask(() => {
+        if (this.sourceDebounce.pendingValue === request) this.requestUpdate();
+      });
+    }
   }
 
   /** Runs one debounced `source()` call. The generation `token` is the guard that keeps a stale
@@ -3571,6 +3658,8 @@ export class LyraCombobox<
       .then((result) => {
         if (!isCurrent()) return;
         const normalized = normalizeSourceResult(result);
+        if (!isCurrent()) return;
+        this.sourceResult = { query, source };
         this._sourceTotal = normalized.total;
         this._sourceTruncated = normalized.truncated;
         this.asyncRows = normalized.rows;
@@ -3587,6 +3676,7 @@ export class LyraCombobox<
       .catch((err) => {
         if (!isCurrent()) return;
         this.sourceEverSettled = true;
+        this.sourceResult = { query, source };
         // Either outcome retires the previous query's rows: they never answered this one.
         this.asyncRows = [];
         this._sourceTotal = 0;
@@ -3802,6 +3892,7 @@ export class LyraCombobox<
   };
 
   private onListboxClick = (e: MouseEvent): void => {
+    if (this.hidesStaleSourceResults && (!this.open || this.sourceRowsAreStale || this.pending)) return;
     const optionEl = (e.target as HTMLElement).closest(
       '[part="option"]'
     ) as HTMLElement | null;
@@ -3984,7 +4075,8 @@ export class LyraCombobox<
       .join(' ');
     const invalid =
       supporting.hasError || (this.touched && !this.internals.validity.valid);
-    const pending = this.loading || this.sourceLoading;
+    const pending = this.pending;
+    const sourceErrorShown = this.sourceErrorShown;
     const showLoadingRow = pending && rows.length === 0;
     this.loadingRowShown = this.listboxRendered && this.open && showLoadingRow;
 
@@ -4033,7 +4125,7 @@ export class LyraCombobox<
               aria-describedby=${describedBy || nothing}
               aria-expanded=${this.open ? 'true' : 'false'}
               aria-controls=${this.listId}
-              aria-haspopup=${this.sourceFailed ? 'dialog' : nothing}
+              aria-haspopup=${sourceErrorShown ? 'dialog' : nothing}
               aria-activedescendant=${activeId || nothing}
               aria-autocomplete="list"
               aria-required=${this.required ? 'true' : 'false'}
@@ -4059,7 +4151,7 @@ export class LyraCombobox<
               : ''}
             ${(this.clearable || this.withClear) &&
             (hasValue || hasVisibleQuery)
-              ? html`<button
+              ? html`<span class="clear-action"><button
                   part="clear-button"
                   type="button"
                   ?disabled=${this.effectiveDisabled || this.readonly}
@@ -4083,7 +4175,7 @@ export class LyraCombobox<
                   <span aria-hidden="true" inert
                     ><slot name="clear-icon">${closeIcon()}</slot></span
                   >
-                </button>`
+                </button></span>`
               : ''}
             ${pending && !this.loadingRowShown
               ? html`<span part="spinner" aria-hidden="true" inert>${spinnerIcon()}</span>`
@@ -4101,9 +4193,10 @@ export class LyraCombobox<
           ?hidden=${this.listboxHidden}
           ?data-positioned=${this.listboxPositioned}
           id=${this.listId}
-          role=${this.sourceFailed ? 'dialog' : 'listbox'}
-          aria-label=${this.sourceFailed ? this.localize('comboboxLoadError') : nothing}
-          aria-multiselectable=${this.sourceFailed
+          role=${sourceErrorShown ? 'dialog' : 'listbox'}
+          aria-busy=${this.hidesStaleSourceResults ? String(pending) : nothing}
+          aria-label=${sourceErrorShown ? this.localize('comboboxLoadError') : nothing}
+          aria-multiselectable=${sourceErrorShown
             ? nothing
             : this.multiple
             ? 'true'
@@ -4118,7 +4211,7 @@ export class LyraCombobox<
             ? html`<div class="loading" part="status loading" role="option" aria-selected="false" aria-disabled="true"
                 ><slot name="loading">${this.statusText('loading', this.loadingText)}</slot></div
               >`
-            : this.sourceFailed
+            : sourceErrorShown
             ? html`<div class="source-error" part="source-error-row" role="presentation">
                 ${renderDataState(
                   this,

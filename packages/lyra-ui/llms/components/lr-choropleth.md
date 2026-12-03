@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -62,7 +62,8 @@ exceeded limit shows an error for the input, and a later change into an error is
 assertively. If `valueFormatter` throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so region
-labels keep their token font size at any width. Set `--lr-choropleth-height` to change the plot's
+labels keep their token font size at any width. Labels use the interior span of the labelled polygon. Set
+`--lr-choropleth-label-max-size` to cap their inline size. Set `--lr-choropleth-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
 The sequential palette spans the observed minimum and maximum, with a midpoint color for a

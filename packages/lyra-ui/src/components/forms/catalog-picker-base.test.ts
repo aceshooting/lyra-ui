@@ -110,3 +110,20 @@ it('restores the searchable picker native autocomplete default after removing an
   await el.updateComplete;
   expect(el.input!.autocomplete).to.equal('off');
 });
+
+it('projects dynamically added unit adornments through either trigger and removes the empty slot', async () => {
+  const el = await fixture<LyraUnitPicker>(html`<lr-unit-picker label="Unit" value="meter"></lr-unit-picker>`);
+  const marker = document.createElement('span');
+  marker.slot = 'end';
+  marker.textContent = 'SI';
+  expect(el.shadowRoot!.querySelectorAll('slot[name="end"]').length).to.equal(0);
+  el.append(marker);
+  for (const searchable of [false, true]) {
+    el.searchable = searchable;
+    const tag = searchable ? 'lr-combobox' : 'lr-select';
+    await waitUntil(() => el.shadowRoot!.querySelector(tag)?.shadowRoot
+      ?.querySelector<HTMLSlotElement>('slot[name="end"]')?.assignedElements({ flatten: true }).includes(marker) === true);
+  }
+  marker.remove();
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('slot[name="end"]').length === 0);
+});

@@ -32,10 +32,10 @@ it('culls offscreen labels with a styled font shorthand and paints them after pa
   try {
     drawGraphScene(context, { k: 1, x: 0, y: 0 }, scene, { width: 400, height: 300 });
     expect(filled).to.deep.equal(['Near edge', 'Near node']);
-    expect(outlined).to.deep.equal(['Near edge']);
+    expect(outlined).to.deep.equal(['Near edge', 'Near node']);
     filled.length = 0; outlined.length = 0;
     drawGraphScene(context, { k: 1, x: -10000, y: -10000 }, scene, { width: 400, height: 300 });
     expect(filled).to.deep.equal(['Far edge', 'Far node']);
-    expect(outlined).to.deep.equal(['Far edge']);
+    expect(outlined).to.deep.equal(['Far edge', 'Far node']);
   } finally { context.fillText = fillText; context.strokeText = strokeText; }
 });

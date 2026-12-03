@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-flow-canvas.js';
+import '../../../translations/ar.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import type { LyraFlowCanvas } from './flow-canvas.class.js';
 import type { FlowNode, FlowEdge, FlowStructureSnapshot } from './flow-types.js';
@@ -391,4 +392,26 @@ it('announces an empty record search in the document live region', async () => {
   search.dispatchEvent(new Event('input'));
   await waitUntil(() => el.sourceTotal === 0);
   await waitUntil(() => document.querySelector('[data-lr-live-region="polite"]')?.textContent?.includes('No workflow matches') === true);
+});
+
+it('navigates source pages with localized digits and a translated page control', async () => {
+  const data = provider();
+  const el = await fixture<Canvas>(html`<lr-flow-canvas locale="ar-EG-u-nu-arab" .graphSource=${data.source}
+    .strings=${{ paginationPage: 'Record page' }}></lr-flow-canvas>`);
+  await ready(el);
+  const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-source-page]')!;
+  expect(field.getAttribute('aria-label')).to.equal('Record page');
+  expect(field.getAttribute('role')).to.equal('spinbutton');
+  expect(field.value).to.equal('١');
+  field.value = '٣';
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+  await waitUntil(() => data.queries.at(-1)?.page === 2 && field.getAttribute('aria-valuenow') === '3');
+  expect(el.sourcePage).to.equal(2);
+  field.value = '٣؟';
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(field.value).to.equal('٣');
+  expect(el.sourcePage).to.equal(2);
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  await waitUntil(() => data.queries.at(-1)?.page === 1);
+  expect(el.sourcePage).to.equal(1);
 });

@@ -502,7 +502,6 @@ export const styles = css`
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     inline-size: max-content;
-    padding: var(--lr-space-xs);
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): the listbox is a
        floating surface and retints with every other popup, not with the trigger it drops from. */
     ${overlaySurface}
@@ -569,9 +568,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     inline-size: 100%;
-    padding: var(--lr-space-xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid transparent;
-    border-radius: var(--lr-radius);
     background: none;
     color: inherit;
     font: inherit;

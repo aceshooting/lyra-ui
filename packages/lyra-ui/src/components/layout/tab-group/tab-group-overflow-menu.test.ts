@@ -107,6 +107,47 @@ describe('lr-tab-group menu overflow', () => {
     await open(el);
   });
 
+  it('keeps Delete on More from closing a tab and keeps a disabled overflow list keyboard-dismissible', async () => {
+    const el = await mount();
+    const more = trigger(el)!;
+    for (const descriptor of el.querySelectorAll('lr-tab')) descriptor.closable = true;
+    const closes: string[] = [];
+    el.addEventListener('lr-close', e => closes.push((e.target as HTMLElement).getAttribute('panel') ?? ''));
+    await focusByKeyboard(more);
+    await sendKeys({ press: 'Delete' });
+    expect(closes).to.deep.equal([]);
+
+    await open(el);
+    const collapsed = items(el).map(item => item.dataset['slot']!);
+    for (const descriptor of el.querySelectorAll('lr-tab')) {
+      if (collapsed.includes(descriptor.panel)) descriptor.disabled = true;
+    }
+    await waitUntil(() => items(el).every(item => item.getAttribute('aria-disabled') === 'true') &&
+      focused(el) === menu(el));
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !menu(el) && focused(el) === trigger(el));
+    expect(el.active).to.equal('Overview');
+  });
+
+  it('preserves the More trigger and permits a fresh keyboard open after its lazy menu fails to load', async () => {
+    const el = await mount();
+    const more = trigger(el)!;
+    await focusByKeyboard(more);
+    let fail!: (error: Error) => void;
+    const pending = new Promise<typeof import('./tab-group-overflow-menu.js')>((_resolve, reject) => { fail = reject; });
+    // Model a failed chunk fetch on this instance. The next opening loads the real menu module.
+    (el as unknown as { menuRuntime: typeof pending }).menuRuntime = pending;
+    await sendKeys({ press: 'ArrowDown' });
+    fail(new Error('Menu module unavailable'));
+    await twoFrames();
+    expect(more.getAttribute('aria-expanded')).to.equal('false');
+    expect(focused(el) === more).to.equal(true);
+    expect(menu(el) === undefined).to.equal(true);
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => !!menu(el) && focused(el) === items(el).at(-1));
+    expect(focused(el)?.dataset['slot']).to.equal('Exports');
+  });
+
   it('focuses More and selects a collapsed tab through focusTab()', async () => {
     const el = await mount();
     await waitUntil(() => Boolean(trigger(el)), 'overflow trigger is visible');
@@ -657,4 +698,22 @@ it('cancels the mounted menu when More is clicked again before positioning compl
     __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
   }
   await open(el);
+});
+
+it('preserves a sibling shadow control focus change while the More menu loads', async () => {
+  const group = await mount();
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const root = host.attachShadow({ mode: 'closed' });
+  const first = document.createElement('button');
+  const second = await mount({ menu: false });
+  root.append(first, second, group);
+  await twoFrames();
+  await focusByKeyboard(first);
+  // A listener can select an external field without another pointer event.
+  group.addEventListener('click', () => second.focusTab('Overview'), { once: true });
+  trigger(group)!.click();
+  await import('./tab-group-overflow-menu.js');
+  await twoFrames();
+  expect(root.activeElement === second).to.equal(true);
+  expect(Boolean(menu(group))).to.equal(false);
 });

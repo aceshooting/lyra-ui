@@ -3,5 +3,6 @@ export type { WeekdayFormat } from '../internal/calendar-core.js';
 export * from './forms/date-picker/date-input.class.js';
 import { LyraDateInput } from './forms/date-picker/date-input.class.js';
 import { defineElement } from '../internal/prefix.js';
-import './lr-date-picker.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
+defineLazyChildren('date-input', { 'date-picker': () => import('./lr-date-picker.js') });
 defineElement('date-input', LyraDateInput);

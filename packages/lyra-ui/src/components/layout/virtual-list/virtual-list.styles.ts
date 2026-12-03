@@ -46,12 +46,12 @@ export const styles = css`
   [part="base"]:hover {
     outline-width: var(
       --lr-virtual-list-hover-outline-width,
-      var(--lr-border-width-thin)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))
     );
     outline-style: var(--lr-virtual-list-hover-outline-style, solid);
     outline-color: var(
       --lr-virtual-list-hover-outline-color,
-      var(--lr-color-border-strong)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border-strong))
     );
     outline-offset: var(
       --lr-virtual-list-hover-outline-offset,

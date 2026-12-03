@@ -12,7 +12,7 @@ import * as anchorRuntime from './map-anchor-controller.js';
 import { loadMapAnchorRuntime } from './map-feature-loader.js';
 import { setMapFeatureImporter } from '../../../../test/map-feature-loader-fixtures.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
-import type { LyraMapAnchor } from '../../lr-map-anchor.js';
+import type { LyraMapAnchor, LyraMapAnchorDisconnectDetail } from '../../lr-map-anchor.js';
 
 /** Caller-owned live content: a Lit element with internal state and a counted listener. */
 class AnchorProbeCard extends LitElement {
@@ -107,7 +107,7 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     anchor.append(box); await placed(anchor);
   });
 
-  it('retires placement, Escape ownership and overlay leases on map disconnect without events, and re-places after reconnect', async () => {
+  it('retires placement, Escape ownership and overlay leases on map disconnect without dismissal, and re-places after reconnect', async () => {
     const { map, wrapper } = await mountMap();
     const anchor = addAnchor(map, { closable: true }), log = captureCloses(anchor);
     await placed(anchor);
@@ -123,6 +123,85 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     expect(log.order).to.deep.equal([]); expect(anchor.open).to.equal(true);
   });
 
+  it('reports individual and map removal once on the anchor and its former map', async () => {
+    const { map, wrapper } = await mountMap();
+    const anchor = addAnchor(map, { closable: true });
+    const sibling = addAnchor(map);
+    await Promise.all([placed(anchor), placed(sibling)]);
+    const own: string[] = [], atMap: LyraMapAnchorDisconnectDetail[] = [];
+    const log = captureCloses(anchor);
+    anchor.addEventListener('lr-map-anchor-disconnect', event => {
+      expect(event.cancelable).to.equal(false);
+      expect(Object.isFrozen(event.detail)).to.equal(true);
+      expect(event.detail.anchor === anchor).to.equal(true);
+      own.push(event.detail.reason);
+    });
+    map.addEventListener('lr-map-anchor-disconnect', event => {
+      expect(Object.isFrozen(event.detail)).to.equal(true);
+      atMap.push(event.detail);
+    });
+    anchor.hidden = true;
+    anchor.open = false;
+    await anchor.updateComplete;
+    expect(own).to.deep.equal([]);
+    anchor.remove();
+    expect(own).to.deep.equal([]);
+    await Promise.resolve();
+    expect(own).to.deep.equal(['disconnect']);
+    expect(atMap.map(detail => detail.reason)).to.deep.equal(['disconnect']);
+    expect(atMap[0]?.anchor === anchor).to.equal(true);
+    map.append(anchor);
+    anchor.hidden = false;
+    anchor.open = true;
+    await placed(anchor);
+    map.remove();
+    await Promise.resolve();
+    expect(own).to.deep.equal(['disconnect', 'map-removed']);
+    expect(atMap.slice(1).map(detail => detail.reason)).to.deep.equal(['map-removed', 'map-removed']);
+    expect(new Set(atMap.slice(1).map(detail => detail.anchor)).size).to.equal(2);
+    expect(log.order).to.deep.equal([]);
+    expect(anchor.open).to.equal(true);
+    wrapper.append(map);
+  });
+
+  it('coalesces same-task anchor moves and notifies the receiving map when a moved anchor finally leaves', async () => {
+    const { map: previous } = await mountMap();
+    const { map: next } = await mountMap();
+    const anchor = addAnchor(previous);
+    await placed(anchor);
+    const received: string[] = [];
+    previous.addEventListener('lr-map-anchor-disconnect', () => { received.push('previous'); });
+    next.addEventListener('lr-map-anchor-disconnect', () => { received.push('next'); });
+    anchor.addEventListener('lr-map-anchor-disconnect', () => { received.push('anchor'); });
+    anchor.remove(); previous.append(anchor);
+    next.append(anchor);
+    await placed(anchor);
+    expect(received).to.deep.equal([]);
+    anchor.remove();
+    await Promise.resolve();
+    expect(received).to.deep.equal(['anchor', 'next']);
+  });
+
+  it('retains the former owner before the first slot render and permits cleanup to reconnect the anchor', async () => {
+    const map = document.createElement('lr-map');
+    const anchor = document.createElement('lr-map-anchor');
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const hostReasons: string[] = [];
+    map.addEventListener('lr-map-anchor-disconnect', event => {
+      expect(event.detail.anchor === anchor).to.equal(true);
+      hostReasons.push(event.detail.reason);
+    });
+    map.append(anchor); wrapper.append(map);
+    anchor.addEventListener('lr-map-anchor-disconnect', () => { map.append(anchor); }, { once: true });
+    anchor.remove();
+    await Promise.resolve();
+    expect(anchor.parentElement === map).to.equal(true);
+    expect(hostReasons).to.deep.equal(['disconnect']);
+    anchor.remove();
+    await Promise.resolve();
+    expect(hostReasons).to.deep.equal(['disconnect', 'disconnect']);
+  });
+
   it('moves with its map into an iframe document and owns Escape there', async () => {
     const iframe = document.createElement('iframe'); iframe.style.cssText = 'inline-size: 600px; block-size: 400px';
     document.body.append(iframe);
@@ -135,7 +214,11 @@ describe('lr-map-anchor lifecycle and content identity', () => {
       const { map } = await mountMap();
       const anchor = addAnchor(map, { closable: true }), log = captureCloses(anchor);
       await placed(anchor);
+      let disconnects = 0;
+      anchor.addEventListener('lr-map-anchor-disconnect', () => { disconnects++; });
       frameDocument.body.append(frameDocument.adoptNode(map));
+      await Promise.resolve();
+      expect(disconnects).to.equal(0);
       await waitUntil(() => map.map !== undefined && map.ownerDocument === frameDocument, 'engine rebuilt in the frame');
       (map.map as unknown as AnchorMapEngine).fire('load'); await map.whenStyleReady();
       await waitUntil(() => !base(anchor).hidden && base(anchor).style.left !== '', 'placed in the frame', { timeout: 4000 });

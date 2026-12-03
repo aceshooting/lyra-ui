@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -60,6 +60,9 @@ count as focus within the toolbar in Chromium and WebKit.
 label. `accessibleLabel: string | null =
 null` (attribute `aria-label`) — overrides the toolbar's computed accessible name, winning over
 `label` and the localized default; attribute-reflects from a host-level `aria-label`.
+
+**Themeable custom properties:** `--lr-message-actions-gap` sets the spacing between toolbar controls
+(default `var(--lr-space-2xs)`).
 
 **Methods:** `finalizePendingSubmit(submissionId: string): boolean` and
 `revertPendingSubmit(submissionId: string): boolean` settle only the current built-in feedback

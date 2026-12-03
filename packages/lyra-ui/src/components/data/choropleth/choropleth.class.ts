@@ -47,7 +47,6 @@ export interface LyraChoroplethEventMap {
 
 /** Plot size in CSS pixels until the rendered plot is measured. */
 const FALLBACK_SIZE = { width: 320, height: 200 } as const;
-const LABEL_WIDTH = 56;
 const LABEL_HEIGHT = 18;
 const MISSING_COLOR = 'var(--lr-color-no-data)';
 
@@ -92,6 +91,7 @@ function regionColor(position: number, palette: LyraChoroplethPalette): string {
  * @csspart loading - Shown while loading is set.
  * @csspart error - Shown for malformed or over-limit geography.
  * @csspart limit - Shown when a region has no drawable area.
+ * @cssprop [--lr-choropleth-label-max-size=100%] - Maximum inline size of a plot label within its available space.
  * @cssprop [--lr-choropleth-height=clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))] - Block size of the plot.
  * @status experimental
  * @since 32.0.0
@@ -214,16 +214,16 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     region: ChoroplethMark,
     fill: string,
     stroke: string | undefined,
-    labels: [number, number][],
+    labels: [number, number, number][],
   ): TemplateResult {
-    const { path, label, labelX, labelY } = region;
+    const { path, label, labelX, labelY, labelWidth } = region;
     const plot = this.chart.plotSize;
-    const x = labelX === null ? null : Math.max(0, Math.min(plot.width - LABEL_WIDTH, labelX - LABEL_WIDTH / 2));
+    const x = labelX === null ? null : Math.max(0, Math.min(plot.width - labelWidth, labelX - labelWidth / 2));
     const y = labelY === null ? null : Math.max(0, Math.min(plot.height - LABEL_HEIGHT, labelY - LABEL_HEIGHT / 2));
-    const fits = label && x !== null && y !== null && !labels.some(([left, top]) =>
-      Math.abs(left - x) < LABEL_WIDTH && Math.abs(top - y) < LABEL_HEIGHT
+    const fits = label && x !== null && y !== null && !labels.some(([left, top, width]) =>
+      left < x + labelWidth && x < left + width && Math.abs(top - y) < LABEL_HEIGHT
     );
-    if (fits) labels.push([x, y]);
+    if (fits) labels.push([x, y, labelWidth]);
     return svg`<path class="region-shape" d=${path} fill-rule="evenodd" aria-hidden="true"
       ?data-missing=${region.value === null}
       style=${styleMap({
@@ -231,7 +231,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
         '--_lr-choropleth-stroke': stroke ?? 'var(--lr-color-border)',
       })}
     ></path>${fits
-      ? svg`<foreignObject class="region-label-box" x=${x} y=${y} width=${LABEL_WIDTH}
+      ? svg`<foreignObject class="region-label-box" x=${x} y=${y} width=${labelWidth}
           height=${LABEL_HEIGHT} aria-hidden="true"><div part="region-label">${label}</div></foreignObject>`
       : nothing}`;
   }
@@ -266,7 +266,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     const missingColor = missing?.color ?? MISSING_COLOR;
     const locale = this.effectiveLocale;
     const format = (value: number) => formatCallerChartValue(this.valueFormatter, value, locale);
-    const labels: [number, number][] = [];
+    const labels: [number, number, number][] = [];
     const plotted = regions.map(region => {
       const formatted = region.value === null ? missingText : format(region.value);
       const fill = region.position === null ? missingColor : regionColor(region.position, palette);

@@ -217,6 +217,10 @@ export type LyraHeatmapCalendarGeometry = {
   cellRadius: number;
   weekCount: number;
   firstDayOfWeek: number;
+  /** Inclusive first ISO day in the fitted calendar window, including any leading gap. */
+  visibleStart?: string;
+  /** Inclusive last ISO day in the fitted calendar window, including any trailing gap. */
+  visibleEnd?: string;
 };
 
 export interface LyraHeatmapEventMap {

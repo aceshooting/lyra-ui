@@ -52,6 +52,8 @@ export interface LyraArtifactPanelEventMap {
  * Renders none of the artifact itself — content is slotted. Version ids are stable identities;
  * empty/blank ids are omitted and duplicates normalize before navigation, labels, restore actions,
  * and counts, first-wins.
+ * Disable the panel's own header controls with `disabled`. Slotted content and slotted actions
+ * remain interactive, and the host can still update the view or version state.
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
@@ -65,7 +67,8 @@ export interface LyraArtifactPanelEventMap {
  *   navigation moves to a different version, and after an update in which a `versions`
  *   reassignment dropped the active version id: `activeVersionId` then resets to `null` ("the
  *   latest version") and the event names the latest version now shown, so a host binding
- *   `activeVersionId` can follow. An empty `versions` list shows no version and fires nothing.
+ *   `activeVersionId` can follow. Disabled panels reconcile silently. An empty `versions` list
+ *   shows no version and fires nothing.
  * @event lr-restore - `detail: { versionId }`. Fired by the restore-this-version button only
  *   while `hideRestore` is false; mutates nothing itself — `versions` and the resulting content stay host-owned state.
  * @event lr-copy - `detail: { ok: true, text }`. Fired after the clipboard write fulfills.
@@ -139,13 +142,14 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   /** A short kind label (e.g. `document`, `code`), shown as a badge next to `label`. */
   @property() kind = '';
 
-  /** Observes every `view` write, including one an `lr-artifact-view-change-request` listener makes. */
+  /** Tracks listener writes that supersede a preview/code request. */
   private readonly viewGuard = new VetoWriteGuard();
   /** Which slot is currently visible. */
   @property({ reflect: true }) view: ArtifactPanelView = 'preview';
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === 'view') markVetoGuardWrite(this.viewGuard);
+    if (args[0] === 'view' || args[0] === 'disabled') markVetoGuardWrite(this.viewGuard);
+    if (args[0] === 'disabled' && this.disabled) this.copyFeedback?.reset();
     super.requestUpdate(...args);
   }
 
@@ -159,6 +163,9 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   /** Hide the built-in Restore action while keeping version browsing available. This controls
    *  presentation only; the host remains responsible for authorizing restoration. */
   @property({ type: Boolean, reflect: true, attribute: 'hide-restore' }) hideRestore = false;
+
+  /** Disables built-in header controls and version-change events. Slotted content stays interactive. */
+  @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Whether the artifact is still being generated. Sets `aria-busy` on the body and shows a
    *  text indicator instead of an animated one, so it stays legible under reduced motion. */
@@ -187,6 +194,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
         announce: (ok) => liveRegion?.announce(this.localize(ok ? 'copied' : 'copyFailed')),
       },
       outcome,
+      () => !this.disabled && this.isConnected && this.copyText === outcome.text && this.copyFeedback.status !== 'rest',
     );
   });
 
@@ -240,7 +248,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     if (this.versionCoerced) {
       this.versionCoerced = false;
       const latest = this.normalizedVersions.at(-1);
-      if (this.activeVersionId === null && latest) this.emit('lr-version-change', { versionId: latest.id });
+      if (!this.disabled && this.activeVersionId === null && latest) this.emit('lr-version-change', { versionId: latest.id });
     }
   }
 
@@ -250,12 +258,13 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   private requestView(view: ArtifactPanelView): void {
     const previousView = this.view;
-    if (view === previousView) return;
+    if (this.disabled || view === previousView) return;
     requestThenCommit({
       requestDetail: { view, previousView },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-artifact-view-change-request', detail, init),
       guard: this.viewGuard,
       commit: () => {
+        if (this.disabled || !this.isConnected) return;
         this.view = view;
         this.emit('lr-artifact-view-change', { view });
       },
@@ -269,7 +278,9 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     return index >= 0 ? index : versions.length - 1;
   }
 
-  private goToVersion(index: number, counterpart: 'version-previous' | 'version-next'): void {
+  private goToVersion(offset: -1 | 1): void {
+    if (this.disabled || !this.isConnected) return;
+    const index = this.currentIndex + offset;
     const versions = this.normalizedVersions;
     const version = versions[index];
     if (!version) return;
@@ -278,21 +289,27 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     const isLatest = index === versions.length - 1;
     this.activeVersionId = isLatest ? null : version.id;
     this.emit('lr-version-change', { versionId: version.id });
-    (this.renderRoot.querySelector(tag('live-region')) as LyraLiveRegion | null)?.announce(
-      this.localize('artifactPanelVersionPosition', undefined, {
-        index: this.formatLocaleNumber(index + 1),
-        count: this.formatLocaleNumber(versions.length),
-      }),
-    );
-    if (hadFocus) {
-      void this.updateComplete.then(() =>
-        restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>(`[part="${counterpart}"]`)),
+    if (this.disabled || !this.isConnected) return;
+    const liveIndex = this.currentIndex;
+    if (liveIndex >= 0) {
+      (this.renderRoot.querySelector(tag('live-region')) as LyraLiveRegion | null)?.announce(
+        this.localize('artifactPanelVersionPosition', undefined, {
+          index: this.formatLocaleNumber(liveIndex + 1),
+          count: this.formatLocaleNumber(this.normalizedVersions.length),
+        }),
       );
+    }
+    if (hadFocus) {
+      const counterpart = offset < 0 ? 'version-next' : 'version-previous';
+      void this.updateComplete.then(() => {
+        if (!this.disabled)
+          restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>(`[part="${counterpart}"]`));
+      });
     }
   }
 
   private onRestore(versionId: string): void {
-    if (this.hideRestore) return;
+    if (this.disabled || this.hideRestore) return;
     const versions = this.normalizedVersions;
     const index = this.currentIndex;
     const version = versions[index];
@@ -301,10 +318,12 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   }
 
   private onCopy = (): void => {
+    if (this.disabled || !this.copyText) return;
     void this.copyFeedback.write(this.copyText);
   };
 
   private onDownload = (): void => {
+    if (this.disabled) return;
     const safeSrc = safeDownloadHref(this.downloadSrc);
     if (!safeSrc) return;
     this.emit('lr-download', { filename: this.downloadName, src: safeSrc });
@@ -337,6 +356,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                   <button
                     part="view-button"
                     type="button"
+                    ?disabled=${this.disabled}
                     data-view="preview"
                     aria-pressed=${this.view === 'preview' ? 'true' : 'false'}
                     @click=${() => this.requestView('preview')}
@@ -346,6 +366,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                   <button
                     part="view-button"
                     type="button"
+                    ?disabled=${this.disabled}
                     data-view="code"
                     aria-pressed=${this.view === 'code' ? 'true' : 'false'}
                     @click=${() => this.requestView('code')}
@@ -362,8 +383,8 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                     part="version-previous"
                     type="button"
                     aria-label=${this.localize('artifactPanelPreviousVersion')}
-                    ?disabled=${index <= 0}
-                    @click=${() => this.goToVersion(index - 1, 'version-next')}
+                    ?disabled=${this.disabled || index <= 0}
+                    @click=${() => this.goToVersion(-1)}
                   >
                     <span part="version-previous-glyph" aria-hidden="true">${chevronIcon()}</span>
                   </button>
@@ -380,8 +401,8 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                     part="version-next"
                     type="button"
                     aria-label=${this.localize('artifactPanelNextVersion')}
-                    ?disabled=${index >= versions.length - 1}
-                    @click=${() => this.goToVersion(index + 1, 'version-previous')}
+                    ?disabled=${this.disabled || index >= versions.length - 1}
+                    @click=${() => this.goToVersion(1)}
                   >
                     <span part="version-next-glyph" aria-hidden="true">${chevronIcon()}</span>
                   </button>
@@ -390,6 +411,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                         part="restore-button"
                         data-agent-action="neutral"
                         type="button"
+                        ?disabled=${this.disabled}
                         @click=${() => this.onRestore(currentVersion!.id)}
                       >
                         ${this.localize('artifactPanelRestore')}
@@ -400,7 +422,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
             : nothing}
           <slot name="actions" part="actions"></slot>
           ${this.copyText
-            ? html`<button part="copy-button" data-agent-action="neutral" type="button" data-copy-status=${this.copyFeedback.status} @click=${this.onCopy}>${
+            ? html`<button part="copy-button" data-agent-action="neutral" type="button" ?disabled=${this.disabled} data-copy-status=${this.copyFeedback.status} @click=${this.onCopy}>${
                 this.copyFeedback.status === 'success'
                   ? this.localize('copied')
                   : this.copyFeedback.status === 'error'
@@ -409,7 +431,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
               }</button>`
             : nothing}
           ${this.downloadSrc
-            ? html`<button part="download-button" data-agent-action="neutral" type="button" @click=${this.onDownload}>
+            ? html`<button part="download-button" data-agent-action="neutral" type="button" ?disabled=${this.disabled} @click=${this.onDownload}>
                 ${this.localize('download')}
               </button>`
             : nothing}

@@ -970,3 +970,28 @@ it("applies the flex, text and table-row utilities added for Web Awesome parity"
   expect(row.backgroundColor).to.not.equal("rgba(0, 0, 0, 0)");
   expect(getComputedStyle(el.querySelector("tbody tr")!).backgroundColor).to.equal("rgba(0, 0, 0, 0)");
 });
+
+it('adopts layout utilities in a shadow root with the documented cascade order', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const root = host.attachShadow({ mode: 'open' });
+  const utility = new CSSStyleSheet();
+  const response = await fetch(new URL('./utilities.css', import.meta.url));
+  expect(response.ok).to.equal(true);
+  utility.replaceSync(await response.text());
+  const overrides = new CSSStyleSheet();
+  overrides.replaceSync('@layer lr-overrides { .tiles { display: inline-grid } }');
+  root.adoptedStyleSheets = [utility, overrides];
+  const tiles = document.createElement('main');
+  tiles.className = 'lr-grid-12 tiles';
+  const stack = document.createElement('section');
+  stack.className = 'lr-stack';
+  const cluster = document.createElement('header');
+  cluster.className = 'lr-cluster';
+  stack.append(cluster);
+  tiles.append(stack);
+  root.append(tiles);
+  expect(getComputedStyle(tiles).display).to.equal('inline-grid');
+  expect(getComputedStyle(tiles).gridTemplateColumns.split(' ')).to.have.length(12);
+  expect(getComputedStyle(stack).flexDirection).to.equal('column');
+  expect(getComputedStyle(cluster).flexWrap).to.equal('wrap');
+});

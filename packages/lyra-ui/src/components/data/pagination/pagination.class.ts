@@ -1,3 +1,6 @@
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -642,8 +645,17 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.page = pageForOffset(offset, this.normalizedPageSize);
   }
 
+  private childRegistration?: Promise<boolean>;
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.childRegistration;
+    return complete;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.childRegistration = loadLazyChildren('pagination', this.renderRoot) ?? this.childRegistration;
     if (!changed.has('page') || this.pendingFocusPage === undefined) return;
     const requestedPage = this.pendingFocusPage;
     const active = deepActiveElementIn(this.ownerDocument);
@@ -987,11 +999,18 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     // four-digit page is not clipped by the fixed control width.
     const digits = Math.max(2, this.indeterminate ? 0 : String(this.calculatedTotalPages).length, this.draftPage.length);
 
-    return html`<span part="page-field label">
-      <input
+    const pageField = needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)
+      ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} part="page-input" .strings=${this.strings}
+          style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
+          inputmode="numeric" min="1" max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)} step="1"
+          required aria-label=${pageLabel} error-text=${this.invalidDraft ? this.invalidPageText() : nothing}
+          aria-invalid=${this.invalidDraft ? 'true' : 'false'} .value=${live(this.draftPage)} ?disabled=${this.controlsDisabled}
+          @input=${this.onPageInput} @change=${this.commitPage} @keydown=${this.onPageKeyDown}
+          @focus=${this.onControlFocus} @blur=${this.onControlBlur}></lr-number-input>`
+      : html`<input
         part="page-input"
         style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
-        type="number"
+        type="number" lang=${this.effectiveLocale}
         inputmode="numeric"
         min="1"
         max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)}
@@ -1007,7 +1026,9 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         @keydown=${this.onPageKeyDown}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
-      />
+      />`;
+    return html`<span part="page-field label">
+      ${pageField}
       ${this.indeterminate
         ? nothing
         : html`<span part="page-count" aria-hidden="true"> / ${this.formatLocaleNumber(this.calculatedTotalPages)}</span>`}

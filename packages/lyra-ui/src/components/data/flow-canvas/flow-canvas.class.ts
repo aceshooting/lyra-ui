@@ -1,3 +1,5 @@
+import { formatLocaleNumber, parseLocaleNumber } from '../../../internal/number-input-locale.js';
+import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { graphSourceCountText } from '../../../internal/graph-source-messages.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
@@ -16,6 +18,7 @@ import { html, nothing, svg, type TemplateResult, type SVGTemplateResult, type P
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
+import { live } from 'lit/directives/live.js';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -715,7 +718,30 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const state = this.sourcePages.state, query = this.sourceQuery, authority = this.sourceAuthority(), error = this.sourceError;
     const current = () => authority() && this.sourcePages.state === state && this.sourceQuery === query && this.sourceError === error;
     const size = normalizeSourcePageSize(this.sourcePageSize), page = normalizeSourcePage(this.sourcePage, size), total = this.sourceTotal;
-    const changePage = (next: number) => { if (current()) this.sourcePage = next; };
+    const locale = this.effectiveLocale;
+    const localized = needsLocalizedNumberField(locale, this.ownerDocument);
+    const pageLabel = this.localize('paginationPage');
+    const pageText = localized ? formatLocaleNumber(String(page + 1), locale) : String(page + 1);
+    const changePage = (event: Event): void => {
+      const field = event.currentTarget as HTMLInputElement;
+      const canonical = localized ? parseLocaleNumber(field.value, locale) : field.value;
+      const number = canonical ? Number(canonical) : Number.NaN;
+      const next = current() && Number.isFinite(number) ? normalizeSourcePage(number - 1, size) : page;
+      field.value = localized ? formatLocaleNumber(String(next + 1), locale) : String(next + 1);
+      if (next !== page) this.sourcePage = next;
+    };
+    const stepPage = (event: KeyboardEvent): void => {
+      if (!current() || shouldIgnoreNavigationKey(event)) return;
+      const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      this.sourcePage = normalizeSourcePage(page + direction, size);
+    };
+    const pageInput = localized
+      ? html`<input data-source-page type="text" inputmode="numeric" role="spinbutton" lang=${locale}
+          aria-label=${pageLabel} aria-valuemin="1" aria-valuenow=${page + 1} .value=${live(pageText)}
+          @change=${changePage} @keydown=${stepPage}>`
+      : html`<input data-source-page type="number" lang=${locale} min="1" .value=${live(pageText)} @change=${changePage}>`;
     return html`<section part="source-navigator" aria-label=${this.localize('graphSourceRecords')} aria-busy=${String(state.pending)}>
       <div part="source-controls"><label>${this.localize('graphSourceRecords')}<select data-source-kind .value=${query.kind} @change=${(event: Event) => { if (current()) this.setSourceQuery({ ...EMPTY_FLOW_QUERY, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' }); }}>
         <option value="nodes">${this.localize('graphSourceNodes')}</option><option value="edges">${this.localize('graphSourceEdges')}</option></select></label>
@@ -745,7 +771,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           ${value.kind === 'node' ? html`<button type="button" @click=${() => { if (rowCurrent()) this.setSourceQuery({ ...EMPTY_FLOW_QUERY, kind: 'edges', centerKey: row.key }); }}>${this.localize('graphSourceIncidentEdges', undefined, { label: this.nodeAccessibleText(value.value as FlowNode) })}</button>` : html`<button type="button" aria-label=${this.localize('flowSourceRevealSourceNode', undefined, { node: value.value.source, edge: this.edgeAccessibleText(value.value) })} @click=${() => { if (rowCurrent()) void this.revealSourceKey(`node:${value.value.source}`); }}>${value.value.source}</button><button type="button" aria-label=${this.localize('flowSourceRevealTargetNode', undefined, { node: value.value.target, edge: this.edgeAccessibleText(value.value) })} @click=${() => { if (rowCurrent()) void this.revealSourceKey(`node:${value.value.target}`); }}>${value.value.target}</button>`}</div>`;
       })}</div>
       <div part="source-controls"><button type="button" data-source-page-button ?disabled=${state.pending || page === 0} @click=${(event: Event) => { if (current()) void this.activateSourcePager(event, page - 1); }}>${this.localize('previous')}</button>
-        <label>${this.localize('paginationPage')}<input data-source-page type="number" min="1" .value=${String(page + 1)} @change=${(event: Event) => changePage(normalizeSourcePage(Number((event.target as HTMLInputElement).value) - 1, size))}></label>
+        <label>${pageLabel}${pageInput}</label>
         <button type="button" data-source-page-button ?disabled=${state.pending || total === null || (page + 1) * size >= total} @click=${(event: Event) => { if (current()) void this.activateSourcePager(event, page + 1); }}>${this.localize('next')}</button></div>
     </section>`;
   }
@@ -1072,6 +1098,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private worldEl?: HTMLElement;
   private viewportChangeRaf: OwnedAnimationFrame | null = null;
   private hasFitOnce = false;
+  private pendingFraming?: () => void;
+
+  private flushFraming(): void {
+    if (!this.pendingFraming || !this.viewportEl?.clientWidth || !this.viewportEl.clientHeight ||
+        (this.sourceMode && !this.sourceAcceptedScene)) return;
+    const frame = this.pendingFraming;
+    this.pendingFraming = undefined;
+    frame();
+  }
   private rovingCache?: readonly RovingItem[];
   private companionStructure?: Pick<FlowStructureSnapshot, 'nodes' | 'edges'>;
   private wheelMeasure: { rect: ViewportMeasure; rtl: boolean } | null = null;
@@ -1180,6 +1215,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.cancelOwnerAnimationFrame(handle);
       this[frame] = null;
     }
+    this.pendingFraming = undefined;
     this.endBackgroundPan(false);
     this.endNodeDrag(false);
     this.endConnectGesture();
@@ -1395,7 +1431,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.applyWorldTransform(false);
       this.scheduleGeometryRefresh();
     }
-    if (this.sourceMode) { void this.requestSourceScene(); this.requestSourceOverview(); }
+    if (this.sourceMode) {
+      // A focused source node updates the roving tab stop. Apply the queued camera request
+      // after this render has finished installing the accepted scene's controls.
+      if (this.pendingFraming) queueMicrotask(() => this.flushFraming());
+      void this.requestSourceScene();
+      this.requestSourceOverview();
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -1640,6 +1682,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.scheduleLayoutPass();
     for (const entry of entries) {
       if (entry.target === this.viewportEl) {
+        if (this.sourceMode || this.hasFitOnce) this.flushFraming();
         if (this.sourceMode) void this.requestSourceScene();
         this.scheduleGeometryRefresh();
         this.scheduleCompanionNotify(false);
@@ -1718,6 +1761,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.measureNodeWrappers();
       this.runAutoLayoutIfNeeded();
       this.requestUpdate();
+      this.flushFraming();
       if (!this.hasFitOnce) this.hasFitOnce = this.applyFit();
     });
   }
@@ -1832,6 +1876,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Sets the pan offset (`x`, `y`) and zoom, clamping zoom to the effective bounds, then emits `lr-viewport-change`. Ignored while `readonly`. */
   setViewport(next: { x: number; y: number; zoom: number }): void {
     if (this.readonly) return;
+    this.pendingFraming = undefined;
     this.panX = finiteNumber(next.x, this.panX);
     this.panY = finiteNumber(next.y, this.panY);
     this.zoomLevel = this.clampZoom(next.zoom);
@@ -1862,7 +1907,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   /** Pans and zooms to frame every node, with optional `padding` around the content. Ignored while `readonly`. */
   fit(options?: { padding?: number | undefined }): void {
-    if (!this.readonly) this.applyFit(options?.padding);
+    if (this.readonly) return;
+    this.pendingFraming = undefined;
+    if (!this.viewportEl?.clientWidth || !this.viewportEl.clientHeight) {
+      this.pendingFraming = () => this.fit(options);
+      return;
+    }
+    if (this.applyFit(options?.padding)) this.hasFitOnce = true;
   }
 
   /** Frames every node; false while there is nothing to frame or no rendered viewport. */
@@ -1906,12 +1957,18 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Centers the node with the given `id` in the viewport, optionally at `zoom`, and moves focus to it. Ignored while `readonly` or when no such node exists. */
   focusNode(id: string, options?: { zoom?: number | undefined }): void {
     if (this.readonly) return;
+    this.pendingFraming = undefined;
+    const rect = this.measureViewport();
+    if (!rect?.width || !rect.height) {
+      this.pendingFraming = () => this.focusNode(id, options);
+      return;
+    }
     const node = nodeById(this.modelNodes, id);
     if (!node) return;
+    this.hasFitOnce = true;
     const resolved = this.resolvedNode(node);
-    const rect = this.measureViewport();
-    const viewW = rect?.width ?? 0;
-    const viewH = rect?.height ?? 0;
+    const viewW = rect.width;
+    const viewH = rect.height;
     const zoom = options?.zoom != null ? this.clampZoom(options.zoom) : this.zoomLevel;
     this.panX = viewW / 2 - (resolved.x + resolved.width / 2) * zoom;
     this.panY = viewH / 2 - (resolved.y + resolved.height / 2) * zoom;
@@ -2657,6 +2714,16 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return refs;
   }
 
+  private edgeLabelWidth(x: number, y: number, source: ResolvedFlowNode, target: ResolvedFlowNode): number {
+    let width = Math.max(source.width, target.width, Math.abs(source.x - target.x));
+    for (const card of [source, target]) {
+      if (y < card.y || y > card.y + card.height) continue;
+      const clearance = Math.max(card.x - x, x - card.x - card.width, 0);
+      width = Math.min(width, 2 * clearance);
+    }
+    return width;
+  }
+
   private updateIncidentEdges(nodeId: string, x: number, y: number, rtlFlip = this.nodeDrag?.rtlFlip ?? 1): void {
     for (const { edge, sourceNode, targetNode, pathEl, labelEl } of this.dragEdgeRefs ?? []) {
       const sourceResolved = edge.source === nodeId ? { ...this.resolvedNode(sourceNode), x, y } : this.resolvedNode(sourceNode);
@@ -2667,7 +2734,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       if (labelEl) {
         const midX = (sourcePt.x + targetPt.x) / 2;
         labelEl.setAttribute('x', String(midX));
-        labelEl.setAttribute('y', String((sourcePt.y + targetPt.y) / 2));
+        const midY = (sourcePt.y + targetPt.y) / 2;
+        labelEl.setAttribute('y', String(midY));
+        const width = this.edgeLabelWidth(midX, midY, sourceResolved, targetResolved);
+        labelEl.firstElementChild?.setAttribute('x', String(midX - width / 2));
+        labelEl.firstElementChild?.setAttribute('transform', `translate(0 ${midY})`);
+        labelEl.firstElementChild?.setAttribute('width', String(width));
         if (this.orientation === 'horizontal' && rtlFlip < 0) {
           labelEl.setAttribute('transform', `translate(${2 * midX} 0) scale(-1 1)`);
         } else {
@@ -2784,11 +2856,14 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         previous: Object.freeze(current),
       }),
     );
+    const moved = nodeById(this.modelNodes, nodeId);
+    if (!moved || this.sourceMode) return;
+    const livePosition = moved === node ? position : this.nodePosition(moved);
     this.announcer.announce(
       this.localize('flowNodeMoved', undefined, {
-        label: this.nodeAccessibleText(node),
-        x: this.formatLocaleNumber(position.x),
-        y: this.formatLocaleNumber(position.y),
+        label: this.nodeAccessibleText(moved),
+        x: this.formatLocaleNumber(livePosition.x),
+        y: this.formatLocaleNumber(livePosition.y),
       }),
     );
     this.requestUpdate();
@@ -3088,6 +3163,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const targetPt = this.handlePoint(targetResolved, 'input', edge.targetHandle ?? 'in');
       const midX = (sourcePt.x + targetPt.x) / 2;
       const midY = (sourcePt.y + targetPt.y) / 2;
+      const labelWidth = this.edgeLabelWidth(midX, midY, sourceResolved, targetResolved);
       const index = nodeIndex.size + (edgeIndex.get(edge.id) ?? 0);
       const active = activeIndex === index;
       const selected = selectedEdges.has(edge.id);
@@ -3119,15 +3195,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
             current() && this.onItemKeyDown(e, index, (additive) => { if (current()) this.onEdgeActivate(edge, additive); })}
         ></path>
         ${edge.label
-          ? svg`<text
+          ? svg`<g
+              aria-hidden="true"
               part="edge-label"
               x=${midX}
               y=${midY}
               transform=${counterMirrorLabels
                 ? `translate(${2 * midX} 0) scale(-1 1)`
                 : nothing}
-              paint-order="stroke"
-            >${edge.label}</text>`
+            ><foreignObject x=${midX - labelWidth / 2} transform="translate(0 ${midY})" y="-1em" width=${labelWidth} height="1.25em">${html`<div class="edge-caption" title=${edge.label}>${edge.label}</div>`}</foreignObject></g>`
           : ''}
       </g>`;
     }))}`;

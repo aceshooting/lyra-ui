@@ -1,3 +1,5 @@
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
 export type { LyraDatePickerGranularity } from './date-selection-period.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -35,7 +37,8 @@ import {
 import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import type { LyraTimeInput } from '../input/time-input.class.js';
+import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { styles } from './date-picker.styles.js';
 import {
   isSafeArray,
@@ -68,7 +71,7 @@ import {
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_datePickerTitleDescription, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_previousMonth, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -167,6 +170,9 @@ function granularityView(granularity: LyraDatePickerGranularity): LyraDatePicker
 
 /** Detail of `lr-change-request`. */
 export interface LyraDatePickerChangeRequestDetail {
+  /** Proposed time bounds when the day-range time controls are enabled. */
+  readonly startTime?: string;
+  readonly endTime?: string;
   /**
    * The ISO value the pick proposes: `YYYY-MM-DD` (day), `YYYY-MM-DD/YYYY-MM-DD` (day range, or the
    * first and last day of the picked week or weeks), `YYYY-MM` (month) or `YYYY` (year).
@@ -176,10 +182,14 @@ export interface LyraDatePickerChangeRequestDetail {
   readonly previousValue: string;
 }
 
+export type LyraDatePickerValueDetail = Omit<LyraDatePickerChangeRequestDetail, 'previousValue'> & {
+  previousValue?: string;
+};
+
 export interface LyraDatePickerEventMap {
   'lr-change-request': CustomEvent<LyraDatePickerChangeRequestDetail>;
-  'lr-input': CustomEvent<{ value: string; previousValue?: string }>;
-  'lr-change': CustomEvent<{ value: string; previousValue?: string }>;
+  'lr-input': CustomEvent<LyraDatePickerValueDetail>;
+  'lr-change': CustomEvent<LyraDatePickerValueDetail>;
   input: InputEvent;
   change: Event;
   'lr-focus-day': CustomEvent<{ date: Date }>;
@@ -192,8 +202,21 @@ export interface LyraDatePickerEventMap {
  * The same shape as `<lr-time-range>`'s `TimeRangePreset`, with ISO `YYYY-MM-DD` dates instead of
  * numbers; unlike it, a bound may be left open (it resolves to `min`/`max`).
  */
-export interface LyraDateRangePreset {
+export interface LyraDateRangePreset extends LyraDateRangePresetBounds {
   readonly label: string;
+  /** Resolves fresh local dates and optional times on every activation. Returning null cancels the pick. */
+  readonly resolve?: (now: Date) => LyraDateRangePresetBounds | null;
+  /**
+   * Caller-owned stable identity, echoed verbatim on `appliedPreset`. Optional: an untagged preset
+   * still round-trips by object identity alone.
+   */
+  readonly id?: string;
+}
+
+export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
+
+/** Inclusive local dates and optional wall-clock times returned by a quick-range preset. */
+export interface LyraDateRangePresetBounds {
   /**
    * Inclusive range start, ISO `YYYY-MM-DD`. Omit (or leave empty) for an OPEN start, which
    * resolves to the picker's `min`. An open bound with no corresponding `min`/`max` cannot be
@@ -202,21 +225,36 @@ export interface LyraDateRangePreset {
   readonly start?: string;
   /** Inclusive range end, ISO `YYYY-MM-DD`. Omit for an OPEN end, resolving to `max`. */
   readonly end?: string;
-  /**
-   * Caller-owned stable identity, echoed verbatim on `appliedPreset` -- never read, compared, or
-   * otherwise interpreted by this component. Exists so a consumer can persist WHICH preset is
-   * active (`appliedPreset.id`) without a downcast or a side `WeakMap`, which is exactly the
-   * mapping table `presets` exists to delete. Optional: an untagged preset still round-trips by
-   * object identity alone, as it always has.
-   */
-  readonly id?: string;
+  /** Local start time (`HH:mm`) in day-range mode with `withTime`. */
+  readonly startTime?: string;
+  /** Local end time (`HH:mm`) in day-range mode with `withTime`. */
+  readonly endTime?: string;
 }
 
-interface CanonicalDateRangePreset {
-  readonly end?: string;
+interface CanonicalDateRangePreset extends LyraDateRangePresetBounds {
   readonly label: string;
+  readonly resolve?: NonNullable<LyraDateRangePreset['resolve']> | undefined;
   readonly source: LyraDateRangePreset;
-  readonly start?: string;
+}
+
+type DateRangeTimes = { startTime: string; endTime: string };
+
+function normalizeRangeTime(value: unknown): string {
+  return typeof value === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(value) ? value : '';
+}
+
+function projectPresetBounds(value: object): LyraDateRangePresetBounds | undefined {
+  const bounds: { -readonly [K in keyof LyraDateRangePresetBounds]: string } = {};
+  for (const key of ['start', 'end', 'startTime', 'endTime'] as const) {
+    const field = getOwnDataDescriptor(value, key);
+    if (field === MISSING_OWN_DATA_DESCRIPTOR) continue;
+    if (field === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+    if (field.value === undefined) continue;
+    if (typeof field.value !== 'string') return undefined;
+    if ((key === 'startTime' || key === 'endTime') && field.value && !normalizeRangeTime(field.value)) return undefined;
+    bounds[key] = field.value;
+  }
+  return bounds;
 }
 
 const canonicalPresetSnapshots = new WeakMap<
@@ -232,31 +270,18 @@ const canonicalPresetSnapshots = new WeakMap<
 function projectDateRangePreset(value: unknown): CanonicalDateRangePreset | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
   const label = getOwnDataDescriptor(value, 'label');
-  const start = getOwnDataDescriptor(value, 'start');
-  const end = getOwnDataDescriptor(value, 'end');
-  if (
-    label === MISSING_OWN_DATA_DESCRIPTOR ||
-    label === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    typeof label.value !== 'string' ||
-    label.value.trim().length === 0 ||
-    start === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    end === UNSAFE_OWN_DATA_DESCRIPTOR
-  )
-    return undefined;
-  if (
-    (start !== MISSING_OWN_DATA_DESCRIPTOR &&
-      start.value !== undefined &&
-      typeof start.value !== 'string') ||
-    (end !== MISSING_OWN_DATA_DESCRIPTOR &&
-      end.value !== undefined &&
-      typeof end.value !== 'string')
-  )
-    return undefined;
+  const resolve = getOwnDataDescriptor(value, 'resolve');
+  if (typeof label !== 'object' || typeof label.value !== 'string' || !label.value.trim() ||
+    resolve === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+  const callback = resolve === MISSING_OWN_DATA_DESCRIPTOR ? undefined : resolve.value as unknown;
+  if (callback !== undefined && typeof callback !== 'function') return undefined;
+  const bounds = projectPresetBounds(value);
+  if (!bounds) return undefined;
   return Object.freeze({
-    source: value as unknown as LyraDateRangePreset,
+    ...bounds,
     label: label.value,
-    start: start === MISSING_OWN_DATA_DESCRIPTOR ? undefined : start.value as string | undefined,
-    end: end === MISSING_OWN_DATA_DESCRIPTOR ? undefined : end.value as string | undefined,
+    resolve: callback as CanonicalDateRangePreset['resolve'],
+    source: value as unknown as LyraDateRangePreset,
   });
 }
 
@@ -319,10 +344,11 @@ function canonicalDateRangePresets(
  *   first click of a new range proposes the lone start date. Cancelable: calling
  *   `preventDefault()` keeps the current value and `appliedPreset`, and none of
  *   `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request by
- *   assigning `value` itself, which also suppresses the built-in commit. `clear()` and
- *   programmatic writes request nothing.
- * @event lr-input - Calendar selection edit with `value` and `previousValue`.
- * @event lr-change - Calendar selection commit with `value` and `previousValue`.
+ *   assigning `value` itself, which also suppresses the built-in commit. Day-range time edits
+ *   use the same request and include both proposed clock times. `clear()` and programmatic
+ *   writes request nothing.
+ * @event lr-input - Calendar selection edit with `value` and `previousValue`, plus both clock times when enabled.
+ * @event lr-change - Calendar selection commit with `value` and `previousValue`, plus both clock times when enabled.
  * @event {Event} change - The user committed a value. Bubbling, composed, and non-cancelable.
  * @event {InputEvent} input - The value changed during interaction (range: after the first
  *   click). Bubbling, composed, and non-cancelable.
@@ -363,7 +389,10 @@ function canonicalDateRangePresets(
  * @csspart day-label - The visible day label.
  * @csspart day-weekend - A Saturday or Sunday.
  * @csspart day-placeholder - A non-day grid placeholder.
- * @csspart presets - The quick-range button row, rendered only in range mode with `presets` set.
+ * @csspart presets - The quick-range buttons above or at the inline start of the day-range calendar.
+ * @csspart times - The time field group in day-range mode with `withTime`.
+ * @csspart start-time - The localized start-time field.
+ * @csspart end-time - The localized end-time field.
  * @csspart preset-button - One quick-range button; carries `data-active` while its range is the
  *   current value.
  * @cssprop [--lr-date-picker-preset-hover-bg=var(--lr-color-brand-quiet)] - Hover background of a
@@ -444,6 +473,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     nextMonth: LYRA_DEFAULT_nextMonth,
     previous: LYRA_DEFAULT_previous,
     previousMonth: LYRA_DEFAULT_previousMonth,
+    rangeEnd: LYRA_DEFAULT_rangeEnd,
+    rangeStart: LYRA_DEFAULT_rangeStart,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -550,6 +581,19 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    *  content is named from that content followed by a visually hidden full date. */
   @property({ attribute: false }) dayContent?: LyraDatePickerDayContent;
 
+  /** Quick-range placement. `start` places the list beside the calendar when it fits. */
+  @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
+  /** Shows optional local wall-clock times in day-range mode. */
+  @property({ type: Boolean, attribute: 'with-time' }) withTime = false;
+  /** Local range start time as `HH:mm`, or empty for an unspecified time. */
+  @property({ attribute: 'start-time' }) startTime = '';
+  /** Local range end time as `HH:mm`, or empty for an unspecified time. */
+  @property({ attribute: 'end-time' }) endTime = '';
+
+  private get timeEnabled(): boolean {
+    return this.withTime && this.effectiveMode === 'range' && this.effectiveGranularity === 'day';
+  }
+
   private _presets: readonly LyraDateRangePreset[] = Object.freeze([]);
   /**
    * Quick-range options rendered as a `[part="presets"]` button row above the calendar, for the
@@ -603,7 +647,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * to `min`/`max`. Returns null when an open bound has no corresponding limit -- there is simply no
    * date to use, and `value`'s `YYYY-MM-DD/YYYY-MM-DD` form has no unbounded spelling.
    */
-  private resolvePresetRange(preset: Pick<CanonicalDateRangePreset, 'start' | 'end'>): { from: Date; to: Date } | null {
+  private resolvePresetRange(preset: LyraDateRangePresetBounds): ({ from: Date; to: Date } & DateRangeTimes) | null {
     const bound = (own: string | undefined, fallback: string): Date | null => {
       const text = typeof own === 'string' && own.trim() ? own : fallback;
       return text ? parseISO(text) : null;
@@ -616,8 +660,16 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     if (!start || !end) return null;
     let from = clampDate(start, min, max);
     let to = clampDate(end, min, max);
-    if (to < from) [from, to] = [to, from];
-    return this.admitsRange(from, to, min, max, this.resolvedToday()) ? { from, to } : null;
+    let startTime = isSameDay(from, start) ? normalizeRangeTime(preset.startTime) : '';
+    let endTime = isSameDay(to, end) ? normalizeRangeTime(preset.endTime) : '';
+    if (to < from) {
+      [from, to] = [to, from];
+      [startTime, endTime] = [endTime, startTime];
+    }
+    const times = { startTime, endTime };
+    return this.admitsRange(from, to, min, max, this.resolvedToday()) && this.admitsTimes(from, to, times)
+      ? { from, to, ...times }
+      : null;
   }
   /** Minimum range length in inclusive days; `0` means no minimum. Range mode only. */
   @property({ converter: blankNumberConverter(0), attribute: 'min-range', reflect: true })
@@ -628,6 +680,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** Whether the previous/next buttons move by the number of visible `months` or by a single month. */
   @property({ attribute: 'page-by', reflect: true, converter: pageByConverter })
   pageBy: LyraDatePickerPageBy = 'months';
+  /** IANA reporting zone for instant accessors, today and preset anchors. Empty uses the browser zone. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
+
   /** ISO date (`YYYY-MM-DD`) that overrides what counts as today; empty uses the system date. */
   @property({ reflect: true }) today = '';
   /** ISO date (`YYYY-MM-DD`) of the day that holds the roving focus and anchors the visible month; empty uses the selection or the first enabled date. */
@@ -708,6 +763,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       }
       if (ownershipChanged) instance.requestUpdate();
     });
+    observeReactivePropertyWrites(this.prototype, ['startTime', 'endTime'], (instance: LyraDatePicker) => {
+      markVetoGuardWrite(instance.selectGuard);
+    });
     return attributes;
   }
 
@@ -773,16 +831,33 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   set selection(next: DateRange) {
-    this.valueAsRange = next;
+    this.value = calendarRangeValue(next, '');
   }
 
   /** Date view of a single-mode value (the first day of a week, month or year). Writes serialize
    * to local ISO in the current granularity and are silent. */
   get valueAsDate(): Date | null {
-    return this.effectiveMode === 'single' ? this.selection.from : null;
+    if (!this.timeZone) return this.valueAsLocalDate;
+    if (this.effectiveMode !== 'single') return null;
+    const local = this.valueAsLocalDate;
+    const iso = this.effectiveGranularity === 'month' || this.effectiveGranularity === 'year'
+      ? local && formatISO(local) : this.value.trim().split('/')[0];
+    return iso && local ? zonedDateToInstant(iso, this.timeZone) : null;
   }
 
   set valueAsDate(next: Date | null) {
+    if (!this.timeZone) { this.valueAsLocalDate = next; return; }
+    const iso = calendarDayOf(next, this.timeZone);
+    if (this.effectiveGranularity === 'day' || !iso) this.value = iso;
+    else this.valueAsLocalDate = parseISO(iso);
+  }
+
+  /** The selected date at browser-local midnight, independently of timeZone. */
+  get valueAsLocalDate(): Date | null {
+    return this.effectiveMode === 'single' ? this.selection.from : null;
+  }
+
+  set valueAsLocalDate(next: Date | null) {
     const date = copyNativeDate(next);
     if (!date) {
       this.value = '';
@@ -796,34 +871,27 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this.value = this.serialize(date, null);
   }
 
-  /** Same as `valueAsDate`: the value at local midnight. */
-  get valueAsLocalDate(): Date | null {
-    return this.valueAsDate;
-  }
-
-  set valueAsLocalDate(next: Date | null) {
-    this.valueAsDate = next;
-  }
-
   /** The value at UTC midnight, like a native date input's `valueAsDate`. */
   get valueAsUTCDate(): Date | null {
-    const local = this.valueAsDate;
+    const local = this.valueAsLocalDate;
     return local ? utcDate(local.getFullYear(), local.getMonth(), local.getDate()) : null;
   }
 
   set valueAsUTCDate(next: Date | null) {
     const date = copyNativeDate(next);
-    this.valueAsDate = date && localDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    this.valueAsLocalDate = date && localDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   }
 
-  /** Date-range view of a range-mode value. Reversed endpoints are normalized. */
+  /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days. */
   get valueAsRange(): DateRange {
-    return this.effectiveMode === 'range'
-      ? this.selection
-      : { from: null, to: null };
+    if (this.effectiveMode !== 'range') return { from: null, to: null };
+    if (!this.timeZone) return this.selection;
+    const [from = '', to = ''] = this.value.split('/');
+    return { from: zonedDateToInstant(from, this.timeZone), to: zonedDateToInstant(to, this.timeZone, 'end') };
   }
 
   set valueAsRange(next: DateRange) {
+    if (this.timeZone) { this.value = calendarRangeValue(next, this.timeZone); return; }
     let from = copyNativeDate(next?.from);
     let to = copyNativeDate(next?.to);
     if (from && to && to < from) [from, to] = [to, from];
@@ -844,7 +912,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   private resolvedToday(): Date {
     const configured = parseISO(this.today);
-    const today = configured ?? new Date();
+    const today = configured ?? calendarAnchor(new Date(), this.timeZone);
     return localDate(today.getFullYear(), today.getMonth(), today.getDate());
   }
 
@@ -858,6 +926,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // willUpdate() layered under this class must still run.
     this.viewPeriodAvailabilityCache.clear();
+    if ((changed.has('timeZone') || changed.has('today')) && !this.value && !this.focusedDate) {
+      const today = this.resolvedToday();
+      this.viewDate = localDate(today.getFullYear(), today.getMonth(), 1);
+    }
     this.syncGranularityView(changed);
     const activeElement = shadowFocusTarget(this);
     const activeViewStart = activeElement?.matches('[part~="view-item"]')
@@ -1130,27 +1202,58 @@ const active = shadowFocusTarget(this);
     return this.effectiveMode === 'range' && to ? `${formatISO(from)}/${formatISO(to)}` : formatISO(from);
   }
 
+  private admitsTimes(from: Date, to: Date | null, times: DateRangeTimes): boolean {
+    return !this.timeEnabled || !to || !isSameDay(from, to) ||
+      !times.startTime || !times.endTime || times.startTime <= times.endTime;
+  }
+
+  private get rangeTimes(): DateRangeTimes {
+    return { startTime: normalizeRangeTime(this.startTime), endTime: normalizeRangeTime(this.endTime) };
+  }
+
   /** Routes a user pick through the cancelable request; `before` runs only when it commits. */
-  private requestCommit(from: Date | null, to: Date | null, fire: boolean, before: () => void): void {
+  private requestCommit(from: Date, to: Date | null, fire: boolean, before: () => void, pickedDay = from, times?: DateRangeTimes): void {
+    const mode = this.effectiveMode;
+    const granularity = this.effectiveGranularity;
+    const timeEnabled = this.timeEnabled;
+    const timeDetail = timeEnabled ? (times ?? this.rangeTimes) : undefined;
+    if (timeDetail && !this.admitsTimes(from, to, timeDetail)) return;
     requestThenCommit({
-      requestDetail: { value: this.serialize(from, to), previousValue: this.value },
+      requestDetail: { value: this.serialize(from, to), previousValue: this.value, ...timeDetail },
       emitRequest: (request, init: { cancelable: true }) =>
         this.emit('lr-change-request', request, init),
       guard: this.selectGuard,
       commit: () => {
-        if (this.disabled || this.readonly) return;
+        if (this.disabled || this.readonly || mode !== this.effectiveMode ||
+          granularity !== this.effectiveGranularity || timeEnabled !== this.timeEnabled) return;
+        const min = parseISO(this.min);
+        const max = parseISO(this.max);
+        const today = this.resolvedToday();
+        if (granularity === 'month' || granularity === 'year') {
+          const months = granularity === 'month' ? 1 : 12;
+          const end = localDate(from.getFullYear(), from.getMonth() + months, 0);
+          this.viewPeriodAvailabilityCache.delete(`${formatISO(from)}/${formatISO(end)}`);
+          if (this.viewPeriodDisabled(from, end)) return;
+        } else if (granularity === 'day' && to) {
+          if (!this.admitsRange(from, to, min, max, today)) return;
+        } else if (this.isDisabled(pickedDay, min, max, today)) return;
+        if (timeDetail && !this.admitsTimes(from, to, times ?? this.rangeTimes)) return;
         before();
-        this.commit(from, to, fire);
+        this.commit(from, to, fire, times);
       },
     });
   }
 
-  private commit(from: Date | null, to: Date | null, fire: boolean): void {
+  private commit(from: Date | null, to: Date | null, fire: boolean, times?: DateRangeTimes): void {
     const next = this.serialize(from, to);
     // Only arm the suppression when `value` is actually about to change --
     // that's the only case `willUpdate` will see `changed.has('value')` and
     // get a chance to consume (and clear) the flag.
-    const detail = { value: next, previousValue: this.value };
+    if (this.timeEnabled && times) {
+      this.startTime = times.startTime;
+      this.endTime = times.endTime;
+    }
+    const detail = { value: next, previousValue: this.value, ...(this.timeEnabled ? this.rangeTimes : undefined) };
     if (next !== this.value) this.committedValue = next;
     this.value = next;
     dispatchNativeInputEvent(this);
@@ -1185,7 +1288,9 @@ const active = shadowFocusTarget(this);
         let a = from;
         let b = date;
         if (b < a) [a, b] = [b, a];
-        this.requestCommit(a, b, true, forgetPreset);
+        const times = this.rangeTimes;
+        this.requestCommit(a, b, true, forgetPreset, date,
+          this.admitsTimes(a, b, times) ? undefined : { startTime: times.startTime, endTime: '' });
       }
     } else {
       this.requestCommit(date, null, true, forgetPreset);
@@ -1200,12 +1305,12 @@ const active = shadowFocusTarget(this);
     const start = this.weekStart(date);
     const end = this.weekEnd(date);
     if (this.effectiveMode !== 'range') {
-      this.requestCommit(start, end, true, forgetPreset);
+      this.requestCommit(start, end, true, forgetPreset, date);
       return;
     }
     const { from, to } = this.selection;
     if (!from || to) {
-      this.requestCommit(start, null, false, forgetPreset);
+      this.requestCommit(start, null, false, forgetPreset, date);
       return;
     }
     const pendingStart = this.weekStart(from);
@@ -1214,7 +1319,8 @@ const active = shadowFocusTarget(this);
       pendingStart < start ? pendingStart : start,
       pendingEnd > end ? pendingEnd : end,
       true,
-      forgetPreset
+      forgetPreset,
+      date
     );
   }
 
@@ -1239,7 +1345,7 @@ const active = shadowFocusTarget(this);
   clear(): void {
     if (!this.value || this.disabled || this.readonly) return;
     this._appliedPreset = undefined;
-    this.commit(null, null, true);
+    this.commit(null, null, true, { startTime: '', endTime: '' });
     this.emit('lr-clear');
   }
 
@@ -1647,9 +1753,20 @@ const active = shadowFocusTarget(this);
     return firstMonth;
   }
 
+  private timeRegistration?: Promise<boolean>;
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.timeRegistration;
+    return complete;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // updated() layered under this class must still run.
+    if (this.timeEnabled) {
+      this.timeRegistration = loadLazyChildren('date-picker', this.renderRoot) ?? this.timeRegistration;
+    }
     if (this.announcePage) {
       this.announcePage = false;
       const titles = Array.from(
@@ -2264,16 +2381,17 @@ const active = shadowFocusTarget(this);
     const presets = canonicalDateRangePresets(this.presets);
     if (this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day' || presets.length === 0)
       return nothing;
-    return html`<div part="presets">
+    const times = this.timeEnabled ? this.rangeTimes : undefined;
+    return html`<div part="presets" ?data-side=${this.presetsPlacement === 'start'}>
       ${presets.map((preset) => {
-        const resolved = this.resolvePresetRange(preset);
-        const active =
-          resolved !== null
-          && this.value === `${formatISO(resolved.from)}/${formatISO(resolved.to)}`;
+        const resolved = preset.resolve ? null : this.resolvePresetRange(preset);
+        const active = preset.resolve ? this.appliedPreset === preset.source :
+          resolved !== null && this.value === `${formatISO(resolved.from)}/${formatISO(resolved.to)}` &&
+          (!times || (times.startTime === resolved.startTime && times.endTime === resolved.endTime));
         return html`<button
           part="preset-button"
           type="button"
-          ?disabled=${this.disabled || this.readonly || resolved === null}
+          ?disabled=${this.disabled || this.readonly || (!preset.resolve && resolved === null)}
           aria-pressed=${active ? 'true' : 'false'}
           ?data-active=${active}
           @click=${() => this.applyPreset(preset)}
@@ -2290,18 +2408,63 @@ const active = shadowFocusTarget(this);
    * change handler cannot tell the two apart, which is the point.
    */
   private applyPreset(preset: CanonicalDateRangePreset): void {
-    if (this.disabled || this.readonly) return;
+    if (this.disabled || this.readonly || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
     // A malformed preset is ignored rather than clearing the current value: a bad entry in a
     // config-driven preset list must not look like the user picked "nothing".
-    const resolved = this.resolvePresetRange(preset);
+    let bounds: LyraDateRangePresetBounds | undefined = preset;
+    if (preset.resolve) {
+      try {
+        const anchor = calendarAnchor(new Date(), this.timeZone);
+        const override = this.timeZone ? parseISO(this.today) : null;
+        if (override) anchor.setFullYear(override.getFullYear(), override.getMonth(), override.getDate());
+        const resolved = preset.resolve(anchor);
+        bounds = isSafeNonArrayObject(resolved) ? projectPresetBounds(resolved) : undefined;
+      } catch {
+        return;
+      }
+    }
+    if (!bounds || this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day') return;
+    const resolved = this.resolvePresetRange(bounds);
     if (!resolved) return;
     this.setFocusedDate(resolved.from);
     // Set BEFORE commit(), so a consumer reading `appliedPreset` inside the change handler that
     // commit() synchronously dispatches sees this preset rather than the previous one. A vetoed
     // request leaves the previous preset in place.
-    this.requestCommit(resolved.from, resolved.to, true, () => {
+    const { from, to, startTime, endTime } = resolved;
+    this.requestCommit(from, to, true, () => {
       this._appliedPreset = preset.source;
-    });
+    }, from, { startTime, endTime });
+  }
+
+  private editTime(event: CustomEvent<{ value: string }>, field: keyof DateRangeTimes): void {
+    event.stopPropagation();
+    const input = event.currentTarget as LyraTimeInput;
+    const { from, to } = this.selection;
+    const times = this.rangeTimes;
+    if (from && this.timeEnabled && !this.disabled && !this.readonly) {
+      const proposed = { ...times, [field]: normalizeRangeTime(event.detail.value) };
+      if (proposed[field] !== times[field]) {
+        this.requestCommit(from, to, to !== null, () => { this._appliedPreset = undefined; }, from, proposed);
+      }
+    }
+    input.value = this.rangeTimes[field];
+  }
+
+  private renderTimes(selection: DateRange): TemplateResult | typeof nothing {
+    if (!this.timeEnabled) return nothing;
+    const { startTime, endTime } = this.rangeTimes;
+    const stop = (event: Event): void => event.stopPropagation();
+    const disabled = this.disabled || !selection.from;
+    return html`<div part="times" @input=${stop} @change=${stop} @lr-input=${stop} @lr-clear=${stop}>
+      <lr-time-input part="start-time" .value=${startTime} .label=${this.localize('rangeStart')}
+        .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
+        ?disabled=${disabled} ?readonly=${this.readonly}
+        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'startTime')}></lr-time-input>
+      <lr-time-input part="end-time" .value=${endTime} .label=${this.localize('rangeEnd')}
+        .locale=${this.renderMessageLocale} .strings=${this.strings} size=${this.size} clearable
+        ?disabled=${disabled} ?readonly=${this.readonly}
+        @lr-change=${(event: CustomEvent<{ value: string }>) => this.editTime(event, 'endTime')}></lr-time-input>
+    </div>`;
   }
 
   override render(): TemplateResult {
@@ -2358,12 +2521,17 @@ const active = shadowFocusTarget(this);
         );
       }
     }
-    return html`<div part="base date-picker" role=${hostAriaLabel(this) === null ? nothing : 'group'} aria-label=${hostAriaLabel(this) ?? nothing}>
+    const presets = this.renderPresets();
+    const sidePresets = this.presetsPlacement === 'start' && presets !== nothing;
+    return html`<div part="base date-picker" ?data-side-presets=${sidePresets}
+      role=${hostAriaLabel(this) === null ? nothing : 'group'} aria-label=${hostAriaLabel(this) ?? nothing}>
+      ${sidePresets ? presets : nothing}
       <div class="content">
-        ${this.renderPresets()}
+        ${sidePresets ? nothing : presets}
         ${this.effectiveView === 'days'
           ? html`<div part="months">${monthEls}</div>`
           : this.renderView(today)}
+        ${this.renderTimes(selection)}
         <div part="footer"><slot name="footer"></slot></div>
       </div>
       ${this.effectiveView === 'days'

@@ -313,6 +313,26 @@ function main() {
   writeFileSync(path.join(flagsDir, 'generated-detailed.js'), renderGeneratedDetailedJs(detailedCodes));
   writeFileSync(path.join(flagsDir, 'generated-detailed.d.ts'), renderGeneratedDetailedDts());
 
+  const compactSet = new Set(compactCodes);
+  const compactUrls = codes.map(code => {
+    const asset = compactSet.has(code) ? `compact/${code}.webp` : `${code}.svg`;
+    return `  ${code}: assetUrl(new URL('./${asset}?no-inline', import.meta.url)),`;
+  });
+  writeFileSync(path.join(flagsDir, 'eager-compact.js'),
+    `${banner()}
+function assetUrl(url) {
+  if (url.searchParams.has('no-inline')) url.searchParams.delete('no-inline');
+  return url.href;
+}
+
+export const FLAG_URLS = {
+  __proto__: null,
+${compactUrls.join('\n')}
+};
+`);
+  writeFileSync(path.join(flagsDir, 'eager-compact.d.ts'),
+    `${banner()}\nexport declare const FLAG_URLS: Record<string, string>;\n`);
+
   if (compactCodes.length > 0) mkdirSync(compactLoadersDir, { recursive: true });
   for (const code of compactCodes) {
     writeFileSync(path.join(compactLoadersDir, `${code}.js`), renderCompactLoaderJs(code));

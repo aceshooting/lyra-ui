@@ -16,6 +16,29 @@ export const styles = css`
      private tier lets a composing parent provide defaults without reading and writing the same
      public token, which creates a custom-property cycle in scope-flattening test resolvers. */
   [part~='button'] { ${iconHitTarget} ${iconAction} ${iconCentring} }
+  .badge-anchor { display: contents; }
+  .badge-anchor:where(:has(> [part='badge'])) { display: inline-flex; position: relative; }
+  [part='badge'] {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--lr-space-2xs));
+    inset-inline-end: calc(-1 * var(--lr-space-2xs));
+    pointer-events: none;
+    border-radius: var(--lr-radius-pill);
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
+    font-size: var(--lr-font-size-xs);
+    line-height: var(--lr-line-height-none);
+    color: var(--lr-color-on-brand);
+    background: var(--lr-color-brand);
+  }
+  [part='badge']:where([data-pulse]) {
+    animation: var(--_lr-motion-animation, lr-icon-button-badge-pulse var(--lr-duration-base) var(--lr-easing-standard, ease-out));
+  }
+  @keyframes lr-icon-button-badge-pulse {
+    50% { transform: scale(1.18); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [part='badge']:where([data-pulse]) { animation: none; }
+  }
   /* Inline padding only, after the shared action's padding reset. The default 0 keeps an icon-only
      button at exactly its hit-area floor; a short text label (a currency or unit code) opts into
      breathing room through the public property instead of a part rule. */

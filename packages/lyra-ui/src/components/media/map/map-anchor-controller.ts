@@ -89,6 +89,7 @@ interface MapAnchorPlacement {
   readonly document: Document;
   readonly map: MapLibreMapCapability | undefined;
   readonly wrapper: HTMLElement;
+  readonly arrow: HTMLElement | null;
   readonly container: HTMLElement;
   readonly fence: HTMLElement;
   readonly direction: 'ltr' | 'rtl';
@@ -440,6 +441,8 @@ export class MapAnchorController {
     const wrapper = host.wrapper(), container = host.container(), fence = host.fence();
     if (!wrapper || !container || !fence || !element.isConnected || !host.map() || !host.styleLoaded() ||
       host.interactionBlocked() || !this.hasContent()) { this.hide(); return; }
+    const arrow = host.child && wrapper.hasAttribute('data-arrow')
+      ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const epoch = this.epoch, map = host.map(), coordinates = host.request();
     const document = element.ownerDocument, [style, connection] = host.generations();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();
@@ -490,7 +493,7 @@ export class MapAnchorController {
       };
       const previous = this.placement;
       if (previous?.handle?.isActive() && previous.document === document && previous.map === map && previous.wrapper === wrapper &&
-        previous.container === container && previous.fence === fence && previous.direction === direction &&
+        previous.arrow === arrow && previous.container === container && previous.fence === fence && previous.direction === direction &&
         previous.style === style && previous.connection === connection &&
         previous.boundaries.length === admitted.boundaries.length &&
         previous.boundaries.every((value, index) => value === admitted.boundaries[index]) &&
@@ -503,12 +506,22 @@ export class MapAnchorController {
       this.placement = undefined;
       previous?.handle?.();
       if (!current()) return;
-      const placement: MapAnchorPlacement = { document, map, wrapper, container, fence, direction, style, connection,
+      const placement: MapAnchorPlacement = { document, map, wrapper, arrow, container, fence, direction, style, connection,
         boundaries: admitted.boundaries, safeArea: edges, rect: pointRect, current, publish };
       this.placement = placement;
       const handle = place({ contextElement: container, getBoundingClientRect: () => placement.rect }, wrapper, {
         placement: 'top', strategy: 'absolute', offset: 12, boundary: [fence, ...admitted.boundaries], padding: 8, shiftCrossAxis: true,
-        onPlaced: () => { if (this.placement === placement) placement.publish(); },
+        arrow: arrow ?? undefined,
+        arrowPadding: 8,
+        onPlaced: ({ placement: resolved, arrow: coords }) => {
+          if (this.placement !== placement || !placement.current()) return;
+          if (arrow && coords?.x !== undefined) {
+            // The positioner reports a physical offset, and the map flips between top and bottom.
+            arrow.style.left = `${coords.x}px`;
+            arrow.dataset['side'] = resolved === 'top' ? 'bottom' : 'top';
+          }
+          placement.publish();
+        },
       });
       if (!current() || this.placement !== placement) {
         if (this.placement === placement) this.placement = undefined;

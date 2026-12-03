@@ -3,7 +3,7 @@ import { activeFill, disabledControl, focusRingInsetOffset } from '../../../inte
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { formControlTextWrap } from '../../../internal/form-control.styles.js';
-import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
+import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 
 export const styles = css`
   :host {
@@ -29,6 +29,10 @@ export const styles = css`
     flex-direction: column;
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  ${formControlLabelPlacement}
+  :host([label-placement='start']) [part="form-control"] {
+    flex: 1 1 auto;
   }
   [part="form-control-label"], [part="hint"] {
     ${formControlTextWrap}
@@ -73,7 +77,7 @@ export const styles = css`
       calc(var(--lr-form-control-radius) * 0.7)
     );
     background: transparent;
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-segmented-color, var(--lr-color-text-quiet));
     font: inherit;
     font-size: var(--lr-segmented-font-size, var(--_lr-segmented-font-size));
     padding: var(

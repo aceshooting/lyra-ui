@@ -39,7 +39,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Đã hoàn tất tin nhắn.',
   copyCode: 'Sao chép mã',
   copyCodeIndexed: 'Sao chép mã {index}',
-  copiedToClipboard: 'Đã sao chép vào bộ nhớ tạm',
   codeRegion: 'Mã',
   codeRegionIndexed: 'Mã {index}',
   codeRegionWithLanguage: 'Mã {language}',

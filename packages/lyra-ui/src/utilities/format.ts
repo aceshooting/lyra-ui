@@ -13,7 +13,7 @@
  */
 
 import {
-  byteFormat, formatByteAmount, safeByteUnitStep, type LyraFormatDisplay, type LyraFormatBytesUnit,
+  byteFormat, formatByteAmount, safeByteUnitStep, type LyraFormatDisplay, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames,
 } from '../internal/bytes.js';
 import { getDateTimeFormat, getNumberFormat, getRelativeTimeFormat } from '../internal/intl-cache.js';
 import { resolveActiveOrExplicitLocale } from '../internal/localization-runtime.js';
@@ -60,6 +60,76 @@ export function formatNumber(
 ): string {
   const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), options) as unknown as NumericStringFormat;
   return formatter.format(value);
+}
+
+const SI_PREFIXES = ['', 'k', 'M', 'G', 'T'] as const;
+export type LyraSiPrefix = typeof SI_PREFIXES[number];
+
+export interface LyraScaledUnitOptions extends Pick<Intl.NumberFormatOptions,
+  'minimumIntegerDigits' | 'minimumFractionDigits' | 'maximumFractionDigits' |
+  'minimumSignificantDigits' | 'maximumSignificantDigits' | 'useGrouping' | 'signDisplay'> {
+  readonly unit: string;
+  readonly locale?: string | undefined;
+  readonly minPrefix?: LyraSiPrefix | undefined;
+  readonly maxPrefix?: LyraSiPrefix | undefined;
+  readonly unitSeparator?: string | undefined;
+}
+
+// Intl's decimal-string overload converts out-of-range magnitudes to infinity. Its bigint
+// overload has no such limit. Format the rounded whole and fractional parts separately there.
+function formatLargeScaledDecimal(formatter: Intl.NumberFormat, numerator: bigint, places: number): string {
+  const resolved = formatter.resolvedOptions();
+  if (resolved.maximumSignificantDigits !== undefined) {
+    return formatter.format(numerator / 10n ** BigInt(places));
+  }
+  const rounded = divideExact(numerator, places, 1n, resolved.maximumFractionDigits ?? 0);
+  const [whole = '0', fraction = ''] = rounded.split('.');
+  const parts = formatter.formatToParts(BigInt(whole));
+  if (!fraction) return parts.map(part => part.value).join('');
+  const fractionParts = (formatter as unknown as { formatToParts(value: string): Intl.NumberFormatPart[] })
+    .formatToParts('0.' + fraction).filter(part => part.type === 'decimal' || part.type === 'fraction');
+  const lastInteger = parts.map(part => part.type).lastIndexOf('integer');
+  return parts.slice(0, lastInteger + 1).concat(fractionParts,
+    parts.slice(lastInteger + 1).filter(part => part.type !== 'decimal' && part.type !== 'fraction'))
+    .map(part => part.value).join('');
+}
+
+/** Scale a base-unit quantity by decimal powers of 1000, retaining its exact decimal digits.
+ * Rounding can promote a quantity to the next permitted prefix. Invalid values, blank units
+ * and invalid prefix intervals return undefined. Invalid Intl digit options throw a RangeError.
+ */
+export function formatScaledUnit(value: LyraFormattableNumber, options: LyraScaledUnitOptions): string | undefined {
+  const { unit, locale, minPrefix = '', maxPrefix = 'T', unitSeparator = '\u202f', ...digits } = options;
+  const lower = SI_PREFIXES.indexOf(minPrefix);
+  const upper = SI_PREFIXES.indexOf(maxPrefix);
+  if (typeof unit !== 'string' || !unit.trim() || lower < 0 || upper < lower) return undefined;
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return undefined;
+  const source = Object.is(value, -0) ? '-0' : String(value).trim();
+  if (typeof value === 'string' && /e/i.test(source) && !Number.isFinite(Number(source))) return undefined;
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(source);
+  if (!match || !(match[2] || match[3])) return undefined;
+  const fraction = match[3] ?? '';
+  const coefficient = ((match[2] ?? '') + fraction).replace(/^0+/, '') || '0';
+  const exponent = Number(match[4] ?? 0) - fraction.length;
+  if (!Number.isSafeInteger(exponent)) return undefined;
+  const order = coefficient === '0' ? 0 : coefficient.length - 1 + exponent;
+  const index = Math.max(lower, Math.min(upper, Math.floor(order / 3)));
+  const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale),
+    { ...digits, style: 'decimal', notation: 'standard' });
+  if (order - 3 * index >= 308) {
+    const shift = exponent - 3 * index;
+    const numerator = BigInt((match[1] || '') + coefficient) * 10n ** BigInt(Math.max(0, shift));
+    return formatLargeScaledDecimal(formatter, numerator, Math.max(0, -shift)) + unitSeparator + SI_PREFIXES[index] + unit;
+  }
+  const exactFormatter = formatter as unknown as NumericStringFormat;
+  const amount = (rung: number) => exactFormatter.format(`${match[1]}${coefficient}e${exponent - 3 * rung}`);
+  const formatted = amount(index);
+  // Compare rendered values to honor the active fraction/significant digit rounding, grouping
+  // and localized digits without parsing display text back into a floating-point number.
+  if (index < upper && order === index * 3 + 2 && formatted === formatter.format(match[1] === '-' ? -1000 : 1000)) {
+    return amount(index + 1) + unitSeparator + SI_PREFIXES[index + 1] + unit;
+  }
+  return formatted + unitSeparator + SI_PREFIXES[index] + unit;
 }
 
 /**
@@ -123,6 +193,10 @@ export function formatRelativeTime(
 }
 
 export interface LyraFormatBytesOptions {
+  /** IEC names use binary steps and localized symbols (for example KiB or Kio). */
+  readonly unitNames?: LyraFormatBytesUnitNames | undefined;
+  /** Time unit of an input rate. Omit for a plain quantity. */
+  readonly per?: LyraFormatBytesPer | undefined;
   readonly unit?: LyraFormatBytesUnit | undefined;
   readonly display?: LyraFormatDisplay | undefined;
   /** The magnitude ladder step between units (`kilobyte` = 1000 bytes; pass `1024` for the binary
@@ -198,7 +272,7 @@ export function formatBytes(
 ): string | undefined {
   const unit = options.unit ?? 'byte';
   const display = options.display ?? 'short';
-  const unitStep = safeByteUnitStep(options.unitStep ?? DEFAULT_BYTES_UNIT_STEP);
+  const unitStep = options.unitNames === 'iec' ? 1024 : safeByteUnitStep(options.unitStep ?? DEFAULT_BYTES_UNIT_STEP);
   const decimals = finiteInteger(options.decimals ?? DEFAULT_BYTES_DECIMALS, 1, 0, 10);
 
   const exact = Number.isInteger(unitStep) ? exactDecimal(value) : undefined;
@@ -206,9 +280,11 @@ export function formatBytes(
   // and its scale separately would divide Infinity by Infinity for long, bounded fractions.
   const numeric = Number(value);
   if (!exact && !Number.isFinite(numeric)) return undefined;
-  const result = byteFormat(numeric, unit, display, unitStep, decimals);
+  const result = byteFormat(numeric, unit, display, unitStep, decimals, options.per, options.unitNames);
   const scaled = exact
     ? divideExact(exact.numerator, exact.scale, BigInt(unitStep) ** BigInt(result.index), decimals)
     : result.amount;
   return formatByteAmount(locale, scaled, result);
 }
+
+export { formatDuration, type LyraDurationUnit, type LyraFormatDurationOptions } from '../internal/elapsed-duration.js';

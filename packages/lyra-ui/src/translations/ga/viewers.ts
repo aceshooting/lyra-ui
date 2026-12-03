@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'An sleamhnán roimhe seo',
   pptxViewerNextSlide: 'An chéad sleamhnán eile',
   pptxViewerSlideOf: 'Sleamhnán {current} as {total}',
+  openapiViewerTryIt: 'Bain triail as',
   documentViewerLabel: 'Amharcán doiciméad',
   documentViewerMissingSanitizer: 'Teastaíonn an pacáiste roghnach "dompurify" ón amharcán seo chun rindreáil go sábháilte.',
   docxViewerLabel: 'Doiciméad Word',

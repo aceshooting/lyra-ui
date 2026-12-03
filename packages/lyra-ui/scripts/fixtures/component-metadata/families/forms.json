@@ -2,7 +2,9 @@
   "family": "forms",
   "assignments": {
     "new-component-experimental": [
-      "lr-period-picker"
+      "lr-duration-input",
+      "lr-period-picker",
+      "lr-recurrence-input"
     ],
     "published-stable": [
       "lr-button",

@@ -41,6 +41,10 @@ export interface LyraGenLimits {
   readonly maxDepth: number;
   /** JSON value count per input or schema snapshot, and schema validation work ceiling; not a rendered component count. */
   readonly maxNodes: number;
+  /** Maximum catalog component occurrences in a view, including expanded block children. */
+  readonly maxComponents?: number;
+  /** Maximum component nesting levels; the root is level one. */
+  readonly maxComponentDepth?: number;
   readonly maxStringLength: number;
   readonly maxArrayLength: number;
   readonly maxObjectKeys: number;

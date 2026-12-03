@@ -246,6 +246,12 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('html-viewer')]: {
     remoteContent: 'client-only', // renders sanitized markup fetched from the src document
   },
+  [tag('openapi-viewer')]: {
+    remoteContent: 'client-only', // inline specifications render on the server; src loads through the browser's viewer controller
+  },
+  [tag('description-list')]: {
+    observers: 'after-hydration', // assigned rich terms suppress the data fallback only after slot presence is resolved
+  },
   [tag('notebook-viewer')]: {
     remoteContent: 'client-only', // renders cell content fetched and parsed from the src document
   },
@@ -273,6 +279,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   },
   [tag('mutation-observer')]: {
     observers: 'after-hydration', // reports MutationObserver records for its observed targets; there is nothing to report before an observer runs
+  },
+  [tag('section-nav')]: {
+    layoutMeasurement: 'after-hydration', // current location follows the rendered sections in their scrollport
+    observers: 'after-hydration', // the client discovers headings and tracks changes to the content root
   },
   [tag('virtual-list')]: {
     layoutMeasurement: 'after-hydration', // renders only the row window a measured container size selects
@@ -407,6 +417,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-flow-run-status',
   'lr-format-bytes',
   'lr-format-date',
+  'lr-format-duration',
   'lr-format-number',
   'lr-funnel',
   'lr-gauge',
@@ -453,6 +464,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-native-time-input',
   'lr-neighbor-list',
   'lr-node-palette',
+  'lr-notification-list',
   'lr-number-input',
   'lr-option',
   'lr-otp-input',
@@ -476,6 +488,8 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-push-to-talk',
   'lr-radial-bar',
   'lr-radio-group',
+  'lr-duration-input',
+  'lr-recurrence-input',
   'lr-rag-answer',
   'lr-rag-eval-dashboard',
   'lr-random-content',
@@ -532,6 +546,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-thread-list',
   'lr-time-input',
   'lr-time-range',
+  'lr-tile-map',
   'lr-time-strip',
   'lr-time-zone-picker',
   'lr-timeline',

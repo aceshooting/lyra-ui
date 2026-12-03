@@ -161,7 +161,10 @@ export const DisableFuture: Story = {
 
 export const Range: Story = {
   render: () => html`
-    <lr-date-input label="Trip dates" mode="range" months="2" style="max-width: 20rem"></lr-date-input>
+    <div style="display: flex; justify-content: end">
+      <lr-date-input label="Trip dates" mode="range" months="2"
+        value="2026-09-10/2026-10-12" style="max-inline-size: 20rem"></lr-date-input>
+    </div>
   `,
 };
 
@@ -353,6 +356,7 @@ export const RangePresets: Story = {
       <div class="demo" style="display: flex; flex-direction: column; gap: 1rem; max-width: 26rem">
         <lr-date-input
           mode="range"
+          presets-placement="start"
           label="Reporting period"
           with-clear
           min="2020-01-01"

@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} 列の幅を変更',
   calendarPreviousMonth: '前の月',
   calendarNextMonth: '次の月',
+  calendarPreviousYear: '前年',
+  calendarNextYear: '翌年',
+  calendarOpenMonth: '{month}を開く',
+  calendarDayEvents: {
+    other: '予定{count}件',
+  },
   paginationPage: 'ページ',
   paginationJumpToPage: '{page}ページに移動',
   paginationPageSize: '1ページあたりの項目数',

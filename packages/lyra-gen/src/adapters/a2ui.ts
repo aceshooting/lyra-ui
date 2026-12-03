@@ -184,7 +184,7 @@ export class A2uiProcessor {
   private nextInstance = 0;
   private readonly instanceIds = new WeakMap<A2uiSurface, ReadonlyMap<string, string>>();
   private readonly catalogs = new Map<string, A2uiCatalog>();
-  private readonly limits: LyraGenLimits;
+  private readonly limits: Required<LyraGenLimits>;
   private readonly maxSurfaces: number;
   private readonly maxComponents: number;
   private readonly maxInstances: number;
@@ -471,6 +471,7 @@ export class A2uiProcessor {
       return value;
     };
     let count = 0;
+    let rendered = 0;
     const visit = (id: string, scope: string, ancestry: readonly string[]): A2uiResolvedNode | undefined => {
       if (++count > this.maxInstances || ancestry.length > this.limits.maxDepth) fail('a2ui-limit', 'Expanded component limit exceeded.');
       const raw = own(surface['components'], id) ? surface['components'][id] : undefined;
@@ -478,6 +479,8 @@ export class A2uiProcessor {
         if (diagnostics.length < this.limits.maxDiagnostics) diagnostics.push({ code: 'a2ui-pending-component', message: 'A referenced component has not arrived yet.', path: `/components/${escapePointer(id)}`, severity: 'warning' });
         return undefined;
       }
+      if (++rendered > this.limits.maxComponents) fail('limit.components', 'The view exceeds the component count limit.', `/components/${escapePointer(id)}`);
+      if (ancestry.length + 1 > this.limits.maxComponentDepth) fail('limit.component-depth', 'The view exceeds the component nesting limit.', `/components/${escapePointer(id)}`);
       const definition = catalog['components'][String(raw['component'])]!;
       const props: Record<string, JsonValue> = {}; const bindings: Record<string, string> = {};
       for (const [key, rule] of Object.entries(definition.properties)) {

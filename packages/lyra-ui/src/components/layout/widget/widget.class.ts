@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { modalHostStyles } from '../../../internal/modal-host.styles.js';
@@ -30,6 +31,8 @@ import {
 } from '../../../internal/persisted-restore.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
+import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -84,7 +87,7 @@ const MAX_WIDGET_VIEWS = 256;
  * their own `icon` field, keeps `viewId`/`label`/`ariaLabel` bounded and frozen while passing
  * `icon` through untouched. */
 function snapshotWidgetViews(value: unknown, reportOmitted: (count: number) => void): readonly Readonly<LyraWidgetView>[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   reportOmitted(Math.max(0, value.length - MAX_WIDGET_VIEWS));
   const seen = new Set<string>();
   const normalized: Readonly<LyraWidgetView>[] = [];
@@ -185,6 +188,8 @@ export interface LyraWidgetEventMap {
  * A header without slotted actions or views stays one row: a long label truncates (its full text
  * is the tooltip) beside the buttons. While fullscreen, charts, tables, heatmaps, treemaps, Sankey
  * diagrams, funnels and gauges in the body fill its height as well as its width.
+ * Set `heading-level` to `1`–`6` to expose the header label as a heading in both layouts.
+ * A slotted heading keeps its own level.
  *
  * @customElement lr-widget
  * @slot - The panel body.
@@ -262,6 +267,10 @@ export interface LyraWidgetEventMap {
  * @cssprop [--lr-widget-radius=var(--lr-radius)] - Docked corner radius.
  * @cssprop [--lr-widget-header-divider=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] - Border shorthand of the rule under the header; set `none` to remove it.
  * @cssprop [--lr-widget-gap=var(--lr-space-s)] - Gap between header contents, defaulting to the size tier.
+ * @cssprop [--lr-widget-header-align-items=center] - Alignment of the header's title and controls across its flex line.
+ * @cssprop [--lr-widget-label-font-size=inherit] - Header label font size.
+ * @cssprop [--lr-widget-label-font-weight=var(--lr-font-weight-semibold)] - Header label font weight.
+ * @cssprop [--lr-widget-label-white-space=nowrap] - Header label wrapping. Set to `normal` to allow multiple lines.
  * @cssprop [--lr-widget-header-padding=var(--lr-space-s) var(--lr-space-m)] - Header padding, defaulting to the size tier.
  * @cssprop [--lr-widget-body-padding=var(--lr-space-m)] - Body padding, defaulting to the size tier.
  * @cssprop [--lr-widget-overlay-color=var(--lr-color-overlay)] - The fullscreen scrim's color,
@@ -290,7 +299,13 @@ export interface LyraWidgetEventMap {
  *   `--lr-color-brand-quiet` token.
  * @cssprop [--lr-widget-fullscreen-button-hover-color=var(--lr-color-brand)] - Text color of a
  *   hovered or pressed `[part="fullscreen-button"]`.
- * @cssprop [--lr-widget-fullscreen-inset=max(var(--lr-space-l), var(--lr-safe-area-top)) max(var(--lr-space-l), var(--lr-safe-area-inline-end)) max(var(--lr-space-l), var(--lr-safe-area-bottom)) max(var(--lr-space-l), var(--lr-safe-area-inline-start))] - The `inset` applied to `[part="base"]` while `fullscreen`. Also set inline from the `fullscreen-inset` attribute.
+ * @cssprop --lr-widget-fullscreen-inset - Physical fullscreen panel inset, overriding logical insets. Also set by the fullscreen-inset attribute.
+ * @cssprop --lr-widget-fullscreen-inset-block - Fullscreen block insets (one or two values); defaults to safe-area-aware spacing.
+ * @cssprop --lr-widget-fullscreen-inset-inline - Fullscreen inline insets (one or two values); defaults to safe-area-aware spacing.
+ * @cssprop --lr-widget-fullscreen-inset-block-start - Overrides the starting block inset.
+ * @cssprop --lr-widget-fullscreen-inset-block-end - Overrides the ending block inset.
+ * @cssprop --lr-widget-fullscreen-inset-inline-start - Overrides the starting inline inset.
+ * @cssprop --lr-widget-fullscreen-inset-inline-end - Overrides the ending inline inset.
  * @cssprop [--lr-widget-backdrop-inset=0] - The `inset` applied to
  *   `[part="backdrop"]`, so the scrim can be pulled back independently of the panel. Also set
  *   inline from the `backdrop-inset` attribute.
@@ -367,6 +382,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   /** Header title. Removing the attribute omits the copy without changing null readback. */
   @property() label = '';
+  /** Semantic level of the header label. Null and `none` leave the label as plain text.
+   *  A heading assigned to the label slot retains its own semantics. */
+  @property({ attribute: 'heading-level', reflect: true })
+  headingLevel: LyraHeadingLevel | null = null;
   /** Overrides the fullscreen dialog's accessible name, taking precedence over both `label` and a
    *  slotted `label`. An explicitly empty value remains an explicit name; fallbacks apply only when
    *  the value is absent. Fed only by a host `aria-label`, matching `lr-scroller`'s/`lr-carousel`'s
@@ -444,6 +463,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   /** Text content of a slotted `label`, so the fullscreen dialog's accessible name can see rich
    *  slotted label content the same way it already sees the plain `label` property. */
   @state() private labelSlotText?: string;
+  @state() private labelSlotHasHeading = false;
 
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -460,7 +480,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     const assigned = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]')
       ?.assignedElements({ flatten: true }) ?? [];
     this.syncLabelSlot(assigned);
-  }, ['alt', 'aria-labelledby', 'slot'], false);
+  }, ['alt', 'aria-labelledby', 'role', 'slot'], false);
   private ownerRealmGeneration = 0;
   private readonly bodyId = nextId('widget-body');
   private focusedViewIdBeforeUpdate?: string;
@@ -485,6 +505,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       (el) => el.getAttribute('slot') === 'label'
     );
     this.labelSlotText = this.readLabelSlotText(labelChildren);
+    this.labelSlotHasHeading = labelChildren.some(hasHeadingSemantics);
     // Restore a persisted `collapsed` preference once, before the first render, so the restored
     // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
     // (after the first render) would schedule a second update and trip Lit's dev warning. Mirrors
@@ -739,6 +760,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private syncLabelSlot(assigned: Element[]): void {
     this.labelSlotText = this.readLabelSlotText(assigned);
+    this.labelSlotHasHeading = assigned.some(hasHeadingSemantics);
     this.labelTextObserver.setEnabled(assigned.length > 0);
     this.labelTextObserver.bind();
   }
@@ -876,8 +898,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   override render(): TemplateResult {
     const hasLabel = (this.label ?? '').length > 0;
+    const showLabel = hasLabel || this.slotPresence.has('label');
+    const headingLevel = showLabel && !this.labelSlotHasHeading
+      ? resolveHeadingLevel(this.headingLevel, 'none')
+      : undefined;
     const hasSublabel = (this.sublabel ?? '').length > 0;
-    const hasTitle = hasLabel || hasSublabel || this.slotPresence.has('label') ||
+    const hasTitle = showLabel || hasSublabel ||
       this.slotPresence.has('sublabel') || this.slotPresence.has('start');
     const views = this.views;
     const hasActions = this.slotPresence.has('actions') || views.length > 0;
@@ -917,8 +943,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
             <div part="label-group">
               <span
                 part="label"
+                role=${headingLevel ? 'heading' : nothing}
+                aria-level=${headingLevel ?? nothing}
                 title=${hasLabel ? this.label : nothing}
-                ?hidden=${!hasLabel && !this.slotPresence.has('label')}
+                ?hidden=${!showLabel}
                 ><slot name="label" @slotchange=${this.onLabelSlotChange}
                   >${this.label}</slot
                 ></span

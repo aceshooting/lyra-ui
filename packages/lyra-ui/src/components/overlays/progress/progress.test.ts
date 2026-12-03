@@ -1293,3 +1293,16 @@ it('renders the determinate indicator width without inline style attribute write
   const indicator = bar.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!;
   expect(indicator.style.inlineSize).to.equal('60%');
 });
+
+it('fits long center labels inside the opening at small sizes', async () => {
+  const el = await fixture<LyraProgressRing>(html`<lr-progress-ring size="2xs">Importing records</lr-progress-ring>`);
+  const label = el.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+  const diameter = el.getBoundingClientRect().width;
+  expect(label.clientWidth).to.be.lessThan(diameter * 0.8);
+  expect(label.scrollWidth).to.be.above(label.clientWidth);
+  expect(getComputedStyle(label).textOverflow).to.equal('ellipsis');
+  const compact = parseFloat(getComputedStyle(label).fontSize);
+  el.size = 'xl';
+  await el.updateComplete;
+  expect(parseFloat(getComputedStyle(label).fontSize)).to.be.above(compact);
+});

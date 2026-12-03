@@ -480,3 +480,10 @@ export const HighlightStates: Story = {
     </div>
   `,
 };
+
+export const CodeLineHeight: Story = {
+  render: () => html`<lr-code-block
+    code="First line&#10;Second line"
+    style="--lr-code-block-line-height: 1.8"
+  ></lr-code-block>`,
+};

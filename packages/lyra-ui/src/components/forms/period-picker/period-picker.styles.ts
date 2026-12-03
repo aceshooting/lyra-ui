@@ -123,10 +123,11 @@ export const styles = css`
     gap: var(--lr-space-s);
     box-sizing: border-box;
     padding: var(--lr-space-s);
+    inline-size: max-content;
     max-inline-size: min(
       var(--lr-popover-viewport-clamp),
-      var(--lr-positioner-available-inline-size, var(--lr-size-28rem)),
-      var(--lr-size-28rem)
+      var(--lr-positioner-available-inline-size, 100vi),
+      var(--lr-period-picker-popup-max-inline-size, var(--lr-size-36rem))
     );
     max-block-size: var(--lr-positioner-available-block-size, 100vb);
     overflow: auto;
@@ -137,9 +138,14 @@ export const styles = css`
     ${anchoredPopupOpen}
   }
 
+  /* Reserve the available width before flex wrapping measures a narrow calendar grid. */
+  [part='popup']:has([part='panel']) {
+    inline-size: 100vi;
+  }
+
   [part='granularities'] {
     display: flex;
-    flex: 1 1 var(--lr-size-8rem);
+    flex: 1 1 max-content;
     flex-direction: column;
     gap: var(--lr-space-2xs);
     min-inline-size: 0;
@@ -167,7 +173,7 @@ export const styles = css`
 
   [part='panel'] {
     display: flex;
-    flex: 999 1 auto;
+    flex: 999 1 var(--lr-size-20rem);
     flex-direction: column;
     align-items: stretch;
     gap: var(--lr-space-s);
@@ -179,29 +185,11 @@ export const styles = css`
     flex-wrap: wrap;
     gap: var(--lr-space-xs);
   }
-  .endpoints label {
-    display: grid;
-    gap: var(--lr-space-2xs);
-    flex: 1 1 var(--lr-size-8rem);
+  .endpoints > * {
+    flex: 1 1 auto;
     min-inline-size: 0;
   }
-  .endpoints input {
-    box-sizing: border-box;
-    min-inline-size: 0;
-    min-block-size: var(--lr-icon-button-size);
-    inline-size: 100%;
-    font: inherit;
-    color: inherit;
-    background: var(--lr-color-surface);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border);
-    border-radius: var(--_lr-period-picker-radius);
-  }
-  .endpoints input:hover {
-    border-color: var(--lr-color-brand);
-  }
-  .endpoints input:focus-visible {
-    ${focusRing}
-  }
+
   [part='apply'] {
     align-self: flex-end;
     justify-content: center;

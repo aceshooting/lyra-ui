@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slide eleki',
   pptxViewerNextSlide: 'Slide ekoya',
   pptxViewerSlideOf: 'Lokasa {current} kati na {total}',
+  openapiViewerTryIt: 'Meká yango',
   documentViewerLabel: 'Motali ya mokanda',
   documentViewerMissingSanitizer: 'Motali oyo esengaka paquet "dompurify" mpo na kolakisa na bokengi.',
   docxViewerLabel: 'Mokanda Word',

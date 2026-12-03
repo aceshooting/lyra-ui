@@ -16,6 +16,10 @@
 
 ## `lr-condition-builder`
 
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+
 Composable flat condition builder for tabular or dashboard data: condition rows combined with an
 AND/OR combinator, distinct by name and model from `lr-graph-query-builder`.
 

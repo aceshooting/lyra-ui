@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'የ{label} አምድ መጠን ቀይር',
   calendarPreviousMonth: 'ቀዳሚ ወር',
   calendarNextMonth: 'ቀጣይ ወር',
+  calendarPreviousYear: 'ያለፈው ዓመት',
+  calendarNextYear: 'ቀጣዩ ዓመት',
+  calendarOpenMonth: '{month}ን ክፈት',
+  calendarDayEvents: {
+    one: '{count} ክስተት',
+    other: '{count} ክስተቶች',
+  },
   paginationPage: 'ገጽ',
   paginationJumpToPage: 'ወደ {page}ኛ ገጽ ዝለል',
   paginationPageSize: 'በእያንዳንዱ ገጽ ያሉ ንጥሎች',

@@ -225,7 +225,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 2.",
       "values": {
-        "light": "var(--lr-theme-color-chart-2, #4d011a)",
+        "light": "var(--lr-theme-color-chart-2, #315fdd)",
         "dark": "var(--lr-theme-color-chart-2, #ffbce8)",
         "forcedColors": "LinkText"
       },
@@ -237,7 +237,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 3.",
       "values": {
-        "light": "var(--lr-theme-color-chart-3, #862002)",
+        "light": "var(--lr-theme-color-chart-3, #4d011a)",
         "dark": "var(--lr-theme-color-chart-3, #2bd66a)",
         "forcedColors": "CanvasText"
       },
@@ -249,7 +249,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 4.",
       "values": {
-        "light": "var(--lr-theme-color-chart-4, #503983)",
+        "light": "var(--lr-theme-color-chart-4, #935e7c)",
         "dark": "var(--lr-theme-color-chart-4, #bb99cb)",
         "forcedColors": "Highlight"
       },
@@ -261,7 +261,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 5.",
       "values": {
-        "light": "var(--lr-theme-color-chart-5, #315fdd)",
+        "light": "var(--lr-theme-color-chart-5, #862002)",
         "dark": "var(--lr-theme-color-chart-5, #7888fe)",
         "forcedColors": "LinkText"
       },
@@ -273,7 +273,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 6.",
       "values": {
-        "light": "var(--lr-theme-color-chart-6, #935e7c)",
+        "light": "var(--lr-theme-color-chart-6, #de6906)",
         "dark": "var(--lr-theme-color-chart-6, #9b6b90)",
         "forcedColors": "CanvasText"
       },
@@ -285,7 +285,7 @@
       "scope": "shared",
       "description": "Canonical shared component token for color chart 7.",
       "values": {
-        "light": "var(--lr-theme-color-chart-7, #de6906)",
+        "light": "var(--lr-theme-color-chart-7, #503983)",
         "dark": "var(--lr-theme-color-chart-7, #db3a29)",
         "forcedColors": "Highlight"
       },
@@ -1391,6 +1391,16 @@
         "light": "var(--lr-theme-font-weight-semibold, 600)"
       },
       "themeInput": "--lr-theme-font-weight-semibold"
+    },
+    "--lr-form-control-font-size": {
+      "type": "dimension",
+      "group": "control",
+      "scope": "shared",
+      "description": "Text size of the default form-control tier.",
+      "values": {
+        "light": "var(--lr-theme-form-control-font-size, var(--lr-font-size-m))"
+      },
+      "themeInput": "--lr-theme-form-control-font-size"
     },
     "--lr-form-control-height-2xs": {
       "type": "dimension",
@@ -5165,7 +5175,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 2.",
       "values": {
-        "light": "#4d011a",
+        "light": "#315fdd",
         "dark": "#ffbce8"
       }
     },
@@ -5175,7 +5185,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 3.",
       "values": {
-        "light": "#862002",
+        "light": "#4d011a",
         "dark": "#2bd66a"
       }
     },
@@ -5185,7 +5195,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 4.",
       "values": {
-        "light": "#503983",
+        "light": "#935e7c",
         "dark": "#bb99cb"
       }
     },
@@ -5195,7 +5205,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 5.",
       "values": {
-        "light": "#315fdd",
+        "light": "#862002",
         "dark": "#7888fe"
       }
     },
@@ -5205,7 +5215,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 6.",
       "values": {
-        "light": "#935e7c",
+        "light": "#de6906",
         "dark": "#9b6b90"
       }
     },
@@ -5215,7 +5225,7 @@
       "scope": "theme-input",
       "description": "Canonical application theme input for color chart 7.",
       "values": {
-        "light": "#de6906",
+        "light": "#503983",
         "dark": "#db3a29"
       }
     },
@@ -6031,6 +6041,15 @@
         "light": "600"
       }
     },
+    "--lr-theme-form-control-font-size": {
+      "type": "dimension",
+      "group": "control",
+      "scope": "theme-input",
+      "description": "Application input for default-tier form-control text. The initial value preserves the control's type scale.",
+      "values": {
+        "light": "initial"
+      }
+    },
     "--lr-theme-form-control-height-2xs": {
       "type": "dimension",
       "group": "control",
@@ -6298,6 +6317,24 @@
       "description": "Application theme input for --lr-scroll-fade-size.",
       "values": {
         "light": "2rem"
+      }
+    },
+    "--lr-theme-scroll-region-hover-outline-color": {
+      "type": "color",
+      "group": "interaction",
+      "scope": "theme-input",
+      "description": "Hover outline color of scroll regions. The initial value preserves each region's default color.",
+      "values": {
+        "light": "initial"
+      }
+    },
+    "--lr-theme-scroll-region-hover-outline-width": {
+      "type": "dimension",
+      "group": "interaction",
+      "scope": "theme-input",
+      "description": "Hover outline width of scroll regions. The initial value preserves each region's default width.",
+      "values": {
+        "light": "initial"
       }
     },
     "--lr-theme-shadow-color": {

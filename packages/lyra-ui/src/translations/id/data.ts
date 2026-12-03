@@ -48,6 +48,12 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Ubah ukuran kolom {label}',
   calendarPreviousMonth: 'Bulan sebelumnya',
   calendarNextMonth: 'Bulan berikutnya',
+  calendarPreviousYear: 'Tahun sebelumnya',
+  calendarNextYear: 'Tahun berikutnya',
+  calendarOpenMonth: 'Buka {month}',
+  calendarDayEvents: {
+    other: '{count} acara',
+  },
   paginationPage: 'Halaman',
   paginationJumpToPage: 'Lompat ke halaman {page}',
   paginationPageSize: 'Item per halaman',

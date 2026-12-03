@@ -72,9 +72,12 @@ Assign `null` to return to the `runs` tree.
 `SubagentNavigationRun` has `id: string`, `label: string`, and optional `parentId`, `task`,
 `model`, `detail`, `href`, `target`, and `rel` strings, `status: AgentStatusKind`, and
 `progressRatio: number`. A usable `href` renders a native link (`run-link`) with the run's visible
-label. Omitted or rejected URLs render structural rows. The `detail` part displays caller text.
-Links support normal browser link interactions and apply the library's guarded
-`rel` when `target` is set. A matching `selectedRunId` sets `aria-current="page"` on the link.
+label. Omitted or rejected URLs render structural rows. Set the property-only
+`navigationDetailRenderer: ((run: SubagentNavigationRun) => TemplateResult | undefined) | undefined`
+to render inline content inside the row's `detail` part. An omitted renderer or an `undefined` return
+uses the run's plain `detail` text. Links support normal browser link interactions and apply the
+library's guarded `rel` when `target` is set. A matching `selectedRunId` sets `aria-current="page"`
+on a linked row's link and `aria-current="true"` on a structural row's list item.
 The application controls `selectedRunId` from its current route. Navigation uses the links'
 native tab order and emits no run activation, cancellation, or retry events.
 

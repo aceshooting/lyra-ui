@@ -47,6 +47,22 @@ export const PreparedDistribution: Story = {
   `,
 };
 
+export const BuiltinDataTable: Story = {
+  render: () => html`
+    <lr-histogram renderer="builtin" data-table-toggle bins="2" label="Response time"
+      .values=${[1, 2, 3, 5]}>
+      <table slot="data-table">
+        <caption>Exact response counts</caption>
+        <thead><tr><th scope="col">Response time (ms)</th><th scope="col">Count</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 to under 3</th><td>2</td></tr>
+          <tr><th scope="row">3 to 5</th><td>2</td></tr>
+        </tbody>
+      </table>
+    </lr-histogram>
+  `,
+};
+
 export const BuiltinZones: Story = {
   render: () => html`<lr-histogram renderer="builtin" bins="5" x-label="Response time (ms)" y-label="Requests"
     .values=${[0, 10, 10, 20, 25, 30, 35, 40, 50]}
@@ -74,5 +90,14 @@ export const BuiltinWithoutTooltips: Story = {
     label="Response-time histogram" .values=${[2, 4, 4, 8, 10]}
     .annotations=${[{ value: 3, label: 'Target count' }]}
     .valueFormatter=${(value: number) => `${value} readings`}>
+  </lr-histogram>`,
+};
+
+export const FormattedBinLabels: Story = {
+  render: () => html`<lr-histogram renderer="builtin" with-data-table
+    label="Response-time histogram" x-label="Response time (ms)"
+    .binEdges=${[0, 20, 60, 100]} .values=${[0, 5, 20, 35, 44, 60, 90, 100]}
+    .binLabelFormatter=${(lower: number, upper: number, upperInclusive: boolean) =>
+      `[${lower}, ${upper}${upperInclusive ? ']' : ')'}`}>
   </lr-histogram>`,
 };

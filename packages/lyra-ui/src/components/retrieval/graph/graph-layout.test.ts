@@ -860,6 +860,19 @@ describe('focus and camera fit', () => {
     return el;
   }
 
+  it('applies the newest camera request when a hidden graph becomes measurable', async () => {
+    const graph = await mountWide();
+    graph.style.display = 'none';
+    expect(graph.clientWidth).to.equal(0);
+    const superseded = graph.focusNode('a', { zoom: 2 });
+    graph.fit({ padding: 48 });
+    expect(await superseded).to.equal(false);
+    const latest = graph.focusNode('b', { zoom: 3 });
+    graph.style.removeProperty('display');
+    expect(await latest).to.equal(true);
+    expect(graph.shadowRoot!.querySelector('svg g')!.getAttribute('transform')).to.include('scale(3)');
+  });
+
   it('focusNode resolves false for an unknown id without moving the camera', async () => {
     const el = await mountWide();
     const result = await el.focusNode('does-not-exist');

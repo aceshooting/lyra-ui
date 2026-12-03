@@ -147,7 +147,6 @@ const strings: LyraLocaleStrings = {
   toolCount: {
     other: 'เครื่องมือ {count} รายการ',
   },
-  otherCategory: 'อื่นๆ',
   traceTree: 'แผนผังการติดตาม',
   traceTreeSpanStatus: '{name} — {status}',
   traceTreeMetricLabel: '{label}: {value}',
@@ -162,7 +161,6 @@ const strings: LyraLocaleStrings = {
   tokensIn: 'โทเค็นขาเข้า',
   tokensOut: 'โทเค็นขาออก',
   cost: 'ค่าใช้จ่าย',
-  duration: 'ระยะเวลา',
   spanWaterfall: 'ไทม์ไลน์ช่วง',
   spanStartedAtOffset: 'เริ่มที่ +{value}',
   compareResponseA: 'คำตอบ A',

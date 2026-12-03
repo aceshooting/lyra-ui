@@ -5,9 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const AXES = ['look', 'surface', 'density', 'mode', 'accent'];
-const CHARSET = /<meta\b[^>]*\bcharset\s*=[^>]*>/i;
-const HEAD = /<head\b[^>]*>/i;
+const AXES = ['look', 'surface', 'density', 'mode', 'accent', 'contrast', 'motion', 'shape', 'elevation', 'typography', 'chartPalette'];
 const OPTIONAL_LOOKS = ['material', 'data', 'terminal', 'high-contrast'];
 const LOOK_DIRECTORY = 'lyra-optional-looks/';
 
@@ -27,23 +25,54 @@ function defaultSource() {
   return createRequire(import.meta.url).resolve('@aceshooting/lyra-ui/theme-bootstrap.js');
 }
 
+/** Locate active head metadata while preserving the original HTML byte for byte. */
+function bootstrapOffset(html) {
+  const tags = /<!--[\s\S]*?-->|<(script|style|title|noscript)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<(\/?)([a-z][\w:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+  let end;
+  let templateDepth = 0;
+  for (const match of html.matchAll(tags)) {
+    const name = match[3]?.toLowerCase();
+    if (name === 'template') {
+      templateDepth = match[2] ? Math.max(0, templateDepth - 1) : templateDepth + 1;
+      continue;
+    }
+    if (templateDepth || !name) continue;
+    if (name === 'body' || (name === 'head' && match[2])) break;
+    if (name === 'head') end ??= match.index + match[0].length;
+    if (name !== 'meta' || match[2]) continue;
+    const attributes = match[4].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g);
+    for (const [, attribute, doubleQuoted, singleQuoted, unquoted] of attributes) {
+      const key = attribute.toLowerCase();
+      const value = doubleQuoted ?? singleQuoted ?? unquoted ?? '';
+      // An entity-encoded pragma can also decode to a CSP policy. Keep it ahead of the script.
+      if (key === 'charset' || (key === 'http-equiv' && (value.toLowerCase() === 'content-security-policy' || value.includes('&')))) {
+        end = match.index + match[0].length;
+        break;
+      }
+    }
+  }
+  return end;
+}
+
 /**
  * Serves, emits and references the package's classic `theme-bootstrap.js` asset, so a strict
- * Content-Security-Policy page loads it with `<script src>` placed right after `<meta charset>`.
+ * Content-Security-Policy page loads it after its charset and policy declarations.
  */
-export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, optionalLooks = false, src, fileName = 'lyra-theme-bootstrap.js' } = {}) {
+export function lyraThemeBootstrapPlugin({ storageKey, defaults, restore, modeAttributes, themeColorMeta, optionalLooks = false, src, fileName = 'lyra-theme-bootstrap.js' } = {}) {
   let base = '/';
   let ssr = false;
   const name = String(fileName).replace(/^\/+/, '');
   const attributes = { src: '' };
   if (storageKey !== undefined) attributes['data-lr-theme-storage-key'] = String(storageKey);
+  if (defaults !== undefined) attributes['data-lr-theme-defaults'] = JSON.stringify(defaults);
   const policy = restoreAttribute(restore);
   if (policy) attributes['data-lr-theme-restore'] = policy;
   if (modeAttributes?.length) attributes['data-lr-theme-attributes'] = [...modeAttributes].join(' ');
   const read = () => {
     const source = src ?? defaultSource();
     const bootstrap = readFileSync(source instanceof URL ? fileURLToPath(source) : source, 'utf8');
-    return optionalLooks ? bootstrap + ';\n' + readFileSync(new URL('../theme/optional-look-bootstrap.mjs', import.meta.url), 'utf8') : bootstrap;
+    const chrome = themeColorMeta ? readFileSync(createRequire(import.meta.url).resolve('@aceshooting/lyra-ui/theme-color-bootstrap.js'), 'utf8') : '';
+    return optionalLooks ? bootstrap + chrome + ';\n' + readFileSync(new URL('../theme/optional-look-bootstrap.mjs', import.meta.url), 'utf8') : bootstrap + chrome;
   };
   const lookAsset = look => readFileSync(createRequire(import.meta.url).resolve(`@aceshooting/lyra-ui/looks/${look}.css`), 'utf8');
   const scriptAttributes = () => ({
@@ -79,9 +108,8 @@ export function lyraThemeBootstrapPlugin({ storageKey, restore, modeAttributes, 
     },
     transformIndexHtml(html) {
       const tag = `<script${Object.entries(scriptAttributes()).map(([key, value]) => ` ${key}="${escapeAttribute(value)}"`).join('')}></script>`;
-      const anchor = html.match(CHARSET) ?? html.match(HEAD);
-      if (!anchor) return { html, tags: [{ tag: 'script', attrs: scriptAttributes(), injectTo: 'head-prepend' }] };
-      const end = anchor.index + anchor[0].length;
+      const end = bootstrapOffset(html);
+      if (end === undefined) return { html, tags: [{ tag: 'script', attrs: scriptAttributes(), injectTo: 'head-prepend' }] };
       return html.slice(0, end) + tag + html.slice(end);
     },
     generateBundle() {

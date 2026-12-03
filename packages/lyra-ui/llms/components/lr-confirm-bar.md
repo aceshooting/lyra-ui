@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-confirm-bar-bg`, `--lr-confirm-bar-compact-padding`; `status`: `--lr-confirm-bar-approved-color`, `--lr-confirm-bar-denied-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -46,7 +46,9 @@ is not a document heading by default; `1`–`6` also expose it to heading naviga
 defined. `decision: 'approved' | 'denied' | null = null` (reflected) — decided state, set by the
 component on activation and host-writable (an externally-resolved decision renders identically and
 emits no `lr-approve-request`/`lr-deny-request` of its own; `lr-decision-settled` still fires, because the status
-really did render). `variant: ConfirmBarVariant = 'neutral'` (reflected) — `'neutral' | 'danger'`, a
+really did render). `denyAppearance: ButtonAppearance = 'outlined'` (attribute `deny-appearance`)
+and `approveAppearance: ButtonAppearance = 'accent'` (attribute `approve-appearance`) set each
+button's fill treatment. `variant: ConfirmBarVariant = 'neutral'` (reflected) — `'neutral' | 'danger'`, a
 genuine two-member subset of the library-wide `LyraVariant` vocabulary (spelled as an `Extract` of
 it, so the two can never drift): a confirmation is either routine or destructive, and
 `brand`/`success`/`warning` have no meaning for a proposal awaiting a yes/no. `size: LyraSize = 'm'`
@@ -155,6 +157,10 @@ landing spot).
 **Themeable custom properties:** `--lr-confirm-bar-bg` (default `var(--lr-color-surface)`) is
 `[part="base"]`'s RESTING background — the default tier every approval prompt renders at, and the
 companion to the dense-tier levers below; `frame="plain"` still drops the fill entirely.
+`--lr-confirm-bar-border-color` and `--lr-confirm-bar-radius` set the frame border color and corner
+radius. The defaults are `var(--lr-color-border-subtle)` (or `var(--lr-color-danger)` in the danger
+variant) and `var(--lr-radius)`. Use `--lr-confirm-bar-heading-font-size` (default `inherit`) and
+`--lr-confirm-bar-heading-font-weight` (default `var(--lr-font-weight-semibold)`) to style the heading.
 The dense `size` tier is retunable through two further properties, both
 scoped to `[part="base"]` while `size` is `s` or smaller: `--lr-confirm-bar-compact-padding` (default
 `var(--lr-space-s)`, any padding shorthand — overridden entirely by `frame="plain"`) and
@@ -178,9 +184,9 @@ repainting everything else that reads them.
   to it synchronously, before the Deny/Approve buttons unmount, so hiding it would drop focus to
   `<body>`. The shipped `:empty` rule on it has never matched, and that is load-bearing.
 - `[part="deny-button"]`/`[part="approve-button"]` are `<lr-button>` hosts. Deny is
-  `variant="neutral" appearance="outlined"`; Approve is `variant="brand"` (`"danger"` under this
-  component's own `variant="danger"`) at `lr-button`'s default `appearance="accent"`, so the
-  destructive-or-primary action is the loud one and the safe action recedes. `--lr-button-*` theming
+  `variant="neutral"`; Approve is `variant="brand"` (`"danger"` under this component's own
+  `variant="danger"`). Their default appearances are `outlined` and `accent`, respectively.
+  `--lr-button-*` theming
   reaches both directly. A
   consumer previously styling `::part(deny-button)`/`::part(approve-button)` for
   padding/border/font/`:hover`/`:focus-visible` must move that CSS onto the re-exported

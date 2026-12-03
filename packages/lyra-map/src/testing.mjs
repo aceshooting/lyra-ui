@@ -1,0 +1,311 @@
+// A renderer-free integration fixture. All state belongs to the individual fake.
+class FakeEvents {
+  #listeners = new Map();
+
+  on(type, layerOrListener, listener) {
+    const callback = listener ?? layerOrListener;
+    const layers = listener ? [layerOrListener].flat() : [];
+    const key = JSON.stringify([type, layers]);
+    const listeners = this.#listeners.get(key) ?? new Set();
+    listeners.add(callback);
+    this.#listeners.set(key, listeners);
+    return { unsubscribe: () => this.off(type, layerOrListener, listener) };
+  }
+
+  off(type, layerOrListener, listener) {
+    const key = JSON.stringify([type, listener ? [layerOrListener].flat() : []]);
+    const listeners = this.#listeners.get(key);
+    listeners?.delete(listener ?? layerOrListener);
+    if (!listeners?.size) this.#listeners.delete(key);
+    return this;
+  }
+
+  once(type, listener) {
+    if (!listener) return new Promise(resolve => { void this.once(type, resolve); });
+    const subscription = this.on(type, event => {
+      subscription.unsubscribe();
+      listener.call(this, event);
+    });
+    return this;
+  }
+
+  fire(type, data = {}) {
+    const event = { ...data, type, target: this };
+    for (const [key, listeners] of [...this.#listeners]) {
+      const [name, layers] = JSON.parse(key);
+      if (name !== type || (layers.length && !event.features?.some(f => layers.includes(f.layer?.id)))) continue;
+      for (const callback of [...listeners]) callback.call(this, event);
+    }
+    return this;
+  }
+
+  listenerCount(type) {
+    let count = 0;
+    for (const [key, listeners] of this.#listeners) {
+      if (JSON.parse(key)[0] === type) count += listeners.size;
+    }
+    return count;
+  }
+
+  clearListeners() { this.#listeners.clear(); }
+}
+
+function coordinate(value) {
+  const [lng, lat] = Array.isArray(value) ? value : [value.lng, value.lat];
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) throw new TypeError('Expected finite longitude and latitude');
+  return { lng, lat };
+}
+
+export class FakeMap extends FakeEvents {
+  #sources = new Map();
+  #layers = new Map();
+  #images = new Map();
+  #controls = new Map();
+  #camera = [];
+  #center;
+  #zoom;
+  #bearing;
+  #pitch;
+  #bounds;
+  #container;
+  #surface;
+  #canvas;
+  #removed = false;
+
+  constructor(options = {}) {
+    super();
+    this.options = options;
+    this.#center = coordinate(options.center ?? [0, 0]);
+    this.#zoom = options.zoom ?? 0;
+    this.#bearing = options.bearing ?? 0;
+    this.#pitch = options.pitch ?? 0;
+    this.#bounds = structuredClone(options.bounds ?? [[-180, -85], [180, 85]]);
+    const doc = options.container?.ownerDocument ?? options.document ?? globalThis.document;
+    this.#container = options.container ?? doc?.createElement('div');
+    this.#surface = doc?.createElement('div');
+    this.#canvas = doc?.createElement('canvas');
+    this.#surface?.append(this.#canvas);
+    this.#container?.append(this.#surface);
+    this.features = [];
+    if (options.style) this.setStyle(options.style);
+  }
+
+  loaded() { return !this.#removed; }
+  isStyleLoaded() { return this.loaded(); }
+  getContainer() { return this.#container; }
+  getCanvasContainer() { return this.#surface; }
+  getCanvas() { return this.#canvas; }
+  async prepareFeatures() {}
+  getCenter() { return { ...this.#center }; }
+  getZoom() { return this.#zoom; }
+  getBearing() { return this.#bearing; }
+  getPitch() { return this.#pitch; }
+  getBounds() {
+    const [[west, south], [east, north]] = this.#bounds;
+    return { getWest: () => west, getSouth: () => south, getEast: () => east, getNorth: () => north };
+  }
+
+  #move(method, options) {
+    const center = options.center === undefined ? this.#center : coordinate(options.center);
+    this.#camera.push({ method, options: structuredClone(options) });
+    this.#center = center;
+    this.#zoom = options.zoom ?? this.#zoom;
+    this.#bearing = options.bearing ?? this.#bearing;
+    this.#pitch = options.pitch ?? this.#pitch;
+    return this;
+  }
+  flyTo(options) { return this.#move('flyTo', options); }
+  easeTo(options) { return this.#move('easeTo', options); }
+  jumpTo(options) { return this.#move('jumpTo', options); }
+  fitBounds(bounds, options = {}) {
+    const [southwest, northeast] = bounds.map(coordinate);
+    this.#bounds = [[southwest.lng, southwest.lat], [northeast.lng, northeast.lat]];
+    this.#center = { lng: (southwest.lng + northeast.lng) / 2, lat: (southwest.lat + northeast.lat) / 2 };
+    this.#camera.push({ method: 'fitBounds', bounds: structuredClone(this.#bounds), options: structuredClone(options) });
+    return this;
+  }
+  project(value) { const { lng, lat } = coordinate(value); return { x: lng, y: lat }; }
+  unproject(point) { return coordinate(Array.isArray(point) ? point : [point.x, point.y]); }
+  triggerRepaint() { this.fire('render'); }
+  resize() { return this.fire('resize'); }
+  queryRenderedFeatures() { return structuredClone(this.features); }
+
+  addSource(id, spec) {
+    if (this.#sources.has(id)) throw new Error('Duplicate source: ' + id);
+    const description = structuredClone(spec);
+    const source = { serialize: () => structuredClone(description), setData(data) { description.data = structuredClone(data); return this; } };
+    this.#sources.set(id, source);
+    return this;
+  }
+  getSource(id) { return this.#sources.get(id); }
+  removeSource(id) { this.#sources.delete(id); return this; }
+  addLayer(layer, before) {
+    if (this.#layers.has(layer.id)) throw new Error('Duplicate layer: ' + layer.id);
+    if (before !== undefined && !this.#layers.has(before)) throw new Error('Unknown layer: ' + before);
+    const copy = structuredClone(layer);
+    const layers = [...this.#layers];
+    layers.splice(before === undefined ? layers.length : layers.findIndex(([id]) => id === before), 0, [copy.id, copy]);
+    this.#layers = new Map(layers);
+    return this;
+  }
+  getLayer(id) { return this.#layers.get(id); }
+  removeLayer(id) { this.#layers.delete(id); return this; }
+  #layer(id) {
+    if (!this.#layers.has(id)) throw new Error('Unknown layer: ' + id);
+    return this.#layers.get(id);
+  }
+  setFilter(id, filter) { this.#layer(id).filter = structuredClone(filter); return this; }
+  setLayoutProperty(id, name, value) { (this.#layer(id).layout ??= {})[name] = structuredClone(value); return this; }
+  setPaintProperty(id, name, value) { (this.#layer(id).paint ??= {})[name] = structuredClone(value); return this; }
+  getStyle() {
+    return { version: 8, sources: Object.fromEntries([...this.#sources].map(([id, s]) => [id, s.serialize()])),
+      layers: structuredClone([...this.#layers.values()]) };
+  }
+  setStyle(style) {
+    this.#sources.clear();
+    this.#layers.clear();
+    for (const [id, spec] of Object.entries(style?.sources ?? {})) this.addSource(id, spec);
+    for (const layer of style?.layers ?? []) this.addLayer(layer);
+    return this;
+  }
+  addImage(id, image) { this.#images.set(id, image); }
+  hasImage(id) { return this.#images.has(id); }
+  removeImage(id) { this.#images.delete(id); }
+  async loadImage(url) {
+    if (!this.#images.has(url)) throw new Error('No image fixture: ' + url);
+    return { data: this.#images.get(url) };
+  }
+  addControl(control, position) {
+    if (!this.#controls.has(control)) {
+      const element = control.onAdd(this);
+      if (element && this.#container) this.#container.append(element);
+      this.#controls.set(control, position ?? 'top-right');
+    }
+    return this;
+  }
+  removeControl(control) {
+    if (this.#controls.delete(control)) control.onRemove(this);
+    return this;
+  }
+  describe() {
+    return { style: this.getStyle(), camera: structuredClone(this.#camera), center: this.getCenter(),
+      zoom: this.#zoom, bearing: this.#bearing, pitch: this.#pitch, controls: [...this.#controls.values()],
+      images: [...this.#images.keys()], removed: this.#removed };
+  }
+  remove() {
+    if (this.#removed) return;
+    this.#removed = true;
+    try { this.fire('remove'); } finally {
+      this.clearListeners();
+      for (const control of this.#controls.keys()) this.removeControl(control);
+      this.#surface?.remove();
+      this.#layers.clear();
+      this.#sources.clear();
+      this.#images.clear();
+    }
+  }
+}
+
+export function createFakeMap(options) { return new FakeMap(options); }
+
+export class FakeControl extends FakeEvents {
+  constructor(options = {}) { super(); this.options = options; }
+  onAdd(map) { this.element = map.getContainer()?.ownerDocument.createElement('div'); return this.element; }
+  onRemove() { this.element?.remove(); this.clearListeners(); }
+}
+
+class FakeOverlay extends FakeEvents {
+  #point = { lng: 0, lat: 0 };
+  #map;
+  #subscription;
+  constructor(options = {}) { super(); this.element = options.element; }
+  getElement() { return this.element; }
+  setLngLat(value) { this.#point = coordinate(value); return this; }
+  getLngLat() { return { ...this.#point }; }
+  addTo(map) {
+    if (this.#map === map) return this;
+    this.remove();
+    this.#map = map;
+    this.#subscription = map.on('remove', () => this.remove());
+    const container = map.getContainer();
+    if (container) {
+      this.element ??= container.ownerDocument.createElement('div');
+      container.append(this.element);
+    }
+    this.fire('open');
+    return this;
+  }
+  isOpen() { return this.#map !== undefined; }
+  remove() {
+    if (this.#map) {
+      this.#map = undefined;
+      this.#subscription.unsubscribe();
+      this.element?.remove();
+      this.fire('close');
+    }
+    return this;
+  }
+}
+
+export class FakeMarker extends FakeOverlay {}
+
+export class FakePopup extends FakeOverlay {
+  setDOMContent(node) {
+    this.element ??= node.ownerDocument.createElement('div');
+    this.element.replaceChildren(node);
+    return this;
+  }
+  setMaxWidth(width) { this.maxWidth = width; return this; }
+}
+
+export function createFakeLyraMapHost(options = {}) {
+  const doc = options.document ?? options.map?.getContainer()?.ownerDocument ?? globalThis.document;
+  const host = doc?.createElement('div') ?? new EventTarget();
+  const map = options.map ?? createFakeMap({ container: doc ? host : undefined });
+  const Custom = doc?.defaultView?.CustomEvent ?? CustomEvent;
+  const emit = (type, detail, cancelable = false) => host.dispatchEvent(new Custom(type, {
+    bubbles: true, composed: true, cancelable, detail: Object.freeze(detail),
+  }));
+  let editing;
+  let closing = false;
+  return Object.assign(host, {
+    map, drawMode: 'none', drawingMeasurements: false, drawingSticky: false,
+    drawingCompleteBehavior: 'clear', drawingFinishBehavior: 'clear', anchorLngLat: null,
+    whenIdle: async () => {}, whenStyleReady: async () => {}, whenControlsReady: async () => {},
+    editDrawing(snapshot) {
+      if (editing || !['line', 'polygon'].includes(snapshot?.mode) || snapshot.phase !== 'completed') return false;
+      const points = snapshot.vertices;
+      if (!Array.isArray(points) || points.length < (snapshot.mode === 'polygon' ? 3 : 2) ||
+          points.length > 512 || !points.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))) return false;
+      editing = structuredClone(snapshot);
+      return true;
+    },
+    completeDrawing() {
+      if (!editing) return false;
+      const snapshot = editing;
+      if (host.drawingFinishBehavior !== 'keep') editing = undefined;
+      emit('lr-map-draw-complete', structuredClone(snapshot));
+      return true;
+    },
+    cancelDrawing() {
+      if (!editing && host.drawMode === 'none') return false;
+      const mode = editing?.mode ?? host.drawMode;
+      editing = undefined;
+      if (!host.drawingSticky) host.drawMode = 'none';
+      emit('lr-map-draw-cancel', { mode, phase: 'cancelled', vertices: Object.freeze([]), reason: 'cancel' });
+      return true;
+    },
+    closeAnchor() {
+      const current = host.anchorLngLat;
+      if (current == null || closing) return false;
+      const detail = { reason: 'api' };
+      closing = true;
+      try {
+        if (!emit('lr-map-anchor-close-request', detail, true) || host.anchorLngLat !== current) return false;
+        host.anchorLngLat = null;
+        emit('lr-map-anchor-close', detail);
+        return true;
+      } finally { closing = false; }
+    },
+  });
+}

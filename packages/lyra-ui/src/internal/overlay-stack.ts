@@ -163,8 +163,8 @@ function tryFocus(target: HTMLElement | null): boolean {
  * (no `tabindex`, no `delegatesFocus`) hands focus to its own first focusable descendant, so
  * `<lr-input autofocus>` behaves like `<input autofocus>` rather than doing nothing.
  */
-function focusAutofocusTarget(panel: HTMLElement): boolean {
-  for (const candidate of collectAutofocusElements(panel)) {
+function focusAutofocusTarget(panel: HTMLElement, candidates = collectAutofocusElements(panel)): boolean {
+  for (const candidate of candidates) {
     if (tryFocus(candidate)) return true;
     for (const inner of collectFocusableElements(candidate)) {
       if (tryFocus(inner)) return true;
@@ -226,13 +226,24 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   }
   if (!entry.initialFocusDecision) return;
 
-  if (focusAutofocusTarget(panel)) return;
+  const candidates = collectAutofocusElements(panel);
+  if (focusAutofocusTarget(panel, candidates)) return;
   const preferred = entry.options.preferredInitialFocus?.() ?? null;
-  if (preferred && composedContains(panel, preferred) && tryFocus(preferred)) return;
-  for (const target of collectFocusableElements(panel)) {
-    if (tryFocus(target)) return;
-  }
-  panel.focus();
+  if (!(preferred && composedContains(panel, preferred) && tryFocus(preferred)) &&
+      !collectFocusableElements(panel).some(tryFocus)) panel.focus();
+
+  // A just-connected custom control can have no shadow focus target on the first pass.
+  // Keep the synchronous fallback, then retry once if this opening still owns that focus.
+  const pending = candidates.filter(candidate => candidate.localName.includes('-'));
+  if (!pending.length) return;
+  const doc = entry.state.document;
+  const fallback = deepActiveElement(doc);
+  const generation = entry.suspendGeneration;
+  doc.defaultView?.requestAnimationFrame(() => {
+    if (!entry.handle.isTopmost() || generation !== entry.suspendGeneration ||
+        entry.options.panel() !== panel || deepActiveElement(doc) !== fallback) return;
+    focusAutofocusTarget(panel, collectAutofocusElements(panel).filter(candidate => pending.includes(candidate)));
+  });
 }
 
 function handleTab(state: OverlayDocumentState, entry: OverlayEntry, event: KeyboardEvent): void {

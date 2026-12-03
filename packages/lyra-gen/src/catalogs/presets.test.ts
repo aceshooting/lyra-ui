@@ -58,3 +58,14 @@ test('action selection stays empty by default and requires explicit declared hos
   assert.ok(validateView(actionView, selected.value).ok);
   assert.equal(selected.value.actions?.['remove'], undefined);
 });
+
+test('chart accepts automatic or bounded label and gutter sizing', () => {
+  const valid = (valueAxisGutter: unknown, maxLabels: unknown) => validateView({
+    ...view(dataCatalog, 'chart'), root: { id: 'chart', type: 'chart',
+      props: { label: 'Volume', labels: ['A'], datasets: [{ label: 'Orders', data: [1250000] }], valueAxisGutter, maxLabels } },
+  }, dataCatalog).ok;
+  assert.ok(valid('auto', 'auto'));
+  assert.ok(valid(80, 5));
+  assert.ok(!valid(-1, 2));
+  assert.ok(!valid(40, 201));
+});

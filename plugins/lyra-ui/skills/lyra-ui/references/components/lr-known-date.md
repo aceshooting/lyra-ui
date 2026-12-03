@@ -40,8 +40,7 @@ paint on hover and press.
   a non-zero-padded (`"2007-3-27"`) or calendar-invalid (`"2007-02-30"`) literal sanitizes to `''`
   and clears all three fields. Programmatic assignment never emits `input`/`change`. Assigning the
   date the control already holds keeps the typed field text and the pending `change`
-- `valueAsDate: Date | null` — the same value as a local-midnight `Date`; settable (assigning
-  `null` clears)
+- `valueAsDate: Date | null` — the first instant of the day in `timeZone` (attribute `time-zone`), or browser-local midnight when unset. Assigning an instant selects its calendar day in that zone. Assigning `null` clears the field.
 - `parts: LyraKnownDateParts` — the live raw `{ day, month, year }` strings. Assigning a complete valid set
   synchronizes the canonical `value`; assigning an incomplete or impossible set clears `value`.
   Assigning the same object, or one with the current field text, is ignored

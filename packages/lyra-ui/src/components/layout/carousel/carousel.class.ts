@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -156,11 +157,11 @@ export interface LyraCarouselEventMap {
  *   former brand-quiet active mix.
  * @cssprop [--lr-carousel-pagination-active-border-color=var(--lr-color-brand)] - Pagination-dot pressed border.
  * @cssprop --lr-carousel-slide-basis - Compatibility override for the computed per-page basis.
- * @cssprop [--lr-carousel-scroll-container-hover-outline-width=var(--lr-border-width-thin)] -
+ * @cssprop [--lr-carousel-scroll-container-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] -
  *   Outline width of the mouse-hover preview on `[part="scroll-container"]`.
  * @cssprop [--lr-carousel-scroll-container-hover-outline-style=solid] - Outline style of the
  *   mouse-hover preview on `[part="scroll-container"]`.
- * @cssprop [--lr-carousel-scroll-container-hover-outline-color=var(--lr-color-border)] -
+ * @cssprop [--lr-carousel-scroll-container-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))] -
  *   Outline color of the mouse-hover preview on `[part="scroll-container"]`. Set to `transparent`
  *   to opt out of the hover treatment entirely.
  * @cssprop [--lr-carousel-scroll-container-hover-outline-offset=var(--lr-focus-ring-offset)] -
@@ -328,11 +329,15 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private changeOrigin: CarouselChangeOrigin = 'manual';
   private manualPending = false;
   private lastFocusedSlide?: HTMLElement;
-  private focusedNavButton?: HTMLButtonElement;
   private readonly passiveTakeOver = { handleEvent: () => this.takeOverViewport(), passive: true };
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('[part~="navigation-button"]'),
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="scroll-container"]'),
+    ]);
     // Accessor-backed defaults do not pass through a class-field setter. Seed their first
     // reflection explicitly so the accessor-backed reactive defaults honor the same contract
     // contract as ordinary Lit fields without duplicating their state.
@@ -467,10 +472,6 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    const active = shadowFocusTarget(this);
-    this.focusedNavButton = active?.matches('[part~="navigation-button"]')
-      ? (active as HTMLButtonElement)
-      : undefined;
     if (this.slideSlot) {
       const normalized = this.normalizedIndex();
       if (this.currentSlide !== normalized) {
@@ -510,11 +511,6 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     if (this.slideOverlay.open !== this.slideOverlayWasOpen) {
       this.slideOverlayWasOpen = this.slideOverlay.open;
       this.restartAutoplay();
-    }
-    const focusedNavButton = this.focusedNavButton;
-    if (focusedNavButton && (focusedNavButton.disabled || !focusedNavButton.isConnected)) {
-      const enabled = this.renderRoot.querySelector<HTMLElement>('[part~="navigation-button"]:not(:disabled)');
-      (enabled ?? this.viewport)?.focus();
     }
     if (changed.has('loop') && this.hasUpdated) this.armSlideContentObserver();
     // willUpdate() already clamped the active index for this cycle: no state write from updated().

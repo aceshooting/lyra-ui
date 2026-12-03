@@ -1458,3 +1458,12 @@ it('collapses an expanded authored branch when disabled and can expand it again 
   expect(el.expanded).to.equal(true);
   expect(el.getAttribute('aria-expanded')).to.equal('true');
 });
+
+it('reports expansion after an expand listener writes the state', async () => {
+  const el = await fixture<LyraTreeItem>(html`<lr-tree-item label="Parent">
+    <lr-tree-item label="Child"></lr-tree-item></lr-tree-item>`);
+  el.addEventListener('lr-expand', () => { el.expanded = false; });
+  const toggle = oneEvent(el, 'lr-node-toggle');
+  el.expand();
+  expect((await toggle).detail.expanded).to.equal(false);
+});

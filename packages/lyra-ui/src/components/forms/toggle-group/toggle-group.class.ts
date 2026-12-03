@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -301,7 +302,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     // write happened, not that a value differs.
     markVetoGuardWrite(this.groupGuard);
     const requested = Object.freeze(
-      Array.isArray(next) ? next.filter((entry): entry is string => typeof entry === 'string') : [],
+      isRuntimeArray(next) ? next.filter((entry): entry is string => typeof entry === 'string') : [],
     );
     const toggles = this.toggles();
     if (toggles.length === 0) {

@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -23,7 +24,7 @@ const regexpSource = Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')
 const MAX_INTERNAL_PATTERNS = 10_000;
 
 function snapshotInternalPatterns(value: unknown): readonly (string | RegExp)[] {
-  if (!Array.isArray(value)) return Object.freeze([]);
+  if (!isRuntimeArray(value)) return Object.freeze([]);
   let length = 0;
   try {
     const descriptor = Object.getOwnPropertyDescriptor(value, 'length');

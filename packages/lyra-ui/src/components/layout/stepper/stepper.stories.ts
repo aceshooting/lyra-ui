@@ -166,7 +166,9 @@ export const ThemedStates: Story = {
   },
   render: () => html`
     <div
-      style="--lr-stepper-hover-bg: ${storyColor(
+      style="--lr-stepper-step-padding: var(--lr-space-xs) var(--lr-space-s); --lr-stepper-step-radius: var(--lr-radius-pill);
+      --lr-stepper-step-min-block-size: var(--lr-icon-button-size); --lr-stepper-step-color: var(--lr-color-text);
+      --lr-stepper-hover-bg: ${storyColor(
         "warningQuiet"
       )}; --lr-stepper-hover-color: ${storyColor(
         "warning"

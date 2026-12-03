@@ -627,7 +627,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     }
     this[SET_ANCHORED_VALIDITY](
       { tooShort, tooLong },
-      () => textarea?.validationMessage || this.localize('valueInvalid')
+      () => this.localize('valueInvalid')
     );
   }
 

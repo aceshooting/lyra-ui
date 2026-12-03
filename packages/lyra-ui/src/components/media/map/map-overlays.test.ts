@@ -73,6 +73,50 @@ describe('map overlays and data', () => {
       expect(fill.paint['fill-outline-color']).to.deep.equal(['case', hasValue, fill.paint['fill-color'], '#222222']);
     });
 
+    it('draws a full-opacity missing-value line, refreshes its theme and mirrors it in the legend', async () => {
+      const noData = { color: '#cccccc', strokeColor: 'var(--boundary-color)', strokeWidth: 3 };
+      const harness = await liveScriptedMap(element => {
+        element.style.setProperty('--lr-map-choropleth-fill-opacity', '0.35');
+        element.style.setProperty('--boundary-color', '#222222');
+        element.choroplethLegend = true;
+        element.choropleth = choropleth({ noData });
+      });
+      await loadStyle(harness);
+      const { engine, el } = harness;
+      const line = layerWithSuffix(engine, '-no-data-outline');
+      expect(line.type).to.equal('line');
+      expect(line.filter).to.deep.equal(['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['==', ['typeof', ['get', 'pop']], 'number']]]);
+      expect(line.paint['line-opacity']).to.equal(1);
+      expect(line.paint['line-width']).to.equal(3);
+      expect(layerWithSuffix(engine, '-fill').paint['fill-opacity']).to.equal(0.35);
+      const swatch = el.shadowRoot!.querySelector('[part="legend-derived"] [data-pattern="diagonal"]')!;
+      expect(getComputedStyle(swatch).borderTopWidth).to.equal('3px');
+      const original = line.paint['line-color'];
+      el.style.setProperty('--boundary-color', '#eeeeee');
+      await waitUntil(() => line.paint['line-color'] !== original);
+      el.choropleth = choropleth({ noData: { ...noData, strokeWidth: 0 } });
+      await el.updateComplete;
+      expect(engine.layers.has(line.id)).to.equal(false);
+    });
+
+    it('moves a missing-value outline to the new field without changing its native layer order', async () => {
+      const noData = { color: '#cccccc', strokeColor: '#222222', strokeWidth: 3 };
+      const harness = await liveScriptedMap(el => { el.choropleth = choropleth({ noData }); });
+      await loadStyle(harness);
+      const { engine, el } = harness;
+      const before = layerWithSuffix(engine, '-no-data-outline');
+      const fill = layerWithSuffix(engine, '-fill');
+      const order = [...engine.layers.keys()];
+      el.choropleth = choropleth({ field: 'count', noData });
+      await el.updateComplete;
+      await waitUntil(() => engine.layers.get(before.id) !== before, 'changed field recreates the native outline filter');
+      const after = layerWithSuffix(engine, '-no-data-outline');
+      expect(after.filter).to.deep.equal(['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['==', ['typeof', ['get', 'count']], 'number']]]);
+      expect(after.paint['line-width']).to.equal(3);
+      expect(engine.layers.get(fill.id) === fill).to.equal(true);
+      expect([...engine.layers.keys()]).to.deep.equal(order);
+    });
+
     it('replaces its choropleth source without taking a basemap source with the requested name', async () => {
       const harness = await liveScriptedMap(el => { el.choropleth = choropleth({ sourceId: 'original' }); });
       await loadStyle(harness);

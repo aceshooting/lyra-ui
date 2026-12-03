@@ -572,6 +572,16 @@ export const Loading: Story = {
   render: () => html`<lr-table loading .columns=${columns} .rows=${rows}></lr-table>`,
 };
 
+export const RefreshingRows: Story = {
+  render: () => html`<lr-table aria-label="Refreshing scores" loading loading-appearance="refresh"
+    .columns=${columns} .rows=${rows}></lr-table>`,
+};
+
+export const CompareTwoRows: Story = {
+  render: () => html`<lr-table aria-label="Compare two rows" selection-mode="multiple" max-selected="2"
+    .columns=${columns} .rows=${rows}></lr-table>`,
+};
+
 export const LoadingBeforeSchema: Story = {
   parameters: {
     docs: {
@@ -615,6 +625,9 @@ const editableStoryColumns: TableColumn<DemoRow>[] = [
     label: 'Score',
     editTrigger: 'double-click',
     editType: 'number',
+    editMin: 0,
+    editMax: 100,
+    editStep: 1,
     editValue: (r) => r.score,
     cell: (r) => r.score,
   },
@@ -1068,7 +1081,7 @@ const pivotRows: PivotRow[] = [
 ];
 
 // Demonstrates heat-tint mode (a shared scale across every hour-bucket column) and rowTotal/grandTotal
-// together on a small entity x day-of-week pivot grid, mirroring cv-timesheet.ts's motivating shape.
+// together on a small project-by-day table.
 export const PivotWithTotalsAndHeatTint: Story = {
   render: () =>
     html`<lr-table
@@ -1085,7 +1098,7 @@ export const AncestorThemeHooks: Story = {
     docs: {
       description: {
         story:
-          'Heat-tint and resize hooks, including independent handle hover and press paint, inherit from a theme wrapper. A value set directly on the table still wins through the normal cascade.',
+          'Heat-tint endpoints inherit from the theme wrapper. Each cell chooses a readable foreground for its position on the ramp. The resize handles also inherit their minimum width and hover and press colors.',
       },
     },
   },
@@ -1260,8 +1273,8 @@ const wrapColumns: TableColumn<DemoRow>[] = [
 
 /** `columns[].wrap` per column, with the frame, line-height and sort-icon alignment tokens. */
 export const ColumnWrapAndFrameTokens: Story = {
-  render: () => html`<lr-table aria-label="Accounts" sort-key="score"
-    style="--lr-table-border: var(--lr-border-width-thin) solid var(--lr-color-border); --lr-table-cell-line-height: 1.3; --lr-table-sort-icon-vertical-align: text-bottom"
+  render: () => html`<lr-table caption="Accounts" sort-key="score"
+    style="--lr-table-caption-text-transform: uppercase; --lr-table-caption-letter-spacing: var(--lr-size-0-04em); --lr-table-border: var(--lr-border-width-thin) solid var(--lr-color-border); --lr-table-cell-line-height: 1.3; --lr-table-sort-icon-vertical-align: text-bottom; --lr-table-header-text-transform: uppercase; --lr-table-header-letter-spacing: var(--lr-size-0-04em); --lr-table-sort-icon-color: var(--lr-color-brand)"
     .columns=${wrapColumns} .rows=${rows} .rowKey=${(r: DemoRow) => r.id}></lr-table>`,
 };
 
@@ -1299,4 +1312,10 @@ export const DetailAndFooterTokens: Story = {
       ></lr-table>
     `)}
   `,
+};
+
+export const HeaderSpacing: Story = {
+  render: () => html`<lr-table aria-label="Scores" .rows=${rows} .columns=${columns}
+    style="--lr-table-header-cell-padding:var(--lr-space-l) var(--lr-space-s);--lr-table-header-white-space:normal">
+  </lr-table>`,
 };

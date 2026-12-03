@@ -17,3 +17,5 @@ export function flagUrl(code) {
 }
 
 export { FLAG_LOADERS_COMPACT };
+
+export { flagUrls, createFlagUrlResolver } from './compact-bulk.js';

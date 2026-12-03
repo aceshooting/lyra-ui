@@ -131,6 +131,16 @@ argument, so `<lr-flag fidelity="detailed">` resolves to that code's standard as
 failing. `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-standard.js` does this
 registration in one import, the tier-committed counterpart to `flag-peer-bulk.js`.
 
+For a compact flag table, import `flagUrls` or `createFlagUrlResolver` from
+`@aceshooting/lyra-flags/compact`. Both use a single URL table with one asset per code,
+selecting a compact WebP where available and a standard SVG elsewhere. The narrower
+`@aceshooting/lyra-flags/compact/bulk` entry exposes the same two functions and reaches
+only the shared table. Vite emits the compact table’s artwork as separate images even at its
+default inline threshold. A page using `<lr-flag>` can import
+`@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-compact.js` once and render
+`<lr-flag country="es" fidelity="compact"></lr-flag>`. Every flag uses compact fidelity.
+
+
 Maintainers, after adding/replacing source art: `pnpm run optimize` (re-derives the standard tier
 from the pristine `flags/detailed/` originals) → `pnpm run build-compact` (renders the compact WebP
 rasters) → `pnpm run generate` (updates the generated loader index).

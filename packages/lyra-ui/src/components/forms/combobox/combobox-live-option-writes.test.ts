@@ -113,3 +113,24 @@ describe('lr-combobox readonly during an edit', () => {
     expect(el.value).to.equal('');
   });
 });
+
+it('does not commit unmatched text when a change request listener revokes custom values', async () => {
+  const box = await fixture<LyraCombobox>(html`<lr-combobox label="Fruit" allow-custom-value>
+    <lr-option value="a">Apple</lr-option>
+  </lr-combobox>`);
+  let requests = 0;
+  let changes = 0;
+  box.addEventListener('lr-change-request', () => {
+    requests += 1;
+    box.allowCustomValue = false;
+  });
+  box.addEventListener('lr-change', () => { changes += 1; });
+
+  const input = await typeQuery(box, 'Kiwi');
+  enter(input);
+  await box.updateComplete;
+  expect(requests).to.equal(1);
+  expect(changes).to.equal(0);
+  expect(box.value).to.equal('');
+  expect(input.value).to.equal('Kiwi');
+});

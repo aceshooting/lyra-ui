@@ -1818,3 +1818,34 @@ it('ignores mutations inside item content while still reconciling an item that b
     Reflect.deleteProperty(first!, 'isTabbable');
   }
 });
+
+it('coalesces re-entry from expand and group collapse requests and rechecks item availability', async () => {
+  const { accordion, items } = await renderAccordion();
+  const panel = items[0]!;
+  let nested: Promise<void> | undefined;
+  let expandRequests = 0;
+  accordion.addEventListener('lr-expand', () => {
+    expandRequests += 1;
+    if (expandRequests === 1) nested = panel.expand();
+  });
+
+  const opening = panel.expand();
+  expect(nested === opening).to.equal(true);
+  await opening;
+  expect(expandRequests).to.equal(1);
+  expect(panel.expanded).to.equal(true);
+
+  let collapseRequests = 0;
+  accordion.addEventListener('lr-collapse', () => {
+    collapseRequests += 1;
+    if (collapseRequests === 1) nested = panel.collapse();
+  });
+  accordion.collapseAll();
+  await nested;
+  expect(collapseRequests).to.equal(1);
+  expect(panel.expanded).to.equal(false);
+
+  accordion.addEventListener('lr-expand', () => { panel.disabled = true; }, { once: true });
+  await panel.expand();
+  expect(panel.expanded).to.equal(false);
+});

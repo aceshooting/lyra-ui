@@ -22,8 +22,10 @@ Removing `label` omits the visible SVG label in radial, linear, and ring shapes 
 localized gauge name unless `aria-label` is authored. The property retains removal `null`;
 explicitly empty labels remain empty and later labels render normally.
 
-The linear gauge keeps caption proportions as the track resizes. The radial and ring shapes remain
+Linear captions share the track width and ellipsize when their combined text exceeds it. The radial and ring shapes remain
 square when constrained by their container.
+Ring and radial values and labels use their rendered text bounds to stay inside the inner arc. Long labels shorten at whole
+character clusters, and the tooltip and accessible meter retain the complete label and value.
 
 **Properties:**
 

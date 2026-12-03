@@ -1,7 +1,7 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, focusRingShorthandInward, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
+import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
@@ -428,21 +428,28 @@ export const styles = css`
      covered by them. Its size never depends on the placement's published available-size variables:
      the placement observes this element, and a size that tracked them would loop. */
   .anchor-boundary { position: absolute; inset: 0; pointer-events: none; }
-  [part='anchor-close'] { display: block; flex: none; margin-inline-start: auto; margin-block-start: var(--lr-space-xs); }
+  [part='anchor-close'] {
+    ${mapAnchorClosePlacement}
+    display: block;
+    flex: none;
+    margin-inline: var(--lr-map-anchor-close-margin, auto 0);
+    margin-block: var(--lr-map-anchor-close-margin, var(--lr-space-xs) 0);
+  }
   [part='anchor'] {
     ${mapOverlayPanelLayer}
     ${mapOverlayPanel}
+    ${mapAnchorSurface}
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: var(--lr-space-m);
+    padding: var(--lr-map-anchor-padding, var(--lr-space-m));
   }
   /* The body scrolls inside the panel, so the close action below it never scrolls away. */
   [part='anchor-body'] {
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
-    overflow: auto;
+    overflow: var(--lr-map-anchor-body-overflow, auto);
     overscroll-behavior: contain;
     padding-inline-end: var(--lr-map-anchor-close-reservation, 0);
   }
@@ -451,7 +458,7 @@ export const styles = css`
   :host([anchor-fill]) [part='anchor-body'] {
     display: flex;
     flex-direction: column;
-    overflow: clip;
+    overflow: var(--lr-map-anchor-body-overflow, clip);
     padding-inline-end: 0;
   }
   :host([anchor-fill]) [part='anchor-body'] ::slotted(*) {
@@ -476,6 +483,7 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    inline-size: var(--lr-map-legend-inline-size, auto);
     max-inline-size: var(--lr-map-legend-max-inline-size, calc(100% - var(--_lr-map-legend-inline-start) - var(--_lr-map-legend-inline-end)));
     max-block-size: var(--lr-map-legend-max-block-size, calc(100% - var(--_lr-map-legend-block-start) - var(--_lr-map-legend-block-end)));
     overflow: auto;
@@ -492,6 +500,7 @@ export const styles = css`
     /* The legend is pinned over the tiles, so it reads as a layer above the map, not a panel
        beside it. */
     box-shadow: var(--lr-map-legend-shadow, var(--lr-shadow-m));
+    font-family: var(--lr-map-legend-font-family, inherit);
     font-size: var(--lr-map-legend-font-size, var(--lr-font-size-xs));
   }
   /* legendClearance='corner': a corner or side placement clears only the control corners in its
@@ -516,7 +525,7 @@ export const styles = css`
   [part='legend']:where([data-placement^='top']) { inset-block-start: var(--_lr-map-legend-block-start); inset-block-end: auto; }
   [part='legend']:where([data-placement$='-end'], [data-placement='end']) { inset-inline-start: auto; inset-inline-end: var(--_lr-map-legend-inline-end); }
   [part='legend']:where([data-placement='top'], [data-placement='bottom']) {
-    inset-inline: var(--_lr-map-legend-inline-start) var(--_lr-map-legend-inline-end); margin-inline: auto; inline-size: fit-content;
+    inset-inline: var(--_lr-map-legend-inline-start) var(--_lr-map-legend-inline-end); margin-inline: auto; inline-size: var(--lr-map-legend-inline-size, fit-content);
   }
   [part='legend']:where([data-placement='start'], [data-placement='end']) {
     inset-block: var(--_lr-map-legend-block-start) var(--_lr-map-legend-block-end); margin-block: auto; block-size: fit-content;
@@ -905,6 +914,64 @@ export const styles = css`
     pointer-events: auto;
     transform: translate(0);
   }
+  .map-layers-control {
+    min-inline-size: 0;
+    max-inline-size: min(var(--lr-size-16rem), calc(100cqi - var(--lr-space-l)));
+    border: var(--lr-map-control-border, var(--lr-border-width-thin) solid var(--lr-color-border));
+    border-radius: var(--lr-map-control-radius, var(--lr-radius));
+    color: var(--lr-map-control-color, var(--lr-color-text));
+    background: var(--lr-map-control-bg, var(--lr-color-surface));
+    box-shadow: var(--lr-map-control-shadow, var(--lr-shadow));
+    font-size: var(--lr-font-size-sm);
+  }
+  [part='layers-trigger'], .map-layers-picker > summary {
+    min-inline-size: var(--lr-icon-button-size);
+    min-block-size: var(--lr-icon-button-size);
+    align-content: center;
+    padding-inline: var(--lr-space-s);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    ${interactiveTransition}
+  }
+  [part='layers-trigger']:hover, .map-layers-picker > summary:hover, .map-layers-option:hover {
+    background: var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet));
+  }
+  [part='layers-trigger']:active, .map-layers-picker > summary:active, .map-layers-option:active {
+    background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet))')});
+  }
+  [part='layers-trigger']:focus-visible, .map-layers-picker > summary:focus-visible {
+    ${focusRingInset}
+  }
+  [part='layers-panel'] {
+    display: grid;
+    max-block-size: 45cqb;
+    overscroll-behavior: contain;
+    overflow: auto;
+    padding: var(--lr-space-xs);
+    gap: var(--lr-space-xs);
+  }
+  [part='layers-panel'] fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  [part='layers-panel'] legend {
+    padding-inline: var(--lr-space-xs);
+    font-weight: var(--lr-font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+  .map-layers-option {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--lr-icon-button-size);
+    padding-inline: var(--lr-space-xs);
+    gap: var(--lr-space-xs);
+    overflow-wrap: anywhere;
+    ${interactiveTransition}
+  }
+  .map-layers-option input { margin: 0; accent-color: var(--lr-color-brand); }
+  .map-layers-picker { margin-inline-start: var(--lr-space-m); }
   .maplibregl-ctrl-attrib {
     position: relative;
     padding: var(--lr-map-attribution-padding, 0 var(--lr-space-xs));
@@ -1040,7 +1107,9 @@ export const styles = css`
     border-radius: var(--lr-map-scale-radius, 0);
     background: var(--lr-color-surface);
     color: var(--lr-map-scale-color, var(--lr-color-text));
-    font-family: var(--lr-font);
+    block-size: var(--lr-map-scale-block-size, auto);
+    box-shadow: var(--lr-map-scale-shadow, none);
+    font-family: var(--lr-map-scale-font-family, var(--lr-font));
     font-size: var(--lr-map-scale-font-size, var(--lr-font-size-xs));
     text-align: center;
     white-space: nowrap;

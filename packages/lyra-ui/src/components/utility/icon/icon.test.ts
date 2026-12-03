@@ -1,3 +1,4 @@
+import { svg } from 'lit';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, aTimeout, oneEvent, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -97,6 +98,24 @@ it('renders custom SVG nodes inside the shadow SVG', async () => {
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('svg > path')).to.exist;
   expect(el.shadowRoot!.querySelector('svg > circle')).to.exist;
+});
+
+it('renders bundled Lit SVG geometry without fetching', async () => {
+  const requests: string[] = [];
+  const restore = stubFetch((url) => {
+    requests.push(url);
+    return Promise.reject(new Error('Bundled geometry should load locally'));
+  });
+  try {
+    const geometry = svg`<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path>
+      <circle cx="12" cy="10" r="2.5"></circle>`;
+    const el = await fixture<LyraIcon>(html`<lr-icon label="Map pin">${geometry}</lr-icon>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('svg > path, svg > circle').length === 2);
+    expect(el.shadowRoot!.querySelector('svg > circle')!.getAttribute('r')).to.equal('2.5');
+    expect(requests).to.deep.equal([]);
+  } finally {
+    restore();
+  }
 });
 
 it('does not clone hyphenated light-DOM custom elements into the SVG namespace', async () => {
@@ -326,6 +345,7 @@ describe('lr-icon icon libraries', () => {
     unregisterIconLibrary('notify-lib');
     unregisterIconLibrary('invalid-resolver');
     unregisterIconLibrary('empty-resolver');
+    unregisterIconLibrary('bundled-icons');
   });
 
   it('registers, looks up, and unregisters a library', () => {
@@ -417,6 +437,89 @@ describe('lr-icon icon libraries', () => {
     await waitUntil(() => seam.fetchState.kind === 'idle');
     expect(partCount(el, '[part="error"]')).to.equal(0);
     expect(partCount(el, '[part="empty"]')).to.equal(0);
+  });
+
+  it('resolves and sanitizes bundled geometry without fetching and mutates private copies', async () => {
+    const raw = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+      '<rect x="2" y="2" width="20" height="20" fill="currentColor"/>' +
+      '<circle cx="12" cy="12" r="4"/><image href="https://icons.test/external.png"/></svg>';
+    let fetches = 0;
+    let mutations = 0;
+    let copiesStartedClean = true;
+    const restore = stubFetch(() => {
+      fetches++;
+      return Promise.reject(new TypeError('bundled icons must not fetch'));
+    });
+    try {
+      registerIconLibrary('bundled-icons', {
+        inlineSvg: true,
+        resolver: (name, family, variant) => name === 'status' && family === 'badge' && variant === 'solid' ? raw : '',
+        mutator: node => {
+          copiesStartedClean &&= !node.hasAttribute('data-instance') && !node.querySelector('[href]');
+          node.setAttribute('data-instance', String(++mutations));
+        },
+      });
+      const first = await fixture<LyraIcon>(html`<lr-icon library="bundled-icons" family="badge" variant="solid" label="Status"></lr-icon>`);
+      const second = await fixture<LyraIcon>(html`<lr-icon library="bundled-icons" family="badge" variant="solid"></lr-icon>`);
+      const loaded = oneEvent(first, 'lr-load');
+      first.name = 'status';
+      expect(((await loaded).detail as { src: string }).src).to.equal('status');
+      const secondLoaded = oneEvent(second, 'lr-load');
+      second.name = 'status';
+      await secondLoaded;
+      expect(mutations).to.equal(2);
+      expect(fetches).to.equal(0);
+      expect(copiesStartedClean).to.equal(true);
+      expect(partCount(first, '[part="svg"] rect[fill="currentColor"]')).to.equal(1);
+      expect(partCount(first, '[part="svg"] circle')).to.equal(1);
+      expect(first.shadowRoot!.querySelector('[part="svg"]')!.getAttribute('data-instance')).to.equal('1');
+      expect(second.shadowRoot!.querySelector('[part="svg"]')!.getAttribute('data-instance')).to.equal('2');
+      await expect(first).to.be.accessible();
+    } finally {
+      restore();
+    }
+  });
+
+  it('rejects bundled SVG over the UTF-8 byte limit before rendering or mutating it', async () => {
+    const raw = '<svg xmlns="http://www.w3.org/2000/svg"><desc>' + 'é'.repeat(530_000) + '</desc></svg>';
+    let mutations = 0;
+    registerIconLibrary('bundled-icons', {
+      inlineSvg: true,
+      resolver: () => raw,
+      mutator: () => { mutations++; },
+    });
+    const el = await fixture<LyraIcon>(html`<lr-icon library="bundled-icons"></lr-icon>`);
+    const errored = oneEvent(el, 'lr-error');
+    el.name = 'oversized';
+    const { src, error } = (await errored).detail as { src: string; error: { reason: string } };
+    expect(src).to.equal('oversized');
+    expect(error.reason).to.equal('too-large');
+    expect(mutations).to.equal(0);
+    expect(partCount(el, '[part="svg"]')).to.equal(0);
+  });
+
+  it('ignores a bundled icon resolution superseded by a new name', async () => {
+    let finishSlow: ((raw: string) => void) | undefined;
+    let requestedSlow = false;
+    const slow = new Promise<string>(resolve => { finishSlow = resolve; });
+    registerIconLibrary('bundled-icons', {
+      inlineSvg: true,
+      resolver: name => {
+        if (name !== 'slow') return RECT_SVG;
+        requestedSlow = true;
+        return slow;
+      },
+    });
+    const el = await fixture<LyraIcon>(html`<lr-icon library="bundled-icons" name="slow"></lr-icon>`);
+    await waitUntil(() => requestedSlow);
+    const loaded = oneEvent(el, 'lr-load');
+    el.name = 'current';
+    expect(((await loaded).detail as { src: string }).src).to.equal('current');
+    finishSlow?.(CIRCLE_SVG);
+    await slow;
+    await el.updateComplete;
+    expect(partCount(el, '[part="svg"] rect')).to.equal(1);
+    expect(partCount(el, '[part="svg"] circle')).to.equal(0);
   });
 
   it('resolves a library icon through the resolver and renders the sanitized SVG', async () => {

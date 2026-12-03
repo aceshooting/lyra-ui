@@ -1584,3 +1584,26 @@ describe('lr-table page-size selector', () => {
     expect([el.pageSize, el.page, sizeSelect(el)!.value]).to.deep.equal([10, 2, '10']);
   });
 });
+
+it('keeps refreshing rows painted and inert while exposing grid busy state', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Scores" filterable
+    selection-mode="multiple" loading-appearance="refresh" .rows=${rows} .columns=${columns}
+    .rowKey=${(row: Row) => row.id}></lr-table>`);
+  const row = el.rowElement('a')!;
+  const grid = el.shadowRoot!.querySelector<HTMLElement>('[role="grid"]')!;
+  await focusByKeyboard(row);
+  el.loading = true;
+  await el.updateComplete;
+  expect(el.rowElement('a') === row).to.equal(true);
+  expect(grid.getAttribute('aria-busy')).to.equal('true');
+  expect(grid.querySelector('tbody')!.inert).to.equal(true);
+  expect(parseFloat(getComputedStyle(grid.querySelector('tbody')!).opacity)).to.be.lessThan(1);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('filter');
+  row.click();
+  expect(el.selectedRowKeys.size).to.equal(0);
+  el.loading = false;
+  await el.updateComplete;
+  expect(grid.querySelector('tbody')!.inert).to.equal(false);
+  row.click();
+  expect(el.selectedRowKeys.has('a')).to.equal(true);
+});

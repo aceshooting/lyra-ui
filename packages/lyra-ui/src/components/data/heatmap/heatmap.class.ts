@@ -7,7 +7,7 @@ export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMat
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, nothing, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -18,7 +18,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange, minMax } from '../../../internal/numbers.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
-import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import { readIntersecting, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
@@ -44,6 +44,7 @@ import {
   buildCalendarGrid,
   parseIsoDate,
   quartileBucket,
+  recentCalendarWeeks,
   type CalendarCell,
   type CalendarDay,
 } from './calendar-grid.js';
@@ -949,6 +950,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * summary already names the value label independently of the legend.
    */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
+  /** Omits the visible legend caption while retaining the value label in the accessible summary. */
+  @property({ type: Boolean, attribute: 'without-legend-caption', reflect: true }) withoutLegendCaption = false;
 
   private _legendPlacement: LyraHeatmapLegendPlacement = 'bottom';
   /**
@@ -1116,6 +1119,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * only; now applies to calendar mode too.
    */
   @property({ type: Boolean, attribute: 'fit-to-width' }) fitToWidth = false;
+  /**
+   * With `fitToWidth`, keeps the newest whole calendar weeks that fit at the effective
+   * minimum cell size. At least one week remains visible when there are dates.
+   * Ignored in matrix mode or with a custom calendar `data.columnX`.
+   */
+  @property({ type: Boolean, attribute: 'fit-calendar-window' }) fitCalendarWindow = false;
   private _maxCellSize?: number;
 
   /**
@@ -1483,7 +1492,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * `onCalendarKeyDown()` independently would redo that work 2-4x for a
    * single hover/click/keydown.
    */
-  private cachedCalendarGrid = buildCalendarGrid(this.calendarDays);
+  private fullCalendarGrid = buildCalendarGrid(this.calendarDays);
+  private cachedCalendarGrid = this.fullCalendarGrid;
+  private calendarWindowChanged = false;
   private lastUpdatedLocale?: string;
   private cachedCalendarSortedValues: number[] = [];
   private cachedCalendarCellsByPos = new Map<string, CalendarCell>();
@@ -1605,6 +1616,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Server-rendered host semantics arrive as attributes during upgrade. A value
+    // recorded by the server still belongs to the component unless the author replaced it.
+    if (!this.hasUpdated) {
+      if (this.authorRole === this.getAttribute('data-generated-role')) this.authorRole = null;
+      if (this.authorAriaLabel === this.getAttribute('data-generated-aria-label')) this.authorAriaLabel = null;
+    }
     if (this.matrixSource && !this.matrixController) this.requestUpdate('matrixSource');
     this.sourceNeedsConfigure = true;
     this.refreshAccessibleTargetSize();
@@ -1637,9 +1654,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         ) {
           return;
         }
-        const entry = entries.find((candidate) => candidate.target === this);
-        if (!entry || entry.isIntersecting === this.canvasVisible) return;
-        this.canvasVisible = entry.isIntersecting;
+        const visible = readIntersecting(entries, this);
+        if (visible === undefined || visible === this.canvasVisible) return;
+        this.canvasVisible = visible;
         if (this.canvasVisible && this.drawDirty) this.scheduleDraw();
       });
       this.intersectionObserver = observer;
@@ -1715,10 +1732,35 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ) {
       this.rebuildBoundedDecorations();
     }
+    // Inherited locale changes schedule an update without changing the locale property.
+    const locale = this.effectiveLocale;
+    const wasWindowed = this.cachedCalendarGrid !== this.fullCalendarGrid;
+    const calendarDataChanged = changed.has('data') || changed.has('maxCells') || changed.has('locale') ||
+      changed.has('fitCalendarWindow') || changed.has('fitToWidth') ||
+      this.lastUpdatedLocale !== locale || !this.hasUpdated;
+    if (calendarDataChanged) {
+      this.fullCalendarGrid = buildCalendarGrid(
+        this.calendarDays,
+        this.normalizedFirstDayOfWeek,
+        this.calendarMonthLabelText,
+        locale,
+        this.cellBudget,
+        this.calendarWindowEnabled,
+      );
+      this.cachedCalendarSortedValues = this.fullCalendarGrid.cells
+        .map((cell) => cell.value)
+        .filter((value) => !this.isNoData(value))
+        .sort((a, b) => a - b);
+    }
+    const visibleWeeks = this.visibleCalendarWeeks();
+    this.calendarWindowChanged = visibleWeeks !== this.cachedCalendarGrid.weekCount &&
+      (this.calendarWindowEnabled || wasWindowed);
+    const focusedDate = this.calendarWindowChanged && !calendarDataChanged &&
+      this.focusedCell && 'week' in this.focusedCell ? this.focusedCell.date : undefined;
     const accessibleModeChanged =
       changed.has('accessibleCells') && this.hasUpdated;
     const collectionChanged =
-      changed.has('data') || changed.has('maxCells') || changed.has('cellInteractive');
+      changed.has('data') || changed.has('maxCells') || changed.has('cellInteractive') || this.calendarWindowChanged;
     const activeRenderedControl =
       collectionChanged || accessibleModeChanged
         ? (shadowFocusTarget(this) as HTMLElement | null)
@@ -1759,21 +1801,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       this.hoverCell = null;
       this.liveText = '';
     }
-    // Inherited locale changes schedule an update without changing the locale property.
-    const locale = this.effectiveLocale;
-    if (changed.has('data') || changed.has('maxCells') || changed.has('locale') ||
-      this.lastUpdatedLocale !== locale || !this.hasUpdated) {
-      this.cachedCalendarGrid = buildCalendarGrid(
-        this.calendarDays,
-        this.normalizedFirstDayOfWeek,
+    if (calendarDataChanged || this.calendarWindowChanged) {
+      this.cachedCalendarGrid = recentCalendarWeeks(
+        this.fullCalendarGrid,
+        visibleWeeks,
         this.calendarMonthLabelText,
         locale,
-        this.cellBudget
       );
-      this.cachedCalendarSortedValues = this.cachedCalendarGrid.cells
-        .map((cell) => cell.value)
-        .filter((value) => !this.isNoData(value))
-        .sort((a, b) => a - b);
       this.cachedCalendarCellsByPos = new Map(
         this.cachedCalendarGrid.cells.map((cell) => [
           `${cell.week}:${cell.weekday}`,
@@ -1788,6 +1822,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         { length: weekCount * 7 },
         (_, index) => isoDateAtOffset(firstWeekStart, index)
       );
+    }
+    if (focusedDate && !activeAccessibleCell) {
+      const index = this.cachedCalendarDateByPos.indexOf(focusedDate);
+      if (index >= 0) {
+        this.focusedCell = this.calendarPos(Math.floor(index / 7), index % 7);
+        this.liveText = this.resolveCellText(this.focusedCell);
+      }
     }
     // The gradient is read by `[part="legend"]`'s bar and by nothing else, so a hidden legend
     // skips the write entirely (and clears a previous one when it is turned off at runtime).
@@ -1954,10 +1995,18 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.generatedAriaLabel = generatedAriaLabel;
     this.syncingGeneratedSemantics = true;
     try {
-      if (this.authorRole === null && this.getAttribute('role') !== 'group')
+      if (this.authorRole === null && this.getAttribute('role') !== 'group') {
         this.setAttribute('role', 'group');
-      if (this.authorAriaLabel === null && this.getAttribute('aria-label') !== generatedAriaLabel)
+        if (isServer) this.setAttribute('data-generated-role', 'group');
+      }
+      if (this.authorAriaLabel === null && this.getAttribute('aria-label') !== generatedAriaLabel) {
         this.setAttribute('aria-label', generatedAriaLabel);
+        if (isServer) this.setAttribute('data-generated-aria-label', generatedAriaLabel);
+      }
+      if (!isServer) {
+        this.removeAttribute('data-generated-role');
+        this.removeAttribute('data-generated-aria-label');
+      }
     } finally {
       this.syncingGeneratedSemantics = false;
     }
@@ -2160,7 +2209,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
     const source =
       this.effectiveMode === 'calendar'
-        ? this.cachedCalendarGrid.cells.map((cell) => cell.value)
+        ? this.fullCalendarGrid.cells.map((cell) => cell.value)
         : this.matrixValues.flat();
     return minMax(source.filter((v) => !this.isNoData(v)));
   }
@@ -2231,6 +2280,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         'domain',
         'midpoint',
         'fitToWidth',
+        'fitCalendarWindow',
         'rowLabelWidth',
         'colLabelHeight',
         'colLabelRotation',
@@ -2253,10 +2303,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         // Same for a matrix-mode fill or fitBlock, which wrap the canvas in the scrollport too.
         'fill',
         'fitBlock',
-      ].some((name) => changed.has(name)) || localeChanged
+      ].some((name) => changed.has(name)) || localeChanged || this.calendarWindowChanged
     ) {
       const focusOnly =
-        !localeChanged && changed.has('focusedCell') &&
+        !localeChanged && !this.calendarWindowChanged && changed.has('focusedCell') &&
         [...changed.keys()].every(
           (key) => key === 'focusedCell' || key === 'liveText'
         );
@@ -2269,7 +2319,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         return;
       const smallSelection = this.pendingSelectionRepaint;
       const onlySelectionAndFocus = [...changed.keys()].every(key => ['selectedCells', 'focusedCell', 'liveText'].includes(String(key)));
-      const repainted = !localeChanged && smallSelection !== undefined && onlySelectionAndFocus &&
+      const repainted = !localeChanged && !this.calendarWindowChanged && smallSelection !== undefined && onlySelectionAndFocus &&
         (!changed.has('focusedCell') || this.repaintFocusRing(changed.get('focusedCell') as CellPos | null | undefined)) &&
         smallSelection.every(pos => this.repaintCell(pos));
       this.pendingSelectionRepaint = undefined;
@@ -2633,6 +2683,23 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return this.calendarSpacing().cellSize;
   }
 
+  private get calendarWindowEnabled(): boolean {
+    return this.effectiveMode === 'calendar' && this.fitCalendarWindow && this.fitToWidth && !this.calendarColumnX;
+  }
+
+  private calendarGap(raw: number | undefined, size: number): number {
+    return raw === undefined ? CAL_GAP : finiteRange(raw, CAL_GAP, 0, Math.max(0, size - 1));
+  }
+
+  private visibleCalendarWeeks(): number {
+    const { weekCount } = this.fullCalendarGrid;
+    // The first browser render adopts the same grid as SSR before the canvas measures its host.
+    if (!this.hasUpdated || !this.calendarWindowEnabled || !weekCount || !this.clientWidth) return weekCount;
+    const minSize = Math.max(this.clampFitCellSize(FIT_MIN_CELL), this.accessibleCells ? this.accessibleTargetSizePx : 0);
+    const pitch = minSize + this.calendarGap(this.explicitCalendarSpacing('cellGapX'), minSize);
+    return Math.max(1, Math.min(weekCount, Math.floor((this.clientWidth - this.calendarPadLeft) / pitch)));
+  }
+
   /**
    * Resolved calendar cell size plus spacing. Unless the consumer explicitly set `cellGapX`,
    * `cellGapY` or `cellRadius`, the gaps are calendar mode's original `CAL_GAP` and the radius
@@ -2651,29 +2718,31 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const rawGapX = this.explicitCalendarSpacing('cellGapX');
     const rawGapY = this.explicitCalendarSpacing('cellGapY');
     const rawRadius = this.explicitCalendarSpacing('cellRadius');
-    const boundGap = (raw: number | undefined, size: number): number =>
-      raw === undefined ? CAL_GAP : finiteRange(raw, CAL_GAP, 0, Math.max(0, size - 1));
     let size: number;
     if (this.fitToWidth && weekCount > 0) {
       // Unlike matrix mode's contiguous cells, calendar columns are spaced
       // `cellSize + gap` apart (see `columnXFor()`), so the gap has to be
       // subtracted back out here — otherwise the painted width would overshoot
       // `hostWidth` by `weekCount * gap` (every column's gap, once each).
-      const fitGap = boundGap(rawGapX, this.cellSize);
+      const fitGap = this.calendarGap(rawGapX, this.cellSize);
       const hostWidth =
         this.clientWidth ||
         this.calendarPadLeft + weekCount * (this.cellSize + fitGap);
-      size = this.clampFitCellSize(
-        (hostWidth - this.calendarPadLeft) / weekCount - fitGap
-      );
+      const pitch = (hostWidth - this.calendarPadLeft) / weekCount;
+      // The window counts each column using its resolved gap. Invert that same pitch
+      // when the gap can grow with the size, so the resulting columns still fit.
+      const fittedSize = this.calendarWindowEnabled && rawGapX !== undefined
+        ? Math.max(pitch - finiteRange(rawGapX, CAL_GAP, 0), (pitch + 1) / 2)
+        : pitch - fitGap;
+      size = this.clampFitCellSize(fittedSize);
     } else {
       size = this.cellSize;
     }
     if (this.accessibleCells) size = Math.max(size, this.accessibleTargetSizePx);
     return {
       cellSize: size,
-      gapX: boundGap(rawGapX, size),
-      gapY: boundGap(rawGapY, size),
+      gapX: this.calendarGap(rawGapX, size),
+      gapY: this.calendarGap(rawGapY, size),
       radius: rawRadius === undefined ? 0 : finiteRange(rawRadius, 0, 0, size / 2),
     };
   }
@@ -2906,6 +2975,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (this.calendarWeekdayLabelWidth === 'auto') {
       this.resolvedCalendarWeekdayLabelWidth =
         this.measureCalendarWeekdayLabelWidth(cs, firstWeekStart);
+    }
+    if (this.calendarWindowEnabled && weekCount !== this.visibleCalendarWeeks()) {
+      this.scheduleAfterUpdate(() => this.requestUpdate(), 'heatmap-calendar-window-measure');
+      return;
     }
     const spacing = this.calendarSpacing();
     const cellSize = spacing.cellSize;
@@ -3337,10 +3410,15 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       cellRadius: spacing.radius,
       weekCount,
       firstDayOfWeek: this.normalizedFirstDayOfWeek,
+      ...(this.calendarWindowEnabled && weekCount > 0 ? {
+        visibleStart: this.cachedCalendarDateByPos[0]!,
+        visibleEnd: this.cachedCalendarDateByPos[weekCount * 7 - 1]!,
+      } : {}),
     };
     const previous = this.lastPaintedCalendarGeometry;
     if (
       previous &&
+      previous.visibleStart === next.visibleStart &&
       (Object.keys(next) as (keyof LyraHeatmapCalendarGeometry)[]).every(
         (key) => previous[key] === next[key]
       )
@@ -4133,6 +4211,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private selectedPositions = new Map<string, CellPos>();
+  private hiddenCalendarSelection: readonly CalendarCellPos[] = [];
   @state() private selectionPreview?: ReadonlyMap<string, CellPos>;
   private selectionAnchor: CellPos | null = null;
   private selectionRangeBase?: ReadonlyMap<string, CellPos>;
@@ -4175,6 +4254,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const dates = input.length && this.effectiveMode === 'calendar'
       ? new Map(this.accessibleCellPositions().map((pos) => [this.accessibleCellIdentity(pos), pos]))
       : undefined;
+    const hidden = new Map<string, CalendarCellPos>();
+    const hiddenStart = this.fullCalendarGrid.firstWeekStart.getTime();
+    const visibleStart = this.cachedCalendarGrid.firstWeekStart.getTime();
     for (let index = 0; index < Math.min(input.length, MAX_HEATMAP_CELLS); index++) {
       const cell = input[index];
       if (!cell || typeof cell !== 'object') continue;
@@ -4183,8 +4265,17 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         : (Number.isInteger(cell.row) && Number.isInteger(cell.col)
           ? this.accessibleCellAtKey(`matrix-${cell.row}-${cell.col}`) : undefined);
       if (pos) positions.set(this.accessibleCellKey(pos), pos);
+      else if (dates && hiddenStart < visibleStart && typeof cell.date === 'string') {
+        const time = parseIsoDate(cell.date).getTime();
+        if (time >= hiddenStart && time < visibleStart) {
+          const day = (time - hiddenStart) / MS_PER_DAY;
+          const week = Math.floor(day / 7) - (this.fullCalendarGrid.weekCount - this.cachedCalendarGrid.weekCount);
+          hidden.set(cell.date, { date: cell.date, week, weekday: day % 7 });
+        }
+      }
     }
     this.selectedPositions = positions;
+    this.hiddenCalendarSelection = [...hidden.values()];
   }
 
   private selectionCoordinates(pos: CellPos): { row: number; col: number } {
@@ -4195,7 +4286,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (positions.size === this.selectedPositions.size &&
       [...positions.keys()].every((key) => this.selectedPositions.has(key))) return;
     this.proposedSelectionKeys = new Set(positions.keys());
-    const selectedCells = [...positions.values()]
+    const selectedCells = [...this.hiddenCalendarSelection, ...positions.values()]
       .sort((a, b) => {
         const first = this.selectionCoordinates(a);
         const second = this.selectionCoordinates(b);
@@ -5206,7 +5297,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // it had while this template was still written inline in `render()`.
     return html`<div part="legend">
           ${this.renderLegendScale(range)}
-          <span part="legend-value-label">${this.localizedValueLabel()}</span>
+          ${this.withoutLegendCaption ? nothing : html`<span part="legend-value-label">${this.localizedValueLabel()}</span>`}
           ${labeledAnnotations.map(
             (a) =>
               html`<span part="legend-annotation"
@@ -5221,7 +5312,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (this.matrixSource) return this.matrixController ? renderSource(this as unknown as HeatmapSourceHost) : html`<div part="source-status">${this.localize('loading')}</div>`;
     const range = this.cachedValueRange;
     const projectionDescription = this.projectionDescription();
-    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));
+    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.withoutLegendCaption, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));
     const legendFirst = this.legendPlacement === 'top';
     return html`
       <div

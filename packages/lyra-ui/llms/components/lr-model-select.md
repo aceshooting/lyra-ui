@@ -9,13 +9,15 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 52 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-model-select`
+
+Set `searchable` with `allow-custom` omitted to filter options by model ID or label and commit only enabled catalog choices. The selected model stays visible across filtered pages and a localized announcement reports the match count. For a provider with more than 1,024 models, listen to `lr-input` events with a defined `detail.query`, search the full catalog in the host or provider, and assign up to 1,024 matching rows to `.catalog`. Discard stale asynchronous responses when a newer query arrives. The empty query requests the initial page.
 
 Popup sizing uses the available space reported by `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`.
 
@@ -254,6 +256,10 @@ both modes), `option`, `option-icon` (an object-shaped catalog row's optional de
 icon), `option-label`, `option-badge` (the "not in catalog" badge on a synthetic stale-value row),
 `empty` (the no-matching-models message), `expand-icon` (the dropdown chevron, present in both modes), `hint` (the hint
 message), `error` (the error message)
+
+The listbox and option rows share `--lr-select-listbox-padding`, `--lr-select-option-padding`,
+`--lr-select-option-min-block-size` and `--lr-select-option-radius` with `lr-select` and `lr-combobox`.
+Unset, the popup keeps its existing padding and radius.
 
 **Themeable custom properties:** `--lr-model-select-trigger-padding` (default
 `var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline)`) —

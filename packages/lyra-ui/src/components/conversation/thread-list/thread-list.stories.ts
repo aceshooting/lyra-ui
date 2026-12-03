@@ -758,3 +758,16 @@ export const DraggableRows: Story = {
     </div>
   `,
 };
+
+export const OptionalRowMetadata: Story = {
+  render: () => html`
+    <lr-thread-list grouping="none"
+      .threads=${[
+        { id: 'research', title: 'Research notes' },
+        { id: 'planning', title: 'Project planning' },
+      ]}
+      .renderMeta=${(thread: LyraChatThread) =>
+        thread.id === 'research' ? html`<strong>Research</strong>` : html``}
+    ></lr-thread-list>
+  `,
+};

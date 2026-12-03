@@ -1,6 +1,7 @@
 import { sinkTexts } from '../../../../test/announcements.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
-import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import '../../../translations/ar/data.js';
+import '../../../translations/ar/shared.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
 import '../../lr-empty.js';
@@ -36,8 +37,6 @@ function transformCoordinates(value: string): [number, number] {
   const match = value.match(/^translate\(([-\d.]+)px(?:,\s*([-\d.]+)px)?\)$/);
   return match ? [Number(match[1]), Number(match[2] ?? 0)] : [Number.NaN, Number.NaN];
 }
-
-expectLocaleFallback('ar', ['flowCanvasLabel', 'flowCanvasSummary', 'flowEdge', 'flowInputHandle', 'flowOutputHandle', 'noData']);
 
 it('preserves flow fit centering for zero and sub-unit extents', () => {
   const zoomBounds = { min: 0.25, max: 10 };
@@ -3812,6 +3811,12 @@ describe('localized numeric output', () => {
     expect(el.shadowRoot!.querySelector('[part="live-region"]')!.textContent!.trim()).to.equal(
       `${number.format(1234.5)}|${number.format(9877.5)}|Alpha`,
     );
+    el.addEventListener('lr-node-move', () => {
+      el.nodes = [{ id: 'a', accessibleLabel: 'Updated', position: { x: 10, y: 20 } }];
+    }, { once: true });
+    control.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true }));
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="live-region"]')!.textContent!.trim() ===
+      `${number.format(10)}|${number.format(20)}|Updated`, 'announced the controlled position');
   });
 });
 

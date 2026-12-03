@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -48,7 +48,8 @@ into the cycle error is announced assertively. If `valueFormatter` throws, the v
 default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so node and
-link labels keep their token font size at any width. Set `--lr-sankey-height` to change the
+link labels keep their token font size at any width. Labels use the available stage gap. Set
+`--lr-sankey-label-max-size` to cap their inline size. Set `--lr-sankey-height` to change the
 plot's block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
 Tab enters the plot at its first node. The arrow keys move through nodes and then links.

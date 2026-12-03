@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'ယခင်ဆလိုက်',
   pptxViewerNextSlide: 'နောက်ဆလိုက်',
   pptxViewerSlideOf: 'စုစုပေါင်း {total} ဆလိုက်အနက် {current} ခုမြောက်',
+  openapiViewerTryIt: 'စမ်းကြည့်ပါ',
   documentViewerLabel: 'စာတမ်းကြည့်ကိရိယာ',
   documentViewerMissingSanitizer: 'ဘေးကင်းစွာပြသရန် ဤကြည့်ကိရိယာတွင် ရွေးချယ်နိုင်သော "dompurify" ပက်ကေ့ဂျ် ထည့်သွင်းထားရန် လိုအပ်သည်။',
   docxViewerLabel: 'Word စာတမ်း',

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { tag } from '../../../internal/prefix.js';
-import { seriesPalette, type LyraChart, type LyraChartAnnotation, type LyraChartSeries } from '../../lr-chart.js';
+import { createSeriesColorScale, seriesPalette, type LyraChart, type LyraChartAnnotation, type LyraChartSeries } from '../../lr-chart.js';
 
 const meta: Meta = {
   title: 'Charts/Chart',
@@ -10,6 +10,34 @@ const meta: Meta = {
 };
 export default meta;
 type Story = StoryObj;
+
+export const RankedSeriesColors: Story = {
+  render: () => {
+    const scale = createSeriesColorScale(['Search', 'Referral', 'Direct', 'Email'], { maxNamed: 2 });
+    const filtered = ['Referral', 'Email', 'Direct'];
+    const totals = new Map<string, number>();
+    for (const key of filtered) {
+      const group = scale.fold(key);
+      totals.set(group, (totals.get(group) ?? 0) + 1);
+    }
+    const keys = [...totals.keys()];
+    return html`<lr-chart type="doughnut" label="Visits by source" legend-mode="datum"
+      .labels=${keys.map(key => key === scale.otherKey ? 'Other' : key)}
+      .datasets=${[{ label: 'Visits', data: [...totals.values()], color: keys.map(scale.colorOf) }]}></lr-chart>`;
+  },
+};
+
+export const SliceFormatterShares: Story = {
+  render: () => {
+    const percent = new Intl.NumberFormat('en', { style: 'percent' });
+    const formatter: NonNullable<LyraChart['formatter']> = ({ surface, value, percentage }) =>
+      (surface === 'tooltip' || surface === 'table') && percentage !== undefined
+        ? `${value} (${percent.format(percentage)})` : String(value);
+    return html`<lr-chart type="doughnut" locale="en" label="Visits by source" with-data-table
+      .labels=${['Search', 'Referral']} .datasets=${[{ label: 'Visits', data: [60, 40] }]}
+      .formatter=${formatter}></lr-chart>`;
+  },
+};
 
 export const CategoryLegends: Story = {
   parameters: {
@@ -560,7 +588,7 @@ export const AnnotationsCanary: Story = {
         .datasets=${annotationCanarySeries}
         .annotations=${annotationCanaryAnnotations}
       ></lr-chart>
-      <p>Expected: a 60 ms target line and a 0–24 ms fast-response band.</p>
+      <p>The 60 ms target and 0–24 ms band use outlined labels so the plot stays visible around each glyph.</p>
     </div>
   `,
 };
@@ -719,4 +747,32 @@ export const DenseLegendTokens: Story = {
         --lr-chart-legend-swatch-radius: var(--lr-radius-pill);
       " .labels=${['Q1', 'Q2', 'Q3']} .datasets=${series}></lr-chart>`;
   },
+};
+
+export const ZoomIntoDailyCategories: Story = {
+  render: () => {
+    const labels = Array.from({ length: 365 }, (_, index) => `Day ${index + 1}`);
+    const datasets = Array.from({ length: 8 }, (_, series) => ({
+      label: `Station ${series + 1}`,
+      data: labels.map((_day, index) => 10 + Math.round(8 * Math.sin(index / 10 + series))),
+    }));
+    return html`<lr-chart type="bar" label="Daily station observations" stacked zoomable
+      data-table-toggle .labels=${labels} .datasets=${datasets}></lr-chart>`;
+  },
+};
+
+export const FullCategoryResolution: Story = {
+  render: () => {
+    const data = Array.from({ length: 1_200 }, (_, index) => 12 + Math.round(8 * Math.sin(index / 20)));
+    return html`<lr-chart label="Hourly counts" type="line" sampling="none" max-records="30" data-table-toggle
+      .labels=${data.map((_value, index) => String(index))} .datasets=${[{ label: 'Count', data }]}></lr-chart>`;
+  },
+};
+
+export const ThemedRawScatter: Story = {
+  render: () => html`<lr-chart label="Scatter observations" type="scatter" .config=${{
+    data: { datasets: [{ label: 'Observations', data: [{ x: 1, y: 3 }, { x: 2, y: 5 }],
+      pointBackgroundColor: ['var(--lr-color-brand)', 'var(--lr-color-danger)'],
+      pointBorderColor: 'var(--lr-color-text)', pointRadius: 6 }] },
+  }}></lr-chart>`,
 };

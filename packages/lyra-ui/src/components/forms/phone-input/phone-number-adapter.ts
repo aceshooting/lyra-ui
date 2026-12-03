@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { hasPeerMethods, resolveOptionalPeerCapability } from '../../../internal/optional-peer-capabilities.js';
 
 /** Decorator-free adapter types, loader and helpers, so importing the loader skips the class. */
@@ -222,7 +223,7 @@ const MAX_PHONE_COUNTRIES = 512;
 
 /** Validate and copy public country metadata without trusting iteration or property getters. */
 export function normalizeCountryCatalog(source: unknown): readonly LyraPhoneCountry[] {
-  if (!Array.isArray(source)) return Object.freeze([]);
+  if (!isRuntimeArray(source)) return Object.freeze([]);
   const rows: LyraPhoneCountry[] = [];
   const seen = new Set<string>();
   let length = 0;

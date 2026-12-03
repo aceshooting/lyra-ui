@@ -32,6 +32,27 @@ export const Default: Story = {
     </lr-map>`,
 };
 
+/** Pan the map so the coordinate approaches an edge to see the arrow follow placement. */
+export const CoordinateArrow: Story = {
+  render: () => html`
+    <lr-map label="Map with a coordinate callout" style="block-size: 20rem" .mapStyle=${LYRA_MAP_EMPTY_STYLE}>
+      <lr-map-anchor slot="anchors" open closable arrow label="Place details" .lngLat=${[0, 0] as const}>
+        <p>Pan the map to move this callout.</p>
+      </lr-map-anchor>
+    </lr-map>`,
+};
+
+export const ThemedSurface: Story = {
+  render: () => html`
+    <lr-map label="Map with an anchored detail card" style="block-size: 20rem" .mapStyle=${LYRA_MAP_EMPTY_STYLE}>
+      <lr-map-anchor slot="anchors" open closable label="Place details" .lngLat=${[0, 0] as const}
+        style="--lr-map-anchor-bg: var(--lr-color-surface-raised); --lr-map-anchor-radius: var(--lr-radius-container); --lr-map-anchor-shadow: var(--lr-shadow-l); --lr-map-anchor-padding: var(--lr-space-s); --lr-map-anchor-close-position: absolute; --lr-map-anchor-close-inset-block-start: var(--lr-space-xs); --lr-map-anchor-close-inset-inline-end: var(--lr-space-xs); --lr-map-anchor-close-margin: 0; --lr-map-anchor-close-reservation: var(--lr-icon-button-size)">
+        <strong>Place details</strong>
+        <p>A panel with the close action next to its heading.</p>
+      </lr-map-anchor>
+    </lr-map>`,
+};
+
 const DETAILS_RECIPE = html`<style>
   lr-map-anchor.details::part(body) { display: flex; flex-direction: column; overflow: hidden; }
   .detail-card { display: flex; flex-direction: column; min-block-size: 0; }
@@ -168,4 +189,22 @@ export const FixedHeaderDetails: Story = {
         ${detailCard('Place', 45)}
       </lr-map-anchor>
     </lr-map>`,
+};
+
+/** A single map listener can release external resources belonging to any removed child. */
+export const RemovalNotification: Story = {
+  render: () => html`<section>
+    <button type="button" @click=${(event: Event) => {
+      const section = (event.currentTarget as HTMLElement).closest('section');
+      section?.querySelector('lr-map-anchor')?.remove();
+    }}>Remove detail panel</button>
+    <lr-map label="Map with a removable panel" .mapStyle=${LYRA_MAP_EMPTY_STYLE} style="block-size:20rem"
+      @lr-map-anchor-disconnect=${(event: LyraMapAnchorEventMap['lr-map-anchor-disconnect']) => {
+        const output = (event.currentTarget as HTMLElement).closest('section')?.querySelector('output');
+        if (output) output.textContent = `Removed: ${event.detail.anchor.getAttribute('label')}`;
+      }}>
+      <lr-map-anchor slot="anchors" label="Place details" open .lngLat=${[0, 0] as const}>Place details</lr-map-anchor>
+    </lr-map>
+    <output></output>
+  </section>`,
 };

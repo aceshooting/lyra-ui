@@ -1241,6 +1241,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
   'lr-diff-view': LyraDiffViewReactProps;
@@ -1256,6 +1257,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelReactProps;
   'lr-drop-zone': LyraDropZoneReactProps;
   'lr-dropdown': LyraDropdownReactProps;
+  'lr-duration-input': LyraDurationInputReactProps;
   'lr-dropdown-item': LyraDropdownItemReactProps;
   'lr-ebook-viewer': LyraEbookViewerReactProps;
   'lr-element-picker': LyraElementPickerReactProps;
@@ -1283,6 +1285,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusReactProps;
   'lr-format-bytes': LyraFormatBytesReactProps;
   'lr-format-date': LyraFormatDateReactProps;
+  'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
   'lr-gauge': LyraGaugeReactProps;
@@ -1348,8 +1351,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListReactProps;
   'lr-node-palette': LyraNodePaletteReactProps;
   'lr-notebook-viewer': LyraNotebookViewerReactProps;
+  'lr-notification-list': LyraNotificationListReactProps;
   'lr-number-input': LyraNumberInputReactProps;
   'lr-number-ticker': LyraNumberTickerReactProps;
+  'lr-openapi-viewer': LyraOpenapiViewerReactProps;
   'lr-option': LyraOptionReactProps;
   'lr-otp-input': LyraOtpInputReactProps;
   'lr-page': LyraPageReactProps;
@@ -1387,6 +1392,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentReactProps;
   'lr-rating': LyraRatingReactProps;
   'lr-realtime-session': LyraRealtimeSessionReactProps;
+  'lr-recurrence-input': LyraRecurrenceInputReactProps;
   'lr-relative-time': LyraRelativeTimeReactProps;
   'lr-reorder-item': LyraReorderItemReactProps;
   'lr-reorder-list': LyraReorderListReactProps;
@@ -1404,6 +1410,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartReactProps;
   'lr-scroller': LyraScrollerReactProps;
   'lr-segmented': LyraSegmentedReactProps;
+  'lr-section-nav': LyraSectionNavReactProps;
   'lr-select': LyraSelectReactProps;
   'lr-selection-toolbar': LyraSelectionToolbarReactProps;
   'lr-sequence-playback': LyraSequencePlaybackReactProps;
@@ -1443,6 +1450,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaReactProps;
   'lr-thinking-panel': LyraThinkingPanelReactProps;
   'lr-thread-list': LyraThreadListReactProps;
+  'lr-tile-map': LyraTileMapReactProps;
   'lr-time-input': LyraTimeInputReactProps;
   'lr-time-range': LyraTimeRangeReactProps;
   'lr-time-zone-picker': LyraTimeZonePickerReactProps;
@@ -1702,6 +1710,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
   'lr-diff-view': LyraComponentTypeMap['lr-diff-view']['element'];
@@ -1717,6 +1726,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraComponentTypeMap['lr-drilldown-panel']['element'];
   'lr-drop-zone': LyraComponentTypeMap['lr-drop-zone']['element'];
   'lr-dropdown': LyraComponentTypeMap['lr-dropdown']['element'];
+  'lr-duration-input': LyraComponentTypeMap['lr-duration-input']['element'];
   'lr-dropdown-item': LyraComponentTypeMap['lr-dropdown-item']['element'];
   'lr-ebook-viewer': LyraComponentTypeMap['lr-ebook-viewer']['element'];
   'lr-element-picker': LyraComponentTypeMap['lr-element-picker']['element'];
@@ -1744,6 +1754,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraComponentTypeMap['lr-flow-run-status']['element'];
   'lr-format-bytes': LyraComponentTypeMap['lr-format-bytes']['element'];
   'lr-format-date': LyraComponentTypeMap['lr-format-date']['element'];
+  'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
@@ -1809,8 +1820,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraComponentTypeMap['lr-neighbor-list']['element'];
   'lr-node-palette': LyraComponentTypeMap['lr-node-palette']['element'];
   'lr-notebook-viewer': LyraComponentTypeMap['lr-notebook-viewer']['element'];
+  'lr-notification-list': LyraComponentTypeMap['lr-notification-list']['element'];
   'lr-number-input': LyraComponentTypeMap['lr-number-input']['element'];
   'lr-number-ticker': LyraComponentTypeMap['lr-number-ticker']['element'];
+  'lr-openapi-viewer': LyraComponentTypeMap['lr-openapi-viewer']['element'];
   'lr-option': LyraComponentTypeMap['lr-option']['element'];
   'lr-otp-input': LyraComponentTypeMap['lr-otp-input']['element'];
   'lr-page': LyraComponentTypeMap['lr-page']['element'];
@@ -1848,6 +1861,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraComponentTypeMap['lr-random-content']['element'];
   'lr-rating': LyraComponentTypeMap['lr-rating']['element'];
   'lr-realtime-session': LyraComponentTypeMap['lr-realtime-session']['element'];
+  'lr-recurrence-input': LyraComponentTypeMap['lr-recurrence-input']['element'];
   'lr-relative-time': LyraComponentTypeMap['lr-relative-time']['element'];
   'lr-reorder-item': LyraComponentTypeMap['lr-reorder-item']['element'];
   'lr-reorder-list': LyraComponentTypeMap['lr-reorder-list']['element'];
@@ -1865,6 +1879,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];
+  'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
   'lr-select': LyraComponentTypeMap['lr-select']['element'];
   'lr-selection-toolbar': LyraComponentTypeMap['lr-selection-toolbar']['element'];
   'lr-sequence-playback': LyraComponentTypeMap['lr-sequence-playback']['element'];
@@ -1904,6 +1919,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraComponentTypeMap['lr-textarea']['element'];
   'lr-thinking-panel': LyraComponentTypeMap['lr-thinking-panel']['element'];
   'lr-thread-list': LyraComponentTypeMap['lr-thread-list']['element'];
+  'lr-tile-map': LyraComponentTypeMap['lr-tile-map']['element'];
   'lr-time-input': LyraComponentTypeMap['lr-time-input']['element'];
   'lr-time-range': LyraComponentTypeMap['lr-time-range']['element'];
   'lr-time-zone-picker': LyraComponentTypeMap['lr-time-zone-picker']['element'];
@@ -2034,6 +2050,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
   'lr-diff-view': LyraDiffViewSvelteProps;
@@ -2049,6 +2066,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelSvelteProps;
   'lr-drop-zone': LyraDropZoneSvelteProps;
   'lr-dropdown': LyraDropdownSvelteProps;
+  'lr-duration-input': LyraDurationInputSvelteProps;
   'lr-dropdown-item': LyraDropdownItemSvelteProps;
   'lr-ebook-viewer': LyraEbookViewerSvelteProps;
   'lr-element-picker': LyraElementPickerSvelteProps;
@@ -2076,6 +2094,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusSvelteProps;
   'lr-format-bytes': LyraFormatBytesSvelteProps;
   'lr-format-date': LyraFormatDateSvelteProps;
+  'lr-format-duration': LyraFormatDurationSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
@@ -2141,8 +2160,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListSvelteProps;
   'lr-node-palette': LyraNodePaletteSvelteProps;
   'lr-notebook-viewer': LyraNotebookViewerSvelteProps;
+  'lr-notification-list': LyraNotificationListSvelteProps;
   'lr-number-input': LyraNumberInputSvelteProps;
   'lr-number-ticker': LyraNumberTickerSvelteProps;
+  'lr-openapi-viewer': LyraOpenapiViewerSvelteProps;
   'lr-option': LyraOptionSvelteProps;
   'lr-otp-input': LyraOtpInputSvelteProps;
   'lr-page': LyraPageSvelteProps;
@@ -2180,6 +2201,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentSvelteProps;
   'lr-rating': LyraRatingSvelteProps;
   'lr-realtime-session': LyraRealtimeSessionSvelteProps;
+  'lr-recurrence-input': LyraRecurrenceInputSvelteProps;
   'lr-relative-time': LyraRelativeTimeSvelteProps;
   'lr-reorder-item': LyraReorderItemSvelteProps;
   'lr-reorder-list': LyraReorderListSvelteProps;
@@ -2197,6 +2219,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
+  'lr-section-nav': LyraSectionNavSvelteProps;
   'lr-select': LyraSelectSvelteProps;
   'lr-selection-toolbar': LyraSelectionToolbarSvelteProps;
   'lr-sequence-playback': LyraSequencePlaybackSvelteProps;
@@ -2236,6 +2259,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaSvelteProps;
   'lr-thinking-panel': LyraThinkingPanelSvelteProps;
   'lr-thread-list': LyraThreadListSvelteProps;
+  'lr-tile-map': LyraTileMapSvelteProps;
   'lr-time-input': LyraTimeInputSvelteProps;
   'lr-time-range': LyraTimeRangeSvelteProps;
   'lr-time-zone-picker': LyraTimeZonePickerSvelteProps;
@@ -2307,10 +2331,15 @@ These named interfaces and helper signatures are available to typed integrations
   isJsdom?: () => boolean;
 }`
   `installJsdomFormAssociatedShim(targets?: JsdomFormAssociatedTargets): () => void`
-  `installJsdomShims(): () => void`
+  `installJsdomShims(options?: JsdomShimOptions): () => void`
+  `JsdomShimOptions { browserApis?: boolean | undefined }`
+  `installJsdomBrowserApiShims(window?: object): () => void`
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
+  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
+  `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
   `chooseOption(owner: LyraOptionListElement, value: string): Promise<void>`
   `submitConfirmDecision(owner: LyraConfirmBar | LyraToolApprovalDialog, decision: ApprovalDecision): Promise<void>`
   `toggleSwitch(switchEl: LyraSwitch): Promise<void>`
@@ -2358,11 +2387,16 @@ These named interfaces and helper signatures are available to typed integrations
 - **`theme-theme-contracts`** — Shared utility contracts.
   `createLyraThemeBootstrap(options?: LyraThemeBootstrapOptions): string`
   `LyraThemeBootstrapOptions {
+  themeColorMeta?: boolean | 'surface' | undefined;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
+  themeColorMeta?: boolean | 'surface' | undefined;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraThemeSemanticRole = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'`
@@ -2371,7 +2405,15 @@ These named interfaces and helper signatures are available to typed integrations
   ``LyraThemeTokenName = `--lr-theme-${string}```
   `LyraThemeTokenValue = string | { light?: string | null; dark?: string | null }`
   `LyraThemeTokens = Readonly<Record<LyraThemeTokenName, LyraThemeTokenValue>>`
-  `LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent'`
+  `LyraStyleOptions {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
+}`
+  `LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent' | keyof LyraStyleOptions`
   `LyraStyleField = LyraStyleAxis | 'accentBackground' | 'overrides' | 'surfaceOpacity'`
   `LyraLookId = 'lyra' | 'shadcn' | 'material' | (string & {})`
   `LyraSurface = 'solid' | 'glass'`
@@ -2386,6 +2428,8 @@ These named interfaces and helper signatures are available to typed integrations
   `applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void`
   `defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look>`
   `getLyraStyle(): Readonly<LyraStyle>`
+  `exportLyraStyle(): string`
+  `importLyraStyle(json: string): Readonly<LyraStyle>`
   `lyraThemeBootstrap: string`
   `LYRA_LOOKS: readonly LyraLookEntry[]`
   `LyraLookEntry {
@@ -2405,6 +2449,12 @@ These named interfaces and helper signatures are available to typed integrations
   readonly changed: readonly (LyraStyleField | 'resolvedMode')[];
 }`
   `LyraStyleChoices {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   look?: LyraLookId | LyraLook | null | undefined;
   surface?: LyraSurface | null | undefined;
   density?: LyraDensity | null | undefined;
@@ -2418,6 +2468,12 @@ These named interfaces and helper signatures are available to typed integrations
   The same applies to colors in semantic accent maps and in theme token overrides. The style APIs
   normalize these inputs before publishing a `LyraStyle`.
   `LyraStyle {
+  readonly contrast?: LyraContrastPreference | undefined;
+  readonly motion?: LyraMotionPreference | undefined;
+  readonly shape?: LyraShapePresetName | null | undefined;
+  readonly elevation?: LyraElevationPresetName | null | undefined;
+  readonly typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  readonly chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   readonly look: LyraLookId;
   readonly lookForm: 'stylesheet' | 'runtime';
   readonly surface: LyraSurface;
@@ -2431,6 +2487,12 @@ These named interfaces and helper signatures are available to typed integrations
   readonly resolvedMode: 'light' | 'dark' | null;
 }`
   `LyraStyleScopeChoices {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
   look?: LyraLookId | LyraLook | undefined;
   surface?: LyraSurface | undefined;
   density?: LyraDensity | undefined;
@@ -2442,7 +2504,7 @@ These named interfaces and helper signatures are available to typed integrations
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
-  `setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle>`
+  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
@@ -2536,6 +2598,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;
   'lr-diff-view': LyraDiffViewVueProps;
@@ -2551,6 +2614,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-drilldown-panel': LyraDrilldownPanelVueProps;
   'lr-drop-zone': LyraDropZoneVueProps;
   'lr-dropdown': LyraDropdownVueProps;
+  'lr-duration-input': LyraDurationInputVueProps;
   'lr-dropdown-item': LyraDropdownItemVueProps;
   'lr-ebook-viewer': LyraEbookViewerVueProps;
   'lr-element-picker': LyraElementPickerVueProps;
@@ -2578,6 +2642,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusVueProps;
   'lr-format-bytes': LyraFormatBytesVueProps;
   'lr-format-date': LyraFormatDateVueProps;
+  'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
   'lr-gauge': LyraGaugeVueProps;
@@ -2643,8 +2708,10 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-neighbor-list': LyraNeighborListVueProps;
   'lr-node-palette': LyraNodePaletteVueProps;
   'lr-notebook-viewer': LyraNotebookViewerVueProps;
+  'lr-notification-list': LyraNotificationListVueProps;
   'lr-number-input': LyraNumberInputVueProps;
   'lr-number-ticker': LyraNumberTickerVueProps;
+  'lr-openapi-viewer': LyraOpenapiViewerVueProps;
   'lr-option': LyraOptionVueProps;
   'lr-otp-input': LyraOtpInputVueProps;
   'lr-page': LyraPageVueProps;
@@ -2682,6 +2749,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-random-content': LyraRandomContentVueProps;
   'lr-rating': LyraRatingVueProps;
   'lr-realtime-session': LyraRealtimeSessionVueProps;
+  'lr-recurrence-input': LyraRecurrenceInputVueProps;
   'lr-relative-time': LyraRelativeTimeVueProps;
   'lr-reorder-item': LyraReorderItemVueProps;
   'lr-reorder-list': LyraReorderListVueProps;
@@ -2699,6 +2767,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-scatter-chart': LyraScatterChartVueProps;
   'lr-scroller': LyraScrollerVueProps;
   'lr-segmented': LyraSegmentedVueProps;
+  'lr-section-nav': LyraSectionNavVueProps;
   'lr-select': LyraSelectVueProps;
   'lr-selection-toolbar': LyraSelectionToolbarVueProps;
   'lr-sequence-playback': LyraSequencePlaybackVueProps;
@@ -2738,6 +2807,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-textarea': LyraTextareaVueProps;
   'lr-thinking-panel': LyraThinkingPanelVueProps;
   'lr-thread-list': LyraThreadListVueProps;
+  'lr-tile-map': LyraTileMapVueProps;
   'lr-time-input': LyraTimeInputVueProps;
   'lr-time-range': LyraTimeRangeVueProps;
   'lr-time-zone-picker': LyraTimeZonePickerVueProps;

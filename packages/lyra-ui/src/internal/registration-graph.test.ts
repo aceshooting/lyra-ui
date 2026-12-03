@@ -1,5 +1,7 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../components/lr-table.js';
+import '../translations/ar/shared.js';
+import '../translations/ar/data.js';
 import type { LyraTable } from '../components/data/table/table.class.js';
 
 /**
@@ -46,17 +48,15 @@ it("lists lr-table's known composed-child registrations", async () => {
   expect(table, 'registrations.json must have an entry for lr-table').to.not.equal(undefined);
   expect(table?.entry).to.equal('./components/lr-table.js');
   expect(table?.registrationModule).to.equal('src/components/lr-table.ts');
-  // lr-table.ts imports lr-empty.js/lr-pagination.js/lr-spinner.js/lr-skeleton.js -- their full registration
-  // entries, not the side-effect-free *.class.js: lr-empty/lr-spinner statically before defining
-  // lr-table itself, lr-pagination/lr-skeleton through lazy import() on first use.
   expect(table?.registers).to.deep.equal([
     'lr-empty',
+    'lr-number-input',
     'lr-pagination',
     'lr-skeleton',
     'lr-spinner',
     'lr-table',
   ]);
-  expect(table?.lazyRegisters).to.deep.equal(['lr-pagination', 'lr-skeleton']);
+  expect(table?.lazyRegisters).to.deep.equal(['lr-number-input', 'lr-pagination', 'lr-skeleton']);
 });
 
 it('is not aspirational: importing the real lr-table.js entry registers every eager tag and first use registers the lazy ones', async () => {
@@ -71,5 +71,18 @@ it('is not aspirational: importing the real lr-table.js entry registers every ea
   const host = await fixture<LyraTable<{ name: string }>>(html`<lr-table caption="Rows" loading
     loading-appearance="skeleton" .columns=${[{ key: 'name', label: 'Name', cell: (row: { name: string }) => row.name }]}></lr-table>`);
   await host.updateComplete;
+  // Using the public table entry alone must upgrade and focus a localized editor on first activation.
+  const numbering = new Intl.NumberFormat(navigator.language).resolvedOptions().numberingSystem === 'arab' ? 'latn' : 'arab';
+  const tableLocale = `ar-u-nu-${numbering}`;
+  const editable = await fixture<LyraTable<{ score: number }>>(html`
+    <lr-table caption="Scores" locale=${tableLocale} .rows=${[{ score: 2.5 }]} .rowKey=${() => 'first'}
+      .columns=${[{ key: 'score', label: 'Score', editType: 'number', editTrigger: 'double-click',
+        editValue: (row: { score: number }) => row.score, cell: (row: { score: number }) => row.score }]}></lr-table>`);
+  editable.editCell('first', 'score');
+  await editable.updateComplete;
+  const editor = editable.shadowRoot!.querySelector('[part="cell-editor"]');
+  expect(editor?.localName).to.equal('lr-number-input');
+  await waitUntil(() => editor?.shadowRoot?.activeElement?.localName === 'input');
+  expect(editor?.shadowRoot?.querySelector('input')?.value).to.equal(new Intl.NumberFormat(tableLocale).format(2.5));
   expect([...lazy].filter((tag) => !customElements.get(tag))).to.deep.equal([]);
 });

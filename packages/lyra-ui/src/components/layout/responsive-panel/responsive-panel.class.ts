@@ -11,6 +11,7 @@ import { resolveCssLength } from '../../../internal/css-length.js';
 import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -242,7 +243,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   @state() private belowBreakpoint = false;
   @state() private resolvedMode: LyraResponsivePanelEffectiveMode = 'inline';
   private readonly slotPresence = new SlotPresenceController(this);
-  /** Fallback accessible name sourced from the `header` slot's content -- see `detectHeadingText()`. */
+  /** Fallback accessible name sourced from the `header` slot's content. */
   @state() private headingText?: string;
 
   private readonly allocation = new AllocationObserverController(this, {
@@ -266,7 +267,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     () => this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null,
   );
   private readonly headerObserver = new OwnedMutationObserver(this, () => {
-    this.headingText = this.detectHeadingText();
+    this.syncHeaderSlot(this.headerChildren());
   });
   /** Space-separated ids that describe the panel; forwarded to the modal panel only while it is open as an overlay. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
@@ -288,7 +289,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     super.willUpdate(changed);
     this.isFirstUpdate = !this.hasUpdated;
     if (this.isFirstUpdate) {
-      this.headingText = this.detectHeadingText();
+      this.headingText = this.headerText(this.headerChildren()).text.trim() || undefined;
     }
     if (
       !this.isFirstUpdate &&
@@ -498,11 +499,14 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   };
 
   private syncHeaderSlot(assigned: Element[]): void {
-    this.headingText = this.detectHeadingText();
+    const result = this.headerText(assigned);
+    this.headingText = result.text.trim() || undefined;
     this.resetHeaderObserver();
-    if (assigned.length === 0 || !this.isConnected) return;
-    for (const element of assigned) {
+    if (!this.isConnected) return;
+    for (const element of [...assigned, ...result.traversedShadowRoots, ...result.referencedElements]) {
       this.headerObserver.observe(element, {
+        attributes: true,
+        attributeFilter: ['aria-hidden', 'aria-label', 'aria-labelledby', 'hidden', 'inert', 'slot'],
         childList: true,
         characterData: true,
         subtree: true,
@@ -514,28 +518,16 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.headerObserver.clear();
   }
 
-  // Only direct children slotted into `header` are scanned -- same depth
-  // limit lr-dialog's own detectHeading() applies to its direct children.
-  // A heading tag among them wins (its own text only, so a header slot mixing
-  // a heading with e.g. a trailing icon button doesn't pull the button's
-  // label into the accessible name); otherwise the header slot's combined
-  // text stands in for it, since this component (unlike lr-dialog) has a
-  // dedicated header slot that's already the conventional place a heading
-  // would go. Recomputed only on slot assignment changes, not on every
-  // render -- same rationale as lr-dialog's detectHeading().
-  private detectHeadingText(): string | undefined {
-    const headerChildren = Array.from(this.children).filter(
-      (el) => el.getAttribute('slot') === 'header'
-    );
-    if (headerChildren.length === 0) return undefined;
-    const heading = headerChildren.find((el) => el.matches(HEADING_SELECTOR));
-    if (heading) return heading.textContent?.trim() || undefined;
-    return (
-      headerChildren
-        .map((el) => el.textContent?.trim())
-        .filter(Boolean)
-        .join(' ') || undefined
-    );
+  private headerChildren(): Element[] {
+    return Array.from(this.children).filter(el => el.getAttribute('slot') === 'header');
+  }
+
+  private headerText(children: Element[]) {
+    const heading = children.find(el => el.matches(HEADING_SELECTOR));
+    return composedAccessibilityTextResult(heading ?? children, {
+      skipRootAncestorValidation: true,
+      requireRendered: false,
+    });
   }
 
   /**

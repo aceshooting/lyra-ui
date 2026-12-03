@@ -49,6 +49,39 @@ function captionIsHidden(el: FieldSegmented): boolean {
 }
 
 describe('lr-segmented field caption and hint', () => {
+  for (const dir of ['ltr', 'rtl']) {
+    it(`places the caption at logical start and stacks it at narrow widths in ${dir}`, async () => {
+      const el = await fixture<LyraSegmented>(html`
+        <lr-segmented dir=${dir} style="inline-size: 32rem" label="Period" label-display="visible"
+          hint="Choose a period" .items=${choices}></lr-segmented>`);
+      const caption = part(el, 'form-control-label');
+      const track = part(el, 'base');
+      expect(el.labelPlacement).to.equal('top');
+      expect(caption.getBoundingClientRect().bottom).to.be.at.most(track.getBoundingClientRect().top);
+      el.labelPlacement = 'start';
+      await el.updateComplete;
+      expect(el.getAttribute('label-placement')).to.equal('start');
+      const a = caption.getBoundingClientRect();
+      const b = track.getBoundingClientRect();
+      expect(dir === 'rtl' ? a.left - b.right : b.left - a.right).to.be.greaterThan(0);
+      expect(part(el, 'hint').getBoundingClientRect().top).to.be.at.least(b.bottom);
+      el.style.inlineSize = '14rem';
+      expect(caption.getBoundingClientRect().bottom).to.be.at.most(track.getBoundingClientRect().top);
+    });
+  }
+
+  it('colors only resting unselected segments through the segment text token', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Period" label-display="visible"
+      hint="Choose a period" .items=${choices} value="day"></lr-segmented>`);
+    const unaffected = [part(el, 'form-control-label'), part(el, 'hint'), part(el, 'segment')];
+    const colors = unaffected.map(node => getComputedStyle(node).color);
+    const resting = el.shadowRoot!.querySelector<HTMLElement>('[data-value="month"]')!;
+    resting.style.transition = 'none';
+    el.style.setProperty('--lr-segmented-color', 'rgb(81, 52, 126)');
+    expect(getComputedStyle(resting).color).to.equal('rgb(81, 52, 126)');
+    expect(unaffected.map(node => getComputedStyle(node).color)).to.deep.equal(colors);
+  });
+
   it('keeps the unset label visually hidden, the old property name bytes and the track footprint', async () => {
     const el = await fixture<FieldSegmented>(html`<lr-segmented label="View" .items=${choices} value="day"></lr-segmented>`);
     const bare = await fixture<LyraSegmented>(html`<lr-segmented .items=${choices} value="day"></lr-segmented>`);

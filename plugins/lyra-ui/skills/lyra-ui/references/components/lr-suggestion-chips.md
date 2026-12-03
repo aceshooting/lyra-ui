@@ -17,6 +17,8 @@
 
 ## `lr-suggestion-chips`
 
+Call `focus(options?)` to focus the enabled roving chip or the first enabled chip.
+
 Set `disabled` to disable the entire row. Re-enabling it restores the availability of each suggestion.
 
 Customize the appearance with `--lr-suggestion-chips-gap`, `--lr-suggestion-chips-chip-bg`, `--lr-suggestion-chips-chip-color`, `--lr-suggestion-chips-chip-border-color`, `--lr-suggestion-chips-chip-radius` and `--lr-suggestion-chips-chip-padding-inline`.

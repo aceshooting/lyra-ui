@@ -83,6 +83,9 @@ export const styles = css`
     fill: var(--lr-color-text);
     font-family: var(--lr-font);
   }
+  [part='value']:where([data-compact]) {
+    font-size: calc(var(--lr-size-1em) * 0.7);
+  }
   [part='label'] {
     font-size: calc(var(--lr-size-1em) * 0.625);
     text-anchor: middle;

@@ -157,6 +157,14 @@ export const NativeFormEvents: Story = {
   `,
 };
 
+export const SharedTouchTarget: StoryObj = {
+  render: () => html`
+    <div style="--lr-icon-button-size-scope: 2.75rem">
+      <lr-switch>Enable notifications</lr-switch>
+    </div>
+  `,
+};
+
 export const Sizes: StoryObj = {
   name: 'Size ladder',
   parameters: {

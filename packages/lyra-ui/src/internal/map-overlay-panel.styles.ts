@@ -50,3 +50,17 @@ export const mapOverlayCloseButtonActive = css`
   background: var(--lr-map-popup-close-button-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
   color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
 `;
+
+/** Surface overrides shared by the standalone and slotted map anchors. */
+export const mapAnchorSurface = css`
+  background: var(--lr-map-anchor-bg, var(--lr-color-surface-overlay));
+  border-radius: var(--lr-map-anchor-radius, var(--lr-radius));
+  box-shadow: var(--lr-map-anchor-shadow, var(--lr-shadow-m));
+`;
+
+/** Logical placement of a close action inside its anchor's positioned surface. */
+export const mapAnchorClosePlacement = css`
+  position: var(--lr-map-anchor-close-position, relative);
+  inset-block-start: var(--lr-map-anchor-close-inset-block-start, auto);
+  inset-inline-end: var(--lr-map-anchor-close-inset-inline-end, auto);
+`;

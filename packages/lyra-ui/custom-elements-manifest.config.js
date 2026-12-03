@@ -954,7 +954,8 @@ export default {
   // both of its manifest metadata paths itself.
   packagejson: false,
   globs: ['src/components/**/*.ts', 'src/internal/lyra-element.ts', 'src/internal/form-control-element.ts', 'src/internal/text-viewer-target.ts'],
-  exclude: ['**/*.test.ts', '**/*.styles.ts', '**/*.stories.ts'],
+  // Alternate registrations of a canonical tag share its published element declaration.
+  exclude: ['**/*.test.ts', '**/*.styles.ts', '**/*.stories.ts', '**/agent-workspace-core-register.ts'],
   outdir: '.',
   litelement: true,
   plugins: [

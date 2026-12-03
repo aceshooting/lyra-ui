@@ -4098,6 +4098,7 @@ describe("visibility-gated canvas redraws", () => {
 
       callback!(
         [
+          { target: el, isIntersecting: false } as unknown as IntersectionObserverEntry,
           { target: el, isIntersecting: true } as unknown as IntersectionObserverEntry,
         ],
         {} as IntersectionObserver

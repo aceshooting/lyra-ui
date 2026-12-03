@@ -10,10 +10,12 @@ export {
 } from './happy-dom-shims.js';
 export {
   installJsdomAdoptedStyleSheetsShim,
+  installJsdomBrowserApiShims,
   installJsdomFormAssociatedShim,
   installJsdomShims,
   type JsdomAdoptedStyleSheetsTargets,
   type JsdomFormAssociatedTargets,
+  type JsdomShimOptions,
 } from './jsdom-shims.js';
 export * from './event-factory.js';
 export * from './interaction-drivers.js';

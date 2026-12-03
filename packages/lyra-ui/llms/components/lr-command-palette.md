@@ -9,12 +9,16 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-command-palette`
+
+With `manual-filter`, set the boolean `loading` property or attribute while fetching results for `lr-query-change.detail.query`. Set the boolean `error` property or attribute after a failure and listen for `lr-retry-request` to repeat the current query. Loading takes priority over error. Both states replace previous results and announce their localized status. The host owns request cancellation and should discard superseded responses.
+
+Set a command's `href` to render a native anchor. Plain activation selects the command and navigates. Modifier-click and middle-click preserve browser behavior and leave the palette open. A command may also specify `target` and `rel`. To offer “See all” in a group, append a link command with the same `group`, a unique `commandId`, and an explicit label such as “See all files”. It participates in the same keyboard order as the other results.
 
 A command palette opened outside an existing native `dialog.showModal()` stays interactive through an internal native modal surface. Its host keeps its authored parent; Escape, close vetoes, and focus return retain their normal behavior.
 
@@ -101,7 +105,7 @@ Pointer hover highlights a row visually. Click selects the hovered row. A non-em
 count through the shared polite announcement sink; a query matching nothing announces
 `commandPaletteEmpty`. Unchanged results and the initial render are silent.
 
-**Events:** cancelable `lr-show` (`detail: null`) before opening; cancelable `lr-close-request`
+**Events:** `lr-retry-request` (null detail) requests another attempt at the current manual query. Cancelable `lr-show` (`detail: null`) before opening; cancelable `lr-close-request`
 with `{ reason: 'api' | 'escape' | 'backdrop' | 'select' }` before dismissal; non-cancelable
 `lr-hide` with that same reason object once the close is accepted (the veto is
 `lr-close-request`, so `lr-hide` is not cancelable here, unlike `lr-dialog`); non-cancelable
@@ -123,7 +127,7 @@ target-filtering guard.
 
 **Slots:** none.
 
-**CSS parts:** `backdrop`, `dialog` (the `role="dialog" aria-modal="true"` panel), `search` (the
+**CSS parts:** `status` (loading or failure message), `retry-button` (manual-search retry), `backdrop`, `dialog` (the `role="dialog" aria-modal="true"` panel), `search` (the
 input row), `input` (the `type="search"` field), `clear-button` (clears the search field,
 replacing the native search-cancel glyph the component resets; rendered only while it has a
 value), `list` (the `role="listbox"`), `group` (a group

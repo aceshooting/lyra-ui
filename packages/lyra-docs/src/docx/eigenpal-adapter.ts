@@ -19,6 +19,12 @@ import type { DocxEngineModule } from './engine-loader.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageInsertion, DocxEngineImageReplacement } from './engine-port.js';
 import type { DocxRefusalCode, DocxResult, DocxSelection, DocxSessionOptions, DocxSource } from './types.js';
 
+/** The containing shadow root reports the editor child even when its host owns document focus. */
+function mountFocus(mount: HTMLElement): Element | null {
+  const root = mount.getRootNode?.() as Document | ShadowRoot | undefined;
+  return root && 'activeElement' in root ? root.activeElement : mount.ownerDocument.activeElement;
+}
+
 /** Raster decode without `convertPreserved`, so Windows metafiles stay unparsed placeholders. */
 const rasterDecodePort = (view: Window | null): NonNullable<DocxEditorConfig['imageDecodePort']> => ({
   async decode(bytes, type, limits) {
@@ -62,7 +68,7 @@ export async function openEigenpalDocument(
   viewport.setAttribute('data-lr-docx-viewport', '');
   viewport.tabIndex = 0;
   Object.assign(viewport.style, { position: 'relative', display: 'block', overflow: 'auto', minInlineSize: '0', maxInlineSize: '100%',
-    blockSize: '100%', paddingBlock: 'var(--lr-space-l, 1.5rem)', background: 'var(--lr-color-neutral-fill-quiet, #f5f5f5)',
+    blockSize: '100%', paddingBlock: 'var(--lr-space-l, 1.5rem)', background: 'var(--lr-docx-editor-viewport-bg, var(--lr-color-neutral-fill-quiet, #f5f5f5))',
     boxSizing: 'border-box', maxBlockSize: 'var(--lr-docx-editor-document-max-block-size, var(--lr-size-30rem, 30rem))' });
   viewport.append(mount);
   options.mount.append(viewport);
@@ -328,7 +334,7 @@ export async function openEigenpalDocument(
     releases.push(editor.on('selectionChange', () => {
       if (muteSelection) return;
       selectionEpoch++;
-      const inside = mount.contains(mount.ownerDocument.activeElement);
+      const inside = mount.contains(mountFocus(mount));
       emit(suppressSelection ? 'state' : inside ? 'user-selection' : 'focus-selection');
     }));
     releases.push(editor.on('error', () => { fault = true; clearResourceRefresh(); emit('state'); }));
@@ -1053,7 +1059,7 @@ export async function openEigenpalDocument(
       async save(signal) {
         if (signal.aborted || composing || saving || executingGuarded) throw new Error('Save unavailable');
         const document = mount.ownerDocument;
-        const hadFocus = mount.contains(document.activeElement);
+        const hadFocus = mount.contains(mountFocus(mount));
         const wasInert = mount.inert;
         saving = true;
         mount.inert = true;

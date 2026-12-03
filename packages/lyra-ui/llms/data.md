@@ -277,6 +277,18 @@ Linked-card interaction paint is independently themeable through
 `--lr-stat-link-active-border-color`/`--lr-stat-link-active-shadow` (defaulting to their hover
 counterparts), and `--lr-stat-link-active-bg` (defaulting to the existing active color mix). These
 are point-of-use fallbacks, so values inherit from a theme ancestor and a value on `lr-stat` wins.
+Set `--lr-stat-unit-font-family` (default `inherit`) to choose a separate face for the unit.
+`--lr-stat-sub-color` and `--lr-stat-sub-font-size` style the supporting row and default to
+`inherit` and `var(--lr-font-size-sm)`. `--lr-stat-spark-margin` adds space around the spark
+slot wrapper and defaults to `0`.
+
+Set `--lr-stat-value-row-gap` to adjust the space between the value and unit independently, and
+`--lr-stat-unit-font-weight` to set the unit weight. The trend chip accepts `--lr-stat-trend-font-size`,
+`--lr-stat-trend-font-weight`, `--lr-stat-trend-padding` and `--lr-stat-trend-radius`.
+`--lr-stat-shadow` sets the resting card shadow. `--lr-stat-row-font-size` sets the breakdown
+typography and `--lr-stat-row-value-font-family` can override the family inherited from the headline
+value font token.
+
 Typography follows the application type scale through `--lr-stat-value-font-size` (default
 `var(--lr-font-size-2xl)`), `--lr-stat-value-font-weight` (default `var(--lr-font-weight-bold)`),
 `--lr-stat-value-letter-spacing` (default `normal`), `--lr-stat-value-line-height` (default
@@ -706,33 +718,29 @@ Its inner text inputs honour `--lr-form-control-touch-font-size-min` under touch
 
 ## `lr-table`
 
+`--lr-table-header-cell-padding` controls header spacing and follows `--lr-table-cell-padding`
+when unset. `--lr-table-header-white-space` accepts CSS white-space values. The default is
+`nowrap` in the standard table and `normal` in stacked layout. Both hooks leave body and footer
+cells at their own spacing and wrapping settings.
+
 Sort/select-aware table with a bounded 100-row default page, filtering, pagination, and loading
 states. Sort requests are cancelable; accepted client requests update `sortKey`/`sortDir` and order
 rows, while server mode leaves that state controlled. `columns[].heatValue` opts into a shared heat
 scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing column.
 
+Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid and associate the visible message with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values.
+
 The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
 renders skeleton loading rows.
 
-Effective locale changes recollate and filter the current view while keeping activation and edit
-lookups aligned with the rendered page. Direct row focus uses the same stable-key restoration rules;
-programmatic locale changes do not emit a row action.
+Locale changes recollate and filter the view without activating a row. Header and body have
+separate roving tab stops. After a controlled update, each restores its focused key or uses
+the nearest surviving index. Nested editors retain their own focus behavior. Moving focus
+outside the table takes precedence.
 
-Header cells and body rows use separate roving tab stops. When a controlled `columns` or rendered
-row collection changes while one of those stops owns focus, the table keeps the same stable key if
-it survives and otherwise clamps focus to the nearest surviving index. Moving focus outside the
-table before the update is applied always wins; nested editors and controls keep their independent
-focus contracts.
-
-For historical migration mappings, see the [release history archive](https://github.com/aceshooting/lyra-ui/tree/main/docs/changelog).
-Current property and event contracts follow.
-
-**TypeScript:** `LyraTable<T, K extends string | number = string | number>` takes a second type
-parameter for the row-key type. `K` types `rowKey`'s return value,
-`selectedRowKeys`/`expandedRowKeys`, and every event detail's `rowKey`/`selectedRowKeys`, so
-`LyraTable<Row, number>` reads `event.detail.rowKey` as `number` with no cast. It defaults to the
-`string | number` union, so an untyped element and an existing `LyraTable<Row>` annotation compile
-unchanged.
+**TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
+the `rowKey` return, selected and expanded key sets, and event-detail keys.
+For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`.
 
 **Properties:**
 
@@ -1019,6 +1027,10 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
   opt-in self-managed row selection; the default remains presentational
+- `maxSelected?: number` (attribute `max-selected`) — caps multiple selection at a nonnegative
+  whole count. Adding a key at the cap replaces the oldest key. Bulk assignments keep the newest
+  admitted keys in insertion order, including off-page keys. Zero allows no selection. Omission
+  leaves the existing `maxRows` admission limit in place.
 - `selectedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
   toggles membership. Malformed and whitespace-only string keys are omitted, while valid
@@ -1045,10 +1057,12 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   converter would otherwise treat any attribute value, including the literal string `"false"`, as
   `true`).
 - `loading: boolean = false` (attribute `loading`, reflected) and `loadingLabel?: string`
-  (attribute `loading-label`) — renders busy chrome and suppresses the real rows while loading;
+  (attribute `loading-label`) — controls the busy appearance while loading;
   omission localizes `tableLoading`, while a supplied string (including `''`) renders verbatim
-- `loadingAppearance: 'spinner'|'skeleton' = 'spinner'` (attribute `loading-appearance`, reflected) —
-  how `loading` renders. `'spinner'` replaces the whole grid with an indeterminate spinner.
+- `loadingAppearance: 'spinner'|'skeleton'|'refresh' = 'spinner'` (attribute `loading-appearance`, reflected) —
+  how `loading` renders. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
+  and keeps the filter and header available. A refresh with no visible rows uses the spinner.
+  `'spinner'` replaces the whole grid with an indeterminate spinner.
   `'skeleton'` instead renders the real table — the same `<colgroup>` (declared _and_ drag-resized
   widths included), the same `<thead>`, the filter field and the pagination footer — and fills
   `<tbody>` with placeholder rows, so a cold load sketches the grid's shape rather than collapsing to
@@ -1136,14 +1150,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `expandedContent?: (row: T) => unknown` (attribute: false) — enables a leading expand toggle and
   renders a full-width detail row beneath expanded records. The visually empty toggle-column
   header has the localized accessible name `details` (overridable through `.strings`). The returned content renders inside
-  the component's shadow root, behind the `expanded-cell` part — page CSS cannot reach it, and
-  `::part(expanded-cell)` only reaches the wrapping `<td>` itself, not the descendants this
-  callback returns (the same `::part()` limitation a column's `cell(row)` anchors run into, see
-  `--lr-table-cell-link-color` below). Style such content by returning already-styled elements —
-  inline `style`, or elements that reference this table's own `--lr-*` design tokens, which
-  inherit across the shadow boundary like any custom property. When script has to reach the
-  rendered panel anyway, `expandedContentElement(rowKey)` (below) resolves that `<td>`;
-  `rowElement(rowKey)` does not, because the panel is a sibling `<tr>` rather than part of the row
+  the table’s shadow root. Style the wrapper with `::part(expanded-cell)` and return styled
+  elements for descendants. Use `expandedContentElement(rowKey)` to access the wrapper.
+
 - `canExpand?: (row: T) => boolean` (attribute: false) — optional per-row gate for expansion
 - `rowExpandLabel?: (row: T, expanded: boolean) => string | undefined` (property only) supplies the name for a row's disclosure. The default is the constant `dataGridToggleRow` name (`Toggle row {row}`) in both states, where `{row}` is the `rowKey` value or else the row's 1-based rendered position; `aria-expanded` carries the state, so a callback should not encode it either. Supply a callback for a more descriptive row name.
 - `expansionMode: 'none'|'single'|'multiple' = 'none'` (attribute `expansion-mode`, reflected) —
@@ -1267,20 +1276,12 @@ Page Up and Page Down move focus by a page through available rows. The default t
   column (already open from first paint) it moves focus into that editor instead of opening
   anything.
 
-The first three exist for code that has to reach content a `cell(row)`/`expandedContent(row)` callback
-rendered into this component's shadow root — measuring it, scrolling it into view, or applying a
-style `::part()` cannot express, since only pseudo-classes may follow a part selector. One method per
-callback, and the split is not cosmetic: the expansion panel is a **sibling** `<tr part='expanded-row'>`
-of the data row rather than a descendant of it, so `rowElement(rowKey)` cannot reach
-`expandedContent` output at all — use `expandedContentElement(rowKey)` for that half. All three read
-the DOM as it stands, so `await table.updateComplete` first and treat `null` as "not rendered right
-now". The `data-row-key`, `data-col-key` and `data-expanded-row-key` attributes they resolve are
-documented stable API: `data-col-key` is the column's own `key`, while `data-row-key` (on the data
-row) and `data-expanded-row-key` (on the panel row) are a type-tagged encoding of the row key
-(`string:a` vs `number:1`) that keeps a numeric key distinct from the string that stringifies the
-same way. The panel deliberately does **not** repeat `data-row-key`, so a `[data-row-key]` query
-still resolves exactly one element per row. Prefer these three methods over building a selector from
-any of the attributes — a consumer-supplied key is not safe to interpolate into CSS unescaped.
+Await `table.updateComplete` before measuring or scrolling a rendered cell. The expanded
+panel is a sibling of the data row. Stable DOM attributes identify the column
+(`data-col-key`, the column key), data row (`data-row-key`), and expansion panel
+(`data-expanded-row-key`). Row keys include the type prefix, such as `string:a` or
+`number:1`. Only the data row has `data-row-key`. The accessor methods handle arbitrary
+keys without interpolating them into CSS selectors.
 
 The table emits a cancelable `lr-before-page-change` before applying a pager change, including a page-size selector choice. Preventing it preserves the current page (and size) and suppresses `lr-page-change`. The nested pager's own `lr-before-page-change` stays inside the shadow root, so a document listener hears one event per page action, targeted at the table.
 
@@ -1412,7 +1413,7 @@ that anchor at rest, and `--lr-table-cell-link-hover-font-weight` /
 `--lr-table-filter-font-size` (default `inherit`); `--lr-table-filter-wrap: wrap` with a
 `--lr-table-filter-basis` (for example `12rem`) stacks the field under its label text once the row is too
 narrow for both. The `caption` takes `--lr-table-caption-font-size`, `--lr-table-caption-font-weight`, `--lr-table-caption-color`,
-`--lr-table-caption-text-align` (default `revert`: the UA centring; `start` aligns with the first column) and `--lr-table-caption-padding`.
+`--lr-table-caption-text-align` (default `revert`: the UA centring; `start` aligns with the first column) and `--lr-table-caption-padding`. Set `--lr-table-caption-text-transform` and `--lr-table-caption-letter-spacing` for caption typography. Both default to `inherit`.
 `--lr-table-reveal-columns-min-size` (default `0`) sets the minimum inline and block size of the
 reveal-columns button for a larger touch target. `--lr-table-header-bg` fills header cells (the sorted header's `--lr-table-header-sorted-bg` still wins),
 `--lr-table-header-border-color` colours the rule under the header apart from the body rules
@@ -1437,7 +1438,9 @@ outright — two hooks instead of one preserve that distinction. `--lr-table-fon
 weight, etc.) keeps inheriting from the host regardless of this override. `--lr-table-surface` (default `var(--lr-color-surface)`) is the one surface the frame, resting/striped rows, sticky header and sticky columns, expanded rows and footer all paint, so recolouring a raised panel needs one declaration; `--lr-table-radius` (default `var(--lr-radius-container)`) is the frame radius, and the frame clips painted content to it (`overflow: clip` while `scroll-mode="auto"` content fits, so no scroll container appears and the sticky header still pins to the page; `page` mode clips the same way while content fits and falls back to `overflow: visible` only when the table is wider than its host, so it still overflows the page). `--lr-table-max-height` (default `none`; controls the scrollable
 body's `max-block-size`). `--lr-table-heat-tint-lo` (default `var(--lr-color-brand-quiet)`) and
 `--lr-table-heat-tint-hi` (default `var(--lr-color-brand)`) — the `color-mix()` ramp endpoints
-for heat-tint mode's per-cell background, consulted only on columns/rows that define `heatValue`;
+for heat-tint mode's per-cell background. Each heat cell chooses black or white text from the
+relative luminance of its mixed tint. An explicit `cellStyle` color takes precedence.
+
 `--lr-table-resize-min-width` (default `var(--lr-size-3rem)`) and
 `--lr-table-resize-handle-opacity` (default `0.12`) control resizable-column behavior.
 `--lr-table-resize-handle-hover-bg` (default
@@ -1467,7 +1470,10 @@ body, group, total, expansion and footer cell rule, and the seam beside a `stick
 frame keeps its own edge, drawn from `--lr-table-border` (a border shorthand, default
 `var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`; `none` drops the frame).
 `--lr-table-cell-line-height` (default `inherit`) sets the line height of body cells only.
-The `sort-icon` part styles only the indicator; these tokens style the header cell. Use `::part(sort-icon-inactive)` and
+`--lr-table-header-text-transform` and `--lr-table-header-letter-spacing` control header casing and
+tracking, both defaulting to `inherit`. `--lr-table-sort-icon-color` recolors both active and inactive
+glyphs. Unset, the active glyph follows the header color and the inactive glyph is muted.
+The `sort-icon` part styles only the indicator. Use `::part(sort-icon-inactive)` and
 `::part(sort-icon-active)` to style the two indicator states without private selectors.
 `--lr-table-sort-icon-vertical-align` (default `middle`) moves the icon against the label text, for
 example `text-bottom` or `-0.125em`. Changing the icon's `display` (to `inline-flex`, say) does not
@@ -1955,8 +1961,10 @@ Removing `label` omits the visible SVG label in radial, linear, and ring shapes 
 localized gauge name unless `aria-label` is authored. The property retains removal `null`;
 explicitly empty labels remain empty and later labels render normally.
 
-The linear gauge keeps caption proportions as the track resizes. The radial and ring shapes remain
+Linear captions share the track width and ellipsize when their combined text exceeds it. The radial and ring shapes remain
 square when constrained by their container.
+Ring and radial values and labels use their rendered text bounds to stay inside the inner arc. Long labels shorten at whole
+character clusters, and the tooltip and accessible meter retain the complete label and value.
 
 **Properties:**
 
@@ -2858,6 +2866,10 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   below `4` normalizes to `4`. When both clamps are set and `maxCellSize < minCellSize`, the ceiling
   wins. For both: a non-finite value, or an empty attribute, means unset rather than `0`, and unset
   (the default) reproduces the unclamped fit-to-width behavior exactly
+- `fitCalendarWindow: boolean = false` (attribute `fit-calendar-window`) — with `fitToWidth`, keeps
+  the newest whole calendar weeks that fit at the effective minimum cell size. Set `minCellSize`
+  to choose the floor. If the width is too small for one week, the newest week can overflow.
+  The window grows and shrinks with the allocation. It applies to evenly spaced calendar columns.
 - `valueLabel?: string` (attribute `value-label`) — absence uses the localized default. Every
   supplied string is literal, including `"value"` and `""`; unset the property/attribute to resume
   localization.
@@ -2871,6 +2883,8 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   and for nothing else, is not written while the legend is hidden, and is removed again if it had
   been. Cells, tooltips, keyboard interaction, selection and the generated accessible summary are
   unaffected — the summary already names the value label independently of the legend.
+- `withoutLegendCaption: boolean = false` (attribute `without-legend-caption`, reflected) — omits
+  the visible value caption. The value label remains in the accessible summary.
 - `legendPlacement: 'top' | 'bottom' = 'bottom'` (attribute `legend-placement`, reflected) — where
   the legend row renders. `'top'` puts it before the grid in DOM order (not just visually), so a
   tall or scrolling matrix keeps its key in view and reading order matches the layout; unsupported
@@ -3130,6 +3144,8 @@ calendar mode and before the first calendar draw; the same object is returned un
 geometry changes, at which point `lr-calendar-geometry-change` fires with that same frozen object as
 its `detail`, mirroring `matrixGeometry`/`lr-matrix-geometry-change`. With `data.columnX`/`data.rowY`,
 those callbacks position individual columns/rows instead of `padLeft`/`padTop` plus the gaps.
+With an active, nonempty fitted window, `visibleStart` and `visibleEnd` give the inclusive ISO
+dates at the edges of the painted weeks, including any leading and trailing no-data days.
 
 For a GitHub-style contribution graph with rounded, visibly spaced cells, stay in calendar mode and
 set `cell-gap-x="3" cell-gap-y="3" cell-radius="2"` — week columns, weekday/month labels, date
@@ -4134,6 +4150,8 @@ The declarative model — the same shape a renamed `wa-tree`/`sl-tree` subtree l
 
 ## `lr-flow-canvas`
 
+Calls to `fit()` and `focusNode()` before layout or while hidden use the next measurable viewport. Edge captions use an ellipsis when the space between their cards is too narrow. The edge keeps its full accessible name.
+
 A pannable/zoomable DAG workflow canvas: positions HTML node cards, draws SVG edges between their
 handles, runs a shared layered auto-layout for unpositioned nodes, and owns all selection/drag/
 connect interaction. Editor gestures are opt-in with `nodes-draggable`,
@@ -5009,7 +5027,12 @@ legitimately clickable in a budget meter. Also `limit` (the notice showing how m
 
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
-two can never disagree. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
+two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap shorthand
+(default `var(--lr-space-2xs) var(--lr-space-s)`). `--lr-context-meter-legend-font-size` (default
+`var(--lr-font-size-xs)`) and `--lr-context-meter-legend-color` (default `var(--lr-color-text-quiet)`)
+style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
+the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
+absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
 sizes a legend chip on both axes. The `bar`-shape track is independently retunable:
 `--lr-context-meter-track-size` (default `var(--lr-size-0-5rem)`) is its block size (and so the
 block size of its filled segments), `--lr-context-meter-track-radius` (default
@@ -5098,7 +5121,7 @@ need more width to stay visually distinct than a gauge's single fill arc.
 
 ## `lr-calendar`
 
-Responsive month calendar with event markers and an agenda view.
+Responsive calendar with month, agenda and year views.
 
 Early ISO dates such as `0001`, `0099`, and `0100` retain their authored local year in the month
 grid and month navigation. Navigation stays within ISO years `0000` through `9999`; slots outside
@@ -5122,18 +5145,21 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   sanitized before use as the marker background; `textColor` is sanitized before use as its text
   color. The former ignored `start`/`end` fields are not
   part of the contract; use one event per displayed date. Input retains the first 10,000 events
-  while preserving event identity. A localized `limit` part discloses omitted input in month and
-  agenda views; provide a smaller date range to include other events. Changed loss notices are
+  while preserving event identity. A localized `limit` part discloses omitted input in all views; provide a smaller date range to include other events. Changed loss notices are
   announced politely after mount. Assign a new array to update; mutating an array and assigning it again does not.
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
-  month; an unparseable value falls back to the current month
+  month in month and agenda views, and the displayed Gregorian year in year view. An unparseable
+  value falls back to the current month.
+- `year: number = new Date().getFullYear()` — reads the Gregorian year of `viewDate`, which
+  starts in the current local year. Set `year` or the `year` attribute to an integer from 0 to
+  9999 to change `viewDate` to January 1 of that year. Blank and invalid assignments are ignored.
 - `withoutNavigation: boolean = false` (reflected as `without-navigation`) removes the previous and
-  next buttons and centers the month title in both views. Set `view-date` from an external month
-  control. Grid keyboard navigation can emit `lr-month-change` to synchronize that control.
-- `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda'` (reflected) — agenda
-  lists the effective visible month's events, date-sorted. Foreign tokens normalize and reflect to
-  `month`
+  next buttons and centers the title. Set `view-date` from an external navigation control.
+  Month-grid keyboard navigation can emit `lr-month-change` to synchronize that control.
+- `view: CalendarView = 'month'`, where `CalendarView = 'month' | 'agenda' | 'year'` (reflected) —
+  agenda lists the visible month's events, date-sorted. Year displays all twelve months with a
+  responsive layout. Foreign tokens normalize and reflect to `month`.
 - `firstDayOfWeek: LyraCalendarFirstDayOfWeek = 'auto'` (attribute `first-day-of-week`) — which
   weekday the grid starts on. **Breaking in 10.0.0:** the default was a hardcoded `1` (Monday)
   regardless of locale; it now derives from the effective locale through the same
@@ -5154,7 +5180,7 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
-  day). The result renders in a `day-content` part under each month-view day number; `null`,
+  day). The result renders in a `day-content` part under each month- or year-view day number; `null`,
   `undefined`, `''` or a throwing renderer renders nothing for that day. The content joins the
   cell's accessible name after the day number and full date. Clicking the
   content selects the day unless the click lands on an interactive descendant or calls
@@ -5162,7 +5188,7 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   view has no day cells and ignores it. Mirrors the `dayContent` name of `lr-date-picker`, whose
   renderer replaces the day number instead of adding under it.
 - `dayParts?: (date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined`
-  (JS only, default unset) — adds styling tokens to each valid month-view gridcell's built-in
+  (JS only, default unset) — adds styling tokens to each valid month- or year-view gridcell's built-in
   `day` part. The callback receives a copy of the local `Date` and the same context as
   `dayContent`. Use `context.date` as the ISO `YYYY-MM-DD` key, including on adjacent-month cells.
   The calendar inspects the first eight array entries. Tokens start with an ASCII letter or
@@ -5171,6 +5197,21 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   leaves the base part in place. Agenda view does not call the callback. Use application-specific
   names such as `day-rest` to avoid collisions with built-in parts. Pair visual states that convey
   information with a readable label through `dayContent`.
+
+In year view, the month headings are buttons that open the corresponding month grid and emit
+`lr-month-select` with its first local ISO day as `detail.viewDate`. A changed visible month also
+uses the existing `lr-month-change` event. Year navigation emits `lr-year-change` with
+`{ year, viewDate }`. Selecting a date still emits `lr-date-select`. Focus stays on one date across
+all twelve grids. Left and Right move by one day, mirrored in RTL. Up and Down move by one week.
+Home and End move to the first and last day of the current month. Page Up and Page Down move by
+one month, clamping to the last day when needed. Date movement stops at the year boundaries.
+Each month heading is independently reachable with Tab. Adjacent-month positions are blank so
+every date appears exactly once. Year view summarizes events with a localized count and leaves
+individual event buttons to the month or agenda view.
+
+Use the `legend` slot for a shared key below the mini-months. Year-specific CSS parts are
+`year`, `year-month`, `month-select`, `year-blank`, `year-event-count`, and `legend`. The mini-months
+share the usual `grid`, `week`, `weekday`, `day`, `date` and `day-content` parts.
 
 **Methods:** `refreshTheme()` re-derives colored events' text colors from the live theme.
 
@@ -5206,7 +5247,9 @@ the day), Home/End to the month's first/last day; stepping past the rendered gri
 
 **Events:** `lr-date-select` (`detail: { date }`), `lr-event-select` (`detail: { event }`),
 `lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
-`lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves).
+`lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves),
+`lr-month-select` (the selected month's first local day in `detail.viewDate`), and
+`lr-year-change` (`detail: { year, viewDate }` when navigating years).
 
 For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
 Use a visible shape or border style to distinguish the state when system colors are active:
@@ -5222,7 +5265,7 @@ lr-calendar::part(day-rest) {
 }
 ```
 
-**Slots:** none.
+**Slots:** `legend` displays a shared key below the year grids.
 
 **CSS parts:** `header` and `navigation` are aliases on the header wrapper; `nav` is shared by both
 month-navigation buttons; `previous-button` and `next-button` identify each direct button;
@@ -5233,7 +5276,8 @@ day number), `event` (a month-view marker), `event-limit`
 ceiling), `agenda`, `agenda-event`, `agenda-limit` (localized "+N more" notice shown in agenda
 view when the visible month's events exceed the 500-event render ceiling), `limit` (input-admission
 notice), and `empty` (the agenda
-view's localized "no events" message).
+view's localized "no events" message). Year view exposes `year`, `year-month`, `month-select`,
+`year-blank`, `year-event-count` and `legend`.
 
 **Themeable custom properties:** `--lr-calendar-event-bg` (default `var(--lr-color-brand)`) and
 `--lr-calendar-event-color` (default `var(--lr-color-on-brand)`) paint month-view events without a
@@ -5615,6 +5659,43 @@ can be set on the element _or any ancestor_. They exist because Shadow Parts for
 selector after `::part()`, so restyling the revealed state otherwise required overriding the
 library-wide brand tokens.
 
+## `lr-description-list`
+
+A semantic `dl` for label/value facts in a detail panel. Use property-only
+`items: readonly LyraDescriptionListItem[] = []` with
+`LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end' }`. Number
+values use the effective locale, align at the logical end by default and use tabular figures.
+Use `align: 'end'` for strings that already contain formatted numbers or amounts.
+
+`columns: LyraDescriptionListColumns = 'auto'` (reflected) switches from two columns to
+stacked pairs below a 20rem inline allocation. Set `columns="1"` to stack pairs at any width
+or `columns="2"` to keep terms and descriptions side by side. `size: LyraSize = 'm'`
+(reflected) adjusts the row spacing.
+
+**Slots:** Supply alternating native `dt` and `dd` elements in the default slot to replace
+the generated items. For a slotted `dd`, use `data-align="end"` to align at the logical
+end and use tabular figures.
+
+**CSS parts:** `base` (the `dl`), `label` (generated terms), `value` (generated descriptions).
+
+**Themeable custom properties:** `--lr-description-list-label-color` (default
+`var(--lr-color-text-quiet)`), `--lr-description-list-label-font-weight` (default
+`var(--lr-font-weight-medium)`), `--lr-description-list-font-size` (default
+`var(--lr-font-size-sm)`), `--lr-description-list-column-gap` (default
+`var(--lr-space-m)`) and `--lr-description-list-row-gap` (defaults to the density tier's spacing).
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-description-list.js';
+</script>
+<lr-description-list>
+  <dt>Status</dt>
+  <dd>Available</dd>
+  <dt>Capacity</dt>
+  <dd data-align="end">120</dd>
+</lr-description-list>
+```
+
 ## `lr-document-library`
 
 Controlled searchable and filterable document inventory with versions, tags, owners, freshness,
@@ -5835,6 +5916,8 @@ emits one documented host contract without also leaking a composed child event.
 
 ## `lr-graph-query-builder`
 
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+
 Use `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color` to theme field labels.
 
@@ -5959,6 +6042,10 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ## `lr-condition-builder`
+
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
 Composable flat condition builder for tabular or dashboard data: condition rows combined with an
 AND/OR combinator, distinct by name and model from `lr-graph-query-builder`.
@@ -6853,7 +6940,8 @@ into the cycle error is announced assertively. If `valueFormatter` throws, the v
 default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so node and
-link labels keep their token font size at any width. Set `--lr-sankey-height` to change the
+link labels keep their token font size at any width. Labels use the available stage gap. Set
+`--lr-sankey-label-max-size` to cap their inline size. Set `--lr-sankey-height` to change the
 plot's block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
 Tab enters the plot at its first node. The arrow keys move through nodes and then links.
@@ -6937,7 +7025,8 @@ small to represent. A later change into an error is announced assertively. If `v
 throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so entity
-labels keep their token font size at any width. Set `--lr-chord-height` to change the plot's
+labels keep their token font size at any width. Labels use the space from the arc to the plot edge. Set
+`--lr-chord-label-max-size` to cap their inline size. Set `--lr-chord-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-16rem), 100cqi, var(--lr-size-30rem))`. The
 circle fits the smaller plot dimension.
 
@@ -7037,7 +7126,8 @@ exceeded limit shows an error for the input, and a later change into an error is
 assertively. If `valueFormatter` throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so region
-labels keep their token font size at any width. Set `--lr-choropleth-height` to change the plot's
+labels keep their token font size at any width. Labels use the interior span of the labelled polygon. Set
+`--lr-choropleth-label-max-size` to cap their inline size. Set `--lr-choropleth-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
 The sequential palette spans the observed minimum and maximum, with a midpoint color for a
@@ -7127,6 +7217,7 @@ values are real text.
 
 The rows are a `<ul role="list">` named by `label` (a host `aria-label` wins; blank falls back to the
 localized generic chart name). Each row's text reads "label value"; bars are `aria-hidden`. Bars
+share a value column so their lengths use the same scale. Bars
 are measured against `max` when it is a positive finite number, otherwise against the largest value
 in `items`; values above the scale fill the track, and zero, negative or missing values draw an
 empty bar. A missing or non-finite value shows the localized no-data text and always sorts last.
@@ -7309,7 +7400,7 @@ interface LyraRadialBarSegment {
 One horizontal bar split into consecutive threshold ranges, with an optional marker pointing at a
 value on the same scale. `values` lists each range's width from the inline start: `[40, 30, 30]`
 draws 0 to 40, 40 to 70 and 70 to 100. Non-finite and negative widths count as zero and draw
-nothing; the scale runs from 0 to the sum of `values`. Each range takes its color from the matching
+nothing. The scale runs from `min` to `min` plus the sum of `values`. Each range takes its color from the matching
 `variants` entry (`--lr-color-<variant>-fill-loud`), otherwise from `--lr-color-chart-1` to
 `--lr-color-chart-8` by position. A `marker` outside the scale is pinned to the nearer end while its
 text keeps the real value; a marker on a boundary belongs to the range that starts there.
@@ -7329,18 +7420,34 @@ locale. `values` and `variants` are owned collections. When no range has a posit
 
 - `values: readonly number[] = []` (property only; range widths)
 - `variants?: readonly LyraVariant[]` (property only; matched by position)
-- `marker?: number` (attribute `marker`; unset or non-finite draws no marker)
+- `min: number = 0` sets the absolute scale origin. Range widths stay relative to each other.
+- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker)
+- `markers: readonly LyraCategoryBarMarker[] = []` adds named comparison markers alongside
+  `marker`. Each entry has a finite absolute `value`, a nonblank `label`, and an optional
+  semantic `variant`. The component snapshots the array on assignment. Each valid point appears
+  in the visible `marker-legend` and contributes its value and range to the accessible description.
 - `label: string = ''` (accessible name of the group)
 - `withLabels: boolean = false` (attribute `with-labels`, reflected)
-- `valueFormatter?: (value: number) => string` (property only; formats scale labels, the marker value
-  and the accessible description, e.g. hours as `8:00`; a formatter that throws or returns a
-  non-string falls back to the locale number format; unset keeps the locale format)
+- `valueFormatter?: LyraCategoryBarValueFormatter` (property only; receives `(value, role)`).
+  The role is `'start'` or `'end'` for range endpoints in the accessible description, `'tick'` for
+  visible boundary labels, and `'marker'` for the marker value in the description. A formatter can
+  use `'end'` to display the last included integer in a range while leaving the boundary tick at
+  its real value. A formatter that throws or returns a non-string falls back to the locale number
+  format. The locale format is also used when the property is unset.
+
+- **`components-data-category-bar-category-bar-contracts`** — Labelled range marker type.
+  Import `@aceshooting/lyra-ui/components/lr-category-bar.js`.
+  `LyraCategoryBarMarker {
+    readonly value: number;
+    readonly label: string;
+    readonly variant?: LyraVariant;
+  }`
 
 **Events:** none.
 
 **Slots:** none.
 
-**CSS parts:** `base`, `bar`, `range`, `marker`, `labels`, `range-label`, `description`, `empty`
+**CSS parts:** `base`, `bar`, `range`, `marker`, `marker-legend`, `labels`, `range-label`, `description`, `empty`
 
 **Themeable custom properties:** `--lr-category-bar-size` (bar block size, default
 `var(--lr-size-0-5rem)`), `--lr-category-bar-marker-color` (default `var(--lr-color-text)`).
@@ -7494,7 +7601,7 @@ without a visible control, or use `table="none"` when an equivalent accessible v
 provided elsewhere. The strip summary and inspection remain available in all modes.
 
 **CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`
-and its optional `segment-label`. `annotation` spans a labeled interval.
+and its optional `segment-label`. `annotation` spans a labeled interval and `annotation-text` styles its rounded text label.
 `tooltip` shows the inspected segment. Each `band` occupies an interval in the
 `band-lane`. A `mark` crosses the track at one position. Visible `mark-label`
 text appears in the `mark-label-lane`.
@@ -7565,3 +7672,29 @@ to change the height of each row. `--lr-time-strip-band-color` (default
     readonly height?: number;
     readonly style?: TimeStripStyle;
   }`
+
+## `<lr-tile-map>`
+
+Import `@aceshooting/lyra-ui/components/lr-tile-map.js` to compare regional totals on an equal-square grid. The component draws its own SVG and needs no geometry, tile service or map renderer.
+
+```ts
+html`<lr-tile-map label="Orders by country" value-label="Orders" with-data-table
+  .regions=${[{ code: 'DE', value: 320 }, { code: 'FR', value: 250 }, { code: 'LU', value: 110 }]}>
+</lr-tile-map>`;
+```
+
+The `regions` property accepts rows with the following shape.
+
+`TileMapRegion {
+  readonly code: string;
+  readonly value: number;
+  readonly label?: string;
+}`
+
+The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. Coordinates are zero-based integers up to 63. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
+
+The legend uses the minimum and maximum plotted values, including negative values. `valueLabel` (`value-label`) labels the legend and the table's value column. `valueFormatter` formats values across the plot, legend and table. The ranked native table is available to screen readers by default. Set `withDataTable` (`with-data-table`) to show it visually. Forced-colors mode always displays the numeric alternative.
+
+### CSS parts
+
+`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values.

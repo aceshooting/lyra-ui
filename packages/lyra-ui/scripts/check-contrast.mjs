@@ -1,5 +1,5 @@
 import { concreteThemeCss, readStyleModel } from './style-axes-model.mjs';
-import { chartPaletteKind, checkOrderedChartScales } from './chart-palette-contract.mjs';
+import { chartPaletteKind, checkAdjacentLightChartSeries, checkOrderedChartScales } from './chart-palette-contract.mjs';
 // Asserts the contrast guarantees the semantic grid claims, so a regenerated palette can never
 // quietly ship a WCAG failure.
 // The grid's whole promise is that a component can pair `--lr-color-<v>-on-<e>` with
@@ -229,9 +229,17 @@ const raisedSurfaces = {
 const findings = [];
 let checks = 0;
 
+function measureAdjacentSeries(values, mode, label) {
+  if (mode !== 'light') return;
+  const colors = Array.from({ length: 8 }, (_, index) => values.get(`--lr-theme-color-chart-${index + 1}`));
+  findings.push(...checkAdjacentLightChartSeries(colors).map(finding => `${label}: ${finding}`));
+  checks += colors.length - 1;
+}
+
 for (const [mode, values] of Object.entries(chartInputs)) {
   if (chart[mode].size !== 8) findings.push(`${mode}: categorical chart palette must contain exactly eight series`);
   for (const name of values.keys()) if (!chartPaletteKind(name)) findings.push(`${mode}: unclassified chart palette token ${name}`);
+  measureAdjacentSeries(values, mode, `theme.css ${mode}`);
   const ordered = checkOrderedChartScales(values, mode, `theme.css ${mode}`);
   findings.push(...ordered.findings);
   checks += ordered.checks + 1;
@@ -445,6 +453,7 @@ for (const look of styleModel.looks) for (const mode of ['light', 'dark']) {
     return resolved ? [[token, resolved]] : [];
   }));
   const label = `looks/${look.id}.css ${mode}`;
+  measureAdjacentSeries(inputs, mode, label);
   const ordered = checkOrderedChartScales(inputs, mode, label);
   findings.push(...ordered.findings);
   checks += ordered.checks;

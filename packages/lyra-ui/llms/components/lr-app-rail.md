@@ -268,7 +268,7 @@ built-in control does, for a consumer rendering its own control (app chrome, a c
 keyboard shortcut). A no-op while `mode` is `'mobile'`. While `forceMode` pins the mode the
 preference alternates relative to `preferredMode ?? mode` on every call and takes effect once the pin is released.
 
-**Events:** `lr-peek-change` (`detail: LyraAppRailPeekChangeDetail` = `{ peeking: boolean }`; the
+**Events:** An enabled child rail item bubbles `lr-activate` with `detail.item` identifying the activated item. The rail emits `lr-peek-change` (`detail: LyraAppRailPeekChangeDetail` = `{ peeking: boolean }`; the
 `auto-hide` rail started or stopped peeking; non-cancelable, and not fired for the silent reset a
 disconnect performs), `lr-mode-change` (`detail: LyraAppRailModeChangeDetail` = `{ mode: LyraAppRailMode }`; the
 effective mode changed, whether from a breakpoint crossing, a `forceMode` assignment, or a
@@ -531,6 +531,36 @@ and a `trigger-collapses` trigger reports the last inline presentation. Collapse
 focus. A focused resizer returns focus to the rail, and a hidden nested control returns it to the
 visible parent item.
 
+Set `publish-footprint` (`publishFootprint`, default false) to publish the rail host's live
+border-box inline size in CSS pixels as `--lr-app-rail-inline-footprint` on its immediate HTML
+parent, or the shadow host for a direct shadow child. Use a flex or grid shell that allocates
+the rail its intended sidebar width. Siblings inherit the value during resize and collapse.
+Mobile mode publishes `0px` even while its overlay is open. If two publishers share a parent,
+the latest takes precedence until removed. Removing the last publisher or clearing the option
+restores the parent’s previous declaration.
+
+```html
+<section style="display:flex">
+  <lr-app-rail publish-footprint collapsible resizable label="Navigation"></lr-app-rail>
+  <lr-widget expandable label="Activity"
+    style="--lr-widget-fullscreen-inset-inline-start: var(--lr-app-rail-inline-footprint, 0px)">
+    Recent activity
+  </lr-widget>
+</section>
+```
+
+For a docked inspector or filter panel, set `content-only` (`contentOnly`, default false).
+The default slot accepts arbitrary controls. The inline landmark is complementary, the body hides
+in icon-only mode, and clicks inside the mobile dialog keep it open. Supply a descriptive label.
+Use `collapsible` for the strip control and persist the preferred desktop mode independently of
+the mobile overlay.
+
+```html
+<lr-app-rail content-only collapsible label="Filters" storage-key="filters" persist="preferred-mode">
+  <label><input type="checkbox"> Show archived items</label>
+</lr-app-rail>
+```
+
 **Standalone recipe: viewport offcanvas, one trigger.**
 
 ```html
@@ -599,6 +629,9 @@ acts only on desktop; it cannot open the page drawer. Give the rail a distinct `
 page and rail navigation landmarks nest. This recipe uses the page's default start-side placement.
 
 ### `lr-app-rail-item`
+
+Set `--lr-app-rail-item-font-weight` on a rail or item to change the resting label weight
+(default `inherit`). Current items continue to use `--lr-app-rail-item-current-font-weight`.
 
 The flyout panel paints from the shared overlay-surface family: `--lr-overlay-surface` (fill), `--lr-overlay-border` (edge) and `--lr-overlay-radius` (corner radius).
 
@@ -680,6 +713,11 @@ same precedence supplies the tooltip text when that opt-in flyout is visible, an
 interpolated `{label}` (see Events below); without it both read the default slot only, never the
 `start`, `meta`, `end` or `children` slots.
 
+Listen for `lr-activate` to handle activation of an item's own base link or button. The event
+bubbles once with `detail.item` identifying the activated item, including for keyboard activation.
+Use a delegated listener on the rail, or compare `event.detail.item === event.currentTarget`
+on an item that also contains children. Disclosure, meta and end actions have independent targets.
+
 **Events:** `lr-toggle-request` — cancelable, emitted before `expanded` changes from the built-in
 disclosure (`detail: { expanded }` is the proposed state, matching `<lr-app-rail-group>`'s
 event name and detail shape). Call `preventDefault()` to keep the current state, or assign
@@ -731,7 +769,9 @@ names the native control, which remains the sole action).
 
 Both wrappers (`[part="meta"]`, `[part="end"]`) are hidden while empty, so an item using neither
 renders no extra wrappers. While the mobile overlay is open, a click on `meta` or `end` content does
-not close it; a click elsewhere in the rail's default slot does.
+not close it. Put `data-lr-rail-keep-open` on any default-slot subtree (for example a search form,
+a confirmation bar, or a “show more” button) to keep the overlay open through clicks inside it.
+Other default-slot clicks retain their usual close behavior.
 
 **CSS parts:** `row` (the wrapper around `base`, `meta`, `end` and `toggle`; paints the fills with
 `highlight="row"`), `base`, `icon` (hidden while `start` is empty, so an icon-less item reserves no

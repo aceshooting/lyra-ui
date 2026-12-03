@@ -75,7 +75,7 @@ export const styles = css`
   [part~="scroll-container"]:hover:not(:focus-visible) {
     outline-width: var(
       --lr-carousel-scroll-container-hover-outline-width,
-      var(--lr-border-width-thin)
+      var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))
     );
     outline-style: var(
       --lr-carousel-scroll-container-hover-outline-style,
@@ -83,7 +83,7 @@ export const styles = css`
     );
     outline-color: var(
       --lr-carousel-scroll-container-hover-outline-color,
-      var(--lr-color-border)
+      var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))
     );
     ${focusRingOffsetFrom('--lr-carousel-scroll-container-hover-outline-offset')}
   }

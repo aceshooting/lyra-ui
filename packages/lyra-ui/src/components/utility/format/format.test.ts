@@ -22,6 +22,14 @@ import { formatNumber } from '../../../utilities/format.js';
 // sibling rename by temporarily reverting the export and re-running tsc, which failed with
 // "Cannot find name" at the usage sites; the same shape applies here.
 
+it('uses the IEC pattern, numeric formatting and caller string overrides together', async () => {
+  const el = await fixture<LyraFormatBytes>(html`<lr-format-bytes locale="en" unit-names="iec" value="1536"></lr-format-bytes>`);
+  expect(el.shadowRoot!.textContent!.trim()).to.match(/^1\.5\s?KiB$/);
+  el.strings = { formatIecUnit: '[{prefix}{symbol}]' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent!.trim()).to.match(/^1\.5\s?\[KiB\]$/);
+});
+
 it('switches byte units exactly at numeric powers of the step', async () => {
   const el = await fixture<LyraFormatBytes>(html`
     <lr-format-bytes locale="en-US" value="1000" display="long" unit-step="10"></lr-format-bytes>
@@ -1058,4 +1066,26 @@ it('projects the number fallback slot instead of a bidi isolate for a non-finite
   const slot = el.shadowRoot!.querySelector('slot')!;
   expect(slot.assignedNodes().map(node => node.textContent).join('')).to.equal('Unknown');
   expect(el.shadowRoot!.querySelector('bdi') === null).to.equal(true);
+});
+
+it('opts into isolated SI text, reacts to unit and locale changes and exposes fallback content', async () => {
+  const field = await fixture<LyraFormatNumber>(html`<lr-format-number locale="de" unit="Wh" value="1500000">Unavailable</lr-format-number>`);
+  const text = () => field.shadowRoot?.querySelector('bdi')?.textContent;
+  expect(text()).to.equal('1.500.000');
+  field.scale = 'si';
+  await field.updateComplete;
+  expect(text()).to.equal('1,5\u202fMWh');
+  field.locale = 'en';
+  field.minPrefix = 'k';
+  field.maxPrefix = 'k';
+  field.unitSeparator = '';
+  field.unit = 'var';
+  field.noGrouping = true;
+  await field.updateComplete;
+  expect(text()).to.equal('1500kvar');
+  expect(field.shadowRoot?.querySelector('bdi')?.getAttribute('dir')).to.equal('auto');
+  await expect(field).to.be.accessible();
+  field.unit = '';
+  await field.updateComplete;
+  expect(field.shadowRoot?.querySelector('slot')?.assignedNodes()[0]?.textContent).to.equal('Unavailable');
 });

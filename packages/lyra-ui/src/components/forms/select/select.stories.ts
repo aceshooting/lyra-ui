@@ -224,6 +224,16 @@ export const Sizes: Story = {
 };
 
 /** The `small`/`medium`/`large` spellings render exactly what `s`/`m`/`l` render. */
+export const PopupOptionGeometry: Story = {
+  render: () => html`
+    <lr-select open label="Choose a fruit"
+      style="--lr-select-listbox-padding: var(--lr-space-s); --lr-select-option-padding: var(--lr-space-xs) var(--lr-space-m); --lr-select-option-min-block-size: var(--lr-form-control-height-l); --lr-select-option-radius: var(--lr-radius-pill)">
+      <lr-option value="apple">Apple</lr-option>
+      <lr-option value="lemon">Lemon</lr-option>
+    </lr-select>
+  `,
+};
+
 export const SizeSpellings: Story = {
   name: 'Both size spellings',
   render: () => html`

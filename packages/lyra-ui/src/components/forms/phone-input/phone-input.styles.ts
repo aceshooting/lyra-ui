@@ -18,7 +18,7 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
     --_lr-phone-input-padding-block-default: var(--lr-form-control-padding-block);
-    --_lr-phone-input-font-size-default: var(--lr-font-size-md-sm);
+    --_lr-phone-input-font-size-default: var(--lr-theme-form-control-font-size, var(--lr-font-size-md-sm));
     --_lr-phone-input-flag-size-default: var(--lr-font-size-lg);
     --_lr-phone-input-glyph-size-default: var(--lr-font-size-md-sm);
     --_lr-phone-input-gap-default: var(--lr-space-xs);

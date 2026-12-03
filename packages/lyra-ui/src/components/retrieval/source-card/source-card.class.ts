@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -119,6 +120,14 @@ export class LyraSourceCard extends LyraSourceCardBase {
     untitledSource: LYRA_DEFAULT_untitledSource,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
+  }
 
   static override styles = [LyraElement.styles, styles];
 
@@ -249,7 +258,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
       ? this.triggerCurrent : nothing;
     const toggleText = this.localize(this.fullExpanded ? 'showLess' : 'showMore');
     return html`
-      <div part="base" ?data-disabled=${this.disabled}>
+      <div part="base" tabindex="-1" ?data-disabled=${this.disabled}>
         <button
           part="title"
           type="button"

@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Bongola bonene ya colonne {label}',
   calendarPreviousMonth: 'Sanza eleki',
   calendarNextMonth: 'Sanza ekoya',
+  calendarPreviousYear: 'Mobu eleki',
+  calendarNextYear: 'Mobu elandi',
+  calendarOpenMonth: 'Fungolá {month}',
+  calendarDayEvents: {
+    one: 'Likambo {count}',
+    other: 'Makambo {count}',
+  },
   paginationPage: 'Lokasa',
   paginationJumpToPage: 'Kende na lokasa {page}',
   paginationPageSize: 'Biloko na lokasa',

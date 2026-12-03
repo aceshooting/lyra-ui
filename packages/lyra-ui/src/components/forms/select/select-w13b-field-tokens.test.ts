@@ -1,5 +1,8 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-select.js';
+import '../../lr-combobox.js';
+import '../../lr-option.js';
+import '../../lr-model-select.js';
 import '../../lr-input.js';
 import type { LyraSelect } from '../../lr-select.js';
 import type { LyraInput } from '../../lr-input.js';
@@ -60,4 +63,21 @@ describe('shared form-control field tokens', () => {
       await setForcedColors('none');
     }
   });
+});
+
+it('inherits the same option and listbox geometry across select, combobox and model select', async () => {
+  const parent = await fixture<HTMLElement>(html`
+    <div style="--lr-select-listbox-padding: 7px; --lr-select-option-padding: 3px 9px; --lr-select-option-min-block-size: 41px; --lr-select-option-radius: 6px">
+      <lr-select label="Select" open><lr-option value="alpha">Alpha</lr-option></lr-select>
+      <lr-combobox label="Combobox" size="s" open><lr-option value="alpha">Alpha</lr-option></lr-combobox>
+      <lr-model-select label="Model" .catalog=${['alpha']} open></lr-model-select>
+    </div>
+  `);
+  for (const control of parent.querySelectorAll('lr-select,lr-combobox,lr-model-select')) {
+    await waitUntil(() => control.shadowRoot?.querySelector('[part="option"]') != null, `${control.localName} renders an option`);
+    const listbox = getComputedStyle(control.shadowRoot!.querySelector('[part="listbox"]')!);
+    const option = getComputedStyle(control.shadowRoot!.querySelector('[part="option"]')!);
+    expect(listbox.padding).to.equal('7px');
+    expect([option.padding, option.minBlockSize, option.borderRadius]).to.deep.equal(['3px 9px', '41px', '6px']);
+  }
 });

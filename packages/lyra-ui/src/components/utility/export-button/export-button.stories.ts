@@ -97,6 +97,17 @@ export const MultiFormatMenu: Story = {
   `,
 };
 
+export const TrackedTrigger: Story = {
+  render: () => html`
+    <lr-export-button
+      style="--lr-export-button-text-transform: uppercase; --lr-export-button-letter-spacing: var(--lr-size-0-04em)"
+      .rows=${rows}
+      .columns=${columns}
+      .formats=${['csv', 'json']}
+    ></lr-export-button>
+  `,
+};
+
 export const CompactOutlined: Story = {
   parameters: {
     docs: {

@@ -2206,13 +2206,14 @@ describe('range preset identity and open bounds', () => {
       start: '2026-08-13',
       end: '2026-08-19',
     };
-    let descriptorReads = 0;
+    const descriptorReads: PropertyKey[] = [];
+    const expectedFields = ['end', 'endTime', 'label', 'resolve', 'start', 'startTime'];
     const source = new Proxy(target, {
       get(): never {
         throw new Error('the source preset must not be read after projection');
       },
       getOwnPropertyDescriptor(value, key): PropertyDescriptor | undefined {
-        descriptorReads += 1;
+        descriptorReads.push(key);
         return Reflect.getOwnPropertyDescriptor(value, key);
       },
     });
@@ -2230,7 +2231,7 @@ describe('range preset identity and open bounds', () => {
     expect(buttons(el).map((button) => button.textContent?.trim())).to.deep.equal([
       'Safe range',
     ]);
-    expect(descriptorReads, 'one closed-field descriptor read per admitted preset field').to.equal(3);
+    expect([...descriptorReads].sort(), 'exactly one descriptor read per supported key').to.deep.equal(expectedFields);
 
     target.label = 'Mutated after assignment';
     el.today = '2026-08-15';
@@ -2240,6 +2241,36 @@ describe('range preset identity and open bounds', () => {
     buttons(el)[0]!.click();
     await el.updateComplete;
     expect(el.appliedPreset).to.equal(source);
+    expect([...descriptorReads].sort(), 'rerender and selection use the projected fields').to.deep.equal(expectedFields);
+  });
+
+  it('projects only returned date and time bounds for each relative preset activation', async () => {
+    const reads: PropertyKey[] = [];
+    let calls = 0;
+    const relative = {
+      label: 'Morning',
+      resolve() {
+        calls++;
+        return new Proxy({ start: '2026-08-13', end: '2026-08-14', startTime: '08:00', endTime: '09:30' }, {
+          get(): never { throw new Error('resolved bounds must be projected from descriptors'); },
+          getOwnPropertyDescriptor(value, key) {
+            reads.push(key);
+            return Reflect.getOwnPropertyDescriptor(value, key);
+          },
+        });
+      },
+    };
+    const el = await pickerWith([relative], { 'with-time': '' });
+    expect(calls).to.equal(0);
+    for (let activation = 1; activation <= 2; activation++) {
+      reads.length = 0;
+      buttons(el)[0]!.click();
+      await el.updateComplete;
+      expect(calls).to.equal(activation);
+      expect(reads.sort()).to.deep.equal(['end', 'endTime', 'start', 'startTime']);
+      expect(el.appliedPreset === relative).to.equal(true);
+      expect([el.value, el.startTime, el.endTime]).to.deep.equal(['2026-08-13/2026-08-14', '08:00', '09:30']);
+    }
   });
 
   it('omits a revoked preset proxy while retaining a later valid preset and its source identity', async () => {
@@ -2546,4 +2577,11 @@ it("routes the radius token to preset buttons and scales the month title with th
   }
   expect(sizes.get('2xs')!).to.be.lessThan(sizes.get('m')!);
   expect(sizes.get('xl')!).to.be.greaterThan(sizes.get('m')!);
+});
+
+it('rejects a pick disabled during its change request', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-07-15"></lr-date-picker>`);
+  el.addEventListener('lr-change-request', () => { el.max = '2026-07-16'; });
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-date="2026-07-20"]')!.click();
+  expect(el.value).to.equal('2026-07-15');
 });

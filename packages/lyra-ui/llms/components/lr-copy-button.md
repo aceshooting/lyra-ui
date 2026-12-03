@@ -33,6 +33,13 @@ buttons.
 **Properties:**
 
 - `value: string = ''` — the plain text to copy.
+- `valueProvider?: () => string | Promise<string>` (property only) — generates text on activation
+  when both `from` and `value` are empty. The trigger shows a busy indicator while the provider
+  and clipboard write are pending and ignores repeated activation. A provider returning a
+  promise uses a promise-backed `ClipboardItem` when supported, so the clipboard write can start
+  during activation. Otherwise the button tries `writeText()` after the value resolves, subject to
+  the browser's clipboard permission and activation rules. A rejected or empty result uses the
+  same localized failure feedback and events as other copy failures.
 - `from: string = ''` — source expression that takes precedence over `value`. `id` copies the
   element's `textContent`, `id[attribute]` copies an attribute, and `id.property` copies a property.
   Resolution prefers an element in the button's own root, then falls back to the owner document;

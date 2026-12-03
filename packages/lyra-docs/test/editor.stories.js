@@ -165,7 +165,10 @@ export const PageWideToolbar = {
           gap: var(--lr-space-m);
           min-inline-size: 0;
         }
-        .docx-page-toolbar-story lr-docx-editor { --lr-docx-editor-tool-border: transparent; }
+        .docx-page-toolbar-story lr-docx-editor {
+          --lr-docx-editor-tool-border: transparent;
+          --lr-docx-editor-viewport-bg: transparent;
+        }
         .docx-page-toolbar-story lr-docx-editor::part(toolbar-area) { grid-area: tools; }
         .docx-page-toolbar-story lr-docx-editor::part(workspace) { grid-area: document; }
         .docx-page-toolbar-story lr-docx-editor::part(toolbar-first-row) { gap: var(--lr-space-s); }

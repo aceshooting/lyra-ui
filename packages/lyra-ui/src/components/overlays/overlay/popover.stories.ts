@@ -427,6 +427,20 @@ export const TopLayer: Story = {
   `,
 };
 
+export const ClosableDetails: Story = {
+  render: () => html`
+    <lr-popover closable aria-label="Delivery details" style="--lr-overlay-content-max-block-size: 8rem">
+      <button slot="trigger" type="button">Delivery details</button>
+      <dl>
+        <dt>Status</dt><dd>In transit</dd>
+        <dt>Dispatch</dt><dd>Tuesday at 9:15</dd>
+        <dt>Expected arrival</dt><dd>Thursday before 18:00</dd>
+        <dt>Delivery location</dt><dd>Reception</dd>
+      </dl>
+    </lr-popover>
+  `,
+};
+
 export const SizingAndFullWidthTrigger: Story = {
   parameters: {
     docs: {
@@ -447,5 +461,12 @@ export const SizingAndFullWidthTrigger: Story = {
         <p>The popup matches the column width.</p>
       </lr-popover>
     </div>
+  `,
+};
+
+export const Grouped: Story = {
+  render: () => html`
+    <lr-popover group="toolbar"><button slot="trigger">Filters</button>Filter options</lr-popover>
+    <lr-popover group="toolbar"><button slot="trigger">Columns</button>Column options</lr-popover>
   `,
 };

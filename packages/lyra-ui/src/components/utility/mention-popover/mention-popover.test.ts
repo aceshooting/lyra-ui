@@ -580,8 +580,10 @@ it('commits a row on click, and preventDefaults its own mousedown so focus never
   row.dispatchEvent(down);
   expect(down.defaultPrevented, 'mousedown on a row must be prevented so focus never leaves the host input').to.be.true;
   row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-  const { detail } = (await listener) as CustomEvent<LyraMentionSelectDetail>;
-  expect(detail).to.deep.equal({ suggestionId: 'carol', index: 2, label: 'Carol Ibarra' });
+  const selection = (await listener) as CustomEvent<LyraMentionSelectDetail>;
+  expect(selection.cancelable).to.equal(false);
+  expect(el.open).to.equal(false);
+  expect(selection.detail).to.deep.equal({ suggestionId: 'carol', index: 2, label: 'Carol Ibarra' });
 });
 
 it('reports the assigned collection occurrence so filtering and duplicate ids remain unambiguous', async () => {

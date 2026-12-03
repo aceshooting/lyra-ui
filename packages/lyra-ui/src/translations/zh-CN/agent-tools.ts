@@ -147,7 +147,6 @@ const strings: LyraLocaleStrings = {
   toolCount: {
     other: '{count}个工具',
   },
-  otherCategory: '其他',
   traceTree: '追踪树',
   traceTreeSpanStatus: '{name} — {status}',
   traceTreeMetricLabel: '{label}：{value}',
@@ -162,7 +161,6 @@ const strings: LyraLocaleStrings = {
   tokensIn: '输入 token',
   tokensOut: '输出 token',
   cost: '费用',
-  duration: '时长',
   spanWaterfall: '跨度时间线',
   spanStartedAtOffset: '开始于 +{value}',
   compareResponseA: '回复 A',

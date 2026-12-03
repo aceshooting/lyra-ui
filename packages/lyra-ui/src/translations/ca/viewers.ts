@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Diapositiva anterior',
   pptxViewerNextSlide: 'Diapositiva següent',
   pptxViewerSlideOf: 'Diapositiva {current} de {total}',
+  openapiViewerTryIt: 'Prova-ho',
   documentViewerLabel: 'Visualitzador de documents',
   documentViewerMissingSanitizer: 'Aquest visualitzador necessita el paquet opcional «dompurify» instal·lat per mostrar el contingut de manera segura.',
   docxViewerLabel: 'Document de Word',

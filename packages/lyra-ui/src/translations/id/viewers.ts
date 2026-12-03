@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slide sebelumnya',
   pptxViewerNextSlide: 'Slide berikutnya',
   pptxViewerSlideOf: 'Slide {current} dari {total}',
+  openapiViewerTryIt: 'Coba',
   documentViewerLabel: 'Penampil dokumen',
   documentViewerMissingSanitizer: 'Penampil ini memerlukan paket opsional "dompurify" agar dapat menampilkan konten dengan aman.',
   docxViewerLabel: 'Dokumen Word',

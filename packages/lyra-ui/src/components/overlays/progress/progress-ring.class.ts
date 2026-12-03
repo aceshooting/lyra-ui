@@ -75,9 +75,8 @@ export class LyraProgressRing extends LyraProgressBase {
    *  is this component's pre-existing behaviour, unchanged: an unset ring still renders at
    *  `--lr-progress-ring-size`'s literal `2.5rem` default. Every other tier scales that same
    *  diameter, from a compact `1.25rem` at `2xs` up to a roomy `3.5rem` at `xl`; an explicit
-   *  `--lr-progress-ring-size` (or the upstream `--size` alias) still wins over any tier. Matching
-   *  sibling `<lr-progress-bar>`'s own `size`, this scales exactly one dimension — the track/
-   *  indicator stroke width and the center label's font size are unaffected by the tier. */
+   *  `--lr-progress-ring-size` (or the upstream `--size` alias) still wins over any tier. The center
+   *  label scales to fit smaller rings. */
   @property({ reflect: true }) size: LyraSize = 'm';
 
   protected override computeVisibleLabelText(): string {

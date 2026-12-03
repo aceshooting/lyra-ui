@@ -8,8 +8,8 @@ import { normalizeSize, type LyraSize, type LyraSizeStep } from '../../../intern
 /** How `loading` renders. `'spinner'` (the default) replaces the grid with an indeterminate
  *  spinner; `'skeleton'` keeps the real grid — `<colgroup>`, `<thead>`, filter field, pagination
  *  footer — and fills the body with placeholder rows so the table sketches its shape instead of
- *  collapsing to a spinner and back on a cold load. */
-export type TableLoadingAppearance = 'spinner' | 'skeleton';
+ *  collapsing to a spinner and back on a cold load. `'refresh'` keeps current body rows visible and inert. */
+export type TableLoadingAppearance = 'spinner' | 'skeleton' | 'refresh';
 
 /** Placeholder body rows rendered by `loadingAppearance="skeleton"` when neither `skeletonRows`
  *  nor `pageSize` supplies a count -- enough to read as "rows are coming" without pretending to
@@ -506,6 +506,14 @@ interface TableColumnCommon<T> {
    *  populated from `editOptions`, one `<option>` per entry in order; a `'select'` column with no
    *  `editOptions` renders an empty, valueless `<select>` rather than throwing. */
   editType?: 'text' | 'number' | 'select';
+  /** Minimum accepted by a numeric editor. */
+  editMin?: number;
+  /** Maximum accepted by a numeric editor. */
+  editMax?: number;
+  /** Increment accepted by a numeric editor. Use 'any' for unrestricted decimals. */
+  editStep?: number | 'any';
+  /** Application validation message describing this row's numeric editor. */
+  editInvalid?: (row: T) => string | null | undefined;
   /** Choices offered by an `editType: 'select'` column's editor. Ignored for every other
    *  `editType`. */
   editOptions?: TableColumnEditOption[];

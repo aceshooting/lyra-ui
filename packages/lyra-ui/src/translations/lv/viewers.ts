@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Iepriekšējais slaids',
   pptxViewerNextSlide: 'Nākamais slaids',
   pptxViewerSlideOf: 'Slaids {current} no {total}',
+  openapiViewerTryIt: 'Izmēģināt',
   documentViewerLabel: 'Dokumentu skatītājs',
   documentViewerMissingSanitizer: 'Lai nodrošinātu drošu atveidošanu, šim skatītājam ir jāinstalē neobligātā pakotne “dompurify”.',
   docxViewerLabel: 'Word dokuments',

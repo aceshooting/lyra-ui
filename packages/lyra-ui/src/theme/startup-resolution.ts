@@ -8,6 +8,8 @@ export function resolveStyleStartup(
   color: (value: unknown) => string | undefined,
   allowed: (name: string, value: LyraThemeTokenValue) => boolean,
   gemstones: Readonly<Record<string, string>>,
+  hostDefaults?: unknown,
+  options?: Readonly<Record<string, readonly unknown[]>>,
 ): Record<string, unknown> {
   const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
   const field = (value: unknown, name: string): unknown => {
@@ -48,36 +50,47 @@ export function resolveStyleStartup(
     surfaceOpacity: defaults.surfaceOpacity,
   };
 
-  // v1 records (written by the retired theme API, with or without version: 1) migrate; later versions are unknown.
-  const version = field(saved, 'version');
-  if (!object(saved) || (version !== undefined && version !== 1 && version !== 2)) return result;
-  const savedLook = field(saved, 'look');
-  const tokens = map(field(saved, 'tokens'));
-  if (id(savedLook) || tokens) {
-    result['look'] = id(savedLook) ? savedLook : 'custom';
-    if (tokens) result['tokens'] = tokens;
-  }
-  for (const [key, values] of [
-    ['treatment', ['solid', 'glass']], ['density', ['comfortable', 'compact', 'touch']], ['mode', ['light', 'dark', 'system', 'auto', 'unset']],
-  ] as const) {
-    const value = field(saved, key);
-    if (typeof value === 'string' && (values as readonly string[]).includes(value)) result[key] = value === 'auto' ? 'system' : value;
-  }
-  const savedName = field(saved, 'accentName');
-  const savedAccent = accent(field(saved, 'accent'));
-  if (version === 2 && typeof savedName === 'string' && Object.hasOwn(gemstones, savedName)) {
-    result['accentName'] = savedName;
-    result['accent'] = gemstones[savedName];
-  } else if (savedAccent !== undefined) {
-    delete result['accentName'];
-    result['accent'] = savedAccent;
-  }
-  // A finite saved Glass opacity clamps to 0-1; anything else keeps the default.
-  const opacity = field(saved, 'surfaceOpacity');
-  if (typeof opacity === 'number' && Number.isFinite(opacity)) result['surfaceOpacity'] = Math.min(1, Math.max(0, opacity));
-  const background = pair(field(saved, 'surface'));
-  if (background !== undefined) result['surface'] = background;
-  const overrides = Object.entries(map(field(saved, 'overrides')) ?? {}).filter(([name, input]) => allowed(name, input));
-  if (overrides.length) result['overrides'] = Object.fromEntries(overrides);
+  const apply = (saved: unknown, profile = false): void => {
+    // v1 records (written by the retired theme API, with or without version: 1) migrate; later versions are unknown.
+    const version = profile ? 2 : field(saved, 'version');
+    if (!object(saved) || (version !== undefined && version !== 1 && version !== 2)) return;
+    for (const [key, values] of Object.entries(options ?? {})) {
+      const value = field(saved, key);
+      if (values.includes(value)) result[key] = value;
+    }
+    const look = field(saved, 'look');
+    const savedLook = profile && object(look) ? field(look, 'id') : look;
+    const tokens = map(field(profile ? look : saved, 'tokens'));
+    if (id(savedLook) || tokens) {
+      result['look'] = id(savedLook) ? savedLook : 'custom';
+      if (tokens) result['tokens'] = tokens;
+      else delete result['tokens'];
+    }
+    for (const [key, values] of [
+      ['treatment', ['solid', 'glass']], ['density', ['comfortable', 'compact', 'touch']], ['mode', ['light', 'dark', 'system', 'auto', 'unset']],
+    ] as const) {
+      const value = field(saved, profile && key === 'treatment' ? 'surface' : key);
+      if (typeof value === 'string' && (values as readonly string[]).includes(value)) result[key] = value === 'auto' ? 'system' : value;
+    }
+    const savedName = field(saved, profile ? 'accent' : 'accentName');
+    const savedAccent = accent(field(saved, 'accent'));
+    if (version === 2 && typeof savedName === 'string' && Object.hasOwn(gemstones, savedName)) {
+      result['accentName'] = savedName;
+      result['accent'] = gemstones[savedName];
+    } else if (savedAccent !== undefined) {
+      delete result['accentName'];
+      result['accent'] = savedAccent;
+    }
+    if (profile) return;
+    // A finite saved Glass opacity clamps to 0-1; anything else keeps the default.
+    const opacity = field(saved, 'surfaceOpacity');
+    if (typeof opacity === 'number' && Number.isFinite(opacity)) result['surfaceOpacity'] = Math.min(1, Math.max(0, opacity));
+    const background = pair(field(saved, 'surface'));
+    if (background !== undefined) result['surface'] = background;
+    const overrides = Object.entries(map(field(saved, 'overrides')) ?? {}).filter(([name, input]) => allowed(name, input));
+    if (overrides.length) result['overrides'] = Object.fromEntries(overrides);
+  };
+  if (hostDefaults) apply(hostDefaults, true);
+  apply(saved);
   return result;
 }

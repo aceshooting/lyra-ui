@@ -1,4 +1,4 @@
-import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-popover.js';
 import '../../lr-dropdown.js';
 import '../../lr-dropdown-item.js';
@@ -37,6 +37,39 @@ describe('lr-popover sizing tokens', () => {
     await close(el);
     expect(unset).to.equal(explicitDefault);
     expect(custom).to.deep.equal(['3px', '5px']);
+  });
+
+  for (const attrs of ['', 'without-arrow']) {
+    it(`caps and scrolls the popover content ${attrs || 'with an arrow'}`, async () => {
+      const el = await openPopover('lr-popover', attrs, '--lr-overlay-content-max-block-size: 64px');
+      el.firstElementChild!.insertAdjacentHTML('afterend', '<div style="block-size:240px">Long details</div>');
+      const content = el.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!;
+      expect(content.clientHeight).to.equal(64);
+      expect(content.scrollHeight).to.be.greaterThan(content.clientHeight);
+      expect(getComputedStyle(content).overflowY).to.equal('auto');
+      await close(el);
+    });
+  }
+
+  it('offers an opt-in localized close action with cancellable dismissal and focus return', async () => {
+    const el = await openPopover('lr-popover');
+    expect(el.shadowRoot!.querySelector('[part="close-button"]') === null).to.equal(true);
+    el.setAttribute('closable', '');
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+    expect(button.getAttribute('aria-label')).to.equal('Close');
+    el.strings = { close: 'Dismiss details' };
+    await el.updateComplete;
+    expect(button.getAttribute('aria-label')).to.equal('Dismiss details');
+    await expect(el).to.be.accessible();
+    el.addEventListener('lr-hide', event => { event.preventDefault(); }, { once: true });
+    button.click();
+    expect(el.open).to.equal(true);
+    const hidden = oneEvent(el, 'lr-after-hide');
+    button.click();
+    await hidden;
+    expect(el.open).to.equal(false);
+    expect(document.activeElement === el.querySelector('button[slot="trigger"]')).to.equal(true);
   });
 
   for (const tag of ['lr-popover', 'lr-dropdown'] as const) {

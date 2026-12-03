@@ -748,6 +748,7 @@ export interface ResolvedAriaRelationshipLease {
 
 interface ResolvedRelationshipState {
   active: boolean;
+  compose?: ((references: Element[]) => Element[]) | undefined;
   fixed?: FixedRelationshipLease;
   host: HTMLElement;
   observer?: MutationObserver;
@@ -778,10 +779,11 @@ function clearResolvedRelationshipObserver(state: ResolvedRelationshipState): vo
 
 function resolvedRelationshipElements(state: ResolvedRelationshipState): Element[] {
   try {
-    return resolveIdReferencesIn(
+    const references = resolveIdReferencesIn(
       state.host.getRootNode(),
       state.host.getAttribute(state.relationship),
     );
+    return state.compose ? state.compose(references) : references;
   } catch {
     return [];
   }
@@ -882,9 +884,11 @@ export function acquireResolvedAriaRelationship(
   host: HTMLElement,
   initialTarget: HTMLElement | null,
   relationship: ResolvedAriaRelationship,
+  compose?: (references: Element[]) => Element[],
 ): ResolvedAriaRelationshipLease {
   const state: ResolvedRelationshipState = {
     active: true,
+    compose,
     host,
     observerGeneration: 0,
     observerWatchesRoot: false,

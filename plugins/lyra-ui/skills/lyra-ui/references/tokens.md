@@ -45,13 +45,13 @@ Every other shared output inherits. The focus ring (`--lr-focus-ring` and its th
 part of the document layer: `outline: var(--lr-focus-ring)` works on any application element
 once the layer applies.
 
-## Inputs read on the host (63)
+## Inputs read on the host (64)
 
 These work on any element, theme scope or not. Every other `--lr-theme-*` input needs a theme scope.
 
-`--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-icon-button-size`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
+`--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-form-control-font-size`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-icon-button-size`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
 
-## Direct theme-backed tokens (288)
+## Direct theme-backed tokens (289)
 
 | Internal token | `--lr-theme-*` input | Light/default fallback | Mode overrides |
 |---|---|---|---|
@@ -71,12 +71,12 @@ These work on any element, theme scope or not. Every other `--lr-theme-*` input 
 | `--lr-color-brand-on-normal` | `--lr-theme-color-brand-on-normal` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-normal, rgb(0 0 0))` |
 | `--lr-color-brand-on-quiet` | `--lr-theme-color-brand-on-quiet` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-quiet, rgb(255 255 255))` |
 | `--lr-color-chart-1` | `--lr-theme-color-chart-1` | `#0e006e` | dark: `var(--lr-theme-color-chart-1, #bbff94)`<br>forcedColors: `Highlight` |
-| `--lr-color-chart-2` | `--lr-theme-color-chart-2` | `#4d011a` | dark: `var(--lr-theme-color-chart-2, #ffbce8)`<br>forcedColors: `LinkText` |
-| `--lr-color-chart-3` | `--lr-theme-color-chart-3` | `#862002` | dark: `var(--lr-theme-color-chart-3, #2bd66a)`<br>forcedColors: `CanvasText` |
-| `--lr-color-chart-4` | `--lr-theme-color-chart-4` | `#503983` | dark: `var(--lr-theme-color-chart-4, #bb99cb)`<br>forcedColors: `Highlight` |
-| `--lr-color-chart-5` | `--lr-theme-color-chart-5` | `#315fdd` | dark: `var(--lr-theme-color-chart-5, #7888fe)`<br>forcedColors: `LinkText` |
-| `--lr-color-chart-6` | `--lr-theme-color-chart-6` | `#935e7c` | dark: `var(--lr-theme-color-chart-6, #9b6b90)`<br>forcedColors: `CanvasText` |
-| `--lr-color-chart-7` | `--lr-theme-color-chart-7` | `#de6906` | dark: `var(--lr-theme-color-chart-7, #db3a29)`<br>forcedColors: `Highlight` |
+| `--lr-color-chart-2` | `--lr-theme-color-chart-2` | `#315fdd` | dark: `var(--lr-theme-color-chart-2, #ffbce8)`<br>forcedColors: `LinkText` |
+| `--lr-color-chart-3` | `--lr-theme-color-chart-3` | `#4d011a` | dark: `var(--lr-theme-color-chart-3, #2bd66a)`<br>forcedColors: `CanvasText` |
+| `--lr-color-chart-4` | `--lr-theme-color-chart-4` | `#935e7c` | dark: `var(--lr-theme-color-chart-4, #bb99cb)`<br>forcedColors: `Highlight` |
+| `--lr-color-chart-5` | `--lr-theme-color-chart-5` | `#862002` | dark: `var(--lr-theme-color-chart-5, #7888fe)`<br>forcedColors: `LinkText` |
+| `--lr-color-chart-6` | `--lr-theme-color-chart-6` | `#de6906` | dark: `var(--lr-theme-color-chart-6, #9b6b90)`<br>forcedColors: `CanvasText` |
+| `--lr-color-chart-7` | `--lr-theme-color-chart-7` | `#503983` | dark: `var(--lr-theme-color-chart-7, #db3a29)`<br>forcedColors: `Highlight` |
 | `--lr-color-chart-8` | `--lr-theme-color-chart-8` | `#8f81d3` | dark: `var(--lr-theme-color-chart-8, #555de3)`<br>forcedColors: `LinkText` |
 | `--lr-color-chart-diverging-1` | `--lr-theme-color-chart-diverging-1` | `#9a3412` | dark: `var(--lr-theme-color-chart-diverging-1, #fdba74)`<br>forcedColors: `CanvasText` |
 | `--lr-color-chart-diverging-2` | `--lr-theme-color-chart-diverging-2` | `#f5f5f5` | dark: `var(--lr-theme-color-chart-diverging-2, #404040)`<br>forcedColors: `Canvas` |
@@ -165,6 +165,7 @@ These work on any element, theme scope or not. Every other `--lr-theme-*` input 
 | `--lr-font-weight-medium` | `--lr-theme-font-weight-medium` | `500` | — |
 | `--lr-font-weight-normal` | `--lr-theme-font-weight-normal` | `400` | — |
 | `--lr-font-weight-semibold` | `--lr-theme-font-weight-semibold` | `600` | — |
+| `--lr-form-control-font-size` | `--lr-theme-form-control-font-size` | `var(--lr-font-size-m)` | — |
 | `--lr-form-control-height-2xs` | `--lr-theme-form-control-height-2xs` | `1.25rem` | — |
 | `--lr-form-control-height-l` | `--lr-theme-form-control-height-l` | `2.5rem` | — |
 | `--lr-form-control-height-m` | `--lr-theme-form-control-height-m` | `2.25rem` | — |

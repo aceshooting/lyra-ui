@@ -22,10 +22,24 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 815, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 836, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   assert.ok(entrypoints.includes('./vite/theme-bootstrap.js'), 'the Node-only Vite plugin types are checked');
   assert.ok(entrypoints.includes('./package.json'));
+  for (const [name, path] of [
+    ['description-list', 'data/description-list'], ['tile-map', 'data/tile-map'],
+    ['duration-input', 'forms/input'], ['recurrence-input', 'forms/input'],
+    ['section-nav', 'layout/section-nav'], ['notification-list', 'overlays/notification-list'],
+    ['format-duration', 'utility/format'], ['openapi-viewer', 'viewers/openapi-viewer'],
+  ]) {
+    assert.ok(entrypoints.includes(`./components/lr-${name}.js`));
+    assert.ok(entrypoints.includes(`./components/${path}/${name}.class.js`));
+  }
+  for (const route of [
+    './components/conversation/agent-workspace/agent-workspace-core-register.js',
+    './components/media/flag/flag-peer-bulk-compact.js',
+    './theme-color-bootstrap.js', './utilities/adopted-styles.js', './utilities/style-map.js',
+  ]) assert.ok(entrypoints.includes(route), route);
   assert.ok(entrypoints.includes('./theme/*'));
   assert.ok(entrypoints.includes('./theme/looks/shadcn.js'), 'current look routes remain checked');
   assert.ok(entrypoints.includes('./components/lr-currency-picker.js'));

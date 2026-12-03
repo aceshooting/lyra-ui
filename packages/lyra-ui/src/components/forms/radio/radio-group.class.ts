@@ -528,10 +528,11 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     return slot ? null : group;
   }
 
-  /** @internal Whether this group owns the radio through its default option slot. */
-  ownsRadio(element: Element): element is LyraRadio {
+  /** @internal Whether this group owns the radio through its default option slot and, when requested, can activate it. */
+  ownsRadio(element: Element, requireAvailable = false): element is LyraRadio {
     return (
-      RADIO_TAGS().includes(element.localName) && this.radioGroupOwner(element) === this
+      RADIO_TAGS().includes(element.localName) && this.radioGroupOwner(element) === this &&
+      (!requireAvailable || this.isRadioAvailable(element as LyraRadio))
     );
   }
 

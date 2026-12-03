@@ -37,6 +37,8 @@ export interface LyraCurrencyPickerEventMap extends LyraCatalogPickerEventMap {}
  * persist a preference, fetch exchange rates or change the page locale.
  *
  * @customElement lr-currency-picker
+ * @slot start - Decorative adornment before the selected value or search input.
+ * @slot end - Decorative adornment after the selected value or search input.
  * @slot label - Custom field label.
  * @slot hint - Custom field guidance.
  * @slot error - Custom validation guidance.

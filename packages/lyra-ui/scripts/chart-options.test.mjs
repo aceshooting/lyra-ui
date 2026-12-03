@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { chartPaletteKind, checkOrderedChartScales } from './chart-palette-contract.mjs';
+import { chartPaletteKind, checkAdjacentLightChartSeries, checkOrderedChartScales } from './chart-palette-contract.mjs';
 
 const source = readFileSync(new URL('../src/theme/options/charts.ts', import.meta.url), 'utf8');
 const canonical = JSON.parse(readFileSync(new URL('../tokens/canonical-tokens.json', import.meta.url), 'utf8')).tokens;
@@ -16,6 +16,12 @@ test('optional categorical data stays identical to the contrast-qualified canoni
       canonical[`--lr-theme-color-chart-${index + 1}`].values[mode]
     ));
   }
+});
+
+test('light categorical series alternate in tone, including the first two marks', () => {
+  const light = Array.from({ length: 8 }, (_, index) => canonical[`--lr-theme-color-chart-${index + 1}`].values.light);
+  assert.deepEqual(checkAdjacentLightChartSeries(light), []);
+  assert.equal(checkAdjacentLightChartSeries(['#0e006e', '#4d011a']).length, 1);
 });
 
 test('optional ordered scales match their canonical and built-in look defaults', () => {

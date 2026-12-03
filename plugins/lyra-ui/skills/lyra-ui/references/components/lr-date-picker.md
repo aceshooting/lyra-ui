@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 40 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 43 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-date-picker-padding`; `next`: `--lr-date-picker-nav-hover-bg`; `previous`: `--lr-date-picker-nav-hover-bg`
 - **Documented with** `lr-date-input` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -18,13 +18,26 @@
 
 ## `lr-date-picker` / `lr-date-input` (+ `calendar-core.ts`)
 
+On a range `lr-date-input`, `presets-placement="start"` places the quick-range list at the inline start of the popup calendar; the default `top` keeps it above the calendar.
+
+Import `instantToZonedDate(instant: Date, zone: string): string | null` and
+`zonedDateToInstant(iso: string, zone: string, edge?: 'start' | 'end'): Date | null` from
+`@aceshooting/lyra-ui/time-zones.js` for the same conversions outside components.
+Use `edge: 'end'` for the final millisecond of a day.
+
+The `timeZone` property (attribute `time-zone`) determines the civil day for instant accessors, today and preset anchors.
+ISO date strings and optional `startTime` / `endTime` fields stay independent. The explicit
+`valueAsLocalDate` and `valueAsUTCDate` accessors always use their named convention.
+
 Set `granularity="month"` or `"year"` on `lr-date-input` to type and submit a single
 `YYYY-MM` or `YYYY` period, or choose it in the popup. Bounds and disabled dates must leave
 at least one selectable day in the period. With `granularity="week"`, picking or entering a day
 in single mode submits the whole week as `YYYY-MM-DD/YYYY-MM-DD` using `first-day-of-week`.
 When the effective locale changes the automatic first weekday, the committed week and
 submitted form value follow the new calendar.
-The default `day` granularity keeps the usual date and range fields.
+The default `day` granularity keeps the usual date and range fields. With `months="2"`, the date-input
+popup shifts into available space to show both month grids side by side. It stacks the grids
+when the viewport or a clipping boundary is too narrow.
 
 Style the `lr-date-input` label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
@@ -91,6 +104,8 @@ bad input.
 
 ### `lr-date-picker`
 
+The granular date-input entry loads its calendar when opened. Await `show()` or `updateComplete` before accessing it. The granular date-picker and date-input entries load the time fields on first use of a day range with `with-time`. Await the picker’s `updateComplete` before accessing a newly enabled time field. For server rendering with only granular registrations, import `@aceshooting/lyra-ui/components/lr-time-input.js` alongside the picker to render its nested clock fields on the server.
+
 Inline month-grid calendar, not form-associated (used standalone or embedded inside
 `lr-date-input`'s popover).
 
@@ -137,8 +152,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   year instead of drilling down). For an editable field with the same day, week, month or year
   selection, set `granularity` on `lr-date-input`.
 - `presets: LyraDateRangePreset[] = []` (JS only, new in 11.0.0) —
-  `LyraDateRangePreset { label: string; start?: string; end?: string; id?: string }`, where
-  `start`/`end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned
+  Each preset supplies a label, fixed bounds or a resolver, and an optional ID. Its
+  `start` and `end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned
   correlation key, echoed verbatim on `appliedPreset` and never read by the picker itself.
   **Either bound may be omitted (new in 11.1.0)** to mean an OPEN bound, resolving to
   the picker's `min` / `max` respectively — that is how an "All time" preset is expressed. When the
@@ -163,6 +178,21 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `label`/`start`/`end`/`id` shape as `<lr-time-range>`'s `TimeRangePreset`, with ISO dates instead
   of numbers; unlike the time range, a bound may be left open. `appliedPreset` is the caller's own
   entry object on both. Assign a new array to update; mutating an array and assigning it again does not.
+- A preset may supply `resolve(now: Date)`, which is called on each activation with the current
+  instant. Return `LyraDateRangePresetBounds` with local ISO `start` / `end` dates and optional
+  `startTime` / `endTime`, or return `null` to leave the selection alone. The returned dates
+  follow the same bounds and range constraints as static presets. Relative presets indicate
+  selection by the identity of `appliedPreset`. They do not resolve during render.
+- `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
+  choose `'start'` for a vertical list at inline start. The calendar wraps below the list when
+  there is insufficient width.
+- `withTime: boolean = false` (attribute `with-time`) — shows optional time fields in day-range
+  mode. The segmented controls use the picker's effective locale for digit and clock display.
+  `startTime: string = ''` (attribute `start-time`) and `endTime: string = ''`
+  (attribute `end-time`) hold local wall-clock times in `HH:mm`. An empty time is unspecified.
+  Choose a start date before editing either time. A same-day range requires chronological times.
+  The date-only `value` keeps its ISO form. Both times are available to preset resolvers and
+  typed picker events. Clearing the range also clears the times.
 - `appliedPreset: LyraDateRangePreset | undefined` (read-only, new in 11.1.0) — the preset whose
   button produced the current `value`, or `undefined` when the range was picked by hand, cleared, or changed externally.
   `clear()` removes identity before synchronous `input`/`change` listeners run; an external value
@@ -205,10 +235,12 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
 - `today: string = ''` (reflected ISO override for deterministic today styling/constraints)
 - `value: string = ''` (reflected)
 - `valueAsDate: Date | null` and `valueAsRange: { from: Date|null; to: Date|null }` (JS-only
-  accessors at local midnight, unlike the UTC midnight of a native `<input type="date">` and
-  `lr-input type="date"`; setters read local date fields, are silent and normalize reversed ranges)
+  accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
+  starts at the first instant of the start day and ends at the final millisecond of the end day.
+  A skipped day or unsupported zone yields a null endpoint. Setters read the instant's calendar
+  date in that zone. With no zone, both endpoints retain browser-local midnight.
 - `valueAsLocalDate: Date | null` / `valueAsUTCDate: Date | null` (JS-only) — the
-  single-mode value at local midnight (identical to `valueAsDate`) or at UTC midnight (the native
+  single-mode value at browser-local midnight or at UTC midnight (the native
   reading); setters read the given Date's local or UTC calendar fields, `null`/invalid clears, and
   both are silent. The same two names exist on `lr-input`, `lr-time-input`, `lr-date-input` and
   `lr-date-picker`, so code that moves values between them can pick one convention explicitly
@@ -252,7 +284,9 @@ the first endpoint of a range); `change` is a bubbling/composed native `Event` f
 values. Their typed aliases `lr-input` and `lr-change` carry `{ value, previousValue }` after the corresponding
 native event. `lr-focus-day` carries `{ date: Date }`, `lr-view-change` carries `{ view, date }`, and
 `lr-clear` (no detail) follows `clear()`'s `input`/`change`. A date input keeps the embedded calendar's
-`lr-view-change` inside its popup.
+`lr-view-change` inside its popup. With day-range time controls enabled, `lr-change-request`,
+`lr-input`, and `lr-change` also include `startTime` and `endTime`. Editing a time proposes the
+current ISO date value together with the proposed times and uses the same veto and commit path.
 
 **Slots:** `header`, `previous-icon`, `next-icon`, and `footer`. A dynamic
 `day-YYYY-MM-DD` slot is also accepted as a Lyra extension and takes precedence over `dayContent`.
@@ -263,13 +297,13 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (39):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (42):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
 `month-select` and `year-select` (the `caption-layout` selects), `months`, `nav`, `next`, `previous`, `title`, `view-cell`, `view-grid`, `view-item`,
-`presets` (the quick-range row), `preset-button` (one quick-range button; carries `data-active`
-while its range is the current value),
+`presets` (the quick-range buttons), `preset-button` (one button, marked with `data-active` when
+active), `times` (the time-field group), `start-time` and `end-time` (the localized time fields),
 `view-item-disabled`, `view-item-selected`, `view-item-today`, `view-row`, `weekday`, `weekdays`,
 `weeknumber`, and `weeknumbers`. Lyra additionally retains the existing `week` part.
 
@@ -384,10 +418,12 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   validator-level fallback.
 - `value: string = ''` (JS property)
 - `valueAsDate: Date | null` and `valueAsRange: { from: Date|null; to: Date|null }` (JS-only
-  accessors at local midnight, unlike the UTC midnight of a native `<input type="date">` and
-  `lr-input type="date"`; setters read local date fields, are silent and normalize reversed ranges)
+  accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
+  starts at the first instant of the start day and ends at the final millisecond of the end day.
+  A skipped day or unsupported zone yields a null endpoint. Setters read the instant's calendar
+  date in that zone. With no zone, both endpoints retain browser-local midnight.
 - `valueAsLocalDate: Date | null` / `valueAsUTCDate: Date | null` (JS-only) — the
-  single-mode value at local midnight (identical to `valueAsDate`) or at UTC midnight (the native
+  single-mode value at browser-local midnight or at UTC midnight (the native
   reading); setters read the given Date's local or UTC calendar fields, `null`/invalid clears, and
   both are silent. The same two names exist on `lr-input`, `lr-time-input`, `lr-date-input` and
   `lr-date-picker`, so code that moves values between them can pick one convention explicitly

@@ -1,0 +1,69 @@
+import { expect, fixture, html } from '@open-wc/testing';
+import '../../lr-description-list.js';
+import type { LyraDescriptionList } from '../../lr-description-list.js';
+
+it('renders native description pairs and aligns localized numeric values', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list lang="fr" dir="rtl" .items=${[
+      { label: 'Site', value: 'Harbor' },
+      { label: 'Area', value: 12.5 },
+      { label: 'Reference', value: 'A-024', align: 'end' },
+    ]}>
+    </lr-description-list>
+  `);
+  const root = list.shadowRoot!;
+  const terms = [...root.querySelectorAll('dl dt[part="label"]')];
+  const values = [...root.querySelectorAll<HTMLElement>('dl dd[part="value"]')];
+  expect(terms.map((term) => term.textContent)).to.deep.equal(['Site', 'Area', 'Reference']);
+  expect(values.map((value) => value.textContent)).to.deep.equal(['Harbor', '12,5', 'A-024']);
+  expect(values.map((value) => value.dataset['align'])).to.deep.equal([undefined, 'end', 'end']);
+  expect(getComputedStyle(values[1]!).fontVariantNumeric).to.equal('tabular-nums');
+  expect(getComputedStyle(values[1]!).textAlign).to.equal('end');
+  await expect(list).to.be.accessible();
+});
+
+it('stacks pairs in a narrow allocation and supports explicit columns and density', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list .items=${[{ label: 'Long field name', value: 'Value' }]}
+      style="inline-size: 15rem"></lr-description-list>
+  `);
+  const base = list.shadowRoot!.querySelector('dl')!;
+  const columns = () => getComputedStyle(base).gridTemplateColumns.split(' ').length;
+  expect(columns()).to.equal(1);
+  list.style.inlineSize = '25rem';
+  expect(columns()).to.equal(2);
+  list.columns = '1';
+  await list.updateComplete;
+  expect(columns()).to.equal(1);
+  list.style.inlineSize = '12rem';
+  list.columns = '2';
+  await list.updateComplete;
+  expect(columns()).to.equal(2);
+
+  list.style.setProperty('--lr-space-2xs', '3px');
+  list.style.setProperty('--lr-space-s', '9px');
+  list.size = 's';
+  await list.updateComplete;
+  expect(getComputedStyle(base).rowGap).to.equal('3px');
+  list.size = 'l';
+  await list.updateComplete;
+  expect(getComputedStyle(base).rowGap).to.equal('9px');
+  list.style.setProperty('--lr-description-list-row-gap', '11px');
+  expect(getComputedStyle(base).rowGap).to.equal('11px');
+});
+
+it('accepts native slotted terms and rich descriptions instead of the item fallback', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list .items=${[{ label: 'Fallback', value: 1 }]}>
+      <dt>Status</dt>
+      <dd><strong>Available</strong></dd>
+      <dt>Count</dt>
+      <dd data-align="end">42</dd>
+    </lr-description-list>
+  `);
+  const slot = list.shadowRoot!.querySelector<HTMLSlotElement>('dl slot')!;
+  expect(slot.assignedElements().map((entry) => entry.textContent)).to.deep.equal(['Status', 'Available', 'Count', '42']);
+  expect(list.shadowRoot!.querySelectorAll('[part="label"]')).to.have.length(0);
+  expect(getComputedStyle(list.querySelector('dd[data-align="end"]')!).textAlign).to.equal('end');
+  await expect(list).to.be.accessible();
+});

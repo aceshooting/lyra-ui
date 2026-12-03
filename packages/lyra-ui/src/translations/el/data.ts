@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Αλλαγή μεγέθους στήλης {label}',
   calendarPreviousMonth: 'Προηγούμενος μήνας',
   calendarNextMonth: 'Επόμενος μήνας',
+  calendarPreviousYear: 'Προηγούμενο έτος',
+  calendarNextYear: 'Επόμενο έτος',
+  calendarOpenMonth: 'Άνοιγμα μήνα {month}',
+  calendarDayEvents: {
+    one: '{count} συμβάν',
+    other: '{count} συμβάντα',
+  },
   paginationPage: 'Σελίδα',
   paginationJumpToPage: 'Μετάβαση στη σελίδα {page}',
   paginationPageSize: 'Στοιχεία ανά σελίδα',

@@ -114,7 +114,7 @@ without a visible control, or use `table="none"` when an equivalent accessible v
 provided elsewhere. The strip summary and inspection remain available in all modes.
 
 **CSS parts:** `base` wraps the named group. `track` contains each focusable `segment`
-and its optional `segment-label`. `annotation` spans a labeled interval.
+and its optional `segment-label`. `annotation` spans a labeled interval and `annotation-text` styles its rounded text label.
 `tooltip` shows the inspected segment. Each `band` occupies an interval in the
 `band-lane`. A `mark` crosses the track at one position. Visible `mark-label`
 text appears in the `mark-label-lane`.

@@ -39,7 +39,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Ìfiránṣẹ́ parí.',
   copyCode: 'Dàkọ kóòdù',
   copyCodeIndexed: 'Dàkọ kóòdù {index}',
-  copiedToClipboard: 'A ti dà á kọ sínú àtẹ ìkọ̀wé',
   codeRegion: 'Kóòdù',
   codeRegionIndexed: 'Kóòdù {index}',
   codeRegionWithLanguage: 'Kóòdù {language}',

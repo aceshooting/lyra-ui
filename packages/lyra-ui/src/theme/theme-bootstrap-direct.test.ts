@@ -5,6 +5,9 @@ import {
   createLyraThemeBootstrap,
   lyraThemeBootstrap,
   setLyraStyle,
+  startLyraStyle,
+  resetLyraStyle,
+  getLyraStyle,
   type LyraStyleChoices,
 } from './theme.js';
 
@@ -143,6 +146,63 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
       expect(snapshot().attributes['data-lr-look']).to.equal('shadcn');
     } finally {
       Storage.prototype.getItem = original;
+    }
+  });
+
+  it('resolves script defaults, invalid configuration and saved values independently in the direct bootstrap', () => {
+    const script = document.createElement('script');
+    const original = Object.getOwnPropertyDescriptor(document, 'currentScript');
+    Object.defineProperty(document, 'currentScript', { configurable: true, value: script });
+    const factory = { defaults: { look: { id: 'house', tokens: { '--lr-theme-font-family-body': 'serif' } },
+      density: 'touch', accent: 'ruby', contrast: 'more' } } as const;
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ version: 2, mode: 'dark', density: 4 }));
+      for (const invalid of ['{', 'null', '[]', '"compact"']) {
+        script.setAttribute('data-lr-theme-defaults', invalid);
+        applyLyraThemeBootstrapForTesting(factory);
+        const attrs = snapshot().attributes;
+        expect([attrs['data-lr-look'], attrs['data-lr-density'], attrs['data-lr-mode'], attrs['data-lr-accent']])
+          .to.deep.equal(['house', 'touch', 'dark', 'ruby']);
+        expect(document.documentElement.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('serif');
+      }
+      script.setAttribute('data-lr-theme-defaults', JSON.stringify({ density: 'compact', accent: null, motion: 'reduce' }));
+      applyLyraThemeBootstrapForTesting(factory);
+      const attrs = snapshot().attributes;
+      expect([attrs['data-lr-look'], attrs['data-lr-density'], attrs['data-lr-mode'], attrs['data-lr-accent']])
+        .to.deep.equal(['shadcn', 'compact', 'dark', 'none']);
+      expect(document.documentElement.getAttribute('data-lr-motion')).to.equal('reduce');
+      expect(document.documentElement.style.getPropertyValue('--lr-theme-font-family-body')).to.equal('');
+    } finally {
+      if (original) Object.defineProperty(document, 'currentScript', original);
+      else Reflect.deleteProperty(document, 'currentScript');
+    }
+  });
+
+  it('keeps unsaved defaults per profile through unavailable storage and a limited restore policy', () => {
+    const root = document.documentElement;
+    const get = Storage.prototype.getItem;
+    const set = Storage.prototype.setItem;
+    const first = 'theme-test-unavailable-one';
+    const second = 'theme-test-unavailable-two';
+    const originalMode = root.getAttribute('data-lr-mode');
+    root.setAttribute('data-lr-mode', 'dark');
+    try {
+      Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new DOMException('Denied', 'SecurityError'); };
+      const restore = ['surface', 'accent', 'shape'] as const;
+      const defaults = { shape: 'square', surface: 'solid', accent: null } as const;
+      expect(startLyraStyle({ storageKey: first, restore, defaults })).to.include(defaults);
+      setLyraStyle({ shape: 'rounded', mode: 'light', accent: 'ruby' });
+      expect(getLyraStyle()).to.include({ shape: 'rounded', mode: 'light' });
+      expect(root.getAttribute('data-lr-mode')).to.equal('dark');
+      expect(resetLyraStyle(['shape', 'accent'])).to.include({ shape: 'square', accent: null, mode: 'light' });
+      expect(startLyraStyle({ storageKey: second, restore, defaults: { shape: 'rounded' } }))
+        .to.include({ shape: 'rounded', accent: 'emerald', surface: 'glass' });
+      expect(root.getAttribute('data-lr-shape')).to.equal('rounded');
+    } finally {
+      Storage.prototype.getItem = get;
+      Storage.prototype.setItem = set;
+      if (originalMode === null) root.removeAttribute('data-lr-mode'); else root.setAttribute('data-lr-mode', originalMode);
+      startLyraStyle();
     }
   });
 

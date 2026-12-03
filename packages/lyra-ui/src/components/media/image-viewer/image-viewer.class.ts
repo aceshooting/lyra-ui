@@ -157,6 +157,9 @@ class LyraImageViewerBase extends LyraElement<LyraImageViewerEventMap> {}
  * Panorama rendering is opt-in through projection="equirectangular" and engine="webgl".
  * The optional companion reuses the existing native media; loading or renderer failure retains
  * the flat view. Hotspots use unique IDs and yaw/pitch radians, with 200-item text pages.
+ * A ready panorama hides flat-image highlights and the fit, rotation and annotation toolbar.
+ * Set projection="flat" to restore them. Explicit scrollToAnchor() region navigation restores
+ * the flat view as well. A declarative anchor preserves the selected projection.
  * @event lr-engine-fallback - Renderer fallback detail contains from, to and reason.
  * @event lr-panorama-camera-change - A gesture or keyboard action changed the panorama camera; detail contains camera.
  * @event lr-panorama-hotspot-select - A hotspot was activated; detail contains hotspot, id and index.

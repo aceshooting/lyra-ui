@@ -89,3 +89,43 @@ it('vetoes a searchable picker selection the same way', async () => {
   expect(el.value).to.equal('FR');
   expect(log).to.deep.equal(['request:DE:FR:FR:true']);
 });
+
+it('restores a compact picker when a request listener removes the proposed option', async () => {
+  const el = await fixture(html`<lr-country-picker label="Country" value="FR"
+    .countries=${['FR', 'DE', 'IT']}></lr-country-picker>`) as HTMLElementTagNameMap['lr-country-picker'];
+  const { log, state } = track(el);
+  state.mode = 'allow';
+  el.addEventListener('lr-change-request', () => {
+    el.countries = ['FR', 'IT'];
+  }, { once: true });
+
+  await pick(el, 'DE');
+  const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+  expect(el.value).to.equal('FR');
+  expect(child.value).to.equal('FR');
+  expect(log).to.deep.equal(['request:DE:FR:FR:true']);
+  await pick(el, 'IT');
+  expect(el.value).to.equal('IT');
+  expect(log.slice(1)).to.deep.equal(['request:IT:FR:FR:true', 'input', 'lr-input', 'change', 'lr-change']);
+});
+
+it('lets a host veto clearing a searchable selection and reports an accepted clear as one change', async () => {
+  const el = await fixture<Picker>(html`<lr-country-picker searchable clearable required label="Country" value="FR"
+    .countries=${['FR', 'DE']}></lr-country-picker>`);
+  const { log, state } = track(el);
+  await waitUntil(() => Boolean(el.input));
+  const combo = el.shadowRoot!.querySelector<LyraCombobox<false>>('lr-combobox')!;
+  const clear = combo.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+  clear.click();
+  await el.updateComplete;
+  expect(log).to.deep.equal(['request::FR:FR:true']);
+  expect(el.value).to.equal('FR');
+  expect(el.checkValidity()).to.equal(true);
+
+  state.mode = 'allow';
+  clear.click();
+  await el.updateComplete;
+  expect(log.slice(1)).to.deep.equal(['request::FR:FR:true', 'input', 'lr-input', 'change', 'lr-change']);
+  expect(el.value).to.equal('');
+  expect(el.validity.valueMissing).to.equal(true);
+});

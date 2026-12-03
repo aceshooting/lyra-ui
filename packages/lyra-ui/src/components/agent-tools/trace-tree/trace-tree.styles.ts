@@ -54,17 +54,15 @@ export const styles = css`
   :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='header'] { padding-block: var(--lr-space-2xs); }
 
   [part='base'] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    column-gap: var(--lr-space-xs);
     overflow-x: auto;
     overflow-y: hidden;
     font: inherit;
     color: var(--lr-color-text);
   }
 
-  [part='header'],
-  [part='row'] {
-    display: grid;
+  [part='base'] {
     grid-template-columns:
       var(--lr-icon-button-size)
       var(--lr-size-1em)
@@ -76,6 +74,14 @@ export const styles = css`
       var(--_lr-trace-tree-tokens-in-column)
       var(--_lr-trace-tree-tokens-out-column)
       var(--_lr-trace-tree-cost-column);
+  }
+  [part='base'] > * {
+    grid-column: 1 / -1;
+  }
+  [part='header'],
+  [part='row'] {
+    display: grid;
+    grid-template-columns: subgrid;
     align-items: center;
     gap: var(--lr-space-xs);
     padding-block: var(--lr-space-xs);
@@ -354,8 +360,7 @@ export const styles = css`
     [part='header'] .col-cost {
       display: none;
     }
-    [part='header'],
-    [part='row'] {
+    [part='base'] {
       grid-template-columns:
         var(--lr-icon-button-size)
         var(--lr-size-1em)
@@ -371,8 +376,7 @@ export const styles = css`
     [part='header'] .col-bar {
       display: none;
     }
-    [part='header'],
-    [part='row'] {
+    [part='base'] {
       grid-template-columns:
         var(--lr-icon-button-size)
         var(--lr-size-1em)

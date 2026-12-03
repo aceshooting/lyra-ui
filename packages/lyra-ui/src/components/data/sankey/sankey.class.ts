@@ -43,7 +43,6 @@ const FALLBACK_SIZE = { width: 320, height: 200 } as const;
 const LABEL_HEIGHT = 18;
 const LABEL_GAP = 3;
 const MIN_LABEL_WIDTH = 28;
-const MAX_LABEL_WIDTH = 96;
 const MAX_CYCLE_NAMES = 5;
 
 function plotX(x: number, width: number, plotWidth: number, rtl: boolean): number {
@@ -83,6 +82,7 @@ function plotX(x: number, width: number, plotWidth: number, rtl: boolean): numbe
  * @csspart loading - Shown while loading is set.
  * @csspart error - Shown when the flows contain a cycle.
  * @csspart limit - Shown when an input limit is reached.
+ * @cssprop [--lr-sankey-label-max-size=100%] - Maximum inline size of a plot label within its available space.
  * @cssprop [--lr-sankey-height=clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))] - Block size of the plot.
  * @status experimental
  * @since 32.0.0
@@ -165,14 +165,18 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     return layout;
   }
 
-  private nodeShape(node: SankeyNodeRect, color: string, stageCount: number, rtl: boolean): TemplateResult {
+  private nodeShape(node: SankeyNodeRect, color: string, stageCount: number, gutter: number, rtl: boolean): TemplateResult {
     const { x, y, width, height, label } = node;
     const plot = this.chart.plotSize;
     const end = stageCount > 1 && node.stage === stageCount - 1;
-    const labelWidth = Math.min(MAX_LABEL_WIDTH, (plot.width / stageCount - width) * 0.4);
-    const labelX = end ? x - labelWidth - LABEL_GAP : x + width + LABEL_GAP;
-    // Labels sit on a physical side of their bar after mirroring, so they align toward it physically.
-    const align = end === rtl ? 'left' : 'right';
+    const stageGap = (plot.width - 2 * gutter - width) / Math.max(1, stageCount - 1) - width;
+    const outside = gutter > 0 && (node.stage === 0 || end);
+    const before = outside ? node.stage === 0 : end;
+    const shared = gutter === 0 && stageCount > 1 && (end || node.stage === stageCount - 2);
+    const labelWidth = outside ? gutter - LABEL_GAP : stageCount === 1 ? plot.width - x - width - LABEL_GAP
+      : stageGap / (shared ? 2 : 1) - LABEL_GAP;
+    const labelX = before ? x - labelWidth - LABEL_GAP : x + width + LABEL_GAP;
+    const align = before ? 'end' : 'start';
     const labelY = Math.max(0, Math.min(plot.height - LABEL_HEIGHT, y + (height - LABEL_HEIGHT) / 2));
     return svg`<rect
       class="node-shape" x=${plotX(x, width, plot.width, rtl)} y=${y} width=${width} height=${height}
@@ -181,7 +185,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       ? svg`<foreignObject
           class="mark-label-box" x=${plotX(labelX, labelWidth, plot.width, rtl)} y=${labelY}
           width=${labelWidth} height=${LABEL_HEIGHT} aria-hidden="true"
-        ><div part="node-label" data-align=${align}>${label}</div></foreignObject>`
+        ><div part="node-label" data-align=${align}><bdi>${label}</bdi></div></foreignObject>`
       : nothing}`;
   }
 
@@ -194,7 +198,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     const half = thickness / 2;
     const path = `M ${fromX} ${y1 - half} C ${midX} ${y1 - half} ${midX} ${y2 - half} ${toX} ${y2 - half}
       L ${toX} ${y2 + half} C ${midX} ${y2 + half} ${midX} ${y1 + half} ${fromX} ${y1 + half} Z`;
-    const labelWidth = Math.min(MAX_LABEL_WIDTH, Math.abs(toX - fromX) / 2);
+    const labelWidth = Math.abs(toX - fromX) - LABEL_GAP * 2;
     return svg`<path
       class="link-shape" d=${path}
       style=${styleMap({ '--_lr-sankey-mark-color': color })} aria-hidden="true"
@@ -223,9 +227,15 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     const locale = this.effectiveLocale;
     const format = (value: number) => formatCallerChartValue(this.valueFormatter, value, locale);
     const labelValue = (label: string, value: string) => this.localize('chartValueLabel', undefined, { label, value });
-    const byId = new Map(nodes.map((node, index) => [node.id, { ...node, color: svgChartColor(index) }] as const));
     const sourceIds = new Set(links.map(link => link.source));
     const stageCount = nodes.reduce((count, node) => Math.max(count, node.stage + 1), 0);
+    const width = this.chart.plotSize.width;
+    // Dense flows leave no gap for the two end labels. Give them space outside the ribbons.
+    const gutter = stageCount > 2 && width / stageCount < 2 * MIN_LABEL_WIDTH ? width / 5 : 0;
+    const scale = width > 0 ? (width - 2 * gutter) / width : 1;
+    const byId = new Map(nodes.map((node, index) => [node.id, {
+      ...node, x: gutter + scale * node.x, width: scale * node.width, color: svgChartColor(index),
+    }] as const));
     const flows = links.map(link => {
       const source = byId.get(link.source)!;
       const target = byId.get(link.target)!;
@@ -237,7 +247,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       return {
         mark: {
           id: `link:${link.id}`, part: 'link', label: labelValue(routeLabel, value),
-          shape: this.linkShape(link, source.color, rtl),
+          shape: this.linkShape({ ...link, x1: source.x + source.width, x2: target.x }, source.color, rtl),
         },
         row: [source.label, target.label, link.label, value],
         detail: {
@@ -250,7 +260,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       id: `node:${node.id}`,
       part: 'node',
       label: labelValue(node.label, format(node.value)),
-      shape: this.nodeShape(node, node.color, stageCount, rtl),
+      shape: this.nodeShape(node, node.color, stageCount, gutter, rtl),
     }));
     // Paint ribbons behind node targets while exposing keyboard order from the first node.
     const marks = [...flows.map(flow => flow.mark), ...nodeMarks];

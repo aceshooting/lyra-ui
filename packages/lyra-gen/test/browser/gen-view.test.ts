@@ -262,7 +262,8 @@ describe('generated view typography and component styling', () => {
 
     const theme = new CSSStyleSheet();
     theme.replaceSync('[data-gen-type="card"]::part(base) { border-radius: 31px; }');
-    host.shadowRoot!.adoptedStyleSheets = [...host.shadowRoot!.adoptedStyleSheets, theme];
+    host.viewStyles = [theme];
+    await host.updateComplete;
     const panel = node<Control>(host, 'panel');
     await panel.updateComplete;
     const base = panel.shadowRoot!.querySelector('[part~="base"]')!;
@@ -295,4 +296,25 @@ describe('host-only adapter properties', () => {
     expect(codes).to.include('props.unknown');
     expect(element.shadowRoot!.querySelector('[data-gen-id="note"]') === null).to.equal(true);
   });
+});
+
+it('recovers from a non-constructed host stylesheet and retains separately adopted sheets', async () => {
+  const element = await mounted({ id: 'copy', type: 'text', text: 'Readable' });
+  const unrelated = new CSSStyleSheet();
+  const root = element.shadowRoot!;
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, unrelated];
+  const owned = new CSSStyleSheet();
+  element.viewStyles = [owned];
+  await element.updateComplete;
+  const style = await fixture<HTMLStyleElement>(html`<style>p { color: inherit; }</style>`);
+  expect(style.sheet !== null).to.equal(true);
+  element.viewStyles = [style.sheet!];
+  await element.updateComplete;
+  expect(root.adoptedStyleSheets.includes(owned)).to.equal(false);
+  expect(root.adoptedStyleSheets.includes(unrelated)).to.equal(true);
+  const replacement = new CSSStyleSheet();
+  element.viewStyles = [replacement];
+  await element.updateComplete;
+  expect(root.adoptedStyleSheets.includes(replacement)).to.equal(true);
+  expect(element.elementForNode('copy')?.textContent).to.equal('Readable');
 });

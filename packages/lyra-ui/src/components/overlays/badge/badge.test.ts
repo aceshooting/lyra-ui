@@ -764,3 +764,18 @@ it('keeps the dot visible under forced colors', async () => {
     await setForcedColors('none');
   }
 });
+
+it('applies inherited block padding to wrapped badges and tags with zero padding by default', async () => {
+  const parent = await fixture<HTMLElement>(html`<section style="inline-size:100px">
+    <lr-badge wrap>${LONG_LABEL}</lr-badge><lr-tag wrap>${LONG_LABEL}</lr-tag>
+  </section>`);
+  const bases = [...parent.children].map(element => element.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!);
+  const heights = bases.map(base => base.getBoundingClientRect().height);
+  for (const base of bases) expect(getComputedStyle(base).paddingBlockStart).to.equal('0px');
+  parent.style.setProperty('--lr-badge-padding-block', '3px 5px');
+  for (const [index, base] of bases.entries()) {
+    expect(getComputedStyle(base).paddingBlockStart).to.equal('3px');
+    expect(getComputedStyle(base).paddingBlockEnd).to.equal('5px');
+    expect(base.getBoundingClientRect().height).to.be.closeTo(heights[index]! + 8, 1);
+  }
+});

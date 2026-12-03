@@ -55,6 +55,7 @@ interface RenderedNode {
   node: LyraGenNode;
   definition: LyraGenComponent;
   element: HTMLElement;
+  childMount?: HTMLElement;
   ready: boolean;
   defaults: Map<string, unknown>;
   assigned: Set<string>;
@@ -210,6 +211,28 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   /** @internal Scoped English defaults for this companion. */
   protected static readonly defaultStrings = LYRA_GEN_STRINGS;
 
+  /** Host-owned constructed sheets adopted after the view styles. Replace the array to update it.
+   * Each sheet must belong to this element's document. Generated content supplies no CSS. */
+  @property({ attribute: false }) viewStyles: readonly CSSStyleSheet[] = [];
+  private adoptedViewStyles: readonly CSSStyleSheet[] = [];
+
+  private syncViewStyles(sheets: readonly CSSStyleSheet[]): void {
+    const root = this.shadowRoot;
+    if (!root || !('adoptedStyleSheets' in root)) return;
+    if (sheets.length === 0 && this.adoptedViewStyles.length === 0) return;
+    const retained = root.adoptedStyleSheets.filter(sheet => !this.adoptedViewStyles.includes(sheet));
+    const additions = [...new Set(sheets)].filter(sheet => !retained.includes(sheet));
+    try {
+      root.adoptedStyleSheets = [...retained, ...additions];
+      this.adoptedViewStyles = additions;
+    } catch (error) {
+      // Native adoption rejects non-constructed sheets and sheets belonging to another document.
+      if (!(error && typeof error === 'object' && 'name' in error && error.name === 'NotAllowedError')) throw error;
+      root.adoptedStyleSheets = retained;
+      this.adoptedViewStyles = [];
+    }
+  }
+
   /** Optional local observation of coarse failure categories; receives no source or diagnostic details. */
   @property({ attribute: false }) failureCategories?: LyraGenFailureCallback;
   /** Host resource limits; omitted values keep defaults and overrides cannot exceed hard ceilings. */
@@ -325,12 +348,14 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.syncViewStyles(this.viewStyles);
     this.announcement = acquireAnnouncementSink('polite', { document: this.ownerDocument, source: this });
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
     this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
+    this.syncViewStyles([]);
     super.disconnectedCallback();
     this.generation++;
     this.renderTask?.abort();
@@ -493,6 +518,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.isConnected && changed.has('viewStyles')) this.syncViewStyles(this.viewStyles);
     const surface = this.renderRoot.querySelector<HTMLElement>('[part="surface"]');
     if (!surface || !this.isConnected) return;
     if (this.invalid || !this.accepted) {
@@ -658,7 +684,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const prepared = ordered[index]!;
       if (prepared.canAssemble) {
         for (const child of prepared.children) {
-          prepared.next.element.appendChild(child.next.element);
+          (prepared.next.childMount ?? prepared.next.element).appendChild(child.next.element);
           yield;
         }
       } else {
@@ -704,7 +730,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
     for (const prepared of plan.commits) {
       this.applyPrepared(prepared);
-      if (prepared.record.ready) this.placeChildren(prepared.record.element, [
+      if (prepared.record.ready) this.placeChildren(prepared.record.childMount ?? prepared.record.element, [
         ...(prepared.record.text && prepared.record.node.text !== undefined ? [prepared.record.text] : []),
         ...prepared.children.map(child => child.record.element),
       ]);
@@ -881,6 +907,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
     if (fresh) {
       record.element.dataset['genId'] = node.id;
+      if (ready && node.type === 'board' && definition.tag === 'div') {
+        record.childMount = this.ownerDocument.createElement('div');
+        record.childMount.setAttribute('data-gen-board-grid', '');
+        record.element.appendChild(record.childMount);
+      }
       if (ready && !isolated) this.installEvents(record);
     }
     if (isolated) { if (fresh) this.applyPrepared(prepared); return prepared; }
@@ -1008,12 +1039,18 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     element.part.toggle('query-failed', run?.status === 'error');
     const target = element as unknown as Record<string, unknown>;
     const values = record.prepared ?? {};
+    if (node.type === 'panel' && definition.tag === 'lr-widget') {
+      const span = values['span'];
+      if (span === 2 || span === 'full') element.dataset['genPanelSpan'] = String(span);
+      else delete element.dataset['genPanelSpan'];
+    }
     for (const propertyName of record.assigned) if (!Object.hasOwn(values, propertyName)) {
       target[propertyName] = record.defaults.get(propertyName);
       record.assigned.delete(propertyName);
     }
     for (const [propertyName, value] of Object.entries(values)) {
       if (!Object.hasOwn(definition.properties, propertyName) && !definition.hostProperties?.includes(propertyName)) continue;
+      if (node.type === 'panel' && definition.tag === 'lr-widget' && propertyName === 'span') continue;
       if (!record.defaults.has(propertyName)) record.defaults.set(propertyName, target[propertyName]);
       if (!Object.is(target[propertyName], value)) target[propertyName] = value;
       record.assigned.add(propertyName);

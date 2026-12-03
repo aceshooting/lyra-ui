@@ -931,7 +931,7 @@ test('form association comes only from static/mixin truth and follows superclass
   );
 });
 
-test('the live manifest resolves to the exact 38 runtime FACE tags', () => {
+test('the live manifest resolves to the exact 40 runtime FACE tags', () => {
   const associated = normalizeManifest(readJson('custom-elements.json'), {
     ecosystem: 'lyra',
   })
@@ -948,6 +948,7 @@ test('the live manifest resolves to the exact 38 runtime FACE tags', () => {
     'lr-country-picker',
     'lr-currency-picker',
     'lr-date-input',
+    'lr-duration-input',
     'lr-emoji-picker',
     'lr-file-input',
     'lr-graph-query-builder',
@@ -963,6 +964,7 @@ test('the live manifest resolves to the exact 38 runtime FACE tags', () => {
     'lr-radio-button',
     'lr-radio-group',
     'lr-rating',
+    'lr-recurrence-input',
     'lr-rubric-form',
     'lr-select',
     'lr-signature-pad',
@@ -1127,6 +1129,7 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
       'lr-code-editor',
       'lr-color-picker',
       'lr-date-input',
+      'lr-duration-input',
       'lr-emoji-picker',
       'lr-known-date',
       'lr-otp-input',

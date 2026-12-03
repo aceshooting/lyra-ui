@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'መልዕክቱ ተጠናቋል።',
   copyCode: 'ኮዱን ቅዳ',
   copyCodeIndexed: 'ኮድ {index}ን ቅዳ',
-  copiedToClipboard: 'ወደ ቅንጥብ ሰሌዳ ተቅድቷል',
   codeRegion: 'ኮድ',
   codeRegionIndexed: 'ኮድ {index}',
   codeRegionWithLanguage: 'የ{language} ኮድ',

@@ -159,3 +159,16 @@ export const ExternalSearch: Story = {
   },
   parameters: { docs: { description: { story: 'Search for “financial” to find the income statement by its category.' } } },
 };
+
+export const ManualSearchRetryAndLinks: Story = {
+  render: () => html`<button @click=${(event: Event) =>
+    ((event.currentTarget as HTMLElement).nextElementSibling as LyraCommandPalette).show()}>Search files</button>
+    <lr-command-palette manual-filter error @lr-retry-request=${(event: Event) => {
+      const palette = event.currentTarget as LyraCommandPalette;
+      palette.error = false;
+      palette.commands = [
+        { commandId: 'report', group: 'Files', label: 'Report', href: '#report' },
+        { commandId: 'all-files', group: 'Files', label: 'See all files', href: '#files' },
+      ];
+    }}></lr-command-palette>`,
+};

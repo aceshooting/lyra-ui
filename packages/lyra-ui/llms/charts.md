@@ -281,7 +281,11 @@ canvas capability becomes available.
   `formatter`/`valueFormatter` callback backing `value` and `value-percentage` also receives that
   same share as `percentage` in its `surface: 'legend'` context (`LyraChartFormatterContext`), so a
   custom formatter can render its own combined text without recomputing it from raw data. These
-  options affect the DOM legend; tooltip/axis/table formatting is unchanged.
+  options affect the DOM legend. Independently of legend display, the context-object formatter
+  receives `percentage` for pie, doughnut and polar-area tooltips and generated table cells. Each
+  dataset uses its own sampled absolute total, including hidden slices. A zero total gives zero.
+  For example, use `new Intl.NumberFormat(locale, { style: 'percent' }).format(percentage)`
+  when the share is defined. Grouped tooltip title and footer callbacks receive the same share.
   Simplified pie/doughnut datasets with magnitudes above `Number.MAX_SAFE_INTEGER` are uniformly
   rescaled for finite canvas geometry. Lyra tooltips, data labels, legends, events and CSV retain
   original values; direct Chart.js callbacks see the rescaled peer data. Explicit `config.data`
@@ -329,8 +333,20 @@ canvas capability becomes available.
   footer.
 - `area: boolean = false` — chart-wide default for whether line-type series fill the region under
   their line; a series's own `fill` overrides it, rendered with a translucent version of its color
+- `sampling="none"` plots every mark on a category line or bar axis for up to 10,000
+  category × series positions. It accepts both simplified data and raw Chart.js configurations.
+  Above that ceiling the usual plot budget applies. The generated table and keyboard model
+  retain their `max-records` and width bounds. Omit the attribute or use `"auto"` for
+  ordinary plot sampling.
 - `zoomable: boolean = false` — wheel/drag/pinch zoom on the `x` axis only (pan disabled, and the
   zoom range is limited to the original data extent); shows the `reset-zoom-button` while zoomed.
+  On sampled line and bar category axes, completed zooms sample the inclusive source window
+  again. Narrowing a window brings previously omitted categories into the plot and generated
+  table. The budget includes adjacent context for zooming back out. `lr-zoom` reports
+  `detail.range.startIndex` and `endIndex` in original category order, or `min` and `max`
+  for a numeric x axis. The inclusive category range type is
+  `LyraChartCategoryRange { readonly startIndex: number; readonly endIndex: number }`.
+  Reset emits `{ zoomed: false }`.
   A data update while zoomed keeps the zoomed range. `resetZoom()` and changes that rebuild the
   chart instance, such as a chart-type or plugin change, reset it. If the reset button has keyboard
   focus when it disappears, focus returns to the canvas.
@@ -718,13 +734,14 @@ segments and preserves full counts/domains. The promise resolves `false` for dis
 incompatible, missing, invalid, canceled or obsolete results, including readers that ignore abort.
 Calling this method alone emits no activation event.
 
-For ordered-series data, zoom and pan remain summary-only. They never infer a source-index range from an x-axis interval or
+For ordered-series `preparedData`, zoom and pan remain summary-only. They never infer a source-index range from an x-axis interval or
 call `queryRange` automatically, even when it is supplied; refinement is requested only by an
 explicit `revealSourcePoint()` call.
 
 **The categorical series ramp.** Eight tokens, `--lr-color-chart-1` … `--lr-color-chart-8`, with a
 separate set of values for light and dark mode. A series that sets no `color` of its own is assigned
-one of them by index.
+one of them by index. In the default light palette, adjacent indices alternate between darker and
+lighter colors with at least 1.5:1 luminance contrast. The first series retains its original color.
 
 The ramp is **generated, not hand-picked**, by a search that maximises worst-case separation between
 every pair of series under all three dichromacies, over a candidate pool that already clears 3:1
@@ -769,6 +786,31 @@ token layer yet, the helper reads the `--lr-theme-color-chart-N` inputs directly
 a fresh eight-color array each call (safe to mutate) and let chart-adjacent UI, KPI tiles, or the
 `Series` array itself come from one source of truth.
 
+Use `createSeriesColorScale` with the full category ranking once per dimension. Each category
+keeps its color when a filter removes or reorders its neighbors. The first seven distinct keys
+get named colors by default. Set `maxNamed` to change the count, including zero to fold every
+key. Counts above eight cycle the ramp. Unknown and overflow keys share `otherKey` and
+`otherColor`, which defaults to `var(--lr-color-text-quiet)`. The helper returns CSS token
+expressions so scoped theme changes continue to apply.
+
+```ts
+import { createSeriesColorScale } from '@aceshooting/lyra-ui/components/charts/chart/chart-colors.js';
+
+const scale = createSeriesColorScale(['Search', 'Direct', 'Referral'], { maxNamed: 2 });
+const totals = new Map<string, number>();
+for (const { category, count } of visibleRows) {
+  const key = scale.fold(category);
+  totals.set(key, (totals.get(key) ?? 0) + count);
+}
+const keys = [...totals.keys()];
+doughnut.labels = keys.map(key => key === scale.otherKey ? otherLabel : key);
+doughnut.datasets = [{ label: seriesLabel, data: keys.map(key => totals.get(key)!), color: keys.map(scale.colorOf) }];
+```
+
+Use the same `scale.colorOf(key)` for a bar or line dataset's `color`, a map point, and its
+legend swatch. Label the overflow group in the user's locale. A named category can have the
+same visible label as the overflow group and still keep a distinct key.
+
 The same module also exports `ChartThemeColors`, the resolved chrome colours a chart paints around
 its series. Every field is an already-resolved CSS colour string, because canvas silently ignores a
 raw `var(--lr-…)` string and would paint nothing; `<lr-box-plot>` consumes the same shape, so a
@@ -790,7 +832,7 @@ const series = [
 ];
 ```
 
-**Events:** `lr-zoom` (`detail: { zoomed: boolean }`, fired on zoom-complete and on
+**Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`, fired on zoom-complete and on
 `resetZoom()`), `lr-point-activate` (fired when pointer input lands on an intersecting data
 point/segment, when a generated-table value is activated, or when Enter/Space activates the
 keyboard-current canvas datum; `detail: { datasetIndex: number, index: number, label: string |
@@ -1022,6 +1064,8 @@ announced. In particular, unavailable data labels do not remove generated table 
   do not hand-register it or route ordinary reference lines/bands through raw `config`. A chart
   with no usable annotations never requests the peer. Raw `config` remains the escape hatch for
   plugin-specific annotation options outside the declarative surface.
+  Declarative labels use a surface-colored glyph outline to stay readable over plot marks and bands
+  without covering nearby data with a label background.
 - while the `chart.js` peer is resolving, `render()` swaps in a `<lr-skeleton shape="rect">` for
   the canvas, and the **host element itself** (not the skeleton) carries `aria-busy="true"` — set/
   cleared in `updated()` off the private `loading` state (same lazy-load pattern as
@@ -1161,6 +1205,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `annotations` adds reference lines and ranges using the chart annotation record shape. Set
   `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
   continuous series accept y annotations. Polar charts do not have these axes.
+  Visible reference and category-band labels use a surface-colored glyph outline, preserving the
+  band fill and data around the text. Reference labels also fit inside the plot, with their full
+  names exposed to assistive technology.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
@@ -1531,6 +1578,7 @@ must be represented.
 `center` places a label or value at the center of a pie or doughnut plot.
 
 **CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
+`time-band` (filled interval between two prepared time series), `time-readout` (shared nearest-sample text),
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries
 `data-selected` when its category index is in `selectedIndices`), `category-target` (the named
@@ -1642,7 +1690,61 @@ substituted.
 
 ---
 
+### Irregular time series
+
+Give `lr-lite-chart` a prepared line series with epoch-millisecond `x` values
+and set `time-axis="hour"`, `"day"`, or `"month"`. Marks follow elapsed time.
+Ticks fall on UTC calendar boundaries and use the chart locale. The chart skips
+boundaries to fit its width and respects a numeric `max-labels` ceiling.
+Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
+source order. Sort timestamped observations before preparing them for a chronological line.
+
+Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
+bound and each reference line as separate series. Bind the optional `timeComparison` property:
+
+```js
+chart.timeComparison = {
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
+  format: (time, rows) => [new Date(time).toISOString(),
+    ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
+};
+```
+
+`lower` and `upper` are prepared series IDs. The `time-band` part fills their overlapping
+time intervals using linear interpolation between adjacent observations. Increasing timestamps
+are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
+`id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
+series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+displayed observation is eligible at any distance. Pointer movement and keyboard focus update
+the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
+Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+accessible series encodings. Category charts continue to support the canvas chart's band
+datasets and dashed lines.
+
+```js
+import '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+import { prepareLyraSeriesData } from '@aceshooting/lyra-ui/utilities/data-preparation.js';
+
+const points = observations.map(({ timestamp, temperature }) => ({
+  x: Date.parse(timestamp), y: temperature,
+})).sort((left, right) => left.x - right.x);
+const chart = document.querySelector('lr-lite-chart');
+chart.type = 'line';
+chart.timeAxis = 'day';
+chart.preparedData = await prepareLyraSeriesData([{
+  id: 'temperature', label: 'Temperature',
+  input: { revision: 'v1', count: points.length, read: (start, count) => points.slice(start, start + count) },
+}]);
+```
+
+Set `--lr-lite-chart-point-radius` and `--lr-lite-chart-point-active-radius`
+to CSS lengths to style resting and hovered, focused or selected line points.
+Their transparent pointer targets retain their own radius.
+
 ## Typed subclasses: `lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart`
+
+The inherited `sampling` attribute accepts `auto` (default) or `none`. For category line and bar plots, `none` admits up to 10,000 category × series positions before the regular budget applies. Other plot types keep their own admission rules.
 
 Each is `LyraChart` with a named default `type` — respectively `line`, `bar`, `pie`, `doughnut`,
 `radar`, `polarArea`, `bubble`, `scatter`. In parity with the mirrored tags, `type` remains writable
@@ -1662,7 +1764,7 @@ for `scatter`/`bubble` with linear scales. Changing `type`
 can therefore make a previously admitted descriptor incompatible; it does not convert the
 descriptor. Whole-source counts/domains, aggregate gap/overlay/table admission, explicit exact
 point reveal, bounded displayed CSV export and refresh/unset behavior follow the core contract.
-Series/category zoom stays summary-only; spatial zoom updates and queries its explicit viewport.
+Zoom on prepared series and category descriptors uses their bounded summaries. Spatial zoom updates and queries its explicit viewport.
 The spatial contract includes complete all-series density, bounded representatives plus independent
 selected/revealed exact overlays, semantic radius/original coordinates, and the spatial event/table/CSV
 routes described above. Scatter/bubble typed class entries re-export spatial source/point/series,
@@ -1690,7 +1792,7 @@ of every entry in these lists.**
 `refreshTheme()`, `revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean>` and
 `revealSourcePoint(id: string): Promise<boolean>` (spatial only).
 
-**Events:** `lr-zoom` (`detail: { zoomed: boolean }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
+**Events:** `lr-zoom` (`detail: { zoomed: boolean, range? }`), `lr-datum-activate`, `lr-point-activate` (`detail: { datasetIndex,
 index, label, value }`), `lr-legend-visibility-change-request` (cancelable), and
 `lr-legend-visibility-change` (commit; both legend events carry `datasetIndex`, `visible`, and the
 complete `hiddenDatasets` snapshot).
@@ -1765,6 +1867,8 @@ Further custom properties:
 
 ## `lr-histogram`
 
+The inherited `sampling` attribute controls plot admission for the effective category bar chart. Set it to `none` for unsampled marks within the 10,000-position ceiling. The generated table keeps its independent row budget.
+
 Bins numeric values or categorized samples and renders the counts as a bar chart (extends `LyraChart`,
 `type` fixed to `'bar'`).
 
@@ -1797,6 +1901,14 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   example, `[0, 20, 60, 100]` gives [0, 20), [20, 60), and [60, 100]. Values outside the
   domain are excluded and empty intervals keep their positions. Invalid boundaries show the
   unavailable state. Clear the property to restore automatic equal-width bins.
+- `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
+  `(lower, upper, upperInclusive) => string` for the category labels of automatic, fixed and
+  prepared histogram bins. The callback receives exact numeric bounds. The lower edge is inclusive
+  and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
+  An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
+  uses the locale's usual range label. A prepared distribution uses default labels for all bins if
+  its combined label and identifier metadata would exceed 65,536 UTF-16 code units.
 - `categoryColors: readonly (readonly [category: string, color: string])[] = []` maps exact
   sample category names to CSS colors. For example, `[['Morning', 'steelblue'], ['Afternoon', 'darkorange']]`
   keeps those colors when filtering or reordering samples. With a valid partial map, other
@@ -1880,7 +1992,7 @@ Unreadable positions are treated as invalid and do not block later queued append
   together with whole-source valid/invalid counts and observed range; they are not invented bars.
   Existing point/datum activation keeps the bin index and frequency.
 - Assignment or explicit keyless `requestUpdate()` recaptures mutable descriptors, including
-  same-reference assignments and coalesced updates. Locale and series-label changes rebuild
+  same-reference assignments and coalesced updates. Locale, series-label and bin formatter changes rebuild
   bounded labels. Replacing a same-locale catalog requires explicit `requestUpdate()`.
   Distribution assignment cancels unfinished raw appends; raw append methods are inactive while
   it is supplied. Clearing it restores the previous raw values without stale queued commits.
@@ -1909,6 +2021,11 @@ also not emitted by this fixed-bar specialist: inherited spatial `preparedData` 
 and `distribution` supplies bin categories rather than a spatial route.
 
 **Slots:** default JSON configuration script, `data-table`, `center`.
+
+Both histogram renderers accept `slot="data-table"` as a replacement for the generated data
+alternative and expose the same `data-table` and `data-table-toggle` parts. Without
+`with-data-table`, the alternative is assistive-only. Set `data-table-toggle` to let a reader
+reveal it. Removing the supplied table restores the generated alternative.
 
 **CSS parts:** `base`, `plot`, `canvas`, `legend`, `legend-item`, `legend-item-hidden`, `legend-swatch`,
 `sync-crosshair` (inherited decorative category line during synchronization; the native canvas
@@ -2439,6 +2556,19 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-chart-colors-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart-colors.js`.
+  `createSeriesColorScale(order: readonly string[], options: SeriesColorScaleOptions = {}): SeriesColorScale`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-colors.js`.
+  `SeriesColorScaleOptions {
+    readonly maxNamed?: number | undefined;
+    readonly otherColor?: string | undefined;
+  }`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-colors.js`.
+  `SeriesColorScale {
+    readonly otherKey: string;
+    readonly fold: (key: string) => string;
+    readonly colorOf: (key: string) => string;
+  }`
+  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-colors.js`.
   `ChartThemeColors {
     grid: string;
     tick: string;
@@ -2771,6 +2901,17 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
+  `LyraLiteChartTimeComparison {
+    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number }>>;
+    readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
+    readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
+  }`
+  `LyraLiteChartTimeReading {
+    readonly id: string;
+    readonly label: string;
+    readonly sampleTime: number | null;
+    readonly value: number | null;
+  }`
   `LyraLiteChartBarInteraction = 'point' | 'category'`
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;
@@ -2897,3 +3038,10 @@ darker in dark mode; each arm spans at least 3:1 from that midpoint. These are s
 not foreground-on-surface contrast guarantees. The eight categorical series retain their 3:1
 surface contrast and color-vision separation checks. Use a qualified categorical color or a
 separately contrast-tested outline for a required mark boundary; magnitude fill alone is insufficient.
+
+Raw Chart.js datasets accept scoped CSS colors for background, border, point and
+hover paint. Use `var(--lr-color-brand)`, `color-mix(...)`, or `light-dark(...)`
+as a scalar color, an indexable array entry, or a color callback's return value.
+The chart resolves them in its own theme scope and redraws after a theme change.
+Canvas gradients, patterns, and the original configuration retain their identities
+through color resolution.

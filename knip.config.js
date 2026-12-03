@@ -82,7 +82,7 @@ export default {
     },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.
-      entry: ['src/vite.mjs!', 'src/vite.d.ts!', 'types/features.d.ts!', 'src/scene/index.mjs!', 'types/scene-entry.d.ts!', 'test/*.test.mjs'],
+      entry: ['src/vite.mjs!', 'src/vite.d.ts!', 'src/testing.mjs!', 'src/testing.d.ts!', 'types/features.d.ts!', 'src/scene/index.mjs!', 'types/scene-entry.d.ts!', 'test/*.test.mjs'],
       project: ['src/**/*.{mjs,ts}!', 'types/**/*.ts!', 'scripts/**/*.mjs', 'test/**/*.{mjs,ts}'],
       // Linux browser qualification uses the system font resolver and an isolated display server.
       ignoreBinaries: ['fc-match', 'Xvfb'],

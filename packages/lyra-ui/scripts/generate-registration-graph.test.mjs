@@ -76,10 +76,15 @@ assert.ok(table, 'lr-table must have a registration-graph entry');
 assert.equal(table.entry, './components/lr-table.js');
 assert.equal(table.registrationModule, 'src/components/lr-table.ts');
 assert.equal(table.distModule, table.entry, 'the stable tag-shaped route is canonical after nested registration retirement');
-assert.deepEqual(table.registers, ['lr-empty', 'lr-pagination', 'lr-skeleton', 'lr-spinner', 'lr-table']);
-// The pager and skeleton rows load through lazy import() on first use; the rest exist at import time.
-assert.deepEqual(table.lazyRegisters, ['lr-pagination', 'lr-skeleton']);
+assert.deepEqual(table.registers, ['lr-empty', 'lr-number-input', 'lr-pagination', 'lr-skeleton', 'lr-spinner', 'lr-table']);
+// The pager, its numeric input and the skeleton rows load on first use.
+assert.deepEqual(table.lazyRegisters, ['lr-number-input', 'lr-pagination', 'lr-skeleton']);
 
+assert.ok(entries.find(candidate => candidate.tag === 'lr-date-input')?.lazyRegisters.includes('lr-date-picker'));
+for (const tag of ['lr-date-input', 'lr-date-picker']) {
+  const entry = entries.find(candidate => candidate.tag === tag);
+  assert.ok(entry?.lazyRegisters.includes('lr-time-input'), `${tag}: clock fields load only for a timed range`);
+}
 // Every entry registers at least its own tag (per-tag entries only -- a bridge entry has no own
 // tag to require).
 for (const entry of perTagEntries) {

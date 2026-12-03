@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: '{label} നിരയുടെ വലുപ്പം മാറ്റുക',
   calendarPreviousMonth: 'മുൻ മാസം',
   calendarNextMonth: 'അടുത്ത മാസം',
+  calendarPreviousYear: 'മുൻ വർഷം',
+  calendarNextYear: 'അടുത്ത വർഷം',
+  calendarOpenMonth: '{month} തുറക്കുക',
+  calendarDayEvents: {
+    one: '{count} പരിപാടി',
+    other: '{count} പരിപാടികൾ',
+  },
   paginationPage: 'പേജ്',
   paginationJumpToPage: '{page}-ാം പേജിലേക്ക് പോകുക',
   paginationPageSize: 'ഓരോ പേജിലെയും ഇനങ്ങൾ',

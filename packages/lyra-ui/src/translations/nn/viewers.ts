@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Førre lysbilete',
   pptxViewerNextSlide: 'Neste lysbilete',
   pptxViewerSlideOf: 'Lysbilete {current} av {total}',
+  openapiViewerTryIt: 'Prøv',
   documentViewerLabel: 'Dokumentvisar',
   documentViewerMissingSanitizer: 'Denne visaren treng den valfrie pakken «dompurify» for å kunne vise innhaldet trygt.',
   docxViewerLabel: 'Word-dokument',

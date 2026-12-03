@@ -1,6 +1,9 @@
 import type { LyraNumericDomain, LyraObservationCounts, LyraSeriesSample } from '../utilities/data-preparation.js';
 import { sourceCount, sourceRevision } from './source-request-controller.js';
 
+export const MAX_PREPARED_LABEL_UNITS = 1024;
+export const MAX_PREPARED_METADATA_UNITS = 65536;
+
 export interface PreparedChartSeries {
   readonly id: string;
   readonly label: string;
@@ -53,7 +56,7 @@ export function sample(value: unknown, count: LyraObservationCounts, x: LyraNume
 }
 
 export function preparedMetadata(value: unknown): { id: string; label: string } {
-  return { id: text(field(value, 'id'), 256, true), label: text(field(value, 'label'), 1024) };
+  return { id: text(field(value, 'id'), 256, true), label: text(field(value, 'label'), MAX_PREPARED_LABEL_UNITS) };
 }
 
 export function readPreparedSeries(

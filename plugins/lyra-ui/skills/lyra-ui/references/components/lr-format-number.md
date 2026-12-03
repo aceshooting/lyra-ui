@@ -18,11 +18,19 @@
 
 `Intl.NumberFormat` output.
 
+Set `scale="si"` and supply the base symbol in `unit` to display an engineering quantity.
+For example, `<lr-format-number locale="fr" scale="si" unit="Wh" value="1500000"></lr-format-number>`
+displays `1,5 MWh`. The default `scale="none"` keeps the standard formatter. SI mode uses decimal
+notation, honors grouping and digit options, and promotes an amount that rounds to 1000.
+`minPrefix` (attribute `min-prefix`) and `maxPrefix` (attribute `max-prefix`) bound the ladder of `""`, `k`, `M`, `G`, and `T`. Set both to the same
+prefix to share a scale across chart labels. `unitSeparator` (attribute `unit-separator`) defaults to a narrow no-break space
+and accepts an empty string. A missing unit or invalid prefix interval displays the fallback slot.
+
 Removing `currency` preserves the removal readback while formatting with the declared USD fallback.
 An explicitly blank currency also keeps its existing USD formatting fallback, and a later valid
 currency takes effect normally.
 
-Shared by all four formatters (`lr-format-number`, `lr-format-date`, `lr-format-bytes`,
+Shared by the formatters (`lr-format-number`, `lr-format-date`, `lr-format-duration`, `lr-format-bytes`,
 `lr-relative-time`): each is text-only — a `display: inline` host with **no CSS parts, no events, and
 no themeable custom properties of its own** — rendering one formatted string into its shadow root.
 Locale comes from the shared `effectiveLocale` (this element's own `locale`, else the nearest

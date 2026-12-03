@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { bdi } from '../../../internal/bidi.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -101,7 +102,7 @@ const localeSpellcheckConverter = {
 };
 
 function snapshotLocaleCatalog(source: unknown): LyraLocaleCatalog {
-  if (!Array.isArray(source)) return Object.freeze([]);
+  if (!isRuntimeArray(source)) return Object.freeze([]);
   const rows: Array<string | LyraLocaleEntry> = [];
   for (let index = 0; index < Math.min(source.length, MAX_LOCALE_ENTRIES); index += 1) {
     try {
@@ -439,7 +440,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   set locales(next: LyraLocaleCatalog | undefined) {
     this.cancelLocaleLoad();
     const previous = this._locales;
-    this.inputLimited = Array.isArray(next) && next.length > MAX_LOCALE_ENTRIES;
+    this.inputLimited = isRuntimeArray(next) && next.length > MAX_LOCALE_ENTRIES;
     this._locales = next === undefined ? undefined : snapshotLocaleCatalog(next);
     this.requestUpdate('locales', previous);
   }
@@ -555,6 +556,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   @property({ reflect: true, useDefault: true }) appearance: LyraAppearance = 'outlined';
 
   @state() private activeIndex = -1;
+  private activeTag?: string;
   @state() private searchQuery = '';
   @state() private touched = false;
   private readonly slotPresence = new SlotPresenceController(this);
@@ -732,8 +734,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     }
     if (!this.openVetoed && changed.has('open') && this.open) this.setActiveIndex(this.visibleEntries.findIndex((row) => row.tag === this._value));
     if (this.open && (this.searchable || changed.has('locales') || changed.has('registryTick')) && this.activeIndex >= 0) {
-      this.activeIndex = Math.min(this.activeIndex, this.visibleEntries.length - 1);
-      this.queueActiveScroll();
+      const retained = this.visibleEntries.findIndex(row => row.tag === this.activeTag);
+      this.setActiveIndex(retained >= 0 ? retained : this.activeIndex);
     }
     if (this.open) this.listboxHidden = false;
   }
@@ -1427,6 +1429,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     const last = this.visibleEntries.length - 1;
     const next = last < 0 || index < 0 ? -1 : Math.min(last, index);
     this.activeIndex = next;
+    this.activeTag = this.visibleEntries[next]?.tag;
     this.queueActiveScroll();
   }
 

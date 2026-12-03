@@ -16,6 +16,8 @@
 
 ## `lr-country-picker`
 
+The `start` and `end` slots forward adornments to both compact and searchable triggers. Country flags can appear alongside the leading adornment.
+
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.
 

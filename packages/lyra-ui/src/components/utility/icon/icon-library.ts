@@ -1,9 +1,9 @@
+import { browserRegistry } from '../../../internal/browser-registry.js';
 /**
  * Registry of consumer-supplied icon sets for `<lr-icon library="…" name="…">`.
  *
- * A library is a pure name/family/variant-to-URL function plus an optional mutator. The component owns every
- * security-relevant step after that: the resolved URL still goes through the fetch-URL allowlist,
- * the response is still byte-capped, and the markup is still sanitized before it reaches the DOM.
+ * A library maps a name, family and variant to a URL or bundled SVG markup and can supply a mutator.
+ * The component validates URLs and caps and sanitizes SVG documents before they reach the DOM.
  * A resolver therefore cannot widen what an icon is allowed to render.
  */
 
@@ -12,8 +12,9 @@ import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 const ICON_LIBRARY_LISTENER_WARNING_KEY = 'lyra-icon-library-listener-threw';
 const ICON_LIBRARY_LISTENER_WARNING = '<lr-icon> ignored a throwing icon library listener.';
 
-/** Maps an icon name, family, and variant to the URL of a single SVG document. Async resolvers are
- *  awaited and generation-guarded, so stale results never start a request or replace a newer icon. */
+/** Maps an icon name, family and variant to the URL of a single SVG document. In a library with
+ *  `inlineSvg: true`, the result is the complete SVG document as a string. Async resolvers are
+ *  generation-guarded so stale results never start a request or replace a newer icon. */
 export type LyraIconLibraryResolver = (
   name: string,
   family: string,
@@ -33,14 +34,32 @@ export interface LyraIconLibraryOptions {
    *  `data:`, `blob:` and fragment-less results fail like any other unloadable icon. The mutator
    *  is not applied, because no fetched node exists. Default `false`. */
   spriteSheet?: boolean | undefined;
+  /** Reads the resolver result as a complete SVG document. It is byte-capped and sanitized before
+   *  rendering. Use an empty string for a missing name. Default `false`. Incompatible with `spriteSheet`. */
+  inlineSvg?: boolean | undefined;
 }
 
 export interface LyraIconLibrary extends LyraIconLibraryOptions {
   readonly name: string;
 }
 
-const libraries = new Map<string, LyraIconLibrary>();
-const listeners = new Set<(name: string) => void>();
+function createIconRegistry() {
+  return {
+    libraries: new Map<string, LyraIconLibrary>(),
+    listeners: new Set<(name: string) => void>(),
+    defaultFamily: '',
+    defaultVariant: '',
+  };
+}
+
+const registryKey = Symbol.for('@aceshooting/lyra-ui.icon-registry.v1');
+declare global {
+  interface Window {
+    [registryKey]?: ReturnType<typeof createIconRegistry>;
+  }
+}
+const registry = browserRegistry(createIconRegistry, (view, create) => view[registryKey] ??= create());
+const { libraries, listeners } = registry;
 
 function notify(name: string): void {
   // A throwing listener must not strand the rest of the registry mid-notification.
@@ -57,26 +76,23 @@ function notify(name: string): void {
  *  @internal */
 export const ICON_DEFAULTS_CHANGED = '\u0000defaults';
 
-let defaultFamily = '';
-let defaultVariant = '';
-
 /** Sets the family and, when given, the variant that icons use while their own `family` or
  *  `variant` is unset. They are forwarded to registered library resolvers; every rendered icon
  *  re-resolves immediately. An omitted `variant` keeps the current default variant. */
 export function setDefaultIconFamily(family: string, variant?: string): void {
-  defaultFamily = family;
-  if (variant !== undefined) defaultVariant = variant;
+  registry.defaultFamily = family;
+  if (variant !== undefined) registry.defaultVariant = variant;
   notify(ICON_DEFAULTS_CHANGED);
 }
 
 /** The default icon family, or an empty string when none was set. */
 export function getDefaultIconFamily(): string {
-  return defaultFamily;
+  return registry.defaultFamily;
 }
 
 /** The default icon variant, or an empty string when none was set. */
 export function getDefaultIconVariant(): string {
-  return defaultVariant;
+  return registry.defaultVariant;
 }
 
 /** Registers an icon library, replacing one already registered under the same name. Every
@@ -88,6 +104,7 @@ export function registerIconLibrary(name: string, options: LyraIconLibraryOption
     resolver: options.resolver,
     ...(options.mutator ? { mutator: options.mutator } : {}),
     ...(options.spriteSheet ? { spriteSheet: true } : {}),
+    ...(options.inlineSvg ? { inlineSvg: true } : {}),
   };
   libraries.set(name, library);
   notify(name);

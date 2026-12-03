@@ -644,7 +644,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       this.localize('promptQueueActionLabel', undefined, { action, index: formattedIndex });
     return html`<li part="item" data-id=${item.id} aria-posinset=${index + 1} aria-setsize=${itemCount}>
       ${!readonly
-        ? html`<lr-textarea
+        ? html`<lr-textarea .strings=${this.strings}
             part="editor"
             .value=${this.editableValue(item)}
             .disabled=${this.disabled}

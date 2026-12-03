@@ -1,5 +1,5 @@
 import { html, ssrFixture } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
 import type { LyraGauge } from '../../src/components/lr-gauge.js';
 
 it('hydrates linear marks and recomputes the generated value text as the reading changes', async () => {
@@ -37,4 +37,21 @@ it('hydrates uncertainty and restores the authored reading when certainty change
   await gauge.updateComplete;
   expect(gauge.getAttribute('aria-valuetext')).to.equal('Fourteen degrees');
   expect(gauge.shadowRoot!.querySelectorAll('pattern').length).to.equal(0);
+});
+
+it('fits the ring caption after hydration and preserves its full accessible name', async () => {
+  const name = 'Wärmeübertragungsleistung';
+  const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="ring" value="72"
+    .label=${name} style="inline-size: 154px"></lr-gauge>`);
+  const caption = gauge.shadowRoot!.querySelector<SVGTextElement>('[part="label"]')!;
+  await waitUntil(() => {
+    const { x, y, width, height } = caption.getBBox();
+    return Math.hypot(
+      Math.max(Math.abs(x - 50), Math.abs(x + width - 50)),
+      Math.max(Math.abs(y - 50), Math.abs(y + height - 50)),
+    ) < 35;
+  });
+  expect(caption.textContent).to.match(/^.+…$/u);
+  expect(gauge.getAttribute('aria-label')).to.equal(name);
+  expect(gauge.shadowRoot!.querySelector('title')?.textContent).to.include(name);
 });

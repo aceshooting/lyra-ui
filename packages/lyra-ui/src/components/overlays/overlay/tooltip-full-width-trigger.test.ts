@@ -31,3 +31,22 @@ describe('lr-tooltip full-width-trigger', () => {
     expect(Math.round(title.getBoundingClientRect().width)).to.equal(160);
   });
 });
+
+it('leaves one gap between toolbar controls in external trigger mode', async () => {
+  for (const layout of ['flex', 'grid']) {
+    const row = await fixture<HTMLDivElement>(
+      `<div style="display:${layout};grid-auto-flow:column;grid-auto-columns:max-content;gap:12px">
+        <button id="help">Help</button><lr-tooltip for="help" content="More information"></lr-tooltip><button>Next</button></div>`,
+    );
+    const tooltip = row.querySelector('lr-tooltip')!;
+    await tooltip.updateComplete;
+    const [first, next] = row.querySelectorAll('button');
+    expect(Math.round(next!.getBoundingClientRect().left - first!.getBoundingClientRect().right)).to.equal(12);
+    const trigger = document.createElement('button');
+    trigger.slot = 'trigger';
+    trigger.textContent = 'Local';
+    tooltip.append(trigger);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(tooltip.getBoundingClientRect().width).to.be.greaterThan(0);
+  }
+});

@@ -2,6 +2,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-table.js';
 import '../../lr-select.js';
+import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
@@ -10,6 +11,7 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 // test below (which only overrides `resizeValuePixels`) can render without tripping the
 // dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
 import '../../../translations/ar/data.js';
+import '../../../translations/ar/shared.js';
 import { installTableTestHooks, type Row, columns, editableColumns, rows } from '../../../../test/table.js';
 installTableTestHooks();
 
@@ -431,6 +433,51 @@ it('forwards spellcheck/autocapitalize/autocorrect to a text cell editor but not
   expect(numberInput.hasAttribute('spellcheck')).to.be.false;
   expect(numberInput.hasAttribute('autocapitalize')).to.be.false;
   expect(numberInput.hasAttribute('autocorrect')).to.be.false;
+});
+
+it('associates row-specific numeric errors and enforces column constraints', async () => {
+  const column: TableColumn<Row> = { ...columns[1]!, editTrigger: 'always', editType: 'number',
+    editMin: 0, editMax: 10, editStep: 0.5, editInvalid: row => row.id === 'a' ? 'Check score' : undefined };
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .rows=${rows} .columns=${[column]}></lr-table>`);
+  const [first, second] = el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="cell-editor"]');
+  expect(first!.getAttribute('aria-invalid')).to.equal('true');
+  expect(el.shadowRoot!.getElementById(first!.getAttribute('aria-describedby')!)?.textContent).to.equal('Check score');
+  expect(second!.hasAttribute('aria-describedby')).to.equal(false);
+  let commits = 0;
+  el.addEventListener('lr-cell-edit', () => commits++);
+  first!.value = '10.5';
+  first!.dispatchEvent(new Event('change'));
+  expect(first!.validity.rangeOverflow).to.equal(true);
+  expect(commits).to.equal(0);
+  first!.value = '9.5';
+  first!.dispatchEvent(new Event('change'));
+  expect(commits).to.equal(1);
+});
+
+it('displays and commits a localized numeric editor', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table locale="ar-EG" .rows=${rows}
+    .columns=${[{ ...columns[1], editTrigger: 'always', editType: 'number', editValue: () => 1.5 }]}></lr-table>`);
+  const editor = el.shadowRoot!.querySelector<LyraNumberInput>('[part="cell-editor"]')!;
+  await editor.updateComplete;
+  const input = editor.shadowRoot!.querySelector('input')!;
+  expect(input.value).to.equal(new Intl.NumberFormat('ar-EG').format(1.5));
+  let commits = 0;
+  el.addEventListener('lr-cell-edit', () => commits++);
+  input.value = 'invalid';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(commits, 'a malformed draft cannot clear the cell').to.equal(0);
+  input.value = '٢٫٥';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const composing = new KeyboardEvent('keydown', {
+    key: 'Enter', isComposing: true, bubbles: true, composed: true, cancelable: true,
+  });
+  input.dispatchEvent(composing);
+  expect(composing.defaultPrevented).to.equal(false);
+  expect(commits, 'composition confirmation belongs to the input method').to.equal(0);
+  const committed = oneEvent(el, 'lr-cell-edit');
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect((await committed).detail.value).to.equal(2.5);
 });
 
 it('uses a textfield appearance for the native number editor', async () => {
@@ -1316,4 +1363,18 @@ it('uses separate resting and keyboard-focus border colors on persistent editors
   await focusByKeyboard(second!);
   await waitUntil(() => border(second!) === 'rgb(70, 50, 30)' && border(first!) === 'rgb(10, 30, 50)');
   expect(getComputedStyle(second!).outlineStyle).not.equal('none');
+});
+
+it('returns focus from the localized numeric editor to the filter while retaining refreshing rows', async () => {
+  const table = await fixture<LyraTable<Row>>(html`<lr-table filterable locale="ar-EG" loading-appearance="refresh"
+    .rows=${rows} .columns=${[{ ...columns[1], editTrigger: 'always', editType: 'number' }]}></lr-table>`);
+  const editor = table.shadowRoot!.querySelector<LyraNumberInput>('[part="cell-editor"]')!;
+  await editor.updateComplete;
+  const input = editor.shadowRoot!.querySelector('input')!;
+  await focusByKeyboard(input);
+  expect(editor.shadowRoot!.activeElement === input).to.equal(true);
+  table.loading = true;
+  await table.updateComplete;
+  expect(table.shadowRoot!.activeElement?.getAttribute('part')).to.equal('filter');
+  expect(table.shadowRoot!.querySelector('tbody')!.inert).to.equal(true);
 });

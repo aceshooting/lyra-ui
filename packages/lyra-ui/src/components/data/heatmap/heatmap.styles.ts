@@ -8,6 +8,8 @@ export const styles = css`
   [part="source-exact-window"] [role="row"] { display: flex; inline-size: max-content; }
   [part="source-exact-window"] [role="gridcell"] { flex: none; }
   [part="source-exact-window"] [part="cell"] {
+    paint-order: stroke fill;
+    -webkit-text-stroke: var(--lr-size-2px) var(--lr-color-surface);
     position: relative; inline-size: auto; block-size: auto;
     min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-xs); white-space: nowrap;

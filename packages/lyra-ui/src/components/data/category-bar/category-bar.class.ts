@@ -7,6 +7,8 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -16,18 +18,35 @@ import { styles } from './category-bar.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_categoryBarMarker, LYRA_DEFAULT_categoryBarRange } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-/** Caller-owned display text for a value on the scale (scale labels, marker, description). */
-export type LyraCategoryBarValueFormatter = (value: number) => string;
+/** Context in which a value is formatted. */
+export type LyraCategoryBarValueRole = 'start' | 'end' | 'tick' | 'marker';
+
+/** Caller-owned display text for range endpoints, scale labels or the marker value. */
+export type LyraCategoryBarValueFormatter = (value: number, role?: LyraCategoryBarValueRole) => string;
+
+/** A labelled comparison point on the absolute scale. */
+export interface LyraCategoryBarMarker {
+  readonly value: number;
+  readonly label: string;
+  readonly variant?: LyraVariant;
+}
+
+function categoryColor(variant: unknown, index: number): string {
+  return (LYRA_VARIANT_VALUES as readonly unknown[]).includes(variant)
+    ? `var(--lr-color-${variant as LyraVariant}-fill-loud)`
+    : `var(--lr-color-chart-${(index % PALETTE_SIZE) + 1})`;
+}
 
 /** Categorical chart colors available before the palette repeats. */
 const PALETTE_SIZE = 8;
 
 interface ResolvedRange {
   readonly index: number;
+  readonly offset: number;
   readonly start: number;
   readonly end: number;
   readonly width: number;
@@ -41,24 +60,28 @@ interface ResolvedRange {
  * `values` lists the width of each range, in order from the inline start: `[40, 30, 30]` draws
  * ranges 0 to 40, 40 to 70 and 70 to 100. Non-finite and negative widths count as zero and draw
  * nothing. Each range takes its color from the matching entry of `variants`, otherwise from the
- * categorical chart palette by position. The scale runs from 0 to the sum of `values`; a `marker`
+ * categorical chart palette by position. The scale runs from `min` to `min` plus the sum of `values`; a `marker`
  * outside it is pinned to the nearer end while its text keeps the real value.
  *
  * The host's content is a labeled group whose text is read by assistive technology: with a
  * `marker` it names the value and the range it falls in ("Marker at 62, in range 40 to 70"),
  * otherwise it lists every range. The drawing, the marker and the optional boundary labels
  * (`withLabels`) are decorative (`aria-hidden`). Numbers are formatted for the effective locale
- * unless a host-only `valueFormatter` is supplied; a formatter that throws or returns a
- * non-string falls back to the locale format for that value.
+ * unless a host-only `valueFormatter` is supplied. Its second argument is `start` or `end`
+ * for range endpoints, `tick` for visible scale labels, and `marker` for the marker value.
+ * A formatter that throws or returns a non-string falls back to the locale format for that value.
  *
- * `values` and `variants` are owned collections: each assignment is detached into a frozen
+ * `markers` adds named comparison points beside the single `marker`. A legend displays their
+ * names and values. Each one contributes its named range to the accessible description.
+ * `values`, `variants` and `markers` are owned collections: each assignment is detached into a frozen
  * snapshot, so later caller mutation has no effect until a new array is assigned.
  *
  * @customElement lr-category-bar
  * @csspart base - The labeled group.
  * @csspart bar - The track holding every range.
  * @csspart range - One threshold range.
- * @csspart marker - The value marker, rendered only while `marker` is a finite number.
+ * @csspart marker - A finite single or labelled comparison marker.
+ * @csspart marker-legend - Visible names and values for the labelled markers.
  * @csspart labels - The row of boundary values shown with `with-labels`.
  * @csspart range-label - One boundary value, at the start of its range or at the scale's end.
  * @csspart description - The visually hidden text that names the marker's range or lists every range.
@@ -76,13 +99,14 @@ export class LyraCategoryBar extends LyraElement {
     categoryBarMarker: LYRA_DEFAULT_categoryBarMarker,
     categoryBarRange: LYRA_DEFAULT_categoryBarRange,
     chart: LYRA_DEFAULT_chart,
+    chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     noData: LYRA_DEFAULT_noData,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['values', 'variants']);
+  protected static override readonly ownedCollectionProperties = Object.freeze(['values', 'variants', 'markers']);
 
   static override styles = [LyraElement.styles, specialistTokens, styles, srOnly];
 
@@ -92,6 +116,13 @@ export class LyraCategoryBar extends LyraElement {
   /** Semantic color of each range, matched by position. Missing or unknown entries use the
    *  categorical chart palette. Assigned arrays are detached. */
   @property({ attribute: false }) variants?: readonly LyraVariant[];
+
+  /** Absolute scale origin. Blank or non-finite input starts the scale at zero. */
+  @property({ converter: blankNumberConverter(0) }) min = 0;
+
+  /** Labelled comparison markers in addition to the single marker. Each needs a nonblank label
+   *  and finite absolute value. Unknown variants use the categorical palette. */
+  @property({ attribute: false }) markers: readonly LyraCategoryBarMarker[] = [];
 
   /** A value on the bar's scale to point at. Unset or non-finite draws no marker. */
   @property({ converter: blankNumberConverter(undefined) }) marker?: number;
@@ -107,35 +138,34 @@ export class LyraCategoryBar extends LyraElement {
    *  description. Host-only (no attribute); unset uses the locale's number format. */
   @property({ attribute: false }) valueFormatter?: LyraCategoryBarValueFormatter;
 
-  private resolveRanges(): ResolvedRange[] {
+  private resolveRanges(min: number): ResolvedRange[] {
     const values: unknown = this.values;
     if (!Array.isArray(values)) return [];
     const variants: unknown = this.variants;
     const variantList = Array.isArray(variants) ? (variants as readonly unknown[]) : [];
     const ranges: ResolvedRange[] = [];
-    let start = 0;
+    let offset = 0;
     (values as readonly unknown[]).forEach((value, index) => {
       const width = typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
       const variant = variantList[index];
       ranges.push({
         index,
-        start,
-        end: start + width,
+        offset,
+        start: min + offset,
+        end: min + (offset + width),
         width,
-        color: (LYRA_VARIANT_VALUES as readonly unknown[]).includes(variant)
-          ? `var(--lr-color-${variant as LyraVariant}-fill-loud)`
-          : `var(--lr-color-chart-${(index % PALETTE_SIZE) + 1})`,
+        color: categoryColor(variant, index),
       });
-      start += width;
+      offset += width;
     });
     return ranges;
   }
 
-  private formatValue(value: number): string {
+  private formatValue(value: number, role: LyraCategoryBarValueRole): string {
     const formatter = this.valueFormatter;
     if (typeof formatter === 'function') {
       try {
-        const formatted: unknown = formatter(value);
+        const formatted: unknown = formatter(value, role);
         if (typeof formatted === 'string') return formatted;
       } catch {
         // A failing caller formatter falls back to the locale format for this value.
@@ -146,15 +176,42 @@ export class LyraCategoryBar extends LyraElement {
 
   private rangeText(range: ResolvedRange): string {
     return this.localize('categoryBarRange', undefined, {
-      start: this.formatValue(range.start),
-      end: this.formatValue(range.end),
+      start: this.formatValue(range.start, 'start'),
+      end: this.formatValue(range.end, 'end'),
     });
   }
 
   /** The drawn range containing `value`; a value off the scale belongs to the nearer end range. */
-  private rangeAt(ranges: readonly ResolvedRange[], value: number): ResolvedRange {
-    const drawn = ranges.filter((range) => range.width > 0);
-    return drawn.find((range) => value < range.end) ?? drawn[drawn.length - 1]!;
+  private markerDescription(drawn: readonly ResolvedRange[], value: number, text: string): string {
+    let low = 0;
+    let high = drawn.length - 1;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (value < drawn[middle]!.end) high = middle;
+      else low = middle + 1;
+    }
+    const range = drawn[low]!;
+    return this.localize('categoryBarMarker', undefined, {
+      value: text, start: this.formatValue(range.start, 'start'), end: this.formatValue(range.end, 'end'),
+    });
+  }
+
+  private comparisonMarkers(drawn: readonly ResolvedRange[]) {
+    const points: { value: number; color: string; caption: string; description: string }[] = [];
+    if (!isRuntimeArray(this.markers)) return points;
+    for (const [index, item] of this.markers.entries()) {
+      if (!isSafeNonArrayObject(item)) continue;
+      const value = readOwnDataValue(item, 'value');
+      const label = normalizeLabel(readOwnDataValue(item, 'label'));
+      if (typeof value !== 'number' || !Number.isFinite(value) || !label) continue;
+      const text = this.formatValue(value, 'marker');
+      points.push({
+        value, color: categoryColor(readOwnDataValue(item, 'variant'), index),
+        caption: this.localize('chartValueLabel', undefined, { label, value: text }),
+        description: this.localize('chartValueLabel', undefined, { label, value: this.markerDescription(drawn, value, text) }),
+      });
+    }
+    return points;
   }
 
   private percent(value: number, total: number): string {
@@ -162,9 +219,11 @@ export class LyraCategoryBar extends LyraElement {
   }
 
   override render(): TemplateResult {
-    const ranges = this.resolveRanges();
-    const total = ranges.length ? ranges[ranges.length - 1]!.end : 0;
-    if (!(total > 0) || !Number.isFinite(total)) {
+    const min = finiteNumber(this.min, 0);
+    const ranges = this.resolveRanges(min);
+    const last = ranges[ranges.length - 1];
+    const total = last ? last.offset + last.width : 0;
+    if (!(total > 0) || !Number.isFinite(total) || !Number.isFinite(min + total)) {
       return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
     }
     const drawn = ranges.filter((range) => range.width > 0);
@@ -172,19 +231,12 @@ export class LyraCategoryBar extends LyraElement {
     const markerInput = this.marker == null ? Number.NaN : Number(this.marker);
     const marker = Number.isFinite(markerInput) ? finiteNumber(markerInput, 0) : null;
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
-    let description: string;
-    if (marker === null) {
-      description = getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(
-        drawn.map((range) => this.rangeText(range)),
-      );
-    } else {
-      const range = this.rangeAt(ranges, marker);
-      description = this.localize('categoryBarMarker', undefined, {
-        value: this.formatValue(marker),
-        start: this.formatValue(range.start),
-        end: this.formatValue(range.end),
-      });
-    }
+    const comparisons = this.comparisonMarkers(drawn);
+    const descriptions = comparisons.map(point => point.description);
+    if (marker !== null) descriptions.unshift(this.markerDescription(drawn, marker, this.formatValue(marker, 'marker')));
+    const description = getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(
+      descriptions.length ? descriptions : drawn.map(range => this.rangeText(range)),
+    );
     return html`<div part="base" role="group" aria-label=${name}>
       <span part="description" class="sr-only">${description}</span>
       <div class="graphic" aria-hidden="true">
@@ -194,8 +246,8 @@ export class LyraCategoryBar extends LyraElement {
               part="range"
               data-index=${range.index}
               style=${styleMap({
-                insetInlineStart: this.percent(range.start, total),
-                insetInlineEnd: this.percent(total - range.end, total),
+                insetInlineStart: this.percent(range.offset, total),
+                insetInlineEnd: this.percent(total - (range.offset + range.width), total),
                 '--_lr-category-bar-color': range.color,
               })}
             ></span>`,
@@ -203,18 +255,26 @@ export class LyraCategoryBar extends LyraElement {
         </div>
         ${marker === null
           ? nothing
-          : html`<span part="marker" style=${styleMap({ insetInlineStart: this.percent(marker, total) })}></span>`}
+          : html`<span part="marker" style=${styleMap({ insetInlineStart: this.percent(marker - min, total) })}></span>`}
+        ${comparisons.map(point => html`<span part="marker" title=${point.caption} style=${styleMap({
+          insetInlineStart: this.percent(point.value - min, total), '--_lr-category-marker-color': point.color,
+        })}></span>`)}
       </div>
       ${this.withLabels
         ? html`<div part="labels" aria-hidden="true">
             ${drawn.map(
               (range) => html`<span part="range-label" style=${styleMap({ '--_lr-category-bar-label-inline-size': this.percent(range.width, total) })}
-                >${this.formatValue(range.start)}</span
+                >${this.formatValue(range.start, 'tick')}</span
               >`,
             )}
-            <span part="range-label" data-end>${this.formatValue(total)}</span>
+            <span part="range-label" data-end>${this.formatValue(min + total, 'tick')}</span>
           </div>`
         : nothing}
+      ${comparisons.length ? html`<div part="marker-legend" aria-hidden="true">
+        ${comparisons.map(point => html`<span class="legend-item"><i aria-hidden="true" style=${styleMap({
+          '--_lr-category-marker-color': point.color,
+        })}></i><bdi>${point.caption}</bdi></span>`)}
+      </div>` : nothing}
     </div>`;
   }
 }

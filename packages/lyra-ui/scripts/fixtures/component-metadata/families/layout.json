@@ -2,6 +2,7 @@
   "family": "layout",
   "assignments": {
     "new-component-experimental": [
+      "lr-section-nav",
       "lr-step"
     ],
     "published-stable": [

@@ -1,8 +1,11 @@
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { tag } from '../../../internal/prefix.js';
+import { callerFormatted } from '../../../internal/caller-format.js';
+import { MAX_PREPARED_LABEL_UNITS, MAX_PREPARED_METADATA_UNITS } from '../../../internal/chart-prepared-series.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import type { LyraLiteChartSeries } from './lite-chart.class.js';
+import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 import { property, state } from 'lit/decorators.js';
 import {
   LyraChart,
@@ -41,6 +44,9 @@ import { LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-st
 /** The canvas backend or the peer-free SVG bar renderer. */
 export type LyraHistogramRenderer = 'chartjs' | 'builtin';
 
+/** Formats the exact inclusive lower edge and the upper edge of a histogram bin. */
+export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean) => string;
+
 /** Changes the color of bins whose lower edge reaches this inclusive threshold. */
 export interface LyraHistogramZone {
   readonly from: number;
@@ -51,8 +57,8 @@ export interface LyraHistogramZone {
 const MAX_HISTOGRAM_SAMPLES = 10_000;
 const MAX_HISTOGRAM_CATEGORIES = 64;
 const MAX_HISTOGRAM_CELLS = 40_000;
-const histogramDistributionKeys = new Set<PropertyKey>(['distribution', 'seriesLabel', 'locale', 'strings']);
-const histogramContentKeys = ['values', 'bins', 'binEdges', 'seriesLabel', 'distribution', 'samples', 'zones', 'categoryColors', 'renderer'] as const;
+const histogramDistributionKeys = new Set<PropertyKey>(['distribution', 'seriesLabel', 'locale', 'strings', 'binLabelFormatter']);
+const histogramContentKeys = ['values', 'bins', 'binEdges', 'binLabelFormatter', 'seriesLabel', 'distribution', 'samples', 'zones', 'categoryColors', 'renderer'] as const;
 const incompatibleDistribution = Object.freeze({}) as LyraChartPreparedData;
 
 interface HistogramAppendBatch {
@@ -69,6 +75,9 @@ interface HistogramAppendBatch {
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ *
+ * Both renderers honor the inherited `data-table` slot and the `data-table` and
+ * `data-table-toggle` parts. The generated alternative stays assistive-only by default.
  *
  * `distribution` supplies exact pre-binned whole-source counts without retaining raw samples.
  * It takes precedence over values, bins and inherited preparedData. The plot/table/CSV contain
@@ -124,6 +133,10 @@ export class LyraHistogram extends LyraChart {
    * edge. Outliers are omitted; empty bins are retained. Invalid edges show an unavailable
    * state. Null uses automatic bins. An explicit distribution takes precedence. */
   @property({ attribute: false }) binEdges: readonly number[] | null = null;
+  /** Optional display labels for automatic, fixed and prepared bins. Receives exact numeric
+   * boundaries; only the final upper edge is included. Unset, throwing, non-string or
+   * over-budget results use locale-default labels. Counts and numeric bin bounds stay the same. */
+  @property({ attribute: false }) binLabelFormatter?: LyraHistogramBinLabelFormatter;
   /** Raw samples to bin: a bounded, clone-owned readonly snapshot. An array longer than 10,000
    *  keeps its newest 10,000 samples. */
   @property({ attribute: false }) values: readonly number[] = [];
@@ -159,6 +172,7 @@ export class LyraHistogram extends LyraChart {
   private distributionDirty = true;
   private distributionSnapshot?: LyraHistogramDistribution;
   private distributionProjection?: LyraPreparedCategoryData;
+  private distributionLabels?: string[];
   private distributionLocale?: string;
   private distributionLabel?: string;
 
@@ -167,18 +181,33 @@ export class LyraHistogram extends LyraChart {
     this.distributionDirty = false;
     this.distributionSnapshot = undefined;
     this.distributionProjection = undefined;
+    this.distributionLabels = undefined;
     if (this._distribution == null) return;
     try {
       const snapshot = snapshotHistogramDistribution(this._distribution);
       const buckets = distributionBuckets(snapshot, this.effectiveLocale);
       const count = snapshot.counts.validCount - snapshot.belowCount - snapshot.aboveCount;
+      const ids = buckets.map((_, index) => `bin${index}`);
+      const seriesId = 'histogram';
+      const seriesLabel = this.seriesLabel || this.localize('histogramFrequency');
+      const formatter = this.binLabelFormatter;
+      const defaults = buckets.map(defaultHistogramLabel);
+      let labels = defaults;
+      if (typeof formatter === 'function') {
+        const formatted = buckets.map((_, index) =>
+          formattedHistogramLabel(formatter, [snapshot.edges[index]!, snapshot.edges[index + 1]!], index === buckets.length - 1) ?? defaults[index]!);
+        const units = formatted.reduce((total, label, index) => total + ids[index]!.length + label.length,
+          seriesId.length + seriesLabel.length);
+        if (units <= MAX_PREPARED_METADATA_UNITS) labels = formatted;
+      }
       this.distributionProjection = Object.freeze({
         kind: 'categories', revision: snapshot.revision, aggregation: 'count',
         counts: Object.freeze({ sourceCount: count, validCount: count, invalidCount: 0 }),
-        categories: Object.freeze(buckets.map((bucket, index) => Object.freeze({ id: `bin${index}`, label: bucket.label.replace(/^\u2066|\u2069$/gu, '') }))),
+        categories: Object.freeze(labels.map((label, index) => Object.freeze({ id: ids[index]!, label }))),
         categoryCounts: snapshot.binCounts,
-        series: Object.freeze([Object.freeze({ id: 'histogram', label: this.seriesLabel || this.localize('histogramFrequency'), values: snapshot.binCounts })]),
+        series: Object.freeze([Object.freeze({ id: seriesId, label: seriesLabel, values: snapshot.binCounts })]),
       });
+      this.distributionLabels = Object.freeze(labels) as string[];
       this.distributionSnapshot = snapshot;
     } catch { /* The base prepared-input validator renders the localized unavailable state. */ }
   }
@@ -312,7 +341,7 @@ export class LyraHistogram extends LyraChart {
     const formats = this.builtinFormatters();
     return html`<div part="base">
       ${this.builtinUnavailable ? html`<p part="error">${this.localize('chartRenderUnavailable')}</p>` : nothing}
-      <lr-lite-chart part="plot" type="bar" max-labels="auto" ?hidden=${this.builtinUnavailable}
+      <lr-lite-chart part="plot" exportparts="data-table,data-table-toggle,description,legend,legend-item,legend-item-hidden,legend-swatch,limit,sync-crosshair" type="bar" max-labels="auto" ?hidden=${this.builtinUnavailable}
       .syncGroup=${this.syncGroup} .withoutTooltip=${this.withoutTooltip}
       .annotations=${this.annotations} .axes=${this.axes} .grid=${this.grid}
       .tickFormat=${formats?.tick} .tableCellFormatter=${formats?.table} .pointText=${formats?.point}
@@ -327,7 +356,10 @@ export class LyraHistogram extends LyraChart {
       @lr-legend-visibility-change=${this.onBuiltinLegendChange}
       .withDataTable=${this.withDataTable} .dataTableToggle=${this.dataTableToggle}
       .xLabel=${this.xLabel ?? ''} .yLabel=${this.yLabel ?? ''}
-      @lr-datum-activate=${this.onBuiltinDatum}></lr-lite-chart>${summary ? html`<p>${summary}</p>` : ''}</div>`;
+      @lr-datum-activate=${this.onBuiltinDatum}
+      ><slot name="data-table" slot="data-table"
+        @slotchange=${() => this.renderRoot.querySelector<LyraLiteChart>(tag('lite-chart'))?.requestUpdate()}
+      ></slot></lr-lite-chart>${summary ? html`<p part="limit">${summary}</p>` : ''}</div>`;
   }
 
   private readonly onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
@@ -523,6 +555,21 @@ export class LyraHistogram extends LyraChart {
       histogramContentKeys.some((name) => changed.has(name))
     );
   }
+  // LyraChart declares labels as a field; the prototype accessor lets histogram derive it
+  // without redeclaring a base field as a class-syntax accessor.
+  static {
+    Object.defineProperty(this.prototype, 'labels', {
+      configurable: true,
+      enumerable: true,
+      get(this: LyraHistogram): string[] {
+        this.refreshDistribution();
+        return this.distributionLabels ?? derivedSeries(this, this.seriesLabel || this.localize('histogramFrequency')).labels;
+      },
+      set(_value: string[]) {
+        /* derived from histogram inputs; direct writes are ignored */
+      },
+    });
+  }
 }
 
 // The derived arrays keep one identity per bucketing (and series label), so `LyraChart`'s
@@ -530,8 +577,22 @@ export class LyraHistogram extends LyraChart {
 const derivedCache = new WeakMap<
   LyraHistogram,
   { buckets: HistogramBucket[]; label: string; categoryColors: LyraHistogram['categoryColors'];
-    labels: string[]; datasets: LyraChartSeries[]; overflow?: boolean }
+    binLabelFormatter: LyraHistogram['binLabelFormatter']; labels: string[]; datasets: LyraChartSeries[]; overflow?: boolean }
 >();
+
+function formattedHistogramLabel(
+  formatter: LyraHistogramBinLabelFormatter | undefined,
+  range: readonly [number, number] | undefined,
+  upperInclusive: boolean,
+): string | undefined {
+  const formatted = range ? callerFormatted(formatter, [range[0], range[1], upperInclusive], () => undefined) : undefined;
+  return typeof formatted === 'string' && formatted.length <= MAX_PREPARED_LABEL_UNITS ? formatted : undefined;
+}
+
+function defaultHistogramLabel(bucket: HistogramBucket): string {
+  // The bin helpers keep their isolate controls; chart surfaces apply their own bidi isolation.
+  return bucket.label.replace(/^\u2066|\u2069$/gu, '');
+}
 
 function mappedCategoryColors(entries: LyraHistogram['categoryColors']): Map<string, string> | undefined {
   if (!Array.isArray(entries) || !entries.length) return undefined;
@@ -556,8 +617,10 @@ function stableCategoryColor(category: string): string {
 function derivedSeries(el: LyraHistogram, label: string) {
   const buckets = binnedBuckets(el);
   const categoryColors = el.categoryColors;
+  const binLabelFormatter = el.distribution == null ? el.binLabelFormatter : undefined;
   let cached = derivedCache.get(el);
-  if (cached?.buckets !== buckets || cached.label !== label || cached.categoryColors !== categoryColors) {
+  if (cached?.buckets !== buckets || cached.label !== label || cached.categoryColors !== categoryColors ||
+      cached.binLabelFormatter !== binLabelFormatter) {
     let series: LyraChartSeries[] = [];
     if (el.distribution == null && Array.isArray(el.samples) && buckets.length) {
       const counts = new Map<string, number[]>();
@@ -572,7 +635,7 @@ function derivedSeries(el: LyraHistogram, label: string) {
         let data = counts.get(sample.category);
         if (!data) {
           if (counts.size >= MAX_HISTOGRAM_CATEGORIES || (counts.size + 1) * buckets.length > MAX_HISTOGRAM_CELLS) {
-            const rejected = { buckets, label, categoryColors, labels: [], datasets: [], overflow: true };
+            const rejected = { buckets, label, categoryColors, binLabelFormatter, labels: [], datasets: [], overflow: true };
             derivedCache.set(el, rejected);
             return rejected;
           }
@@ -592,9 +655,11 @@ function derivedSeries(el: LyraHistogram, label: string) {
       buckets,
       label,
       categoryColors,
-      // `binValues()` keeps its public isolate controls; the chart isolates each surface itself
-      // (chart-bidi.ts), so they never reach exports, events or accessible text.
-      labels: Object.freeze(buckets.map((b) => b.label.replace(/^\u2066|\u2069$/gu, ''))) as string[],
+      binLabelFormatter,
+      labels: Object.freeze(buckets.map((bucket, index) => formattedHistogramLabel(
+        binLabelFormatter, binLabelFormatter ? histogramBinRange(el, index) : undefined,
+        index === buckets.length - 1,
+      ) ?? defaultHistogramLabel(bucket))) as string[],
       datasets: Object.freeze(series) as LyraChartSeries[],
     };
     derivedCache.set(el, cached);
@@ -602,24 +667,7 @@ function derivedSeries(el: LyraHistogram, label: string) {
   return cached;
 }
 
-// `labels`/`datasets` are computed from `values`/`bins` rather than settable
-// props. `LyraChart` declares both as plain (decorator-managed) class
-// fields, and TypeScript forbids a subclass from re-declaring a base field
-// as a getter/setter pair via ordinary class syntax (TS2611) — so the
-// accessor pair is installed directly on the prototype instead, which is
-// runtime-equivalent (same shadowing semantics as a class-syntax override)
-// without tripping that check.
-Object.defineProperty(LyraHistogram.prototype, 'labels', {
-  configurable: true,
-  enumerable: true,
-  get(this: LyraHistogram): string[] {
-    return derivedSeries(this, this.seriesLabel || this.localize('histogramFrequency')).labels;
-  },
-  set(_v: string[]) {
-    /* derived from `values`/`bins`; direct writes are ignored */
-  },
-});
-
+// As with labels, install an accessor for the derived datasets over LyraChart's field.
 Object.defineProperty(LyraHistogram.prototype, 'datasets', {
   configurable: true,
   enumerable: true,

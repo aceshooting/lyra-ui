@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Xabar tayyor.',
   copyCode: 'Kodni nusxalash',
   copyCodeIndexed: '{index}-kodni nusxalash',
-  copiedToClipboard: 'Clipboardʼga nusxalandi',
   codeRegion: 'Kod',
   codeRegionIndexed: 'Kod {index}',
   codeRegionWithLanguage: '{language} kodi',

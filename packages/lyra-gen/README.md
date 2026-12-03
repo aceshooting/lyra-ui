@@ -309,10 +309,10 @@ and present localized application recovery text to users.
 ## Live dashboards
 
 `dashboardCatalog()` and the `liveDashboardCatalog` preset add reviewed dashboard roles (titled
-`panel` cards that readers can maximize and restore, gauges, sparklines, progress, funnels, tabs, timelines, series charts, treemaps, sankeys, heatmaps, data grids,
+`panel` cards that readers can maximize and restore, gauges, sparklines, progress, funnels, tabs, timelines, series charts, treemaps, sankeys, heatmaps, regional tile maps, data grids,
 time ranges, filter bars, value formatting, callouts, tags, statistics charts and more); the full
 overlay is a reviewed pool, so prompt with a preset or a `subsetCatalog()` of it. `mapCatalog(base,
-{ mapStyle, regions? })` adds markers and choropleth regions over a host-owned basemap, and
+{ mapStyle, mapStyleDark?, regions? })` adds markers and choropleth regions over a host-owned basemap, and
 `mcpAppCatalog(base, { resources, tools })` embeds a sandboxed MCP App whose tool requests surface as
 a confirmed `mcp-tool-call` action for the host to authorize and run. `mediaCatalog(base, { origins })`
 adds a `media-card` whose `src` may only use the exact HTTPS origins you approve. See

@@ -140,6 +140,9 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * @cssprop [--lr-switch-track-inline-size=calc(var(--lr-switch-track-block-size) * 1.8)] - Inline
  *   size of the track, and (with the block size) the distance the thumb travels when checked.
  *   Derived from the block size, so re-sizing the track keeps its aspect ratio.
+ * @cssprop --lr-icon-button-size - Shared minimum size of the interactive switch target on both axes.
+ * Set `--lr-icon-button-size-scope` on an ancestor to resize the targets across a subtree.
+ * This leaves the track dimensions controlled by their own hooks.
  * @cssprop [--lr-switch-track-block-size=calc(var(--lr-form-control-height) * 0.5)] - Block size of
  *   the track, half the `size` tier's shared control height; the thumb's diameter is derived from
  *   it minus twice `--lr-switch-thumb-offset`.

@@ -1,7 +1,8 @@
-import { expect, fixture, fixtureCleanup, html } from '@open-wc/testing';
+import { expect, fixture, fixtureCleanup, html, oneEvent } from '@open-wc/testing';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import type { LyraMapInstance } from './map.class.js';
+import { setColorScheme } from '../../../../test/wtr-media.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
 
 interface SceneMapElement extends LyraMap {
@@ -27,6 +28,38 @@ for (const engine of ['modular', 'maplibre'] as const) describe(`lr-map scene co
   before(requireWebgl2);
   beforeEach(() => { previousWorkerUrl = getWorkerUrl(); setWorkerUrl(new URL('/__lyra-map-worker__/worker.mjs', location.origin).href); });
   afterEach(() => { fixtureCleanup(); setWorkerUrl(previousWorkerUrl); });
+
+  it('switches scoped and system basemaps and replays overlays on the same renderer', async () => {
+    const light = { ...LYRA_MAP_EMPTY_STYLE, layers: [{ id: 'day', type: 'background' }] };
+    const dark = URL.createObjectURL(new Blob([JSON.stringify({ ...LYRA_MAP_EMPTY_STYLE,
+      layers: [{ id: 'night', type: 'background' }] })], { type: 'application/json' }));
+    const overlays = { sources: [{ id: 'places', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } }],
+      layers: [{ layer: { id: 'places-point', type: 'circle', source: 'places' } }] };
+    const previous = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    try {
+      await setColorScheme('light');
+      const scope = await fixture<HTMLElement>(html`<section data-lr-mode="system" style="color-scheme:light dark">
+        <lr-map style="inline-size:400px;block-size:300px" .engine=${engine} .mapStyle=${light}
+          .mapStyleDark=${dark} .overlays=${overlays}></lr-map></section>`);
+      const el = scope.querySelector('lr-map')!;
+      await el.whenStyleReady();
+      const map = el.map as NativeSceneMap;
+      const layers = () => map.getStyle().layers.map(layer => layer.id);
+      expect(layers()).to.deep.equal(['day', 'places-point']);
+      const darkReady = oneEvent(el, 'lr-map-style-load');
+      await setColorScheme('dark'); await darkReady;
+      expect(layers()).to.deep.equal(['night', 'places-point']);
+      const lightReady = oneEvent(el, 'lr-map-style-load');
+      scope.style.colorScheme = 'light'; await lightReady;
+      expect(layers()).to.deep.equal(['day', 'places-point']);
+      expect(el.map === map).to.equal(true);
+      el.mapStyleDark = undefined;
+      await el.updateComplete;
+      scope.style.colorScheme = 'dark';
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      expect(layers()).to.deep.equal(['day', 'places-point']);
+    } finally { URL.revokeObjectURL(dark); await setColorScheme(previous); }
+  });
 
   it('switches projection without replacing the map or caller layers and restores the baseline', async () => {
     const el = await mount(engine); const map = native(el); const center = map.getCenter();

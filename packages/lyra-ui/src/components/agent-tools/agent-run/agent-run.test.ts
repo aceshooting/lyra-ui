@@ -1045,3 +1045,20 @@ describe('lr-agent-run actions region', () => {
     expect(getComputedStyle(running.shadowRoot!.querySelector('[part="actions"]')!).display).to.equal('flex');
   });
 });
+
+it('formats numeric metrics in the effective locale and preserves supplied strings and bigint precision', async () => {
+  const format = { style: 'percent', minimumFractionDigits: 1 } as const;
+  const count = 90071992547409931234n;
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run lang="de-DE"
+    .run=${makeRun({ status: { kind: 'done' } })}
+    .metrics=${[
+      { id: 'tokens', label: 'Tokens', value: count },
+      { id: 'ratio', label: 'Ratio', value: 0.125, format },
+      { id: 'label', label: 'Estimate', value: '12,500+' },
+      { id: 'fallback', label: 'Count', value: 12500, format: { style: 'currency' } },
+    ]}></lr-agent-run>`);
+  const values = () => [...el.shadowRoot!.querySelectorAll('[part="metric-value"]')].map(node => node.textContent);
+  const number = new Intl.NumberFormat('de-DE');
+  expect(values()).to.deep.equal([number.format(count), new Intl.NumberFormat('de-DE', format).format(0.125),
+    '12,500+', number.format(12500)]);
+});

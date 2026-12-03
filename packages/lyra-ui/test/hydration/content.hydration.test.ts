@@ -1,4 +1,4 @@
-import { html, ssrFixture } from '../wtr-ssr-fixture.js';
+import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect, oneEvent } from '@open-wc/testing';
 
 describe('hydrated utility, media and retrieval content', () => {
@@ -22,6 +22,21 @@ describe('hydrated utility, media and retrieval content', () => {
     expect(text('lr-format-date', 'time')).to.equal('März');
     expect(text('lr-format-bytes', 'bdi')).to.equal('1,5 kB');
     expect(text('lr-relative-time', 'time')).to.match(/^vor \d+ Jahren$/);
+  });
+
+  it('formats duration and throughput in an inherited locale after hydration', async () => {
+    const template = html`<p lang="de">
+      <lr-format-duration value="91929" display="long" largest-unit="hour"
+        smallest-unit="minute" max-units="1"></lr-format-duration>
+      <lr-format-bytes value="2500" per="hour" display="long"></lr-format-bytes>
+    </p>`;
+    const server = await ssrStaticDocument(template, { serverLocale: 'de' });
+    expect(server.querySelector('lr-format-duration')?.shadowRoot?.querySelector('bdi')?.textContent).to.match(/^25\s+Stunden$/);
+    const wrapper = await ssrFixture(template);
+    const text = (name: string) => wrapper.querySelector(name)?.shadowRoot?.querySelector('bdi')?.textContent;
+    expect(text('lr-format-duration')).to.match(/^25\s+Stunden$/);
+    const rate = new Intl.NumberFormat('de', { style: 'unit', unit: 'kilobyte-per-hour', unitDisplay: 'long' });
+    expect(text('lr-format-bytes')).to.equal(rate.format(2.5));
   });
 
   it('lr-copy-button keeps its server value, role fallback and operability after hydration', async () => {

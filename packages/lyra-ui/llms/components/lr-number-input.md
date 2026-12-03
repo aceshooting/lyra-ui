@@ -9,13 +9,25 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 26 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-number-input`
+
+Add `keypad` for touch entry on the same form-associated field. The pad shows digits and a decimal
+separator from the effective locale, backspace, Apply and Cancel. `fractionDigits` (attribute `fraction-digits`) limits keypad
+fractional digits (default 2; 0 hides the separator), and `maxDigits` (attribute `max-digits`) limits total keypad digits
+(default 16). Both accept up to 150 digits. Use `step="0.01"` for hundredths or `step="any"` for
+arbitrary fractions. `inputmode="none"` suppresses the software keyboard on supporting devices.
+
+The first digit starts a replacement. Backspace edits the current value. Each accepted keypad edit
+updates the field and its canonical form value and emits `input` and `lr-input`. Apply validates
+the native constraints and emits `change` and `lr-change` once for a changed value. Cancel restores
+the starting value and emits input when restoration changes it. Physical text entry keeps its normal
+editing behavior.
 
 Inherits `lr-input`'s `label-placement` attribute and its label-column tokens
 (`--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`,
@@ -138,7 +150,8 @@ field for no new capability. Each carries a localized accessible name and the sh
 `--lr-icon-button-size` hit-area floor in both axes, and both are disabled while the field is
 `disabled` or `readonly`.
 
-**Events:** `input`/`change` (native-style, composed), `lr-input`/`lr-change`
+**Events:** The cancelable `lr-change-request` carries the proposed and previous strings in `{ value, previousValue }`. Calling `preventDefault()` restores the previous value and suppresses the change events.
+`input`/`change` (native-style, composed), `lr-input`/`lr-change`
 (`detail: { value }`), `focus`/`blur` (re-dispatched bubbling + composed from the internal native
 input), and `lr-clear`
 (inherited, never fired here). The inherited `lr-invalid` (no detail) fires when a validity check
@@ -149,7 +162,7 @@ entry for the flush and cancellation rules.
 
 **Slots:** `label`, `hint`, `error`, `start`, `end`, `decrement-icon`, and `increment-icon`.
 
-**CSS parts:** `form-control`, `form-control-label`, `base` (compatibility name for the
+**CSS parts:** `keypad` (touch pad), `keypad-key` (individual keys), `keypad-output` (localized entry), `form-control`, `form-control-label`, `base` (compatibility name for the
 control row; use `number-input`), `number-input` (the numeric control row; it is the same node as
 `base` and the inherited `input-wrapper` part), `input-wrapper`, `input`, shared `stepper`, mapped
 `stepper-decrement` / `stepper-increment`, and compatibility `stepper-down` / `stepper-up` (the two

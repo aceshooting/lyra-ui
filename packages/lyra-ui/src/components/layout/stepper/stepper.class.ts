@@ -320,6 +320,10 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * inherit from the stepper or any ancestor without retheming another state.
  * @cssprop [--lr-stepper-hover-bg=var(--lr-color-brand-quiet)] - Background of a hovered,
  *   non-disabled step.
+ * @cssprop [--lr-stepper-step-padding=var(--lr-space-2xs)] - Padding of each step target.
+ * @cssprop [--lr-stepper-step-radius=var(--lr-radius)] - Corner radius of each step target.
+ * @cssprop [--lr-stepper-step-min-block-size=auto] - Minimum step target block size.
+ * @cssprop [--lr-stepper-step-color=var(--lr-color-text-quiet)] - Resting step text color.
  * @cssprop [--lr-stepper-hover-color=var(--lr-color-text)] - Text color of a hovered,
  *   non-disabled step.
  * @cssprop [--lr-stepper-active-bg=color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed, non-disabled step.

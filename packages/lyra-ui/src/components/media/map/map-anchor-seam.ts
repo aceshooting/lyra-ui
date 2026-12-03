@@ -10,7 +10,7 @@ export const MAP_ANCHOR_SEAM: unique symbol = Symbol.for('@aceshooting/lyra-ui.m
 export type MapAnchorChildOperation = LyraMapAnchorCloseReason | 'refresh' | 'placed' | 'unplaced' | 'autofocus';
 
 /** @internal What a child anchor asks of the map whose `anchors` slot renders it. */
-export type MapAnchorOwnerOperation = 'attach' | 'detach' | 'sync' | 'request' | 'capture' | 'retire' | 'repair' | 'focus';
+export type MapAnchorOwnerOperation = 'disconnect' | 'attach' | 'detach' | 'sync' | 'request' | 'capture' | 'retire' | 'repair' | 'focus';
 
 /** @internal The child-anchor surface a map and its placement runtime read. */
 export interface MapAnchorChild extends HTMLElement {

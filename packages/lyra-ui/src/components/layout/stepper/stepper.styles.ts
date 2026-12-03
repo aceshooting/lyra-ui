@@ -72,11 +72,12 @@ export const styles = css`
     flex: 0 0 auto;
     border: none;
     background: transparent;
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-stepper-step-color, var(--lr-color-text-quiet));
     font: inherit;
     cursor: pointer;
-    padding: var(--lr-space-2xs);
-    border-radius: var(--lr-radius);
+    min-block-size: var(--lr-stepper-step-min-block-size, auto);
+    padding: var(--lr-stepper-step-padding, var(--lr-space-2xs));
+    border-radius: var(--lr-stepper-step-radius, var(--lr-radius));
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
   }
   [part="step"][aria-disabled="true"] {

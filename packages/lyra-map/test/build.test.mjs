@@ -172,7 +172,7 @@ test('vendors the declaration packages that use extensionless relative imports',
 
 test('copies the stylesheet and the Vite plugin without change', async () => {
   assert.equal(await text(built.directory, 'dist/map.css'), await text(upstreamRoot, 'dist/maplibre-gl.css'));
-  for (const file of ['vite.mjs', 'vite.d.ts']) {
+  for (const file of ['vite.mjs', 'vite.d.ts', 'testing.mjs', 'testing.d.ts']) {
     assert.equal(await text(built.directory, `dist/${file}`), await text(packageRoot, `src/${file}`));
   }
 });

@@ -684,3 +684,56 @@ describe('LYRA_LOOKS', () => {
     }
   });
 });
+
+it('keeps native modal dialogs centered on solid and glass surfaces', async () => {
+  const frame = await isolatedFrame();
+  try {
+    const doc = frame.contentDocument!;
+    const theme = doc.createElement('style');
+    theme.textContent = await (await fetch(new URL('../theme.css', import.meta.url))).text();
+    doc.head.append(theme);
+    const dialog = doc.createElement('dialog');
+    dialog.className = 'lr-surface-chrome';
+    dialog.textContent = 'Details';
+    doc.body.append(dialog);
+    dialog.showModal();
+    for (const surface of ['solid', 'glass']) {
+      dialog.setAttribute('data-lr-surface', surface);
+      expect(frame.contentWindow!.getComputedStyle(dialog).position).to.equal('fixed');
+      const box = dialog.getBoundingClientRect();
+      expect(box.left + box.right).to.be.closeTo(frame.contentWindow!.innerWidth, 1);
+      expect(box.top + box.bottom).to.be.closeTo(frame.contentWindow!.innerHeight, 1);
+    }
+  } finally {
+    frame.remove();
+  }
+});
+
+it('adopts glass chrome in a shadow root with the same material as the surrounding page', async () => {
+  const scope = await fixture<HTMLElement>(html`<section data-lr-surface="glass">
+    <header class="lr-surface-chrome">Light</header><div></div>
+  </section>`);
+  const root = scope.querySelector('div')!.attachShadow({ mode: 'open' });
+  const response = await fetch(new URL('../surfaces/glass.css', import.meta.url));
+  expect(response.ok).to.equal(true);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(await response.text());
+  root.adoptedStyleSheets = [sheet];
+  const inner = document.createElement('header');
+  inner.className = 'lr-surface-chrome';
+  root.append(inner);
+  const outer = scope.querySelector('header')!;
+  const material = (element: Element) => [
+    getComputedStyle(element).backgroundColor,
+    getComputedStyle(element, '::before').backdropFilter,
+    getComputedStyle(element, '::before').content,
+  ];
+  for (const surface of ['glass', 'solid']) {
+    scope.setAttribute('data-lr-surface', surface);
+    for (const opacity of ['0.65', '0.95']) {
+      scope.style.setProperty('--lr-theme-surface-opacity', opacity);
+      expect(material(inner)).to.deep.equal(material(outer));
+    }
+  }
+  expect(getComputedStyle(inner, '::before').content).to.equal('none');
+});

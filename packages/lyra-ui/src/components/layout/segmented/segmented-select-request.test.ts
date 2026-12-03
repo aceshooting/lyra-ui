@@ -13,6 +13,26 @@ const segment = (el: LyraSegmented, index: number): HTMLElement =>
   el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="segment"]')[index]!;
 
 describe('segmented select request', () => {
+  it('keeps the previous selection when a request handler disables the control', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const log: string[] = [];
+    for (const event of ['lr-change', 'lr-activate']) el.addEventListener(event, () => log.push(event));
+    el.addEventListener('lr-change-request', () => { el.disabled = true; }, { once: true });
+    await focusByKeyboard(segment(el, 0));
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(el.value).to.equal('a');
+    expect(segment(el, 0).getAttribute('aria-checked')).to.equal('true');
+    expect(log).to.deep.equal([]);
+
+    el.disabled = false;
+    await el.updateComplete;
+    await focusByKeyboard(segment(el, 0));
+    await sendKeys({ press: 'ArrowRight' });
+    expect(el.value).to.equal('b');
+    expect(log).to.deep.equal(['lr-change', 'lr-activate']);
+  });
+
   it('lets a listener veto or resolve a user selection before anything commits', async () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
     const log: string[] = [];

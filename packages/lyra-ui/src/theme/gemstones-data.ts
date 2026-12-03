@@ -13,8 +13,7 @@ export const GEMSTONE_KEYS = [
 
 export type GemstoneKey = (typeof GEMSTONE_KEYS)[number];
 
-/** Shared visual data for a gemstone accent. Labels intentionally stay in the consumer so they
- * can use the application's localization catalog and can be presented in any order. */
+/** Shared visual data for a gemstone accent. Resolve labels with localizedGemstoneName(). */
 export interface GemstoneAccent {
   key: GemstoneKey;
   fill: string;

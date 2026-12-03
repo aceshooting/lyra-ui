@@ -66,7 +66,8 @@ surface without hydration. See [component looks without hydration](../shared/nat
   so set it explicitly for a card whose content is an image or a chart.
 - `href?: string` — when set, a real stretched `<a href=...>` renders behind the consumer slots for
   a whole-card link (e.g. a wide CTA tile). A click on noninteractive card content follows that
-  link, while slotted controls keep their own native or Lyra behavior. Unset (the default) renders
+  link. Modifier-clicks and middle-clicks use the browser’s native link behavior on noninteractive
+  content. Slotted controls keep their own activation. Unset (the default) renders
   a plain `<div>`.
 - `target?: string` — native anchor target, applied only while `href` resolves to a link. Setting it
   to `'_blank'` (or any other target) forces `noopener noreferrer` on the rendered anchor.

@@ -168,6 +168,9 @@ export const LegendQuantities: Story = {
         legend-display="label-value"
         total="131072"
         label="Value"
+        style="--lr-context-meter-legend-gap: 0.5rem 1rem; --lr-context-meter-legend-font-size: 0.875rem;
+          --lr-context-meter-legend-color: var(--lr-color-text); --lr-context-meter-legend-swatch-radius: 50%;
+          --lr-context-meter-legend-value-font-weight: var(--lr-font-weight-semibold)"
       ></lr-context-meter>
       <lr-context-meter
         with-legend

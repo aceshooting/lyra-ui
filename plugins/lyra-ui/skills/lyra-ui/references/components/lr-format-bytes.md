@@ -24,6 +24,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 
 - `value: number = 0`
 - `unit: 'byte' | 'bit' = 'byte'`
+- `per?: 'second' | 'minute' | 'hour'` — displays a localized rate. Supply a value already measured per the selected interval.
 - `display: 'long' | 'short' | 'narrow' = 'short'` — forwarded as `unitDisplay`
 - `unitStep: number = 1000` (attribute `unit-step`) — mapped decimal scaling. `1024` is the opt-in binary extension
 - `decimals: number = 1` — maximum fraction digits on the scaled amount
@@ -35,6 +36,11 @@ corresponding power of `unitStep` in absolute magnitude. The base unit includes 
 unit covers all larger values. A non-finite `unitStep` or a step of `1` or less falls back to `1000`.
 `decimals` clamps to `[0, 10]`. Setting `unitStep="1024"` prints SI-named units such as `kB` and
 `MB` through `Intl`.
+
+Set `unit-names="iec"` or pass `{ unitNames: 'iec' }` as the third argument to `formatBytes` or `formatFileSize` for binary
+prefixes and a fixed step of 1024. For example, 1,572,864 bytes reads `1.5 MiB` in English
+and `1,5 Mio` in French. IEC symbols compose with `per` for rates. The `formatIecUnit` message
+accepts `{prefix}` and `{symbol}` for custom labels. The default `si` keeps existing unit names.
 
 With `display="short"` the base rung uses the locale's narrow unit symbol whenever that symbol is
 how the short kilo rung ends, so sizes read `20 B`, `1.5 kB` (French `20 o`, `1,5 ko`) instead of

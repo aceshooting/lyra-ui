@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'تغییر اندازهٔ ستون {label}',
   calendarPreviousMonth: 'ماه گذشته',
   calendarNextMonth: 'ماه آینده',
+  calendarPreviousYear: 'سال گذشته',
+  calendarNextYear: 'سال آینده',
+  calendarOpenMonth: 'باز کردن {month}',
+  calendarDayEvents: {
+    one: '{count} رویداد',
+    other: '{count} رویداد',
+  },
   paginationPage: 'صفحه',
   paginationJumpToPage: 'رفتن به صفحهٔ {page}',
   paginationPageSize: 'آیتم در هر صفحه',

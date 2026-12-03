@@ -1,3 +1,4 @@
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -21,6 +22,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { tag } from '../../../internal/prefix.js';
@@ -52,6 +54,7 @@ export type LyraAppRailItemTogglePlacement = 'start' | 'end';
 export type LyraAppRailItemHighlight = 'base' | 'row';
 
 export interface LyraAppRailItemEventMap {
+  'lr-activate': CustomEvent<{ item: LyraAppRailItem }>;
   'lr-toggle-request': CustomEvent<LyraAppRailItemToggleDetail>;
   'lr-toggle': CustomEvent<LyraAppRailItemToggleDetail>;
 }
@@ -112,6 +115,7 @@ export interface LyraAppRailItemEventMap {
  * @slot children - Nested `<lr-app-rail-item>`s disclosed beneath this item. Rendering anything
  *   into this slot grows a built-in disclosure button (`[part="toggle"]`) as a sibling of
  *   `[part="base"]`; leaving it empty renders neither the disclosure nor `[part="children"]`.
+ * @event lr-activate - The item's own enabled base link or button was activated. Bubbles with `detail: { item: LyraAppRailItem }`.
  * @event lr-toggle-request - Cancelable proposal emitted before `expanded` changes from the
  *   built-in disclosure. Call `preventDefault()` to keep the current state, or assign `expanded`
  *   from the listener to resolve it yourself -- a write during the dispatch suppresses the default
@@ -156,6 +160,7 @@ export interface LyraAppRailItemEventMap {
  *   only the current item without hijacking the library-wide `--lr-color-brand-quiet` token.
  * @cssprop [--lr-app-rail-item-current-color=var(--lr-color-brand)] - Text/icon color of the
  *   `current`/`aria-current="page"` item.
+ * @cssprop [--lr-app-rail-item-font-weight=inherit] - Font weight of the resting link or button.
  * @cssprop [--lr-app-rail-item-current-font-weight=var(--lr-font-weight-semibold)] - Font weight
  *   of the `current`/`aria-current="page"` item, decoupled from the shared
  *   `--lr-font-weight-semibold` token so retheming it does not repaint every other semibold
@@ -232,6 +237,12 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     appRailItemToggle: LYRA_DEFAULT_appRailItemToggle,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  protected static override collectionSupport = eventCollectionSupport;
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-activate']);
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-activate': Object.freeze(['item']),
+  });
 
   static override styles = [LyraElement.styles, styles];
   static override get observedAttributes(): string[] {
@@ -334,7 +345,15 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   private readonly toggleGuard = new VetoWriteGuard();
 
+  private tooltipHovered = false;
+  private tooltipFocused = false;
   @state() private showTooltip = false;
+
+  private dismissTooltip(): void {
+    this.tooltipHovered = false;
+    this.tooltipFocused = false;
+    this.showTooltip = false;
+  }
   /** `start`/`meta`/`end` wrapper presence. `:empty` cannot see slotted light-DOM content (the wrapper
    *  always holds a `<slot>` element), and a forwarded empty slot is not content. */
   private readonly slots = new SlotPresenceController(this);
@@ -391,6 +410,10 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     }
   }
 
+  private onBaseClick = (): void => {
+    if (!this.disabled) this.emit('lr-activate', { item: this });
+  };
+
   private onToggleClick = (event: Event): void => {
     // The rail's own nav slot listener closes the mobile overlay on any click reaching it
     // (composed events cross the shadow boundary): toggling a disclosure is not navigation, so it
@@ -412,11 +435,9 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   // Only the default slot's own content counts toward the tooltip text and the disclosure's
   // interpolated {label}; every named slot (`start`, `meta`, `end`, `children`) stays out.
   private get labelText(): string {
-    return Array.from(this.childNodes)
-      .filter((node) => node.nodeType === 3 || (node.nodeType === 1 && !(node as Element).getAttribute('slot')))
-      .map((n) => n.textContent ?? '')
-      .join('')
-      .trim();
+    const nodes = Array.from(this.childNodes).filter(node =>
+      node.nodeType === 3 || (node.nodeType === 1 && !(node as Element).getAttribute('slot')));
+    return composedAccessibilityText(nodes, { skipRootAncestorValidation: true, requireRendered: false }).trim();
   }
 
   private get tooltipText(): string {
@@ -429,6 +450,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       && this.hasAttribute('icon-only')
       && (event.type !== 'focus' || isKeyboardFocusEvent(event))
     ) {
+      if (event.type === 'focus') this.tooltipFocused = true;
+      else this.tooltipHovered = true;
       this.showTooltip = true;
     }
     if (event.type !== 'focus') return;
@@ -438,8 +461,10 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     }
   };
 
-  private onBlurHide = (): void => {
-    this.showTooltip = false;
+  private onBlurHide = (event: Event): void => {
+    if (event.type === 'blur') this.tooltipFocused = false;
+    else this.tooltipHovered = false;
+    this.showTooltip = this.tooltipFocused || this.tooltipHovered;
   };
 
   override attributeChangedCallback(
@@ -449,7 +474,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   ): void {
     super.attributeChangedCallback(name, oldValue, newValue);
     if (name !== 'icon-only' || oldValue === newValue) return;
-    if (newValue === null) this.showTooltip = false;
+    if (newValue === null) this.dismissTooltip();
     else {
       const active = deepActiveElement(this.ownerDocument);
       const toggle = this.renderRoot?.querySelector('[part="toggle"]');
@@ -462,7 +487,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('tooltip') && !this.tooltip) this.showTooltip = false;
+    if (changed.has('tooltip') && !this.tooltip) this.dismissTooltip();
     this.labelTextObserver.setEnabled(this.showTooltip);
     const children = this.renderRoot?.querySelector('[part="children"]');
     if (changed.has('expanded') && !this._expanded && children) {
@@ -515,7 +540,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
         host: this,
         panel: () => this.renderRoot.querySelector<HTMLElement>('[part="tooltip"]'),
         onEscape: () => {
-          this.showTooltip = false;
+          this.dismissTooltip();
         },
         restoreFocusTo: null,
       });
@@ -554,7 +579,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     this.stopPositioning = undefined;
     this.tooltipOverlay?.deactivate({ restoreFocus: false });
     this.tooltipOverlay = undefined;
-    this.showTooltip = false;
+    this.dismissTooltip();
   }
 
   override adoptedCallback(): void {
@@ -649,6 +674,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
             aria-describedby=${metaDescription}
             aria-disabled="false"
             aria-current=${this.current ? 'page' : 'false'}
+            @click=${this.onBaseClick}
             @mouseenter=${this.onFocusShow}
             @mouseleave=${this.onBlurHide}
             @focus=${this.onFocusShow}
@@ -662,6 +688,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
             aria-label=${label ?? nothing}
             aria-describedby=${metaDescription}
             aria-current=${this.current ? 'page' : 'false'}
+            @click=${this.onBaseClick}
             @mouseenter=${this.onFocusShow}
             @mouseleave=${this.onBlurHide}
             @focus=${this.onFocusShow}

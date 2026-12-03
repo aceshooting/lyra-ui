@@ -39,7 +39,7 @@ export const sizes = css`
       0px,
       calc((var(--lr-form-control-height) - 1lh - 2 * var(--lr-border-width-thin)) / 2)
     );
-    --lr-form-control-font-size: var(--lr-font-size-m);
+    --lr-form-control-font-size: var(--lr-theme-form-control-font-size, var(--lr-font-size-m));
     --lr-form-control-padding-inline: var(--lr-space-m);
     --lr-form-control-padding-block: min(var(--lr-space-xs), var(--_lr-form-control-padding-block-limit));
     --lr-form-control-gap: var(--lr-space-2xs);

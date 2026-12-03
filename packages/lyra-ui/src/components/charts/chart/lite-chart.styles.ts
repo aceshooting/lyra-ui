@@ -74,10 +74,8 @@ export const styles = css`
     stroke-width: var(--lr-border-width-thin);
   }
   [part='category-band-label'] {
-    fill: var(--lr-color-text);
     font-size: var(--lr-chart-tick-font-size, var(--_lr-chart-tick-font-size));
     font-family: var(--lr-font);
-    unicode-bidi: plaintext;
   }
   [part='grid-line'] {
     stroke: var(--lr-chart-grid-color, var(--_lr-chart-grid-color));
@@ -94,9 +92,22 @@ export const styles = css`
     fill: color-mix(in srgb, var(--_lr-lite-chart-annotation-ink) 18%, transparent);
   }
   [part='annotation'] text {
-    fill: var(--lr-color-text);
     font-size: var(--lr-font-size-xs);
+  }
+  [part='category-band-label'],
+  [part='annotation'] text {
+    fill: var(--lr-color-text);
+    stroke: var(--lr-color-surface);
+    stroke-width: var(--lr-border-width-medium);
+    stroke-linejoin: round;
+    paint-order: stroke fill;
     unicode-bidi: plaintext;
+  }
+  :where(svg[data-forced-colors]) [part='category-band-label'],
+  :where(svg[data-forced-colors]) [part='annotation'] text {
+    fill: CanvasText;
+    stroke: Canvas;
+    forced-color-adjust: none;
   }
   [part='axis-label'] {
     fill: var(--lr-chart-tick-color, var(--_lr-chart-tick-color));
@@ -167,6 +178,13 @@ export const styles = css`
   :where(svg[data-forced-colors]) :where(.mark-hit-group):active [part='point'] {
     stroke: ButtonText;
     stroke-width: var(--lr-border-width-thick, var(--lr-border-width-medium));
+  }
+  [part='point'] {
+    r: var(--lr-lite-chart-point-radius, var(--lr-size-4px));
+  }
+  :where(.mark-hit-group:hover) [part='point'],
+  [part='point']:where(:focus, [data-selected]) {
+    r: var(--lr-lite-chart-point-active-radius, var(--lr-lite-chart-point-radius, var(--lr-size-4px)));
   }
   [part='slice'][data-selected],
   [part='bar'][data-selected],

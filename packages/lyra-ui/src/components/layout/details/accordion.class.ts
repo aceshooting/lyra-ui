@@ -443,9 +443,10 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   #performPanelState(
     panel: LyraAccordionItem,
     expanded: boolean,
-    announce = false
+    announce = false,
+    preflight?: () => boolean
   ): boolean {
-    void applyAccordionItemOwnerState(panel, expanded, announce);
+    void applyAccordionItemOwnerState(panel, expanded, announce, preflight);
     return panel.expanded === expanded;
   }
 
@@ -472,8 +473,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   #requestCollapse(panel: LyraAccordionItem): boolean {
     if (!panel.expanded) return true;
-    if (!this.#emitToggleVeto(panel, true)) return false;
-    return this.#performPanelState(panel, false, true);
+    return this.#performPanelState(panel, false, true, () =>
+      this.#emitToggleVeto(panel, true) && this.panels.has(panel)
+    );
   }
 
   #collapseSiblings(source: LyraAccordionItem): boolean {
@@ -587,10 +589,11 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (!expanded && source === 'user' && this.mode === 'single') return false;
 
     if (expanded) {
-      if (!this.#emitToggleVeto(item, false)) return false;
+      if (!this.#emitToggleVeto(item, false) || !this.panels.has(item) || item.disabled) return false;
       return this.mode === 'multiple' || this.#collapseSiblings(item);
     }
-    return this.#emitToggleVeto(item, true);
+    return this.#emitToggleVeto(item, true) && this.panels.has(item) &&
+      !(source === 'user' && this.mode === 'single');
   };
 
   #handleOwnedItemTransitionSettled = (

@@ -14,3 +14,26 @@ it('registers each details panel only when the workspace first has data for it',
   expect(Boolean(Run && run instanceof Run)).to.equal(true);
   expect(panels.filter(name => customElements.get(`lr-${name}`))).to.deep.equal(['agent-run']);
 });
+
+it('forwards opt-in action suppression to the default run panel', async () => {
+  const workspace = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace></lr-agent-workspace>`);
+  for (const [status, flag, action] of [
+    ['running', 'run-without-cancel', 'cancel-button'],
+    ['error', 'run-without-retry', 'retry-button'],
+  ] as const) {
+    workspace.run = { id: 'run', status: { kind: status }, steps: [] };
+    await workspace.updateComplete;
+    const run = workspace.shadowRoot!.querySelector('lr-agent-run')!;
+    await run.updateComplete;
+    expect(run.shadowRoot!.querySelectorAll(`[part="${action}"]`).length).to.equal(1);
+    workspace.setAttribute(flag, '');
+    await workspace.updateComplete;
+    await run.updateComplete;
+    expect(run.shadowRoot!.querySelectorAll(`[part="${action}"]`).length).to.equal(0);
+    workspace.removeAttribute(flag);
+    await workspace.updateComplete;
+    await run.updateComplete;
+    expect(workspace.shadowRoot!.querySelector('lr-agent-run') === run).to.equal(true);
+    expect(run.shadowRoot!.querySelectorAll(`[part="${action}"]`).length).to.equal(1);
+  }
+});

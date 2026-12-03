@@ -3329,3 +3329,24 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const props = el as unknown as Record<string, unknown>;
   expect(['maxTokensVisible'].map((key) => props[key])).to.deep.equal([200]);
 });
+
+it('honors the live duplicate policy when a listener edits the other tokens', async () => {
+  const el = await fixture<LyraTokenInput>(html`<lr-token-input editable .value=${['first', 'other']}></lr-token-input>`);
+  tokenLabel(el, 0).click();
+  await el.updateComplete;
+  const field = editor(el)!;
+  typeInto(field, 'renamed');
+  el.addEventListener('lr-token-edit-request', () => { el.value = ['first', 'renamed']; });
+  press(field, 'Enter');
+  expect(el.value).to.deep.equal(['first', 'renamed']);
+});
+
+it('keeps the token row height when clearability changes on a populated field', async () => {
+  const field = await fixture<LyraTokenInput>(html`<lr-token-input label="Tags" .value=${['alpha']}></lr-token-input>`);
+  const row = field.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+  const height = row.getBoundingClientRect().height;
+  field.clearable = true;
+  await field.updateComplete;
+  expect(field.shadowRoot!.querySelector('[part="clear-button"]')!.getBoundingClientRect().height).to.be.at.least(24);
+  expect(row.getBoundingClientRect().height).to.equal(height);
+});

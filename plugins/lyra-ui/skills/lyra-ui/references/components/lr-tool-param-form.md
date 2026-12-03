@@ -17,6 +17,8 @@
 
 ## `lr-tool-param-form`
 
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+
 Parameter inputs use the shared form-control sizing tokens. Validation messages update with the active locale or `.strings` override.
 
 Its supported flat schema now additionally includes: `minLength`/`maxLength` (Unicode code points),

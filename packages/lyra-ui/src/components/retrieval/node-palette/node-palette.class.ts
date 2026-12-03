@@ -16,7 +16,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { FLOW_PALETTE_MIME_TYPE } from '../../data/flow-canvas/flow-types.js';
+import { FLOW_PALETTE_MIME_TYPE } from '../../../internal/flow-palette-mime.js';
 import { styles } from './node-palette.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';

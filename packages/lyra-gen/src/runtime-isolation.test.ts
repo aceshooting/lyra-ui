@@ -104,3 +104,14 @@ test('applyViewPatch passes recovery through and keeps existing markers', () => 
   const forged = applyViewPatch(first.value, patch({ id: 'a', type: LYRA_GEN_ISOLATED_TYPE }), catalog, { recovery: 'isolate' });
   assert.equal(forged.ok, false);
 });
+
+test('component limits charge the expanded descendants and count the replacement root once', () => {
+  const catalog = catalogWith(twoStats);
+  const input = view(kpi());
+  assert.ok(validateView(input, catalog, { limits: { maxComponents: 4, maxComponentDepth: 3 } }).ok);
+  for (const recovery of ['strict', 'isolate'] as const) {
+    const checked = validateView(input, catalog, { recovery, limits: { maxComponents: 3 } });
+    assert.equal(checked.ok, false);
+    assert.deepEqual(checked.diagnostics.map(({ code, path }) => [code, path]), [['limit.components', '/root/children/0/children/1']]);
+  }
+});

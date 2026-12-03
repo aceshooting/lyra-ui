@@ -702,6 +702,15 @@ export const StretchedLabelLayout: Story = {
   `,
 };
 
+export const LinkInteractionColors: Story = {
+  render: () => html`
+    <lr-button appearance="link" href="#details"
+      style="--lr-button-accent: var(--lr-color-text-quiet); --lr-button-link-hover-color: var(--lr-color-brand); --lr-button-link-active-color: var(--lr-color-text)">
+      Release details
+    </lr-button>
+  `,
+};
+
 export const RegularWeightPlainButton: Story = {
   render: () => html`
     <lr-button appearance="plain" with-caret style="--lr-button-font-weight: var(--lr-font-weight-normal)">

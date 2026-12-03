@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -46,7 +47,7 @@ const DEFAULT_RATES: readonly number[] = Object.freeze([0.5, 1, 1.5, 2]);
 /** Snapshots a caller rate list: finite rates inside the native media range, deduplicated and
  *  bounded. A non-array falls back to the default choices. */
 function normalizeRates(value: unknown): readonly number[] {
-  if (!Array.isArray(value)) return DEFAULT_RATES;
+  if (!isRuntimeArray(value)) return DEFAULT_RATES;
   const result: number[] = [];
   for (const candidate of (value as unknown[]).slice(0, MAX_RATES)) {
     if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= MIN_NATIVE_PLAYBACK_RATE &&

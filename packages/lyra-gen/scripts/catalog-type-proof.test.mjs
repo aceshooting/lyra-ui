@@ -35,6 +35,11 @@ test('concrete source types verify single-select and table contracts and reject 
     assert.notEqual(proof('table.columns', columns).status, 'verified', 'A required component label cannot become optional.');
     const rowsAlias = source.statements.find(node => node.name?.text === 'CatalogTableRows');
     const { assignment } = createSchemaTypeProof(project);
+    const gutter = source.statements.find(node => node.name?.text === 'CatalogAutoGutter');
+    const target = project.checker.getTypeAtLocation(gutter);
+    assert.equal(assignment({ anyOf: [{ type: 'number' }, { type: 'string', enum: ['auto'] }] }, target, source).status, 'verified');
+    assert.equal(assignment({ type: 'string', enum: ['auto', 'wide'] }, target, source).status, 'mismatch');
+    assert.equal(assignment({ type: 'string' }, target, source).status, 'mismatch');
     assert.notEqual(assignment({ type: 'string' }, project.checker.getTypeAtLocation(rowsAlias), source).status, 'verified');
   } finally { snapshot.dispose(); api.close(); }
 });

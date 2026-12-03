@@ -184,7 +184,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private readonly onControlShow = (event: Event): void => {
     if (event.target === this.control) this.mountOptions();
   };
-  private readonly slots = new SlotPresenceController(this);
+  private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
   private labelLease?: ResolvedAriaRelationshipLease;
   private descriptionLease?: ResolvedAriaRelationshipLease;
   private validationChild?: PickerControl;
@@ -457,6 +457,8 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
         .searchText=${row.searchText} .group=${row.group ?? ''} .disabled=${Boolean(row.disabled)}>
         ${this.renderStart(row)}${label}</${optionTag}>`;
     }))}
+      ${this.slots.has('start') ? html`<slot name="start" slot="start"></slot>` : nothing}
+      ${this.slots.has('end') ? html`<slot name="end" slot="end"></slot>` : nothing}
       ${current ? this.renderStart(current) : nothing}
       ${current?.disabled ? html`<span slot="end">${this.localize('notInCatalog')}</span>` : nothing}
       ${this.slots.has('label') ? html`<slot name="label" slot="label"></slot>` : nothing}

@@ -100,7 +100,7 @@ interface OrderedRuns<T extends SubagentNavigationRun> {
  * @csspart run-row - Run content and actions.
  * @csspart run-trigger - Run selection action.
  * @csspart run-link - Native navigation link for a read-only run.
- * @csspart detail - Caller-supplied navigation row detail.
+ * @csspart detail - Caller-supplied text or rendered navigation row detail.
  * @csspart label - Run label.
  * @csspart status - Lifecycle status badge.
  * @csspart task - Caller-supplied task text.
@@ -177,6 +177,9 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   @property({ attribute: false }) runs: readonly SubagentRun[] = [];
   /** Read-only nested list of runs. A safe href links the run label. Null shows the interactive runs tree. */
   @property({ attribute: false }) navigationRuns: readonly SubagentNavigationRun[] | null = null;
+  /** Renders the detail for a navigation row. Returning undefined uses the run's plain detail text. */
+  @property({ attribute: false })
+  navigationDetailRenderer?: (run: SubagentNavigationRun) => TemplateResult | undefined;
   /** Id of the selected run; `null` selects none. */
   @property({ attribute: 'selected-run-id' }) selectedRunId: string | null = null;
   /** Optional accessible-name override for the interactive tree or read-only list. Omission localizes the
@@ -482,7 +485,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       const children = hierarchy.byParent.get(run.id);
       const status = run.status == null ? undefined : agentStatusKind(run.status);
       const label = normalizeLabel(run.label) ?? run.id;
-      return html`<li>
+      const detail = this.navigationDetailRenderer?.(run) ?? run.detail;
+      return html`<li aria-current=${selected && !href ? 'true' : nothing}>
         <div part=${selected ? 'run run-selected' : 'run'} data-run-id=${run.id} data-depth=${depth}
           style=${styleMap({ '--lr-subagent-depth': String(Math.min(depth, MAX_VISUAL_INDENT_DEPTH)) })}>
           <div part="run-row" class="navigation-row">
@@ -493,7 +497,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             ${status ? this.renderStatus(status) : nothing}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
-            ${run.detail ? html`<span part="detail">${run.detail}</span>` : nothing}
+            ${detail ? html`<span part="detail">${detail}</span>` : nothing}
             ${this.renderProgress(run)}
           </div>
         </div>

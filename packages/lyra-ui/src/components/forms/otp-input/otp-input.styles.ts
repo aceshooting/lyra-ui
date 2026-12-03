@@ -99,7 +99,7 @@ export const styles = css`
     background: var(--lr-otp-input-segment-fill, var(--_lr-otp-input-segment-fill-default));
     color: var(--lr-color-text);
     font-variant-numeric: tabular-nums;
-    font-size: var(--lr-form-control-font-size, var(--lr-font-size-m));
+    font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
     line-height: var(--lr-line-height-snug);
     transition: border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast);
   }

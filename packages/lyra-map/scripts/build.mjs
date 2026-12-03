@@ -145,7 +145,7 @@ for (const [name, exported] of Object.entries(controls)) {
   await writeFile(resolve(outputRoot, `controls/${name}.d.ts`), `export {${exported}} from '../index.js';\n`);
 }
 await copyFile(resolve(upstreamRoot, 'dist/maplibre-gl.css'), resolve(outputRoot, 'map.css'));
-for (const file of ['vite.mjs', 'vite.d.ts'])
+for (const file of ['vite.mjs', 'vite.d.ts', 'testing.mjs', 'testing.d.ts'])
   await copyFile(resolve(packageRoot, 'src', file), resolve(outputRoot, file));
 
 // Upstream declarations reference GeoJSON globally; consumers need no ambient tsconfig setup.

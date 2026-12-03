@@ -1,9 +1,11 @@
+import { isRuntimeArray } from './object-guards.js';
+
 /** Keep the first row for each nonblank string identity without rewriting its spelling. A bad
  * identity reader or non-array runtime input cannot hide valid neighboring rows. */
 export function firstByIdentity<T>(items: readonly T[], identity: (item: T) => unknown): T[] {
   const projected: T[] = [];
   const seen = new Set<string>();
-  for (const item of Array.isArray(items) ? items : []) {
+  for (const item of isRuntimeArray(items) ? items : []) {
     let key: unknown;
     try {
       key = identity(item);
@@ -23,7 +25,7 @@ const memoized = new WeakMap<readonly unknown[], WeakMap<object, unknown[]>>();
  * so a projection is recomputed only when the assigned array or the reader changes. The cache
  * assumes the array is replaced, not mutated in place. */
 export function firstByIdentityMemo<T>(items: readonly T[], identity: (item: T) => unknown): T[] {
-  if (!Array.isArray(items)) return firstByIdentity(items, identity);
+  if (!isRuntimeArray(items)) return firstByIdentity(items, identity);
   let byIdentity = memoized.get(items);
   if (!byIdentity) memoized.set(items, (byIdentity = new WeakMap()));
   let projected = byIdentity.get(identity) as T[] | undefined;

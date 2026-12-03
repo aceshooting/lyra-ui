@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Eelmine slaid',
   pptxViewerNextSlide: 'Järgmine slaid',
   pptxViewerSlideOf: 'Slaid {current}/{total}',
+  openapiViewerTryIt: 'Proovi',
   documentViewerLabel: 'Dokumendivaatur',
   documentViewerMissingSanitizer: 'Turvaliseks kuvamiseks vajab see vaatur valikulist paketti „dompurify”.',
   docxViewerLabel: 'Word-dokument',

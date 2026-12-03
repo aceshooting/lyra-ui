@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Meldinga er ferdig.',
   copyCode: 'Kopier koden',
   copyCodeIndexed: 'Kopier kode {index}',
-  copiedToClipboard: 'Kopiert til utklippstavla',
   codeRegion: 'Kode',
   codeRegionIndexed: 'Kode {index}',
   codeRegionWithLanguage: '{language}-kode',

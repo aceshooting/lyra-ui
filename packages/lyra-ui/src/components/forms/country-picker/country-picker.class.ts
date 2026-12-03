@@ -31,6 +31,8 @@ function normalizeCountry(value: unknown): string {
  * visible and invalid. Programmatic changes, locale changes and reset emit no selection events.
  *
  * @customElement lr-country-picker
+ * @slot start - Decorative adornment before the selected value or search input.
+ * @slot end - Decorative adornment after the selected value or search input.
  * @slot label - Custom field label.
  * @slot hint - Custom field guidance.
  * @slot error - Custom validation guidance.

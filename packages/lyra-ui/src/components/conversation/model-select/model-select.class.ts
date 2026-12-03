@@ -27,7 +27,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_model, LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 installFormControlLabelSupport();
@@ -97,7 +97,7 @@ export interface LyraModelSelectEventMap {
  * catalog array after changing its rows.
  *
  * @customElement lr-model-select
- * @event lr-input - Reports the committed `value` and `inCatalog`. Free-text edits also include the exact draft `query`, including an empty string.
+ * @event lr-input - Reports the committed `value` and `inCatalog`. Searchable catalog and free-text edits also include the exact draft `query`, including an empty string.
  * @event lr-change - The selected/typed value changed. `detail: { value: string; inCatalog: boolean }`.
  * @event {Event} change - Owner-realm native event fired alongside `lr-change`, mirroring
  *   `<lr-select>`/`<lr-combobox>`'s value-change pair so native form bindings/framework `v-model`
@@ -215,6 +215,10 @@ export interface LyraModelSelectEventMap {
  * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared floating-surface edge colour, on
  * the listbox. Unlike a floating panel's decorative edge, it defaults to
  * the control tier: this popup belongs to the control it opens from.
+ * @cssprop [--lr-select-listbox-padding=var(--lr-space-xs)] - Inset space of the listbox.
+ * @cssprop --lr-select-option-padding - Option padding, defaulting to the control's size treatment.
+ * @cssprop --lr-select-option-min-block-size - Minimum option block size, defaulting to the control's size treatment.
+ * @cssprop --lr-select-option-radius - Option corner radius, defaulting to the control's option radius.
  * @cssprop --lr-overlay-radius - Shared floating-surface corner radius, read by the listbox only as
  * the middle arm of `--lr-model-select-radius`, which still wins when set. Left unset, the listbox keeps
  * this component's own radius default instead of the overlay family's `var(--lr-radius-container)`,
@@ -241,6 +245,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     modelSelectRequired: LYRA_DEFAULT_modelSelectRequired,
     noMatches: LYRA_DEFAULT_noMatches,
     notInCatalog: LYRA_DEFAULT_notInCatalog,
+    viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -267,6 +272,11 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
    *  Catalog ids must be nonempty and unique; malformed rows and later duplicates are omitted,
    *  first wins. Reassign a new array after changes. */
   @property({ attribute: false }) catalog?: LyraCatalog<LyraModelCatalogEntry>;
+  /** Filters a catalog by id or label while keeping user commits restricted to enabled catalog
+   * entries. The committed choice stays visible when a host supplies another result page.
+   * `allowCustom` still opts into unrestricted free-text entry. */
+  @property({ type: Boolean, reflect: true }) searchable = false;
+
   /** Whether the model list is open. Effectively disabled controls reject direct reopen attempts,
    * including a synchronous fieldset cascade.
    * @default false
@@ -301,10 +311,14 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
   private readonly catalogPicker = new CatalogPickerController<LyraModelCatalogEntry>(this, {
     catalog: () => this.catalog,
     allowCustom: () => this.allowCustom,
+    searchableCatalog: () => this.searchable,
     isReadonly: () => this.readonly,
     locale: () => this.effectiveLocale,
     searchableFields: (entry) => [entry.id, entry.label],
-    emitInput: (detail) => this.emit('lr-input', detail),
+    emitInput: (detail) => {
+      if (detail.query !== undefined && this.searchable && !this.allowCustom) this.searchDraftEdited = true;
+      this.emit('lr-input', detail);
+    },
     emitChange: (detail) => this.emit('lr-change', detail),
     emitChangeRequest: (detail, init: { cancelable: true }) => this.emit('lr-change-request', detail, init),
     emitPopup: (name, cancelable) => emitPopupEvent(this, name, cancelable),
@@ -343,7 +357,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     this.catalogPicker.suppressControlEvents = modeChanged;
     if (
       this.open &&
-      (changed.has('catalog') || changed.has('value') || changed.has('allowCustom'))
+      (changed.has('catalog') || changed.has('value') || changed.has('allowCustom') || changed.has('searchable'))
     ) {
       // A live catalog refresh changes the suggestions underneath the current draft, not the
       // draft itself. Rebase only for controlled-value changes or a structural mode switch;
@@ -426,6 +440,8 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
   }
 
 
+  private searchDraftEdited = false;
+  private announcedMatches?: { query: string; count: number };
   private readonly limitAnnouncements = new AnnouncementSinkController(this);
 
   constructor() {
@@ -444,8 +460,16 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     super.updated(changed);
     this.syncCatalogDescription(this.controlId);
     const reposition =
-      changed.has('open') || (this.open && (changed.has('catalog') || changed.has('allowCustom') || changed.has('topLayer')));
+      changed.has('open') || (this.open && (changed.has('catalog') || changed.has('allowCustom') || changed.has('searchable') || changed.has('topLayer')));
     this.catalogPicker.updated(reposition);
+    if (!this.searchable || this.allowCustom || !this.open) this.searchDraftEdited = false;
+    if (this.searchDraftEdited) {
+      const count = this.catalogPicker.matchCount;
+      if (this.announcedMatches?.query !== this.query || this.announcedMatches.count !== count) {
+        this.limitAnnouncements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count }));
+        this.announcedMatches = { query: this.query, count };
+      }
+    } else this.announcedMatches = undefined;
     if (
       changed.has('required') ||
       changed.has('readonly') ||

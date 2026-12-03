@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Vorherige Folie',
   pptxViewerNextSlide: 'Nächste Folie',
   pptxViewerSlideOf: 'Folie {current} von {total}',
+  openapiViewerTryIt: 'Ausprobieren',
   documentViewerLabel: 'Dokumentbetrachter',
   documentViewerMissingSanitizer: 'Für diesen Betrachter muss das optionale Paket „dompurify“ installiert sein, damit sicher gerendert werden kann.',
   docxViewerLabel: 'Word-Dokument',

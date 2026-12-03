@@ -520,6 +520,10 @@ export const THEME_SCOPE_VOCABULARY = Object.freeze({
     'data-lr-accent-danger',
     'data-lr-density',
     'data-lr-contrast',
+    'data-lr-shape',
+    'data-lr-elevation',
+    'data-lr-typography',
+    'data-lr-chart-palette',
     'data-lr-motion',
     'data-lr-design-token-mode'
   ],

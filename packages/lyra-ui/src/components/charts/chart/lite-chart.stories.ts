@@ -578,10 +578,11 @@ export const CategoryBands: Story = {
     <lr-lite-chart label="Trail visits" .labels=${['April', 'May', 'June', 'July']}
       .datasets=${[{ label: 'Visits', data: [8, 12, 19, 21], color: 'teal', colors: ['coral'] }]}
       .categoryBands=${[
-        { start: 'April', end: 'May', label: 'Spring', placement: 'strip' },
+        { start: 'April', end: 'May', label: 'Spring', placement: 'strip', fill: 'var(--lr-color-text)' },
         { start: 2, end: 3, label: 'Peak season', labelVisible: false, accessibleLabel: 'Peak season counts',
           edge: 'dashed', fill: 'none' },
-      ]}>
+      ]}
+      .annotations=${[{ axis: 'x', value: 3, label: 'End of reporting period' }]}>
     </lr-lite-chart>
   `,
 };
@@ -613,4 +614,27 @@ export const PartOfWhole: Story = {
     .datasets=${[{ label: 'Requests', data: [42, 31, 18, 9], colors: ['var(--lr-color-brand)'] }]}>
     <strong slot="center">100 requests</strong>
   </lr-lite-chart>`,
+};
+
+export const IrregularCalendarSeries: Story = {
+  render: () => {
+    const dates = ['2024-01-01', '2024-01-03', '2024-02-01', '2024-03-01'].map(date => Date.parse(date));
+    const samples = dates.map((x, sourceIndex) => ({ x, y: [3, 5, 2, 8][sourceIndex]!, sourceIndex, breakBefore: sourceIndex === 0 }));
+    const prepared: import('../../../utilities/data-preparation.js').LyraPreparedSeriesData = {
+      kind: 'series', revision: '1', getPoint: ref => {
+        const sample = samples[ref.sourceIndex];
+        return sample ? { x: sample.x, y: sample.y + (ref.seriesId === 'upper' ? 3 : 0) } : null;
+      },
+      series: [{ id: 'signal', label: 'Signal', counts: { validCount: 4, invalidCount: 0, sourceCount: 4 },
+        xDomain: { min: dates[0]!, max: dates[3]! }, yDomain: { min: 2, max: 8 }, samples },
+        { id: 'upper', label: 'Upper bound', counts: { validCount: 4, invalidCount: 0, sourceCount: 4 },
+          xDomain: { min: dates[0]!, max: dates[3]! }, yDomain: { min: 5, max: 11 },
+          samples: samples.map(point => ({ ...point, y: point.y + 3 })) }],
+    };
+    return html`<lr-lite-chart label="Signal over time" type="line" time-axis="month"
+      style="--lr-lite-chart-point-radius: 2px; --lr-lite-chart-point-active-radius: 6px"
+      .timeComparison=${{ bands: [{ lower: 'signal', upper: 'upper', label: 'Expected range' }],
+        series: { upper: { dash: true, tolerance: 86_400_000 } } }}
+      .preparedData=${prepared}></lr-lite-chart>`;
+  },
 };

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 17 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 17 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -44,7 +44,8 @@ small to represent. A later change into an error is announced assertively. If `v
 throws, the value uses the default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so entity
-labels keep their token font size at any width. Set `--lr-chord-height` to change the plot's
+labels keep their token font size at any width. Labels use the space from the arc to the plot edge. Set
+`--lr-chord-label-max-size` to cap their inline size. Set `--lr-chord-height` to change the plot's
 block size; it defaults to `clamp(var(--lr-size-16rem), 100cqi, var(--lr-size-30rem))`. The
 circle fits the smaller plot dimension.
 

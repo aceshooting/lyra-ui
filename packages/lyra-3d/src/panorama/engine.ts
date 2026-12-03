@@ -120,7 +120,16 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       if (disposed) { current.dispose(); return; } viewport = current; current.setStyle(style); writeCamera(camera); unframe = current.onFrame(frame);
       try { build(); } catch (error) { clear(); current.dispose(); viewport = undefined; throw error; }
       const Observer = container.ownerDocument?.defaultView?.IntersectionObserver;
-      if (Observer) { observer = new Observer((entries) => { if (disposed) return; visible = entries.some((entry) => entry.isIntersecting); watcher?.setVisible(visible); }); observer.observe(container); }
+      if (Observer) {
+        observer = new Observer((entries) => {
+          if (disposed) return;
+          const entry = entries.at(-1);
+          if (!entry) return;
+          visible = entry.isIntersecting;
+          watcher?.setVisible(visible);
+        });
+        observer.observe(container);
+      }
     },
     setData(input, nextRevision) {
       if (disposed) return; if (!Number.isSafeInteger(nextRevision) || nextRevision <= revision) throw new RangeError('Panorama revision must increase');

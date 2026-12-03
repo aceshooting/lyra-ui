@@ -1,4 +1,7 @@
+import { styleMap, type StyleInfo } from '@aceshooting/lyra-ui/utilities/style-map.js';
+import { adoptStyles } from '@aceshooting/lyra-ui/utilities/adopted-styles.js';
 import { toast, type ConfirmOptions, type LyraImageEditorEditState, type LyraMapPlaybackTrackOptions, type LyraToastOptions, type McpAppToolResultOptions } from '@aceshooting/lyra-ui';
+import type { LyraNumberInput } from '@aceshooting/lyra-ui/components/lr-number-input.js';
 import { LyraInput } from '@aceshooting/lyra-ui/components/lr-input.js';
 import type { LyraHistogram } from '@aceshooting/lyra-ui/components/lr-histogram.js';
 import type { LyraImageEditor } from '@aceshooting/lyra-ui/components/lr-image-editor.js';
@@ -18,6 +21,7 @@ import type { LyraTreeItem } from '@aceshooting/lyra-ui/components/lr-tree-item.
 import type { LyraTextarea } from '@aceshooting/lyra-ui/components/lr-textarea.js';
 import type { LyraCodeEditor } from '@aceshooting/lyra-ui/components/lr-code-editor.js';
 import type { MaplibreModule } from '@aceshooting/lyra-ui/components/media/map/map-loader.js';
+import { formatScaledUnit, type LyraScaledUnitOptions } from '@aceshooting/lyra-ui/utilities/format.js';
 import { layeredLayout } from '@aceshooting/lyra-ui/utilities/layered-layout.js';
 import { virtualAnchorFromRect } from '@aceshooting/lyra-ui/utilities/positioner.js';
 
@@ -34,6 +38,7 @@ import type { LyraCurrencyPicker } from '@aceshooting/lyra-ui/components/lr-curr
 import type { LyraTimeZonePicker } from '@aceshooting/lyra-ui/components/lr-time-zone-picker.js';
 import type { LyraUnitPicker } from '@aceshooting/lyra-ui/components/lr-unit-picker.js';
 import type { LyraColorPicker } from '@aceshooting/lyra-ui/components/lr-color-picker.js';
+import type { LyraStylePanel } from '@aceshooting/lyra-ui/components/lr-style-panel.js';
 import type { LyraSlider } from '@aceshooting/lyra-ui/components/lr-slider.js';
 import type { LyraSwatchPicker } from '@aceshooting/lyra-ui/components/lr-swatch-picker.js';
 import type { LyraPopover } from '@aceshooting/lyra-ui/components/lr-popover.js';
@@ -56,13 +61,18 @@ import type { LyraDialog } from '@aceshooting/lyra-ui/components/lr-dialog.js';
 import type { LyraDrawer } from '@aceshooting/lyra-ui/components/lr-drawer.js';
 import type { LyraThreadList, ThreadRowDragDetail } from '@aceshooting/lyra-ui/components/lr-thread-list.js';
 import type { ThreadRowDragDetail as RootThreadRowDragDetail } from '@aceshooting/lyra-ui';
-import { createLyraEvent } from '@aceshooting/lyra-ui/testing';
+import { chooseRadio, createLyraEvent, setChecked, typeIntoControl } from '@aceshooting/lyra-ui/testing';
+import type { LyraRadioGroup } from '@aceshooting/lyra-ui/components/lr-radio-group.js';
+import type { LyraCheckbox } from '@aceshooting/lyra-ui/components/lr-checkbox.js';
+
 
 declare const icon: LyraToastOptions['icon'];
 toast({ message: 'Saved', icon, duration: undefined });
 createScopedRegistry({}, { document: undefined });
 export const dialog: ConfirmOptions = { title: 'Continue?', confirmLabel: undefined };
 export const controls: LyraMapControls = {
+  layers: { position: undefined, label: undefined, basemapLabel: undefined, basemap: 'light', basemaps: [{ id: 'light', label: 'Light' }],
+    groups: [{ id: 'overlay', label: 'Overlay', overlays: [{ id: 'roads', label: 'Roads', visible: true }] }] },
   attribution: { customAttribution: undefined },
   geolocate: { positionOptions: { timeout: undefined } },
 };
@@ -74,6 +84,27 @@ export const layer: LyraMapRasterDataLayer = {
 export const plugin: LyraThemeBootstrapPluginOptions = { storageKey: undefined };
 export const vitePlugin: Plugin = lyraThemeBootstrapPlugin(plugin);
 export const viteConfig = defineConfig({ plugins: [vitePlugin] });
+
+export async function fillForm(input: LyraInput, textarea: LyraTextarea, number: LyraNumberInput, group: LyraRadioGroup, checkbox: LyraCheckbox): Promise<void> {
+  await typeIntoControl(input, 'Ada');
+  await typeIntoControl(textarea, 'Review');
+  await typeIntoControl(number, '12');
+  await chooseRadio(group, 'email');
+  await setChecked(checkbox, true);
+}
+
+export function vetoTextCommit(input: LyraInput, number: LyraNumberInput): void {
+  input.addEventListener('lr-change-request', event => {
+    const proposed: string = event.detail.value;
+    const previous: string = event.detail.previousValue;
+    if (proposed === '' && previous !== '') event.preventDefault();
+  });
+  number.addEventListener('lr-change-request', event => {
+    const proposed: string = event.detail.value;
+    const previous: string = event.detail.previousValue;
+    if (Number(proposed) < Number(previous)) event.preventDefault();
+  });
+}
 
 declare const inputEvent: Event;
 const fieldTarget = getLyraEventTarget(inputEvent, LyraInput);
@@ -155,6 +186,19 @@ imageEditor.addEventListener('lr-change', event => {
 });
 
 declare const playbackMap: LyraMap;
+playbackMap.coordinateMenu = true;
+playbackMap.addEventListener('lr-map-coordinate-copy', ({ detail }) => {
+  const success: boolean = detail.success;
+  const text: string = detail.text;
+  const point: readonly [number, number] = detail.lngLat;
+  void [success, text, point];
+});
+playbackMap.hoverReadoutFormatter = ({ lngLat, hit }) => hit?.source ?? lngLat.join(', ');
+playbackMap.addEventListener('lr-map-anchor-disconnect', ({ detail }) => {
+  const reason: 'map-removed' | 'disconnect' = detail.reason;
+  const anchor: HTMLElement = detail.anchor;
+  void [reason, anchor];
+});
 export const linePaint: LyraMapLineOptions = { field: 'mode', opacityField: 'day', opacities: [['weekday', 0.5]] };
 export const defaultOpacityField: LyraMapLineOptions = { ...linePaint, opacityField: undefined };
 playbackMap.playbackFollow = true;
@@ -199,6 +243,15 @@ declare const poll: LyraPollStatus;
 
 boxPlot.hiddenDatasets = undefined;
 chart.datasetKeys = undefined;
+chart.datasets = [
+  { type: 'band', label: 'Range', lower: [2, 4], upper: [4, 8], bandOpacity: 0.4 },
+  { type: 'line', label: 'Signal', dash: [4, 2], points: [{ x: 1000, y: 1 }] },
+];
+liteChart.timeComparison = {
+  series: { signal: { dash: [4, 2], tolerance: 500 } },
+  bands: [{ lower: 'low', upper: 'high', label: 'Range' }],
+  format: (time, rows) => rows.map(row => `${time}: ${row.label} ${row.value ?? ''}`).join(', '),
+};
 liteChart.barX = () => 10;
 liteChart.barX = undefined;
 tools.searchPlaceholder = undefined;
@@ -319,3 +372,18 @@ fileInput.hint.trim();
 documentPreview.mimeType.trim();
 
 void [fileLabel, nullableFileLabel];
+
+export function applyMeterStyles(root: ShadowRoot, percent: number) {
+  const values: StyleInfo = { inlineSize: `${percent}%`, opacity: 1, '--meter-fill': null };
+  return { declarations: styleMap(values), adopted: adoptStyles(root, '.meter { display: block }') };
+}
+
+export const energyUnits: LyraScaledUnitOptions = { unit: 'Wh', minPrefix: 'k', maxPrefix: 'M', maximumFractionDigits: 2 };
+export const energyLabel: string | undefined = formatScaledUnit('1200000', energyUnits);
+
+export function appendLauncherAction(panel: LyraStylePanel, action: HTMLButtonElement): void {
+  panel.layout = 'launcher';
+  panel.withoutLanguage = true;
+  action.slot = 'end';
+  panel.append(action);
+}

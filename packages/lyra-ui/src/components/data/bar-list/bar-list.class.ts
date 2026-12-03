@@ -245,7 +245,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     const selected = this.selected === key ? '' : key;
     this.selected = selected;
     this.emit('lr-row-activate', { key });
-    this.emit('lr-selection-change', { selected });
+    this.emit('lr-selection-change', { selected: this.selected });
   }
 
   private hints?: BarListHints;

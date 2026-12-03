@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slide saméméhna',
   pptxViewerNextSlide: 'Slide salajengna',
   pptxViewerSlideOf: 'Slide {current} tina {total}',
+  openapiViewerTryIt: 'Cobi',
   documentViewerLabel: 'Pintonan dokumén',
   documentViewerMissingSanitizer: 'Pintonan ieu merlukeun paket "dompurify" opsional pikeun dipasang supaya bisa mintonkeun eusi kalayan aman.',
   docxViewerLabel: 'Dokumén Word',

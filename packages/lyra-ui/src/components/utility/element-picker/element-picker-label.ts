@@ -81,7 +81,7 @@ function controlName(element: Element): string {
   if (referenced) return referenced;
   const labels = (element as { labels?: NodeListOf<HTMLLabelElement> | null }).labels;
   if (labels && labels.length > 0) {
-    const text = composedAccessibilityText([...labels], TEXT_OPTIONS).trim();
+    const text = composedAccessibilityText([...labels], { ...TEXT_OPTIONS, referencedRoots: true }).trim();
     if (text) return text;
   }
   return element.getAttribute('title')?.trim() ?? '';

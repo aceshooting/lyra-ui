@@ -10,7 +10,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraLabelDisplay, LyraSize } from '../../../internal/variants.js';
+import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -18,7 +18,7 @@ import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { styles } from './segmented.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 
@@ -175,6 +175,7 @@ function snapshotSegmentedItems(
  * @csspart segment-label - The segment's label text.
  * @cssprop [--lr-scroll-fade-size=2rem] - Width of the fade at each horizontal scroll edge. The
  *   fade is applied only while the track actually overflows, so a row that fits is never dimmed.
+ * @cssprop --lr-form-control-height - Shared control height used as the default minimum for the track at the current size.
  * @cssprop [--lr-segmented-track-min-height=var(--lr-form-control-height)] - Minimum height of the
  *   `base` track, taken from the `size` tier's shared control height; the `2.25rem` (36px) default
  *   applies at the unset/`m` size, matching `<lr-input>`/`<lr-select>`/`<lr-combobox>`'s own shared
@@ -195,6 +196,9 @@ function snapshotSegmentedItems(
  *   checked segment.
  * @cssprop [--lr-segmented-selected-shadow=var(--lr-shadow-xs)] - Box shadow lifting the checked
  *   segment off the track.
+ * @cssprop [--lr-segmented-color=var(--lr-color-text-quiet)] - Resting text color of unselected segments.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Width of the start label column.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Width below which the start label stacks above the track.
  * @cssprop [--lr-segmented-hover-color=var(--lr-color-text)] - Text color of a hovered segment that
  *   is neither checked nor disabled. Independent of the selected-state props above — recoloring the
  *   checked pill leaves this untouched.
@@ -282,6 +286,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   /** Shared field-caption display vocabulary. Only `'visible'` opts into visible label chrome;
    *  the default `'hidden'` preserves the existing track-only footprint. */
   @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'hidden';
+
+  /** Positions a visible caption above the track or at its inline start when space permits. */
+  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting text below the track, referenced by the radiogroup. The `hint` slot replaces it. */
   @property() hint = '';
@@ -415,6 +422,27 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     ) as HTMLElement | null;
   }
 
+  private tabbableSegment(): HTMLButtonElement | null {
+    if (this.disabled) return null;
+    return this.shadowRoot?.querySelector<HTMLButtonElement>('[part="segment"][tabindex="0"]:not(:disabled)') ?? null;
+  }
+
+  /** Focuses the enabled segment that owns the group’s roving tab stop. */
+  override focus(options?: FocusOptions): void {
+    if (!this.deferFocusUntilRendered(options)) this.tabbableSegment()?.focus(options);
+  }
+
+  /** Removes focus from the currently focused segment. */
+  override blur(): void {
+    const active = shadowFocusTarget(this);
+    if (active?.getAttribute('part') === 'segment') (active as HTMLButtonElement).blur();
+  }
+
+  /** Activates the enabled segment that owns the roving tab stop. */
+  override click(): void {
+    this.tabbableSegment()?.click();
+  }
+
   private focusItem(index: number): void {
     // Keyboard nav already reveals the focused segment implicitly (native focus() scrolls it into
     // view). scrollToValue below closes the equivalent gap for programmatic `value` changes.
@@ -541,7 +569,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     if (targetIndex === null) return;
     e.preventDefault();
     const target = navigable[targetIndex]!;
-    if (this.select(target.item)) this.focusItem(target.index);
+    const retainsFocus = captureFocusContinuity(this);
+    if (this.select(target.item) && retainsFocus()) this.focusItem(target.index);
   };
 
   override adoptedCallback(): void {

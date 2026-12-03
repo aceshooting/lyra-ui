@@ -51,8 +51,10 @@ string; label: string; status: AgentStatus; startedAt?: number; endedAt?: number
   the shared `lr-empty` `noData` state. A runtime summary record that has not loaded `steps` yet
   renders with an empty task slot, and a step whose status has not arrived yet renders as pending
 - `metrics: readonly AgentRunMetric[] = []` (attribute: false) — `AgentRunMetric { id: string; label: string;
-value: string | number; variant?: BadgeVariant }` (exported here), e.g. prompt/completion token
-  counts; `variant` tones `[part="metric-value"]` via `data-variant`, including the full
+value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: BadgeVariant }` (exported here).
+  Finite numbers and bigint counts use the effective locale; strings keep their supplied text.
+  Use `format: { style: 'percent' }` for a ratio. Invalid format options use the default locale format.
+  `variant` tones `[part="metric-value"]` via `data-variant`, including the full
   `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary. Empty/blank ids and later duplicates are omitted
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain

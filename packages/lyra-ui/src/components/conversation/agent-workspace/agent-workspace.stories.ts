@@ -213,3 +213,12 @@ export const EmbeddedReview: Story = {
     style="--lr-agent-workspace-radius: var(--lr-radius); --lr-agent-workspace-padding: var(--lr-space-s)">
   </lr-agent-workspace>`,
 };
+
+export const ReadOnlyRunDetails: Story = {
+  render: () => html`<lr-agent-workspace
+    label="Run history" run-without-retry run-without-cancel .messages=${messages}
+    .run=${{ ...run, status: { kind: 'error' } }}
+    .metrics=${[{ id: 'tokens', label: 'Input tokens', value: 12345 },
+      { id: 'cached', label: 'Cache hits', value: 0.625, format: { style: 'percent' } }]}
+  ></lr-agent-workspace>`,
+};

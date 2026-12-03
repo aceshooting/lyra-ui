@@ -25,6 +25,12 @@ export interface LyraMapAnchorAvoidObstacle {
 /** How an open anchor was closed: by `closeAnchor()`, its close button or Escape. */
 export type LyraMapAnchorCloseReason = 'api' | 'close-button' | 'escape';
 export interface LyraMapAnchorCloseDetail { readonly reason: LyraMapAnchorCloseReason; }
+/** Cleanup notification after an anchor leaves the document and does not reconnect in the same task. */
+export interface LyraMapAnchorDisconnectDetail {
+  readonly reason: 'disconnect' | 'map-removed';
+  /** The original anchor, including when a former map relays the event after the anchor was removed. */
+  readonly anchor: HTMLElement;
+}
 type MapAnchorSafeArea = Readonly<Required<LyraMapAnchorSafeArea>>;
 export interface MapAnchorOptionsContext { readonly current?: () => boolean; }
 export type MapAnchorOptionsResult = {

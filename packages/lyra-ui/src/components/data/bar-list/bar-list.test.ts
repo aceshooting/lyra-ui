@@ -38,6 +38,14 @@ describe('<lr-bar-list>', () => {
     await expect(el).to.be.accessible();
   });
 
+  it('uses the same scale for values with different formatted widths', async () => {
+    const el = await fixture<LyraBarList>(html`<lr-bar-list sort="none" style="inline-size: 400px"
+      .items=${[{ label: 'First', value: 10 }, { label: 'Second', value: 5 }]}
+      .valueFormatter=${(value: number) => value === 10 ? '10 measurements' : '5'}></lr-bar-list>`);
+    const widths = parts(el, 'bar').map(bar => bar.getBoundingClientRect().width);
+    expect(widths[0]!).to.be.closeTo(widths[1]! * 2, 1);
+  });
+
   it('sorts ascending, keeps caller order with none, and places missing values last when sorting', async () => {
     const items: LyraBarListItem[] = [...PAGES, { label: '/broken', value: Number.NaN }];
     const el = await fixture<LyraBarList>(html`<lr-bar-list sort="ascending" .items=${items}></lr-bar-list>`);
@@ -171,4 +179,14 @@ describe('<lr-bar-list>', () => {
       await setReducedMotion('no-preference');
     }
   });
+});
+
+it('reports the selection that the activation listener retained', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable
+    .items=${[{ key: 'a', label: 'Alpha', value: 1 }]}></lr-bar-list>`);
+  el.addEventListener('lr-row-activate', () => { el.selected = ''; });
+  let selected: string | undefined;
+  el.addEventListener('lr-selection-change', event => { selected = event.detail.selected; });
+  part(el, 'toggle')!.click();
+  expect(selected).to.equal('');
 });

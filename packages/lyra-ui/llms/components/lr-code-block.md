@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `shiki` — see `llms/peers.md`
-- **Themeable via** 21 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 21 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-code-block-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `code`: `--lr-code-block-font`; `header`: `--lr-code-block-language-bg`; `language`: `--lr-code-block-language-bg`, `--lr-code-block-language-color`; `pre`: `--lr-code-block-font`, `--lr-code-block-language-color`, `--lr-code-block-tab-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -234,7 +234,9 @@ sets the hovered line button's text color.
 settable scroll cap; a `max-height` attribute writes the same property inline on `body` and wins),
 `--lr-code-block-font` (default
 `var(--lr-font-mono)`, the library's shared monospace stack), `--lr-code-block-tab-size` (default `2` — tab width for the
-rendered code, applied to `[part='pre']`), `--lr-code-block-active-line-outline-color` (default
+rendered code, applied to `[part='pre']`), `--lr-code-block-line-height` (default
+`var(--lr-line-height-normal)`, applied to the pre element with the gutter's minimum row height
+preserved for numbered lines), `--lr-code-block-active-line-outline-color` (default
 `var(--lr-color-brand)` — the outline around the line marked active by `active-highlight-id`),
 `--lr-code-block-highlighted-line-bg` (default `var(--lr-color-warning-quiet)` — the background of a
 line marked by `highlight-lines` or a `line-range` entry in `highlights`, in both the light and

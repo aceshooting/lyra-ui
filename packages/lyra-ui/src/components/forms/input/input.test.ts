@@ -886,16 +886,20 @@ describe('lr-input', () => {
 
   describe('.strings override', () => {
     it('localizes the required-field validation message (the pre-first-render fallback path, before the native input mounts)', () => {
-      // updateValidity()'s `!native` branch -- the base mixin's plain required-and-empty check,
-      // used only before the internal native <input> has rendered -- is the one call site that
-      // actually reaches this.localize('fieldRequired'); once rendered, validity delegates to the
-      // native input's own (unlocalized) validationMessage instead, so this must observe the
-      // pre-render window specifically rather than going through fixture() (which already awaits
-      // the first render).
       const el = document.createElement('lr-input') as LyraInput;
       el.strings = { fieldRequired: 'Ce champ est obligatoire.' };
       el.required = true;
       expect(el.validationMessage).to.equal('Ce champ est obligatoire.');
+    });
+
+    it('localizes native required and type-mismatch messages after rendering', async () => {
+      const el = await fixture<LyraInput>(html`<lr-input required type="email"
+        .strings=${{ fieldRequired: 'Enter an address', valueInvalid: 'Check the address' }}></lr-input>`);
+      expect(el.validationMessage).to.equal('Enter an address');
+      el.value = 'invalid';
+      await el.updateComplete;
+      expect(el.validity.typeMismatch).to.equal(true);
+      expect(el.validationMessage).to.equal('Check the address');
     });
 
     it('localizes the default accessible-name fallback', async () => {
@@ -1208,42 +1212,19 @@ describe('lr-input', () => {
     expect(getComputedStyle(row(el)).minBlockSize).to.equal('20px');
   });
 
-  it('keeps m and up on the shared hit-area floor, but yields to a smaller tier\'s own control height below that', async () => {
-    // Below m, --lr-form-control-height is smaller than the 36px --lr-icon-button-size: the clear
-    // button's own icon+padding content (not the floor being widened here) still exceeds a 2xs/xs
-    // field's bare control height, so this is a smaller, tier-scaled jump rather than none at all --
-    // m and up are untouched because their own control height already covers the 36px target.
-    // 2xs/xs land on this content-driven height rather than a round --lr-form-control-height
-    // token, so it's subject to ordinary cross-engine font-metric rounding (observed up to ~1.5px
-    // under Firefox); closeTo matches this file's other rect-measurement assertions (see e.g.
-    // scroll-lock.test.ts, positioner.test.ts).
-    const expected: Record<string, number> = { '2xs': 26, xs: 26, s: 32, m: 38, l: 40, xl: 56 };
-    for (const [size, height] of Object.entries(expected)) {
-      const el = (await fixture(html`
-        <lr-input size=${size} clearable value="content" aria-label="Name"></lr-input>
-      `)) as LyraInput;
-      const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
-      expect(row.getBoundingClientRect().height, `size=${size}`).to.be.closeTo(height, 2);
-    }
-  });
-
-  it('scales the clear-button hit-area floor with the active size tier, instead of forcing every undersized field open to the same flat height (bug)', async () => {
-    for (const size of ['2xs', 'xs', 's']) {
-      const empty = (await fixture(html`<lr-input size=${size} clearable aria-label="Name"></lr-input>`)) as LyraInput;
-      const filled = (await fixture(html`
-        <lr-input size=${size} clearable value="content" aria-label="Name"></lr-input>
-      `)) as LyraInput;
-      const emptyHeight = empty.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!.getBoundingClientRect().height;
-      const filledHeight = filled.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!.getBoundingClientRect().height;
-      // Before the fix, every tier below m was floored to the exact same ~42px the instant the
-      // clear button appeared, regardless of the field's own height -- i.e. the jump equalled
-      // 42 - emptyHeight for every one of them. A tier-scaled floor must jump by strictly less.
-      const previousUnscaledJump = 42 - emptyHeight;
-      expect(
-        filledHeight - emptyHeight,
-        `size=${size}: the clear button's hit-area floor must yield to this smaller tier's own ` +
-          'control height, not force the same jump every undersized tier saw under the flat 40px floor',
-      ).to.be.lessThan(previousUnscaledJump);
+  it('keeps each field height stable as its clear action appears and disappears', async () => {
+    for (const size of ['2xs', 'xs', 's', 'm', 'l', 'xl']) {
+      const field = await fixture<LyraInput>(html`<lr-input size=${size} clearable aria-label="Name"></lr-input>`);
+      const wrapper = field.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+      const height = wrapper.getBoundingClientRect().height;
+      field.value = 'content';
+      await field.updateComplete;
+      expect(wrapper.getBoundingClientRect().height, size).to.equal(height);
+      const clear = field.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+      expect(clear.getBoundingClientRect().height, size).to.be.at.least(24);
+      clear.click();
+      await field.updateComplete;
+      expect(wrapper.getBoundingClientRect().height, size).to.equal(height);
     }
   });
 

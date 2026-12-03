@@ -17,6 +17,15 @@
 
 ## `lr-split-panel`
 
+Set `storageKey` (attribute `storage-key`) to remember committed user resizes on the next mount. The split stores a
+percentage for proportional panes and pixels from the selected edge for `primary="start"` or
+`"end"`. The stored edge must match the new configuration. Explicit `position` and
+`position-in-pixels` bindings win over saved state, including a binding of 50. A finite
+`defaultPosition` (attribute `default-position`) supplies the fallback percentage and enables reset by double-click or Enter
+on the divider. An accepted reset follows the normal cancelable resize path, commits
+`lr-resize-change` and emits `lr-reset` with `{ position, positionInPixels }`. Without either
+a binding or a saved value, an unset default starts at 50 percent and leaves the reset gesture off.
+
 Accessible two-pane resizing with the public `wa-split-panel` / `sl-split-panel` contract. Use this
 component when migrated markup has named `start` and `end` panes. The separate `<lr-multi-split>` is
 Lyra's multi-panel layout: its direct default-slot children, responsive collapse modes, and
@@ -61,7 +70,8 @@ from the selected `primary` pane's edge. Call `preventDefault()` to leave both p
 unchanged. It is not emitted when a consumer assigns `position` or `positionInPixels` directly),
 `lr-resize` (non-cancelable with the accepted position detail) and the mirrored `lr-reposition`
 (non-cancelable, no detail) fire after each accepted step. `lr-resize-change` carries the accepted
-position after each keyboard step or on pointer release after a changed drag. Pointer cancellation
+position after each keyboard step or on pointer release after a changed drag. `lr-reset` carries
+`{ position, positionInPixels }` after an accepted divider reset. Pointer cancellation
 and rejected steps do not settle. All events bubble and are composed; filter nested resize events
 with `event.target === event.currentTarget`. Direct property assignments stay silent.
 

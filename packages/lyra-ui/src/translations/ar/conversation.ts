@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'اكتملت الرسالة.',
   copyCode: 'نسخ الشيفرة',
   copyCodeIndexed: 'نسخ الشيفرة {index}',
-  copiedToClipboard: 'تم النسخ إلى الحافظة',
   codeRegion: 'شيفرة برمجية',
   codeRegionIndexed: 'الشيفرة {index}',
   codeRegionWithLanguage: 'شيفرة {language}',

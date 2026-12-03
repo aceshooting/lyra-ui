@@ -335,6 +335,10 @@ describe('<lr-choropleth>', () => {
     const svg = await settledPlot(el);
     expect(svg.clientWidth).to.equal(960);
     expect(svg.clientHeight).to.be.within(150, 480);
+    const label = el.shadowRoot!.querySelector<HTMLElement>('[part="region-label"]')!;
+    expect(label.clientWidth).to.be.above(56);
+    el.style.setProperty('--lr-choropleth-label-max-size', '42px');
+    expect(label.clientWidth).to.equal(42);
     expect(svg.getScreenCTM()!.a).to.be.closeTo(1, 0.01);
   });
 

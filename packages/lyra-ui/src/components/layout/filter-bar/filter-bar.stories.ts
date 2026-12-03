@@ -575,7 +575,7 @@ export const FieldTokensAndEndSlot: Story = {
   render: () => html`
     <div style="display:grid;gap:var(--lr-space-l);max-inline-size:48rem">
       <lr-filter-bar
-        style="--lr-filter-bar-field-basis: 16rem; --lr-filter-bar-gap: var(--lr-space-l);"
+        style="--lr-filter-bar-field-basis: 16rem; --lr-filter-bar-gap: var(--lr-space-l); --lr-filter-bar-row-gap: var(--lr-space-2xs)"
         .filters=${dashboardFilters}
       >
         <lr-button slot="end" size="m">Save search</lr-button>

@@ -855,3 +855,17 @@ export const FormattedValues: Story = {
       ] }}></lr-heatmap>
   `,
 };
+
+
+export const FittedCalendarWindow: Story = {
+  render: () => {
+    const start = Date.UTC(2026, 0, 4);
+    const days = Array.from({ length: 182 }, (_, index) => ({
+      date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+      value: Math.round(Math.abs(Math.sin(index / 6)) * 10),
+    }));
+    return html`<lr-heatmap style="max-inline-size: 24rem" fit-to-width fit-calendar-window
+      min-cell-size="16" max-cell-size="20" without-legend-caption value-label="commits"
+      .data=${{ kind: 'calendar', days }}></lr-heatmap>`;
+  },
+};

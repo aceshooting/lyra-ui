@@ -68,6 +68,32 @@ describe('lr-stat typography, icon chip and fill', () => {
     expect(part(plain, 'caption').color).to.equal(part(plain, 'label').color);
   });
 
+  it('themes unit typography, supporting text and sparkline spacing independently', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="2.4" unit="%" style="--lr-stat-unit-font-family: monospace; --lr-stat-sub-color: rgb(1, 2, 3); --lr-stat-sub-font-size: 15px; --lr-stat-spark-margin: 6px 8px">
+      <span slot="sub">Last week</span><span slot="spark">Trend</span>
+    </lr-stat>`);
+    expect(part(el, 'unit').fontFamily).to.equal('monospace');
+    expect(part(el, 'sub').color).to.equal('rgb(1, 2, 3)');
+    expect(part(el, 'sub').fontSize).to.equal('15px');
+    expect(part(el, 'spark').margin).to.equal('6px 8px');
+  });
+
+  it('themes the value row, trend chip, resting frame and breakdown independently', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="94.2" unit="%" delta-percent="5"
+      style="--lr-stat-value-row-gap: 0; --lr-stat-unit-font-weight: 700; --lr-stat-trend-font-size: 15px; --lr-stat-trend-font-weight: 500; --lr-stat-trend-padding: 2px 6px; --lr-stat-trend-radius: 12px; --lr-stat-shadow: 0 1px 2px rgb(1, 2, 3); --lr-stat-row-font-size: 17px; --lr-stat-row-value-font-family: monospace"
+      .rows=${[{ label: 'Previous', value: '89.7%' }]}></lr-stat>`);
+    const trend = part(el, 'trend');
+    expect(part(el, 'value-row').gap).to.equal('0px');
+    expect(part(el, 'unit').fontWeight).to.equal('700');
+    expect([trend.fontSize, trend.fontWeight, trend.padding, trend.borderRadius]).to.deep.equal(['15px', '500', '2px 6px', '12px']);
+    expect(part(el, 'row-label').fontSize).to.equal('17px');
+    expect(part(el, 'row-value').fontFamily).to.equal('monospace');
+    expect(part(el, 'base').boxShadow).to.equal('rgb(1, 2, 3) 0px 1px 2px 0px');
+    el.frame = 'plain';
+    await el.updateComplete;
+    expect(part(el, 'base').boxShadow).to.equal('none');
+  });
+
   it('fill gives grid tiles one height and pins each caption to the block end, linked or not', async () => {
     const wrap = await fixture<HTMLElement>(html`<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; inline-size: 600px">
       <lr-stat fill label="A" value="1" caption="End"></lr-stat>

@@ -1,6 +1,7 @@
 import { ref } from 'lit/directives/ref.js';
 import '../../lr-page.js';
 import '../../lr-divider.js';
+import '../../lr-widget.js';
 import type { LyraPage } from '../page/page.class.js';
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
@@ -661,4 +662,31 @@ export const FrameAndEdgeBorders: Story = {
       <lr-app-rail force-mode="full" frame="card" style="block-size: 100%;"></lr-app-rail>
     </div>
   `,
+};
+
+export const DockedInspector: Story = {
+  render: () => page(html`<lr-app-rail content-only collapsible label="Filters"
+    storage-key="story-inspector" persist="preferred-mode">
+    <label><input type="checkbox"> Include archived items</label>
+  </lr-app-rail>`),
+};
+
+export const FullscreenBesideRail: Story = {
+  render: () => html`<section style="display:flex; --lr-app-rail-item-font-weight:500">
+    <lr-app-rail publish-footprint collapsible resizable label="Workspace">
+      <lr-app-rail-item href="#overview" current>Overview</lr-app-rail-item>
+      <lr-app-rail-item href="#activity">Activity</lr-app-rail-item>
+    </lr-app-rail>
+    <lr-widget label="Activity" expandable style="--lr-widget-fullscreen-inset-inline-start:var(--lr-app-rail-inline-footprint, 0px)">
+      Recent activity
+    </lr-widget>
+  </section>`,
+};
+
+export const SearchableNavigation: Story = {
+  render: () => html`<lr-app-rail label="Projects" mobile-breakpoint="2000px">
+    <label data-lr-rail-keep-open>Search projects <input type="search"></label>
+    <lr-app-rail-item href="#recent">Recent projects</lr-app-rail-item>
+    <button type="button" data-lr-rail-keep-open>Show more</button>
+  </lr-app-rail>`,
 };

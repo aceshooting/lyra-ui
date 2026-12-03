@@ -188,12 +188,12 @@ function check(raw, presentation, contextAvailable = true, sameSize = false) {
       sameSize ? Math.max(1, Math.floor(presentation.height * initialRatio)) : 0);
     const result = finish(data, presentation, recording.canvas, budget), { batch, resources, ownedBuffers, borrowedBuffers, storage } = result.value;
     try {
-      assert.equal(result.operations, 16 + 2 * d + Z * n + 2 * J + 12 * B + 2 * R + L + 2 * I * E + 2 * D + 2 * N + Q + 2 * W);
+      assert.equal(result.operations, 16 + 2 * d + Z * n + 2 * J + 14 * B + 2 * R + L + 2 * I * E + 2 * D + 2 * N + Q + 2 * W);
       assert.equal(result.allocatedBytes, 2272 + 140 * B + 156 * D + (64 + 12 * Z) * N);
       assert.equal(result.visitedLabelPresenceRows, L); assert.equal(result.visitedDirectedRows, 2 * I * E);
       assert.equal(result.initializedArrows, D); assert.equal(result.initializedParticles, N); assert.equal(result.boundedInstances, D + N);
       assert.equal(result.consideredLabels, Q); assert.equal(result.paintedLabels, W);
-      assert.equal(result.canvasOperations, 2 * J + 2 * R + 7 * B + 2 * W);
+      assert.equal(result.canvasOperations, 2 * J + 2 * R + 9 * B + 2 * W);
       const totals = Object.fromEntries(Object.entries(result).filter(([key]) => key !== 'value'));
       if (invariant) assert.deepEqual(totals, invariant); else invariant = totals;
       const { arrows, arrowPick, particles } = resources;

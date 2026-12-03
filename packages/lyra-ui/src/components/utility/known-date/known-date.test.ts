@@ -2200,3 +2200,14 @@ it('ignores a field input immediately after its host is disabled', async () => {
   expect(emitted).to.equal(0);
   expect(el.value).to.equal('');
 });
+
+it('resolves a complete date in the reporting zone and projects instants back to the local calendar day', async () => {
+  const field = await fixture<LyraKnownDate>(html`<lr-known-date value="2024-03-10" time-zone="America/New_York"></lr-known-date>`);
+  expect(field.valueAsDate?.toISOString()).to.equal('2024-03-10T05:00:00.000Z');
+  field.valueAsDate = new Date('2024-03-11T01:00:00Z');
+  expect(field.value).to.equal('2024-03-10');
+  field.timeZone = 'Unknown/Zone';
+  expect(field.valueAsDate).to.equal(null);
+  field.timeZone = '';
+  expect(field.valueAsDate?.getHours()).to.equal(0);
+});

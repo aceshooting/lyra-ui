@@ -186,7 +186,7 @@ export const AsLink: Story = {
     <div>
       <lr-card href="#linked-card-details" style="max-inline-size:20rem;">
         <span slot="header" style="font-weight:600;">Q3 report</span>
-        The visible card content follows the real stretched link.
+        <span>Click the report to open it here, or middle-click to open it in a new tab.</span>
         <button
           slot="footer-actions"
           type="button"

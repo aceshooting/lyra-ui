@@ -33,6 +33,54 @@ application rule therefore beats them regardless of load order. A third opt-in a
 style sheet in the same sense — it declares custom properties only: the document token layer that
 the first connected Lyra element would otherwise adopt, available before any component connects.
 
+Native `<dialog class="lr-surface-chrome">` supports both solid and glass surfaces. Open it with
+`showModal()` to use the browser’s modal positioning and centering.
+
+### Layout utilities in a Lit shadow root
+
+With Vite, import the published CSS as text and adopt it in the component's static styles.
+The imported sheet declares the same layer order inside the shadow root. Put layered application
+overrides after it. Use `unsafeCSS` only with trusted build-time CSS.
+
+```ts
+import { LitElement, css, html, unsafeCSS } from 'lit';
+import utilities from '@aceshooting/lyra-ui/utilities.css?inline';
+
+class DashboardShell extends LitElement {
+  static styles = [unsafeCSS(utilities), css`
+    @layer lr-overrides { .tiles { --lr-layout-gap: var(--lr-space-l); } }
+  `];
+
+  render() {
+    return html`<main class="tiles lr-grid-12"><section class="lr-span-6 lr-stack">
+      <header class="lr-cluster"><slot name="actions"></slot></header>
+      <slot></slot>
+    </section></main>`;
+  }
+}
+```
+
+### Glass surface chrome in a Lit shadow root
+
+Adopt the published glass stylesheet alongside the utility stylesheet when the shadow template
+contains native bars or panels. Apply `.lr-surface-chrome` to the element inside the shadow root
+that paints the surface. Set the surface and opacity on the surrounding document or theme scope
+using the normal theme entry point. Its custom properties inherit into the shadow root, and the
+adopted material supplies the same dark fill, Solid surface and accessibility preference rules.
+
+```ts
+import { LitElement, html, unsafeCSS } from 'lit';
+import glass from '@aceshooting/lyra-ui/surfaces/glass.css?inline';
+
+class AppChrome extends LitElement {
+  static styles = [unsafeCSS(glass)];
+
+  render() {
+    return html`<header class="lr-surface-chrome"><slot></slot></header>`;
+  }
+}
+```
+
 ### Utility class inventory
 
 | Group                       | Exact classes                                                                                                                                                     |

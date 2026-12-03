@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Az üzenet elkészült.',
   copyCode: 'Kód másolása',
   copyCodeIndexed: '{index}. kód másolása',
-  copiedToClipboard: 'Vágólapra másolva',
   codeRegion: 'Kód',
   codeRegionIndexed: '{index}. kód',
   codeRegionWithLanguage: 'Kód ({language})',

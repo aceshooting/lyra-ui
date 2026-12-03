@@ -145,7 +145,7 @@ export function renderCategoryBands(
         stroke-dasharray=${edge === 'dashed' ? '4 3' : edge === 'dotted' ? '1 3' : 'none'}></path>` : nothing}
       ${label ? svg`<text part="category-band-label" x=${labelX} y=${y + Math.min(height / 2, fontSize)}
         aria-hidden="true" visibility=${characters < 1 ? 'hidden' : nothing}
-        data-full-label=${label} data-band-center=${center}
+        data-full-label=${label} data-label-center=${center}
         data-label-left=${labelLeft} data-label-right=${labelRight}
         dominant-baseline="central" text-anchor="middle">${visibleLabel}</text>` : nothing}
     </g>`;

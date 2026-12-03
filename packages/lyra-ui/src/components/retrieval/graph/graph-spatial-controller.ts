@@ -498,6 +498,11 @@ export class GraphSpatialController {
         const projected = projectSpatialPoint(position, this.currentCamera, size); const radius = this.world[row]?.radius ?? 15;
         if (!projected || point.x < -512 || point.x > size.width || point.y < 0 || point.y > size.height) continue;
         ctx.globalAlpha = selectedIds(this.host.dimmedNodeIds).has(id) ? paint.dimmedOpacity : 1;
+        if (paint.labelHalo) {
+          ctx.strokeStyle = paint.labelHalo;
+          ctx.lineWidth = 2;
+          ctx.strokeText(label, point.x + radius * projected.scale + 4, point.y);
+        }
         ctx.fillText(label, point.x + radius * projected.scale + 4, point.y);
       }
     }

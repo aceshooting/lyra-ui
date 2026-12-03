@@ -10,6 +10,7 @@ export function boundedLegendText(value: string, limit: number): string {
 export interface CanonicalChoroplethNoData {
   readonly color: string | undefined;
   readonly strokeColor: string | undefined;
+  readonly strokeWidth?: number | undefined;
   readonly label: string | undefined;
 }
 
@@ -20,10 +21,12 @@ export function projectChoroplethNoData(value: unknown): CanonicalChoroplethNoDa
   try {
     if (!isSafeNonArrayObject(value)) return undefined;
     const label = readOwnDataValue(value, 'label');
+    const width = readOwnDataValue(value, 'strokeWidth');
     const trimmed = typeof label === 'string' ? label.trim() : '';
     return Object.freeze({
       color: sanitizeCssColor(readOwnDataValue(value, 'color')),
       strokeColor: sanitizeCssColor(readOwnDataValue(value, 'strokeColor')),
+      ...(typeof width === 'number' && Number.isFinite(width) ? { strokeWidth: Math.max(0, Math.min(200, width)) } : {}),
       label: trimmed.length > 0 ? boundedLegendText(trimmed, MAX_NO_DATA_LABEL) : undefined,
     });
   } catch {

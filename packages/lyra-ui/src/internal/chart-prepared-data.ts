@@ -1,4 +1,4 @@
-import { addCount, array, counts, field, number, preparedMetadata, readPreparedSeries, sample, type PreparedChartSeries } from './chart-prepared-series.js';
+import { addCount, array, counts, field, MAX_PREPARED_METADATA_UNITS, number, preparedMetadata, readPreparedSeries, sample, type PreparedChartSeries } from './chart-prepared-series.js';
 import type {
   LyraPreparedSeriesData, LyraPreparedCategoryData, LyraObservationCounts,
   LyraSeriesSample, LyraSeriesObservation, LyraSeriesPointRef, LyraSourceValue, LyraSeriesRangeRequest,
@@ -47,7 +47,7 @@ export function prepareChartModel(source: unknown, type: string, limit: number):
   const metadata = (value: unknown) => {
     const { id, label } = preparedMetadata(value);
     metadataUnits += id.length + label.length;
-    if (metadataUnits > 65536) throw new RangeError('Prepared metadata budget exceeded');
+    if (metadataUnits > MAX_PREPARED_METADATA_UNITS) throw new RangeError('Prepared metadata budget exceeded');
     return { id, label };
   };
   const categories: { id: string; label: string }[] = [];

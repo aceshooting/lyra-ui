@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import vm from 'node:vm';
 
 import {
   checkThemeBootstrapAsset,
@@ -35,14 +36,20 @@ test('dist/theme/theme-bootstrap.js is byte-identical to dist/theme/theme.js\'s 
 
 test('the published Vite plugin serves the optional loader and emits the bundled looks', async () => {
   const { lyraThemeBootstrapPlugin } = await import('@aceshooting/lyra-ui/vite/theme-bootstrap.js');
-  const plugin = lyraThemeBootstrapPlugin({ optionalLooks: true });
+  const plugin = lyraThemeBootstrapPlugin({ optionalLooks: true, themeColorMeta: 'surface' });
   plugin.configResolved({ base: '/dashboard/', build: {} });
   const html = plugin.transformIndexHtml('<html><head><meta charset="utf-8"></head><body></body></html>');
   assert.match(html, /data-lr-look-styles-base="\/dashboard\/lyra-optional-looks\/"/);
   const outputs = new Map();
   plugin.generateBundle.call({ emitFile: file => outputs.set(file.fileName, file.source) });
   const bootstrap = outputs.get('lyra-theme-bootstrap.js');
-  assert.ok(bootstrap.startsWith(readFileSync(asset, 'utf8')));
+  const { createLyraThemeBootstrap } = await import('@aceshooting/lyra-ui/theme.js');
+  const ordinary = readFileSync(asset, 'utf8');
+  const chrome = readFileSync(join(packageDir, 'dist', 'theme', 'theme-color-bootstrap.js'), 'utf8');
+  assert.match(chrome, /data-lr-theme-color/);
+  assert.doesNotMatch(ordinary, /data-lr-theme-color/);
+  assert.equal(ordinary + chrome, createLyraThemeBootstrap({ themeColorMeta: true }));
+  assert.ok(bootstrap.startsWith(ordinary + chrome));
   assert.match(bootstrap, /optional-look-loader\.v1/);
   assert.deepEqual([...outputs.keys()].slice(1).sort(), [
     'lyra-optional-looks/data.css',
@@ -79,4 +86,12 @@ test('the real built lyraThemeBootstrap is within scripts/theme-bootstrap-budget
   assert.equal(bootstrap.includes(String.fromCharCode(0x2028)), false);
   assert.equal(bootstrap.includes(String.fromCharCode(0x2029)), false);
   assert.deepEqual(themeBootstrapSafetyFindings(bootstrap, budget), []);
+});
+
+test('the opted-in bootstrap and runtime remain usable in a document-less server realm', async () => {
+  const { createLyraThemeBootstrap, setLyraStyle, startLyraStyle } = await import('@aceshooting/lyra-ui/theme.js');
+  const bootstrap = createLyraThemeBootstrap({ themeColorMeta: 'surface' });
+  assert.doesNotThrow(() => vm.runInNewContext(bootstrap, {}));
+  assert.doesNotThrow(() => startLyraStyle({ themeColorMeta: true }));
+  assert.doesNotThrow(() => setLyraStyle({}, { themeColorMeta: false }));
 });

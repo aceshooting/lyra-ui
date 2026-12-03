@@ -479,6 +479,7 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-app-rail-nav-gap, var(--lr-space-xs));
   }
+  :host([content-only][mode="icon-only"]:not([peeking])) [part="nav"] { display: none; }
   :host([mode="icon-only"]:not([peeking])) [part="nav"] {
     align-items: center;
   }

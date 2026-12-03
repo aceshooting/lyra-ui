@@ -482,11 +482,11 @@ export interface LyraVirtualListEventMap {
  * @cssprop [--lr-virtual-list-active-row-bg=color-mix(in srgb, currentColor 8%, transparent)] -
  *   Background of the row matching `active-item-id` (the `aria-current="true"` row). Set to
  *   `transparent` to opt out.
- * @cssprop [--lr-virtual-list-hover-outline-width=var(--lr-border-width-thin)] - Outline width of
+ * @cssprop [--lr-virtual-list-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] - Outline width of
  *   the mouse-hover preview on `[part="base"]`.
  * @cssprop [--lr-virtual-list-hover-outline-style=solid] - Outline style of the mouse-hover preview
  *   on `[part="base"]`.
- * @cssprop [--lr-virtual-list-hover-outline-color=var(--lr-color-border-strong)] - Outline color of
+ * @cssprop [--lr-virtual-list-hover-outline-color=var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border-strong))] - Outline color of
  *   the mouse-hover preview on `[part="base"]` (a subtler, always-focusable-target preview of its
  *   own `:focus-visible` ring). Set to `transparent` to opt out of the hover treatment entirely.
  * @cssprop [--lr-virtual-list-hover-outline-offset=calc(-1 * var(--lr-border-width-thin))] -

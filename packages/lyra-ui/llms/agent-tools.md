@@ -1232,6 +1232,8 @@ shared composed-tree focus traversal used by the other modal families.
 
 ## `lr-tool-param-form`
 
+Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+
 Parameter inputs use the shared form-control sizing tokens. Validation messages update with the active locale or `.strings` override.
 
 Its supported flat schema now additionally includes: `minLength`/`maxLength` (Unicode code points),
@@ -2748,7 +2750,9 @@ is not a document heading by default; `1`–`6` also expose it to heading naviga
 defined. `decision: 'approved' | 'denied' | null = null` (reflected) — decided state, set by the
 component on activation and host-writable (an externally-resolved decision renders identically and
 emits no `lr-approve-request`/`lr-deny-request` of its own; `lr-decision-settled` still fires, because the status
-really did render). `variant: ConfirmBarVariant = 'neutral'` (reflected) — `'neutral' | 'danger'`, a
+really did render). `denyAppearance: ButtonAppearance = 'outlined'` (attribute `deny-appearance`)
+and `approveAppearance: ButtonAppearance = 'accent'` (attribute `approve-appearance`) set each
+button's fill treatment. `variant: ConfirmBarVariant = 'neutral'` (reflected) — `'neutral' | 'danger'`, a
 genuine two-member subset of the library-wide `LyraVariant` vocabulary (spelled as an `Extract` of
 it, so the two can never drift): a confirmation is either routine or destructive, and
 `brand`/`success`/`warning` have no meaning for a proposal awaiting a yes/no. `size: LyraSize = 'm'`
@@ -2857,6 +2861,10 @@ landing spot).
 **Themeable custom properties:** `--lr-confirm-bar-bg` (default `var(--lr-color-surface)`) is
 `[part="base"]`'s RESTING background — the default tier every approval prompt renders at, and the
 companion to the dense-tier levers below; `frame="plain"` still drops the fill entirely.
+`--lr-confirm-bar-border-color` and `--lr-confirm-bar-radius` set the frame border color and corner
+radius. The defaults are `var(--lr-color-border-subtle)` (or `var(--lr-color-danger)` in the danger
+variant) and `var(--lr-radius)`. Use `--lr-confirm-bar-heading-font-size` (default `inherit`) and
+`--lr-confirm-bar-heading-font-weight` (default `var(--lr-font-weight-semibold)`) to style the heading.
 The dense `size` tier is retunable through two further properties, both
 scoped to `[part="base"]` while `size` is `s` or smaller: `--lr-confirm-bar-compact-padding` (default
 `var(--lr-space-s)`, any padding shorthand — overridden entirely by `frame="plain"`) and
@@ -2880,9 +2888,9 @@ repainting everything else that reads them.
   to it synchronously, before the Deny/Approve buttons unmount, so hiding it would drop focus to
   `<body>`. The shipped `:empty` rule on it has never matched, and that is load-bearing.
 - `[part="deny-button"]`/`[part="approve-button"]` are `<lr-button>` hosts. Deny is
-  `variant="neutral" appearance="outlined"`; Approve is `variant="brand"` (`"danger"` under this
-  component's own `variant="danger"`) at `lr-button`'s default `appearance="accent"`, so the
-  destructive-or-primary action is the loud one and the safe action recedes. `--lr-button-*` theming
+  `variant="neutral"`; Approve is `variant="brand"` (`"danger"` under this component's own
+  `variant="danger"`). Their default appearances are `outlined` and `accent`, respectively.
+  `--lr-button-*` theming
   reaches both directly. A
   consumer previously styling `::part(deny-button)`/`::part(approve-button)` for
   padding/border/font/`:hover`/`:focus-visible` must move that CSS onto the re-exported
@@ -3040,10 +3048,15 @@ viewed version's id, or `null` for "the latest version." Removing the named vers
 property to `null` without a user-action event, so reinserting that id cannot unexpectedly repin it.
 `hideRestore: boolean = false` (attribute `hide-restore`, reflected) — omit the built-in Restore
 action while keeping version navigation, labels, and announcements available. Toggling it preserves
-the selected version and history. This controls presentation; the host still authorizes restoration.
+the selected version and history. The host still authorizes restoration.
+`disabled: boolean = false` (reflected) — disables preview/code, previous/next, Restore, Copy, and
+Download. Slotted content and slotted actions stay interactive. The host can still assign the
+view and version state. A disabled panel reconciles version changes silently and clears pending
+copy feedback.
 `streaming: boolean = false` (reflected) — whether the artifact is still being generated; sets
 `aria-busy` on the body and shows a text indicator (not animated, so it stays legible under reduced
-motion). `copyText: string = ''` (attribute `copy-text`) — the text copied to the clipboard by the
+motion). Set `disabled` alongside `streaming` when generation should also disable the built-in controls.
+`copyText: string = ''` (attribute `copy-text`) — the text copied to the clipboard by the
 copy button; empty hides the button. `downloadSrc: string = ''` (attribute `download-src`) — the
 download URL, sanitized through `safeDownloadHref()` (`http:`/`https:`/`blob:` only — narrower than
 the media/resource allowlist, which also permits `data:`); an empty value hides the button. The
@@ -3063,7 +3076,7 @@ navigation and the built-in copy/download buttons.
 press changes `view`; `preventDefault()` keeps the current view), `lr-artifact-view-change` (`detail: { view }`), `lr-version-change` (`detail: { versionId }`,
 fired when the previous/next navigation moves to a different version, and after an update in which a
 `versions` reassignment dropped the active version id — `activeVersionId` resets to `null`, meaning "the
-latest version", and the event names that latest version; an empty `versions` list fires nothing), `lr-restore` (`detail: {
+latest version", and the event names that latest version; an empty `versions` list or a disabled panel fires nothing), `lr-restore` (`detail: {
 versionId }`, fired by the restore-this-version button only while `hideRestore` is false; mutates
 nothing itself), `lr-copy`
 (`detail: { ok: true, text }`, after the clipboard write fulfills), `lr-error` plus
@@ -3142,8 +3155,10 @@ string; label: string; status: AgentStatus; startedAt?: number; endedAt?: number
   the shared `lr-empty` `noData` state. A runtime summary record that has not loaded `steps` yet
   renders with an empty task slot, and a step whose status has not arrived yet renders as pending
 - `metrics: readonly AgentRunMetric[] = []` (attribute: false) — `AgentRunMetric { id: string; label: string;
-value: string | number; variant?: BadgeVariant }` (exported here), e.g. prompt/completion token
-  counts; `variant` tones `[part="metric-value"]` via `data-variant`, including the full
+value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: BadgeVariant }` (exported here).
+  Finite numbers and bigint counts use the effective locale; strings keep their supplied text.
+  Use `format: { style: 'percent' }` for a ratio. Invalid format options use the default locale format.
+  `variant` tones `[part="metric-value"]` via `data-variant`, including the full
   `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary. Empty/blank ids and later duplicates are omitted
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain
@@ -4392,9 +4407,12 @@ Assign `null` to return to the `runs` tree.
 `SubagentNavigationRun` has `id: string`, `label: string`, and optional `parentId`, `task`,
 `model`, `detail`, `href`, `target`, and `rel` strings, `status: AgentStatusKind`, and
 `progressRatio: number`. A usable `href` renders a native link (`run-link`) with the run's visible
-label. Omitted or rejected URLs render structural rows. The `detail` part displays caller text.
-Links support normal browser link interactions and apply the library's guarded
-`rel` when `target` is set. A matching `selectedRunId` sets `aria-current="page"` on the link.
+label. Omitted or rejected URLs render structural rows. Set the property-only
+`navigationDetailRenderer: ((run: SubagentNavigationRun) => TemplateResult | undefined) | undefined`
+to render inline content inside the row's `detail` part. An omitted renderer or an `undefined` return
+uses the run's plain `detail` text. Links support normal browser link interactions and apply the
+library's guarded `rel` when `target` is set. A matching `selectedRunId` sets `aria-current="page"`
+on a linked row's link and `aria-current="true"` on a structural row's list item.
 The application controls `selectedRunId` from its current route. Navigation uses the links'
 native tab order and emits no run activation, cancellation, or retry events.
 
@@ -4541,7 +4559,8 @@ These named interfaces and helper signatures are available to typed integrations
   `AgentRunMetric {
     id: string;
     label: string;
-    value: string | number;
+    value: string | number | bigint;
+    format?: Intl.NumberFormatOptions;
     variant?: BadgeVariant;
   }`
   Import: `@aceshooting/lyra-ui/components/agent-tools/agent-run/agent-run.class.js`.
@@ -5651,3 +5670,5 @@ form control is appropriate when its public validation, selection, or form behav
 ## `lr-gen-view`
 
 Companion element from `@aceshooting/lyra-gen`: renders a generated, catalog-validated view and reports validation, loading and action failures through `lr-gen-error`. The package root registers nothing; import `@aceshooting/lyra-gen/gen-view.js`. Its attributes, events, parts and custom properties are in `packages/lyra-gen/custom-elements.json` and the generated per-tag page.
+
+In `lr-tool-param-form`, JSON Schema numeric editors use the effective locale for digit and decimal entry and apply finite `minimum` and `maximum` to the edited field. Integer bounds are rounded inward to the nearest admissible integer.

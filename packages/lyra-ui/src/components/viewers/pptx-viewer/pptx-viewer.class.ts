@@ -608,6 +608,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.publishPageViewerSnapshot('ready', this.slideCount);
     if (!changed) return;
     this.emit('lr-slide-change', { index, count: this.slideCount });
+    if (!this.isConnected || !this.currentViewer() || this.page !== index + 1 || this.currentSlideIndex !== index) return;
     // The visible "Slide X of Y" text is not live; speak each accepted transition like pdf-viewer's page.
     const numberFormat = getNumberFormat(this.effectiveLocale);
     this.announcements.announce(this.localize('pptxViewerSlideOf', undefined, {

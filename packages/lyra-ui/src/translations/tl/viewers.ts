@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Nakaraang slide',
   pptxViewerNextSlide: 'Susunod na slide',
   pptxViewerSlideOf: 'Slide {current} sa {total}',
+  openapiViewerTryIt: 'Subukan',
   documentViewerLabel: 'Viewer ng dokumento',
   documentViewerMissingSanitizer: 'Kailangang mai-install ang opsyonal na package na "dompurify" upang ligtas na maipakita ito.',
   docxViewerLabel: 'Dokumento ng Word',

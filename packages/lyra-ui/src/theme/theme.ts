@@ -13,16 +13,27 @@ import { contrastRatio, type Rgb } from '../internal/color-math.js';
 import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
 import { finiteRange } from '../internal/numbers.js';
 import { LOOK_SLOTTED_INPUTS as STYLE_SLOTTED } from '../internal/portable-look-inputs.js';
+import { syncThemeColorMeta, type ThemeColorSurfaces } from '../internal/theme-color-meta.js';
 import type { LyraThemeTokenName, LyraThemeTokens, LyraThemeTokenValue } from '../internal/theme-token-types.js';
 import type { LyraMessageKey } from '../internal/localization-types.js';
 import { readStyleOwnership, type StyleOwnership } from './style-ownership.js';
 import { resolveStyleStartup } from './startup-resolution.js';
+
+import type { LyraShapePresetName } from './options/shape.js';
+import type { LyraElevationPresetName } from './options/elevation.js';
+import type { LyraTypographyPresetName } from './options/typography.js';
+import type { LyraChartPaletteName } from './options/charts.js';
+import type { LyraContrastPreference, LyraMotionPreference } from './preferences.js';
 
 export type { LyraThemeTokenName, LyraThemeTokens, LyraThemeTokenValue } from '../internal/theme-token-types.js';
 
 const STORAGE_KEY = 'lyra-theme';
 
 export interface LyraThemeBootstrapOptions {
+  /** Keep browser chrome aligned with the document surface. */
+  themeColorMeta?: boolean | 'surface' | undefined;
+  /** Profile defaults for axes without a valid saved choice. A null accent keeps the host palette. */
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis> | undefined;
   /** The localStorage key holding a `{ mode, accent, surface, tokens? }` theme record. */
   storageKey?: string | undefined;
   /**
@@ -43,6 +54,12 @@ export type LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraSty
 
 /** Options for `startLyraStyle()`. */
 export interface LyraStyleStartOptions {
+  /** Keep browser chrome aligned with the document surface. */
+  themeColorMeta?: boolean | 'surface' | undefined;
+  /** Profile defaults for unsaved axes and subsequent resets until the next start. */
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis> | undefined;
+  /** Storage key for runtime reads and writes until the next start. Defaults to `lyra-theme`. */
+  storageKey?: string | undefined;
   /**
    * Restored axes, as for `createLyraThemeBootstrap()`. Until the next start, every root apply --
    * this start, `setLyraStyle()`, `resetLyraStyle()`, `lr-style-panel` and operating-system
@@ -51,7 +68,32 @@ export interface LyraStyleStartOptions {
   restore?: LyraStyleRestore | undefined;
 }
 
-const STYLE_AXES: readonly LyraStyleAxis[] = ['look', 'surface', 'density', 'mode', 'accent'];
+/** Optional settings remain absent from records written before they were selected. */
+export interface LyraStyleOptions {
+  contrast?: LyraContrastPreference | undefined;
+  motion?: LyraMotionPreference | undefined;
+  shape?: LyraShapePresetName | null | undefined;
+  elevation?: LyraElevationPresetName | null | undefined;
+  typography?: LyraTypographyPresetName | 'automatic' | undefined;
+  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
+}
+const OPTION_VALUES = {
+  contrast: ['system', 'more'], motion: ['system', 'reduce'], shape: ['rounded', 'square', null],
+  elevation: ['flat', 'raised', 'tonal', null],
+  typography: ['automatic', 'system', 'arabic', 'urdu', 'devanagari', 'hebrew', 'thai', 'japanese', 'korean', 'simplified-chinese', 'traditional-chinese'],
+  chartPalette: ['automatic', 'lyra', 'shadcn', 'material'],
+} as const satisfies { [K in keyof Required<LyraStyleOptions>]: readonly Exclude<LyraStyleOptions[K], undefined>[] };
+const OPTION_KEYS = Object.keys(OPTION_VALUES) as (keyof LyraStyleOptions)[];
+function styleOptions(raw: object): LyraStyleOptions {
+  const values: LyraStyleOptions = {};
+  for (const key of OPTION_KEYS) {
+    const value = readOwnDataValue(raw, key);
+    if ((OPTION_VALUES[key] as readonly unknown[]).includes(value)) Object.assign(values, { [key]: value });
+  }
+  return values;
+}
+
+const STYLE_AXES: readonly LyraStyleAxis[] = ['look', 'surface', 'density', 'mode', 'accent', ...OPTION_KEYS];
 
 /** Restored axes in canonical order; unknown entries are ignored and an empty result means all. */
 function restoreAxes(restore: unknown): readonly LyraStyleAxis[] {
@@ -912,7 +954,7 @@ function applyStoredStyleBeforePaint(
   readOwnership: typeof readStyleOwnership,
   resolveStartup: typeof resolveStyleStartup,
   material: typeof styleMaterial,
-  model: { restore: string; defaults: typeof STYLE_STARTUP_DEFAULTS; inputs: string; surfaces: typeof STYLE_REFERENCE_SURFACES; contrast: typeof STYLE_CONTRAST_SURFACES; accent: typeof STYLE_GEMSTONES },
+  model: { restore: string; options: typeof OPTION_VALUES; hostDefaults?: unknown; defaults: typeof STYLE_STARTUP_DEFAULTS; inputs: string; surfaces: typeof STYLE_REFERENCE_SURFACES; contrast: typeof STYLE_CONTRAST_SURFACES; accent: typeof STYLE_GEMSTONES },
 ): void {
   const { surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES } = model;
   // Store each property suffix once. The leading digit carries density/follow/accent membership.
@@ -944,14 +986,16 @@ function applyStoredStyleBeforePaint(
     const root = document.documentElement;
     // Restored axes; unlisted ones stay host-owned. Unknown tokens are ignored, and a policy without
     // a known token keeps the factory policy.
-    const axisFields = { mode: 'mode', look: 'look tokens overrides', surface: 'treatment surfaceOpacity', density: 'density', accent: 'accent accentName surface' };
+    const optionFields = Object.keys(model.options);
+    const axisFields: Record<string, string> = { mode: 'mode', look: 'look tokens overrides', surface: 'treatment surfaceOpacity', density: 'density', accent: 'accent accentName surface' };
+    const axisNames = [...Object.keys(axisFields), ...optionFields];
     const listed = (value: string | null | undefined): string[] => {
       const tokens = (value ?? '').trim().split(/\s+/);
-      return Object.keys(axisFields).filter(axis => tokens.includes(axis) || tokens.includes('all'));
+      return axisNames.filter(axis => tokens.includes(axis) || tokens.includes('all'));
     };
     const configuredAxes = listed(script?.getAttribute('data-lr-theme-restore'));
     const axes = configuredAxes.length ? configuredAxes : listed(model.restore);
-    const all = axes.length > 4;
+    const all = axes.length === axisNames.length;
     const has = (axis: string): boolean => axes.includes(axis);
     const configuredKey = script?.getAttribute('data-lr-theme-storage-key');
     const key = configuredKey && configuredKey.length <= 200 ? configuredKey : defaultStorageKey;
@@ -964,17 +1008,27 @@ function applyStoredStyleBeforePaint(
       // Host-owned look and mode stay the inputs for painting the restored axes.
       const value = saved as Record<string, unknown> | null | undefined;
       const picked: Record<string, unknown> = { version: value?.['version'], mode: root.getAttribute('data-lr-mode'), look: root.getAttribute('data-lr-look') };
-      for (const [axis, fields] of Object.entries(axisFields)) {
-        if (has(axis)) for (const field of fields.split(' ')) picked[field] = value?.[field];
-      }
+      for (const axis of axes) for (const field of (axisFields[axis] ?? axis).split(' ')) picked[field] = value?.[field];
       saved = picked;
     }
     const [normalizeMap, normalizeColor, paint] = createPaint();
+    let hostDefaults = model.hostDefaults;
+    const configuredDefaults = script?.getAttribute('data-lr-theme-defaults');
+    if (configuredDefaults) {
+      try {
+        const parsed: unknown = JSON.parse(configuredDefaults);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) hostDefaults = parsed;
+      } catch { /* Invalid script configuration keeps the factory profile. */ }
+    }
     const record = resolveStartup(saved, model.defaults, normalizeMap,
-      normalizeColor, (name, value) => allowed(name, value, STYLE_SLOTTED), STYLE_GEMSTONES);
+      normalizeColor, (name, value) => allowed(name, value, STYLE_SLOTTED), STYLE_GEMSTONES, hostDefaults, model.options);
     const mode = record['mode'] as LyraMode;
     const resolved = mode === 'unset' ? null : mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
     const desiredAttributes: Record<string, string> = {};
+    for (const field of optionFields) {
+      const value = record[field];
+      if (has(field) && typeof value === 'string') desiredAttributes['data-lr-' + (field === 'chartPalette' ? 'chart-palette' : field)] = value;
+    }
     const paints = has('look') || has('accent');
     const resolver = (paints || has('surface')) && getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() === '1';
     // Saved backgrounds and token branches have already passed the shared startup normalizer.
@@ -1054,7 +1108,7 @@ function applyStoredStyleBeforePaint(
     } catch { /* Ignore inaccessible legacy ownership. */ }
 
     for (const [name, old] of ownership.attributes) {
-      if (!all && !has(name === 'data-lr-mode' || attributes.includes(name) ? 'mode' : name.slice(8))) continue;
+      if (!all && !has(name === 'data-lr-mode' || attributes.includes(name) ? 'mode' : name === 'data-lr-chart-palette' ? 'chartPalette' : name.slice(8))) continue;
       if (Object.hasOwn(desiredAttributes, name)) continue;
       if (root.getAttribute(name) === old.written) { if (old.before === null) root.removeAttribute(name); else root.setAttribute(name, old.before); }
       ownership.attributes.delete(name);
@@ -1086,7 +1140,7 @@ function applyStoredStyleBeforePaint(
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
 
-function serializeInlineScriptData(value: string | readonly string[]): string {
+function serializeInlineScriptData(value: unknown): string {
   return JSON.stringify(value)
     .replace(/</g, '\\u003c')
     .replace(new RegExp(LINE_SEPARATOR, 'g'), '\\u2028')
@@ -1094,6 +1148,15 @@ function serializeInlineScriptData(value: string | readonly string[]): string {
 }
 
 const BOOTSTRAP_FUNCTIONS = [applyStoredStyleBeforePaint, applyStoredThemeBeforePaint, styleTokenAllowed, readStyleOwnership, resolveStyleStartup, styleMaterial] as const;
+
+function themeColorSurfaces(): ThemeColorSurfaces {
+  return Object.fromEntries(Object.entries(STYLE_REFERENCE_SURFACES).map(([look, colors]) => [look, [colors.light[0]!, colors.dark[0]!]]));
+}
+
+/** @internal Classic opt-in suffix shared with the Vite asset emitter. */
+export function createThemeColorBootstrap(): string {
+  return `;typeof document !== "undefined" && (${syncThemeColorMeta.toString()})(document,${serializeInlineScriptData(themeColorSurfaces())},true);`;
+}
 
 function bootstrapParts(options: LyraThemeBootstrapOptions): { storageKey: string; model: string } {
   const storageKey = options.storageKey ?? STORAGE_KEY;
@@ -1104,7 +1167,7 @@ function bootstrapParts(options: LyraThemeBootstrapOptions): { storageKey: strin
     return `${flags}${name.slice(11)}`;
   }).join(' ');
   const axes = restoreAxes(options.restore);
-  const model = JSON.stringify({ restore: axes.length === STYLE_AXES.length ? 'all' : axes.join(' '), defaults: STYLE_STARTUP_DEFAULTS, inputs, surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES });
+  const model = serializeInlineScriptData({ options: OPTION_VALUES, hostDefaults: options.defaults && snapshotProfileDefaults(options.defaults), restore: axes.length === STYLE_AXES.length ? 'all' : axes.join(' '), defaults: STYLE_STARTUP_DEFAULTS, inputs, surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES });
   return { storageKey, model };
 }
 
@@ -1119,14 +1182,15 @@ export function applyLyraThemeBootstrapForTesting(options: LyraThemeBootstrapOpt
   applyStoredStyleBeforePaint(storageKey, MODE_ATTRIBUTES, ...(helpers as unknown as [
     typeof applyStoredThemeBeforePaint, typeof styleTokenAllowed, typeof readStyleOwnership, typeof resolveStyleStartup, typeof styleMaterial,
   ]), JSON.parse(model));
+  if (options.themeColorMeta) syncThemeColorMeta(document, themeColorSurfaces(), true);
 }
 
 /**
  * Creates a self-contained IIFE body, safe to inline into a `<script>` tag placed before any
  * stylesheet in `<head>`, that applies a persisted `{ mode, accent, surface, tokens? }` theme before
  * first paint -- including the stored token map, validated and contrast-floored exactly as the runtime
- * does. Missing and invalid fields independently use the built-in Shadcn/Glass/Emerald/System
- * profile. Explicit saved choices, including Solid surfaces and null accents, take precedence.
+ * does. Missing and invalid fields independently use the configured defaults, then the built-in
+ * Shadcn/Glass/Emerald/System profile. Explicit saved choices, including Solid surfaces and null accents, take precedence.
  * Set `restore: 'mode'` to restore only the saved mode, keeping host-owned look, surface, density,
  * accent, and inline styles intact, or list axes (`restore: ['mode', 'accent']`) to restore those
  * and leave every unlisted axis to the host. A listed axis without a saved value uses its built-in
@@ -1134,8 +1198,7 @@ export function applyLyraThemeBootstrapForTesting(options: LyraThemeBootstrapOpt
  * invalid mode still defaults to System. This configures the bootstrap only; pass the same policy
  * to `startLyraStyle({ restore })` so later runtime applies honour it.
  * The serialized options escape HTML script terminators and JavaScript line separators.
- * Pass an application-owned `storageKey` to reuse the no-flash bootstrap independently of this
- * v1 theme records and the current style API's `lyra-theme` persistence key.
+ * Pass the same application-owned `storageKey` to the bootstrap and `startLyraStyle()` for shared persistence.
  *
  * The returned value is deliberately a plain string (not a function) so it can be inlined without
  * shipping or parsing this whole module in an unbundled `<script>` context. Whichever `<script>`
@@ -1157,7 +1220,8 @@ export function createLyraThemeBootstrap(
   // only the serialized function expressions omit names unused by the standalone script.
   const functions = BOOTSTRAP_FUNCTIONS
     .map(helper => helper.toString().replace(/^function\s+[\w$]+/, 'function'));
-  return `(${functions[0]})(${serializeInlineScriptData(storageKey)},${serializeInlineScriptData(MODE_ATTRIBUTES)},${functions.slice(1).join(',')},${model});`;
+  const bootstrap = `(${functions[0]})(${serializeInlineScriptData(storageKey)},${serializeInlineScriptData(MODE_ATTRIBUTES)},${functions.slice(1).join(',')},${model});`;
+  return options.themeColorMeta ? bootstrap + createThemeColorBootstrap() : bootstrap;
 }
 
 /**
@@ -1174,7 +1238,7 @@ export function createLyraThemeBootstrap(
 
 
 /** Independently selected style dimensions. */
-export type LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent';
+export type LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent' | keyof LyraStyleOptions;
 export type LyraStyleField = LyraStyleAxis | 'accentBackground' | 'overrides' | 'surfaceOpacity';
 export type LyraLookId = 'lyra' | 'shadcn' | 'material' | (string & {});
 export type LyraSurface = 'solid' | 'glass';
@@ -1212,7 +1276,7 @@ export const LYRA_LOOKS: readonly LyraLookEntry[] = /* @__PURE__ */ Object.freez
   ['high-contrast', 'High contrast', 'styleLookHighContrast', true],
 ] as const).map(([id, name, labelKey, optional]): LyraLookEntry =>
   Object.freeze({ id, name, labelKey, optional, stylesheet: id === 'lyra' ? null : `looks/${id}.css` })));
-export interface LyraStyle {
+export interface LyraStyle extends Readonly<LyraStyleOptions> {
   readonly look: LyraLookId;
   readonly lookForm: 'stylesheet' | 'runtime';
   readonly surface: LyraSurface;
@@ -1235,7 +1299,7 @@ type StyleModeColorInput = LyraAccentBackground | { readonly light?: string | nu
 type StyleAccentInput = LyraAccent | { readonly [role in LyraThemeSemanticRole]?: StyleModeColorInput };
 type StyleTokenInputs = LyraThemeTokens | { readonly [name: LyraThemeTokenName]: Exclude<StyleModeColorInput, null> };
 
-export interface LyraStyleChoices {
+export interface LyraStyleChoices extends LyraStyleOptions {
   look?: LyraLookId | LyraLook | null | undefined;
   surface?: LyraSurface | null | undefined;
   density?: LyraDensity | null | undefined;
@@ -1247,7 +1311,7 @@ export interface LyraStyleChoices {
   surfaceOpacity?: number | null | undefined;
 }
 /** Complete scoped choices: an omitted axis inherits; null passed to the helper removes the scope. */
-export interface LyraStyleScopeChoices {
+export interface LyraStyleScopeChoices extends LyraStyleOptions {
   look?: LyraLookId | LyraLook | undefined;
   surface?: LyraSurface | undefined;
   density?: LyraDensity | undefined;
@@ -1386,8 +1450,8 @@ const STYLE_STARTUP_DEFAULTS = Object.freeze({ ...STYLE_DEFAULTS, surfaceOpacity
 const LOOK_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOOK_STAMP = Symbol.for('@aceshooting/lyra-ui.look.v1');
 const STYLE_OWNERSHIP = Symbol.for('@aceshooting/lyra-ui.style-ownership.v1');
-const STYLE_FIELDS: readonly LyraStyleField[] = ['look', 'surface', 'density', 'mode', 'accent', 'accentBackground', 'overrides', 'surfaceOpacity'];
-interface StyleState {
+const STYLE_FIELDS: readonly LyraStyleField[] = ['look', 'surface', 'density', 'mode', 'accent', 'accentBackground', 'overrides', 'surfaceOpacity', ...OPTION_KEYS];
+interface StyleState extends LyraStyleOptions {
   look: string;
   tokens: LyraThemeTokens | null;
   surface: LyraSurface;
@@ -1400,6 +1464,14 @@ interface StyleState {
   surfaceOpacity: number;
 }
 const DEFAULT_STYLE: Readonly<StyleState> = Object.freeze({ ...STYLE_STARTUP_DEFAULTS, tokens: null, accent: STYLE_GEMSTONES[STYLE_DEFAULTS.accent]!, accentName: STYLE_DEFAULTS.accent, accentBackground: null, overrides: null });
+let runtimeStorageKey = STORAGE_KEY;
+let chromeSurfaces: ThemeColorSurfaces | undefined;
+
+function configureThemeColor(value: LyraStyleStartOptions['themeColorMeta']): void {
+  chromeSurfaces = value ? themeColorSurfaces() : undefined;
+  if (value === false) document.head?.querySelector('meta[data-lr-theme-color]')?.remove();
+}
+let runtimeDefaults: LyraStyleStartOptions['defaults'];
 let lastStyle: StyleState = { ...DEFAULT_STYLE };
 let stylePersistenceFailed = false;
 let styleModeCleanup: (() => void) | undefined;
@@ -1496,6 +1568,7 @@ function normalizeStyleChoices(raw: unknown, base: StyleState): StyleState {
       } catch { /* Invalid runtime definitions reset only the look axis. */ }
     }
   }
+  Object.assign(next, styleOptions(raw));
   const surface = readOwnDataValue(raw, 'surface');
   if (surface !== undefined) next.surface = surface === 'glass' || surface === 'solid' ? surface : DEFAULT_STYLE.surface;
   const density = readOwnDataValue(raw, 'density');
@@ -1515,12 +1588,12 @@ function normalizeStyleChoices(raw: unknown, base: StyleState): StyleState {
   if (opacity !== undefined) next.surfaceOpacity = finiteRange(typeof opacity === 'number' ? opacity : Number.NaN, DEFAULT_STYLE.surfaceOpacity, 0, 1);
   return next;
 }
-function styleFromRecord(value: unknown, browserColors = false): StyleState {
+function styleFromRecord(value: unknown, browserColors = false, defaults?: LyraStyleStartOptions['defaults']): StyleState {
   const record = resolveStyleStartup(value, STYLE_STARTUP_DEFAULTS, normalizeTokens,
     input => styleColor(input, browserColors) ?? undefined,
-    styleTokenAllowed, STYLE_GEMSTONES);
+    styleTokenAllowed, STYLE_GEMSTONES, defaults, OPTION_VALUES);
   const state = normalizeStyleChoices({
-    look: readOwnDataValue(record, 'look'), mode: readOwnDataValue(record, 'mode'), density: readOwnDataValue(record, 'density'),
+    ...styleOptions(record), look: readOwnDataValue(record, 'look'), mode: readOwnDataValue(record, 'mode'), density: readOwnDataValue(record, 'density'),
     surface: readOwnDataValue(record, 'treatment'), overrides: readOwnDataValue(record, 'overrides'), accentBackground: readOwnDataValue(record, 'surface'),
     surfaceOpacity: readOwnDataValue(record, 'surfaceOpacity'),
   }, { ...DEFAULT_STYLE });
@@ -1536,8 +1609,14 @@ function styleFromRecord(value: unknown, browserColors = false): StyleState {
   if (state.tokens && !styleId(readOwnDataValue(record, 'look'))) state.look = 'custom';
   return state;
 }
+/** Detaches and validates the five public defaults, including named and runtime looks. */
+function snapshotProfileDefaults(input: NonNullable<LyraStyleStartOptions['defaults']>): NonNullable<LyraStyleStartOptions['defaults']> {
+  const state = normalizeStyleChoices(input, { ...DEFAULT_STYLE });
+  return { ...styleOptions(state), look: state.tokens ? { id: state.look, tokens: state.tokens } : state.look,
+    surface: state.surface, density: state.density, mode: state.mode, accent: state.accentName ?? state.accent };
+}
 function styleRecord(state: StyleState): Record<string, unknown> {
-  return { version: 2, mode: state.mode, look: state.look, density: state.density, treatment: state.surface,
+  return { ...styleOptions(state), version: 2, mode: state.mode, look: state.look, density: state.density, treatment: state.surface,
     accent: state.accent, surface: state.accentBackground,
     ...(state.accentName ? { accentName: state.accentName } : {}),
     ...(state.tokens ? { tokens: state.tokens } : {}), ...(state.overrides ? { overrides: state.overrides } : {}),
@@ -1549,7 +1628,7 @@ function styleResolvedMode(mode: LyraMode, view?: Window | null): 'light' | 'dar
   return view?.matchMedia?.(COLOR_SCHEME_QUERY).matches ? 'dark' : 'light';
 }
 function styleSnapshot(state: StyleState, view?: Window | null): Readonly<LyraStyle> {
-  return Object.freeze({ look: state.look, lookForm: state.tokens ? 'runtime' : 'stylesheet', surface: state.surface,
+  return Object.freeze({ ...styleOptions(state), look: state.look, lookForm: state.tokens ? 'runtime' : 'stylesheet', surface: state.surface,
     density: state.density, mode: state.mode, accent: state.accentName ?? state.accent, accentName: state.accentName,
     accentBackground: state.accentBackground, ...(state.overrides ? { overrides: state.overrides } : {}),
     surfaceOpacity: state.surfaceOpacity, resolvedMode: styleResolvedMode(state.mode, view) });
@@ -1563,6 +1642,9 @@ export function parseLyraStyleRecord(value: unknown): Readonly<LyraStyle> {
 /** Requested-axis attributes for server rendering. Resolved-mode attributes belong to the browser. */
 export function lyraStyleAttributes(style: { readonly [Field in keyof LyraStyle]?: LyraStyle[Field] | undefined }): Readonly<Record<string, string>> {
   const attributes: Record<string, string> = {};
+  for (const [field, value] of Object.entries(styleOptions(style))) {
+    if (typeof value === 'string') attributes['data-lr-' + (field === 'chartPalette' ? 'chart-palette' : field)] = value;
+  }
   if (styleId(style.look)) attributes['data-lr-look'] = style.look;
   if (style.surface === 'solid' || style.surface === 'glass') attributes['data-lr-surface'] = style.surface;
   if (style.density === 'compact' || style.density === 'comfortable' || style.density === 'touch') attributes['data-lr-density'] = style.density;
@@ -1572,16 +1654,17 @@ export function lyraStyleAttributes(style: { readonly [Field in keyof LyraStyle]
     : typeof style.accent === 'string' && Object.hasOwn(STYLE_GEMSTONES, style.accent) ? style.accent : 'custom';
   return Object.freeze(attributes);
 }
-function readStyleState(): StyleState {
-  if (stylePersistenceFailed) return { ...lastStyle };
+function readStyleState(key = runtimeStorageKey, defaults = runtimeDefaults, useMemory = true): StyleState {
+  if (useMemory && key === runtimeStorageKey && stylePersistenceFailed) return { ...lastStyle };
   let stored: string | null;
-  try { stored = localStorage.getItem(STORAGE_KEY); }
-  catch { return { ...lastStyle }; }
-  try { return styleFromRecord(JSON.parse(stored ?? 'null'), true); }
-  catch { return { ...DEFAULT_STYLE }; }
+  try { stored = localStorage.getItem(key); }
+  catch { return useMemory && key === runtimeStorageKey ? { ...lastStyle } : styleFromRecord(null, true, defaults); }
+  let raw: unknown;
+  try { raw = JSON.parse(stored ?? 'null'); } catch { /* Corrupt storage falls back to the profile. */ }
+  return styleFromRecord(raw, true, defaults);
 }
 function persistStyle(state: StyleState): void {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(styleRecord(state))); stylePersistenceFailed = false; }
+  try { localStorage.setItem(runtimeStorageKey, JSON.stringify(styleRecord(state))); stylePersistenceFailed = false; }
   catch { stylePersistenceFailed = true; }
   lastStyle = state;
 }
@@ -1826,7 +1909,7 @@ function attachStyleMode(element: Element, callback: (element: Element) => void)
 function applyStyleState(element: Element, state: StyleState, fields?: ReadonlySet<string>, wholeDocument = !fields): void {
   const snapshot = styleSnapshot(state, element.ownerDocument.defaultView);
   const attributes = { ...lyraStyleAttributes(snapshot) };
-  if (fields) for (const [field, name] of [['look', 'look'], ['surface', 'surface'], ['density', 'density'], ['mode', 'mode'], ['accent', 'accent']]) {
+  if (fields) for (const [field, name] of [['look', 'look'], ['surface', 'surface'], ['density', 'density'], ['mode', 'mode'], ['accent', 'accent'], ...OPTION_KEYS.map(key => [key, key === 'chartPalette' ? 'chart-palette' : key])]) {
     if (!fields.has(field!)) delete attributes[`data-lr-${name}`];
   }
   // The parsed v1 color keyword must not accidentally select the gemstone stylesheet.
@@ -1906,7 +1989,8 @@ function emitStyleChange(state: StyleState, changed: readonly (LyraStyleField | 
   window.dispatchEvent(new CustomEvent('lr-style-change', { detail: Object.freeze({ style, changed: Object.freeze([...changed]) }) }));
 }
 /** Selects independent axes on the document root. Omitted fields keep their choices; null resets, except accent null clears. */
-export function setLyraStyle(choices: LyraStyleChoices): Readonly<LyraStyle> {
+export function setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle> {
+  if (typeof document !== 'undefined' && options?.themeColorMeta !== undefined) configureThemeColor(options.themeColorMeta);
   if (readOwnDataValue(choices, 'look') !== undefined) lookSelection += 1;
   const before = readStyleState();
   return commitStyle(before, normalizeStyleChoices(choices, before));
@@ -1971,10 +2055,12 @@ function applyRootStyle(next: StyleState): boolean {
   adoptLegacyOwnership(root);
   const requestedAccent = next.accent;
   applyRootState(root, next);
+  if (chromeSurfaces) syncThemeColorMeta(root.ownerDocument, chromeSurfaces);
   if (mode === 'system' && !styleModeCleanup) {
     styleModeRoot = new WeakRef(root);
     styleModeCleanup = attachStyleMode(root, element => {
       applyRootState(element, lastStyle);
+      if (chromeSurfaces) syncThemeColorMeta(element.ownerDocument, chromeSurfaces);
       emitStyleChange(lastStyle, ['resolvedMode']);
     });
   }
@@ -2014,6 +2100,30 @@ function adoptLegacyOwnership(root: HTMLElement): void {
   }
   try { delete node[symbol]; } catch { /* Ownership remains available on a sealed root. */ }
 }
+/** Exports a versioned JSON preset including runtime look tokens and optional settings. */
+export function exportLyraStyle(): string {
+  return JSON.stringify(styleRecord(readStyleState()));
+}
+/** Imports an exported JSON preset atomically. Invalid, unsupported or oversized input throws. */
+export function importLyraStyle(json: string): Readonly<LyraStyle> {
+  if (typeof json !== 'string' || json.length > 2097152) throw new TypeError('Invalid style preset size');
+  const raw: unknown = JSON.parse(json);
+  if (!isPlainRecord(raw) || raw['version'] !== 2 || !styleId(raw['look'])) throw new TypeError('Invalid style preset');
+  const next = styleFromRecord(raw, typeof document !== 'undefined');
+  const canonical = styleRecord(next);
+  // Accept JSON member reordering while rejecting unknown keys, clipped maps and invalid branches.
+  function equal(left: unknown, right: unknown): boolean {
+    if (left === right) return true;
+    if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && equal(left[key], right[key]));
+  }
+  if (!equal(raw, canonical)) throw new TypeError('Invalid style preset fields');
+  if (typeof document === 'undefined') return styleSnapshot(next);
+  lookSelection++;
+  return commitStyle(readStyleState(), next);
+}
+
 /** Reads the persisted selection, falling back to the applied state if persistence failed. */
 export function getLyraStyle(): Readonly<LyraStyle> {
   return styleSnapshot(readStyleState(), typeof window === 'undefined' ? undefined : window);
@@ -2038,10 +2148,23 @@ export function getLyraStyle(): Readonly<LyraStyle> {
  * whole profile, as before.
  */
 export function startLyraStyle(options: LyraStyleStartOptions = {}): Readonly<LyraStyle> {
+  const storageKey = options.storageKey ?? STORAGE_KEY;
+  const defaults = options.defaults && snapshotProfileDefaults(options.defaults);
+  if (typeof document === 'undefined') {
+    // A prior explicit setter can hold a document-less profile when storage is unavailable.
+    return styleSnapshot(readStyleState(storageKey, defaults, stylePersistenceFailed && storageKey === runtimeStorageKey));
+  }
+  configureThemeColor(options.themeColorMeta);
+  runtimeDefaults = defaults;
+  if (storageKey !== runtimeStorageKey) {
+    runtimeStorageKey = storageKey;
+    stylePersistenceFailed = false;
+    lookSelection++;
+  }
+  if (!stylePersistenceFailed) lastStyle = styleFromRecord(null, true, defaults);
   const axes = options.restore === undefined ? STYLE_AXES : restoreAxes(options.restore);
   rootStyleAxes = axes.length === STYLE_AXES.length ? undefined : new Set(axes);
   const state = readStyleState();
-  if (typeof document === 'undefined') return styleSnapshot(state);
   state.accent = normalizeAccent(state.accent);
   if (typeof state.accentBackground === 'string') state.accentBackground = normalizeColor(state.accentBackground);
   if (!state.accent) state.accentName = null;
@@ -2051,8 +2174,12 @@ export function startLyraStyle(options: LyraStyleStartOptions = {}): Readonly<Ly
 }
 /** Resets selected fields to defaults, or all fields when no list is supplied. */
 export function resetLyraStyle(fields: readonly LyraStyleField[] = STYLE_FIELDS): Readonly<LyraStyle> {
-  const defaults: LyraStyleChoices = { ...STYLE_DEFAULTS, accentBackground: null, overrides: null, surfaceOpacity: null };
-  return setLyraStyle(Object.fromEntries(fields.filter(field => STYLE_FIELDS.includes(field)).map(field => [field, defaults[field]])));
+  const defaults: LyraStyleChoices = { ...STYLE_DEFAULTS, ...runtimeDefaults, accentBackground: null, overrides: null, surfaceOpacity: null };
+  const before = readStyleState();
+  const next = normalizeStyleChoices(Object.fromEntries(fields.filter(field => STYLE_FIELDS.includes(field)).map(field => [field, defaults[field]])), before);
+  for (const key of OPTION_KEYS) if (fields.includes(key) && defaults[key] === undefined) delete next[key];
+  if (fields.includes('look')) lookSelection++;
+  return commitStyle(before, next);
 }
 /** Replaces one element's scoped choices. Omitted axes inherit; null restores author-owned values. */
 export function applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void {

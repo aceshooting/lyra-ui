@@ -31,12 +31,15 @@ export const styles = css`
 
   [part='region-label'] {
     box-sizing: border-box;
+    max-inline-size: var(--lr-choropleth-label-max-size, 100%);
     padding-inline: var(--lr-space-2xs);
     color: var(--lr-color-text);
-    background: color-mix(in oklab, var(--lr-color-surface) 90%, transparent);
+    paint-order: stroke fill;
+    -webkit-text-stroke: var(--lr-size-2px) var(--lr-color-surface);
     font-size: var(--lr-font-size-xs);
     line-height: var(--lr-line-height-compact);
     overflow: hidden;
+    margin-inline: auto;
     text-align: center;
     text-overflow: ellipsis;
     unicode-bidi: plaintext;

@@ -529,3 +529,7 @@ console.log(
     "with flagUrls()'s eager map. Per-tier entry points (./standard, ./compact, ./detailed) agree with the " +
     'omnibus flagUrl() and are wired through package.json#exports.',
 );
+
+const compactBulkGraph = collectModuleGraph(path.join(pkgDir, 'compact-bulk.js'));
+assert.deepEqual([...compactBulkGraph].map(file => path.relative(pkgDir, file)).sort(),
+  ['compact-bulk.js', 'flags/eager-compact.js']);

@@ -160,3 +160,7 @@ export const ExternalGuidance: Story = {
     </div>
   `,
 };
+
+export const ReportingDate: Story = {
+  render: () => html`<lr-known-date label="Reporting day" time-zone="America/New_York" value="2024-03-10"></lr-known-date>`,
+};

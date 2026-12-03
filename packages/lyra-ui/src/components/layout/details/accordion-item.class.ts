@@ -6,6 +6,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../internal/heading-level.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { styles } from './accordion-item.styles.js';
@@ -127,6 +128,7 @@ export class LyraAccordionItem extends LyraElement {
     () => this.renderRoot,
     '[part~="accordion-item"]'
   );
+  private readonly transitionGate = new OverlayTransitionGate();
   private _expanded = false;
 
   @state() private hasLabel = false;
@@ -135,8 +137,8 @@ export class LyraAccordionItem extends LyraElement {
 
   constructor() {
     super();
-    registerAccordionItemStateController(this, (expanded, announce) =>
-      this.transitionTo(expanded, 'programmatic', true, announce)
+    registerAccordionItemStateController(this, (expanded, announce, preflight) =>
+      this.transitionTo(expanded, 'programmatic', preflight ?? (() => true), announce)
     );
   }
 
@@ -217,30 +219,28 @@ export class LyraAccordionItem extends LyraElement {
     this.toggleAttribute('expanded', this._expanded);
   }
 
-  private async transitionTo(
+  private transitionTo(
     expanded: boolean,
     source: AccordionItemTransitionSource,
-    ownerPreflighted = false,
+    ownerPreflight?: () => boolean,
     announceOwner = true
   ): Promise<void> {
-    if (expanded === this._expanded) return;
-    if (!ownerPreflighted && this.disabled) {
-      this.syncExpandedAttribute();
-      return;
-    }
-    if (
-      !ownerPreflighted &&
-      requestAccordionItemTransition(this, expanded, source) === false
-    ) {
-      this.syncExpandedAttribute();
-      return;
-    }
+    return this.transitionGate.request(expanded, async () => {
+      if (expanded === this._expanded) return;
+      const parent = this.parentNode;
+      const accepted = ownerPreflight
+        ? ownerPreflight()
+        : !this.disabled && requestAccordionItemTransition(this, expanded, source) !== false && !this.disabled;
+      if (!accepted || this.parentNode !== parent) {
+        this.syncExpandedAttribute();
+        return;
+      }
 
-    const parent = this.parentNode;
-    this.applyExpandedState(expanded);
-    if (!(await this.disclosureMotion.settle()) || !this.isConnected || this.parentNode !== parent) return;
-    this.settledClosed = !this._expanded;
-    if (announceOwner) notifyAccordionItemTransitionSettled(this, expanded);
+      this.applyExpandedState(expanded);
+      if (!(await this.disclosureMotion.settle()) || !this.isConnected || this.parentNode !== parent) return;
+      this.settledClosed = !this._expanded;
+      if (announceOwner) notifyAccordionItemTransitionSettled(this, expanded);
+    });
   }
 
   /** Expands the accordion item with animation. Disabled or expanded items are unchanged. */

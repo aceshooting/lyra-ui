@@ -26,6 +26,8 @@ const defaultEntries = Object.freeze(UNIT_CODES.map((code) => Object.freeze({ co
  * changes and reset emit no selection events. Selection does not convert or edit measurements.
  *
  * @customElement lr-unit-picker
+ * @slot start - Decorative adornment before the selected value or search input.
+ * @slot end - Decorative adornment after the selected value or search input.
  * @slot label - Custom field label.
  * @slot hint - Custom field guidance.
  * @slot error - Custom validation guidance.

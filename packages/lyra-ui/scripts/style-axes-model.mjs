@@ -252,6 +252,57 @@ export function contrastSurfaces(model) {
  * Lyra-look marker, resolving to Lyra, Solid and no accent, without the built-in Shadcn, Glass and
  * Emerald profile. Those stay opt-in through their standalone looks/, surfaces/ and accents sheets.
  */
+const SCRIPT_LANGUAGES = {
+  arabic: ['ar', 'fa', 'ps', 'sd', '*-Arab'], urdu: ['ur', 'lah'],
+  hebrew: ['he', 'yi', '*-Hebr'], devanagari: ['hi', 'mr', 'ne', '*-Deva'],
+  thai: ['th', '*-Thai'], japanese: ['ja', '*-Jpan'], korean: ['ko', '*-Kore'],
+  'simplified-chinese': ['zh', '*-Hans'],
+  'traditional-chinese': ['zh-TW', 'zh-HK', 'zh-MO', '*-Hant'],
+};
+
+/** Render option attributes in CSS so the bootstrap only restores compact selections. */
+function renderStyleOptions(model) {
+  let css = '@layer lr-theme-preset {\n';
+  const optionDeclarations = tokens => [
+    ...lookDeclarations(model, tokens),
+    ...Object.keys(tokens).filter(name => model.slotted.includes(name)).map(name => [name, resolvedInput(model, name)]),
+  ];
+  for (const kind of ['shape', 'elevation', 'typography']) {
+    const { presets } = JSON.parse(readFileSync(join(model.packageDir, 'tokens/options', kind + '.json'), 'utf8'));
+    const names = kind === 'typography' ? ['system', ...Object.keys(SCRIPT_LANGUAGES)] : Object.keys(presets);
+    for (const name of names) {
+      let selector = `[data-lr-${kind}='${name}']`;
+      const languages = kind === 'typography' && SCRIPT_LANGUAGES[name];
+      if (languages) {
+        const language = languages.map(value => value.startsWith('*-') ? `[lang*="${value.slice(1)}" i]` : `:lang(${value})`).join(', ');
+        selector += `, [data-lr-typography='automatic']:is(${language}):not([lang*="-Latn" i])`;
+      }
+      css += rule(selector, optionDeclarations(presets[name]));
+    }
+  }
+  // Palette values are mutually exclusive. Emit declarations shared by multiple palettes once.
+  const palettesByDeclaration = new Map();
+  for (const id of ['lyra', 'shadcn', 'material']) {
+    const inputs = { ...model.base, ...model.looks.find(look => look.id === id)?.tokens };
+    const tokens = Object.fromEntries(Object.entries(inputs).filter(([name]) => name.startsWith('--lr-theme-color-chart-')));
+    for (const declaration of optionDeclarations(tokens)) {
+      const key = JSON.stringify(declaration);
+      if (!palettesByDeclaration.has(key)) palettesByDeclaration.set(key, { declaration, selectors: [] });
+      palettesByDeclaration.get(key).selectors.push(`[data-lr-chart-palette='${id}']`);
+    }
+  }
+  const declarationsBySelector = new Map();
+  for (const { declaration, selectors } of palettesByDeclaration.values()) {
+    const selector = selectors.join(', ');
+    if (!declarationsBySelector.has(selector)) declarationsBySelector.set(selector, []);
+    declarationsBySelector.get(selector).push(declaration);
+  }
+  for (const [selector, declarations] of declarationsBySelector) {
+    css += rule(selector, declarations);
+  }
+  return css + '}\n';
+}
+
 export function renderTheme(model, { core = false } = {}) {
   const base = [];
   const defaultLook = model.looks.find(look => look.id === model.defaults.look);
@@ -314,6 +365,7 @@ export function renderTheme(model, { core = false } = {}) {
   if (!core) css += layerBody(renderLook(model, defaultLook));
   css += layerBody(renderLook(model, { id: 'lyra', tokens: {} }));
   const glass = JSON.parse(readFileSync(join(model.packageDir, 'tokens/surfaces/glass.json'), 'utf8'));
+  css += renderStyleOptions(model);
   if (core) return css + layerBody(renderSolidSurface(glass));
   const gemstoneFill = readFileSync(join(model.packageDir, 'src/theme/gemstones-data.ts'), 'utf8').match(new RegExp(`${model.defaults.accent}: \\{ key: '[^']+', fill: '([^']+)'`))?.[1];
   const defaultAccentCss = renderAccents(model, { [model.defaults.accent]: gemstoneFill });
@@ -357,8 +409,8 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
     .replaceAll(":host([data-lr-surface='glass'])", `${selector}[data-lr-surface='glass']`).replaceAll(':host', selector)
     .replaceAll('calc(var(--lr-layer-base) - var(--lr-layer-content))', '-1')
     .replaceAll('var(--lr-border-width-thin)', 'var(--lr-border-width-thin, 1px)');
-  return `\n@layer lr-theme-preset.surface {\n${rule(selector, [
-    ['position', 'relative'], ['color', 'var(--lr-color-text)'],
+  return `\n@layer lr-theme-preset.surface {\n${rule(':where(.lr-surface-chrome:not(dialog, [popover]))', [['position', 'relative']])}${rule(selector, [
+    ['color', 'var(--lr-color-text)'],
     ['--_lr-surface-default-blur', data.blur],
     ['--_lr-surface-default-maximum-blur', data.maximumBlur],
     ['--_lr-surface-default-highlight', data.highlight],

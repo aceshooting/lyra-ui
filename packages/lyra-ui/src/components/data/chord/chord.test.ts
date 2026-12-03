@@ -450,6 +450,8 @@ describe('<lr-chord>', () => {
     probe.remove();
     const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="entity-label"]')!;
     const box = label.closest('foreignObject')!;
+    el.style.setProperty('--lr-chord-label-max-size', '32px');
+    expect(label.clientWidth).to.equal(32);
     const scale = box.getBoundingClientRect().height / box.height.baseVal.value;
     expect(parseFloat(getComputedStyle(label).fontSize)).to.equal(token);
     expect(parseFloat(getComputedStyle(label).fontSize) * scale).to.be.at.least(token * 0.95);

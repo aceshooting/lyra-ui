@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'الشريحة السابقة',
   pptxViewerNextSlide: 'الشريحة التالية',
   pptxViewerSlideOf: 'الشريحة {current} من {total}',
+  openapiViewerTryIt: 'جرّب',
   documentViewerLabel: 'عارض المستندات',
   documentViewerMissingSanitizer: 'يحتاج هذا العارض إلى تثبيت الحزمة الاختيارية "dompurify" لعرض المحتوى بأمان.',
   docxViewerLabel: 'مستند Word',

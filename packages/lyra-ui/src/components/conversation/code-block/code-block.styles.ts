@@ -244,7 +244,7 @@ export const styles = css`
     background: var(--lr-code-block-bg, var(--lr-color-surface));
     font-family: var(--lr-code-block-font, var(--lr-font-mono));
     font-size: inherit;
-    line-height: var(--lr-line-height-normal);
+    line-height: var(--lr-code-block-line-height, var(--lr-line-height-normal));
     white-space: pre;
     /* Tab width, defaulting to --lr-code-editor-tab-size so editable and read-only surfaces agree
        on a literal tab. A var() fallback, not a :host declaration: :host is re-stamped per instance

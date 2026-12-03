@@ -1,3 +1,4 @@
+import { repairUnavailableControlFocus } from './focus-navigation.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type {
   LyraHierarchyAction, LyraHierarchyProjection, LyraHierarchyQuery, LyraHierarchyRow,
@@ -318,9 +319,22 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.window?.bind(undefined); this.adapter = this.makeAdapter();
   }
   private changed(): void {
+    const control = this.host.shadowRoot?.activeElement;
+    const toggle = control?.matches('button[part~="source-toggle"]') ? control as HTMLButtonElement : undefined;
+    const row = toggle?.closest<HTMLElement>('[part~="source-row"]');
     this.options.onChange();
     // Repaint slots without a keyless provider refresh or loss of logical scroll geometry.
     this.list?.requestUpdate('renderItem');
+    if (toggle) {
+      void Promise.all([this.host.updateComplete, this.list?.updateComplete]).then(() => {
+        if (!this.host.isConnected) return;
+        repairUnavailableControlFocus(toggle, [
+          row?.getAttribute('aria-disabled') === 'false' ? row : null,
+          this.host.shadowRoot?.querySelector<HTMLElement>('[part~="source-row"][tabindex="0"]'),
+          this.host.shadowRoot?.querySelector<HTMLElement>('[role="tree"]'),
+        ]);
+      });
+    }
   }
 
   async project(action: LyraHierarchyAction, user = false, row?: Row<T>): Promise<boolean> {

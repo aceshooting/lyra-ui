@@ -1,3 +1,4 @@
+import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
 import { html, type ComplexAttributeConverter, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
@@ -41,6 +42,19 @@ export interface LyraSplitPanelRepositionDetail {
   positionInPixels: number;
 }
 
+interface StoredSplitPosition {
+  version: 1;
+  primary: LyraSplitPanelPrimary | null;
+  value: number;
+}
+
+function isStoredSplitPosition(record: unknown): record is StoredSplitPosition {
+  if (typeof record !== 'object' || record === null) return false;
+  const { version, primary, value } = record as Partial<StoredSplitPosition>;
+  return version === 1 && (primary === null || primary === 'start' || primary === 'end') &&
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && (primary !== null || value <= 100);
+}
+
 const snapConverter: ComplexAttributeConverter<string | LyraSplitPanelSnapFunction | undefined> = {
   fromAttribute(value): string {
     return value ?? '';
@@ -57,6 +71,7 @@ export interface LyraSplitPanelEventMap {
   'lr-resize': CustomEvent<LyraSplitPanelRepositionDetail>;
   /** Emitted when an accepted drag or keyboard step finishes. */
   'lr-resize-change': CustomEvent<LyraSplitPanelRepositionDetail>;
+  'lr-reset': CustomEvent<LyraSplitPanelRepositionDetail>;
   /** Emitted before a pointer or keyboard interaction repositions the divider. */
   'lr-reposition-request': CustomEvent<LyraSplitPanelRepositionDetail>;
   /** Emitted whenever a pointer or keyboard interaction repositions the divider. */
@@ -209,7 +224,8 @@ function nearlyEqual(left: number | undefined, right: number | undefined): boole
  * @event lr-resize-request - Cancelable snapped and constrained position proposal on each pointer
  *   or keyboard step; `detail: LyraSplitPanelRepositionDetail`.
  * @event lr-resize - Accepted pointer or keyboard resize step with the same position detail.
- * @event lr-resize-change - Accepted position when a drag ends or a keyboard step commits.
+ * @event lr-resize-change - Accepted position when a drag ends, a keyboard step commits, or the divider resets.
+ * @event lr-reset - The divider returned to its configured default after an accepted reset gesture. Detail contains position and positionInPixels.
  * @event lr-reposition-request - A cancelable proposed divider position from a pointer drag or
  *   keyboard interaction. Both detail values measure from the selected primary edge and match
  *   accepted public readback. Call `preventDefault()` to keep `position` unchanged. Not fired when a
@@ -261,6 +277,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private _snapThreshold = DEFAULT_SNAP_THRESHOLD;
   private availableSize = 0;
   private initialUpdate = true;
+  private explicitlyPositioned = false;
   private measuredConstraintBounds = { min: 0, max: 0 };
   private readonly resizeWriteGuard = new VetoWriteGuard();
   private resizeRequestSequence = 0;
@@ -295,6 +312,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     return this.primary === 'end' ? 100 - start : start;
   }
   set position(value: number) {
+    this.explicitlyPositioned = true;
     markVetoGuardWrite(this.resizeWriteGuard);
     const oldPosition = this.position;
     const oldPixels = this.positionInPixels;
@@ -324,6 +342,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     return (this.position / 100) * this.availableSize;
   }
   set positionInPixels(value: number | undefined | null) {
+    this.explicitlyPositioned = true;
     markVetoGuardWrite(this.resizeWriteGuard);
     const oldPosition = this.position;
     const oldPixels = this.positionInPixels;
@@ -374,6 +393,14 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   set vertical(value: boolean) {
     this.orientation = value ? 'vertical' : 'horizontal';
   }
+
+  /** Persist committed user resizes under this key and restore them on a new mount.
+   * An explicit position or pixel binding wins over saved state. */
+  @property({ attribute: 'storage-key' }) storageKey?: string;
+
+  /** Initial percentage when neither an explicit nor a saved position exists. Supplying a
+   * finite percentage also enables a double-click or Enter reset on the divider. */
+  @property({ attribute: 'default-position', converter: blankNumberConverter(undefined) }) defaultPosition?: number;
 
   /** Prevents pointer and keyboard repositioning. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -471,6 +498,24 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.resizeView?.removeEventListener('resize', this.onWindowResize);
     this.resizeView = undefined;
     super.disconnectedCallback();
+  }
+
+  private get storageFullKey(): string | undefined {
+    return this.storageKey ? `lr-split-panel:${this.storageKey}:position` : undefined;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated || this.explicitlyPositioned) return;
+    const saved = this.isConnected ? readPersistedState(this.storageFullKey, isStoredSplitPosition) : null;
+    if (saved && saved.primary === (this.primary ?? null)) {
+      if (saved.primary) this.positionInPixels = saved.value;
+      else this.position = saved.value;
+    } else if (this.defaultPosition != null && Number.isFinite(this.defaultPosition)) {
+      // Keep the uncontrolled default separate from an authored position in server markup.
+      const percent = finiteRange(this.defaultPosition, DEFAULT_POSITION, 0, 100);
+      this._startPosition = this.primary === 'end' ? 100 - percent : percent;
+    }
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -919,10 +964,23 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     if (pointerId != null) this.dragController.end(pointerId);
   }
 
-  private emitResizeChange(): void {
+  private emitResizeChange(): LyraSplitPanelRepositionDetail | undefined {
     const positionInPixels = this.positionInPixels;
     if (positionInPixels == null) return;
-    this.emit('lr-resize-change', Object.freeze({ position: this.position, positionInPixels }));
+    const detail = Object.freeze({ position: this.position, positionInPixels });
+    writePersistedState(this.storageFullKey, {
+      version: 1, primary: this.primary ?? null, value: this.primary ? positionInPixels : detail.position,
+    } satisfies StoredSplitPosition);
+    this.emit('lr-resize-change', detail);
+    return detail;
+  }
+
+  private resetDivider(): void {
+    if (this.disabled || this.defaultPosition == null || !Number.isFinite(this.defaultPosition) || this.drag) return;
+    const percent = finiteRange(this.defaultPosition, DEFAULT_POSITION, 0, 100);
+    if (!this.requestReposition((percent / 100) * this.availableSize, false)) return;
+    const detail = this.emitResizeChange();
+    if (detail) this.emit('lr-reset', detail);
   }
 
   private onKeyDown(event: KeyboardEvent): void {
@@ -932,6 +990,11 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
     let next: number | undefined;
     const { min, max } = this.constraintBounds();
+    if (event.key === 'Enter' && this.defaultPosition != null && Number.isFinite(this.defaultPosition)) {
+      event.preventDefault();
+      this.resetDivider();
+      return;
+    }
     if (event.key === 'Home') next = min;
     else if (event.key === 'End') next = max;
     else {
@@ -997,6 +1060,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
           aria-valuemax=${String(Math.round(ariaBounds.max))}
           aria-disabled=${this.disabled ? 'true' : 'false'}
           tabindex=${this.disabled ? '-1' : '0'}
+          @dblclick=${this.resetDivider}
           @pointerdown=${this.onPointerDown}
           @keydown=${this.onKeyDown}
         >

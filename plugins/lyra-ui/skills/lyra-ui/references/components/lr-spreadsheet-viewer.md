@@ -17,6 +17,8 @@
 
 ## `lr-spreadsheet-viewer`
 
+Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
+
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.

@@ -6,6 +6,7 @@ export * from '../lr-element-picker.js';
 export * from '../lr-export-button.js';
 export * from '../lr-format-bytes.js';
 export * from '../lr-format-date.js';
+export * from '../lr-format-duration.js';
 export * from '../lr-format-number.js';
 export * from '../lr-number-ticker.js';
 export * from '../lr-relative-time.js';

@@ -4,7 +4,7 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { styles } from './format.styles.js';
-import { formatNumber } from '../../../utilities/format.js';
+import { formatNumber, formatScaledUnit, type LyraSiPrefix } from '../../../utilities/format.js';
 import {
   numberFormatOptions,
   type LyraFormatCurrencyDisplay,
@@ -14,6 +14,8 @@ import {
 import { blankNumberConverter } from '../../../internal/converters.js';
 
 export type { LyraFormatCurrencyDisplay, LyraFormatNumberNotation, LyraFormatNumberType } from './format-options.js';
+
+export type LyraFormatNumberScale = 'none' | 'si';
 
 const INTEGER_DIGIT_BOUNDS = { minimum: 1, maximum: 21 } as const;
 const FRACTION_DIGIT_BOUNDS = { minimum: 0, maximum: 100 } as const;
@@ -32,6 +34,16 @@ export class LyraFormatNumber extends LyraElement {
   static override styles = [LyraElement.styles, styles];
   /** Number to format. A non-finite value renders the default slot instead. */
   @property({ converter: blankNumberConverter(0) }) value = 0;
+  /** Apply decimal SI prefixes to a caller-supplied unit symbol. */
+  @property() scale: LyraFormatNumberScale = 'none';
+  /** Base unit symbol for SI scaling, such as Wh or W. */
+  @property() unit = '';
+  /** Smallest allowed SI prefix. The empty string denotes the base unit. */
+  @property({ attribute: 'min-prefix' }) minPrefix: LyraSiPrefix = '';
+  /** Largest allowed SI prefix. */
+  @property({ attribute: 'max-prefix' }) maxPrefix: LyraSiPrefix = 'T';
+  /** Separator between amount and prefixed symbol, initially a narrow no-break space. */
+  @property({ attribute: 'unit-separator' }) unitSeparator = '\u202f';
   /** Formatting style: `'decimal'` (default), `'currency'` or `'percent'`. */
   @property() type: LyraFormatNumberType = 'decimal';
   /** ISO currency code. Removed or blank attributes format with the existing USD fallback. */
@@ -117,7 +129,7 @@ export class LyraFormatNumber extends LyraElement {
       [minimumSignificantDigits, maximumSignificantDigits] = [maximumSignificantDigits, minimumSignificantDigits];
     }
     const options = numberFormatOptions({
-      type: this.type,
+      type: this.scale === 'si' ? 'decimal' : this.type,
       notation: this.notation,
       currency: this.currency,
       currencyDisplay: this.currencyDisplay,
@@ -129,6 +141,14 @@ export class LyraFormatNumber extends LyraElement {
       minimumSignificantDigits,
       maximumSignificantDigits,
     });
+    if (this.scale === 'si') {
+      const scaled = formatScaledUnit(this.value, {
+        ...options, unit: this.unit, locale: this.effectiveLocale,
+        minPrefix: this.minPrefix ?? '', maxPrefix: this.maxPrefix ?? 'T',
+        unitSeparator: this.unitSeparator ?? '\u202f',
+      });
+      return scaled === undefined ? html`<slot></slot>` : bdi(scaled);
+    }
     // Guaranteed finite by the check below; routed through the shared helper anyway so this call
     // can never see a non-finite value even if the guard changes shape.
     let text = '';

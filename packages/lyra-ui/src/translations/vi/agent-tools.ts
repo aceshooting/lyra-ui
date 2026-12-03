@@ -147,7 +147,6 @@ const strings: LyraLocaleStrings = {
   toolCount: {
     other: '{count} công cụ',
   },
-  otherCategory: 'Khác',
   traceTree: 'Cây dấu vết',
   traceTreeSpanStatus: '{name} — {status}',
   traceTreeMetricLabel: '{label}: {value}',
@@ -162,7 +161,6 @@ const strings: LyraLocaleStrings = {
   tokensIn: 'Token đầu vào',
   tokensOut: 'Token đầu ra',
   cost: 'Chi phí',
-  duration: 'Thời lượng',
   spanWaterfall: 'Dòng thời gian span',
   spanStartedAtOffset: 'bắt đầu lúc +{value}',
   compareResponseA: 'Câu trả lời A',

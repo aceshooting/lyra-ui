@@ -166,3 +166,11 @@ it('qualifies generated hunk names with their file while several files render', 
   const names = [...el.shadowRoot!.querySelectorAll('[part="decision"]')].map((button) => button.getAttribute('aria-label'));
   expect(names).to.deep.equal(['Keep Change 1 in src/a.ts', 'Discard Change 1 in src/a.ts', 'Keep Change 1 in src/b.ts', 'Discard Change 1 in src/b.ts']);
 });
+
+it('keeps focus on the review when readonly removes a decision button', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${files}></lr-change-review>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-decision="keep"]')!);
+  el.readonly = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+});

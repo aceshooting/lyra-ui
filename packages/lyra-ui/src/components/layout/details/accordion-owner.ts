@@ -10,7 +10,8 @@ export type {
 } from './accordion-types.js';
 
 const owners = new WeakMap<object, unknown>();
-const stateControllers = new WeakMap<object, unknown>();
+type AccordionStateController = (expanded: boolean, announce: boolean, preflight?: () => boolean) => Promise<void>;
+const stateControllers = new WeakMap<object, AccordionStateController>();
 
 function ownerContext<TItem extends AccordionItemOwnerHost, TOwner extends object>(
   item: TItem
@@ -24,7 +25,7 @@ export function registerAccordionItemStateController<
   TItem extends AccordionItemOwnerHost
 >(
   item: TItem,
-  controller: (expanded: boolean, announce: boolean) => Promise<void>
+  controller: AccordionStateController
 ): void {
   stateControllers.set(item, controller);
 }
@@ -34,12 +35,10 @@ export function applyAccordionItemOwnerState<
 >(
   item: TItem,
   expanded: boolean,
-  announce: boolean
+  announce: boolean,
+  preflight?: () => boolean
 ): Promise<void> {
-  const controller = stateControllers.get(item) as
-    | ((expanded: boolean, announce: boolean) => Promise<void>)
-    | undefined;
-  return controller?.(expanded, announce) ?? Promise.resolve();
+  return stateControllers.get(item)?.(expanded, announce, preflight) ?? Promise.resolve();
 }
 
 export function bindAccordionItemOwner<

@@ -50,6 +50,13 @@ const strings: LyraLocaleStrings = {
   resizeColumn: 'Преоразмери колоната {label}',
   calendarPreviousMonth: 'Предишен месец',
   calendarNextMonth: 'Следващ месец',
+  calendarPreviousYear: 'Предишна година',
+  calendarNextYear: 'Следваща година',
+  calendarOpenMonth: 'Отвори {month}',
+  calendarDayEvents: {
+    one: '{count} събитие',
+    other: '{count} събития',
+  },
   paginationPage: 'Страница',
   paginationJumpToPage: 'Към страница {page}',
   paginationPageSize: 'Елементи на страница',

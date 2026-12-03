@@ -97,6 +97,7 @@ export type BadgeAttention = 'none' | 'pulse' | 'bounce';
  * @cssprop [--lr-badge-font-family=inherit] - The label font family (also used by `lr-tag`); unset, the label inherits the surrounding family. Useful for monospace version tags.
  * @cssprop [--lr-badge-font-weight=var(--lr-font-weight-medium)] - The badge's label font weight.
  * @cssprop [--lr-badge-line-height=var(--lr-line-height-compact)] - The badge's label line height.
+ * @cssprop [--lr-badge-padding-block=0] - Block padding of the badge or tag, including wrapped labels.
  * @cssprop [--lr-badge-padding-inline=var(--lr-space-s)] - The badge's inline padding. Each `size`
  * sets it to that step's inline padding.
  * @cssprop [--lr-badge-min-height=var(--lr-size-1-25rem)] - The badge's minimum block size. Each

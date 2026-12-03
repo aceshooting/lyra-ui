@@ -1,3 +1,4 @@
+import { deepActiveElementIn } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
@@ -656,7 +657,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (this.hasUpdated || !this.isConnected || this.hydratingServerShadow || this.replayingFocus) return false;
     const queued = this.pendingFocusOptions !== undefined;
     this.pendingFocusOptions = options ?? {};
-    this.queuedFocusOrigin = document.activeElement;
+    this.queuedFocusOrigin = deepActiveElementIn(this.ownerDocument);
     if (!queued) {
       this.interceptBlurWhileFocusPending();
       const replay = (): void => {
@@ -665,8 +666,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         this.cancelDeferredFocus();
         if (!pending) return;
         // Focus that moved elsewhere after the request is a newer intent; never steal it back.
-        const active = document.activeElement;
-        if (active !== origin && active !== null && active !== document.body) return;
+        const active = deepActiveElementIn(this.ownerDocument);
+        if (active !== origin && active !== null && active !== this.ownerDocument.body) return;
         // Replayed once: an update that never renders (`shouldUpdate()` false) must not requeue.
         this.replayingFocus = true;
         try {

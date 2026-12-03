@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Slajd ta’ qabel',
   pptxViewerNextSlide: 'Slajd li jmiss',
   pptxViewerSlideOf: 'Slajd {current} minn {total}',
+  openapiViewerTryIt: 'Ipprova',
   documentViewerLabel: 'Werrej tad-dokumenti',
   documentViewerMissingSanitizer: 'Dan il-werrej jeħtieġ il-pakkett fakultattiv "dompurify" installat biex juri l-kontenut b’mod sigur.',
   docxViewerLabel: 'Dokument Word',

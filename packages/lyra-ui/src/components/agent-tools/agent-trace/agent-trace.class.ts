@@ -245,6 +245,8 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
     super.connectedCallback();
     this.noticeInitialized = this.hasUpdated;
     this.previousSourceNotice = this.sourceNotice;
+    // Rebind controls invalidated on disconnect without refreshing the tree's source.
+    if (this.hasUpdated) super.requestUpdate();
   }
 
   override adoptedCallback(): void {

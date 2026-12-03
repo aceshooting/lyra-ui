@@ -23,14 +23,6 @@ import './lr-chat-composer.js';
 import './lr-empty.js';
 import { LyraAgentWorkspace } from './conversation/agent-workspace/agent-workspace.class.js';
 import { defineElement } from '../internal/prefix.js';
-import { defineLazyChildren } from '../internal/lazy-children.js';
+import './conversation/agent-workspace/agent-workspace-panels.js';
 
-// Each details panel registers the first time the workspace has data for it.
-defineLazyChildren('agent-workspace', {
-  'agent-run': () => import('./lr-agent-run.js'),
-  'tool-timeline': () => import('./lr-tool-timeline.js'),
-  'retrieval-results': () => import('./lr-retrieval-results.js'),
-  'grounding-summary': () => import('./lr-grounding-summary.js'),
-  'context-inspector': () => import('./lr-context-inspector.js'),
-});
 defineElement('agent-workspace', LyraAgentWorkspace);

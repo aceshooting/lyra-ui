@@ -131,3 +131,9 @@ export const MonospaceFont: StoryObj = {
     <lr-badge variant="brand">v2.0.0-rc.1</lr-badge>
   </div>`,
 };
+
+export const WrappedPadding: StoryObj = {
+  render: () => html`<div style="inline-size:8rem; --lr-badge-padding-block:var(--lr-space-xs)">
+    <lr-badge wrap>Awaiting additional information</lr-badge>
+  </div>`,
+};

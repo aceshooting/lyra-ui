@@ -29,9 +29,8 @@ A circular progress indicator with the same value contract as `lr-progress-bar`.
 `2.25rem` (`s`/`small`), `2.5rem` (`m`/`medium`),
 `3rem` (`l`/`large`), `3.5rem` (`xl`) — each value feeds `--lr-progress-ring-size`'s private
 default. An explicit `--lr-progress-ring-size` (or the upstream `--size` alias) still wins over
-every tier. Matching sibling `lr-progress-bar`'s own `size`, this ladder scales exactly one
-dimension — `--lr-progress-ring-track-width`/`--lr-progress-ring-indicator-width` and the center
-label's font size are untouched by it. Host
+every tier. The center label scales with the resolved diameter and ellipsizes within the opening.
+Track and indicator widths have independent tokens. Host
 `aria-label` takes precedence; otherwise the name falls back to `label`, visible default- or
 `label`-slot text when supplied, then the localized "Progress".
 Non-finite/out-of-range `value`/`max` are normalized (`max <= 0` falls

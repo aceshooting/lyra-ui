@@ -29,7 +29,7 @@ const MATRIX = [
 
 export const Default: StoryObj = {
   render: () => html`
-    <lr-chord
+    <lr-chord style="--lr-chord-label-max-size: 16rem"
       label="Requests shared between teams"
       description="Monthly request counts grouped by team pair"
       data-table-toggle

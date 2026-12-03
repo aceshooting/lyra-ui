@@ -9,13 +9,17 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 34 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-segmented-track-bg`, `--lr-segmented-track-border-color`, `--lr-segmented-track-height`, `--lr-segmented-track-min-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-segmented`
+
+With `label-display="visible"`, set `labelPlacement` to `start` (attribute `label-placement="start"`) to place the caption at the logical start of the track. The default `top` stacks it above. The start layout uses `--lr-form-control-label-inline-size` (30%) and stacks below `--lr-form-control-label-collapse-inline-size` (20rem). Set `--lr-segmented-color` to change resting unselected text independently of the caption, hint and selected segment. It defaults to `var(--lr-color-text-quiet)`.
+
+Call `focus(options)` to focus the enabled roving segment, `blur()` to release focus, or `click()` to activate it.
 
 Read `omittedItems` after assigning `items` for the number of input positions beyond the 256-position limit.
 

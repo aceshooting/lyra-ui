@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { compareNullable } from '../../../internal/sort-compare.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
@@ -692,7 +693,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.sourceSelectionEvent = undefined;
     this.selectionSource = value;
     const previous = this._selectedDocumentIds;
-    this._selectedDocumentIds = this.snapshotIds(Array.isArray(value) ? value : []);
+    this._selectedDocumentIds = this.snapshotIds(isRuntimeArray(value) ? value : []);
     this.requestUpdate('selectedDocumentIds', previous);
   }
 
@@ -723,7 +724,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     }
     this.tagFilterSource = value;
     const previous = this._tagFilter;
-    this._tagFilter = this.snapshotIds(Array.isArray(value) ? value : []);
+    this._tagFilter = this.snapshotIds(isRuntimeArray(value) ? value : []);
     this.requestUpdate('tagFilter', previous);
   }
 
@@ -1234,7 +1235,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     const someSelected =
       !allSelected &&
       visible.some((document) => selected.has(document.id));
-    return html`<lr-checkbox
+    return html`<lr-checkbox .strings=${this.strings}
       .checked=${allSelected}
       .indeterminate=${someSelected}
       aria-label=${this.localize(this.providerMode ? 'documentLibrarySelectPage' : 'documentLibrarySelectAll')}
@@ -1251,7 +1252,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   }
 
   private renderRowCheckbox(document: LibraryDocument, selected: ReadonlySet<string>): TemplateResult {
-    return html`<lr-checkbox
+    return html`<lr-checkbox .strings=${this.strings}
       .checked=${selected.has(document.id)}
       .disabled=${this.sourceSelectionBlocked}
       aria-label=${this.localize('documentLibrarySelectDocument', undefined, {
@@ -1410,7 +1411,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     return html`
       <div part="base" role="region" aria-label=${label}>
         <div part="toolbar">
-          <lr-input
+          <lr-input .strings=${this.strings}
             part="search"
             type="search"
             .size=${this.size ?? 'm'}
@@ -1423,7 +1424,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             @lr-change=${this.stopOwnedEvent}
           ></lr-input>
           ${tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0)
-            ? html`<lr-combobox
+            ? html`<lr-combobox .strings=${this.strings}
                 part="tag-filter"
                 multiple
                 .size=${this.size ?? 'm'}

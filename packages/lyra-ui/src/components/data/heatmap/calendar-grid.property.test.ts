@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { buildCalendarGrid, quartileBucket } from './calendar-grid.js';
+import { buildCalendarGrid, quartileBucket, recentCalendarWeeks } from './calendar-grid.js';
 
 const day = fc
   .record({ offset: fc.integer({ min: 0, max: 900 }), value: fc.integer({ min: -50, max: 50 }) })
@@ -46,6 +46,22 @@ describe('calendar grid properties', () => {
       const months = new Set(input.map((entry) => entry.date.slice(0, 7)));
       expect(grid.monthLabels.length, 'one label per month').to.equal(months.size);
       expect(new Set(grid.monthLabels.map((label) => label.label)).size, 'labels are distinct').to.equal(months.size);
+    }), propertyRuns());
+  });
+
+  it('keeps the newest weeks and rebases every retained date to the window', () => {
+    fc.assert(fc.property(days, firstDay, fc.integer({ min: 1, max: 130 }), (input, first, limit) => {
+      const grid = buildCalendarGrid(input, first, undefined, 'en');
+      const window = recentCalendarWeeks(grid, limit, undefined, 'en');
+      expect(window.weekCount).to.equal(Math.min(grid.weekCount, limit));
+      const firstWeek = grid.weekCount - window.weekCount;
+      expect(window.cells.map(cell => cell.date)).to.deep.equal(
+        grid.cells.filter(cell => cell.week >= firstWeek).map(cell => cell.date),
+      );
+      for (const cell of window.cells) {
+        const offset = (Date.parse(cell.date) - window.firstWeekStart.getTime()) / 86_400_000;
+        expect(cell.week * 7 + cell.weekday).to.equal(offset);
+      }
     }), propertyRuns());
   });
 

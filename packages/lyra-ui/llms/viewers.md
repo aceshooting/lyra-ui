@@ -1738,6 +1738,8 @@ prevents stale page/text/region work from scrolling or reporting success.
 
 ## `lr-spreadsheet-viewer`
 
+Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
+
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
@@ -3737,3 +3739,27 @@ These named interfaces and helper signatures are available to typed integrations
 ## `lr-docx-editor`
 
 Companion element from `@aceshooting/lyra-docs`: an in-browser `.docx` editor driven by a session from `createDocxSession()`. The package root registers nothing; import `@aceshooting/lyra-docs/docx/editor` and `@aceshooting/lyra-docs/docx/editor.css`. Its attributes, events, parts and custom properties are in `packages/lyra-docs/custom-elements.json` and the generated per-tag page; the foundation guide (`llms/shared.md`) covers command search, the review panels and toolbar placement.
+
+## `lr-openapi-viewer`
+
+The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
+
+**CSS parts:** `base` wraps the reference, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+
+The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
+Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
+readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
+readonly body: string; readonly signal: AbortSignal }`.
+
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at operation, parameter, request, response, example and schema entry points. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+
+```js
+viewer.operationFetcher = ({ method, path, signal }) => {
+  if (method === 'GET' && path === '/books') return fetch('/books', { signal });
+  return new Response(null, { status: 403 });
+};
+```
+
+With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
+
+The viewer admits up to 1,000 operations. Each operation displays up to 64 inherited and 64 operation parameters, 32 responses, 12 media types per body, four named examples per media type, and eight code samples. Oversized or cyclic examples have no preview.

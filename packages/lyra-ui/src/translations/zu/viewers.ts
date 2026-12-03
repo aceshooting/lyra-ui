@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Isilayidi esedlule',
   pptxViewerNextSlide: 'Isilayidi esilandelayo',
   pptxViewerSlideOf: 'Isilayidi {current} kwezingu-{total}',
+  openapiViewerTryIt: 'Kuzame',
   documentViewerLabel: 'Isibukeli sedokhumenti',
   documentViewerMissingSanitizer: 'Lesi sibukeli sidinga ukufakwa kwephakheji ethi "dompurify" ukuze sibonise ngokuphephile.',
   docxViewerLabel: 'Idokhumenti ye-Word',

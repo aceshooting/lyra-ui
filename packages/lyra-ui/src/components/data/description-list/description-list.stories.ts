@@ -1,0 +1,34 @@
+import { html } from 'lit';
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import '../../lr-description-list.js';
+
+const meta: Meta = {
+  title: 'Data/Description List',
+  component: 'lr-description-list',
+  tags: ['autodocs'],
+};
+
+export default meta;
+type Story = StoryObj;
+
+export const Details: Story = {
+  render: () => html`
+    <lr-description-list style="max-inline-size: 35rem" .items=${[
+      { label: 'Location', value: 'North campus' },
+      { label: 'Floor area (m²)', value: 5230 },
+      { label: 'Available rooms', value: 12 },
+      { label: 'Next inspection', value: '15 February' },
+    ]}></lr-description-list>
+  `,
+};
+
+export const RichDetails: Story = {
+  render: () => html`
+    <lr-description-list size="s" style="inline-size: 16rem">
+      <dt>Status</dt>
+      <dd><strong>Ready for review</strong></dd>
+      <dt>Inspection report</dt>
+      <dd><a href="#report">View report</a></dd>
+    </lr-description-list>
+  `,
+};

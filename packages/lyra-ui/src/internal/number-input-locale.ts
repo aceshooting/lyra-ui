@@ -12,7 +12,7 @@
  * `en`, where `10,24` is rejected rather than read as one thousand and twenty-four.
  */
 
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getNumberFormat } from './intl-cache.js';
 
 /** Separators and digits a locale uses, derived from `Intl.NumberFormat`. */
 interface LocaleNumberSymbols {

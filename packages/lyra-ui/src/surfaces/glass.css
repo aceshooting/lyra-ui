@@ -44,8 +44,10 @@
 }
 
 @layer lr-theme-preset.surface {
-  :where(.lr-surface-chrome) {
+  :where(.lr-surface-chrome:not(dialog, [popover])) {
     position: relative;
+  }
+  :where(.lr-surface-chrome) {
     color: var(--lr-color-text);
     --_lr-surface-default-blur: 12px;
     --_lr-surface-default-maximum-blur: 16px;

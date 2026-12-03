@@ -112,7 +112,7 @@ export interface LyraRetrievalSearchEventMap {
  *   non-empty host `aria-label` makes the host the sole overall owner.
  * @csspart row - The row holding the query field, mode selector, and submit/cancel button.
  * @csspart query - The query `<lr-input type="search">`.
- * @csspart mode - The vector/keyword/hybrid `<lr-segmented>`.
+ * @csspart mode - The vector/keyword/hybrid `<lr-segmented>`. Omitted while `withoutMode` is set.
  * @cssprop [--lr-retrieval-search-submit-min-height=var(--lr-icon-button-size)] - Minimum height of
  *   the submit button. A `size` tier raises it to that tier's shared form-control height; the
  *   shared tappable-target minimum always stays underneath, so no tier can shrink the button past
@@ -208,6 +208,10 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     this.requestUpdate('mode', old);
   }
 
+  /** Omits the retrieval mode selector, for a plain text search or filter. `mode` still travels in
+   *  the `lr-search` detail. Defaults to `false`. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-mode' }) withoutMode = false;
+
   /** Arbitrary metadata filters, rendered as removable `"{key}: {value}"` chips. Controlled --
    *  reassign to change what's shown; see the class doc's "update, then emit" round-trip. */
   @property({ attribute: false }) filters: Readonly<Record<string, unknown>> =
@@ -288,6 +292,13 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     this.searchGeneration += 1;
     this.wasEmptyPresented = false;
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has('withoutMode') && this.withoutMode && shadowFocusTarget(this)?.matches('[part="mode"]')) {
+      this.renderRoot.querySelector<HTMLElement>('[part="query"]')?.focus();
+    }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -478,7 +489,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
         aria-label=${label ?? nothing}
       >
         <div part="row">
-          <lr-input
+          <lr-input .strings=${this.strings}
             part="query"
             type="search"
             clearable
@@ -497,16 +508,18 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
                mode selector and the query input resolve their height from the shared
                --lr-form-control-height ladder, and the submit button's own rule tracks the same
                tier. Sizing any one of them alone is what makes the row ragged. -->
-          <lr-segmented
-            part="mode"
-            .size=${this.size ?? 'm'}
-            .items=${this.modeItems()}
-            .value=${this.mode}
-            label=${this.localize('retrievalModeLabel')}
-            @lr-change-request=${this.stopOwnedEvent}
-            @lr-change=${this.onModeChange}
-            @lr-activate=${this.stopOwnedEvent}
-          ></lr-segmented>
+          ${this.withoutMode
+            ? nothing
+            : html`<lr-segmented .strings=${this.strings}
+                part="mode"
+                .size=${this.size ?? 'm'}
+                .items=${this.modeItems()}
+                .value=${this.mode}
+                label=${this.localize('retrievalModeLabel')}
+                @lr-change-request=${this.stopOwnedEvent}
+                @lr-change=${this.onModeChange}
+                @lr-activate=${this.stopOwnedEvent}
+              ></lr-segmented>`}
           <button part="submit" type="button" @click=${this.onSubmitClick}>
             ${this.loading ? this.localize('cancel') : this.localize('search')}
           </button>

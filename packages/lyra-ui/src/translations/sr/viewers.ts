@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'Претходни слајд',
   pptxViewerNextSlide: 'Следећи слајд',
   pptxViewerSlideOf: 'Слајд {current} од {total}',
+  openapiViewerTryIt: 'Испробај',
   documentViewerLabel: 'Прегледач докумената',
   documentViewerMissingSanitizer: 'За безбедан приказ овом прегледачу потребан је инсталиран опциони пакет „dompurify“.',
   docxViewerLabel: 'Word документ',

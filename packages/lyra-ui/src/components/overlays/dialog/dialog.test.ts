@@ -1,9 +1,11 @@
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-dialog.js';
 import '../../lr-input.js';
 import '../../lr-drawer.js';
+import '../../lr-select.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import { setAnimation } from '../../../utilities/animation-registry.js';
 import { toRgba } from '../../../../test/color-contrast.js';
@@ -1474,6 +1476,36 @@ describe('initial focus', () => {
     el.close('api');
   });
 
+  it('focuses an autofocus select appended in the same task as show()', async () => {
+    const dialog = await fixture<LyraDialog>(html`<lr-dialog label="Edit"></lr-dialog>`);
+    const select = document.createElement('lr-select');
+    select.setAttribute('autofocus', '');
+    select.setAttribute('label', 'Category');
+    dialog.append(select);
+    void dialog.show();
+    await waitUntil(() => Boolean(select.shadowRoot?.activeElement) && document.activeElement === select);
+    await dialog.close('api');
+  });
+
+  it('retries a marked custom control after its first render without stealing a later focus move', async () => {
+    for (const move of [false, true]) {
+      const dialog = await fixture<LyraDialog>(html`<lr-dialog label="Edit">
+        <button>Fallback</button><button>Other</button><dialog-pending-field autofocus style="display:inline-block;min-inline-size:2rem;min-block-size:1rem"></dialog-pending-field>
+      </lr-dialog>`);
+      const field = dialog.querySelector('dialog-pending-field')!;
+      const shadow = field.attachShadow({ mode: 'open' });
+      void dialog.show();
+      await dialog.updateComplete;
+      expect(document.activeElement === dialog.querySelector('button')).to.equal(true);
+      const input = document.createElement('input');
+      shadow.append(input);
+      if (move) await focusByKeyboard(dialog.querySelectorAll('button')[1]!);
+      await nextFrame();
+      expect(shadow.activeElement === input).to.equal(!move);
+      await dialog.close('api');
+    }
+  });
+
   it('falls back to the first focusable element when nothing is marked (regression)', async () => {
     const el = (await fixture(
       html`<lr-dialog label="Untitled"><button>first</button><button>second</button></lr-dialog>`,
@@ -2509,3 +2541,67 @@ describe('close-button__button part alias', () => {
   }
 });
 
+
+it('shares the dialog transition completion with lifecycle listeners', async () => {
+  const el = await fixture<LyraDialog>(html`<lr-dialog label="Details"></lr-dialog>`);
+  for (const action of ['show', 'hide'] as const) {
+    let nested: Promise<void> | undefined;
+    el.addEventListener(`lr-${action}`, () => { nested = el[action](); }, { once: true });
+    const outer = el[action]();
+    expect(nested === outer).to.equal(true);
+    expect(el[action]() === outer).to.equal(true);
+    await outer;
+    expect(el.open).to.equal(action === 'show');
+  }
+  let shown = false;
+  el.addEventListener('lr-after-show', () => { shown = true; }, { once: true });
+  const opening = el.show();
+  el.addEventListener('lr-hide', event => event.preventDefault(), { once: true });
+  const refused = el.hide();
+  expect(el.show() === opening, 'a veto preserves the accepted transition').to.equal(true);
+  await Promise.all([opening, refused]);
+  expect(shown).to.equal(true);
+  await el.hide();
+  let vetoed: Promise<void> | undefined;
+  el.addEventListener('lr-show', event => { vetoed = el.show(); event.preventDefault(); }, { once: true });
+  const result = el.show();
+  expect(result === vetoed).to.equal(true);
+  await result;
+  expect(el.open).to.equal(false);
+});
+
+it('shares the drawer transition completion with lifecycle listeners', async () => {
+  const el = await fixture<LyraDialog>(html`<lr-drawer label="Details"></lr-drawer>`);
+  for (const action of ['show', 'hide'] as const) {
+    let nested: Promise<void> | undefined;
+    el.addEventListener(`lr-${action}`, () => { nested = el[action](); }, { once: true });
+    const outer = el[action]();
+    expect(nested === outer).to.equal(true);
+    expect(el[action]() === outer).to.equal(true);
+    await outer;
+    expect(el.open).to.equal(action === 'show');
+  }
+  let vetoed: Promise<void> | undefined;
+  el.addEventListener('lr-show', event => { vetoed = el.show(); event.preventDefault(); }, { once: true });
+  const result = el.show();
+  expect(result === vetoed).to.equal(true);
+  await result;
+  expect(el.open).to.equal(false);
+});
+
+it('honors removal of the autofocus mark while a shadow field finishes rendering', async () => {
+  const dialog = await fixture<LyraDialog>(html`<lr-dialog label="Review">
+    <button>Continue</button><dialog-pending-section autofocus
+      style="display:inline-block;min-inline-size:2rem;min-block-size:1rem"></dialog-pending-section></lr-dialog>`);
+  const field = dialog.querySelector('dialog-pending-section')!;
+  const shadow = field.attachShadow({ mode: 'open' });
+  void dialog.show();
+  await dialog.updateComplete;
+  expect(document.activeElement === dialog.querySelector('button')).to.equal(true);
+  field.removeAttribute('autofocus');
+  shadow.append(document.createElement('input'));
+  await nextFrame();
+  expect(shadow.activeElement === null).to.equal(true);
+  expect(document.activeElement === dialog.querySelector('button')).to.equal(true);
+  await dialog.close('api');
+});

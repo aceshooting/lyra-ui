@@ -117,7 +117,6 @@ export const LYRA_DEFAULT_contextInspectorTruncatedCount: LyraMessage = {
   };
 export const LYRA_DEFAULT_cost: LyraMessage = 'Cost';
 export const LYRA_DEFAULT_deny: LyraMessage = 'Deny';
-export const LYRA_DEFAULT_duration: LyraMessage = 'Duration';
 export const LYRA_DEFAULT_edit: LyraMessage = 'Edit';
 export const LYRA_DEFAULT_evalDatasetAddExample: LyraMessage = 'Add example';
 export const LYRA_DEFAULT_evalDatasetColumnExpectedOutput: LyraMessage = 'Expected output';
@@ -165,7 +164,6 @@ export const LYRA_DEFAULT_mcpAppLabel: LyraMessage = 'Interactive app';
 export const LYRA_DEFAULT_mcpAppLoading: LyraMessage = 'Loading interactive app…';
 export const LYRA_DEFAULT_mcpAppUnavailable: LyraMessage = 'This interactive app could not be loaded.';
 export const LYRA_DEFAULT_noMatchesQuery: LyraMessage = 'No tools match "{query}".';
-export const LYRA_DEFAULT_otherCategory: LyraMessage = 'Other';
 export const LYRA_DEFAULT_permissionGrantAllowOnce: LyraMessage = 'Allow once';
 export const LYRA_DEFAULT_permissionGrantAllowSession: LyraMessage = 'Allow for this session';
 export const LYRA_DEFAULT_permissionGrantLabel: LyraMessage = 'Permission request';

@@ -743,7 +743,9 @@ Further custom properties:
 - `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`): Border shorthand of the header's bottom rule; `none` removes it. The footer rule keeps `--lr-dialog-divider-color`.
 - `--lr-dialog-heading-line-height` (default `inherit`): Line height of the visible header title.
 
-## `lr-dialog` / `confirm()`
+## `lr-dialog`
+
+Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus. / `confirm()`
 
 General-purpose modal/overlay plus a promise-based confirmation helper built on top of it.
 
@@ -1364,7 +1366,9 @@ the chip reads those generic slots and never names a variant, and sets its borde
 `--lr-chip-pressed-border-color` (border color while pressed/selected — falls back to
 `--lr-chip-accent`), `--lr-chip-pressed-bg` (background color while pressed/selected — falls
 back to `--lr-chip-bg`; a selected chip's hover/press wash mixes from it, an unselected toggleable
-chip's from `--lr-chip-bg`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
+chip's from `--lr-chip-bg`),
+`--lr-chip-border-width` (default `var(--lr-border-width-thin)`) and `--lr-chip-line-height`
+(default `var(--lr-line-height-snug)`), the density quintet `--lr-chip-font-size`, `--lr-chip-padding-block`,
 `--lr-chip-padding-inline`, `--lr-chip-gap`, `--lr-chip-icon-size` (all five have private defaults
 that follow each `size`, so setting one on the element or a theme ancestor remains authoritative; the
 `m` defaults are `--lr-font-size-sm` / `--lr-size-0-25rem` / `--lr-space-s` / `--lr-space-xs` /
@@ -1719,6 +1723,8 @@ from the shared positioner and caps its dimensions to the measured available spa
 
 ## `lr-popover`
 
+Set `group="toolbar"` on popovers and dropdowns to coordinate openings across shadow roots in the same document. Opening a member closes open peers with the same nonempty name through cancelable `lr-hide`, without returning focus to their triggers. A veto keeps the newcomer closed. A nested member keeps its enclosing popover or dropdown open. Changing a name applies to subsequent openings.
+
 A click-triggered, light-dismiss floating surface positioned with the shared Floating UI positioner.
 
 An open lr-popover repositions when its effective host or inherited text direction changes,
@@ -2002,7 +2008,7 @@ Removing the sole connected direct anchor or sole interaction anchor from an ope
 structural teardown: it force-closes even if an `lr-hide` listener would veto an ordinary close. If
 a live slotted/`for` positioning fallback remains, the popover rebinds to it and stays open instead.
 
-Public DOM-anchored `lr-popover` instances form a same-root singleton. A later ordinary `show()`
+Ungrouped public DOM-anchored `lr-popover` instances form a same-root singleton. A later ordinary `show()`
 first requests the existing peer's cancelable close and remains closed if that peer vetoes. Initial
 open markup stays lifecycle-silent: after the hydration-safe first-render boundary, the
 later-connected instance wins and the earlier peer closes structurally without a veto or lifecycle
@@ -2024,7 +2030,7 @@ method-promise settlement.
 **Slots:** `trigger` (the interactive element that toggles the popover), default (popover content;
 an enabled, non-inert descendant with `data-popover="close"` closes its nearest owning popover).
 
-**CSS parts:** `trigger`; `popup dialog popup__popup`; `content body`;
+**CSS parts:** `close-button` (localized dismiss action shown when `closable` is set), `trigger`; `popup dialog popup__popup`; `content body`;
 `arrow popup__arrow` (rendered unless suppressed); and `hover-bridge` (the invisible quad, rendered
 only while a `hover` popover with `hover-bridge` set is open). Names grouped together are aliases on
 the same node. The arrow's part attribute also carries the **resolved side** as a second token — `arrow-top`,
@@ -2039,7 +2045,10 @@ popup shrink-wraps) is an assertive popup width; with it set and no maximum give
 falls back to that width instead of `20rem`, and the available viewport space is always a hard
 limit. `--lr-overlay-min-inline-size` (default `0px`) floors the popup for short content, itself
 capped by the available space. `--lr-overlay-content-padding` (default `var(--lr-space-m)`) pads
-`[part~="content"]`. Rendering the arrow switches `[part~="popup"]` to
+`[part~="content"]`. Set `--lr-overlay-content-max-block-size` to cap and scroll that content with or
+without an arrow. Set `closable` (default `false`) to keep a localized `close-button` above the
+scrolling content. It follows `hide()` for the cancelable close lifecycle and focus return.
+Rendering the arrow switches `[part~="popup"]` to
 `overflow: visible` so it is not clipped, moving the scroll container onto `[part~="content"]`.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):
@@ -2110,6 +2119,8 @@ or to remember it on every new one:
 ```
 
 ## `lr-tooltip`
+
+A tooltip attached with `for` occupies no toolbar slot when it has no slotted trigger. A trigger reporting `aria-expanded="true"` on its host or focus control suppresses the tooltip until the next interaction after collapse.
 
 The bubble paints from `--lr-tooltip-bg` and deliberately sits outside the shared overlay-surface family: it
 advertises `--lr-overlay-surface` and `--lr-overlay-border` only because its rules live in the stylesheet module
@@ -2354,6 +2365,10 @@ graph.addEventListener("click", (event) => {
 ```
 
 ## `lr-dropdown`
+
+Set `closable` to show the inherited `close-button` action. Use `--lr-overlay-content-max-block-size` to cap the scrollable content height with or without an arrow.
+
+Set `group="toolbar"` on popovers and dropdowns to coordinate openings across shadow roots in the same document. Opening a member closes open peers with the same nonempty name through cancelable `lr-hide`, without returning focus to their triggers. A veto keeps the newcomer closed. A nested member keeps its enclosing popover or dropdown open. Changing a name applies to subsequent openings.
 
 The complete mapped action-menu component. The public element remains a Popover-style trigger plus
 positioned popup shell; the shell is presentation-only, and its contained `lr-menu` is the sole
@@ -2905,9 +2920,8 @@ A circular progress indicator with the same value contract as `lr-progress-bar`.
 `2.25rem` (`s`/`small`), `2.5rem` (`m`/`medium`),
 `3rem` (`l`/`large`), `3.5rem` (`xl`) — each value feeds `--lr-progress-ring-size`'s private
 default. An explicit `--lr-progress-ring-size` (or the upstream `--size` alias) still wins over
-every tier. Matching sibling `lr-progress-bar`'s own `size`, this ladder scales exactly one
-dimension — `--lr-progress-ring-track-width`/`--lr-progress-ring-indicator-width` and the center
-label's font size are untouched by it. Host
+every tier. The center label scales with the resolved diameter and ellipsizes within the opening.
+Track and indicator widths have independent tokens. Host
 `aria-label` takes precedence; otherwise the name falls back to `label`, visible default- or
 `label`-slot text when supplied, then the localized "Progress".
 Non-finite/out-of-range `value`/`max` are normalized (`max <= 0` falls
@@ -3084,7 +3098,7 @@ _Surface — what `appearance` routes onto the box_: `--lr-badge-fill` (default
 palette.
 
 _Density and shape:_ `--lr-badge-font-size` (default `var(--lr-font-size-sm)`),
-`--lr-badge-font-family` (default `inherit`; shared by `lr-tag`, e.g. `var(--lr-font-mono)` for version tags) sets the label font family, `--lr-badge-font-weight` (default `var(--lr-font-weight-medium)`) and `--lr-badge-line-height` (default `var(--lr-line-height-compact)`) set the label's weight and line height; `--lr-badge-padding-inline` (default `var(--lr-space-s)`) and `--lr-badge-min-height` (default
+`--lr-badge-font-family` (default `inherit`; shared by `lr-tag`, e.g. `var(--lr-font-mono)` for version tags) sets the label font family, `--lr-badge-font-weight` (default `var(--lr-font-weight-medium)`) and `--lr-badge-line-height` (default `var(--lr-line-height-compact)`) set the label's weight and line height; `--lr-badge-padding-block` (default `0`) adds space above and below wrapped labels on badges and tags. `--lr-badge-padding-inline` (default `var(--lr-space-s)`) and `--lr-badge-min-height` (default
 `var(--lr-size-1-25rem)`) — the trio each private effective-size rule rewrites to that step's font size,
 inline padding and minimum block size; the `m` defaults above exactly reproduce the pre-`size` fixed
 badge treatment. `--lr-badge-gap` (default `var(--lr-space-2xs)`) is the space between
@@ -3793,4 +3807,50 @@ trigger.
 <lr-stat label="Uptime" value="99.95" unit="%">
   <lr-help slot="actions">Share of one-minute probes that succeeded this month.</lr-help>
 </lr-stat>
+```
+
+## `lr-notification-list`
+
+Displays a persistent inbox with readable unread markers, actor and excerpt text, localized
+relative timestamps, and individual and bulk read actions. Rows follow caller order. The first
+occurrence of each nonblank ID wins.
+
+- `items: readonly NotificationListItem[] = []` (property only) holds a snapshot of
+  `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;
+  readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
+  readonly href?: string; readonly variant?: LyraVariant }` records. A timestamp can be a
+  date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
+  variant applies to the unread badge and Open action.
+- `label?: string` supplies the visible panel label and accessible name. The default is localized.
+- `unreadCount: number` is a read-only count of displayed unread items for an external badge.
+- The `empty` slot replaces the default blank-state message.
+
+**Events:**
+- Non-cancelable `lr-notification-read-request` carries a frozen `NotificationReadRequestDetail { readonly ids: readonly string[] }` for one unread notification or all
+  displayed unread notifications. Apply the change to your data and assign a new `items` array.
+- Cancelable `lr-notification-open` carries `NotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
+  native link navigation. Call `preventDefault()` when using application routing. Rows without
+  an accepted URL expose Open as a button for application-defined handling.
+
+**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `title`,
+`metadata`, `excerpt`, `unread-marker`, and `empty`.
+
+```ts
+import '@aceshooting/lyra-ui/components/lr-notification-list.js';
+
+const inbox = document.querySelector('lr-notification-list')!;
+inbox.items = [
+  {
+    id: 'review',
+    title: 'Design review completed',
+    actor: 'Alex Chen',
+    createdAt: Date.now(),
+    read: false,
+    href: '/reviews/design',
+  },
+];
+inbox.addEventListener('lr-notification-read-request', ({ detail: { ids } }) => {
+  const readIds = new Set(ids);
+  inbox.items = inbox.items.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
+});
 ```

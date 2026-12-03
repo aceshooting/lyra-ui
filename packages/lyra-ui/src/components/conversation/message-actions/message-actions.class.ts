@@ -255,6 +255,7 @@ export interface LyraMessageActionsEventMap {
  *   request, including thumbs-only choices. Its frozen detail includes a nonblank `submissionId`;
  *   when prevented, pass that exact ID to `finalizePendingSubmit()` or
  *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
+ * @cssprop [--lr-message-actions-gap=var(--lr-space-2xs)] - Gap between message actions.
  * @csspart base - The toolbar (`role="toolbar"`).
  * @csspart copy-button - The embedded `lr-copy-button`.
  * @csspart regenerate-button - The built-in regenerate action, a composed `<lr-icon-button>` as of

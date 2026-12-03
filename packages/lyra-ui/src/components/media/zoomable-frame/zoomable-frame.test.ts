@@ -31,6 +31,14 @@ async function eventually(condition: () => boolean): Promise<void> {
   await waitUntil(condition, 'condition never became true', { timeout: 3000 });
 }
 
+async function loadedInlineRoot(frame: HTMLIFrameElement): Promise<HTMLElement> {
+  await eventually(() =>
+    frame.contentDocument?.readyState === 'complete' &&
+    frame.contentDocument.body?.textContent === 'Inline preview'
+  );
+  return frame.contentDocument!.documentElement;
+}
+
 describe('mapped iframe surface', () => {
   it('forwards src, fullscreen, loading, referrer policy, and sandbox to a named iframe', async () => {
     const el = await fixture<LyraZoomableFrame>(html`
@@ -652,7 +660,8 @@ describe('navigation lifecycle and theme sync', () => {
       await el.updateComplete;
       expect(frameOf(el) === oldFrame).to.equal(false);
       expect(frameOf(el).getAttribute('sandbox')).to.equal('allow-same-origin');
-      await eventually(() => el.contentDocument?.documentElement?.getAttribute('data-lr-theme') === 'dark');
+      const childRoot = await loadedInlineRoot(frameOf(el));
+      await eventually(() => childRoot.getAttribute('data-lr-theme') === 'dark');
       el.withThemeSync = false;
       await el.updateComplete;
       expect(el.contentDocument?.documentElement.getAttribute('data-lr-theme')).to.equal(null);
@@ -667,9 +676,10 @@ describe('navigation lifecycle and theme sync', () => {
     const el = await fixture<LyraZoomableFrame>(html`
       <lr-zoomable-frame with-theme-sync sandbox="allow-same-origin" .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
     `);
-    el.style.setProperty(token, 'blue');
-    await eventually(() => el.contentDocument?.documentElement?.style.getPropertyValue(token) === 'blue');
     const oldFrame = frameOf(el);
+    const oldRoot = await loadedInlineRoot(oldFrame);
+    el.style.setProperty(token, 'blue');
+    await eventually(() => oldRoot.style.getPropertyValue(token) === 'blue');
     el.withThemeSync = false;
     el.srcdoc = '<html style="--lr-theme-preview-accent: red"><body>Replacement preview</body></html>';
     await el.updateComplete;
@@ -695,22 +705,21 @@ describe('navigation lifecycle and theme sync', () => {
         <lr-zoomable-frame with-theme-sync .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
       `);
       const frame = frameOf(el);
-      frame.dispatchEvent(new Event('load'));
-      const childRoot = (): HTMLElement | null => frame.contentDocument?.documentElement ?? null;
-      await eventually(() => childRoot()?.classList.contains('lr-dark') === true);
-      expect(childRoot()?.classList.contains('unrelated-class') ?? false).to.be.false;
-      expect(childRoot()?.getAttribute('data-lr-theme') ?? null).to.equal('dark');
+      const childRoot = await loadedInlineRoot(frame);
+      await eventually(() => childRoot.classList.contains('lr-dark') === true);
+      expect(childRoot.classList.contains('unrelated-class')).to.be.false;
+      expect(childRoot.getAttribute('data-lr-theme')).to.equal('dark');
 
       root.setAttribute('data-lr-theme', 'high-contrast');
-      await eventually(() => childRoot()?.getAttribute('data-lr-theme') === 'high-contrast');
+      await eventually(() => childRoot.getAttribute('data-lr-theme') === 'high-contrast');
 
       root.classList.remove('lr-dark');
       root.classList.add('lr-light');
       root.setAttribute('data-lr-theme', 'light');
       await eventually(() =>
-        childRoot()?.classList.contains('lr-dark') === false &&
-        childRoot()?.classList.contains('lr-light') === true &&
-        childRoot()?.getAttribute('data-lr-theme') === 'light'
+        childRoot.classList.contains('lr-dark') === false &&
+        childRoot.classList.contains('lr-light') === true &&
+        childRoot.getAttribute('data-lr-theme') === 'light'
       );
     } finally {
       if (previousClass === null) root.removeAttribute('class');
@@ -731,12 +740,11 @@ describe('navigation lifecycle and theme sync', () => {
         <lr-zoomable-frame with-theme-sync .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
       `);
       const frame = frameOf(el);
-      frame.dispatchEvent(new Event('load'));
-      const childRoot = (): HTMLElement | null => frame.contentDocument?.documentElement ?? null;
-      await eventually(() => childRoot()?.style.getPropertyValue(property) === 'rgb(12, 34, 56)');
+      const childRoot = await loadedInlineRoot(frame);
+      await eventually(() => childRoot.style.getPropertyValue(property) === 'rgb(12, 34, 56)');
 
       root.style.removeProperty(property);
-      await eventually(() => childRoot()?.style.getPropertyValue(property) === '');
+      await eventually(() => childRoot.style.getPropertyValue(property) === '');
     } finally {
       if (previousValue) root.style.setProperty(property, previousValue, previousPriority);
       else root.style.removeProperty(property);
@@ -754,7 +762,7 @@ describe('navigation lifecycle and theme sync', () => {
         <lr-zoomable-frame .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
       `);
       el.style.setProperty(property, 'rgb(20, 40, 60)');
-      const childRoot = frameOf(el).contentDocument!.documentElement;
+      const childRoot = await loadedInlineRoot(frameOf(el));
       childRoot.removeAttribute(attribute);
       childRoot.style.removeProperty(property);
 
@@ -803,7 +811,7 @@ describe('navigation lifecycle and theme sync', () => {
         <lr-zoomable-frame .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
       `);
       const frame = frameOf(el);
-      const childRoot = frame.contentDocument!.documentElement;
+      const childRoot = await loadedInlineRoot(frame);
       childRoot.classList.add('lr-light');
       childRoot.setAttribute('data-lr-theme', 'embedded-dark');
       childRoot.setAttribute('data-theme', 'embedded-theme');
@@ -814,7 +822,6 @@ describe('navigation lifecycle and theme sync', () => {
 
       el.withThemeSync = true;
       await el.updateComplete;
-      frame.dispatchEvent(new Event('load'));
       await eventually(() =>
         childRoot.classList.contains('lr-dark') &&
         childRoot.getAttribute('data-lr-theme') === 'host-dark' &&
@@ -864,12 +871,11 @@ describe('navigation lifecycle and theme sync', () => {
       <lr-zoomable-frame .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
     `);
     const firstFrame = frameOf(el);
+    const childRoot = await loadedInlineRoot(firstFrame);
     el.withThemeSync = true;
     await el.updateComplete;
-    firstFrame.dispatchEvent(new Event('load'));
-    await el.updateComplete;
     const state = (el as unknown as { themeSyncState?: { target: Node } }).themeSyncState;
-    expect(state?.target === firstFrame.contentDocument!.documentElement).to.be.true;
+    expect(state?.target === childRoot).to.be.true;
 
     // Navigating replaces the iframe (keyed on navigationGeneration) before it ever fires its own
     // 'load' event -- disabling sync in the same update batch must find restoreTheme()'s tracked
@@ -1191,6 +1197,7 @@ it('draws the frame and toolbar edges in the subtle border tier while the zoom b
 
 it('copies inherited theme properties without scanning standard CSS declarations', async () => {
   const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>`);
+  const childRoot = await loadedInlineRoot(frameOf(el));
   const key = '--lr-theme-frame-accent';
   el.style.setProperty(key, 'teal');
   const getStyle = window.getComputedStyle;
@@ -1210,7 +1217,7 @@ it('copies inherited theme properties without scanning standard CSS declarations
   try {
     el.withThemeSync = true;
     await el.updateComplete;
-    expect(frameOf(el).contentDocument!.documentElement.style.getPropertyValue(key)).to.equal('teal');
+    expect(childRoot.style.getPropertyValue(key)).to.equal('teal');
     expect(standardReads).to.be.lessThan(10);
   } finally {
     window.getComputedStyle = getStyle;

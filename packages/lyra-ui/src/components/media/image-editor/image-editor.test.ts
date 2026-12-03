@@ -66,6 +66,22 @@ describe('<lr-image-editor>', () => {
     expect(root.querySelector<HTMLSelectElement>('[name="preset"]')!.value).to.equal('custom');
   });
 
+  it('emits one editor change when a localized adjustment is committed', async () => {
+    const { el, root } = await gradientEditor();
+    el.locale = 'en-u-nu-arab';
+    await el.updateComplete;
+    const field = root.querySelector('[name="exposure-number"]')!;
+    await waitUntil(() => Boolean(field.shadowRoot?.querySelector('input')));
+    const input = field.shadowRoot!.querySelector('input')!;
+    const details: unknown[] = [];
+    el.addEventListener('lr-change', event => details.push(event.detail));
+    input.value = '٩';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(details).to.deep.equal([{ editState: el.editState }]);
+    expect(el.editState.adjustments?.exposure).to.equal(9);
+  });
+
   it('rotates the displayed crop after a flip and keeps the chosen aspect selected', async () => {
     const { el, root, setControl, color } = await gradientEditor();
     await setControl('aspect', String(4 / 3), 'change');

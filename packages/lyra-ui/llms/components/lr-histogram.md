@@ -17,6 +17,8 @@
 
 ## `lr-histogram`
 
+The inherited `sampling` attribute controls plot admission for the effective category bar chart. Set it to `none` for unsampled marks within the 10,000-position ceiling. The generated table keeps its independent row budget.
+
 Bins numeric values or categorized samples and renders the counts as a bar chart (extends `LyraChart`,
 `type` fixed to `'bar'`).
 
@@ -49,6 +51,14 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   example, `[0, 20, 60, 100]` gives [0, 20), [20, 60), and [60, 100]. Values outside the
   domain are excluded and empty intervals keep their positions. Invalid boundaries show the
   unavailable state. Clear the property to restore automatic equal-width bins.
+- `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
+  `(lower, upper, upperInclusive) => string` for the category labels of automatic, fixed and
+  prepared histogram bins. The callback receives exact numeric bounds. The lower edge is inclusive
+  and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
+  An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
+  uses the locale's usual range label. A prepared distribution uses default labels for all bins if
+  its combined label and identifier metadata would exceed 65,536 UTF-16 code units.
 - `categoryColors: readonly (readonly [category: string, color: string])[] = []` maps exact
   sample category names to CSS colors. For example, `[['Morning', 'steelblue'], ['Afternoon', 'darkorange']]`
   keeps those colors when filtering or reordering samples. With a valid partial map, other
@@ -132,7 +142,7 @@ Unreadable positions are treated as invalid and do not block later queued append
   together with whole-source valid/invalid counts and observed range; they are not invented bars.
   Existing point/datum activation keeps the bin index and frequency.
 - Assignment or explicit keyless `requestUpdate()` recaptures mutable descriptors, including
-  same-reference assignments and coalesced updates. Locale and series-label changes rebuild
+  same-reference assignments and coalesced updates. Locale, series-label and bin formatter changes rebuild
   bounded labels. Replacing a same-locale catalog requires explicit `requestUpdate()`.
   Distribution assignment cancels unfinished raw appends; raw append methods are inactive while
   it is supplied. Clearing it restores the previous raw values without stale queued commits.
@@ -161,6 +171,11 @@ also not emitted by this fixed-bar specialist: inherited spatial `preparedData` 
 and `distribution` supplies bin categories rather than a spatial route.
 
 **Slots:** default JSON configuration script, `data-table`, `center`.
+
+Both histogram renderers accept `slot="data-table"` as a replacement for the generated data
+alternative and expose the same `data-table` and `data-table-toggle` parts. Without
+`with-data-table`, the alternative is assistive-only. Set `data-table-toggle` to let a reader
+reveal it. Removing the supplied table restores the generated alternative.
 
 **CSS parts:** `base`, `plot`, `canvas`, `legend`, `legend-item`, `legend-item-hidden`, `legend-swatch`,
 `sync-crosshair` (inherited decorative category line during synchronization; the native canvas

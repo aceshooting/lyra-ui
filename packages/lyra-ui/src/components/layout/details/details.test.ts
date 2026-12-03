@@ -2146,3 +2146,32 @@ describe("scrollable content", () => {
     await expect(el).to.be.accessible();
   });
 });
+
+it('coalesces requests made from its own lifecycle listeners and respects a live disabled state', async () => {
+  const panel = await fixture<LyraDetails>(html`<lr-details summary="Details">Content</lr-details>`);
+  let nested: Promise<void> | undefined;
+  let requests = 0;
+  panel.addEventListener('lr-show', () => {
+    requests += 1;
+    if (requests === 1) nested = panel.show();
+  });
+  const opening = panel.show();
+  expect(nested === opening).to.equal(true);
+  await opening;
+  expect(requests).to.equal(1);
+  expect(panel.open).to.equal(true);
+
+  panel.addEventListener('lr-hide', event => {
+    nested = panel.hide();
+    event.preventDefault();
+  }, { once: true });
+  const closing = panel.hide();
+  expect(nested === closing).to.equal(true);
+  await closing;
+  expect(panel.open).to.equal(true);
+
+  await panel.hide();
+  panel.addEventListener('lr-show', () => { panel.disabled = true; }, { once: true });
+  await panel.show();
+  expect(panel.open).to.equal(false);
+});

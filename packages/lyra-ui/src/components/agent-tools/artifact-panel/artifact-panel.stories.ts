@@ -107,3 +107,23 @@ export const WithoutRestore: Story = {
     },
   },
 };
+
+export const ActionsDisabled: Story = {
+  render: () => html`
+    <lr-artifact-panel
+      label="Report"
+      disabled
+      streaming
+      active-version-id="v1"
+      copy-text="Report"
+      download-src="/reports/latest"
+      .versions=${versions}
+    >
+      <details>
+        <summary>Report details</summary>
+        <p>Data covers the current reporting period.</p>
+      </details>
+      <pre slot="code">${REPORT_MARKDOWN}</pre>
+    </lr-artifact-panel>
+  `,
+};

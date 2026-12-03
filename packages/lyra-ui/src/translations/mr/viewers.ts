@@ -26,6 +26,7 @@ const strings: LyraLocaleStrings = {
   pptxViewerPreviousSlide: 'मागील स्लाइड',
   pptxViewerNextSlide: 'पुढील स्लाइड',
   pptxViewerSlideOf: '{total} पैकी स्लाइड {current}',
+  openapiViewerTryIt: 'वापरून पहा',
   documentViewerLabel: 'दस्तऐवज दर्शक',
   documentViewerMissingSanitizer: 'सुरक्षितपणे दाखवण्यासाठी या दर्शकाला पर्यायी "dompurify" पॅकेज स्थापित करावे लागेल.',
   docxViewerLabel: 'Word दस्तऐवज',

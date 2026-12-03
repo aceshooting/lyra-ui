@@ -1,3 +1,5 @@
+import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -36,7 +38,7 @@ import {
   literalSetConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter,
 } from '../../../internal/converters.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
@@ -44,7 +46,7 @@ import { optionalSizeConverter, type LyraSize } from '../../../internal/variants
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { ColumnResizePointerSession, columnResizeAriaValues, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from '../../../internal/column-resize.js';
-import { isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
 import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, frozenArray, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_PAGINATION_FORMAT, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -153,6 +155,9 @@ const DEFAULT_PAGE_SIZE = 100;
  *   their own colour tokens.
  * @cssprop [--lr-table-cell-line-height=inherit] - Line height of body cells; header and footer cells
  *   keep the inherited value.
+ * @cssprop [--lr-table-header-text-transform=inherit] - Header label casing.
+ * @cssprop [--lr-table-header-letter-spacing=inherit] - Header label tracking.
+ * @cssprop --lr-table-sort-icon-color - Sort glyph color. Unset, the active glyph inherits the header color and the inactive glyph is muted.
  * @cssprop [--lr-table-sort-icon-vertical-align=middle] - `vertical-align` of the header sort icon
  *   against the label text, e.g. `text-bottom` or a length such as `-0.125em`.
  * @cssprop --lr-form-control-touch-font-size-min - Minimum font size of the inner text inputs under touch density.
@@ -173,8 +178,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart group-footer - A group's subtotal row, rendered after the group's last row only when
  *   `groupBy` and `groupFooter` are both set.
  * @csspart group-footer-cell - A single cell of a group's subtotal row.
- * @csspart cell-editor - The native inline cell editor -- an `<input>` for `editType: 'text'`/
- *   `'number'`, a `<select>` for `editType: 'select'`: shown after a double-click on an
+ * @csspart cell-editor - Inline text, numeric or select editor. Numeric editors compose a localized
+ *   spinbutton when browser and component number formats differ. Shown after a double-click on an
  *   `editTrigger: 'double-click'` cell, and rendered persistently in every body cell of an
  *   `editTrigger: 'always'`
  *   column.
@@ -302,6 +307,8 @@ const DEFAULT_PAGE_SIZE = 100;
  *   `--lr-table-filter-basis` to stack the field under its label text at narrow widths.
  * @cssprop [--lr-table-filter-basis=0%] - Preferred inline size of the filter field (its flex basis);
  *   the point at which a `wrap` row drops the field onto its own line.
+ * @cssprop [--lr-table-caption-text-transform=inherit] - Text transformation of the caption.
+ * @cssprop [--lr-table-caption-letter-spacing=inherit] - Letter spacing of the caption.
  * @cssprop [--lr-table-caption-font-size=inherit] - Font size of the `caption`.
  * @cssprop [--lr-table-caption-font-weight=inherit] - Font weight of the `caption`.
  * @cssprop [--lr-table-caption-color=inherit] - Text colour of the `caption`.
@@ -329,6 +336,8 @@ const DEFAULT_PAGE_SIZE = 100;
  *   Hover fill of the reveal-columns button and basis for its derived press fill.
  * @cssprop [--lr-table-more-button-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Shorthand for the "load more" button's block-start rule.
  * @cssprop [--lr-table-reveal-columns-border=var(--lr-border-width-thin) solid var(--lr-color-border)] - Shorthand for the reveal-columns button's block-start rule.
+ * @cssprop [--lr-table-header-cell-padding=var(--lr-table-cell-padding, var(--lr-space-s))] - Padding of header cells.
+ * @cssprop --lr-table-header-white-space - Header text wrapping. Defaults to nowrap in a table and normal in stacked layout.
  * @cssprop [--lr-table-cell-padding=var(--lr-space-s)] - Padding of a header cell, a body cell, and
  *   the row-total cell.
  * @cssprop [--lr-table-cell-padding-compact=var(--lr-space-xs) var(--lr-space-s)] - Padding of a
@@ -351,7 +360,8 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-heat-tint-lo=var(--lr-color-brand-quiet)] - Low endpoint of the heat-tint
  *   ramp used by `heatValue` columns. Inherits from theme ancestors.
  * @cssprop [--lr-table-heat-tint-hi=var(--lr-color-brand)] - High endpoint of the heat-tint ramp
- *   used by `heatValue` columns. Inherits from theme ancestors.
+ *   used by `heatValue` columns. Each tinted cell chooses black or white text from the mixed
+ *   background luminance. Explicit cellStyle foregrounds take precedence. Inherits from theme ancestors.
  * @cssprop [--lr-table-heat-t] - This cell's position on the heat-tint ramp, as a percentage
  *   string. Set inline by the component on each `[data-heat]` cell; not consumer-settable.
  * @cssprop [--lr-table-row-selected-bg=var(--lr-color-brand-quiet)] - Background of a row whose
@@ -529,13 +539,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   set rows(value: readonly T[]) {
     if (this.isRebind('rows', value, this._rows)) return;
-    this.rowSource = Array.isArray(value) ? new WeakRef(value) : undefined;
-    this.rowSourceLength = Array.isArray(value) ? value.length : 0;
-    this.admitRows(value, this.rowSourceLength);
+    const source = isRuntimeArray(value) ? value : undefined;
+    this.rowSource = source ? new WeakRef(source) : undefined;
+    this.rowSourceLength = source ? readOwnArrayLength(source) ?? 0 : 0;
+    this.admitRows(source ?? [], this.rowSourceLength);
   }
   private admitRows(value: readonly T[], sourceLength: number): void {
     const previous = this._rows;
-    this._rows = frozenArray(Array.isArray(value) ? value : [], this.maxRows);
+    this._rows = frozenArray(value, this.maxRows);
     this._rowsTruncated = sourceLength > this._rows.length;
     this.requestUpdate('rows', previous);
   }
@@ -682,6 +693,26 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: false }) rowKey?: ((row: T) => K) | undefined;
   /** Allows no selection, one selected row or multiple selected rows. */
   @property({ reflect: true, attribute: 'selection-mode' }) selectionMode: TableSelectionMode = 'none';
+  /** Maximum number of selected keys in multiple mode. The newest keys in insertion order are
+   * retained, including off-page keys. Zero allows no selection. Absent or negative means unbounded
+   * within the table's overall admission limit. */
+  @property({ attribute: 'max-selected', converter: blankNumberConverter(undefined) }) maxSelected?: number;
+
+  private get multipleSelectionLimit(): number {
+    return this.selectionMode === 'multiple' && typeof this.maxSelected === 'number' && Number.isFinite(this.maxSelected) && this.maxSelected >= 0
+      ? finiteCount(this.maxSelected, this.maxRows, this.maxRows) : Infinity;
+  }
+
+  private trimSelectedKeys(keys: Set<string | number>): Set<string | number> {
+    const limit = this.multipleSelectionLimit;
+    if (keys.size <= limit) return keys;
+    for (const key of keys) {
+      if (keys.size <= limit) break;
+      keys.delete(key);
+    }
+    return keys;
+  }
+
   /** Give rows a pointer cursor, hover and keyboard-focus feedback, and advertised Enter/Space
    * shortcuts when the application uses `lr-row-activate` to open or act on a record. */
   @property({ type: Boolean, attribute: 'row-activation', reflect: true }) rowActivation = false;
@@ -718,7 +749,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   set selectedRowKeys(value: ReadonlySet<K>) {
     if (this.isRebind('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
     const previous = this._selectedKeys;
-    this._selectedKeys = keySet(value ?? [], this.maxRows);
+    this._selectedKeys = this.trimSelectedKeys(keySet(value ?? [], this.maxRows));
     this.requestUpdate('selectedRowKeys', previous);
   }
   /** Shows the row filter field. */
@@ -748,7 +779,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ type: Boolean, reflect: true }) loading = false;
   /** Optional loading-copy override. Omission localizes `tableLoading`; a supplied string renders verbatim. */
   @property({ attribute: 'loading-label' }) loadingLabel?: string;
-  /** How `loading` renders. `'spinner'` (the default, unchanged output) replaces the whole grid
+  /** The `'refresh'` appearance keeps existing rows painted, dimmed and inert while the grid
+   * reports busy. Without visible rows or columns it falls back to the spinner.
+   * How `loading` renders. `'spinner'` (the default, unchanged output) replaces the whole grid
    *  with an indeterminate spinner. `'skeleton'` instead renders the real table — the same
    *  `<colgroup>` (declared *and* drag-resized widths included), the same `<thead>`, the filter
    *  field and the pagination footer — and fills `<tbody>` with placeholder rows, so a cold load
@@ -2172,8 +2205,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private onClearFilter = (): void => {
     if (this.filterText === '') return;
     this.filterText = '';
+    const retainsFocus = captureFocusContinuity(this);
     this.emit('lr-filter-change', Object.freeze({ filterText: '' }));
-    this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
+    if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
   };
   private onEditorInput = (event: Event): void => {
     event.stopPropagation();
@@ -2347,7 +2381,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.themedResizeMinWidth = undefined;
+    if ((changed.has('loading') || changed.has('loadingAppearance')) && this.retainsRowsDuringLoad &&
+        shadowFocusTarget(this)?.closest('tbody')) {
+      const grid = this.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+      const target = this.renderRoot.querySelector<HTMLElement>('[part="filter"], th[tabindex="0"]') ?? grid;
+      if (target === grid && grid) grid.tabIndex = -1;
+      target?.focus({ preventScroll: true });
+    }
     this.captureRovingFocus(changed);
+    if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
+      this.commitSelectedKeys(this.trimSelectedKeys(new Set(this._selectedKeys)));
+      if (this.hasUpdated) this.emit('lr-selection-change', Object.freeze({
+        selectedRowKeys: this.asKeyList(Object.freeze([...this._selectedKeys])),
+      }));
+    }
     if (
       this.selectionMode === 'single' &&
       this._selectedKeys.size > 1 &&
@@ -2566,7 +2613,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         count: this.formatLocaleNumber(this.rows.length), pluralCount: this.rows.length,
       }));
     }
-    if (this.firstUpdateAnnouncementsReady && changed.has('loading') && this.loading) {
+    if (this.firstUpdateAnnouncementsReady && changed.has('loading') && this.loading && !this.retainsRowsDuringLoad) {
       this.announcements.announcePolite(this.loadingText());
     }
     if (
@@ -2649,7 +2696,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (changed.has('editingCell')) {
       if (this.editingCell) {
         const { rowKey, columnKey } = this.editingCell;
-        queueMicrotask(() => this.editorElementFor(rowKey, columnKey)?.focus());
+        queueMicrotask(() => this.focusCellEditor(rowKey, columnKey));
       } else {
         // The reverse transition: a double-click/F2/Enter-opened editor just closed (commit or
         // cancel). `changed.get()` still holds the pre-update value -- the cell that opened it --
@@ -2748,8 +2795,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       const rawKey = selectedKey;
       const next = new Set(this._selectedKeys);
       if (next.has(rawKey)) next.delete(rawKey);
-      else next.add(rawKey);
-      this.commitSelectedKeys(next);
+      else {
+        if (this.multipleSelectionLimit === 0) return;
+        next.add(rawKey);
+      }
+      this.commitSelectedKeys(this.trimSelectedKeys(next));
       const rowKeys = this.asKeyList(Object.freeze([...this._selectedKeys]));
       this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
     }
@@ -2787,6 +2837,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       if (isTransient) this.editingCell = null;
       return;
     }
+    if (column.editType === 'number') {
+      const constrained = column.editMin != null || column.editMax != null || column.editStep != null;
+      if (field.validity.badInput || (constrained && !field.validity.valid)) return;
+    }
     const value = column.editType === 'number' && field.value !== '' ? Number(field.value) : field.value;
     this.emit('lr-cell-edit', Object.freeze({ row: entry.row, columnKey, value }));
     if (isTransient) this.editingCell = null;
@@ -2800,6 +2854,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private editorElementFor(rowKey: string, columnKey: string): HTMLInputElement | HTMLSelectElement | null {
     const cell = this.cellElementForToken(rowKey, columnKey);
     return (cell?.querySelector('[part="cell-editor"]') as HTMLInputElement | HTMLSelectElement | null) ?? null;
+  }
+
+  private focusCellEditor(rowKey: string, columnKey: string): void {
+    const editor = this.editorElementFor(rowKey, columnKey);
+    if (!editor) return;
+    if (editor.matches(':defined')) {
+      editor.focus();
+      return;
+    }
+    // A localized editor can still be awaiting its first-use registration and native input.
+    const retainsFocus = captureFocusContinuity(this);
+    void this.updateComplete.then(() => {
+      if (retainsFocus() && this.editorElementFor(rowKey, columnKey) === editor) editor.focus();
+    });
   }
 
   /** Records which persistent editor holds focus, and drops the record as soon as focus lands on
@@ -2848,6 +2916,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  left uncancelled and an ancestor dialog/popover still closes on it. */
   private onEditorKeyDown = (event: KeyboardEvent, rowKey: string, columnKey: string): void => {
     event.stopPropagation();
+    if (isHandledOrComposingKey(event)) return;
     const alwaysOn = normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger) === 'always';
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -2965,7 +3034,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const trigger = normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger);
     if (trigger === undefined || !this.rowsByKey.has(token)) return;
     if (trigger === 'always') {
-      this.editorElementFor(token, columnKey)?.focus();
+      this.focusCellEditor(token, columnKey);
       return;
     }
     this.startEditing(token, columnKey);
@@ -3405,7 +3474,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this.rowKey ? String(key) : getNumberFormat(this.effectiveLocale).format(entryIndex + 1);
   }
 
-  private renderCellEditor(row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, rowName?: string): TemplateResult {
+  private renderCellEditor(row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string): TemplateResult {
     const type = col.editType ?? 'text';
     const value = this.editorValue(row, col);
     const column = this.columnName(col);
@@ -3434,10 +3503,25 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const spellcheck = isText ? this.spellcheck : nothing;
     const autocapitalize = isText ? this.autocapitalize || nothing : nothing;
     const autocorrect = isText ? this.autoCorrect || nothing : nothing;
-    return alwaysOn
+    const message = isText ? undefined : this.callbackLabel(() => col.editInvalid?.(row));
+    if (!isText && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) {
+      return html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
+        @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-activate=${this.stopOwnedEvent}
+        .strings=${this.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
+        step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : nothing}
+        @input=${this.onEditorInput} @change=${onChange} @focus=${this.onNativeFocus}
+        @blur=${this.onNativeBlur} @keydown=${onKeyDown}></lr-number-input>`;
+    }
+    const editor = alwaysOn
       ? html`<input
           part="cell-editor"
           type=${type}
+          lang=${isText ? nothing : this.effectiveLocale}
+          min=${isText ? nothing : col.editMin ?? nothing}
+          max=${isText ? nothing : col.editMax ?? nothing}
+          step=${isText ? nothing : col.editStep ?? nothing}
+          aria-invalid=${message ? 'true' : nothing}
+          aria-describedby=${message ? errorId : nothing}
           dir=${isText && value ? 'auto' : nothing}
           value=${value}
           aria-label=${label}
@@ -3453,6 +3537,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       : html`<input
           part="cell-editor"
           type=${type}
+          lang=${isText ? nothing : this.effectiveLocale}
+          min=${isText ? nothing : col.editMin ?? nothing}
+          max=${isText ? nothing : col.editMax ?? nothing}
+          step=${isText ? nothing : col.editStep ?? nothing}
+          aria-invalid=${message ? 'true' : nothing}
+          aria-describedby=${message ? errorId : nothing}
           dir=${isText && value ? 'auto' : nothing}
           .value=${value}
           aria-label=${label}
@@ -3465,6 +3555,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           @blur=${this.onNativeBlur}
           @keydown=${onKeyDown}
         />`;
+    return html`${editor}${message ? html`<span id=${errorId}>${message}</span>` : nothing}`;
   }
 
   /** One rectangular placeholder, using `<lr-skeleton>`'s canonical `shape` axis. `announce` is
@@ -3558,11 +3649,24 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     </tr>`;
   }
 
+  private get retainsRowsDuringLoad(): boolean {
+    return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.renderedEntries().length > 0;
+  }
+
+  private readonly blockRefreshingRowEvent = {
+    capture: true,
+    handleEvent(event: Event): void {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+  };
+
   override render(): TemplateResult {
     // A skeleton needs a schema to sketch. Until columns arrive, both loading appearances use the
     // spinner rather than misreporting the unresolved schema as a configuration error.
     const skeletonLoading = this.loading && this.loadingAppearance === 'skeleton' && this.columns.length > 0;
-    if (this.loading && !skeletonLoading) {
+    const refreshing = this.retainsRowsDuringLoad;
+    if (this.loading && !skeletonLoading && !refreshing) {
       return html`<div part="base" aria-busy="true">
         <div part="loading" aria-hidden="true">
           <lr-spinner label-placement="after" aria-label=${this.loadingText()}>
@@ -3678,6 +3782,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             aria-labelledby=${gridAriaLabel === nothing && this.caption
               ? this.captionId
               : nothing}
+            tabindex=${refreshing ? '-1' : nothing}
+            aria-busy=${refreshing ? 'true' : nothing}
             aria-multiselectable=${String(this.selectionMode === 'multiple')}
             ?data-has-column-widths=${hasColumnWidths}
             data-layout=${effectiveLayout}
@@ -3736,10 +3842,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                 ${hasRowTotal ? html`<th part="header-cell" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}
               </tr>
             </thead>`}
-            <tbody>
+            <tbody ?inert=${refreshing}
+              @click=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @dblclick=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @keydown=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              @change=${refreshing ? this.blockRefreshingRowEvent : nothing}>
               ${skeletonLoading
                 ? this.renderSkeletonRows(hasExpand, hasRowTotal)
-                : this.error
+                : this.error && !refreshing
                 ? this.renderErrorRow(spanningColspan)
                 : repeat(
                     renderedEntries,
@@ -3791,7 +3901,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                                   : nothing}
                               </td>`
                             : nothing}
-                          ${this.columns.map((col) => {
+                          ${this.columns.map((col, columnIndex) => {
                             const heatShare = this.heatShare(col, row, heatDomain);
                             const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(col.cellStyle(row) ?? undefined) : undefined;
                             const tintedStyle = heatShare === null ? cellStyle : { ...cellStyle, '--lr-table-heat-t': heatShare };
@@ -3826,7 +3936,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                             // would otherwise paint the template's indentation as a blank line.
                             const label = stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
                             const body = editing
-                              ? this.renderCellEditor(row, col, token, alwaysOn, renderedEntries.length > 1 ? rowName : undefined)
+                              ? this.renderCellEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, renderedEntries.length > 1 ? rowName : undefined)
                               : this.renderCellContent(col, row);
                             // A `rowHeader` column's cell is a real row header; every other attribute
                             // matches the gridcell template below.
@@ -3903,7 +4013,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return html`
       ${this._stack === 'auto' ? html`<div class="stack-probe" aria-hidden="true"></div>` : nothing}
       <div part="base" ?data-force-visible=${this.priorityColumnsVisible} ?data-stacked=${this.stacked}
-        data-stack-header=${this.stacked && this._stackHeader !== 'visible' ? this._stackHeader : nothing} aria-busy=${skeletonLoading ? 'true' : 'false'}>
+        data-stack-header=${this.stacked && this._stackHeader !== 'visible' ? this._stackHeader : nothing} aria-busy=${skeletonLoading || refreshing ? 'true' : 'false'}>
         ${skeletonLoading
           ? html`<div part="loading" class="sr-only" aria-hidden="true">${this.loadingText()}</div>`
           : nothing}

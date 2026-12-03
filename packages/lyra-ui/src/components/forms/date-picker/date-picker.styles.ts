@@ -503,6 +503,35 @@ export const styles = css`
     gap: var(--lr-space-2xs);
     margin-block-end: var(--lr-space-xs);
   }
+  [part~="base"]:where([data-side-presets]) {
+    column-gap: var(--lr-space-s);
+    row-gap: var(--lr-space-xs);
+    align-items: flex-start;
+  }
+  [part~="presets"]:where([data-side]) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    flex: 0 1 max-content;
+    max-inline-size: min(100%, var(--lr-size-12rem));
+    max-block-size: var(--lr-size-20rem);
+    overflow: auto;
+    margin-block-end: 0;
+  }
+  [part~="presets"]:where([data-side]) [part~="preset-button"] {
+    flex: none;
+    text-align: start;
+  }
+  [part~="times"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-xs);
+    margin-block-start: var(--lr-space-s);
+  }
+  [part~="start-time"], [part~="end-time"] {
+    flex: 1 1 var(--lr-size-8rem);
+    min-inline-size: 0;
+  }
   ${formControlPresetButton}
   [part~="preset-button"] {
     font-size: var(--lr-font-size-xs);

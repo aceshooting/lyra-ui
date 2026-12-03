@@ -335,3 +335,17 @@ test("observer hosts expose the base part rendered by their slotted controller",
     assert.match(renderSurfaceFor(host, sources), /<[\w-]+\s+[^>]*\bpart="base"/, name);
   }
 });
+
+test("map exposes its hover and layers controllers and forwards the coordinate menu surface", () => {
+  const directory = "src/components/media/map";
+  const host = `${directory}/map.class.ts`;
+  const sources = new Map([host, `${directory}/map-hover-readout.ts`, `${directory}/map-layers-control.ts`].map(file => [
+    file, readFileSync(new URL(`../${file}`, import.meta.url), "utf8"),
+  ]));
+  const surface = renderSurfaceFor(host, sources);
+  assert.match(surface, /<div\s+[^>]*\bpart="hover-readout"/);
+  assert.match(surface, /<summary\s+part="layers-trigger"/);
+  assert.match(surface, /<div\s+part="layers-panel"/);
+  assert.ok(literalDOMPartNames(surface).has("layers-control"));
+  assert.match(surface, /<lr-context-menu\s+[^>]*\bexportparts="popup:coordinate-menu-popup"/);
+});

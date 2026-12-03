@@ -1,3 +1,5 @@
+import { mentionBindings } from './mention-binding.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
@@ -223,8 +225,8 @@ export interface LyraMentionPopoverEventMap {
  * first consumed arrow key moves real focus to the active option,
  * so the focus owner and option share this component's shadow tree.
  *
- * Integration contract (entirely the host's responsibility — this component
- * never inspects the text control's value or listens to it directly):
+ * Use `attachMentionTrigger(field, popover, options)` for automatic trigger detection and
+ * completion insertion. To integrate the popover manually:
  * 1. Detect a mention/command trigger (e.g. `@`/`/` at the start of a word)
  *    in the host's own `input` handling.
  * 2. Set `anchor` (the `<textarea>`/`<input>` itself, or any element for
@@ -317,7 +319,8 @@ export interface LyraMentionPopoverEventMap {
  * `false` leaves the row fully actionable.
  *
  * @customElement lr-mention-popover
- * @event lr-mention-select - An item was committed (Enter/Tab/click).
+ * @event lr-mention-select - An item was chosen (Enter/Tab/click). Conditionally cancelable.
+ *   With `attachMentionTrigger`, preventDefault() vetoes insertion. Standalone selection is a noncancelable notification.
  *   `detail: { suggestionId, index, label }`; `index` disambiguates repeated business ids.
  * @event lr-mention-close - The popover was dismissed with no selection — Escape, a popup that
  * cannot be positioned against its anchor, or `open` transitioning to `false` by any other means (a
@@ -432,7 +435,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   private normalizeItems(next: unknown): readonly Readonly<LyraMentionItem>[] {
-    const source = Array.isArray(next) ? next : [];
+    const source = isRuntimeArray(next) ? next : [];
     this.inputLimited = source.length > MAX_MENTION_ITEMS;
     const rows: Readonly<LyraMentionItem>[] = new Array(Math.min(source.length, MAX_MENTION_ITEMS));
     this.itemPositions = new WeakMap();
@@ -569,7 +572,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     if (changed.has('query') || changed.has('items') || changed.has('filter')) this.activeIndex = 0;
     const candidatesChanged = changed.has('query') || changed.has('items') || changed.has('filter');
     if (this._ownsFocus && changed.has('open') && !this.open) {
-      this.restoreAnchorFocus();
+      if (this.callFocusOwner(this._focusOwnerPredicate)) this.restoreAnchorFocus();
       this._ownsFocus = false;
       this._focusOwnerPredicate = undefined;
     } else if (
@@ -1221,10 +1224,14 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       // listener-owned values. The established single-line route remains unchanged.
       this.detachAnchorRelationship();
     }
-    this.emit(
+    const binding = mentionBindings.get(this);
+    const complete = binding?.prepare();
+    const selection = this.emit(
       'lr-mention-select',
       Object.freeze({ suggestionId: item.suggestionId, index, label: item.label }),
+      { cancelable: !!binding },
     );
+    if (binding === mentionBindings.get(this) && !selection.defaultPrevented) complete?.(item.label);
     if (!this.isConnected || !this.open) return;
     this._silentClose = true;
     this.open = false;

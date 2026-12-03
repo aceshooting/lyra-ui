@@ -1,7 +1,7 @@
 {
   "name": "@aceshooting/lyra-flags",
   "version": "2.3.2",
-  "description": "Waving country/territory flag SVGs — optional companion asset package for <lr-flag> in lyra-ui.",
+  "description": "Waving country/territory flag SVGs \u2014 optional companion asset package for <lr-flag> in lyra-ui.",
   "keywords": [
     "flag-icons",
     "flags",
@@ -53,7 +53,9 @@
     "detailed.js",
     "detailed.d.ts",
     "THIRD_PARTY_NOTICES.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "compact-bulk.js",
+    "compact-bulk.d.ts"
   ],
   "main": "./index.js",
   "types": "./index.d.ts",
@@ -74,7 +76,11 @@
       "types": "./detailed.d.ts",
       "default": "./detailed.js"
     },
-    "./flags/*": "./flags/*"
+    "./flags/*": "./flags/*",
+    "./compact/bulk": {
+      "types": "./compact-bulk.d.ts",
+      "default": "./compact-bulk.js"
+    }
   },
   "packageManager": "pnpm@12.25.1",
   "devDependencies": {

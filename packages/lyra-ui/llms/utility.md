@@ -119,7 +119,8 @@ hover, `--lr-export-button-hover-bg`, `--lr-export-button-hover-color` and
 the current `appearance` resolves to and leaves the other paints alone, so they are also the way to
 keep `appearance="outlined"` chrome while returning its label to neutral text — `outlined` paints
 the label `--lr-color-brand` and, unlike `lr-button`, this component has no `variant` of its own to
-opt out. The trigger's type and padding take `--lr-export-button-font-size` (unset, it inherits the
+opt out. `--lr-export-button-text-transform` (default `none`) and `--lr-export-button-letter-spacing`
+(default `normal`) style only the trigger label. The trigger's type and padding take `--lr-export-button-font-size` (unset, it inherits the
 host font size or takes the `size` tier's), `--lr-export-button-font-weight` (default `inherit`) and
 `--lr-export-button-padding-inline` (default `var(--lr-space-m)`, also over the `size` tier's; an
 `icon-only` trigger stays a padding-free square). The menu rows keep their own.
@@ -252,6 +253,13 @@ buttons.
 **Properties:**
 
 - `value: string = ''` — the plain text to copy.
+- `valueProvider?: () => string | Promise<string>` (property only) — generates text on activation
+  when both `from` and `value` are empty. The trigger shows a busy indicator while the provider
+  and clipboard write are pending and ignores repeated activation. A provider returning a
+  promise uses a promise-backed `ClipboardItem` when supported, so the clipboard write can start
+  during activation. Otherwise the button tries `writeText()` after the value resolves, subject to
+  the browser's clipboard permission and activation rules. A rejected or empty result uses the
+  same localized failure feedback and events as other copy failures.
 - `from: string = ''` — source expression that takes precedence over `value`. `id` copies the
   element's `textContent`, `id[attribute]` copies an attribute, and `id.property` copies a property.
   Resolution prefers an element in the button's own root, then falls back to the owner document;
@@ -1082,6 +1090,24 @@ called. Phase transitions ("Paused.", "Resumed.", "Refreshing now.") are announc
 
 ## `lr-mention-popover`
 
+Connect a native text field, `lr-input`, or `lr-textarea` with
+`attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void`.
+The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
+terminators?: readonly string[] | undefined; items?: readonly LyraMentionItem[] | undefined }`.
+
+```ts
+import { attachMentionTrigger } from '@aceshooting/lyra-ui/components/lr-mention-popover.js';
+
+const dispose = attachMentionTrigger(field, popover, {
+  trigger: '[[',
+  closing: ']]',
+  terminators: ['\n', ']]'],
+  items: [{ suggestionId: 'notes', label: 'Meeting notes' }],
+});
+```
+
+Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+
 The composing text control owns the insertion range. Recheck the live caret and query before applying a selected
 suggestion if the user can move the caret while the list stays open.
 
@@ -1298,7 +1324,7 @@ change every unset mention popover beneath it.
 </script>
 ```
 
-Integration is entirely the host's responsibility: detect a mention/command trigger in the host's
+For manual integration, detect a mention/command trigger in the host's
 own `input` handling, set `anchor`/`items`/`query` and flip `open = true`, and forward every
 `keydown` through `handleKeyDown()` while open. Anchor relationship and active-descendant syncing
 are automatic; if an explicit `syncActiveDescendant()` check returns `false`, call
@@ -1598,11 +1624,10 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 
 **Events:**
 
-- `lr-load` (`detail: { src: string }`) — a remote icon finished loading and is in the DOM. Also
-  fires for a valid-but-empty document, which is not a failure. Never fires for a built-in glyph.
-- `lr-error` (`detail: { src: string; error: unknown }`) — a remote icon could not be resolved,
-  fetched, size-capped, sanitized, or parsed as an SVG document. `src` is the URL that was attempted
-  (or the icon name, when a library resolver itself threw).
+- `lr-load` (`detail: { src: string }`) — a resolved icon finished loading. A valid but empty
+  document also emits this event. `src` is the name for an inline asset and the URL otherwise.
+- `lr-error` (`detail: { src: string; error: unknown }`) — a resolved icon failed to load.
+  `src` is the name for inline assets and resolver failures, or the attempted URL.
 
 **Slots:** (default) — custom SVG geometry, rendered only when neither `path` nor a known `name`
 resolves **and** no remote source is configured; a fetched document is never merged with slotted
@@ -1658,12 +1683,33 @@ built-in glyphs. It is imported lazily on the first remote load; if it can't be 
 fails closed (nothing rendered, localized alert, `lr-error`) rather than injecting unsanitized
 markup.
 
+### Rendering bundled SVG geometry
+
+To render a multi-element glyph without a request, place its geometry directly in the default
+slot and leave `name`, `path`, `library`, and `src` unset. Use geometry in the icon's
+`0 0 24 24` viewBox. You can reuse a Lit `svg` template across icons.
+
+```ts
+import { html, svg } from "lit";
+import "@aceshooting/lyra-ui/components/lr-icon.js";
+
+const mapPin = svg`
+  <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path>
+  <circle cx="12" cy="10" r="2.5"></circle>
+`;
+
+const icon = html`<lr-icon label="Map pin">${mapPin}</lr-icon>`;
+```
+
+Use trusted geometry authored or bundled by your application. Lyra filters the nodes and
+attributes it copies into its shadow SVG. The original slot content is part of your application's
+DOM.
+
 ### Registering an icon library
 
-A library is a pure name-to-URL function plus an optional mutator, registered once at application
-start. The component keeps every security-relevant step: the resolved URL still goes through the
-fetch allowlist, the response is still byte-capped, and the markup is still sanitized — a resolver
-cannot widen what an icon is allowed to render.
+Register a library once at application startup. The resolver maps a name, family and variant to a
+URL by default. With `inlineSvg: true`, it returns a complete SVG document string from the
+application bundle. The component validates resolved URLs and caps and sanitizes SVG documents.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-icon.js"; // registers <lr-icon>
@@ -1706,7 +1752,28 @@ unregisterIconLibrary("material"); // icons using it revert to the built-in glyp
 
 Types: `LyraIconLibraryResolver = (name: string, family: string, variant: string) => string |
 Promise<string>`, `LyraIconLibraryMutator = (svg: SVGElement) => void`, and
-`LyraIconLibraryOptions = { resolver; mutator? }` are exported from the same module.
+`LyraIconLibraryOptions = { resolver; mutator?; spriteSheet?; inlineSvg? }` are exported from the same module.
+
+For a bundled icon set, look up each document by name and opt into inline SVG:
+
+```ts
+const icons = new Map([
+  ["status", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="4"/></svg>'],
+]);
+registerIconLibrary("bundled", {
+  inlineSvg: true,
+  resolver: (name) => icons.get(name) ?? "",
+});
+```
+
+```html
+<lr-icon library="bundled" name="status" label="Status"></lr-icon>
+```
+
+Inline libraries need the `dompurify` peer and use the same 1 MiB UTF-8 cap and passive SVG profile
+as fetched icons. Each instance gets a private SVG before its optional mutator runs. For an inline
+load or error, the event's `detail.src` is the icon name. Use either `inlineSvg` or `spriteSheet` for a
+library.
 
 **Known gotchas:**
 
@@ -1902,11 +1969,19 @@ parent that actually has a resolved height.
 
 `Intl.NumberFormat` output.
 
+Set `scale="si"` and supply the base symbol in `unit` to display an engineering quantity.
+For example, `<lr-format-number locale="fr" scale="si" unit="Wh" value="1500000"></lr-format-number>`
+displays `1,5 MWh`. The default `scale="none"` keeps the standard formatter. SI mode uses decimal
+notation, honors grouping and digit options, and promotes an amount that rounds to 1000.
+`minPrefix` (attribute `min-prefix`) and `maxPrefix` (attribute `max-prefix`) bound the ladder of `""`, `k`, `M`, `G`, and `T`. Set both to the same
+prefix to share a scale across chart labels. `unitSeparator` (attribute `unit-separator`) defaults to a narrow no-break space
+and accepts an empty string. A missing unit or invalid prefix interval displays the fallback slot.
+
 Removing `currency` preserves the removal readback while formatting with the declared USD fallback.
 An explicitly blank currency also keeps its existing USD formatting fallback, and a later valid
 currency takes effect normally.
 
-Shared by all four formatters (`lr-format-number`, `lr-format-date`, `lr-format-bytes`,
+Shared by the formatters (`lr-format-number`, `lr-format-date`, `lr-format-duration`, `lr-format-bytes`,
 `lr-relative-time`): each is text-only — a `display: inline` host with **no CSS parts, no events, and
 no themeable custom properties of its own** — rendering one formatted string into its shadow root.
 Locale comes from the shared `effectiveLocale` (this element's own `locale`, else the nearest
@@ -1985,6 +2060,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 
 - `value: number = 0`
 - `unit: 'byte' | 'bit' = 'byte'`
+- `per?: 'second' | 'minute' | 'hour'` — displays a localized rate. Supply a value already measured per the selected interval.
 - `display: 'long' | 'short' | 'narrow' = 'short'` — forwarded as `unitDisplay`
 - `unitStep: number = 1000` (attribute `unit-step`) — mapped decimal scaling. `1024` is the opt-in binary extension
 - `decimals: number = 1` — maximum fraction digits on the scaled amount
@@ -1997,10 +2073,40 @@ unit covers all larger values. A non-finite `unitStep` or a step of `1` or less 
 `decimals` clamps to `[0, 10]`. Setting `unitStep="1024"` prints SI-named units such as `kB` and
 `MB` through `Intl`.
 
+Set `unit-names="iec"` or pass `{ unitNames: 'iec' }` as the third argument to `formatBytes` or `formatFileSize` for binary
+prefixes and a fixed step of 1024. For example, 1,572,864 bytes reads `1.5 MiB` in English
+and `1,5 Mio` in French. IEC symbols compose with `per` for rates. The `formatIecUnit` message
+accepts `{prefix}` and `{symbol}` for custom labels. The default `si` keeps existing unit names.
+
 With `display="short"` the base rung uses the locale's narrow unit symbol whenever that symbol is
 how the short kilo rung ends, so sizes read `20 B`, `1.5 kB` (French `20 o`, `1,5 ko`) instead of
 Intl's short `20 byte`. A locale whose kilo rung is itself a word keeps Intl's short base wording;
 `long` and `narrow` displays are Intl's own. `formatBytes()` and `formatFileSize()` share this.
+
+## `lr-format-duration`
+
+Displays elapsed seconds as localized days, hours, minutes and seconds. Use `value` for the
+duration in seconds (default `0`) and `display` for the width of unit names (`short` by default,
+also `long` or `narrow`). Fractional seconds truncate toward zero. Zero renders explicitly.
+Non-finite values render the default slot. The element follows the effective locale and renders
+bidirectionally isolated text.
+
+- `largestUnit: LyraDurationUnit = 'day'` (attribute `largest-unit`) rolls larger units into the
+  selected unit. For instance, 25 elapsed hours can display as 25 hours.
+- `smallestUnit: LyraDurationUnit = 'second'` (attribute `smallest-unit`) truncates smaller units
+  toward zero. If all elapsed time is below that precision, it displays zero of that unit.
+- `maxUnits: number = 4` (attribute `max-units`) limits the count of displayed nonzero units,
+  from largest to smallest. Finite limits truncate and clamp to 1–4. A blank attribute restores the
+  default.
+
+`LyraDurationUnit` is `'day' | 'hour' | 'minute' | 'second'`. Invalid units use their defaults.
+If the smallest unit is larger than the largest unit, the largest unit governs both ends.
+
+```html
+<lr-format-duration value="1047600" display="long" lang="fr"></lr-format-duration>
+<lr-format-duration value="1098120" display="narrow" smallest-unit="minute" max-units="2">
+</lr-format-duration>
+```
 
 ## `lr-relative-time`
 
@@ -2052,8 +2158,7 @@ paint on hover and press.
   a non-zero-padded (`"2007-3-27"`) or calendar-invalid (`"2007-02-30"`) literal sanitizes to `''`
   and clears all three fields. Programmatic assignment never emits `input`/`change`. Assigning the
   date the control already holds keeps the typed field text and the pending `change`
-- `valueAsDate: Date | null` — the same value as a local-midnight `Date`; settable (assigning
-  `null` clears)
+- `valueAsDate: Date | null` — the first instant of the day in `timeZone` (attribute `time-zone`), or browser-local midnight when unset. Assigning an instant selects its calendar day in that zone. Assigning `null` clears the field.
 - `parts: LyraKnownDateParts` — the live raw `{ day, month, year }` strings. Assigning a complete valid set
   synchronizes the canonical `value`; assigning an incomplete or impossible set clears `value`.
   Assigning the same object, or one with the current field text, is ignored
@@ -2557,12 +2662,14 @@ These named interfaces and helper signatures are available to typed integrations
     resolver: LyraIconLibraryResolver;
     mutator?: LyraIconLibraryMutator;
     spriteSheet?: boolean;
+    inlineSvg?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library.js`.
   `LyraIconLibraryOptions {
     resolver: LyraIconLibraryResolver;
     mutator?: LyraIconLibraryMutator;
     spriteSheet?: boolean;
+    inlineSvg?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/utility/icon/icon-library.js`.
   `registerIconLibrary(name: string, options: LyraIconLibraryOptions): void`
@@ -2683,25 +2790,50 @@ same settings panel. It composes `lr-segmented` (colour mode with sun/moon/monit
 density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in `gemstone` mode
 (accent) and an `lr-button` reset, all with localized labels. Experimental.
 
+The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
+Set `layout="launcher"` for a topbar with separate accent, mode, design and language controls.
+The mode button switches directly to the opposite resolved light or dark mode. The design dialog
+includes the full mode selector when `axes` includes `mode`, so System remains available.
+The accent and design dialogs open in the top layer. The language picker offers
+registered locales and applies the selection. Import the optional flag resolver to display national
+flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply a control in
+`slot="language"` to keep its locale list, loading callback, change listeners and persistence.
+For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the same properties
+and emits the same events as a standalone picker. Set `without-language` to omit the slot and
+fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
+Place application controls inside the same wrapping group with `slot="end"`, for example
+`<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+The default
+`layout="panel"` displays the appearance controls inline.
+
 Each control writes its own axis through `setLyraStyle()`, which persists and applies it like any
 other caller. The panel re-reads the style on every window `lr-style-change`, so another panel, an
 application call or an operating-system mode flip updates it too. The glass opacity slider runs
 from 0 to 1 in steps of 0.01, the same scale as `surfaceOpacity`, and shows the value as a
 percentage; it is disabled while the surface is `solid`. The reset button calls `resetLyraStyle()` with only the fields
-of the axes the panel shows (`accent` also resets `accentBackground`). A custom accent colour that is
+of the axes the panel shows (both accent controls reset `accent` and `accentBackground`). A custom accent colour that is
 not a named gemstone leaves no swatch selected; a `mode` of `unset` leaves no mode segment selected.
+
+Opt in to `contrast`, `motion`, `shape`, `elevation`, `typography`, `chart-palette`, and
+`custom-accent` through `axes`. Contrast and motion follow the system until explicitly selected.
+Shape and elevation can follow the look. Automatic typography follows the document language.
+The chart palette control includes a preview of the current categorical palette. The custom accent
+control edits the same accent as the gemstone picker and offers a no-accent action. Its color
+picker registers on the first client render that uses it. Import the color-picker registration
+before rendering the panel on the server when that axis is present.
 
 **Properties:**
 
 - `axes: string = 'mode look surface surface-opacity density accent'` — space-separated controls
   to render, in order (`LyraStylePanelAxis` names one). Unknown tokens and duplicates are dropped; a
-  list with none renders every control.
+  list with none renders the same six default controls.
 - `looks: readonly LyraLookEntry[] = LYRA_LOOKS` (property only) — the looks the look control
   offers. Built-in entries show their localized name through `labelKey`; an application entry
   without `labelKey` shows its `name`. A non-array value falls back to `LYRA_LOOKS`.
 - `label?: string` — accessible name of the `role="group"` container; omitted, the localized
   "Appearance" (`stylePanelLabel`). An empty string is kept.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
+- `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
 - `disabled: boolean = false` (reflected) — disables every control.
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
@@ -2709,9 +2841,12 @@ style through this panel; the same detail as the window `lr-style-change` the ch
 that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, request and
 popup events stay inside the panel.
 
+**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
+
 **CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
-`accent-picker`, `reset`.
+`accent-picker`, `reset`. Opt-in controls expose `contrast`, `motion`, `shape`, `elevation`,
+`typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
@@ -2722,7 +2857,13 @@ like the other captions.
 `stylePanelSurfaceGlass`, `stylePanelSurfaceOpacity`, `stylePanelDensity`,
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
 `stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
-and the look names `styleLookShadcn` … `styleLookHighContrast`.
+and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
+`stylePanelContrast`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
+`stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,
+`stylePanelElevationFlat`, `stylePanelElevationRaised`, `stylePanelElevationTonal`,
+`stylePanelTypography`, `stylePanelChartPalette`, `stylePanelCustomAccent`,
+`stylePanelNoAccent`, `stylePanelAutomatic`, and `stylePanelLookDefault`. The typography
+control names language and script presets using `Intl.DisplayNames` in the panel locale.
 
 ```html
 <script type="module">
@@ -2731,6 +2872,7 @@ and the look names `styleLookShadcn` … `styleLookHighContrast`.
 
 <lr-style-panel></lr-style-panel>
 <lr-style-panel axes="mode accent" without-reset></lr-style-panel>
+<lr-style-panel axes="contrast motion shape elevation typography chart-palette custom-accent"></lr-style-panel>
 ```
 
 ## `lr-counter`

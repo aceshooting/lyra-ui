@@ -1,7 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import '../../lr-map.js';
-import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
+import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapChoroplethLayer } from '../../lr-map.js';
 import { admitMapOverlays } from './map-overlay-admission.js';
 import { loadMapFeatureStateRuntime } from './map-feature-loader.js';
 
@@ -751,6 +751,124 @@ describe('lr-map external data layers and labels', () => {
     expect(peer.layers.has(layer.id)).to.equal(true);
     expect(element.dataLayers === retainedRows).to.equal(true);
     expect(peer.removed).to.equal(false);
+  });
+
+  it('prepares missing-value line capability for a choropleth and retires it with the source', async () => {
+    const density: LyraMapChoroplethLayer = { sourceId: 'density', geojson: POINTS, field: 'density',
+      stops: [[0, '#ffffff'], [100, '#102040']], noData: { color: '#808080', strokeColor: '#202040', strokeWidth: 3 } };
+    const capabilities: unknown[] = [];
+    OwnedMap.prepare = async requirements => { capabilities.push(requirements); };
+    try {
+      const { element, peer } = await mount(el => { el.choropleth = density; });
+      await load(element, peer);
+      await element.whenIdle();
+      const layers = (capabilities.at(-1) as { layers: { type: string }[] }).layers;
+      expect(layers.map(layer => layer.type)).to.deep.equal(['fill', 'line']);
+      expect(peer.order).to.deep.equal(['density-fill', 'density-no-data-outline']);
+      element.choropleth = undefined;
+      await element.updateComplete; await element.whenIdle();
+      expect(peer.order).to.deep.equal([]);
+      expect(peer.sources.has('density')).to.equal(false);
+    } finally { OwnedMap.prepare = undefined; }
+  });
+
+  it('appends a no-data outline when a peer cannot yet report the fill in its serialized order', async () => {
+    const density: LyraMapChoroplethLayer = { sourceId: 'density', geojson: POINTS, field: 'density',
+      stops: [[0, '#ffffff'], [100, '#102040']], noData: { color: '#808080', strokeColor: '#202040', strokeWidth: 3 } };
+    const { element, peer } = await mount(el => { el.choropleth = density; });
+    const style = peer.getStyle.bind(peer);
+    // Some peers publish an incomplete style snapshot during resource installation.
+    peer.getStyle = () => ({ layers: style().layers.filter(layer => layer.id !== 'density-fill') });
+    peer.addLayer({ id: 'existing-layer' });
+    await load(element, peer); await element.whenIdle();
+    expect(peer.order).to.deep.equal(['existing-layer', 'density-fill', 'density-no-data-outline']);
+    expect(peer.layers.get('density-no-data-outline')).to.include({ type: 'line', source: 'density' });
+  });
+
+  it('does not publish an initialization failure for a style replaced during renderer teardown', async () => {
+    const { element, peer } = await mount();
+    const remove = peer.remove.bind(peer);
+    const replacement = { ...LYRA_MAP_EMPTY_STYLE, name: 'Replacement' };
+    peer.remove = () => {
+      remove();
+      element.mapStyle = replacement;
+    };
+    peer.fire('error', { error: new Error('The previous renderer could not initialize') });
+    await element.updateComplete;
+    await waitUntil(() => element.map !== undefined && element.map !== (peer as unknown));
+    const next = element.map as unknown as OwnedMap;
+    await load(element, next);
+    next.idle = true;
+    next.fire('idle');
+    await element.whenIdle();
+    expect(next.options['style']).to.deep.equal(replacement);
+    expect(peer.removed).to.equal(true);
+    expect(element.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  });
+
+  it('uses admitted style sources for state when a renderer cannot serialize its basemap', async () => {
+    const nativeLayer = { id: 'authored-circle', type: 'circle', source: 'authored' };
+    const source = { type: 'geojson', data: POINTS };
+    const { element, peer } = await mount(el => {
+      el.mapStyle = { ...LYRA_MAP_EMPTY_STYLE, sources: { authored: source }, layers: [nativeLayer] };
+    });
+    peer.addSource('authored', source);
+    peer.addLayer(nativeLayer);
+    Object.defineProperty(peer, 'getStyle', { configurable: true, value: () => undefined });
+    element.interactiveBasemapLayers = [{ layerId: nativeLayer.id }];
+    await load(element, peer); await element.whenIdle();
+    const target = { origin: 'basemap' as const, source: 'authored', id: 0 };
+    expect(element.setFeatureState(target, { selected: true })).to.equal(true);
+    expect(element.getFeatureState(target)).to.deep.equal({ selected: true });
+    expect(peer.stateWrites.at(-1)).to.deep.equal({ source: 'authored', id: 0 });
+  });
+
+  it('clears rows from a revoked input array and accepts a readable replacement', async () => {
+    const first = { sourceId: 'first', geojson: POINTS };
+    const second = { sourceId: 'second', geojson: POINTS };
+    const { element, peer } = await mount(el => { el.dataLayers = [first]; });
+    await load(element, peer); await element.whenIdle();
+    expect(peer.sources.size).to.equal(1);
+    const revoked = Proxy.revocable([second], {});
+    revoked.revoke();
+    element.dataLayers = revoked.proxy;
+    await element.updateComplete; await element.whenIdle();
+    expect(peer.removed).to.equal(false);
+    expect(peer.order).to.deep.equal([]);
+    expect(peer.sources.size).to.equal(0);
+
+    element.dataLayers = [first, second];
+    await element.updateComplete; await element.whenIdle();
+    expect(peer.sources.size).to.equal(2);
+    expect(element.shadowRoot!.querySelector('[part="configuration-error"]') === null).to.equal(true);
+  });
+
+  it('keeps accepted layers until the renderer supports a requested group placement', async () => {
+    const first = { sourceId: 'first', geojson: POINTS };
+    const second = { sourceId: 'second', geojson: POINTS, before: 'first' };
+    const { element, peer } = await mount(el => {
+      el.dataLayers = [first];
+      el.strings = { mapInitializationFailed: 'Layer placement unavailable' };
+    });
+    await load(element, peer); await element.whenIdle();
+    const original = [...peer.order];
+    const move = peer.moveLayer;
+    Object.defineProperty(peer, 'moveLayer', { configurable: true, value: undefined });
+    try {
+      element.dataLayers = [first, second];
+      await element.updateComplete;
+      await waitUntil(() => element.shadowRoot!.querySelector('[part="configuration-error"]')?.textContent ===
+        'Layer placement unavailable');
+      expect(peer.order).to.deep.equal(original);
+      expect(peer.sources.size).to.equal(1);
+      expect(peer.removed).to.equal(false);
+    } finally { Object.defineProperty(peer, 'moveLayer', { configurable: true, value: move, writable: true }); }
+
+    element.dataLayers = [first, second];
+    await element.updateComplete; await element.whenIdle();
+    await waitUntil(() => element.shadowRoot!.querySelector('[part="configuration-error"]') === null);
+    expect(peer.sources.size).to.equal(2);
+    expect(peer.order.slice(-original.length)).to.deep.equal(original);
   });
 
   it('restores owned groups after a failed move without moving unrelated basemap layers', async () => {

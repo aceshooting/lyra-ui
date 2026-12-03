@@ -2781,3 +2781,17 @@ it('does not allocate optional body and heading rows without content', async () 
   expect(getComputedStyle(part('heading')).display).to.equal('none');
   expect(part('body').getBoundingClientRect().height).to.be.greaterThan(0);
 });
+
+it('coalesces end and open writes from an end-request listener', async () => {
+  const root = await fixture<HTMLElement>(html`<div><button id="tour-target-0">Target</button>
+    <lr-tour open .steps=${makeSteps(1)}></lr-tour></div>`);
+  const tour = root.querySelector<LyraTour>('lr-tour')!;
+  let requests = 0;
+  let ends = 0;
+  tour.addEventListener('lr-tour-end-request', () => {
+    if (++requests === 1) { tour.end(); tour.open = false; }
+  });
+  tour.addEventListener('lr-tour-end', () => { ends++; });
+  tour.end();
+  expect([requests, ends, tour.open]).to.deep.equal([1, 1, false]);
+});

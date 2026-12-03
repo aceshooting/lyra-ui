@@ -1,6 +1,11 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { localizedGemstoneName, resolveLyraString } from '../../../localization.js';
 import type { LyraStylePanel } from './style-panel.class.js';
 import '../../lr-style-panel.js';
+import '../../media/flag/flag-peer.js';
+import '../../../translations/fr/forms.js';
+import '../../../translations/fr/utility.js';
 import {
   LYRA_LOOKS,
   applyLyraStyleScope,
@@ -13,6 +18,8 @@ import type { LyraSegmented } from '../../layout/segmented/segmented.class.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraSlider } from '../../forms/slider/slider.class.js';
 import type { LyraSwatchPicker } from '../../forms/swatch-picker/swatch-picker.class.js';
+import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
+import type { LyraColorPicker } from '../../forms/color-picker/color-picker.class.js';
 
 let previousRecord: string | null;
 let previousSheets: CSSStyleSheet[];
@@ -37,6 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetLyraStyle(['contrast', 'motion', 'shape', 'elevation', 'typography', 'chartPalette']);
   setLyraStyle({
     mode: 'unset', look: null, surface: null, density: null, accent: null, overrides: null,
     accentBackground: null, surfaceOpacity: null,
@@ -65,12 +73,60 @@ async function pickSegment(control: LyraSegmented, value: string): Promise<void>
 }
 
 describe('<lr-style-panel>', () => {
+  it('opens the compact controls and applies a mode change through the launcher', async () => {
+    setLyraStyle({ accent: 'ruby' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher"></lr-style-panel>`);
+    await settled(panel);
+    const popups = [...panel.shadowRoot!.querySelectorAll('lr-popover')];
+    expect(popups.length).to.equal(2);
+    expect(popups[0]?.getAttribute('aria-label')).to.equal('Selected accent: Ruby');
+    expect(panel.shadowRoot!.querySelectorAll('lr-locale-picker').length).to.equal(1);
+    const changed = oneEvent(panel, 'lr-change');
+    panel.shadowRoot!.querySelector<HTMLElement>('[part="base"] > lr-icon-button')!.click();
+    expect((await changed).detail.style.mode).to.equal('dark');
+    expect(getLyraStyle().mode).to.equal('dark');
+    popups[1]!.querySelector('lr-icon-button')!.click();
+    await waitUntil(() => popups[1]!.open);
+    await pickSegment(part<LyraSegmented>(panel, 'mode'), 'system');
+    expect(getLyraStyle().mode).to.equal('system');
+  });
+
+  it('keeps the language slot control and its existing change listeners', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher">
+      <lr-locale-picker slot="language" .locales=${['en', 'fr']}></lr-locale-picker></lr-style-panel>`);
+    const picker = panel.querySelector('lr-locale-picker')!;
+    const slot = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="language"]')!;
+    expect(slot.assignedElements().length).to.equal(1);
+    expect(picker.assignedSlot === slot).to.equal(true);
+    expect(picker.locales).to.deep.equal(['en', 'fr']);
+    const changed = oneEvent(panel, 'lr-change');
+    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'fr' } }));
+    expect((await changed).detail.value).to.equal('fr');
+    panel.disabled = true;
+    await panel.updateComplete;
+    expect(slot.parentElement?.inert).to.equal(true);
+  });
+
+  it('resolves gemstone and selected-accent labels through the public host localization APIs', async () => {
+    const strings = { styleAccentRuby: 'Rubis', styleSelectedAccent: 'Accent choisi : {name}' };
+    setLyraStyle({ accent: 'ruby' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" .strings=${strings}></lr-style-panel>`);
+    await settled(panel);
+    const name = localizedGemstoneName(panel, 'ruby', strings);
+    expect(name).to.equal('Rubis');
+    const label = resolveLyraString(panel, 'styleSelectedAccent', strings, undefined, { name });
+    expect(label).to.equal('Accent choisi : Rubis');
+    expect(panel.shadowRoot!.querySelector('lr-icon-button')?.label).to.equal(label);
+  });
+
   it('renders every axis with localized English labels and the current style, and is accessible', async () => {
     setLyraStyle({ look: 'lyra', surface: 'glass', density: 'compact', accent: 'ruby', surfaceOpacity: 0.4 });
     const el = await fixture<LyraStylePanel>(html`<lr-style-panel></lr-style-panel>`);
     await settled(el);
     const base = part<HTMLElement>(el, 'base');
     expect(base.getAttribute('role')).to.equal('group');
+    expect(base.querySelectorAll('lr-popover, lr-locale-picker').length).to.equal(0);
+    expect(base.querySelectorAll('[part="contrast"], [part="custom-accent"]').length).to.equal(0);
     expect(base.getAttribute('aria-label')).to.equal('Appearance');
     const mode = part<LyraSegmented>(el, 'mode');
     expect(mode.label).to.equal('Color mode');
@@ -252,5 +308,238 @@ describe('<lr-style-panel>', () => {
         expect(rect.left >= box.left - 1 && rect.right <= box.right + 1, `${dir}: ${name} inside 320px`).to.equal(true);
       }
     }
+  });
+});
+
+describe('optional appearance axes', () => {
+  it('labels opt-in controls through the catalog and honors caller overrides', async () => {
+    const panel = await fixture<LyraStylePanel>(html`
+      <lr-style-panel locale="fr" axes="contrast motion shape elevation typography chart-palette custom-accent"
+        .strings=${{ stylePanelShape: 'Forme de l’interface' }}></lr-style-panel>
+    `);
+    await settled(panel);
+    expect(part<LyraSelect>(panel, 'contrast').label).to.equal('Contraste');
+    expect(part<LyraSelect>(panel, 'shape').label).to.equal('Forme de l’interface');
+    expect(part<LyraSelect>(panel, 'motion').querySelector('[value="reduce"]')?.textContent?.trim())
+      .to.equal(resolveLyraString(panel, 'stylePanelMotionReduce'));
+    expect(part<LyraSelect>(panel, 'typography').value).to.equal('automatic');
+    expect(part<LyraSelect>(panel, 'typography').querySelector('[value="automatic"]')?.textContent?.trim())
+      .to.equal('Automatique');
+    expect(part<LyraColorPicker>(panel, 'custom-accent').label).to.equal('Couleur d’accentuation personnalisée');
+    expect(part(panel, 'chart-palette-preview').children.length).to.equal(8);
+    await expect(panel).to.be.accessible();
+  });
+
+  it('writes each opt-in preference once and resets only displayed fields', async () => {
+    setLyraStyle({ density: 'compact' });
+    const panel = await fixture<LyraStylePanel>(html`
+      <lr-style-panel axes="contrast motion shape elevation typography chart-palette"></lr-style-panel>
+    `);
+    await settled(panel);
+    const choices = [
+      ['contrast', 'contrast', 'more'],
+      ['motion', 'motion', 'reduce'],
+      ['shape', 'shape', 'square'],
+      ['elevation', 'elevation', 'raised'],
+      ['typography', 'typography', 'japanese'],
+      ['chart-palette', 'chartPalette', 'material'],
+    ] as const;
+    for (const [partName, field, value] of choices) {
+      const control = part<LyraSelect>(panel, partName);
+      control.value = value;
+      const change = oneEvent(panel, 'lr-change');
+      control.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+      const { detail, target } = (await change) as CustomEvent<LyraStyleChangeDetail>;
+      expect(target === panel).to.equal(true);
+      expect(detail.changed).to.include(field);
+      expect(detail.style[field]).to.equal(value);
+      expect(getLyraStyle()[field]).to.equal(value);
+      await settled(panel);
+    }
+    const reset = oneEvent(panel, 'lr-change');
+    part<HTMLElement>(panel, 'reset').click();
+    const { detail } = (await reset) as CustomEvent<LyraStyleChangeDetail>;
+    expect(detail.changed).to.have.members(choices.map(([, field]) => field));
+    expect(getLyraStyle().density).to.equal('compact');
+    await settled(panel);
+    expect(choices.map(([partName]) => part<LyraSelect>(panel, partName).value))
+      .to.deep.equal(['system', 'system', 'default', 'default', 'automatic', 'automatic']);
+  });
+
+  it('synchronizes custom accent, retains the clear action focus and blocks disabled changes', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="accent custom-accent"></lr-style-panel>`);
+    await settled(panel);
+    const picker = part<LyraColorPicker>(panel, 'custom-accent');
+    const gemstones = part<LyraSwatchPicker>(panel, 'accent-picker');
+    setLyraStyle({ accent: 'ruby' });
+    await settled(panel);
+    expect(gemstones.value).to.equal('ruby');
+    expect(picker.value.toLowerCase()).to.equal('#e63950');
+    const pick = oneEvent(panel, 'lr-change');
+    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: '#1e5080' } }));
+    expect(((await pick) as CustomEvent<LyraStyleChangeDetail>).detail.style.accent).to.equal('#1e5080');
+    await settled(panel);
+    expect(gemstones.value ?? '').to.equal('');
+    const clear = part<HTMLElement>(panel, 'clear-accent');
+    await focusByKeyboard(clear);
+    const cleared = oneEvent(panel, 'lr-change');
+    clear.click();
+    expect(((await cleared) as CustomEvent<LyraStyleChangeDetail>).detail.style.accent).to.equal(null);
+    await settled(panel);
+    expect(panel.shadowRoot!.activeElement?.getAttribute('part')).to.equal('clear-accent');
+    panel.disabled = true;
+    await settled(panel);
+    expect(picker.disabled).to.equal(true);
+    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: '#1e5080' } }));
+    expect(getLyraStyle().accent).to.equal(null);
+    panel.disabled = false;
+    setLyraStyle({ accent: '#1e5080' });
+    await settled(panel);
+    const emptied = oneEvent(panel, 'lr-change');
+    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: '' } }));
+    expect(((await emptied) as CustomEvent<LyraStyleChangeDetail>).detail.style.accent).to.equal(null);
+  });
+
+  it('keeps focus on a retained control when the available axes change', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="contrast motion chart-palette"></lr-style-panel>`);
+    await settled(panel);
+    const motion = part<LyraSelect>(panel, 'motion');
+    const trigger = motion.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    await focusByKeyboard(trigger);
+    panel.axes = 'motion shape chart-palette';
+    await settled(panel);
+    expect(part(panel, 'motion') === motion).to.equal(true);
+    expect(panel.shadowRoot!.activeElement === motion).to.equal(true);
+    expect(motion.shadowRoot!.activeElement === trigger).to.equal(true);
+  });
+
+  it('paints the preview from the live chart series tokens', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="chart-palette"></lr-style-panel>`);
+    await settled(panel);
+    const preview = part(panel, 'chart-palette-preview');
+    const first = preview.children[0]!;
+    const second = preview.children[1]!;
+
+    panel.style.setProperty('--lr-color-chart-1', 'rgb(24, 50, 80)');
+    panel.style.setProperty('--lr-color-chart-2', 'rgb(95, 40, 25)');
+    expect(getComputedStyle(first).backgroundColor).to.equal('rgb(24, 50, 80)');
+    expect(getComputedStyle(second).backgroundColor).to.equal('rgb(95, 40, 25)');
+
+    panel.style.setProperty('--lr-color-chart-1', 'rgb(40, 100, 65)');
+    expect(getComputedStyle(first).backgroundColor).to.equal('rgb(40, 100, 65)');
+    expect(getComputedStyle(second).backgroundColor).to.equal('rgb(95, 40, 25)');
+  });
+
+  it('restores the look-defined shape and elevation from their individual controls', async () => {
+    setLyraStyle({ shape: 'square', elevation: 'raised', chartPalette: 'material' });
+    const panel = await fixture<LyraStylePanel>(html`
+      <lr-style-panel axes="shape elevation chart-palette"></lr-style-panel>
+    `);
+    await settled(panel);
+    for (const axis of ['shape', 'elevation'] as const) {
+      const select = part<LyraSelect>(panel, axis);
+      select.value = 'default';
+      const change = oneEvent(panel, 'lr-change');
+      select.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+      const { detail } = (await change) as CustomEvent<LyraStyleChangeDetail>;
+      expect(detail.changed).to.deep.equal([axis]);
+      expect(detail.style[axis]).to.equal(null);
+      expect(JSON.parse(localStorage.getItem('lyra-theme')!)[axis]).to.equal(null);
+      expect(getLyraStyle().chartPalette).to.equal('material');
+    }
+  });
+
+  it('keeps the active style on an unsuccessful look load, then emits once on retry', async () => {
+    const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+    const doc = document as unknown as Record<symbol, unknown>;
+    const oldLoader = doc[loaderKey];
+    let finish!: (loaded: boolean) => void;
+    const requested: string[] = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure(look: string) {
+        requested.push(look);
+        return new Promise<boolean>(resolve => { finish = resolve; });
+      },
+    };
+    try {
+      setLyraStyle({ look: 'shadcn' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="look"></lr-style-panel>`);
+      await settled(panel);
+      const look = part<LyraSelect>(panel, 'look');
+      const choices: string[] = [];
+      panel.addEventListener('lr-change', event => { choices.push(event.detail.style.look); });
+      const select = () => {
+        look.value = 'lyra';
+        look.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true }));
+      };
+
+      panel.disabled = true;
+      await settled(panel);
+      select();
+      expect(requested).to.deep.equal([]);
+      expect(getLyraStyle().look).to.equal('shadcn');
+
+      panel.disabled = false;
+      await settled(panel);
+      select();
+      expect(requested).to.deep.equal(['lyra']);
+      expect(getLyraStyle().look).to.equal('shadcn');
+      finish(false);
+      await waitUntil(() => look.value === 'shadcn');
+      expect(choices).to.deep.equal([]);
+
+      const change = oneEvent(panel, 'lr-change');
+      select();
+      finish(true);
+      await change;
+      await settled(panel);
+      expect(requested).to.deep.equal(['lyra', 'lyra']);
+      expect(choices).to.deep.equal(['lyra']);
+      expect(look.value).to.equal('lyra');
+      expect(JSON.parse(localStorage.getItem('lyra-theme')!).look).to.equal('lyra');
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+    }
+  });
+
+  it('reconnects a disabled launcher and renders the current mode when re-enabled', async () => {
+    const host = await fixture<HTMLElement>(html`
+      <div><lr-style-panel layout="launcher" axes="mode" without-reset></lr-style-panel></div>
+    `);
+    const panel = host.querySelector('lr-style-panel')!;
+    await settled(panel);
+    const root = panel.shadowRoot!;
+    expect(root.querySelectorAll('lr-popover').length).to.equal(1);
+    setLyraStyle({ accent: null });
+    panel.axes = 'accent';
+    await settled(panel);
+    expect(root.querySelectorAll('lr-popover').length).to.equal(1);
+    expect(root.querySelector<LyraIconButton>('lr-popover lr-icon-button')?.label).to.equal(resolveLyraString(panel, 'stylePanelAccent'));
+    panel.remove();
+    panel.axes = 'accent mode';
+    panel.disabled = true;
+    setLyraStyle({ mode: 'dark', accent: 'ruby' });
+    host.append(panel);
+    await settled(panel);
+    const mode = root.querySelector<LyraIconButton>('lr-icon-button:not([slot])')!;
+    const language = root.querySelector('lr-locale-picker')!;
+    const languageContainer = root.querySelector('slot[name="language"]')?.parentElement;
+    expect(mode.label).to.equal('Light');
+    expect(mode.disabled).to.equal(true);
+    expect(language.disabled).to.equal(true);
+    expect(languageContainer?.inert).to.equal(true);
+    expect(root.querySelector<LyraIconButton>('lr-popover lr-icon-button')?.label).to.equal('Selected accent: Ruby');
+    mode.click();
+    expect(getLyraStyle().mode).to.equal('dark');
+    panel.disabled = false;
+    await settled(panel);
+    expect(language.disabled).to.equal(false);
+    expect(languageContainer?.inert).to.equal(false);
+    const change = oneEvent(panel, 'lr-change');
+    mode.click();
+    expect(((await change) as CustomEvent<LyraStyleChangeDetail>).detail.style.mode).to.equal('light');
   });
 });

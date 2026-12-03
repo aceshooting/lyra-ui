@@ -722,11 +722,17 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.end('skip');
   }
 
+  private ending = false;
+
   /** Requests an ordinary end, then closes and publishes the accepted reason. */
   end(reason: LyraTourEndReason = 'api'): void {
-    if (!this.open) return;
-    const request = this.emit('lr-tour-end-request', { reason }, { cancelable: true });
-    if (request.defaultPrevented) return;
+    if (!this.open || this.ending) return;
+    this.ending = true;
+    try {
+      if (this.emit('lr-tour-end-request', { reason }, { cancelable: true }).defaultPrevented || !this.open) return;
+    } finally {
+      this.ending = false;
+    }
     this.commitOpen(false);
     this.emit('lr-tour-end', { reason });
   }

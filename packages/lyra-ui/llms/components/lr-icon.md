@@ -75,11 +75,10 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 
 **Events:**
 
-- `lr-load` (`detail: { src: string }`) — a remote icon finished loading and is in the DOM. Also
-  fires for a valid-but-empty document, which is not a failure. Never fires for a built-in glyph.
-- `lr-error` (`detail: { src: string; error: unknown }`) — a remote icon could not be resolved,
-  fetched, size-capped, sanitized, or parsed as an SVG document. `src` is the URL that was attempted
-  (or the icon name, when a library resolver itself threw).
+- `lr-load` (`detail: { src: string }`) — a resolved icon finished loading. A valid but empty
+  document also emits this event. `src` is the name for an inline asset and the URL otherwise.
+- `lr-error` (`detail: { src: string; error: unknown }`) — a resolved icon failed to load.
+  `src` is the name for inline assets and resolver failures, or the attempted URL.
 
 **Slots:** (default) — custom SVG geometry, rendered only when neither `path` nor a known `name`
 resolves **and** no remote source is configured; a fetched document is never merged with slotted
@@ -135,12 +134,33 @@ built-in glyphs. It is imported lazily on the first remote load; if it can't be 
 fails closed (nothing rendered, localized alert, `lr-error`) rather than injecting unsanitized
 markup.
 
+### Rendering bundled SVG geometry
+
+To render a multi-element glyph without a request, place its geometry directly in the default
+slot and leave `name`, `path`, `library`, and `src` unset. Use geometry in the icon's
+`0 0 24 24` viewBox. You can reuse a Lit `svg` template across icons.
+
+```ts
+import { html, svg } from "lit";
+import "@aceshooting/lyra-ui/components/lr-icon.js";
+
+const mapPin = svg`
+  <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path>
+  <circle cx="12" cy="10" r="2.5"></circle>
+`;
+
+const icon = html`<lr-icon label="Map pin">${mapPin}</lr-icon>`;
+```
+
+Use trusted geometry authored or bundled by your application. Lyra filters the nodes and
+attributes it copies into its shadow SVG. The original slot content is part of your application's
+DOM.
+
 ### Registering an icon library
 
-A library is a pure name-to-URL function plus an optional mutator, registered once at application
-start. The component keeps every security-relevant step: the resolved URL still goes through the
-fetch allowlist, the response is still byte-capped, and the markup is still sanitized — a resolver
-cannot widen what an icon is allowed to render.
+Register a library once at application startup. The resolver maps a name, family and variant to a
+URL by default. With `inlineSvg: true`, it returns a complete SVG document string from the
+application bundle. The component validates resolved URLs and caps and sanitizes SVG documents.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-icon.js"; // registers <lr-icon>
@@ -183,7 +203,28 @@ unregisterIconLibrary("material"); // icons using it revert to the built-in glyp
 
 Types: `LyraIconLibraryResolver = (name: string, family: string, variant: string) => string |
 Promise<string>`, `LyraIconLibraryMutator = (svg: SVGElement) => void`, and
-`LyraIconLibraryOptions = { resolver; mutator? }` are exported from the same module.
+`LyraIconLibraryOptions = { resolver; mutator?; spriteSheet?; inlineSvg? }` are exported from the same module.
+
+For a bundled icon set, look up each document by name and opt into inline SVG:
+
+```ts
+const icons = new Map([
+  ["status", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="4"/></svg>'],
+]);
+registerIconLibrary("bundled", {
+  inlineSvg: true,
+  resolver: (name) => icons.get(name) ?? "",
+});
+```
+
+```html
+<lr-icon library="bundled" name="status" label="Status"></lr-icon>
+```
+
+Inline libraries need the `dompurify` peer and use the same 1 MiB UTF-8 cap and passive SVG profile
+as fetched icons. Each instance gets a private SVG before its optional mutator runs. For an inline
+load or error, the event's `detail.src` is the icon name. Use either `inlineSvg` or `spriteSheet` for a
+library.
 
 **Known gotchas:**
 

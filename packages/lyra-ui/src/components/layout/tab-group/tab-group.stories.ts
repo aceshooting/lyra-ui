@@ -653,6 +653,19 @@ export const FilledPanel: Story = {
 };
 
 /** Style the tab buttons, track and panel wrapper through group tokens. */
+export const ContainedTrackTokens: Story = {
+  render: () => html`
+    <lr-tab-group
+      style="--lr-tab-group-nav-bg: var(--lr-color-surface-container); --lr-tab-group-nav-border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle); --lr-tab-group-nav-padding: var(--lr-space-xs); --lr-tab-group-nav-radius: var(--lr-radius-pill); --lr-tab-group-tab-radius: var(--lr-radius-pill); --lr-tab-group-tab-selected-bg: var(--lr-color-brand-quiet); --lr-tab-group-tab-hover-bg: var(--lr-color-surface-raised); --lr-tab-group-track-width: 0px; --lr-tab-group-indicator-color: transparent"
+    >
+      <lr-tab panel="overview">Overview</lr-tab>
+      <lr-tab panel="activity">Activity</lr-tab>
+      <lr-tab-panel name="overview">Project overview</lr-tab-panel>
+      <lr-tab-panel name="activity">Recent activity</lr-tab-panel>
+    </lr-tab-group>
+  `,
+};
+
 export const TabMetricsTokens: Story = {
   render: () => html`
     <lr-tab-group
@@ -661,4 +674,25 @@ export const TabMetricsTokens: Story = {
       ${standardTabs()}
     </lr-tab-group>
   `,
+};
+
+export const CenteredTabs: Story = {
+  render: () => html`<lr-tab-group style="--lr-tab-group-tablist-justify:center">
+    <lr-tab panel="overview">Overview</lr-tab><lr-tab panel="details">Details</lr-tab>
+    <lr-tab-panel name="overview">Overview</lr-tab-panel><lr-tab-panel name="details">Details</lr-tab-panel>
+  </lr-tab-group>`,
+};
+
+export const DrawerOverflow: Story = {
+  render: () => html`<lr-tab-group overflow="drawer" mobile-breakpoint="48rem" aria-label="Workspace">
+    ${standardTabs()}
+  </lr-tab-group>`,
+};
+
+export const RouteNavigation: Story = {
+  render: () => html`<lr-tab-group no-panels aria-label="Settings" active="account">
+    <lr-tab panel="account" href="#account">Account</lr-tab>
+    <lr-tab panel="appearance" href="#appearance">Appearance</lr-tab>
+    <lr-tab panel="privacy" href="#privacy">Privacy</lr-tab>
+  </lr-tab-group>`,
 };

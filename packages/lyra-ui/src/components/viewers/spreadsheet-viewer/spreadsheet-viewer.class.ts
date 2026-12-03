@@ -390,7 +390,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     this.provider.update();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
     this.table.willUpdate(changed, this.highlights, this.activeHighlightId, true);
-    if (changed.has('src')) this.activeSheetIndex = 0;
+    if (changed.has('src') || changed.has('workbook') || changed.has('dataSource')) this.activeSheetIndex = 0;
   }
 
   protected override updated(changed: PropertyValues): void {

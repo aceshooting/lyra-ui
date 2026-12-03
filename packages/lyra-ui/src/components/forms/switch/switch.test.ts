@@ -6,6 +6,16 @@ import "../../lr-switch.js";
 import type { LyraSwitch } from "../../lr-switch.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 
+it('sizes the switch hit target from the shared subtree token without resizing its track', async () => {
+  const el = await fixture<LyraSwitch>(html`<lr-switch>Enable notifications</lr-switch>`);
+  const base = el.shadowRoot!.querySelector('[role="switch"]')!;
+  const track = el.shadowRoot!.querySelector('[part~="track"]')!;
+  const before = getComputedStyle(track).blockSize;
+  el.parentElement!.style.setProperty('--lr-icon-button-size-scope', '44px');
+  expect(getComputedStyle(base).minBlockSize).to.equal('44px');
+  expect(getComputedStyle(track).blockSize).to.equal(before);
+});
+
 it("contains long label and hint content at 320px in LTR and RTL", async () => {
   const label = "InternationalizedSwitchLabelWithoutAnyNaturalBreakOpportunity";
   for (const direction of ["ltr", "rtl"] as const) {

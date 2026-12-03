@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 47 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 60 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-stat-gap`, `--lr-stat-padding`; `row`: `--lr-stat-rows-gap`; `rows`: `--lr-stat-rows-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -173,6 +173,18 @@ Linked-card interaction paint is independently themeable through
 `--lr-stat-link-active-border-color`/`--lr-stat-link-active-shadow` (defaulting to their hover
 counterparts), and `--lr-stat-link-active-bg` (defaulting to the existing active color mix). These
 are point-of-use fallbacks, so values inherit from a theme ancestor and a value on `lr-stat` wins.
+Set `--lr-stat-unit-font-family` (default `inherit`) to choose a separate face for the unit.
+`--lr-stat-sub-color` and `--lr-stat-sub-font-size` style the supporting row and default to
+`inherit` and `var(--lr-font-size-sm)`. `--lr-stat-spark-margin` adds space around the spark
+slot wrapper and defaults to `0`.
+
+Set `--lr-stat-value-row-gap` to adjust the space between the value and unit independently, and
+`--lr-stat-unit-font-weight` to set the unit weight. The trend chip accepts `--lr-stat-trend-font-size`,
+`--lr-stat-trend-font-weight`, `--lr-stat-trend-padding` and `--lr-stat-trend-radius`.
+`--lr-stat-shadow` sets the resting card shadow. `--lr-stat-row-font-size` sets the breakdown
+typography and `--lr-stat-row-value-font-family` can override the family inherited from the headline
+value font token.
+
 Typography follows the application type scale through `--lr-stat-value-font-size` (default
 `var(--lr-font-size-2xl)`), `--lr-stat-value-font-weight` (default `var(--lr-font-weight-bold)`),
 `--lr-stat-value-letter-spacing` (default `normal`), `--lr-stat-value-line-height` (default

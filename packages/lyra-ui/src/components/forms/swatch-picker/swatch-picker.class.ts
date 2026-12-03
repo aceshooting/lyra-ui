@@ -1,3 +1,4 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -16,7 +17,7 @@ import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { swatchKeyTarget } from './swatch-keys.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -190,7 +191,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     const rows: SwatchPickerItem[] = [];
     // Reserve surviving raw identities before fresh equivalents can consume their snapshots.
     const reserved = new Set<SwatchPickerItem | undefined>();
-    if (Array.isArray(next)) {
+    if (isRuntimeArray(next)) {
       for (let index = 0; index < Math.min(next.length, 512); index++) {
         try {
           const raw = next[index];
@@ -539,7 +540,8 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     e.preventDefault();
     const target = navigable[targetIndex]!;
     // The request runs first, so a refused or redirected one leaves focus in place.
-    if (this.select(target, targetIndex)) this.focusSwatch(targetIndex);
+    const retainsFocus = captureFocusContinuity(this);
+    if (this.select(target, targetIndex) && retainsFocus()) this.focusSwatch(targetIndex);
   };
 
   private usesAutomaticGemstones(): boolean {

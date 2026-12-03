@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   chatCompleteAnnounce: 'Poruka je dovršena.',
   copyCode: 'Kopiraj kod',
   copyCodeIndexed: 'Kopiraj kod {index}',
-  copiedToClipboard: 'Kopirano u međuspremnik',
   codeRegion: 'Kod',
   codeRegionIndexed: 'Kod {index}',
   codeRegionWithLanguage: 'Kod ({language})',

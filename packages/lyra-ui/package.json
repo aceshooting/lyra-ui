@@ -197,6 +197,7 @@
     "./components/charts/chart/radar-chart.class.js": "./dist/components/charts/chart/radar-chart.class.js",
     "./components/charts/chart/scatter-chart.class.js": "./dist/components/charts/chart/scatter-chart.class.js",
     "./components/conversation": "./dist/components/conversation/index.js",
+    "./components/conversation/agent-workspace/agent-workspace-core-register.js": "./dist/components/conversation/agent-workspace/agent-workspace-core-register.js",
     "./components/conversation/agent-workspace/agent-workspace-register.js": "./dist/components/conversation/agent-workspace/agent-workspace-register.js",
     "./components/conversation/agent-workspace/agent-workspace.class.js": "./dist/components/conversation/agent-workspace/agent-workspace.class.js",
     "./components/conversation/audio-visualizer/audio-visualizer.class.js": "./dist/components/conversation/audio-visualizer/audio-visualizer.class.js",
@@ -251,6 +252,7 @@
     "./components/data/condition-builder/condition-builder.class.js": "./dist/components/data/condition-builder/condition-builder.class.js",
     "./components/data/context-meter/context-meter.class.js": "./dist/components/data/context-meter/context-meter.class.js",
     "./components/data/data-grid/data-grid.class.js": "./dist/components/data/data-grid/data-grid.class.js",
+    "./components/data/description-list/description-list.class.js": "./dist/components/data/description-list/description-list.class.js",
     "./components/data/document-library/document-library.class.js": "./dist/components/data/document-library/document-library.class.js",
     "./components/data/env-list/env-list.class.js": "./dist/components/data/env-list/env-list.class.js",
     "./components/data/file-tree/file-tree.class.js": "./dist/components/data/file-tree/file-tree.class.js",
@@ -271,6 +273,7 @@
     "./components/data/sparkline/sparkline.class.js": "./dist/components/data/sparkline/sparkline.class.js",
     "./components/data/stat/stat.class.js": "./dist/components/data/stat/stat.class.js",
     "./components/data/table/table.class.js": "./dist/components/data/table/table.class.js",
+    "./components/data/tile-map/tile-map.class.js": "./dist/components/data/tile-map/tile-map.class.js",
     "./components/data/time-strip/time-strip.class.js": "./dist/components/data/time-strip/time-strip.class.js",
     "./components/data/timeline/timeline-item.class.js": "./dist/components/data/timeline/timeline-item.class.js",
     "./components/data/timeline/timeline.class.js": "./dist/components/data/timeline/timeline.class.js",
@@ -296,9 +299,11 @@
     "./components/forms/emoji-picker/emoji-picker.class.js": "./dist/components/forms/emoji-picker/emoji-picker.class.js",
     "./components/forms/icon-button/icon-button-register.js": "./dist/components/forms/icon-button/icon-button-register.js",
     "./components/forms/icon-button/icon-button.class.js": "./dist/components/forms/icon-button/icon-button.class.js",
+    "./components/forms/input/duration-input.class.js": "./dist/components/forms/input/duration-input.class.js",
     "./components/forms/input/input.class.js": "./dist/components/forms/input/input.class.js",
     "./components/forms/input/native-time-input.class.js": "./dist/components/forms/input/native-time-input.class.js",
     "./components/forms/input/number-input.class.js": "./dist/components/forms/input/number-input.class.js",
+    "./components/forms/input/recurrence-input.class.js": "./dist/components/forms/input/recurrence-input.class.js",
     "./components/forms/input/time-input.class.js": "./dist/components/forms/input/time-input.class.js",
     "./components/forms/locale-picker/locale-picker.class.js": "./dist/components/forms/locale-picker/locale-picker.class.js",
     "./components/forms/otp-input/otp-input.class.js": "./dist/components/forms/otp-input/otp-input.class.js",
@@ -357,6 +362,7 @@
     "./components/layout/reorder-list/reorder-list.class.js": "./dist/components/layout/reorder-list/reorder-list.class.js",
     "./components/layout/responsive-panel/responsive-panel.class.js": "./dist/components/layout/responsive-panel/responsive-panel.class.js",
     "./components/layout/scroller/scroller.class.js": "./dist/components/layout/scroller/scroller.class.js",
+    "./components/layout/section-nav/section-nav.class.js": "./dist/components/layout/section-nav/section-nav.class.js",
     "./components/layout/segmented/segmented.class.js": "./dist/components/layout/segmented/segmented.class.js",
     "./components/layout/split-panel/split-panel.class.js": "./dist/components/layout/split-panel/split-panel.class.js",
     "./components/layout/stepper/step.class.js": "./dist/components/layout/stepper/step.class.js",
@@ -714,6 +720,10 @@
       "types": "./dist/components/lr-date-picker.d.ts",
       "default": "./dist/components/lr-date-picker.js"
     },
+    "./components/lr-description-list.js": {
+      "types": "./dist/components/lr-description-list.d.ts",
+      "default": "./dist/components/lr-description-list.js"
+    },
     "./components/lr-details.js": {
       "types": "./dist/components/lr-details.d.ts",
       "default": "./dist/components/lr-details.js"
@@ -777,6 +787,10 @@
     "./components/lr-dropdown.js": {
       "types": "./dist/components/lr-dropdown.d.ts",
       "default": "./dist/components/lr-dropdown.js"
+    },
+    "./components/lr-duration-input.js": {
+      "types": "./dist/components/lr-duration-input.d.ts",
+      "default": "./dist/components/lr-duration-input.js"
     },
     "./components/lr-ebook-viewer.js": {
       "types": "./dist/components/lr-ebook-viewer.d.ts",
@@ -881,6 +895,10 @@
     "./components/lr-format-date.js": {
       "types": "./dist/components/lr-format-date.d.ts",
       "default": "./dist/components/lr-format-date.js"
+    },
+    "./components/lr-format-duration.js": {
+      "types": "./dist/components/lr-format-duration.d.ts",
+      "default": "./dist/components/lr-format-duration.js"
     },
     "./components/lr-format-number.js": {
       "types": "./dist/components/lr-format-number.d.ts",
@@ -1143,6 +1161,10 @@
       "types": "./dist/components/lr-notebook-viewer.d.ts",
       "default": "./dist/components/lr-notebook-viewer.js"
     },
+    "./components/lr-notification-list.js": {
+      "types": "./dist/components/lr-notification-list.d.ts",
+      "default": "./dist/components/lr-notification-list.js"
+    },
     "./components/lr-number-input.js": {
       "types": "./dist/components/lr-number-input.d.ts",
       "default": "./dist/components/lr-number-input.js"
@@ -1150,6 +1172,10 @@
     "./components/lr-number-ticker.js": {
       "types": "./dist/components/lr-number-ticker.d.ts",
       "default": "./dist/components/lr-number-ticker.js"
+    },
+    "./components/lr-openapi-viewer.js": {
+      "types": "./dist/components/lr-openapi-viewer.d.ts",
+      "default": "./dist/components/lr-openapi-viewer.js"
     },
     "./components/lr-option.js": {
       "types": "./dist/components/lr-option.d.ts",
@@ -1299,6 +1325,10 @@
       "types": "./dist/components/lr-realtime-session.d.ts",
       "default": "./dist/components/lr-realtime-session.js"
     },
+    "./components/lr-recurrence-input.js": {
+      "types": "./dist/components/lr-recurrence-input.d.ts",
+      "default": "./dist/components/lr-recurrence-input.js"
+    },
     "./components/lr-relative-time.js": {
       "types": "./dist/components/lr-relative-time.d.ts",
       "default": "./dist/components/lr-relative-time.js"
@@ -1362,6 +1392,10 @@
     "./components/lr-scroller.js": {
       "types": "./dist/components/lr-scroller.d.ts",
       "default": "./dist/components/lr-scroller.js"
+    },
+    "./components/lr-section-nav.js": {
+      "types": "./dist/components/lr-section-nav.d.ts",
+      "default": "./dist/components/lr-section-nav.js"
     },
     "./components/lr-segmented.js": {
       "types": "./dist/components/lr-segmented.d.ts",
@@ -1523,6 +1557,10 @@
     "./components/lr-thread-list.js": {
       "types": "./dist/components/lr-thread-list.d.ts",
       "default": "./dist/components/lr-thread-list.js"
+    },
+    "./components/lr-tile-map.js": {
+      "types": "./dist/components/lr-tile-map.d.ts",
+      "default": "./dist/components/lr-tile-map.js"
     },
     "./components/lr-time-input.js": {
       "types": "./dist/components/lr-time-input.d.ts",
@@ -1702,6 +1740,7 @@
     "./components/media/drop-zone/drop-zone.class.js": "./dist/components/media/drop-zone/drop-zone.class.js",
     "./components/media/file-icon/file-icon.class.js": "./dist/components/media/file-icon/file-icon.class.js",
     "./components/media/file-input/file-input.class.js": "./dist/components/media/file-input/file-input.class.js",
+    "./components/media/flag/flag-peer-bulk-compact.js": "./dist/components/media/flag/flag-peer-bulk-compact.js",
     "./components/media/flag/flag-peer-bulk-standard.js": "./dist/components/media/flag/flag-peer-bulk-standard.js",
     "./components/media/flag/flag-peer-bulk.js": "./dist/components/media/flag/flag-peer-bulk.js",
     "./components/media/flag/flag-peer.js": "./dist/components/media/flag/flag-peer.js",
@@ -1737,6 +1776,7 @@
     "./components/overlays/empty/empty.class.js": "./dist/components/overlays/empty/empty.class.js",
     "./components/overlays/help/help.class.js": "./dist/components/overlays/help/help.class.js",
     "./components/overlays/kbd/kbd.class.js": "./dist/components/overlays/kbd/kbd.class.js",
+    "./components/overlays/notification-list/notification-list.class.js": "./dist/components/overlays/notification-list/notification-list.class.js",
     "./components/overlays/overlay/dropdown.class.js": "./dist/components/overlays/overlay/dropdown.class.js",
     "./components/overlays/overlay/popover.class.js": "./dist/components/overlays/overlay/popover.class.js",
     "./components/overlays/overlay/tooltip.class.js": "./dist/components/overlays/overlay/tooltip.class.js",
@@ -1792,6 +1832,7 @@
     "./components/utility/export-button/export-button.class.js": "./dist/components/utility/export-button/export-button.class.js",
     "./components/utility/format/format-bytes.class.js": "./dist/components/utility/format/format-bytes.class.js",
     "./components/utility/format/format-date.class.js": "./dist/components/utility/format/format-date.class.js",
+    "./components/utility/format/format-duration.class.js": "./dist/components/utility/format/format-duration.class.js",
     "./components/utility/format/format-number.class.js": "./dist/components/utility/format/format-number.class.js",
     "./components/utility/format/relative-time.class.js": "./dist/components/utility/format/relative-time.class.js",
     "./components/utility/icon/icon-library-bootstrap.js": "./dist/components/utility/icon/icon-library-bootstrap.js",
@@ -1844,6 +1885,7 @@
     "./components/viewers/model-viewer/model-viewer.class.js": "./dist/components/viewers/model-viewer/model-viewer.class.js",
     "./components/viewers/notebook-viewer/notebook-viewer-register.js": "./dist/components/viewers/notebook-viewer/notebook-viewer-register.js",
     "./components/viewers/notebook-viewer/notebook-viewer.class.js": "./dist/components/viewers/notebook-viewer/notebook-viewer.class.js",
+    "./components/viewers/openapi-viewer/openapi-viewer.class.js": "./dist/components/viewers/openapi-viewer/openapi-viewer.class.js",
     "./components/viewers/page-rail/page-rail.class.js": "./dist/components/viewers/page-rail/page-rail.class.js",
     "./components/viewers/pdf-viewer/pdf-viewer-register.js": "./dist/components/viewers/pdf-viewer/pdf-viewer-register.js",
     "./components/viewers/pdf-viewer/pdf-viewer.class.js": "./dist/components/viewers/pdf-viewer/pdf-viewer.class.js",
@@ -1864,6 +1906,7 @@
     "./utilities": "./dist/utilities/index.js",
     "./utilities/*": null,
     "./utilities/a11y.js": "./dist/utilities/a11y.js",
+    "./utilities/adopted-styles.js": "./dist/utilities/adopted-styles.js",
     "./utilities/anchor-target.js": "./dist/utilities/anchor-target.js",
     "./utilities/animation-registry.js": "./dist/utilities/animation-registry.js",
     "./utilities/announcer.js": "./dist/utilities/announcer.js",
@@ -1889,6 +1932,7 @@
     "./utilities/scoped-registry-loader.js": "./dist/utilities/scoped-registry-loader.js",
     "./utilities/scoped-registry.js": "./dist/utilities/scoped-registry.js",
     "./utilities/scroll-lock.js": "./dist/utilities/scroll-lock.js",
+    "./utilities/style-map.js": "./dist/utilities/style-map.js",
     "./utilities/theme-scopes.js": "./dist/utilities/theme-scopes.js",
     "./utilities/theme.js": "./dist/utilities/theme.js",
     "./utilities/tokens.js": "./dist/utilities/tokens.js",
@@ -1921,6 +1965,7 @@
     },
     "./preferences.css": "./dist/preferences.css",
     "./theme-bootstrap.js": "./dist/theme/theme-bootstrap.js",
+    "./theme-color-bootstrap.js": "./dist/theme/theme-color-bootstrap.js",
     "./vite/theme-bootstrap.js": {
       "types": "./dist/vite/theme-bootstrap.d.ts",
       "default": "./dist/vite/theme-bootstrap.js"
@@ -2014,6 +2059,8 @@
     "./dist/components/agent-tools/eval-result/eval-result-register.js",
     "./dist/components/agent-tools/index.js",
     "./dist/components/charts/index.js",
+    "./dist/components/conversation/agent-workspace/agent-workspace-core-register.js",
+    "./dist/components/conversation/agent-workspace/agent-workspace-panels.js",
     "./dist/components/conversation/agent-workspace/agent-workspace-register.js",
     "./dist/components/conversation/index.js",
     "./dist/components/conversation/prompt-input/prompt-input-register.js",
@@ -2031,6 +2078,7 @@
     "./dist/components/layout/filter-bar/filter-bar-register.js",
     "./dist/components/layout/index.js",
     "./dist/components/lr-*.js",
+    "./dist/components/media/flag/flag-peer-bulk-compact.js",
     "./dist/components/media/flag/flag-peer-bulk-standard.js",
     "./dist/components/media/flag/flag-peer-bulk.js",
     "./dist/components/media/flag/flag-peer.js",
@@ -2088,6 +2136,8 @@
     "./src/components/agent-tools/eval-result/eval-result-register.ts",
     "./src/components/agent-tools/index.ts",
     "./src/components/charts/index.ts",
+    "./src/components/conversation/agent-workspace/agent-workspace-core-register.ts",
+    "./src/components/conversation/agent-workspace/agent-workspace-panels.ts",
     "./src/components/conversation/agent-workspace/agent-workspace-register.ts",
     "./src/components/conversation/index.ts",
     "./src/components/conversation/prompt-input/prompt-input-register.ts",
@@ -2105,6 +2155,7 @@
     "./src/components/layout/filter-bar/filter-bar-register.ts",
     "./src/components/layout/index.ts",
     "./src/components/lr-*.ts",
+    "./src/components/media/flag/flag-peer-bulk-compact.ts",
     "./src/components/media/flag/flag-peer-bulk-standard.ts",
     "./src/components/media/flag/flag-peer-bulk.ts",
     "./src/components/media/flag/flag-peer.ts",
@@ -2265,7 +2316,7 @@
     "test:default-strings": "node scripts/check-default-strings.test.mjs",
     "check:duplication": "node scripts/check-duplication.mjs",
     "test:duplication": "node --test scripts/check-duplication.test.mjs",
-    "test:tooling": "node --test scripts/check-component-coverage.test.mjs && node --test scripts/wtr-fixture-settle.test.mjs && node --test scripts/init-agents.test.mjs && node --test scripts/guard-optional-peer-imports.test.mjs && node --test scripts/published-history-memo.test.mjs && node --test scripts/theme-bootstrap-restore.test.mjs scripts/vite-theme-bootstrap.test.mjs && node --test scripts/manifest-style-reachability.test.mjs && node scripts/build-llms.test.mjs && node --test scripts/build-testing-event-registry.test.mjs && node --test scripts/create-component.test.mjs && node --test scripts/full-engine-shard.test.mjs && node --test scripts/hydration-fixtures.test.mjs && node --test scripts/coverage-shard-runner.test.mjs && node --test scripts/coverage-realms.test.mjs && node --test scripts/ssr-coverage.test.mjs && node --test scripts/write-coverage-floors.test.mjs && node --test scripts/lint-ci-shard.test.mjs && node --test scripts/web-test-runner-config.test.mjs scripts/wtr-timing-reporter.test.mjs && node scripts/component-families.test.mjs && node scripts/maplibre-peer-range.test.mjs && node scripts/migrate-wa.test.mjs && node --test scripts/lyra-rename-ledger.test.mjs && node scripts/visual-regression-compare.test.mjs && node --test scripts/visual-regression-shard.test.mjs && node scripts/visual-regression-config.test.mjs && node --test scripts/check-source-policy.test.mjs scripts/check-test-assertions.test.mjs && node scripts/bundle-budgets.test.mjs && node --test scripts/companion-manifests.test.mjs && node scripts/compact-build-js.test.mjs && node scripts/compact-build-css.test.mjs && node scripts/compact-build-declarations.test.mjs && node --test scripts/lib/helpers.test.mjs scripts/prune-build-declarations.test.mjs scripts/side-effects-patterns.test.mjs scripts/strip-test-only-build-exports.test.mjs && node --test scripts/normalize-mixin-declarations.test.mjs && node --test scripts/check-palette-freshness.test.mjs && node --test scripts/is-main-module.test.mjs && node scripts/manifest-compact.test.mjs && node --test scripts/manifest-member-vocabulary.test.mjs && node --test scripts/viewer-fixture-generators.test.mjs && node --test scripts/strip-css-comments.test.mjs && node scripts/editor-web-types.test.mjs && node --test scripts/slim-manifest.test.mjs && node scripts/check-migration-coverage.test.mjs && node --test scripts/generate-theme-bootstrap.test.mjs && node --test scripts/theme-token-grammar.test.mjs && node --test scripts/style-axes-model.test.mjs && node --test scripts/option-presets.test.mjs && node --test scripts/chart-options.test.mjs && node --test scripts/lint-parallel.test.mjs && node --test scripts/check-localization-catalogs.test.mjs && node --test scripts/check-build-artifacts.test.mjs && node --test scripts/check-scale-budgets.test.mjs && node --test scripts/engine-3d-isolation.test.mjs",
+    "test:tooling": "node --test scripts/check-component-coverage.test.mjs && node --test scripts/wtr-fixture-settle.test.mjs && node --test scripts/init-agents.test.mjs scripts/consumer-tokens.test.mjs && node --test scripts/guard-optional-peer-imports.test.mjs && node --test scripts/published-history-memo.test.mjs && node --test scripts/theme-bootstrap-restore.test.mjs scripts/vite-theme-bootstrap.test.mjs && node --test scripts/manifest-style-reachability.test.mjs && node scripts/build-llms.test.mjs && node --test scripts/build-testing-event-registry.test.mjs && node --test scripts/create-component.test.mjs && node --test scripts/full-engine-shard.test.mjs && node --test scripts/hydration-fixtures.test.mjs && node --test scripts/coverage-shard-runner.test.mjs && node --test scripts/coverage-realms.test.mjs && node --test scripts/ssr-coverage.test.mjs && node --test scripts/write-coverage-floors.test.mjs && node --test scripts/lint-ci-shard.test.mjs && node --test scripts/web-test-runner-config.test.mjs scripts/wtr-timing-reporter.test.mjs && node scripts/component-families.test.mjs && node scripts/maplibre-peer-range.test.mjs && node scripts/migrate-wa.test.mjs && node --test scripts/lyra-rename-ledger.test.mjs && node scripts/visual-regression-compare.test.mjs && node --test scripts/visual-regression-shard.test.mjs && node scripts/visual-regression-config.test.mjs && node --test scripts/check-source-policy.test.mjs scripts/check-test-assertions.test.mjs && node scripts/bundle-budgets.test.mjs && node --test scripts/companion-manifests.test.mjs && node scripts/compact-build-js.test.mjs && node scripts/compact-build-css.test.mjs && node scripts/compact-build-declarations.test.mjs && node --test scripts/lib/helpers.test.mjs scripts/prune-build-declarations.test.mjs scripts/side-effects-patterns.test.mjs scripts/strip-test-only-build-exports.test.mjs && node --test scripts/normalize-mixin-declarations.test.mjs && node --test scripts/check-palette-freshness.test.mjs && node --test scripts/is-main-module.test.mjs && node scripts/manifest-compact.test.mjs && node --test scripts/manifest-member-vocabulary.test.mjs && node --test scripts/viewer-fixture-generators.test.mjs && node --test scripts/strip-css-comments.test.mjs && node scripts/editor-web-types.test.mjs && node --test scripts/slim-manifest.test.mjs && node scripts/check-migration-coverage.test.mjs && node --test scripts/generate-theme-bootstrap.test.mjs && node --test scripts/theme-token-grammar.test.mjs && node --test scripts/style-axes-model.test.mjs && node --test scripts/option-presets.test.mjs && node --test scripts/chart-options.test.mjs && node --test scripts/lint-parallel.test.mjs && node --test scripts/check-localization-catalogs.test.mjs && node --test scripts/check-build-artifacts.test.mjs && node --test scripts/check-scale-budgets.test.mjs && node --test scripts/engine-3d-isolation.test.mjs",
     "framework-types": "node scripts/generate-framework-types.mjs",
     "check:framework-types": "node scripts/check-framework-types.mjs",
     "test:framework-types": "node scripts/generate-framework-types.test.mjs",

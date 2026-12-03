@@ -39,6 +39,46 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
   beforeEach(() => { stubMapEnvironment(); });
   afterEach(async () => { await resetMouse(); fixtureCleanup(); restoreMapEnvironment(); });
 
+  it('themes both anchor surfaces and moves their close buttons into the header corner', async () => {
+    const { map } = await mountMap(element => {
+      element.anchorClosable = true;
+      element.anchorLngLat = [0, 0];
+      element.append(slotted());
+    });
+    const anchor = anchorAt(map, [10, 4], 'Station');
+    anchor.open = true;
+    await placed(anchor);
+    const tokens = {
+      '--lr-map-anchor-bg': 'rgb(3, 5, 7)',
+      '--lr-map-anchor-radius': '5px',
+      '--lr-map-anchor-padding': '2px',
+      '--lr-map-anchor-shadow': '0 1px 2px rgb(1, 2, 3)',
+      '--lr-map-anchor-body-overflow': 'clip',
+      '--lr-map-anchor-close-position': 'absolute',
+      '--lr-map-anchor-close-inset-block-start': '7px',
+      '--lr-map-anchor-close-inset-inline-end': '8px',
+    };
+    for (const [name, value] of Object.entries(tokens)) map.style.setProperty(name, value);
+    const slotPanel = map.shadowRoot!.querySelector('[part="anchor"]')!;
+    const slotBody = map.shadowRoot!.querySelector('[part="anchor-body"]')!;
+    const anchorBody = anchor.shadowRoot!.querySelector('[part="body"]')!;
+    for (const panel of [slotPanel, base(anchor)]) {
+      const style = getComputedStyle(panel);
+      expect(style.backgroundColor).to.equal('rgb(3, 5, 7)');
+      expect(style.borderRadius).to.equal('5px');
+      expect(style.boxShadow).to.equal('rgb(1, 2, 3) 0px 1px 2px 0px');
+    }
+    expect(getComputedStyle(slotPanel).paddingBlockStart).to.equal('2px');
+    expect(getComputedStyle(anchorBody).paddingBlockStart).to.equal('2px');
+    for (const body of [slotBody, anchorBody]) expect(getComputedStyle(body).overflow).to.equal('clip');
+    for (const button of [map.shadowRoot!.querySelector('[part="anchor-close"]')!, closeButton(anchor)]) {
+      const style = getComputedStyle(button);
+      expect(style.position).to.equal('absolute');
+      expect(style.insetBlockStart).to.equal('7px');
+      expect(style.insetInlineEnd).to.equal('8px');
+    }
+  });
+
   it('places two anchors independently, follows the camera and hides only the one that leaves the map', async () => {
     const { map, engine } = await mountMap();
     const west = addAnchor(map, { lngLat: [-10, 4] }), east = addAnchor(map, { lngLat: [10, -4] });
@@ -53,6 +93,72 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     expect(isPlaced(west)).to.equal(true); expect(east.open).to.equal(true);
     engine.pan(0);
     await placed(east);
+  });
+
+  it('points an opt-in arrow toward the projected coordinate through camera shifts and flips in RTL', async () => {
+    const { map, engine } = await mountMap(element => {
+      element.dir = 'rtl';
+      element.style.setProperty('--lr-map-anchor-bg', 'rgb(3, 5, 7)');
+      element.style.setProperty('--lr-map-anchor-arrow-size', '9px');
+      element.append(slotted());
+      element.anchorLngLat = [0, 0];
+    });
+    const card = content();
+    card.style.inlineSize = '160px';
+    const anchor = addAnchor(map, { content: card, closable: true });
+    await placed(anchor);
+    const panel = base(anchor);
+    const pointer = () => panel.querySelector<HTMLElement>('[part~="arrow"]');
+    expect(anchor.arrow).to.equal(false);
+    expect(pointer() === null).to.equal(true);
+    expect(getComputedStyle(panel).overflow).to.equal('hidden');
+
+    anchor.setAttribute('arrow', '');
+    const container = map.shadowRoot!.querySelector('[part="container"]')!;
+    const pointsAt = (x: number, y: number, below: boolean): boolean => {
+      const arrow = pointer();
+      if (!arrow || getComputedStyle(arrow).visibility !== 'visible') return false;
+      const r = arrow.getBoundingClientRect();
+      const surface = panel.getBoundingClientRect();
+      const origin = container.getBoundingClientRect();
+      return Math.abs(r.left + r.width / 2 - origin.left - x) < 2 &&
+        (below ? surface.top > origin.top + y && r.top < surface.top
+          : surface.bottom < origin.top + y && r.bottom > surface.bottom);
+    };
+    await waitUntil(() => pointsAt(240, 160, false), 'pointer below the centered panel');
+    expect(pointer()!.getAttribute('aria-hidden')).to.equal('true');
+    expect(getComputedStyle(pointer()!).pointerEvents).to.equal('none');
+    expect(getComputedStyle(pointer()!).backgroundColor).to.equal('rgb(3, 5, 7)');
+    expect(pointer()!.getBoundingClientRect().width).to.equal(18);
+
+    engine.pan(-19, -14);
+    await waitUntil(() => pointsAt(430, 20, true), 'pointer above the flipped and shifted panel');
+    expect(Math.abs(centreX(map, anchor) - 430)).to.be.greaterThan(20);
+    const mapBounds = container.getBoundingClientRect();
+    const arrowBounds = pointer()!.getBoundingClientRect();
+    expect(arrowBounds.top).to.be.greaterThan(mapBounds.top);
+    expect(arrowBounds.right).to.be.lessThan(mapBounds.right);
+    expect(map.shadowRoot!.querySelector('[part="anchor"]')!.querySelector('[part~="arrow"]') === null).to.equal(true);
+
+    engine.pan(19, -14);
+    await waitUntil(() => pointsAt(50, 20, true), 'pointer above the panel shifted at the other inline edge');
+    engine.pan(30, 0);
+    await hidden(anchor);
+    expect(anchor.open).to.equal(true);
+    engine.pan(0);
+    await waitUntil(() => pointsAt(240, 160, false), 'pointer below the panel after the coordinate returns');
+
+    anchor.arrow = false;
+    await anchor.updateComplete;
+    expect(anchor.hasAttribute('arrow')).to.equal(false);
+    expect(pointer() === null).to.equal(true);
+    await placed(anchor);
+    anchor.arrow = true;
+    await waitUntil(() => pointsAt(240, 160, false), 'pointer restored');
+    const closes = captureCloses(anchor);
+    closeButton(anchor).click();
+    await hidden(anchor);
+    expect(closes.order).to.deep.equal(['request:close-button', 'close:close-button']);
   });
 
   it('adds no box, accessibility node, event or z-index change to a map without child anchors', async () => {

@@ -13,6 +13,13 @@ import { contextualSizes } from './contextual-vocabulary.styles.js';
 import { tokens } from './tokens.styles.js';
 import { palette } from './tokens/palette.styles.js';
 import { glassSurface } from './glass-surface.styles.js';
+import { styles as thinkingPanelStyles } from '../components/agent-tools/thinking-panel/thinking-panel.styles.js';
+import { styles as toolSelectDialogStyles } from '../components/agent-tools/tool-select-dialog/tool-select-dialog.styles.js';
+import { chartSurfaceStyles } from '../components/charts/chart/chart-surface.styles.js';
+import { styles as carouselStyles } from '../components/layout/carousel/carousel.styles.js';
+import { styles as scrollerStyles } from '../components/layout/scroller/scroller.styles.js';
+import { styles as tabGroupStyles } from '../components/layout/tab-group/tab-group.styles.js';
+import { styles as virtualListStyles } from '../components/layout/virtual-list/virtual-list.styles.js';
 import { toRgba } from '../../test/color-contrast.js';
 
 // Every probe is a real LyraElement: it adopts the document token layer on connect and carries the
@@ -948,7 +955,10 @@ it('names only theme inputs that a component token layer actually reads', async 
   // ladder itself and `contextualSizes` re-reads it for the density-scoped variants.
   const utilityResponse = await fetch(new URL('../styles/utilities.css', import.meta.url));
   expect(utilityResponse.ok).to.equal(true);
-  const read = [tokens, palette, specialistTokens, sizes, contextualSizes, glassSurface('[part="probe"]', css`var(--lr-color-surface-overlay)`)]
+  // Scroll-region outlines read shared theme inputs directly inside shadow styles.
+  const regionStyles = [thinkingPanelStyles, toolSelectDialogStyles, chartSurfaceStyles, carouselStyles,
+    scrollerStyles, tabGroupStyles, virtualListStyles];
+  const read = [...regionStyles, tokens, palette, specialistTokens, sizes, contextualSizes, glassSurface('[part="probe"]', css`var(--lr-color-surface-overlay)`)]
     .map((sheet) => sheet.cssText)
     .join('\n');
   const consumers = read + await utilityResponse.text();

@@ -349,6 +349,44 @@ describe('chart datum legends', () => {
     expect(seen).to.deep.equal([0.5, 0.3, 0.2]);
   });
 
+  for (const type of ['pie', 'doughnut', 'polarArea', 'bar'] as const) {
+    it(`exposes per-dataset shares only for slice tooltip and table surfaces (${type})`, async () => {
+      const el = await chart(type);
+      el.withDataTable = true;
+      el.datasets = [{ label: 'First', data: [1, 3, 0] }, { label: 'Second', data: [6, 2, null] }];
+      const observed = new Map<string, number | undefined>();
+      el.formatter = context => {
+        if (context.surface === 'tooltip' || context.surface === 'table') {
+          observed.set(`${context.surface}-${context.datasetIndex}-${context.index}`, context.percentage);
+        }
+        return context.percentage === undefined ? String(context.value) : `${context.percentage * 100}%`;
+      };
+      await el.updateComplete;
+      const expected = type === 'bar' ? undefined : 0.75;
+      const instance = peer(el);
+      instance.tooltip!.setActiveElements([{ datasetIndex: 1, index: 0 }], { x: 0, y: 0 });
+      instance.update('none');
+      await waitUntil(() => observed.has('tooltip-1-0'));
+      expect(observed.get('tooltip-1-0')).to.equal(expected);
+      expect(observed.get('table-1-0')).to.equal(expected);
+      expect(observed.get('table-0-0')).to.equal(type === 'bar' ? undefined : 0.25);
+      expect(observed.get('table-0-2')).to.equal(type === 'bar' ? undefined : 0);
+      expect(observed.has('table-1-2')).to.equal(false);
+    });
+  }
+
+  it('keeps table shares finite for overflowing absolute totals and zero rings', async () => {
+    const el = await chart();
+    el.withDataTable = true;
+    el.labels = ['A', 'B'];
+    el.datasets = [{ label: 'Large', data: [-Number.MAX_VALUE, Number.MAX_VALUE] }, { label: 'Empty', data: [0, 0] }];
+    el.hiddenDatums = [0];
+    el.formatter = ({ surface, value, percentage }) => surface === 'table' ? String(percentage) : String(value);
+    await el.updateComplete;
+    const values = [...el.shadowRoot!.querySelectorAll('[part="data-table-button"]')].map(button => button.textContent!.trim());
+    expect(values).to.deep.equal(['0.5', '0', '0.5', '0']);
+  });
+
   it('uses dataset totals for dataset percentages and resets invalid display attributes', async () => {
     const el = await chart('bar');
     el.datasets = [...el.datasets, { label: 'Other', data: [10, 10, 10] }];

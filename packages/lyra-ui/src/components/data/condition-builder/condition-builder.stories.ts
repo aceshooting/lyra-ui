@@ -183,3 +183,8 @@ export const Narrow: Story = {
     `;
   },
 };
+
+export const FixedCombinatorAndLimit: Story = {
+  render: () => html`<lr-condition-builder fixed-combinator="and" max-conditions="4"
+    .fields=${fields} .value=${value}></lr-condition-builder>`,
+};

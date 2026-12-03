@@ -1,7 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
 import type { LyraFlowCanvas, FlowNode } from '../../lr-flow-canvas.js';
-import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { registerLyraLocale } from '../../../internal/localization-runtime.js';
 
@@ -147,16 +146,23 @@ it('accepts a focus call before the first viewport renders and can recenter the 
   canvas.nodes = [{ id: 'target', position: { x: 220, y: 120 } }];
   parent.append(canvas);
   expect(canvas.shadowRoot?.querySelector('[part="viewport"]') != null).to.equal(false);
+  const initial = canvas.viewport;
   canvas.focusNode('target', { zoom: 1.25 });
-  expect(canvas.viewport.zoom).to.equal(1.25);
-  await canvas.updateComplete;
+  expect(canvas.viewport).to.deep.equal(initial);
 
-  await twoFrames();
-  await canvas.updateComplete;
+  const focused = () => canvas.shadowRoot?.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id') === 'target';
+  const centered = () => {
+    const body = canvas.shadowRoot?.querySelector('[part="viewport"]')?.getBoundingClientRect();
+    const node = canvas.shadowRoot?.querySelector('[data-node-id="target"]')?.getBoundingClientRect();
+    return !!body?.width && !!node?.width &&
+      Math.abs(node.x + node.width / 2 - body.x - body.width / 2) <= 1 &&
+      Math.abs(node.y + node.height / 2 - body.y - body.height / 2) <= 1;
+  };
+  await waitUntil(() => canvas.viewport.zoom === 1.25 && focused() && centered(),
+    'First measurable layout applies the requested zoom and centers and focuses the node');
+
+  canvas.setViewport({ x: 0, y: 0, zoom: 1 });
   canvas.focusNode('target', { zoom: 1 });
-  await waitUntil(() => canvas.shadowRoot?.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id') === 'target');
-  const body = canvas.shadowRoot!.querySelector('[part="viewport"]')!.getBoundingClientRect();
-  const node = canvas.shadowRoot!.querySelector('[data-node-id="target"]')!.getBoundingClientRect();
-  expect(node.x + node.width / 2).to.be.closeTo(body.x + body.width / 2, 1);
-  expect(node.y + node.height / 2).to.be.closeTo(body.y + body.height / 2, 1);
+  await waitUntil(() => canvas.viewport.zoom === 1 && focused() && centered(),
+    'A second focus request recenters the already-focused node');
 });

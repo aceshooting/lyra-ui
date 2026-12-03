@@ -254,9 +254,9 @@ describe('visibility-gated waveform redraws', () => {
       await aTimeout(0);
       expect(paints, 'the initial hidden result keeps the waveform dirty').to.equal(0);
 
-      callback!([intersectionEntry(el, true)], {} as IntersectionObserver);
+      callback!([intersectionEntry(el, false), intersectionEntry(el, true)], {} as IntersectionObserver);
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      expect(paints, 'the first visible result performs one coalesced paint').to.equal(1);
+      expect(paints, 'the newest visible result performs one coalesced paint').to.equal(1);
     } finally {
       el?.remove();
       prototype.paintWaveform = originalPaint;

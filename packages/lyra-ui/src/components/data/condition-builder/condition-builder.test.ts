@@ -1,6 +1,9 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import '../../../translations/de/data.js';
+import '../../../translations/de/forms.js';
+import '../../../translations/de/shared.js';
 import '../../lr-condition-builder.js';
 import type { LyraConditionBuilder, ConditionBuilderField, ConditionBuilderValue } from '../../lr-condition-builder.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
@@ -147,6 +150,26 @@ describe('lr-condition-builder v9 contract', () => {
     expect(row0Value.value).to.equal('acme');
   });
 
+  it('ignores revoked field and condition collections and keeps valid neighboring records', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+    const fields = Proxy.revocable<ConditionBuilderField[]>([], {});
+    const conditions = Proxy.revocable<ConditionBuilderValue['conditions']>([], {});
+    const field = Proxy.revocable<ConditionBuilderField>({ name: 'revoked', type: 'number' }, {});
+    fields.revoke();
+    conditions.revoke();
+    field.revoke();
+
+    el.fields = fields.proxy;
+    el.value = { combinator: 'and', conditions: conditions.proxy };
+    await el.updateComplete;
+    expect(el.fields).to.have.length(0);
+    expect(el.value.conditions).to.have.length(0);
+
+    el.fields = [field.proxy, { name: 'valid', type: 'string' }];
+    await el.updateComplete;
+    expect(el.fields.map(entry => entry.name)).to.deep.equal(['valid']);
+  });
+
   it('clone-owns bounded structured inputs, drops duplicate identities, and rejects hostile accessors', async () => {
     const fields: ConditionBuilderField[] = [
       { name: '', type: 'string' },
@@ -199,8 +222,13 @@ describe('lr-condition-builder v9 contract', () => {
     const tag = (i: number) => rows[i]!.querySelector('[part="value"]')!.tagName.toLowerCase();
     expect(tag(0)).to.equal('lr-input'); // string
     expect((rows[0]!.querySelector('[part="value"]') as LyraInput).type).to.equal('text');
-    expect(tag(1)).to.equal('lr-input'); // number
+    expect(tag(1)).to.equal('lr-number-input'); // number
     expect((rows[1]!.querySelector('[part="value"]') as LyraInput).type).to.equal('number');
+    el.strings = { numberInputIncrease: 'Raise value', fieldRequired: 'Supply value' };
+    await el.updateComplete;
+    for (const field of el.shadowRoot!.querySelectorAll<LyraInput>('[part="value"]')) {
+      expect(field.strings.fieldRequired).to.equal('Supply value');
+    }
     expect(tag(2)).to.equal('lr-select'); // boolean
     expect(tag(3)).to.equal('lr-date-input'); // date
     expect((rows[3]!.querySelector('[part="value"]') as LyraDateInput).value).to.equal('2026-01-01');
@@ -429,6 +457,22 @@ describe('lr-condition-builder v9 contract', () => {
     setAndDispatch(input, 'value', '', 'lr-input');
     ev = await promise;
     expect(ev.detail.value.conditions[0].value).to.be.undefined;
+  });
+
+  it('preserves an unfinished localized number across condition updates', async () => {
+    const value: ConditionBuilderValue = { combinator: 'and', conditions: [{ id: 'c1', field: 'age', operator: 'eq', value: 5 }] };
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder locale="de" .fields=${FIELDS} .value=${value}></lr-condition-builder>
+    `);
+    const field = conditionRow(el, 0).querySelector<LyraInput>('[part="value"]')!;
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector('input')!;
+    input.value = '2,';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    await field.updateComplete;
+    expect(el.value.conditions[0]!.value).to.equal(2);
+    expect(input.value).to.equal('2,');
   });
 
   it('preserves non-finite controlled number conditions while reporting their invalid value type', async () => {
@@ -1382,4 +1426,52 @@ describe('.strings overrides (every localize() key)', () => {
     (el.shadowRoot!.querySelector('[part="remove-button"]') as HTMLElement).click();
     await waitUntil(() => sinkTexts().includes('REMOVED[0]'), 'remove announcement never reached the sink');
   });
+});
+
+it('keeps fixed combinators and row quotas across controlled writes and user edits', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder fixed-combinator="and" max-conditions="2"
+    .fields=${FIELDS}></lr-condition-builder>`);
+  el.value = { combinator: 'or', conditions: ['one', 'two', 'three'].map(id =>
+    ({ id, field: 'name', operator: 'eq', value: 'sample' })) };
+  await el.updateComplete;
+  expect(el.value.combinator).to.equal('and');
+  expect(el.value.conditions.map(row => row.id)).to.deep.equal(['one', 'two']);
+  expect(el.shadowRoot!.querySelector('[part="combinator"]') === null).to.equal(true);
+  const add = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>('[part="add-button"]')!;
+  expect(add.disabled).to.equal(true);
+  el.addCondition();
+  expect(el.value.conditions.length).to.equal(2);
+  el.removeCondition('one');
+  await el.updateComplete;
+  expect(add.disabled).to.equal(false);
+  el.addCondition();
+  expect(el.value.conditions.length).to.equal(2);
+  el.fixedCombinator = 'or';
+  expect(el.value.combinator).to.equal('or');
+  el.removeAttribute('fixed-combinator');
+  el.removeAttribute('max-conditions');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="combinator"]') !== null).to.equal(true);
+  expect(add.disabled).to.equal(false);
+});
+
+it('immediately trims existing rows when the host lowers the quota, without reporting a user change', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${FIELDS}
+    .value=${{
+      combinator: 'or',
+      conditions: ['one', 'two', 'three'].map(id => ({ id, field: 'name', operator: 'eq', value: id })),
+    }}></lr-condition-builder>`);
+  const changes: string[] = [];
+  el.addEventListener('lr-change', event => changes.push(event.type));
+  el.maxConditions = 1;
+  expect(el.value.conditions.map(row => row.id)).to.deep.equal(['one']);
+  expect(el.value.combinator).to.equal('or');
+  await el.updateComplete;
+  expect([...el.shadowRoot!.querySelectorAll('[part="condition"]')].map(row => row.getAttribute('data-id')))
+    .to.deep.equal(['one']);
+  el.maxConditions = 0;
+  await el.updateComplete;
+  expect(el.value.conditions.length).to.equal(0);
+  expect(el.shadowRoot!.querySelectorAll('[part="condition"]').length).to.equal(0);
+  expect(changes).to.deep.equal([]);
 });

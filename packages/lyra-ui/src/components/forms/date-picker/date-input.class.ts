@@ -1,3 +1,5 @@
+import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { calendarAnchor, calendarDayOf, calendarRangeValue, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import { granularityConverter, normalizeGranularity, parseCoarsePeriod, selectionWeekStart, selectionWeekEnd, type LyraDatePickerGranularity } from './date-selection-period.js';
 import { formatIsoDate, isValidIsoDate } from '../../../internal/calendar-date.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
@@ -74,19 +76,11 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { styles } from './date-input.styles.js';
-import {
-  LyraDatePicker,
-  type DateRange,
-  type LyraDatePickerDayContent,
-  type LyraDatePickerDisabledDates,
-  type LyraDatePickerFirstDayOfWeek,
-  type LyraDatePickerPageBy,
-  type LyraDateRangePreset,
-  inclusiveDayCount,
-  parseDisabledWeekdays,
-  projectDisabledDateKeys,
+import type {
+  LyraDatePicker, DateRange, LyraDatePickerDayContent, LyraDatePickerDisabledDates,
+  LyraDatePickerFirstDayOfWeek, LyraDatePickerPageBy, LyraDatePickerPresetsPlacement, LyraDateRangePreset,
 } from './date-picker.class.js';
-import './date-picker.class.js';
+import { inclusiveDayCount, parseDisabledWeekdays, projectDisabledDateKeys } from './date-picker-disabled-dates.js';
 import {
   autocorrectConverter,
   literalSetConverter,
@@ -760,6 +754,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    */
   @property({ attribute: false }) presets: readonly LyraDateRangePreset[] = Object.freeze([]);
 
+  /** Place the nested range calendar's preset list above the calendar or at its inline start. */
+  @property({ attribute: 'presets-placement' }) presetsPlacement: LyraDatePickerPresetsPlacement = 'top';
+
   private _appliedPreset?: LyraDateRangePreset;
 
   /**
@@ -810,6 +807,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Whether the previous/next buttons move by the number of visible `months` or by a single month. */
   @property({ converter: pageByConverter, attribute: 'page-by', reflect: true })
   pageBy: LyraDatePickerPageBy = 'months';
+  /** IANA reporting zone for instant accessors, today and preset anchors. Empty uses the browser zone. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
+
   /** ISO date (`YYYY-MM-DD`) that overrides what counts as today; empty uses the system date. */
   @property({ reflect: true }) today = '';
   /** Gap in pixels between the field and the calendar popover. */
@@ -875,6 +875,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Set while the field's own text commits; that text is already on screen. */
   private committingTypedText = false;
   private requestingOpen = false;
+  private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private forcingClose = false;
   /** Whether the internal text field already relayed the native input event for the edit that is
    *  about to commit. Synthetic test/integration changes can arrive without a preceding input;
@@ -1148,45 +1149,53 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** The value as a `Date` in single mode, or `null` for an empty/invalid value or in range mode; setting a valid `Date` writes its ISO date to `value`, anything else clears it. */
   get valueAsDate(): Date | null {
-    return this.rangeMode ? null : this.valueDates(this.value)?.[0] ?? null;
+    if (!this.timeZone) return this.valueAsLocalDate;
+    if (this.rangeMode) return null;
+    const local = this.valueAsLocalDate;
+    const iso = this.coarsePeriod ? local && formatISO(local) : this.value.split('/')[0];
+    return iso && local ? zonedDateToInstant(iso, this.timeZone) : null;
   }
 
   set valueAsDate(next: Date | null) {
+    if (!this.timeZone) { this.valueAsLocalDate = next; return; }
+    const iso = calendarDayOf(next, this.timeZone);
+    this.value = iso;
+  }
+
+  /** The selected date at browser-local midnight, independently of timeZone. */
+  get valueAsLocalDate(): Date | null {
+    return this.rangeMode ? null : this.valueDates(this.value)?.[0] ?? null;
+  }
+
+  set valueAsLocalDate(next: Date | null) {
     this.value =
       isDateObject(next) && Number.isFinite(next.getTime())
         ? formatISO(next)
         : '';
   }
 
-  /** Same as `valueAsDate`: the value at local midnight. */
-  get valueAsLocalDate(): Date | null {
-    return this.valueAsDate;
-  }
-
-  set valueAsLocalDate(next: Date | null) {
-    this.valueAsDate = next;
-  }
-
   /** The value at UTC midnight, like a native date input's `valueAsDate`. */
   get valueAsUTCDate(): Date | null {
-    const local = this.valueAsDate;
+    const local = this.valueAsLocalDate;
     return local ? utcDate(local.getFullYear(), local.getMonth(), local.getDate()) : null;
   }
 
   set valueAsUTCDate(next: Date | null) {
-    this.valueAsDate = isDateObject(next)
+    this.valueAsLocalDate = isDateObject(next)
       ? localDate(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate())
       : null;
   }
 
-  /** Date-range projection of `value`; writes normalize reversed endpoints and remain event-silent. */
+  /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days silently. */
   get valueAsRange(): DateRange {
     if (!this.rangeMode && this.granularity !== 'week') return { from: null, to: null };
     const [from = '', to = ''] = this.value.split('/');
+    if (this.timeZone) return { from: zonedDateToInstant(from, this.timeZone), to: zonedDateToInstant(to, this.timeZone, 'end') };
     return { from: this.parseStrictISO(from), to: this.parseStrictISO(to) };
   }
 
   set valueAsRange(next: DateRange) {
+    if (this.timeZone) { this.value = calendarRangeValue(next, this.timeZone); return; }
     let from =
       isDateObject(next?.from) && Number.isFinite(next.from.getTime())
         ? next.from
@@ -1338,7 +1347,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         const min = this.parseStrictISO(this.min);
         const max = this.parseStrictISO(this.max);
         const configuredToday = this.parseStrictISO(this.today);
-        const now = configuredToday ?? this.now();
+        const now = configuredToday ?? calendarAnchor(this.now(), this.timeZone);
         const today = localDate(
           now.getFullYear(),
           now.getMonth(),
@@ -1546,11 +1555,18 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private changeOpen(next: boolean, notify: boolean, restoreFocus = false): Promise<void> {
     const old = this._open;
     const opening = next && !this.readonly && !isLiveDisabled(this);
+    if (notify && this.transitionCompletion?.opening === opening && (opening === old || this.requestingOpen)) {
+      return this.transitionCompletion.promise;
+    }
     if (opening === old || (notify && this.requestingOpen)) {
       if (next !== old) this.toggleAttribute('open', old);
       return Promise.resolve();
     }
     const live = this.hasUpdated && this.isConnected;
+    const previous = this.transitionCompletion;
+    let finish!: (transition?: Promise<void>) => void;
+    const settled = new Promise<void>(resolve => { finish = resolve; });
+    this.transitionCompletion = { opening, promise: settled };
     if (live && notify) {
       this.requestingOpen = true;
       try {
@@ -1560,14 +1576,17 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         const blocked = this.readonly || isLiveDisabled(this);
         if (!this.isConnected || this._open !== old || (opening ? blocked || request.defaultPrevented : !blocked && request.defaultPrevented)) {
           this.toggleAttribute('open', this._open);
-          return Promise.resolve();
+          if (this.transitionCompletion?.promise === settled) this.transitionCompletion = previous;
+          finish();
+          return settled;
         }
       } finally {
         this.requestingOpen = false;
       }
     }
+    // Only an accepted reversal supersedes the earlier direction's waiters.
+    finish(live ? this.popupController.wait(opening) : undefined);
     this.notifyPopupSettlement = notify;
-    const settled = live ? this.popupController.wait(opening) : Promise.resolve();
     this.restorePopupFocusOnClose ||= restoreFocus;
     this._open = opening;
     this.requestUpdate('open', old);
@@ -1796,8 +1815,20 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     else this.externalDescription = acquireNativeControlDescription(this, input, () => this.localDescriptionIds);
   }
 
+  private pickerRegistration?: Promise<boolean>;
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    if (this.open) {
+      await this.pickerRegistration;
+      await this.renderRoot.querySelector<LyraDatePicker>('[part="date-picker"]')?.updateComplete;
+    }
+    return complete;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.open) this.pickerRegistration = loadLazyChildren('date-input', this.renderRoot) ?? this.pickerRegistration;
     this.syncExternalDescription();
     if (
       changed.has('dateFormat') ||
@@ -1806,7 +1837,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       changed.has('isDateDisabled') ||
       changed.has('minRange') ||
       changed.has('maxRange') ||
-      changed.has('today') ||
+      changed.has('timeZone') || changed.has('today') ||
       changed.has('validators')
     ) {
       this.updateValidity();
@@ -2329,6 +2360,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   override render(): TemplateResult {
     const hasValue = this.value.length > 0;
+    const months = normalizeCalendarMonths(this.months);
     const { hasHint, hasError, describedBy: supportingDescribedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: 'date-input',
@@ -2438,6 +2470,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
             <div
               id=${this.popupId}
               part="popup"
+              ?data-two-months=${months === 2}
+              ?data-side-presets=${this.rangeMode && this.presetsPlacement === 'start' && Boolean(this.presets?.length)}
               ?hidden=${this.popupHidden}
               ?data-positioned=${this.popupPositioned}
               role="dialog"
@@ -2454,7 +2488,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                 .granularity=${this.granularity}
                 .min=${this.min}
                 .max=${this.max}
-                .months=${normalizeCalendarMonths(this.months)}
+                .months=${months}
                 .size=${this.size}
                 .locale=${this.renderMessageLocale}
                 .strings=${this.strings}
@@ -2470,11 +2504,13 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                 .maxRange=${finiteCount(this.maxRange, 0)}
                 .pageBy=${normalizeDateInputPageBy(this.pageBy)}
                 .today=${this.today}
+                .timeZone=${this.timeZone}
                 .withOutsideDays=${this.withOutsideDays}
                 .withWeekNumbers=${this.withWeekNumbers}
                 .firstDayOfWeek=${this.firstDayOfWeek}
                 .weekdayFormat=${normalizeWeekdayFormat(this.weekdayFormat)}
                 .presets=${this.presets}
+                .presetsPlacement=${this.presetsPlacement}
                 exportparts=${DATE_PICKER_EXPORT_PARTS}
                 @lr-change-request=${(event: Event) => event.stopPropagation()}
                 @lr-input=${(event: Event) => event.stopPropagation()}

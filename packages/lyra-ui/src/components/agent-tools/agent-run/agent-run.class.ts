@@ -80,7 +80,10 @@ function runSteps(run: AgentRun | null): readonly AgentStep[] {
 export interface AgentRunMetric {
   id: string;
   label: string;
-  value: string | number;
+  /** Strings retain their authored presentation; numbers and integer counts use the effective locale. */
+  value: string | number | bigint;
+  /** Intl options for a numeric value. Invalid options fall back to default number formatting. */
+  format?: Intl.NumberFormatOptions;
   variant?: BadgeVariant;
 }
 
@@ -426,6 +429,15 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     return formatShortDuration(this.localize.bind(this), this.effectiveLocale, endedAt - startedAt);
   }
 
+  private metricText({ value, format }: AgentRunMetric): string {
+    if (typeof value !== 'bigint' && (typeof value !== 'number' || !Number.isFinite(value))) return String(value);
+    if (format) {
+      try { return getNumberFormat(this.effectiveLocale, format).format(value); }
+      catch { /* Invalid caller options use the default locale format. */ }
+    }
+    return getNumberFormat(this.effectiveLocale).format(value);
+  }
+
   private get costText(): string {
     const cost = this.run?.costEstimate;
     if (cost == null || !Number.isFinite(cost)) return '';
@@ -537,7 +549,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                             ${metrics.map(
                               (metric) => html`<span part="metric" data-metric-id=${metric.id}>
                                 <span part="metric-label">${metric.label}</span>
-                                <span part="metric-value" data-variant=${metric.variant ?? nothing}>${metric.value}</span>
+                                <span part="metric-value" data-variant=${metric.variant ?? nothing}>${this.metricText(metric)}</span>
                               </span>`,
                             )}
                           `
