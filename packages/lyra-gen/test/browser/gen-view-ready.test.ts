@@ -20,6 +20,16 @@ class DelayedChild extends HTMLElement {
   get updateComplete() { return this.completion.promise.then(() => true); }
 }
 customElements.define('gen-readiness-child', DelayedChild);
+customElements.define('gen-retry-child', class extends HTMLElement {});
+
+/** A component whose first load fails, as after a network blip, and whose later loads succeed. */
+function flakyCatalog(id: string) {
+  let attempts = 0;
+  const catalog = createCatalog({ id, version: '1', components: { flaky: { tag: 'gen-retry-child', properties: {},
+    load: () => attempts++ === 0 ? Promise.reject(new Error('offline')) : Promise.resolve() } } });
+  return { catalog, attempts: () => attempts };
+}
+const placeholder = (element: LyraGenViewElement) => element.shadowRoot!.querySelector('[data-gen-id="flaky"]')?.getAttribute('part');
 
 describe('generated view public readiness', () => {
   it('waits for the trusted loader and generated child update before publishing readiness', async () => {
@@ -172,5 +182,63 @@ describe('generated view public readiness', () => {
     await ready;
     expect(revisions).to.deep.equal([0, 1]);
     expect(input.value).to.equal('Edit');
+  });
+  it('retries a component that failed to load when the next document arrives', async () => {
+    const { catalog, attempts } = flakyCatalog('retry-document');
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'flaky', type: 'flaky' }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'error', 'the first load failed');
+    await waitUntil(() => placeholder(element) === 'error', 'the placeholder shows the failure');
+    element.document = view({ id: 'flaky', type: 'flaky' }, catalog, 1);
+    await waitUntil(() => element.shadowRoot!.querySelector('gen-retry-child') !== null, 'the next document loads the component again');
+    await waitUntil(() => element.status === 'ready', 'the retried view is ready');
+    expect(attempts()).to.equal(2);
+  });
+
+  it('retries a component that failed to load when the view reconnects', async () => {
+    const { catalog, attempts } = flakyCatalog('retry-reconnect');
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'flaky', type: 'flaky' }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'error', 'the first load failed');
+    const parent = element.parentNode!;
+    element.remove();
+    parent.appendChild(element);
+    await waitUntil(() => element.shadowRoot!.querySelector('gen-retry-child') !== null, 'reconnecting loads the component again');
+    expect(placeholder(element)).to.equal(null);
+    expect(attempts()).to.equal(2);
+  });
+
+  it('keeps a component that failed to load as failed while the same document is re-rendered', async () => {
+    const { catalog, attempts } = flakyCatalog('retry-same');
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view({ id: 'flaky', type: 'flaky' }, catalog)}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'error', 'the first load failed');
+    element.bindingState = {};
+    await element.updateComplete;
+    await tick();
+    expect(element.status).to.equal('error');
+    expect(attempts()).to.equal(1);
+  });
+
+  it('renders and publishes readiness in a page that delivers no animation frames', async () => {
+    for (const visibility of ['hidden', 'visible'] as const) {
+      const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame;
+      window.requestAnimationFrame = () => 0;
+      window.cancelAnimationFrame = () => {};
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      try {
+        const catalog = createCatalog({ id: `frameless-${visibility}`, version: '1', components: { plain: { tag: 'gen-retry-child', properties: {} } } });
+        const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+        const ready = oneEvent(element, 'lr-gen-ready');
+        element.catalog = catalog;
+        element.document = view({ id: 'plain', type: 'plain' }, catalog);
+        document.body.appendChild(element);
+        try {
+          expect((await ready as CustomEvent<LyraGenReady>).detail.revision, visibility).to.equal(0);
+          expect(element.shadowRoot!.querySelector('gen-retry-child') !== null, visibility).to.equal(true);
+        } finally { element.remove(); }
+      } finally {
+        window.requestAnimationFrame = request;
+        window.cancelAnimationFrame = cancel;
+        delete (document as unknown as Record<string, unknown>)['visibilityState'];
+      }
+    }
   });
 });

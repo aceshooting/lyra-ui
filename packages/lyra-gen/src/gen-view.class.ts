@@ -82,6 +82,24 @@ const compare = (left: JsonValue | undefined, condition: LyraGenCondition): bool
 };
 /** `data` marks an error caused by property preparation, which a later document may repair; module failures stay sticky. */
 interface LoadState { status: 'loading' | 'ready' | 'error'; generation: number; data?: boolean }
+/** A failed component load, as opposed to data the component could not accept. */
+const failedLoad = (state: LoadState): boolean => state.status === 'error' && !state.data;
+/** Longest a visible page waits for a paint before rendering anyway. */
+const FRAME_FALLBACK = 1_000;
+/**
+ * Runs `callback` on the next animation frame. A page that cannot paint (a hidden tab or an
+ * undisplayed frame) gets no frames, so a timer stands in: at once when the page is hidden, after a
+ * bounded wait otherwise. Returns a canceller.
+ */
+function requestFrame(win: Window, callback: () => void): () => void {
+  let settled = false;
+  let frame = 0;
+  const stop = (): void => { settled = true; win.cancelAnimationFrame(frame); win.clearTimeout(timer); };
+  const run = (): void => { if (settled) return; stop(); callback(); };
+  const timer = win.setTimeout(run, win.document.visibilityState === 'hidden' ? 0 : FRAME_FALLBACK);
+  frame = win.requestAnimationFrame(run);
+  return () => { if (!settled) stop(); };
+}
 const jsonEqual = (left: unknown, right: unknown): boolean => {
   if (Object.is(left, right)) return true;
   if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
@@ -341,9 +359,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private readonly confirmations = new Map<string, AbortController>();
   private generation = 0;
   private announcement?: AnnouncementSink;
-  private frame?: number;
+  private cancelFrame?: () => void;
   private finishFrame?: () => void;
-  private frameWindow?: Window;
   private mounted = false;
 
   override connectedCallback(): void {
@@ -368,9 +385,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.queryRuns.clear();
     this.announcement?.release();
     this.announcement = undefined;
-    for (const [definition, state] of this.loads) if (state.status === 'loading') this.loads.delete(definition);
-    if (this.frame !== undefined) this.frameWindow?.cancelAnimationFrame(this.frame);
-    this.frame = undefined;
+    // A reconnected view starts pending loads again and retries components that failed to load.
+    for (const [definition, state] of this.loads) if (state.status === 'loading' || failedLoad(state)) this.loads.delete(definition);
+    this.cancelFrame?.();
+    this.cancelFrame = undefined;
     this.finishFrame?.();
     this.finishFrame = undefined;
   }
@@ -381,9 +399,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (this.isConnected && win) {
       await new Promise<void>(resolve => {
         this.finishFrame = resolve;
-        this.frameWindow = win;
-        this.frame = win.requestAnimationFrame(() => {
-          this.frame = undefined;
+        this.cancelFrame = requestFrame(win, () => {
+          this.cancelFrame = undefined;
           this.finishFrame = undefined;
           resolve();
         });
@@ -414,6 +431,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.generation++;
       this.cancelConfirmations();
       for (const state of this.loads.values()) if (state.status === 'error' && state.data) { state.status = 'ready'; state.data = false; }
+      // A new document retries components whose earlier load failed, such as after a network blip.
+      if (changed.has('document')) for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.invalid = false; return; }
       const result = validateCanonicalView(this.viewSource, this.catalog, { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' : 'strict' });
@@ -652,8 +671,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (!win || signal.aborted) return Promise.resolve();
     return new Promise(resolve => {
       const finish = (): void => { signal.removeEventListener('abort', cancel); resolve(); };
-      const frame = win.requestAnimationFrame(finish);
-      const cancel = (): void => { win.cancelAnimationFrame(frame); finish(); };
+      const cancelFrame = requestFrame(win, finish);
+      const cancel = (): void => { cancelFrame(); finish(); };
       signal.addEventListener('abort', cancel, { once: true });
     });
   }
@@ -916,7 +935,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
     if (isolated) { if (fresh) this.applyPrepared(prepared); return prepared; }
     if (!ready) {
-      if (fresh) this.applyPrepared(prepared);
+      // A retried load turns a failure placeholder back into a loading one.
+      if (fresh || record.element.getAttribute('part') !== (loading.status === 'error' ? 'error' : 'loading')) this.applyPrepared(prepared);
       return prepared;
     }
     const target = record.element as unknown as Record<string, unknown>;

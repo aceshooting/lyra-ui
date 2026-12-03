@@ -76,6 +76,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
   private inspected?: HTMLElement;
   private expandedFor?: LyraGenNode;
   private frame = 0;
+  private viewWindow?: Window;
 
   private readonly onTargetEvent = (event: Event): void => {
     const type = event.type as DevtoolsEventType;
@@ -95,17 +96,20 @@ export class LyraGenDevtoolsElement extends LyraElement {
     super.connectedCallback();
     this.observe(this.target);
     if (this.hasUpdated) this.applyHighlight();
-    window.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true });
-    window.addEventListener('resize', this.onViewportChange, { passive: true });
+    // The window of the document this panel is connected in, which an iframe or a popup does not share.
+    this.viewWindow = this.ownerDocument.defaultView ?? undefined;
+    this.viewWindow?.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true });
+    this.viewWindow?.addEventListener('resize', this.onViewportChange, { passive: true });
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.observe(undefined);
-    window.removeEventListener('scroll', this.onViewportChange, { capture: true });
-    window.removeEventListener('resize', this.onViewportChange);
-    cancelAnimationFrame(this.frame);
+    this.viewWindow?.removeEventListener('scroll', this.onViewportChange, { capture: true });
+    this.viewWindow?.removeEventListener('resize', this.onViewportChange);
+    if (this.frame) this.viewWindow?.cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.viewWindow = undefined;
     this.clearInspected();
     this.highlight = undefined;
   }
@@ -194,8 +198,8 @@ export class LyraGenDevtoolsElement extends LyraElement {
   }
 
   private scheduleHighlight(): void {
-    if (this.frame || !this.isConnected) return;
-    this.frame = requestAnimationFrame(() => { this.frame = 0; this.measureHighlight(); });
+    if (this.frame || !this.isConnected || !this.viewWindow) return;
+    this.frame = this.viewWindow.requestAnimationFrame(() => { this.frame = 0; this.measureHighlight(); });
   }
 
   private measureHighlight(): void {

@@ -27,7 +27,7 @@ const scenarios: Readonly<Record<string, LyraGenNode>> = {
     { id: 'stage', type: 'checkbox-option', props: { value: 'stage' }, text: 'Staging' },
   ] },
   'checkbox-option': { id: 'option-parent', type: 'checkbox-group', props: { label: 'Single option' }, children: [{ id: 'subject', type: 'checkbox-option', props: { value: 'beta' }, text: 'Beta users' }] },
-  // The initial group value is covered separately below; lr-radio-group drops a value assigned before its radios carry values.
+  // The initial group value is covered separately below.
   'radio-group': { id: 'subject', type: 'radio-group', props: { label: 'Metric', orientation: 'horizontal' }, children: [
     { id: 'latency', type: 'radio', props: { value: 'latency' }, text: 'Latency' },
     { id: 'errors', type: 'radio', props: { value: 'errors' }, text: 'Errors' },
@@ -122,10 +122,13 @@ describe('rich answer roles rendered qualification', () => {
     });
   }
 
-  // Pending in lyra-ui: lr-radio-group consumes a value assigned before its radios render their own values.
-  it.skip('selects the generated radio-group value on first render', async () => {
-    const { subject } = await mount({ ...scenarios['radio-group']!, props: { label: 'Metric', value: 'errors' } });
+  // The group value arrives before its generated radios carry their own values.
+  it('selects the generated radio-group value on first render', async () => {
+    const { host, subject } = await mount({ ...scenarios['radio-group']!, props: { label: 'Metric', value: 'errors' } });
     await waitUntil(() => Reflect.get(subject, 'value') === 'errors', 'The generated value selects its radio');
+    const errors = host.shadowRoot!.querySelector<HTMLElement>('[data-gen-id="errors"]')!;
+    await waitUntil(() => Reflect.get(errors, 'checked') === true, 'The matching radio is checked');
+    expect(Reflect.get(host.shadowRoot!.querySelector('[data-gen-id="latency"]')!, 'checked')).to.equal(false);
   });
 
   it('drives a gauge from a bound number input through reads', async () => {

@@ -194,4 +194,17 @@ describe('lr-gen-devtools', () => {
     expect(shadow(inspector).textContent).to.contain('No generated view is connected.');
     inspector.remove();
   });
+  it('follows viewport changes in the window of the document it is connected in', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Inspector frame"></iframe>`);
+    const frameWindow = frame.contentWindow!;
+    const subscribed: string[] = [], released: string[] = [];
+    const add = frameWindow.addEventListener.bind(frameWindow), remove = frameWindow.removeEventListener.bind(frameWindow);
+    frameWindow.addEventListener = ((type: string, ...rest: unknown[]) => { subscribed.push(type); return (add as (...args: unknown[]) => void)(type, ...rest); }) as typeof frameWindow.addEventListener;
+    frameWindow.removeEventListener = ((type: string, ...rest: unknown[]) => { released.push(type); return (remove as (...args: unknown[]) => void)(type, ...rest); }) as typeof frameWindow.removeEventListener;
+    const inspector = document.createElement('lr-gen-devtools') as LyraGenDevtoolsElement;
+    frame.contentDocument!.body.appendChild(frame.contentDocument!.adoptNode(inspector));
+    expect(subscribed).to.include.members(['scroll', 'resize']);
+    inspector.remove();
+    expect(released).to.include.members(['scroll', 'resize']);
+  });
 });
