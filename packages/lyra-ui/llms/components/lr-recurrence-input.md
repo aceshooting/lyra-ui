@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -51,7 +51,7 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
-`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `label-display`,
+`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `keypad`, `label-display`,
 `label-placement`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
 `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
@@ -63,8 +63,8 @@ base input and its type-specific applicability. Cron validation uses the schedul
 **CSS parts:** `description`, `preview`, and `presets` expose the localized schedule, upcoming
 times, and optional preset selector. The inherited parts are `base`, `form-control`,
 `form-control-label`, `form-control-input`, `form-control-help-text`, `input-wrapper`,
-`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`, and
-`password-toggle-button`.
+`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
+`password-toggle-button`, and, with `keypad`, `keypad` and `keypad-key`.
 
 **Inherited CSS properties:** The control uses the `lr-input` and shared form-control tokens:
 

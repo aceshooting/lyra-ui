@@ -2309,6 +2309,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/app-rail/app-rail-placement.test.ts",
+              "test": "traps focus, closes on Escape and returns focus to the toggle when end-placed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
               "test": "hides nested disclosure in icon-only, preserves expanded and recovers nested focus",
               "target": "rail",
@@ -2513,6 +2519,7 @@
           "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
+          "src/components/layout/app-rail/app-rail-placement.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-resize-keys.test.ts",
           "src/components/layout/app-rail/app-rail-resizer-keys-ignored.test.ts",
@@ -2982,6 +2989,7 @@
           "src/components/layout/app-rail/app-rail-native-dismissal.test.ts",
           "src/components/layout/app-rail/app-rail-nav-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-peek-focus.test.ts",
+          "src/components/layout/app-rail/app-rail-placement.test.ts",
           "src/components/layout/app-rail/app-rail-remediation.test.ts",
           "src/components/layout/app-rail/app-rail-resize-keys.test.ts",
           "src/components/layout/app-rail/app-rail-resizer-keys-ignored.test.ts",
@@ -5386,6 +5394,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -5411,9 +5420,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -5929,6 +5940,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -5954,9 +5966,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -7022,6 +7036,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -7047,9 +7062,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -9725,6 +9742,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -9750,9 +9768,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -18594,6 +18614,8 @@
         "evidenceGaps": [
           "scale",
           "visual",
+          "peerFailure",
+          "security",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -18614,6 +18636,12 @@
             {
               "file": "src/components/data/description-list/description-list.test.ts",
               "test": "accepts native slotted terms and rich descriptions instead of the item fallback",
+              "target": "list",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "renders a decorative leading icon or swatch before a generated label",
               "target": "list",
               "state": "populated"
             },
@@ -18707,16 +18735,16 @@
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "The component declares no optional peer dependencies."
+          "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -18741,8 +18769,8 @@
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
-        "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -21046,6 +21074,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -21071,9 +21100,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -22227,8 +22258,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -22337,6 +22368,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -30449,6 +30481,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -30474,9 +30507,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -32103,6 +32138,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/input/input.test.ts",
               "test": "is accessible as type=\"password\" with the toggle rendered",
               "target": "el",
@@ -32162,8 +32203,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -32286,6 +32327,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -34537,6 +34579,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -34562,9 +34605,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -34959,6 +35004,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -34984,9 +35030,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -40767,8 +40815,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -40888,6 +40936,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -42228,8 +42277,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -42338,6 +42387,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -45385,6 +45435,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -45410,9 +45461,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -45717,6 +45770,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -45742,9 +45796,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -48584,6 +48640,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -48609,9 +48666,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -50388,8 +50447,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -50498,6 +50557,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -53528,6 +53588,7 @@
           "src/components/charts/chart/histogram-distribution-scale.test.ts",
           "src/components/charts/chart/histogram-fixed-edges.test.ts",
           "src/components/charts/chart/histogram-lazy-renderer.test.ts",
+          "src/components/charts/chart/histogram-limit-summary.test.ts",
           "src/components/charts/chart/histogram-renderer.test.ts",
           "src/components/charts/chart/histogram.test.ts",
           "src/components/charts/chart/lite-chart-axis-label.test.ts",
@@ -53553,9 +53614,11 @@
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
+          "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
+          "src/components/charts/chart/lite-chart-time-zone.test.ts",
           "src/components/charts/chart/lite-chart.test.ts",
           "src/components/charts/chart/public-parity.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
@@ -62766,8 +62829,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/input/input.test.ts",
-              "test": "contains long RTL action/adornment content in an exact 320px allocation",
+              "file": "src/components/forms/input/input-keypad.test.ts",
+              "test": "inserts digits at the caret of a free-text field and keeps form value and events in sync",
               "kind": "320px allocation test signal"
             }
           ]
@@ -62876,6 +62939,7 @@
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
+          "src/components/forms/input/input-keypad.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",

@@ -2676,6 +2676,15 @@ call `setLyraStyle({ mode: 'dark' }, { themeColorMeta: true })`. Later setters r
 Pass `{ themeColorMeta: false }` to release the managed tag and restore the host's fallback tags.
 When `startLyraStyle()` omits the option, the runtime follows the bootstrap: it keeps a managed
 tag the bootstrap inserted in sync with later changes, and creates none on pages without one.
+
+When the page background differs from component surfaces, point the tag at your own color with
+`themeColorMeta: { token: '--my-page-bg' }` (type `LyraThemeColorMeta`) in the plugin,
+`createLyraThemeBootstrap()` and `startLyraStyle()`. The color is read from that root custom
+property in the loaded cascade, so light and dark values both apply, and falls back to
+`--lr-color-surface` while it is unset or not a color. The static `theme-color-bootstrap.js`
+companion takes the name from a `data-lr-theme-color-token` attribute on its script element, which
+the plugin writes; the managed tag remembers it, so a later `startLyraStyle()` that omits the option
+keeps using it. The token must be a custom property name (`--name`); anything else is ignored.
 The option applies to the current document and is absent from exported and saved style profiles.
 
 Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstrap.js` into the
@@ -4693,10 +4702,20 @@ await activateStep(stepper, 'review'); // clicks the [part="step"] button for th
 ```
 
 `typeIntoControl(control, text)` replaces the entire native editor contents in an input,
-textarea, number input or native time input. It dispatches a cancelable `beforeinput`, an
+textarea, number input, native time input or date-time input. For `lr-date-time-input` pass the
+whole value (`"2026-03-04T13:45"`, seconds optional, or `""` to clear): the date and time editors
+are driven through their own native entry paths and the combined control emits its own events.
+A malformed date-time string throws. It dispatches a cancelable `beforeinput`, an
 `input` for the replacement and a native `change` to commit. The component produces its own
 events and form value. A veto or listener replacement takes precedence. An unchanged value
 stays silent. Mount an enabled, writable control before calling the driver.
+
+`typeIntoSearch(host, text)` types into the native `<input type="search">` rendered in the shadow
+root of `lr-command-palette` or a searchable list such as `lr-thread-list`. It dispatches a
+cancelable `beforeinput` and then the `input` the host filters on, so the host's own query or
+filter event fires. There is no commit step, so no `change` is sent. An unchanged value stays
+silent, a vetoed `beforeinput` leaves the field alone, and a host that is detached, disabled or
+renders no writable search field (a closed command palette) throws.
 
 `chooseFiles(control, files)` submits a selection through the native picker change handler of
 `lr-file-input`. It applies the component's accept, size, count and multiple rules. Listen for
@@ -7892,7 +7911,8 @@ These named interfaces and helper signatures are available to typed integrations
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
-  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
+  `typeIntoSearch(host: HTMLElement & { updateComplete: Promise<unknown>; renderRoot?: ParentNode; effectiveDisabled?: boolean }, text: string): Promise<void>`
   `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
   `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
@@ -7953,15 +7973,16 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraStyleStorageAdapter { get(key: string): string | null; set?(key: string, value: string): void }`
   `LyraThemeBootstrapOptions {
   storage?: LyraStyleCookieStorage | undefined;
-  themeColorMeta?: boolean | 'surface' | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
+  `LyraThemeColorMeta = boolean | 'surface' | { readonly token: string }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
   storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
-  themeColorMeta?: boolean | 'surface' | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;

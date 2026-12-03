@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 13 parts, 57 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 58 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-app-rail-panel-inset-block-start`; `base`: `--lr-app-rail-bg`; `footer`: `--lr-app-rail-footer-padding`; `header`: `--lr-app-rail-header-min-block-size`, `--lr-app-rail-header-padding`; `nav`: `--lr-app-rail-nav-gap`, `--lr-app-rail-nav-padding`; `panel`: `--lr-app-rail-panel-bg`, `--lr-app-rail-panel-inset-block-start`, `--lr-app-rail-panel-overflow-block`, `--lr-app-rail-panel-overflow-inline`, `--lr-app-rail-panel-radius`, `--lr-app-rail-panel-radius-end-end`, `--lr-app-rail-panel-radius-end-start`, `--lr-app-rail-panel-radius-start-end`, `--lr-app-rail-panel-radius-start-start`, `--lr-app-rail-panel-shadow`; `toggle`: `--lr-app-rail-collapse-toggle-active-bg`
 - **Documented with** `lr-app-rail-item`, `lr-app-rail-group` (same section below)
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -309,7 +309,8 @@ like `<lr-dialog>`'s in-panel close button, then moved back to its resting posit
 immediately ahead of `[part="panel"]`, once closed; the same button element is reused throughout,
 never destroyed/recreated, so a reference captured before opening remains valid after closing, and
 it renders as its own reserved row ahead of the `header` slot rather than an absolute overlay on
-top of it, so a wide/slotted header is never obscured), `backdrop`, `panel` (`base`/`panel` are mutually exclusive on the same
+top of it, so a wide/slotted header is never obscured), `toggle-icon` (the decorative wrapper around
+the toggle's glyph), `backdrop`, `panel` (`base`/`panel` are mutually exclusive on the same
 underlying element — see above), `resizer` (the `resizable` opt-in's drag handle, only rendered while
 `resizable` and `mode` is `'full'`; its hit target lies wholly outside the rail's inline-end edge,
 so it never covers the rail's scrollbar or its items, and is `--lr-app-rail-resizer-hit-area` wide,
@@ -349,8 +350,8 @@ Motion uses the shared transition tokens and stops under `prefers-reduced-motion
 
 Other hooks: `--lr-app-rail-width` (default `15rem` — the inline rail width in
 `'full'` mode), `--lr-app-rail-icon-width` (default `4rem` — the inline rail width in `'icon-only'`
-mode), `--lr-app-rail-mobile-width` (default `18rem`, capped at `85vw` — the mobile overlay panel
-width), `--lr-app-rail-overlay-color` (default `var(--lr-color-overlay)` — the mobile backdrop scrim
+mode), `--lr-app-rail-mobile-width` (default `18rem`, capped at `--lr-app-rail-mobile-max-inline-size`,
+default `85vw` — the mobile overlay panel width), `--lr-app-rail-overlay-color` (default `var(--lr-color-overlay)` — the mobile backdrop scrim
 color; component-specific since no shared token exists), `--lr-app-rail-panel-inset-block-start`
 (default `0`, applied to both `[part="panel"]` and `[part="backdrop"]` — raise it to leave room for
 a fixed app bar/status area above the drawer instead of the panel/scrim starting flush with the
@@ -559,6 +560,27 @@ the mobile overlay.
 <lr-app-rail content-only collapsible label="Filters" storage-key="filters" persist="preferred-mode">
   <label><input type="checkbox"> Show archived items</label>
 </lr-app-rail>
+```
+
+`placement` (default `'start'`) names the inline edge the rail belongs to; `placement="end"` suits
+an inspector or assistant docked after the content. The mobile overlay then anchors at the
+inline-end edge and slides in from it, and the docked edge border, `resizable` handle (dragging or
+arrowing toward the content widens it), `auto-hide` peek and default collapse chevron all face the
+content; everything mirrors under RTL. Place the host itself last in your layout. The
+`toggle-icon` slot replaces the closed mobile toggle's menu glyph (the open panel keeps its close
+glyph and the toggle its localized name), and `--lr-app-rail-mobile-max-inline-size` (default
+`85vw`) caps `--lr-app-rail-mobile-width`, so setting both to `100%` gives a full-screen overlay.
+Focus trapping, Escape and focus return behave exactly as for the start placement.
+
+```html
+<div style="display: flex">
+  <main>…</main>
+  <lr-app-rail content-only collapsible placement="end" label="Assistant"
+    style="--lr-app-rail-mobile-width: 100%; --lr-app-rail-mobile-max-inline-size: 100%">
+    <svg slot="toggle-icon" aria-hidden="true">…</svg>
+    <form>…</form>
+  </lr-app-rail>
+</div>
 ```
 
 **Standalone recipe: viewport offcanvas, one trigger.**

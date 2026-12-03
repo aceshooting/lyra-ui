@@ -52,9 +52,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   domain are excluded and empty intervals keep their positions. Invalid boundaries show the
   unavailable state. Clear the property to restore automatic equal-width bins.
 - `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
-  `(lower, upper, upperInclusive) => string` for the category labels of automatic, fixed and
-  prepared histogram bins. The callback receives exact numeric bounds. The lower edge is inclusive
-  and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  `(lower, upper, upperInclusive, index) => string` for the category labels of automatic, fixed and
+  prepared histogram bins. The callback receives exact numeric bounds and the zero-based bin
+  index. The lower edge is inclusive and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
   bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
@@ -68,6 +68,10 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `hiddenDatasets` still reports indexes in the current view. A caller assignment replaces
   this remembered preference and controls visibility by index until the next legend interaction.
   Categories appear in the order of their first in-range sample.
+- `withoutLimitSummary: boolean = false` (attribute `without-limit-summary`, reflected) visually
+  hides the `limit` notice: the distribution summary or the retained-samples notice. The Chart.js
+  renderer removes it because its description keeps the summary. The builtin renderer keeps the
+  notice for assistive technology only. Announcements are unchanged.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
   The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
@@ -141,6 +145,8 @@ Unreadable positions are treated as invalid and do not block later queued append
 - Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Bins are half-open except
   the final upper edge, which is inclusive. Below/above observations stay in the full summary,
   together with whole-source valid/invalid counts and observed range; they are not invented bars.
+  The observed range uses the number precision of the narrowest bin label. `valueFormatter`
+  formats frequencies, not sample values, so it does not apply to the range.
   Existing point/datum activation keeps the bin index and frequency.
 - Assignment or explicit keyless `requestUpdate()` recaptures mutable descriptors, including
   same-reference assignments and coalesced updates. Locale, series-label and bin formatter changes rebuild
@@ -202,7 +208,10 @@ mirrored `--border-color-1`,
 `--border-color-3`, `--border-color-4`, `--border-color-5`, `--border-color-6`, `--fill-color-1`,
 `--fill-color-2`, `--fill-color-3`, `--fill-color-4`, `--fill-color-5`, `--fill-color-6`,
 `--border-radius`, `--border-width`, `--grid-border-width`, `--grid-color`,
-`--line-border-width`, and `--point-radius` hooks listed on the core chart.
+`--line-border-width`, and `--point-radius` hooks listed on the core chart. The builtin SVG
+renderer honors `--fill-color-1` through `--fill-color-6` for its bars and legend swatches,
+falling back to `--lr-chart-color-N`. Explicit `categoryColors` and `zones` take precedence. The other
+mirrored hooks style the Chart.js canvas only.
 
 **Optional peer deps:** the same `chart.js` peer, plus `chartjs-plugin-zoom` when `zoomable` is set,
 `chartjs-plugin-datalabels` when `data-labels` or `stack-totals` is set, and

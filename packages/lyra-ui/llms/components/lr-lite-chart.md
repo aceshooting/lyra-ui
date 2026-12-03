@@ -147,6 +147,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
   runtime entry whose required `data` member is not an array is dropped while valid siblings
   continue to render.
+- `seriesColors: readonly (readonly [seriesId: string, color: string])[] = []` (property only) —
+  colors for `preparedData` series keyed by prepared series ID (a category summary's `seriesId`
+  included). Each color is a CSS color, including `var()` and `color-mix()`, and paints the series'
+  marks, legend swatch and any time band it is the lower bound of. The first pair for an ID wins;
+  unlisted IDs and invalid colors keep the palette. Reassign a new array after changes.
+- Series without an explicit color use `--lr-chart-color-1`..`--lr-chart-color-8` by dataset
+  index; the ninth series reuses the first color, and so on. Give more than eight series a
+  distinguishing color through `color` (raw `datasets`) or `seriesColors` (prepared data).
 - `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons on Cartesian charts.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
@@ -606,10 +614,23 @@ substituted.
 
 Give `lr-lite-chart` a prepared line series with epoch-millisecond `x` values
 and set `time-axis="hour"`, `"day"`, or `"month"`. Marks follow elapsed time.
-Ticks fall on UTC calendar boundaries and use the chart locale. The chart skips
+Ticks fall on UTC calendar boundaries and use the chart locale. Set `time-zone` (property `timeZone`) to an IANA zone
+(`time-zone="Asia/Beirut"`) or `local` for the browser's zone to place ticks on that zone's hour,
+day and month boundaries and to format tick labels and the default time readout there; blank,
+unset or unresolvable values keep UTC. Across a daylight-saving change a skipped boundary (such as
+a midnight that never occurs) starts at the transition, and a repeated wall-clock hour is labelled
+once at its first occurrence; marks keep their elapsed-time positions. The chart skips
 boundaries to fit its width and respects a numeric `max-labels` ceiling.
 Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
 source order. Sort timestamped observations before preparing them for a chronological line.
+
+All prepared series share one fixed rendering budget, which also bounds the SVG marks and the
+accessible table: the longest series' displayed entries (gap separators included) plus two, times
+the series count, must stay within 1,000, and all entries together within `max-records`. The chart
+does not thin a prepared summary; one over budget shows the unavailable state. For N series, pass
+`maxPointsPerSeries: Math.floor(1000 / N) - 2` (fewer when a series has null gaps) to
+`prepareLyraSeriesData`, for example 81 points each for 12 series. The default of 500 points per
+series fits one series. For many dense series, aggregate before preparing or use `lr-chart`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
 bound and each reference line as separate series. Bind the optional `timeComparison` property:

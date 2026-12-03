@@ -1398,6 +1398,15 @@ call `setLyraStyle({ mode: 'dark' }, { themeColorMeta: true })`. Later setters r
 Pass `{ themeColorMeta: false }` to release the managed tag and restore the host's fallback tags.
 When `startLyraStyle()` omits the option, the runtime follows the bootstrap: it keeps a managed
 tag the bootstrap inserted in sync with later changes, and creates none on pages without one.
+
+When the page background differs from component surfaces, point the tag at your own color with
+`themeColorMeta: { token: '--my-page-bg' }` (type `LyraThemeColorMeta`) in the plugin,
+`createLyraThemeBootstrap()` and `startLyraStyle()`. The color is read from that root custom
+property in the loaded cascade, so light and dark values both apply, and falls back to
+`--lr-color-surface` while it is unset or not a color. The static `theme-color-bootstrap.js`
+companion takes the name from a `data-lr-theme-color-token` attribute on its script element, which
+the plugin writes; the managed tag remembers it, so a later `startLyraStyle()` that omits the option
+keeps using it. The token must be a custom property name (`--name`); anything else is ignored.
 The option applies to the current document and is absent from exported and saved style profiles.
 
 Other bundlers: copy `node_modules/@aceshooting/lyra-ui/dist/theme/theme-bootstrap.js` into the

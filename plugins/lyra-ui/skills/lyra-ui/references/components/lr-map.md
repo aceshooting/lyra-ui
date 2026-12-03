@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` — see `llms/peers.md`
-- **Themeable via** 104 parts, 109 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 104 parts, 115 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `anchor-body`: `--lr-map-anchor-close-reservation`; `anchor-close`: `--lr-map-anchor-close-reservation`; `initialization-activate`: `--lr-map-initialization-activate-label-display`; `initialization-activate-label`: `--lr-map-initialization-activate-label-display`; `initialization-placeholder`: `--lr-map-initialization-placeholder-bg`; `initialization-skeleton`: `--lr-map-initialization-skeleton-display`; `legend-disclosure`: `--lr-map-legend-disclosure-font-weight`, `--lr-map-legend-disclosure-min-height`, `--lr-map-legend-disclosure-padding`; `legend-group-heading`: `--lr-map-legend-group-heading-color`, `--lr-map-legend-group-heading-padding`; `legend-toggle`: `--lr-map-legend-toggle-font-weight`, `--lr-map-legend-toggle-min-height`, `--lr-map-legend-toggle-padding`; `popup-close-button`: `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -116,7 +116,7 @@ sets the buttons' own corners while the first and last button keep the group's o
 var(--lr-color-border)`; `none` removes it) draws the line between buttons. The scale takes
 `--lr-map-scale-bg` (default `--lr-map-control-bg`), `--lr-map-scale-radius` (default `0`),
 `--lr-map-scale-border` (default `none`), `--lr-map-scale-padding-block` (default
-`var(--lr-space-2xs)`; the block end adds the ruler's height), `--lr-map-scale-padding-inline`
+`var(--lr-space-2xs)`; the ruler adds its own height below it, and no room when hidden), `--lr-map-scale-padding-inline`
 (default `var(--lr-space-xs)`), `--lr-map-scale-font-size` (default `var(--lr-font-size-xs)`) and
 `--lr-map-scale-color` (default `var(--lr-color-text)`). The pill also reads
 `--lr-map-scale-block-size` (default `auto`), `--lr-map-scale-shadow` (default `none`) and
@@ -834,7 +834,9 @@ scrolls inside `anchor-body` (`min-block-size: 0`) and `anchor-close` below it s
 consumer that moves `anchor-close` to the header corner through `::part(anchor-close)` sets
 `--lr-map-anchor-close-reservation` to pad that logical edge of `anchor-body`. Both this surface
 and `lr-map-anchor` use `--lr-map-anchor-bg`, `--lr-map-anchor-radius`, `--lr-map-anchor-padding`,
-`--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`. To place the close action over a
+`--lr-map-anchor-shadow` and `--lr-map-anchor-body-overflow`, plus `--lr-map-anchor-color`,
+`--lr-map-anchor-z-index` (replaces the automatic rank), `--lr-map-anchor-overflow` (the panel itself),
+`--lr-map-anchor-close-inline-size`, `--lr-map-anchor-close-block-size` and `--lr-map-anchor-close-z-index`. To place the close action over a
 card, set `--lr-map-anchor-close-position: absolute`, its logical offsets through
 `--lr-map-anchor-close-inset-block-start` and `--lr-map-anchor-close-inset-inline-end`, and
 optionally `--lr-map-anchor-close-margin: 0`. Use a uniform length for the padding token. For a rich card with

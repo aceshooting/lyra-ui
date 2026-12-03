@@ -7123,6 +7123,16 @@
             "default": "open width"
           },
           {
+            "name": "placement",
+            "property": "placement",
+            "type": "LyraAppRailPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "start"
+          },
+          {
             "name": "preferred-mode",
             "property": "preferredMode",
             "type": "LyraAppRailPreferredMode | null | undefined",
@@ -7416,6 +7426,16 @@
             "default": "open width"
           },
           {
+            "name": "placement",
+            "attribute": "placement",
+            "type": "LyraAppRailPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "start"
+          },
+          {
             "name": "preferredMode",
             "attribute": "preferred-mode",
             "type": "LyraAppRailPreferredMode | null | undefined",
@@ -7523,6 +7543,10 @@
           {
             "name": "pin-icon",
             "deprecated": null
+          },
+          {
+            "name": "toggle-icon",
+            "deprecated": null
           }
         ],
         "events": [
@@ -7614,6 +7638,10 @@
           },
           {
             "name": "toggle",
+            "deprecated": null
+          },
+          {
+            "name": "toggle-icon",
             "deprecated": null
           }
         ],
@@ -7721,6 +7749,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-4rem)"
+          },
+          {
+            "name": "--lr-app-rail-mobile-max-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "85vw"
           },
           {
             "name": "--lr-app-rail-mobile-width",
@@ -54309,7 +54343,9 @@
       "registrationModule": "src/components/lr-description-list.ts",
       "rootIncluded": true,
       "rootExclusion": null,
-      "optionalPeers": [],
+      "optionalPeers": [
+        "dompurify"
+      ],
       "maturity": {
         "status": "experimental",
         "since": "35.0.0",
@@ -54329,7 +54365,9 @@
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
-        "direct": [],
+        "direct": [
+          "lr-icon"
+        ],
         "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
@@ -54345,6 +54383,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
+          },
+          {
+            "name": "icon-library",
+            "property": "iconLibrary",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -54377,6 +54424,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
+          },
+          {
+            "name": "iconLibrary",
+            "attribute": "icon-library",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "items",
@@ -54426,6 +54482,14 @@
             "deprecated": null
           },
           {
+            "name": "lead",
+            "deprecated": null
+          },
+          {
+            "name": "swatch",
+            "deprecated": null
+          },
+          {
             "name": "value",
             "deprecated": null
           }
@@ -54456,10 +54520,22 @@
             "default": "var(--lr-font-weight-medium)"
           },
           {
+            "name": "--lr-description-list-lead-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
+          },
+          {
             "name": "--lr-description-list-row-gap",
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-description-list-swatch-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0.75em"
           }
         ],
         "cssStates": [],
@@ -82773,6 +82849,16 @@
             "default": false
           },
           {
+            "name": "without-limit-summary",
+            "property": "withoutLimitSummary",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-tooltip",
             "property": "withoutTooltip",
             "type": "boolean",
@@ -83243,6 +83329,16 @@
           {
             "name": "withoutLegend",
             "attribute": "without-legend",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutLimitSummary",
+            "attribute": "without-limit-summary",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -88119,6 +88215,16 @@
             "default": ""
           },
           {
+            "name": "keypad",
+            "property": "keypad",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -88590,6 +88696,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "keypad",
+            "attribute": "keypad",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "label",
@@ -89074,6 +89190,14 @@
           },
           {
             "name": "input-wrapper",
+            "deprecated": null
+          },
+          {
+            "name": "keypad",
+            "deprecated": null
+          },
+          {
+            "name": "keypad-key",
             "deprecated": null
           },
           {
@@ -96315,6 +96439,16 @@
             "hasDefault": false
           },
           {
+            "name": "time-zone",
+            "property": "timeZone",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "type",
             "property": "type",
             "type": "LyraLiteChartType",
@@ -96743,6 +96877,16 @@
             "default": "[]"
           },
           {
+            "name": "seriesColors",
+            "attribute": null,
+            "type": "LyraLiteChartSeriesColors",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "skipZero",
             "attribute": "skip-zero",
             "type": "boolean",
@@ -96817,6 +96961,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "timeZone",
+            "attribute": "time-zone",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "type",
@@ -100732,6 +100886,18 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-map-anchor-close-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-map-anchor-close-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-map-anchor-close-inset-block-start",
             "deprecated": null,
             "hasDefault": true,
@@ -100761,6 +100927,24 @@
             "default": "0px"
           },
           {
+            "name": "--lr-map-anchor-close-z-index",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-map-anchor-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-map-anchor-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "hidden"
+          },
+          {
             "name": "--lr-map-anchor-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -100777,6 +100961,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-shadow-m)"
+          },
+          {
+            "name": "--lr-map-anchor-z-index",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-map-attribution-border",
@@ -102150,6 +102339,18 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-map-anchor-close-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-map-anchor-close-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-map-anchor-close-inset-block-start",
             "deprecated": null,
             "hasDefault": true,
@@ -102179,6 +102380,24 @@
             "default": "0px"
           },
           {
+            "name": "--lr-map-anchor-close-z-index",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-map-anchor-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-map-anchor-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "hidden"
+          },
+          {
             "name": "--lr-map-anchor-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -102195,6 +102414,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-shadow-m)"
+          },
+          {
+            "name": "--lr-map-anchor-z-index",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-map-popup-close-button-active-bg",
@@ -141676,6 +141900,16 @@
             "default": ""
           },
           {
+            "name": "keypad",
+            "property": "keypad",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -142177,6 +142411,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "keypad",
+            "attribute": "keypad",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "label",
@@ -142695,6 +142939,14 @@
           },
           {
             "name": "input-wrapper",
+            "deprecated": null
+          },
+          {
+            "name": "keypad",
+            "deprecated": null
+          },
+          {
+            "name": "keypad-key",
             "deprecated": null
           },
           {

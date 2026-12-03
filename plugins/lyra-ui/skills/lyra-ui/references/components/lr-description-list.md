@@ -8,8 +8,8 @@
 - **Status** `experimental` since `35.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** none
-- **Themeable via** 3 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Optional peers** `dompurify` — see `llms/peers.md`
+- **Themeable via** 5 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -18,9 +18,13 @@
 
 A semantic `dl` for label/value facts in a detail panel. Use property-only
 `items: readonly LyraDescriptionListItem[] = []` with
-`LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end' }`. Number
+`LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string }`. Number
 values use the effective locale, align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
+An item `icon` (an `<lr-icon>` name, from the optional `icon-library` attribute, property `iconLibrary`) or `swatch` (any CSS
+color; an invalid one is ignored) adds a decorative `aria-hidden` lead before the label, which
+follows the writing direction; `swatch` wins when both are set. In slotted markup, put your own
+`<lr-icon aria-hidden="true">` or colored element inside the `dt`.
 
 `columns: LyraDescriptionListColumns = 'auto'` (reflected) switches from two columns to
 stacked pairs below a 20rem inline allocation. Set `columns="1"` to stack pairs at any width
@@ -31,12 +35,13 @@ or `columns="2"` to keep terms and descriptions side by side. `size: LyraSize = 
 the generated items. For a slotted `dd`, use `data-align="end"` to align at the logical
 end and use tabular figures.
 
-**CSS parts:** `base` (the `dl`), `label` (generated terms), `value` (generated descriptions).
+**CSS parts:** `base` (the `dl`), `label` (generated terms), `value` (generated descriptions), `lead` (the generated icon or swatch) and `swatch` (the color chip).
 
 **Themeable custom properties:** `--lr-description-list-label-color` (default
 `var(--lr-color-text-quiet)`), `--lr-description-list-label-font-weight` (default
 `var(--lr-font-weight-medium)`), `--lr-description-list-font-size` (default
-`var(--lr-font-size-sm)`), `--lr-description-list-column-gap` (default
+`var(--lr-font-size-sm)`), `--lr-description-list-lead-gap` (default `var(--lr-space-xs)`),
+`--lr-description-list-swatch-size` (default `0.75em`), `--lr-description-list-column-gap` (default
 `var(--lr-space-m)`) and `--lr-description-list-row-gap` (defaults to the density tier's spacing).
 
 ```html

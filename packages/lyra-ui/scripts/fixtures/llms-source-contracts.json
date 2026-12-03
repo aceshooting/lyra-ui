@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "bc3e2631f820eb706d32",
+      "fingerprint": "74480d6901e5b0cb7e36",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "05e12c24e76db69b732f",
+      "fingerprint": "4411a8874d541cc05c77",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "e1a133374981af18e7f4",
+      "fingerprint": "5a88b9bd7af955e7001d",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16617,7 +16617,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "createLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "4628bda36ecee6c1f12d",
+      "fingerprint": "89b34b6cc1ab1758face",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -16633,7 +16633,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "425c1682dd480da14d31",
+      "fingerprint": "d2335bafe3a9b1c1fad8",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "fb68846c12de1be6466a",
+      "fingerprint": "6e5f1d6e8ab9b66c8f10",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "e8b8159a4af96aae1b5e",
+      "fingerprint": "725f0644eac68f315619",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17914,7 +17914,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "setLyraStyle",
       "kind": "function",
-      "fingerprint": "5673a22192da5320a431",
+      "fingerprint": "a5dfa09a896fa25cec13",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -18751,7 +18751,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "typeIntoControl",
       "kind": "function",
-      "fingerprint": "a8d6b937450bec3e2a9e",
+      "fingerprint": "781cb8836a49d858aa57",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -18831,7 +18831,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "startLyraStyle",
       "kind": "function",
-      "fingerprint": "ba6cb079862d4d4b8da5",
+      "fingerprint": "4a69f706a758ce23b7f8",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -23945,7 +23945,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
-      "fingerprint": "61f30a1dff6ff8e1dced",
+      "fingerprint": "110b329ed63ae98e1960",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24914,7 +24914,7 @@
       "module": "src/components/data/description-list/description-list.class.ts",
       "exportName": "LyraDescriptionListItem",
       "kind": "interface",
-      "fingerprint": "8dfa9551a384b647dd22",
+      "fingerprint": "3a17eab7eeb02093ad1a",
       "routes": [
         "src/all.ts",
         "src/components/data/description-list/description-list.class.ts",
@@ -25489,6 +25489,22 @@
         "kind": "utility",
         "name": "testing-theme-bootstrap-contracts",
         "declaration": "RunLyraThemeBootstrapOptions"
+      }
+    },
+    {
+      "module": "src/testing/interaction-drivers.ts",
+      "exportName": "typeIntoSearch",
+      "kind": "function",
+      "fingerprint": "827618e9f12be5af64b8",
+      "routes": [
+        "src/testing/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "testing-interaction-drivers-contracts",
+        "declaration": "typeIntoSearch"
       }
     }
   ],
