@@ -703,8 +703,24 @@ same inputs, mode rules and document token layer, without the built-in Shadcn lo
 Emerald accent: about 83 KB against 104 KB raw, and 10.8 KB against 13.6 KB gzipped. Import one of the
 two, not both.
 
-With no attributes, `theme-core.css` resolves to the Lyra look, Solid surface, no accent and System
-mode, exactly as `theme.css` does for those explicit choices:
+The two entries differ when no style attribute is set. `theme.css` without `data-lr-look`,
+`data-lr-surface` or `data-lr-accent` renders the built-in profile: the Shadcn look, Glass surface,
+Emerald accent and System mode. `theme-core.css` without attributes renders the Lyra look, Solid
+surface, no accent and System mode, which is what `theme.css` renders only when those choices are
+named explicitly (`data-lr-look="lyra" data-lr-surface="solid" data-lr-accent="none"`). Switching an
+attribute-free page from `theme.css` to bare `theme-core.css` therefore changes its rendering, for
+example the form-control font size, radii and widths.
+
+The exact lean equivalent of attribute-free `theme.css` is `theme-core.css` plus `looks/shadcn.css`,
+`surfaces/glass.css` and `accents.css`, with the three choices named on `<html>`; the opt-in sheets
+apply only under their attribute:
+
+```html
+<html data-lr-look="shadcn" data-lr-surface="glass" data-lr-accent="emerald">
+```
+
+That combination is larger than `theme.css`, so keep `theme.css` for the built-in profile and use
+`theme-core.css` when the page adopts the Lyra look or another single look:
 
 ```css
 @layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;

@@ -138,6 +138,20 @@ describe('independent style axes', () => {
       });
     }
 
+    for (const mode of ['light', 'dark', undefined] as const) {
+      it(`matches attribute-free theme.css with the documented Shadcn, Glass and Emerald lean pair in ${mode ?? 'system'} mode`, async () => {
+        const modeAttribute: Record<string, string> = mode ? { 'data-lr-mode': mode } : {};
+        const full = await customProperties(['theme.css'], modeAttribute);
+        const lean = await customProperties(['theme-core.css', 'looks/shadcn.css', 'surfaces/glass.css', 'accents.css'],
+          { ...modeAttribute, 'data-lr-look': 'shadcn', 'data-lr-surface': 'glass', 'data-lr-accent': 'emerald' });
+        expect(full['--_lr-look-installed']).to.equal('shadcn-1');
+        expect(differences(lean, full)).to.deep.equal([]);
+        // Without the attributes, the same sheets fall back to the Lyra look instead.
+        const unselected = await customProperties(['theme-core.css', 'looks/shadcn.css', 'surfaces/glass.css', 'accents.css'], modeAttribute);
+        expect(differences(unselected, full)).to.not.deep.equal([]);
+      });
+    }
+
     it('omits the built-in profile that theme.css carries', async () => {
       const core = await fetchSheet('theme-core.css');
       expect(core.length).to.be.lessThan((await fetchSheet('theme.css')).length * 0.85);
