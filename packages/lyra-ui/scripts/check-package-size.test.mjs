@@ -577,7 +577,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_407,
+    3_411,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -587,12 +587,12 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_414,
+    3_418,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 27_649_472],
+    [9_999_999, 27_694_912],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -642,7 +642,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_407, 3_414, 3_415]) {
+  for (const fileCount of [3_411, 3_418, 3_419]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -655,7 +655,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_415 ? ['fileCount 3,415 exceeds hard budget 3,414'] : [],
+      fileCount === 3_419 ? ['fileCount 3,419 exceeds hard budget 3,418'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -672,22 +672,22 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(findings.length, 1);
   assert.match(findings[0], /2 file\(s\) that ship in a companion package: custom-elements\.json, dist\/translations\/fr\.js/u);
 
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.packedBytes, 1_081_280);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_418_048);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.packedBytes, 1_082_624);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_422_336);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 696);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_161_536);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 9_491_648);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_161_920);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 9_495_296);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_121);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_097_792, 11_152_384],
+    [2_100_224, 11_161_600],
   );
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 4, files: ide }, '@aceshooting/lyra-ide', actualBudgets), []);
   assert.deepEqual(
     companionBudgetFindings({ packedBytes: 1, unpackedBytes: 99_000_000, fileCount: 3, files: ide.slice(1) }, '@aceshooting/lyra-ide', actualBudgets),
-    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,152,384'],
+    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,161,600'],
   );
   assert.throws(() => companionBudgetFindings({ files: [] }, '@example/other', actualBudgets), /no companion package budget/u);
   assert.deepEqual(parsePackageSizeArguments(['--package', '@aceshooting/lyra-translations', '--tarball', 'a.tgz']), { package: '@aceshooting/lyra-translations', tarball: 'a.tgz' });

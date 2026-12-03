@@ -4,7 +4,7 @@
 
 Refresh delivery measurements for the new component registrations, reference documentation and locale strings. The family bundles include the controls they register, while the split-route budgets measure what a page initially downloads. The standalone utility family includes the appearance launcher's locale and theme controls. The data family includes tile maps, description lists and Flow Canvas editing. The viewers family includes the OpenAPI reference browser. The form controls include date ranges with time, durations and mention completion.
 
-The registration bundle measures 1,743,327 gzip bytes for 339 elements. Deferring the date picker keeps date input at 36,850 bytes above the representative page shell. Using the shared locale number parser keeps standalone Flow Canvas at 82,129 bytes.
+The registration bundle measures 1,744,677 gzip bytes for 339 elements. Deferring the date picker keeps date input at 36,850 bytes above the representative page shell. Using the shared locale number parser keeps standalone Flow Canvas at 82,129 bytes.
 
 The localized date-time field adds its value parser, rendering and styles to the forms family. Numeric scatter bands and independent axis zoom controls extend the chart family. The split locale loader measures 1,330 gzip bytes with selected catalogs, and theme startup supports custom storage and document theme colors. Shared runtime updates reach standalone controls, generated-view lazy chunks and chat composition.
 
@@ -12,6 +12,8 @@ The standalone control budgets also account for combobox query handling, gauge l
 
 The full and core theme stylesheets now carry the shape, elevation, locale typography and chart palette presets, so pages can apply them before JavaScript runs. After grouping identical palette declarations, the two sheets measure 15,374 and 12,541 gzip bytes. Composed stylesheet totals include the same preset rules.
 
-The editor archive includes metadata for the new APIs, including ten label and required-marker styling properties on the date-time field. It measures 2,097,732 packed and 11,152,338 unpacked bytes. The translations archive includes their localized strings. The CDN distributes the controls, theme styles and compact flag URL resolver. The map testing subpath ships its fake map, markers, popups and host alongside the production map entry points. The 3D archive includes the graph label contrast and panorama visibility updates.
+The editor archive includes metadata for the new APIs, including ten label and required-marker styling properties on the date-time field. It measures 2,100,183 packed and 11,161,594 unpacked bytes. The translations archive includes their localized strings. The CDN distributes the controls, theme styles and compact flag URL resolver. The map testing subpath ships its fake map, markers, popups and host alongside the production map entry points. The 3D archive includes the graph label contrast and panorama visibility updates.
 
 The UI package continues to require a download below 10 MB and at least a 25% unpacked reduction from its historical size. Its file-count reserve remains seven files for the next component.
+
+Chart axis fitting and time-comparison bands, calendar month rendering, map layer controls, style-panel sheet loading and theme-color startup reach the direct component and registration bundles. Generated views load the updated chart and calendar chunks on demand. The map testing host includes overlay groups, and the translations companion includes the style-panel label. The UI archive ships four additional compiled modules or declarations and retains seven files of scaffold headroom.
