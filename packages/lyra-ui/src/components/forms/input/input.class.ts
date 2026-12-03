@@ -1,9 +1,13 @@
+import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
 import type { LyraFormValidator } from '../form-validator.js';
+import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
+import { keypadStyles } from '../../../internal/keypad.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_inputLabel } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_kbdBackspaceWord } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
@@ -73,7 +77,14 @@ export type { LyraInputType, LyraInputEventMap } from './input-shared.js';
  * Removing label, hint, help-text, or error-text safely omits the content while retaining
  * native null property readback. Explicit empty strings remain empty.
  *
+ * `keypad` adds an on-screen digit pad (0–9 and backspace) below a text-like field for touch
+ * entry of identifiers that mix letters from the device keyboard with digits from the pad. Keys
+ * edit at the caret and emit the same `input`/`lr-input`/`change`/`lr-change` sequence as a
+ * stepper click; the form value and validity follow each key.
+ *
  * @customElement lr-input
+ * @csspart keypad - Optional on-screen digit keypad (`keypad`).
+ * @csspart keypad-key - Each digit or backspace key on the keypad.
  * @status stable
  * @since 4.0.0
  */
@@ -83,8 +94,20 @@ export class LyraInput extends LyraInputShared {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    inputLabel: LYRA_DEFAULT_inputLabel,
+    kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [...LyraInputShared.styles, keypadStyles];
+
+  /** Shows an on-screen digit keypad below the field for touch entry. Each key inserts its ASCII
+   *  digit verbatim at the caret (replacing a selection) and backspace deletes before the caret,
+   *  while letters stay on the device keyboard — for identifiers such as `RO123`. Each key press
+   *  is one complete edit, like a stepper click: `input`/`lr-input`, then `change`/`lr-change`.
+   *  `maxlength` is respected; disabled and read-only fields disable the keys. Renders for the
+   *  caret-bearing types `text`, `search`, `tel`, `url` and `password` only. */
+  @property({ type: Boolean, reflect: true }) keypad = false;
 
   /** Shoelace alias for {@link withoutSpinButtons}. */
   @property({ type: Boolean, attribute: 'no-spin-buttons' }) noSpinButtons = false;
@@ -96,7 +119,47 @@ export class LyraInput extends LyraInputShared {
   static get validators(): LyraFormValidator<LyraInput>[] {
     return createInputValidators<LyraInput>();
   }
+
+  override render(): TemplateResult {
+    return html`${super.render()}${this.keypad ? this.renderKeypad() : nothing}`;
+  }
+
+  /** @internal The on-screen keypad shown while `keypad` is set; `<lr-number-input>` supplies its
+   *  own numeric-entry pad. */
+  protected renderKeypad(): TemplateResult | typeof nothing {
+    if (!TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
+    const keys = [...KEYPAD_DIGIT_ROWS, '0'].map(key => ({ key, text: key }));
+    return renderKeypad({
+      label: this.accessibleLabel || this.label || this.localize('inputLabel'),
+      keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
+      disabled: this.effectiveDisabled || this.readonly,
+      onKey: this.onTextKeypadKey,
+    });
+  }
+
+  private onTextKeypadKey = (key: string): void => {
+    const input = this.input;
+    if (!input || !TEXT_KEYPAD_TYPES.has(this.type)) return;
+    const text = input.value;
+    const start = Math.min(input.selectionStart ?? text.length, text.length);
+    const end = Math.max(start, Math.min(input.selectionEnd ?? start, text.length));
+    if (key === 'backspace') {
+      if (start !== end) { this.applyUserTextEdit('', start, end, 'deleteContentBackward'); return; }
+      if (start === 0) return;
+      // Delete one whole code point, never half of a surrogate pair.
+      const pair = start > 1 && /[\uDC00-\uDFFF]/.test(text[start - 1]!) && /[\uD800-\uDBFF]/.test(text[start - 2]!);
+      this.applyUserTextEdit('', start - (pair ? 2 : 1), start, 'deleteContentBackward');
+      return;
+    }
+    if (!/^[0-9]$/.test(key)) return;
+    // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here.
+    if (this.maxlength !== undefined && text.length - (end - start) + 1 > this.maxlength) return;
+    this.applyUserTextEdit(key, start, end, 'insertText');
+  };
 }
+
+/** Types whose native input exposes a caret (`selectionStart`) for keypad insertion. */
+const TEXT_KEYPAD_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'tel', 'url', 'password']);
 
 declare global {
   interface HTMLElementTagNameMap {

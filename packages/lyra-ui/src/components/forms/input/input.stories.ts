@@ -396,3 +396,8 @@ export const VetoCommit: Story = {
       if (event.detail.value === '' || Number(event.detail.value) > 10) event.preventDefault();
     }}></lr-input>`,
 };
+
+export const TouchKeypad: Story = {
+  render: () => html`<lr-input keypad label="Tax ID" name="tax-id" value="RO" autocapitalize="characters"
+    spellcheck="false" maxlength="12"></lr-input>`,
+};

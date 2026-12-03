@@ -15,6 +15,7 @@ import type { LyraInputEventMap } from './input-shared.js';
 import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
+import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation } from '../../../internal/form-associated.js';
@@ -122,7 +123,7 @@ export class LyraNumberInput extends LyraInput {
   @property({ type: Boolean, reflect: true }) localized = false;
 
   /** Displays an on-screen keypad for this field and localizes the numeric editing surface. */
-  @property({ type: Boolean, reflect: true }) keypad = false;
+  @property({ type: Boolean, reflect: true }) override keypad = false;
   /** Maximum fractional digits in keypad entries, from 0 (integers) to 150. */
   @property({ attribute: 'fraction-digits', converter: blankNumberConverter(2) }) fractionDigits = 2;
   /** Maximum total digits in keypad entries, excluding the sign and separator, from 1 to 150. */
@@ -385,27 +386,27 @@ export class LyraNumberInput extends LyraInput {
     }
   }
 
-  override render(): TemplateResult {
-    return html`${super.render()}${this.keypad ? this.renderKeypad() : nothing}`;
-  }
-
-  private renderKeypad(): TemplateResult {
+  /** @internal The numeric-entry pad: localized digits and separator, backspace, Cancel and Apply. */
+  protected override renderKeypad(): TemplateResult {
     const blocked = this.effectiveDisabled || this.readonly;
     const fractional = finiteInteger(this.fractionDigits, 2, 0, 150) > 0;
-    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', ...(fractional ? ['.'] : []), 'backspace'];
-    return html`<div part="keypad" role="group" aria-label=${this.accessibleLabel || this.label || this.localize('inputLabel')}>
-      <output part="keypad-output" aria-live="off">${this.keypadText(this.keypadSession?.text ?? this.value)}</output>
-      <div class="keypad-grid">${keys.map(key => html`<button part="keypad-key" type="button" ?disabled=${blocked}
-        aria-label=${key === 'backspace' ? this.localize('kbdBackspaceWord') : nothing}
-        @click=${() => this.pressKeypad(key)}>${key === 'backspace' ? '⌫' : this.keypadText(key)}</button>`)}</div>
-      <div class="keypad-actions">
-        <button part="keypad-key" type="button" ?disabled=${blocked || !this.keypadSession}
-          @click=${() => this.pressKeypad('cancel')}>${this.localize('cancel')}</button>
-        <button part="keypad-key" type="button" ?disabled=${blocked || !this.keypadSession}
-          @click=${() => this.pressKeypad('apply')}>${this.localize('periodPickerApply')}</button>
-      </div>
-    </div>`;
+    const keys = [...KEYPAD_DIGIT_ROWS, '0', ...(fractional ? ['.'] : [])].map(key => ({ key, text: this.keypadText(key) }));
+    return renderKeypad({
+      label: this.accessibleLabel || this.label || this.localize('inputLabel'),
+      output: this.keypadText(this.keypadSession?.text ?? this.value),
+      keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
+      actions: [
+        { key: 'cancel', text: this.localize('cancel'), disabled: !this.keypadSession },
+        { key: 'apply', text: this.localize('periodPickerApply'), disabled: !this.keypadSession },
+      ],
+      disabled: blocked,
+      onKey: this.onKeypadKey,
+    });
   }
+
+  private onKeypadKey = (key: string): void => {
+    this.pressKeypad(key);
+  };
 
   protected override renderControls(): TemplateResult | typeof nothing {
     if (this.withoutSteppers) return nothing;

@@ -1042,6 +1042,33 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   };
 
   /**
+   * @internal Applies one discrete on-screen edit (an `lr-input` keypad key) to the native text:
+   * `replacement` takes the place of `start`..`end` and the caret lands after it. Like a stepper
+   * click it is a complete user edit — native `input` and `lr-input` (feeding a `debounce`d
+   * `lr-input-settled` the way a keystroke does), then the cancelable `lr-change-request` and
+   * `change` + `lr-change`. Returns whether the edit was applied.
+   */
+  protected applyUserTextEdit(replacement: string, start: number, end: number, inputType: string): boolean {
+    const input = this.inputEl;
+    if (!input || isLiveDisabled(this) || this.readonly) return false;
+    const generation = ++this.inputGeneration;
+    setNativeRangeText(input, replacement, start, end, 'end');
+    const text = input.value;
+    const checkpoint = this.writeUserEdit(() => { this.value = this.valueFromNativeText(text); });
+    const value = this.value;
+    dispatchNativeInputEvent(this, { inputType, data: replacement === '' ? null : replacement });
+    this.emit('lr-input', { value });
+    // A listener that replaced `value` during the input events owns the result now.
+    if (generation !== this.inputGeneration) return true;
+    if (this.isDebounced()) {
+      this.settledDebounce.delayMs = this.effectiveDebounceMs;
+      this.settledDebounce.push(value);
+    }
+    this.commitUserEdit(value, checkpoint);
+    return true;
+  }
+
+  /**
    * Extension point for a subclass adding its own controls to the end of the control row, between
    * the built-in clear/password actions and the `end` adornment slot — `<lr-number-input>`'s
    * stepper pair. Renders nothing here, so `<lr-input>`'s own DOM is unchanged.

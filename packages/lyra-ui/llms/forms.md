@@ -3419,6 +3419,24 @@ zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-fo
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
+### Touch keypad for identifiers
+
+`keypad` (boolean, reflected, default `false`) adds an on-screen digit pad (0–9 and backspace)
+below a `text`, `search`, `tel`, `url` or `password` field, for touch entry of identifiers such as a
+tax ID `RO123`: letters come from the device keyboard, digits from the pad. Each key inserts its
+ASCII digit verbatim at the caret (replacing a selection), and backspace deletes the selection or
+the character before the caret. Every key press is one complete edit, like a stepper click:
+`input` and `lr-input`, then the cancelable `lr-change-request`, `change` and `lr-change`; the form
+value and validity follow each key, and `debounce` coalesces `lr-input-settled` as for typing.
+`maxlength` is respected. Disabled and read-only fields disable the keys. The group is named by the
+field label, and backspace by the localized `kbdBackspaceWord` string. Keys keep the
+`--lr-icon-button-size` hit-area floor, which grows under a coarse pointer. For numeric amounts use
+`lr-number-input keypad` instead.
+
+```html
+<lr-input keypad label="Tax ID" name="tax-id" autocapitalize="characters" maxlength="12"></lr-input>
+```
+
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
 A single-line plain-text input primitive, the `lr-*` equivalent of a plain `wa-input`,
@@ -3625,7 +3643,8 @@ and cancellation rules. Never fires while `debounce` is unset, `0`, or non-finit
 (present only when `type="password"` **and** `password-toggle` is set), `start`, `end`,
 `prefix` (alias of `start`), `suffix` (alias of `end`),
 `clear-button` (non-empty clearable `text`/`search` inputs only, with a stable field height as it appears or disappears),
-`hint`/`form-control-help-text` (compatibility names on the same hint node), and `error`.
+`hint`/`form-control-help-text` (compatibility names on the same hint node), `error`, and
+`keypad`/`keypad-key` (only with `keypad`).
 In a constrained row the native field gives up its spare width first, so a short adornment such
 as a measurement unit (`kWh`) stays whole beside a narrow value. While a `start` or `end` adornment
 is shown the field keeps a four-character floor; only then do the adornments shrink: each is
@@ -9750,8 +9769,12 @@ its rows, through the shared `calendarWeekLabel` message), `Mon 30 Nov 2026`, a 
 a custom period, and "All time".
 
 **Interaction:** one pick commits and closes for year, month, week and day; All time commits on
-press; a custom range commits on Apply. Previous and next move the period by its own length (a
-custom range by its length in days) and are unavailable for `all`. Each step is announced politely.
+press; a custom range commits on Apply. Each granularity opens on the period holding the current
+period's reported end (after `to-date`, clamped to `min`/`max`), and Custom range starts from its
+reported first and last day: with `to-date` on 20 Nov 2026, `year:2026` switches to November 2026,
+the week holding 20 Nov, or an applicable 1 Jan–20 Nov range. Previous and next move the period by
+its own length (a custom range by its length in days) and are unavailable for `all`. Each step is
+announced politely.
 The dialog focuses the pressed granularity on open; Escape and an outside press close it and return
 focus to the trigger. The step chevrons mirror under RTL through their wrapping parts.
 
@@ -9842,7 +9865,7 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
-`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `label-display`,
+`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `inputmode`, `keypad`, `label-display`,
 `label-placement`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
 `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
@@ -9854,8 +9877,8 @@ base input and its type-specific applicability. Cron validation uses the schedul
 **CSS parts:** `description`, `preview`, and `presets` expose the localized schedule, upcoming
 times, and optional preset selector. The inherited parts are `base`, `form-control`,
 `form-control-label`, `form-control-input`, `form-control-help-text`, `input-wrapper`,
-`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`, and
-`password-toggle-button`.
+`hint`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
+`password-toggle-button`, and, with `keypad`, `keypad` and `keypad-key`.
 
 **Inherited CSS properties:** The control uses the `lr-input` and shared form-control tokens:
 
