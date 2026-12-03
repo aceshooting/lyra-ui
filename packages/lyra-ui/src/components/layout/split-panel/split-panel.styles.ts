@@ -64,8 +64,25 @@ export const styles = css`
   [part~='panel'] {
     min-inline-size: 0;
     min-block-size: 0;
-    overflow: auto;
+    overflow: var(--lr-split-panel-panel-overflow, auto);
     overflow-wrap: break-word;
+  }
+
+  /* Stacked mode (below stack-breakpoint): the panes leave the grid for plain block flow at their
+     natural block size, the host follows its content, and the divider is removed from layout. The
+     template also makes the divider inert, so a ::part(divider) display override cannot bring
+     back an interactive separator while stacked. */
+  :host([stacked]) {
+    block-size: auto;
+  }
+
+  [part~='base'][data-stacked] {
+    display: block;
+    block-size: auto;
+  }
+
+  [part~='base'][data-stacked] [part~='divider'] {
+    display: none;
   }
 
   [part~='start'] {

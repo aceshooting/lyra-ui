@@ -240,3 +240,16 @@ export const RememberedDivider: Story = {
     <section slot="end">Content</section>
   </lr-split-panel>`,
 };
+
+/** Below `stack-breakpoint` (measured on the component's own inline size) the panes stack at their
+ *  natural block size and the divider disappears. Drag the frame's corner to cross it. */
+export const StackedBelowBreakpoint: Story = {
+  render: () => html`<div
+    style="resize: inline; overflow: auto; inline-size: 40rem; max-inline-size: 100%; block-size: 16rem; border: 1px dashed var(--lr-color-border)"
+  >
+    <lr-split-panel stack-breakpoint="32rem" position="40">
+      <div slot="start" style="padding: var(--lr-space-m)">Controls pane</div>
+      <div slot="end" style="padding: var(--lr-space-m)">Results pane</div>
+    </lr-split-panel>
+  </div>`,
+};
