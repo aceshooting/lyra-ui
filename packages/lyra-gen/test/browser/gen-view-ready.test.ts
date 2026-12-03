@@ -1,5 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { createCatalog, initialCatalog } from '../../src/catalog.js';
+import { createCatalog, dashboardCatalog, initialCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenReady } from '../../src/gen-view.class.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
@@ -43,6 +43,36 @@ describe('generated view public readiness', () => {
     expect(element.busy).to.equal(false);
     expect(element.getAttribute('aria-busy')).to.equal('false');
     expect(events.length).to.equal(1);
+  });
+
+  it('replaces loading panels inside the board grid and reconciles their keyed descendants', async () => {
+    const loaded = deferred();
+    const components = dashboardCatalog().components;
+    const panel = components['panel']!;
+    const catalog = createCatalog({ id: 'board-readiness', version: '1', components: {
+      ...components,
+      panel: { ...panel, load: async () => { await loaded.promise; await panel.load!(); } },
+    } });
+    const details: LyraGenNode = { id: 'details', type: 'panel', props: { label: 'Details' },
+      children: [{ id: 'description', type: 'text', text: 'Ready' }] };
+    const board = (children: readonly LyraGenNode[]): LyraGenNode => ({ id: 'board', type: 'board', children });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}
+      .document=${view(board([details, { id: 'summary', type: 'panel', props: { label: 'Summary' } }]), catalog)}></lr-gen-view>`);
+    const root = element.shadowRoot!;
+    expect(root.querySelectorAll('[part="loading"]').length).to.equal(2);
+    const ready = oneEvent(element, 'lr-gen-ready');
+    loaded.resolve();
+    await ready;
+    const ids = () => [...root.querySelectorAll<HTMLElement>('[data-gen-id]')].map(node => node.dataset['genId']);
+    expect(ids()).to.deep.equal(['board', 'details', 'description', 'summary']);
+    expect(root.querySelectorAll('[part="loading"]').length).to.equal(0);
+    expect(root.querySelectorAll('[data-gen-board-grid] > lr-widget').length).to.equal(2);
+    const retained = element.elementForNode('details');
+    const revised = oneEvent(element, 'lr-gen-ready');
+    element.document = view(board([details]), catalog, 1);
+    expect((await revised as CustomEvent<LyraGenReady>).detail.revision).to.equal(1);
+    expect(element.elementForNode('details') === retained).to.equal(true);
+    expect(ids()).to.deep.equal(['board', 'details', 'description']);
   });
 
   it('keeps loader errors distinct from readiness and never exposes technical error text', async () => {

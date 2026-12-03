@@ -903,8 +903,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const record: RenderedNode = fresh
       ? { node, definition, element: this.ownerDocument.createElement(ready ? definition.tag : 'p'), ready, defaults: new Map(), assigned: new Set() }
       : previous;
-    const next: RenderedNode = { ...record, node, defaults: new Map(record.defaults), assigned: new Set(record.assigned) };
-    const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
     if (fresh) {
       record.element.dataset['genId'] = node.id;
       if (ready && node.type === 'board' && definition.tag === 'div') {
@@ -914,6 +912,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       }
       if (ready && !isolated) this.installEvents(record);
     }
+    const next: RenderedNode = { ...record, node, defaults: new Map(record.defaults), assigned: new Set(record.assigned) };
+    const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
     if (isolated) { if (fresh) this.applyPrepared(prepared); return prepared; }
     if (!ready) {
       if (fresh) this.applyPrepared(prepared);
