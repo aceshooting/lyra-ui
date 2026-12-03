@@ -81,6 +81,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/conversationitem--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/copybutton--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/dashboard-grid--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-description-list--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-avatar-group--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-bar-list--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-category-bar--docs</loc></url>
@@ -94,6 +95,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-treemap--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-grid--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-sparkline--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-tile-map--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/datepicker-inline--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/datepicker-withinput--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/dialog--docs</loc></url>
@@ -118,6 +120,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-imageviewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-modelviewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-notebookviewer--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-openapi-reference--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-pagerail--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-pdfviewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/documentviewer-spreadsheetviewer--docs</loc></url>
@@ -127,6 +130,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/drawer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/drilldown-panel--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/dropzone--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/duration-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/emailviewer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/embeddingexplorer--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/emoji-picker--docs</loc></url>
@@ -140,6 +144,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/exportbutton--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-alert--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-callout--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-notificationlist--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-progress-bar--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-progress-guides--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/feedback-progress-ring--docs</loc></url>
@@ -194,6 +199,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/input-native-time-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/input-number-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/input-radio-group--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/input-recurrence-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/input-time-input--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/introduction--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/jsonviewer--docs</loc></url>
@@ -211,6 +217,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/layout-navigation-menu-item--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/layout-page--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/layout-scroller--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/layout-section-nav--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/layout-split-panel--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/lightbox--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/lightbox-lightbox-item--docs</loc></url>
@@ -334,6 +341,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/usagebadge--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-format-bytes--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-format-date--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-format-duration--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-format-number--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-formatting-guides--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/utilities-include--docs</loc></url>

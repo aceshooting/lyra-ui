@@ -1442,6 +1442,23 @@ function declarationGraph(filesValue) {
           : undefined;
         return resolved?.path?.at(-1) ?? resolved?.records[0]?.name;
       };
+      module.computedMemberName = (key) => {
+        const parts = entityNameParts(key);
+        if (!parts.length) return undefined;
+        const scope = [...module.namespaces.values()]
+          .filter(({ records }) => records.some(({ node }) => node.start <= key.start && key.end <= node.end))
+          .sort((left, right) => right.path.length - left.path.length)[0];
+        const owner = { module, path: [...(scope?.path ?? []), ''] };
+        const target = resolveTypeDependencies(graph, owner, parts.join('.'))[0]?.resolved;
+        // A unique symbol is identified by its declaring binding. Its local spelling can be
+        // reused by another module, or imported through multiple aliases into a merged interface.
+        if (target?.records.some(({ node }) => node.type === 'VariableDeclarator'
+          && node.id.typeAnnotation?.typeAnnotation?.type === 'TSTypeOperator'
+          && node.id.typeAnnotation.typeAnnotation.operator === 'unique')) {
+          return `[unique symbol ${declarationIdentity(target)}]`;
+        }
+        return undefined;
+      };
       module.resolveImportTypeIdentity = (source, qualifier) => {
         const target = resolveDeclarationFile(files, key, source);
         if (!target) return undefined;
@@ -1981,6 +1998,11 @@ function normalizeParameterNode(module, parameter) {
   return normalizeParameterText(canonicalNodeText(module, parameter) || 'value: unknown');
 }
 
+function memberPropertyName(member, module) {
+  return (member.computed && module.computedMemberName?.(member.key))
+    || propertyName(member.key, module);
+}
+
 function memberDescriptor(module, member) {
   const methodNode = member.value && typeof member.value === 'object' ? member.value : member;
   let kind = 'property';
@@ -1992,7 +2014,7 @@ function memberDescriptor(module, member) {
   const parameters = methodNode.params ?? member.parameters;
   const name = kind === 'call' || kind === 'construct' || kind === 'index'
     ? kind
-    : propertyName(member.key, module) ?? member.kind ?? 'member';
+    : memberPropertyName(member, module) ?? member.kind ?? 'member';
   const normalizedParameters = parameters?.map((parameter) => normalizeParameterNode(module, parameter));
   const typeParameters = normalizeTypeParameters(module, methodNode);
   const genericSignature = typeParameterSignature(typeParameters);
@@ -2341,7 +2363,7 @@ function addClassMemberSurfaces(entries, base, surface, label, resolved, primary
   if (!graph || !primary.superClass) return;
   // Member entry IDs share a name across static and instance sides. Do not project an
   // inherited entry over a same-named own member; its static flag remains part of the diff.
-  const memberKey = (module, member) => propertyName(member.key, module);
+  const memberKey = (module, member) => memberPropertyName(member, module);
   const shadowed = new Set(ownMembers.map((member) =>
     memberKey(resolved.module, member)));
   let ancestor = resolved;

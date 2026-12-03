@@ -62,10 +62,11 @@
       }
     },
     "@aceshooting/lyra-gen": {
+      "$comment": "Trusted number formatting adds its runtime and declaration. The archive measures 411,280 packed bytes, 1,488,575 unpacked bytes and 227 files. Byte ceilings round up to 64-byte boundaries.",
       "maximum": {
-        "packedBytes": 406784,
-        "unpackedBytes": 1473856,
-        "fileCount": 225
+        "packedBytes": 411328,
+        "unpackedBytes": 1488576,
+        "fileCount": 227
       }
     }
   }

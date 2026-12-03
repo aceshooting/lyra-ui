@@ -1296,6 +1296,30 @@ test('tracks global and external-module augmentation contracts', () => {
   assert.equal(additiveChanges.some((change) => change.bump === 'major'), false);
 });
 
+test('compares merged computed members by unique symbol binding across module scopes', () => {
+  const snapshot = (localType, alias = 'key', sharedType = 'boolean') => normalizePublicApi({
+    packageJson: { name: 'symbols', version: '1.0.0', exports: { '.': './dist/index.js' } },
+    manifest: { modules: [] },
+    declarations: {
+      files: {
+        'dist/index.d.ts': "import './a.js'; import './b.js'; export {};",
+        'dist/shared.d.ts': 'export declare const common: unique symbol;',
+        'dist/a.d.ts': `import { common as ${alias} } from './shared.js';
+          declare const keyA: unique symbol;
+          declare global { interface Window { keyA: boolean; [keyA]?: ${localType}; [${alias}]: boolean; } }`,
+        'dist/b.d.ts': `import { common } from './shared.js'; declare const keyA: unique symbol;
+          declare global { interface Window { [keyA]?: number; [common]: ${sharedType}; } }`,
+      },
+      packageFiles: ['dist/index.d.ts', 'dist/index.js'],
+    },
+  });
+  const baseline = snapshot('string');
+  assert.deepEqual(diffPublicApi(baseline, snapshot('string', 'anotherAlias')), []);
+  assert.ok(diffPublicApi(baseline, snapshot('Date')).some((change) =>
+    change.id.startsWith('augmentation:') && change.bump === 'major'));
+  assert.throws(() => snapshot('string', 'key', 'number'), /Conflicting merged public declaration entry/);
+});
+
 test('preserves unresolved external import authorities in public signatures', () => {
   const fixture = (peer, privateOnly = false) => ({
     packageJson: {
