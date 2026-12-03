@@ -2406,7 +2406,8 @@ it('restores the legacy axis defaults when the automatic sizing attributes are r
   const resolvedGutter = () =>
     Number(el.shadowRoot!.querySelector('[part="grid-line"]')!.getAttribute('x1'));
   expect(renderedCategoryLabels().length).to.be.lessThan(labels.length);
-  expect(resolvedGutter()).to.be.greaterThan(36);
+  const autoGutter = resolvedGutter();
+  expect(autoGutter).to.be.greaterThan(36);
 
   el.removeAttribute('max-labels');
   el.removeAttribute('value-axis-gutter');
@@ -2415,7 +2416,10 @@ it('restores the legacy axis defaults when the automatic sizing attributes are r
   expect(el.maxLabels).to.be.undefined;
   expect(el.valueAxisGutter).to.be.undefined;
   expect(renderedCategoryLabels().length).to.equal(labels.length);
-  expect(resolvedGutter()).to.equal(36);
+  // Unset drops the automatic breathing room but still keeps long tick labels unclipped.
+  expect(resolvedGutter()).to.be.at.least(36);
+  expect(resolvedGutter()).to.be.lessThan(autoGutter);
+  for (const tick of valueAxisLabels(el)) expect(tick.getBBox().x).to.be.at.least(-0.5);
 });
 
 it('falls back to the 36px default axis gutter when value-axis-gutter is non-finite, instead of a NaN bar position', async () => {
@@ -2990,7 +2994,9 @@ describe('multi-series screen-reader data table', () => {
     const bars = [...el.shadowRoot!.querySelectorAll<SVGRectElement>('[part="bar"]')];
     const listItems = el.shadowRoot!.querySelectorAll('[part="data-list"] li');
     expect(bars.length).to.be.at.most(1000);
-    expect(listItems.length).to.equal(bars.length);
+    // The alternative is capped by maxRecords alone; only the plot is also thinned to its width.
+    expect(listItems.length).to.equal(1000);
+    expect(bars.length).to.be.at.most(listItems.length);
     expect(bars[0]!.getAttribute('data-index')).to.equal('0');
     expect(bars.at(-1)!.getAttribute('data-index')).to.equal('1000');
     expect(el.shadowRoot!.querySelector('[part="data-truncation"]')?.textContent).to.contain(
@@ -3411,17 +3417,22 @@ it('onPointKeyDown is a no-op when there are no interactive marks at all', async
 
 // --- RTL forward/backward key swap + ArrowUp/ArrowDown ------------------------------------------
 
-it('swaps ArrowLeft/ArrowRight semantics under RTL so "forward" still advances to the next mark visually', async () => {
+it('keeps ArrowLeft/ArrowRight on the painted order under RTL, where category plots do not mirror', async () => {
   const el = await mount(html`<lr-lite-chart
     style="direction: rtl"
     type="bar"
     .labels=${BAR_LABELS}
     .datasets=${BAR_DATASETS}
   ></lr-lite-chart>`);
-  const marks = () => [...el.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
-  marks()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  const mark = (index: number) => el.shadowRoot!.querySelector<SVGRectElement>(`[part="bar"][data-mark-index="${index}"]`)!;
+  // The second mark is painted to the right of the first even under RTL.
+  expect(Number(mark(1).getAttribute('x'))).to.be.greaterThan(Number(mark(0).getAttribute('x')));
+  mark(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await el.updateComplete;
-  expect(marks()[1]!.getAttribute('tabindex')).to.equal('0');
+  expect(mark(0).getAttribute('tabindex'), 'ArrowLeft at the left edge stays put').to.equal('0');
+  mark(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await el.updateComplete;
+  expect(mark(1).getAttribute('tabindex'), 'ArrowRight reaches the mark on the right').to.equal('0');
 });
 
 it('moves to the previous mark on ArrowUp and the next mark on ArrowDown (vertical-axis key aliases)', async () => {

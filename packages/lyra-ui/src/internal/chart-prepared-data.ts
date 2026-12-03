@@ -22,7 +22,20 @@ export interface PreparedChartModel {
   readonly peerCount: number;
   readonly rowCount: number;
   readonly limit: number;
+  /** Rectangular (rows x series) cells a renderer's own data table may need; `Infinity` when the
+   *  renderer samples its table instead. */
+  readonly tableCells: number;
 }
+
+/** The default rectangular table budget for renderers that list every prepared row. */
+export const PREPARED_TABLE_CELL_BUDGET = 1000;
+
+export interface PrepareChartModelOptions {
+  /** Rows x series cells to admit. Renderers that never build a rectangular table from every
+   *  prepared row (or sample it) pass `Infinity`, so the plot is not rejected for a table budget. */
+  readonly tableCells?: number;
+}
+
 function finish(model: Omit<PreparedChartModel, 'displayedCount' | 'peerCount' | 'rowCount'>): PreparedChartModel {
   let displayedCount = 0, peerCount = 0, rowCount = 0;
   for (const series of model.series) {
@@ -31,12 +44,14 @@ function finish(model: Omit<PreparedChartModel, 'displayedCount' | 'peerCount' |
     peerCount += size;
     rowCount = Math.max(rowCount, size);
   }
-  if (peerCount > model.limit || rowCount * model.series.length > 1000 || displayedCount > 9000) throw new RangeError('Prepared rendering budget exceeded');
+  if (peerCount > model.limit || rowCount * model.series.length > model.tableCells || displayedCount > 9000) throw new RangeError('Prepared rendering budget exceeded');
   return Object.freeze({ ...model, series: Object.freeze(model.series), displayedCount, peerCount, rowCount });
 }
 
 /** Copies only the admitted summary. Legacy arrays and source readers are never enumerated. */
-export function prepareChartModel(source: unknown, type: string, limit: number): PreparedChartModel {
+export function prepareChartModel(source: unknown, type: string, limit: number, options: PrepareChartModelOptions = {}): PreparedChartModel {
+  const tableCells = options.tableCells === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY
+    : Math.max(0, Math.floor(Number.isFinite(options.tableCells) ? options.tableCells! : PREPARED_TABLE_CELL_BUDGET));
   const kind = field(source, 'kind'), revision = sourceRevision(field(source, 'revision'));
   if (kind !== 'series' && kind !== 'categories') throw new TypeError('Incompatible prepared kind');
   if (kind === 'series' ? !['line', 'bar'].includes(type) : !['bar', 'pie', 'doughnut', 'radar', 'polarArea'].includes(type)) throw new TypeError('Incompatible prepared chart type');
@@ -90,9 +105,9 @@ export function prepareChartModel(source: unknown, type: string, limit: number):
       result.push(series);
     }
   }
-  const model = finish({ source: source as NonspatialChartData, type, revision, kind, labels: Object.freeze(categories.map(value => value.label)), categoryIds: Object.freeze(categories.map(value => value.id)), categoryCounts: Object.freeze(categoryCounts), series: result, validCount, invalidCount, limit });
+  const model = finish({ source: source as NonspatialChartData, type, revision, kind, labels: Object.freeze(categories.map(value => value.label)), categoryIds: Object.freeze(categories.map(value => value.id)), categoryCounts: Object.freeze(categoryCounts), series: result, validCount, invalidCount, limit, tableCells });
   const reserve = kind === 'series' ? 2 : 0;
-  if (model.peerCount + reserve > limit || model.displayedCount + Number(kind === 'series') > 9000 || (model.rowCount + reserve) * entries.length > 1000) throw new RangeError('Prepared overlay capacity exceeded');
+  if (model.peerCount + reserve > limit || model.displayedCount + Number(kind === 'series') > 9000 || (model.rowCount + reserve) * entries.length > tableCells) throw new RangeError('Prepared overlay capacity exceeded');
   return model;
 }
 
@@ -149,7 +164,10 @@ export async function revealPreparedSourcePoint(
     if (!('value' in refinement) || typeof refinement.value !== 'function') throw new TypeError('Invalid indexed refinement');
     const otherEntries = model.peerCount - series.samples.length;
     // Reserve separators and the isolated overlay within both peer and rectangular table budgets.
-    const entryBudget = Math.min(model.limit - otherEntries, Math.floor(1000 / model.series.length));
+    // Without a table-cell budget, a series' fair share of the entry capacity still bounds the
+    // refinement, so one reveal cannot crowd every other series out of later reveals.
+    const share = Number.isFinite(model.tableCells) ? model.tableCells : model.limit;
+    const entryBudget = Math.min(model.limit - otherEntries, Math.floor(share / model.series.length));
     const maxPoints = Math.max(1, Math.floor((entryBudget - 1) / 2));
     const startIndex = Math.max(0, ref.sourceIndex - maxPoints);
     const endIndex = Math.min(series.counts.sourceCount, ref.sourceIndex + Math.min(maxPoints + 1, series.counts.sourceCount - ref.sourceIndex));
@@ -175,6 +193,6 @@ export function withPreparedRange(model: PreparedChartModel, request: LyraSeries
     kind: 'series', revision: model.revision, getPoint: model.source.getPoint,
     series: model.series.map((series, position) => ({ id: series.id, label: series.label, counts: series.counts, xDomain: series.xDomain, yDomain: series.yDomain, samples: position === index ? points : series.samples.filter((point): point is LyraSeriesSample => point !== null) })),
   };
-  const refined = prepareChartModel(source, model.type, model.limit);
+  const refined = prepareChartModel(source, model.type, model.limit, { tableCells: model.tableCells });
   return Object.freeze({ ...refined, source: model.source });
 }

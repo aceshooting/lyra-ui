@@ -45,7 +45,8 @@ for (const dir of ['ltr', 'rtl']) {
       await resetMouse();
     }
     await focusByKeyboard(first);
-    await sendKeys({ press: dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight' });
+    // Category plots are not mirrored under RTL, so ArrowRight reaches the mark on the right.
+    await sendKeys({ press: 'ArrowRight' });
     await waitUntil(() => chart.shadowRoot!.activeElement === last);
     await sendKeys({ press: 'Enter' });
     await sendKeys({ press: 'Space' });

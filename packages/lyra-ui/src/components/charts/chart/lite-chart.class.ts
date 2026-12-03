@@ -3,11 +3,11 @@ export type { LyraLiteChartTimeComparison, LyraLiteChartTimeReading } from './li
 import { calendarTicks, resolveChartTimeZone, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 export type { LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
 import { normalizeChartGrid, type LyraChartGrid } from './chart-axis-options.js';
-import { renderLiteChartAnnotations } from './lite-chart-annotations.js';
+import { planLiteChartAnnotationLabels, renderLiteChartAnnotations } from './lite-chart-annotations.js';
 import { projectChartAnnotations } from './chart-input-projection.js';
 import type { LyraChartAnnotation } from './chart-types.js';
 import { polarBoundaries, polarSampleRows, polarSector } from './lite-chart-polar.js';
-import { categoryBandLabelPrefix, categoryBandLabelX, categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
+import { categoryBandLabelPrefix, categoryBandLabelX, categoryBandName, renderCategoryBands, resolveCategoryBands, resolveMissingCategories, sampledPosition, type LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 export type { LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 import { emitPreparedSourceSelection, legendVisibilityDetail, normalizeHiddenDatasets, proposeLegendToggle, type LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { tag } from '../../../internal/prefix.js';
@@ -215,6 +215,8 @@ const DEFAULT_PALETTE = [
 const PAD_LEFT = 36;
 const PAD_RIGHT = 8;
 const PAD_TOP = 8;
+/** Rows reserved above the plot for labelled x-axis annotations before labels share a row. */
+const MAX_ANNOTATION_LABEL_ROWS = 3;
 const DEFAULT_TICK_SIZE = 10;
 const DEFAULT_TITLE_SIZE = 12;
 const TICK_COUNT = 4;
@@ -238,6 +240,36 @@ const CATEGORY_LABEL_SELECTION_BOUNDS: CategoryLabelSelectionBounds = Object.fre
   maxContentWidth: MAX_SCROLL_CONTENT_WIDTH,
   maxRenderedRecords: MAX_RENDERED_CHART_RECORDS,
 });
+
+let tickMeasureContext: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * The rendered width of a value-axis tick label in `font`, measured with a shared 2D canvas
+ * context. Without a canvas (server rendering, or a browser that refuses one) it falls back to a
+ * per-glyph estimate of about 0.6em (1em for wide CJK-range glyphs).
+ */
+function measureTickLabel(label: string, font: string, fontSize: number): number {
+  if (tickMeasureContext === undefined) {
+    try {
+      tickMeasureContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    } catch {
+      tickMeasureContext = null;
+    }
+  }
+  if (tickMeasureContext) {
+    // An unparsable font string is ignored by the canvas; start from a known font so a previous
+    // chart's font never leaks into this measurement.
+    tickMeasureContext.font = `${fontSize}px sans-serif`;
+    tickMeasureContext.font = font;
+    const width = tickMeasureContext.measureText(label).width;
+    if (Number.isFinite(width)) return width;
+  }
+  let width = 0;
+  for (const glyph of label) {
+    width += (glyph.codePointAt(0)! >= 0x2e80 ? 1 : 0.6) * fontSize;
+  }
+  return width;
+}
 
 /**
  * Position of `value` on a base-10 logarithmic value axis spanning `lo`..`hi`, as a `[0, 1]`
@@ -267,6 +299,17 @@ function logDomainFraction(value: number, lo: number, hi: number): number {
     ? Math.log1p((value - bottom) / bottom) / Math.log1p(relativeSpan)
     : (Math.log10(value) - Math.log10(bottom)) / (Math.log10(top) - Math.log10(bottom));
   return Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+}
+
+/**
+ * The power of ten strictly below a positive `value` (one more decade down when `value` is itself
+ * a power of ten). Values too close to the subnormal range to have a representable lower decade
+ * keep `value` itself, the previous floor.
+ */
+function decadeBelow(value: number): number {
+  let floor = 10 ** Math.floor(Math.log10(value));
+  if (floor >= value) floor /= 10;
+  return Number.isFinite(floor) && floor > 0 && floor < value ? floor : value;
 }
 
 function domainFraction(value: number, lo: number, hi: number): number {
@@ -651,8 +694,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * Property-only immutable whole-source summary. Takes precedence over labels and datasets.
    * Series require line/bar. Categories support bar, pie and doughnut.
    * All render entries (including gap separators) must fit aggregate maxRecords, with two slots
-   * reserved for an isolated exact-point overlay. Rectangular table cells stay at most 1,000;
-   * semantic samples plus the overlay stay at most 9,000. Four samples without gaps need at
+   * reserved for an isolated exact-point overlay. Semantic samples plus the overlay stay at most
+   * 9,000; unlike lr-chart, no separate rows x series table-cell ceiling applies. Four samples without gaps need at
    * least six maxRecords slots; each line gap needs another slot. Oversized summaries fail visibly.
    * Ordered series use original numeric x positions and reject stacked=true. barX and
    * barSlotWidth and category synchronization affect only legacy/category data. CSV exports one displayed observation per
@@ -697,7 +740,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.preparedActive = input !== null;
     try {
       if (input !== null) {
-        const model = prepareChartModel(input, this.effectiveType, normalizeChartRecordLimit(this.maxRecords));
+        // The lite chart lists prepared rows through its maxRecords-bounded mark sample and never
+        // builds a rows x series table from them, so it admits any shape within maxRecords
+        // instead of rejecting the whole plot for a table budget.
+        const model = prepareChartModel(input, this.effectiveType, normalizeChartRecordLimit(this.maxRecords),
+          { tableCells: Number.POSITIVE_INFINITY });
         if (model.kind === 'series' && this.stacked) throw new TypeError('Ordered series cannot be stacked');
         this.preparedBaseModel = this.preparedModel = model;
         this.preparedRequests.setSource(input, model.revision);
@@ -736,7 +783,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.preparedChanged = true;
       this.preparedEffective = undefined;
       this.recordSampleMemo = undefined;
+      this.tableSampleMemo = undefined;
       this.marksMemo = undefined;
+      this.listedMarksMemo = undefined;
       this.dataTableRows = undefined;
       return true;
     } catch {
@@ -885,7 +934,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   @property({ attribute: false }) categoryBands: readonly LyraLiteChartCategoryBand[] = [];
 
   /** Reference lines and ranges on the value axis or zero-based category indexes. Polar charts
-   * ignore annotations. Numeric series support value-axis annotations only. */
+   * ignore annotations. Numeric series support value-axis annotations only. Labelled category
+   * annotations get reserved rows above the plot, so their labels never cover the marks or each
+   * other; on bar charts a category range covers whole categories. */
   @property({ attribute: false }) annotations: readonly LyraChartAnnotation[] = [];
 
   private annotationSnapshot?: { source: readonly LyraChartAnnotation[]; values: readonly LyraChartAnnotation[] };
@@ -906,7 +957,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Category labels for the x axis, aligned by index with each series' `data`. Property-only; assign a new array after changes. */
   @property({ attribute: false }) labels: readonly string[] = [];
   /** Maximum sampled records across all series, bounded to 2–1,000 (default 1,000).
-   * Fit layouts also respect the measured width. Sampling retains endpoints and bucket extrema;
+   * Fit layouts also thin the plotted marks to the measured width; the generated data table and
+   * data list are bounded by this budget alone. Sampling retains endpoints and bucket extrema;
    * callbacks and events continue to use source indexes. */
   // numeric-guard-exempt: normalizeChartRecordLimit() in chart-table-sampling.ts normalizes render budgets through finiteCount().
   @property({ converter: blankNumberConverter(1_000), attribute: 'max-records' }) maxRecords = 1_000;
@@ -1169,7 +1221,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  SVG width; scroll layout bounds it at 240px without feeding the explicitly-sized SVG's own
    *  width back into its gutter. An explicit numeric value is authoritative and retains the
    *  established 0..1,000,000px finite guard. The gutter is on the left in LTR and the right in
-   *  RTL, keeping the y axis at logical start. Unset keeps the 36px default. */
+   *  RTL, keeping the y axis at logical start. Tick labels are measured with the resolved tick font.
+   *  Unset keeps the 36px default unless a measured tick label would be clipped by it, in which
+   *  case it widens just enough, within the automatic bounds. */
   @property({ converter: autoNumberConverter, attribute: 'value-axis-gutter' })
   valueAxisGutter?: number | 'auto';
   /** Overrides the internal `BAR_GROUP_GAP` (0.2) fraction of a category slot left as a gap between
@@ -1276,6 +1330,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * This is a controlled convenience method: it replaces `labels`/`datasets` with new arrays, so a
    * host can listen for the property update or continue treating the chart as a normal controlled
    * component. Work is O(retained window). Missing series values become `null` rather than shifting alignment.
+   * When the window drops categories, index-based properties follow their categories: numeric
+   * `selectedIndices`, `missingCategories` and `categoryBands` endpoints and x-axis `annotations`
+   * shift down by the dropped count, and entries left entirely outside the window are removed.
    * Visually hidden multi-series table formatting coalesces until idle (at most 250 ms); visible
    * tables, single-series lists, keyboard summaries and exports always use current data.
    * Inactive while preparedData is supplied.
@@ -1310,8 +1367,51 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.datasetsSources.isRebind('datasets', this._datasets, previous);
       this.datasetsTruncated = false;
       this.requestUpdate('datasets', previous);
+      if (start > 0) this.shiftIndexedProperties(start);
     } finally {
       this.streamingTableUpdate = false;
+    }
+  }
+
+  /**
+   * Keeps index-based properties on the same categories after `appendData()` drops `dropped` of
+   * the oldest ones: numeric `selectedIndices`, `missingCategories` and `categoryBands` endpoints,
+   * and x-axis `annotations`, move down with their categories. Entries whose categories all left
+   * the window are removed; label and category-ID references are untouched. Each property is
+   * reassigned only when something changed.
+   */
+  private shiftIndexedProperties(dropped: number): void {
+    const shift = (value: number) => value - dropped;
+    if (this.selectedIndices.some(index => typeof index === 'number')) {
+      this.selectedIndices = this.selectedIndices
+        .filter(index => typeof index === 'number' && Number.isFinite(index) && index >= dropped)
+        .map(shift);
+    }
+    if (Array.isArray(this.missingCategories) && this.missingCategories.some(entry => typeof entry === 'number')) {
+      this.missingCategories = this.missingCategories.flatMap(entry =>
+        typeof entry !== 'number' ? [entry] : entry >= dropped ? [shift(entry)] : []);
+    }
+    if (Array.isArray(this.categoryBands) && this.categoryBands.some(band => typeof band?.start === 'number' || typeof band?.end === 'number')) {
+      this.categoryBands = this.categoryBands.flatMap(band => {
+        if (!band || (typeof band.start !== 'number' && typeof band.end !== 'number')) return [band];
+        if (typeof band.end === 'number' && band.end < dropped) return [];
+        return [{
+          ...band,
+          ...(typeof band.start === 'number' ? { start: Math.max(0, shift(band.start)) } : {}),
+          ...(typeof band.end === 'number' ? { end: shift(band.end) } : {}),
+        }];
+      });
+    }
+    const annotations = this.resolvedAnnotations();
+    if (annotations.some(annotation => annotation.axis === 'x')) {
+      this.annotations = annotations.flatMap(annotation => {
+        if (annotation.axis !== 'x') return [annotation];
+        if (annotation.value !== undefined) {
+          return annotation.value < dropped ? [] : [{ ...annotation, value: shift(annotation.value) }];
+        }
+        if (annotation.to === undefined || annotation.from === undefined || annotation.to < dropped) return [];
+        return [{ ...annotation, from: shift(annotation.from), to: shift(annotation.to) }];
+      });
     }
   }
 
@@ -2009,13 +2109,29 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return count;
   }
 
-  /** Source indexes shared by SVG marks, keyboard navigation, and the built-in data alternative. */
+  /** Source indexes shared by SVG marks and keyboard navigation. Fit layouts also thin it to the
+   *  measured pixel width, since more marks than pixels cannot be told apart. */
   private recordSample() {
+    return this.sampleRecords(this.layout === 'scroll' ? undefined : this.plotWidth || undefined, false);
+  }
+
+  /** Source indexes for the built-in data table and data list. Bounded only by `maxRecords`, never
+   *  by the viewport width, so a narrow screen does not hide rows from assistive technology and a
+   *  resize never changes the accessible row set. */
+  private tableSample() {
+    const marks = this.recordSample();
+    const table = this.sampleRecords(undefined, true);
+    // Equal sizes mean the width bound did not bite and both selections are identical; sharing the
+    // mark sample keeps every memo keyed on its identity shared too.
+    return table.rowIndexes.length === marks.rowIndexes.length && table.seriesIndexes.length === marks.seriesIndexes.length
+      ? marks : table;
+  }
+
+  private sampleRecords(width: number | undefined, table: boolean) {
     // Marks, keyboard targets and the table all read this per render and per arrow key; the
     // inputs are immutable snapshots, so their identities decide whether it is current.
-    const memo = this.recordSampleMemo;
+    const memo = table ? this.tableSampleMemo : this.recordSampleMemo;
     const limit = normalizeChartRecordLimit(this.maxRecords);
-    const width = this.layout === 'scroll' ? undefined : this.plotWidth || undefined;
     const visibility = this.seriesVisibility();
     const polar = this.polar;
     const missingCategories = polar ? undefined : this.missingCategories;
@@ -2040,9 +2156,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       index => !this.displayDatasets.some(series => Number.isFinite(series.data[index])),
     );
     const value = { rowCount, seriesCount, rowIndexes, seriesIndexes, legendIndexes, missing };
-    this.recordSampleMemo = { labels: this.displayLabels, visibility, limit, width, missingCategories, polar, value };
+    const next = { labels: this.displayLabels, visibility, limit, width, missingCategories, polar, value };
+    if (table) this.tableSampleMemo = next;
+    else this.recordSampleMemo = next;
     return value;
   }
+
+  private tableSampleMemo?: LyraLiteChart['recordSampleMemo'];
 
   private recordSampleMemo?: {
     limit: number;
@@ -2069,8 +2189,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     categoryIndexes?: Map<number, number>;
   };
 
-  private generatedDataIsSampled(): boolean {
-    const sample = this.recordSample();
+  private generatedDataIsSampled(sample = this.tableSample()): boolean {
     if (sample.rowCount === 0 || sample.seriesCount === 0) return false;
     return sample.rowIndexes.length < sample.rowCount || sample.seriesIndexes.length < sample.seriesCount;
   }
@@ -2082,8 +2201,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private dataTruncationMessage(): string {
-    return this.generatedDataIsSampled()
-      ? this.localize(this.hasCustomDataTable() ? 'chartPlotSampled' : 'chartDataSampled') : '';
+    // The generated table is sampled only by maxRecords. A plot thinned to its pixel width alone
+    // still has a complete table, which the plot-only notice says.
+    if (this.generatedDataIsSampled()) {
+      return this.localize(this.hasCustomDataTable() ? 'chartPlotSampled' : 'chartDataSampled');
+    }
+    return this.generatedDataIsSampled(this.recordSample()) ? this.localize('chartPlotSampled') : '';
   }
 
   private hasCustomDataTable(): boolean {
@@ -2100,6 +2223,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (memo?.sample === sample && memo.type === this.effectiveType && memo.skipZero === this.skipZero &&
       memo.comparison === this.timeComparison && memo.timeAxis === this.timeAxis && memo.prepared === this.preparedModel)
       return memo.value;
+    const { marks, listed } = this.buildMarks(sample);
+    this.marksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, comparison: this.timeComparison,
+      timeAxis: this.timeAxis, prepared: this.preparedModel, value: marks, listed };
+    return marks;
+  }
+
+  private buildMarks(sample: ReturnType<LyraLiteChart['recordSample']>): { marks: InteractiveMark[]; listed: InteractiveMark[] } {
     const marks: InteractiveMark[] = [];
     const bound: InteractiveMark[] = [];
     if (this.polar) {
@@ -2140,16 +2270,28 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         });
       }
     }
-    this.marksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, comparison: this.timeComparison,
-      timeAxis: this.timeAxis, prepared: this.preparedModel, value: marks, listed: bound.length ? [...marks, ...bound] : marks };
-    return marks;
+    return { marks, listed: bound.length ? [...marks, ...bound] : marks };
   }
 
-  /** Every mark the accessible data list reads: keyboard marks, then band-bound observations. */
+  /** Every mark the accessible data list reads: keyboard marks, then band-bound observations.
+   *  It reads the table sample, so a narrow plot never removes entries from the list. */
   private listedMarks(): InteractiveMark[] {
-    this.interactiveMarks();
-    return this.marksMemo!.listed;
+    const sample = this.tableSample();
+    if (sample === this.recordSample()) {
+      this.interactiveMarks();
+      return this.marksMemo!.listed;
+    }
+    const memo = this.listedMarksMemo;
+    if (memo?.sample === sample && memo.type === this.effectiveType && memo.skipZero === this.skipZero &&
+      memo.comparison === this.timeComparison && memo.timeAxis === this.timeAxis && memo.prepared === this.preparedModel)
+      return memo.value;
+    const { listed } = this.buildMarks(sample);
+    this.listedMarksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, comparison: this.timeComparison,
+      timeAxis: this.timeAxis, prepared: this.preparedModel, value: listed };
+    return listed;
   }
+
+  private listedMarksMemo?: Omit<NonNullable<LyraLiteChart['marksMemo']>, 'listed'>;
 
   /** A prepared series whose `timeComparison` entry sets `boundOnly`: it bounds bands without its
    *  own stroke, points, legend entry, readout row or keyboard stop. */
@@ -2311,7 +2453,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private renderDataTableRows(): TemplateResult[] {
     if (!this.dataTableVisible && this.deferredTableRows) return this.deferredTableRows;
     if (this.dataTableRows) return this.dataTableRows;
-    const recordSample = this.recordSample();
+    const recordSample = this.tableSample();
     const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
     const tableNumberFormat = getNumberFormat(this.effectiveLocale);
     const showTableTotals = this.effectiveType === 'bar' && this.stacked && this.tableTotals;
@@ -2380,7 +2522,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ? this.markListItem(index, marks)
       : this.markAnnouncement(index, marks)}</li>`);
     if (this.preparedModel?.kind === 'series' && this.nullStyle === 'gap-mark') {
-      const sample = this.recordSample();
+      const sample = this.tableSample();
       for (const datasetIndex of sample.seriesIndexes) {
         const series = this.preparedModel.series[datasetIndex];
         for (const index of sample.rowIndexes) {
@@ -2486,10 +2628,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * The lower bound of a logarithmic axis.
    *
    * Deliberately NOT the linear `lo`: the zero baseline is on by default, so `lo` is normally
-   * `0`, and zero has no logarithm. Using the smallest POSITIVE datum instead is what makes the
-   * axis span the data's real decades — otherwise a 1..1000 series collapses onto a single decade
-   * and every value below the top one pins to the baseline. Falls back to a decade below the maximum when no
-   * positive datum exists, which keeps the geometry finite for a degenerate series.
+   * `0`, and zero has no logarithm. Deriving it from the smallest POSITIVE datum instead is what
+   * makes the axis span the data's real decades — otherwise a 1..1000 series collapses onto a
+   * single decade and every value below the top one pins to the baseline. The floor is the power
+   * of ten strictly below that datum, so the smallest value still has a visible height (a count of
+   * 1 never looks like an empty bin) and the bottom tick is a round decade. Falls back to a decade
+   * below the maximum when no positive datum exists, which keeps the geometry finite for a
+   * degenerate series.
    */
   private logDomainFloor(lo: number, hi: number): number {
     if (lo > 0) return lo;
@@ -2513,7 +2658,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.smallestPositive = { datasets, annotations, value: smallest };
     }
     const smallest = this.smallestPositive.value;
-    if (Number.isFinite(smallest)) return smallest;
+    if (Number.isFinite(smallest)) return decadeBelow(smallest);
     return hi > 0 ? hi / 10 : 1;
   }
 
@@ -2803,13 +2948,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     const marks = this.navigationMarks();
     if (!marks.length) return;
-    // Marks are laid out left-to-right along the x-axis regardless of
-    // direction (the plot itself doesn't mirror under RTL), so the physical
-    // ArrowLeft/ArrowRight keys must swap which one advances vs. retreats
-    // through `marks` to keep "forward" pointing at the next mark visually.
-    const rtl = this.effectiveDirection === 'rtl';
-    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+    // Arrow keys follow what is painted. Category plots keep their marks left-to-right in every
+    // direction (only the value axis moves to the right edge), so ArrowRight must keep reaching
+    // the mark to the right under RTL as well; swapping there sent ArrowLeft to the right-hand
+    // neighbour. Prepared ordered series mirror their x axis under RTL, and pie/doughnut sweeps
+    // have no horizontal order, so those keep the logical swap from the RTL key convention.
+    const mirrored = this.effectiveDirection === 'rtl' && (this.polar || this.preparedModel?.kind === 'series');
+    const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
     let next = markIndex;
     if (e.key === forwardKey || e.key === 'ArrowDown') next = Math.min(marks.length - 1, markIndex + 1);
     else if (e.key === backwardKey || e.key === 'ArrowUp') next = Math.max(0, markIndex - 1);
@@ -3380,6 +3526,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private resolvedValueAxisGutter(
     ticks: readonly FormattedValueAxisTick[],
     measuredWidth: number,
+    tickSize: number,
+    font: string,
   ): number {
     if (typeof this.valueAxisGutter === 'number') {
       return finiteRange(
@@ -3389,13 +3537,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         MAX_SCROLL_CONTENT_WIDTH,
       );
     }
-    if (this.valueAxisGutter !== 'auto' || ticks.length === 0) return PAD_LEFT;
+    if (ticks.length === 0) return PAD_LEFT;
+    const auto = this.valueAxisGutter === 'auto';
+    if (!auto && this.valueAxisGutter !== undefined && this.valueAxisGutter !== null) return PAD_LEFT;
 
     let widest = 0;
     for (const tick of ticks) {
-      widest = Math.max(widest, tick.label.length * APPROX_LABEL_CHARACTER_WIDTH);
+      widest = Math.max(widest, measureTickLabel(tick.label, font, tickSize));
     }
-    const requested = Math.ceil(widest) + VALUE_AXIS_TICK_OFFSET + AUTO_VALUE_AXIS_SAFETY_INSET;
+    // Unset only grows when the 36px default would clip a label; `'auto'` adds breathing room.
+    const requested = Math.ceil(widest) + VALUE_AXIS_TICK_OFFSET + (auto ? AUTO_VALUE_AXIS_SAFETY_INSET : 0);
+    if (!auto && requested <= PAD_LEFT) return PAD_LEFT;
     const maximum = this.layout === 'scroll'
       ? MAX_AUTO_VALUE_AXIS_GUTTER
       : Math.max(
@@ -3537,12 +3689,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const formattedTicks = awaitingFitMeasurement || this.withoutValueAxis || !showY
       ? []
       : ticks.map((value) => ({ value, label: this.formatValueAxisTick(value) }));
-    // An explicit numeric value remains authoritative. Unset and non-finite numeric values retain
-    // the established 36px fallback; the opt-in automatic branch is bounded separately.
-    const padLeft = this.resolvedValueAxisGutter(formattedTicks, measuredWidth);
     const computed = this.ownerDocument?.defaultView?.getComputedStyle(this);
     const tickSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-chart-tick-font-size').trim() ||
       computed?.getPropertyValue('--_lr-chart-tick-font-size'), { host: this }) ?? DEFAULT_TICK_SIZE;
+    // An explicit numeric value remains authoritative. Unset keeps the 36px gutter unless a measured
+    // tick label would be clipped by it; `'auto'` sizes from the measured labels within its bounds.
+    const tickFont = `${tickSize}px ${computed?.getPropertyValue('--lr-font').trim() || computed?.fontFamily || 'sans-serif'}`;
+    const padLeft = this.resolvedValueAxisGutter(formattedTicks, measuredWidth, tickSize, tickFont);
     const titleSize = resolveCssTokenLength(computed?.getPropertyValue('--lr-font-size-xs'), { host: this }) ?? DEFAULT_TITLE_SIZE;
     const tickOffset = Math.max(24, 2.4 * tickSize);
     const titleSpace = Math.max(14, titleSize * 1.6);
@@ -3557,11 +3710,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.categoryBands, this.preparedModel?.categoryIds ?? this.displayLabels, n,
       bandCentered && (this.layout === 'scroll' || (this.effectiveType === 'bar' && this.barX)) ? recordSample.rowIndexes : undefined,
     );
-    const stripHeight = bands.some(({ band }) => band.placement === 'strip')
-      ? Math.min(tickSize * 2, Math.max(0, h - padBottom - PAD_TOP) / 2) : 0;
-    const plotY = PAD_TOP + stripHeight;
-    const plotH = Math.max(0, h - plotY - padBottom);
-    this.syncPlot = { y: plotY, height: plotH };
 
     let w: number;
     let plotW: number;
@@ -3620,24 +3768,57 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         ? (barOrigins.get(i) ?? plotX + i * slot) + slot / 2
         : plotX + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
     const categoryPitch = bandCentered ? slot : n > 1 ? plotW / (n - 1) : plotW;
+    // In scroll layout only sampled rows own a slot, so an unsampled index (an annotation between
+    // two sampled rows) interpolates between its sampled neighbours instead of falling back to
+    // `sourceIndex * slot`, which lands past the packed plot.
+    const sampledRows = recordSample.rowIndexes;
+    const annotationX = (index: number): number => {
+      if (!(this.layout === 'scroll' && bandCentered) || barOrigins.has(index) || !sampledRows.length) return categoryLabelX(index);
+      const after = sampledPosition(sampledRows, index);
+      if (after <= 0) return categoryLabelX(sampledRows[0]!);
+      if (after >= sampledRows.length) return categoryLabelX(sampledRows.at(-1)!);
+      const lower = sampledRows[after - 1]!;
+      const upper = sampledRows[after]!;
+      const from = categoryLabelX(lower);
+      return from + (categoryLabelX(upper) - from) * (index - lower) / (upper - lower);
+    };
+    const xAnnotationAxis = this.preparedModel?.kind === 'series' || n === 0 ? undefined : {
+      min: 0, max: n - 1,
+      ...(bandCentered ? { band: slot / 2 } : {}),
+      position: (value: number) => {
+        const index = Math.floor(value);
+        const start = annotationX(index);
+        const end = annotationX(Math.ceil(value));
+        return finiteRange(start + (end - start) * (value - index), plotX, plotX, plotX + plotW);
+      },
+    };
+    const annotationsSource = awaitingFitMeasurement ? [] : this.resolvedAnnotations();
+    // Labelled x annotations get their own rows above the plot (and above any category strip), so
+    // a reference label never paints over the tallest mark or another label.
+    // Annotation text is styled with --lr-font-size-xs, the same token as the axis titles.
+    const annotationSize = titleSize;
+    const labelRowHeight = Math.ceil(annotationSize * 1.25) + 4;
+    const labelRowRoom = Math.max(0, h - padBottom - PAD_TOP) / 3;
+    const labelPlan = planLiteChartAnnotationLabels(annotationsSource, {
+      x: xAnnotationAxis, left: plotX, width: plotW, fontSize: annotationSize,
+    }, Math.min(MAX_ANNOTATION_LABEL_ROWS, Math.floor(labelRowRoom / labelRowHeight)));
+    const labelRowsHeight = labelPlan.rows * labelRowHeight;
+    const stripHeight = bands.some(({ band }) => band.placement === 'strip')
+      ? Math.min(tickSize * 2, Math.max(0, h - padBottom - PAD_TOP - labelRowsHeight) / 2) : 0;
+    const plotY = PAD_TOP + labelRowsHeight + stripHeight;
+    const plotH = Math.max(0, h - plotY - padBottom);
+    this.syncPlot = { y: plotY, height: plotH };
     const grid = this.renderGrid(plotX, plotY, plotW, plotH, formattedTicks, lo, hi, gridAxes === 'y' || gridAxes === 'both');
     const xGrid = showXGrid && !awaitingFitMeasurement ? recordSample.rowIndexes.map(index => {
       const x = categoryLabelX(index);
       return x < plotX || x > plotX + plotW ? nothing
         : svg`<line part="grid-line" data-axis="x" x1=${x} x2=${x} y1=${plotY} y2=${plotY + plotH}></line>`;
     }) : nothing;
-    const annotations = !awaitingFitMeasurement ? renderLiteChartAnnotations(this.resolvedAnnotations(), {
+    const annotations = !awaitingFitMeasurement ? renderLiteChartAnnotations(annotationsSource, {
       left: plotX, top: plotY, width: plotW, height: plotH,
-      fontSize: tickSize, locale: this.effectiveLocale,
-      x: this.preparedModel?.kind === 'series' || n === 0 ? undefined : {
-        min: 0, max: n - 1,
-        position: value => {
-          const index = Math.floor(value);
-          const start = categoryLabelX(index);
-          const end = categoryLabelX(Math.ceil(value));
-          return finiteRange(start + (end - start) * (value - index), plotX, plotX, plotX + plotW);
-        },
-      },
+      fontSize: annotationSize, locale: this.effectiveLocale,
+      labelRows: labelPlan.rows ? { top: PAD_TOP, height: labelRowHeight, plan: labelPlan } : undefined,
+      x: xAnnotationAxis,
       y: {
         min: this.scale === 'logarithmic' ? this.logDomainFloor(lo, hi) : lo, max: hi,
         position: value => plotY + plotH - this.valueFraction(value, lo, hi) * plotH,
@@ -3873,7 +4054,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               <thead>
                 <tr>
                   <th scope="col">${this.localize('chartCategory')}</th>
-                  ${recordSample.seriesIndexes.map((datasetIndex) => {
+                  ${this.tableSample().seriesIndexes.map((datasetIndex) => {
                     const series = this.displayDatasets[datasetIndex]!;
                     return html`<th scope="col">${isolateHtml(
                       normalizeLabel(series.label) ?? this.localize('chartSeriesLabel'),
@@ -3911,13 +4092,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
                     ></span>
                     ${normalizeLabel(s.label) ?? this.localize('chartSeriesLabel')}${this.formatter || this.legendText
                       ? html`<span part="legend-text">${isolateHtml(callerFormatterText(this.formatter, {
-                          value: recordSample.rowIndexes.reduce(
-                            (sum, index) => {
-                              const value = s.data[index];
-                              return typeof value === 'number' && Number.isFinite(value)
-                                ? finiteAdd(sum, value)
-                                : sum;
-                            },
+                          // The total covers the whole series, not the width-thinned mark sample,
+                          // so it neither undercounts nor changes on resize.
+                          value: s.data.reduce<number>(
+                            (sum, value) => typeof value === 'number' && Number.isFinite(value)
+                              ? finiteAdd(sum, value)
+                              : sum,
                             0,
                           ),
                           surface: 'legend',

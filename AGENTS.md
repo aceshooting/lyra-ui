@@ -240,7 +240,8 @@ A gap is a bug. Full rules: **[docs/agents/i18n-rtl-theming.md](docs/agents/i18n
 - Interpolate via the 3rd `values` arg; never concatenate translated text.
 - `Intl.*`/`toLocaleString` get `this.effectiveLocale`, never `'en'` or bare `undefined` (ungated).
 - Never set `dir`; use `this.effectiveDirection` and logical CSS (`:host(:dir(rtl))` as escape).
-- ArrowLeft/ArrowRight swap under RTL; glyphs mirror via the wrapping part, not the icon.
+- ArrowLeft/ArrowRight swap under RTL wherever the layout mirrors (a plot that keeps
+  left-to-right order keeps visual arrows); glyphs mirror via the wrapping part, not the icon.
 - Test the unregistered English fallback and that a `.strings` override reaches the DOM.
 
 ## Form-control completeness and native passthrough — digest

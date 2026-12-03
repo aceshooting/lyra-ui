@@ -51,8 +51,9 @@ export function resolveMissingCategories(
   return result;
 }
 
-// The chart's sorted sample can pack source rows into adjacent slots in a scrolling plot.
-function samplePosition(sample: readonly number[], value: number): number {
+/** The first position in a sorted sample whose source index is at least `value`. The chart's
+ * sorted sample can pack source rows into adjacent slots in a scrolling plot. */
+export function sampledPosition(sample: readonly number[], value: number): number {
   let lo = 0;
   let hi = sample.length;
   while (lo < hi) {
@@ -75,8 +76,8 @@ export function resolveCategoryBands(
     const start = indexOf(band.start);
     const end = indexOf(band.end);
     if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end < count) {
-      const first = sample ? sample[samplePosition(sample, start)] : start;
-      const last = sample ? sample[samplePosition(sample, end + 1) - 1] : end;
+      const first = sample ? sample[sampledPosition(sample, start)] : start;
+      const last = sample ? sample[sampledPosition(sample, end + 1) - 1] : end;
       if (first !== undefined && last !== undefined && first <= last) ranges.push({ band, start: first, end: last });
     }
   }

@@ -175,7 +175,9 @@ locale manifest and the translation companion archive during release budget prep
 - Keyboard navigation treating `ArrowLeft`/`ArrowRight` as "previous"/"next" (day-grids,
   roving-tabindex column nav, carousel-style controls) must consult `this.effectiveDirection` and
   swap which arrow means which under RTL — a plain `ArrowLeft === previous` hardcode is an RTL
-  bug, not just an LTR-only shortcut.
+  bug, not just an LTR-only shortcut. The swap follows the rendered layout: a surface that keeps
+  left-to-right order under RTL (a category chart plot) keeps visual arrows, so ArrowRight still
+  moves right.
   For list-like controls, use `resolveListMove()` from `internal/list-navigation.ts` with the
   host's `effectiveDirection`; each component still owns its focus and selection side effects.
   Shared typeahead uses `TypeAheadBuffer`, including its composition guard and circular matcher.

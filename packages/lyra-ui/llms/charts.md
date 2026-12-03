@@ -1227,8 +1227,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `axis: 'x'` for zero-based category indexes or use the default y-axis numeric values. Prepared
   continuous series accept y annotations. Polar charts do not have these axes.
   Visible reference and category-band labels use a surface-colored glyph outline, preserving the
-  band fill and data around the text. Reference labels also fit inside the plot, with their full
-  names exposed to assistive technology.
+  band fill and data around the text. Labelled x annotations get up to three reserved rows above
+  the plot (and above any `placement: 'strip'` band), so a reference label never paints over the
+  tallest mark; labels that would overlap move to another row, and labels sharing a row split the
+  space between them. Close y-annotation labels share the plot width side by side instead of
+  overlapping. Every label fits its lane, with its full name exposed to assistive technology.
+  On bar charts (and band-aligned categories) an x range covers whole categories, so
+  `{ axis: 'x', from: 2, to: 2 }` shades category 2; x lines stay at category centers. In
+  `layout="scroll"`, an x annotation at an unsampled index sits between its sampled neighbours.
 - `axes: 'both' | 'x' | 'y' | 'none' = 'both'` controls cartesian tick and title visibility.
   `grid: 'both' | 'x' | 'y' | 'none' = 'y'` controls drawn grid lines on the visible axes.
   The x grid applies to categorical charts.
@@ -1237,8 +1243,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
   layouts also sample to the measured allocation width; callbacks and events retain original
-  source category indexes, and scroll category widths follow the sampled categories. Prepared
-  input instead uses the global entry and table-cell admission limits described below.
+  source category indexes, and scroll category widths follow the sampled categories. The width bound
+  thins only the plot and its keyboard stops; the generated data table and data list are sampled by
+  `maxRecords` alone, so a narrow viewport or a resize never removes rows from them. Prepared input
+  instead uses the global entry admission limits described below.
 - `preparedData: LyraChartPreparedData | null = null` (property only) — a bounded whole-source
   series or category summary. It takes precedence over `labels` and `datasets`; see the prepared
   route below for original coordinates, activation identities and exact-point lookup. The shared
@@ -1427,13 +1435,15 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `valueAxisGutter?: number | 'auto'` (attribute `value-axis-gutter`) — value-axis gutter width in
   CSS px. A finite number is authoritative (clamped to 0…1,000,000px as before). `'auto'` sizes the
   gutter from the exact value-tick strings rendered in that pass — `formatter` output first, then
-  `tickFormat`, then the component's `effectiveLocale` number formatting — using the deterministic
-  7px-per-character estimate plus 14px for the tick offset and font-width variance. Automatic
+  `tickFormat`, then the component's `effectiveLocale` number formatting — measuring each with the
+  resolved tick font (`--lr-chart-tick-font-size` and `--lr-font`) plus 14px for the tick offset and
+  breathing room; server rendering, which has no canvas, estimates about 0.6em per glyph. Automatic
   sizing never shrinks below the legacy 36px default. In `layout="fit"` it is bounded to the smaller
   of 240px or 40% of the measured SVG width, so a pathological formatter result cannot consume the
   plot. In `layout="scroll"` the cap is 240px: that SVG has an explicit content width, so deriving a
   percentage cap from its own ResizeObserver result would create a shrinking feedback loop. The
-  gutter remains at logical start under RTL. Unset keeps exactly 36px.
+  gutter remains at logical start under RTL. Unset keeps 36px unless a measured tick label would not
+  fit in it; then it widens just enough to show the label, within the same bounds as `'auto'`.
 - `barGapRatio?: number` (attribute `bar-gap-ratio`) — overrides the internal 0.2 `BAR_GROUP_GAP`
   fraction of a category slot left as a gap between categories. Unset keeps the fixed 0.2. Internal
   grouped-bar gaps are bounded within the remaining category width so supported multi-series groups
@@ -1451,10 +1461,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   would misrepresent the plot. Value ticks use positive, bounded steps within that same domain:
   powers of ten across whole decades, with positive numeric steps for spans smaller than a decade.
   Both domain bounds remain represented, with space reserved between interior ticks and the bounds.
-  Linear and square-root tick selection is unchanged. Its lower bound is the smallest *positive* datum rather than the
-  linear `lo`: the zero baseline is on by default, so `lo` is normally `0`, which has no logarithm —
-  deriving the floor from the data is what makes a 1…1000 series span three even decades instead of
-  collapsing onto one. Values at or below that floor (including zero and negatives, which have no
+  Linear and square-root tick selection is unchanged. When the linear `lo` is not positive (the
+  zero baseline is on by default, so `lo` is normally `0`, which has no logarithm) the lower bound is
+  the power of ten strictly below the smallest *positive* datum — deriving the floor from the data
+  is what makes a 1…1000 series span three even decades instead of collapsing onto one, and
+  starting a decade below it gives the smallest value a visible height (a count of 1 never looks
+  like an empty histogram bin) and a round bottom tick. Values at or below that floor (including zero and negatives, which have no
   real logarithm) pin to the axis floor rather than producing `-Infinity` geometry, and a degenerate
   domain falls back to the linear fraction. `lr-chart`'s own `scaleType` is the Chart.js-backed
   equivalent for the full charts. With `stacked` and `'logarithmic'`, the finite sum of positive
@@ -1508,7 +1520,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   canonical points are not re-admitted. Hidden generated multi-series table formatting coalesces
   append-only updates during idle, with a 250ms timeout. Visible tables, single-series data lists,
   keyboard announcements and exports remain immediate. External data, formatter or locale changes
-  and explicit refreshes cancel deferred work. `appendData()` is inactive while `preparedData`
+  and explicit refreshes cancel deferred work. When the window drops categories, numeric
+  `selectedIndices`, `missingCategories` and `categoryBands` endpoints and x-axis `annotations`
+  shift down with their categories, and entries left entirely outside the window are removed;
+  label and category-ID references are unchanged. `appendData()` is inactive while `preparedData`
   is supplied.
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
@@ -1518,9 +1533,11 @@ contract and validation limits are described under `lr-chart` above. Invalid, in
 over-budget input shows a localized visible message instead of reading legacy arrays or sampling
 again. `maxRecords` bounds entries across all series, and every line-gap separator costs an entry.
 Ordered-series admission additionally reserves two render entries for an isolating separator and
-one exact point. The 9,000 semantic-sample ceiling includes that one extra observation, and the
-1,000 rectangular-cell ceiling includes the reserved rows across all series. Category aggregates
-use the global entry/cell limits without an exact-point reservation.
+one exact point. The 9,000 semantic-sample ceiling includes that one extra observation. Unlike
+`lr-chart`, `lr-lite-chart` does not apply the 1,000 rectangular-cell ceiling: many series with
+uneven sample counts render as long as their entries fit `maxRecords`, and the accessible list
+names each admitted observation. Category aggregates use the global entry limit without an
+exact-point reservation.
 
 Each ordered series retains its own original x coordinates, source indexes and disconnected gaps;
 nonmonotonic x remains in source order. Full x domains drive horizontal positions; full y domains
@@ -1592,7 +1609,10 @@ plot's own clipped edge; every other tick still centers. Because SVG's `start`/`
 mirror with the inherited `direction: rtl`, and the plot's own boundary swaps sides with it too, this
 anchoring keeps working correctly under RTL without inverting which rendered category gets which
 keyword. Built-in mark summaries are complete localized templates and format values with
-`effectiveLocale`.
+`effectiveLocale`. Arrow keys follow the painted order: category plots stay left-to-right under
+RTL, so ArrowRight moves to the mark on the right in either direction; prepared ordered series
+mirror their x axis under RTL, so there ArrowLeft moves to the next observation, as it does for
+pie and doughnut slices.
 
 **Performance:** focus movement patches the active marks without rebuilding the SVG. Derived table
 content reuses canonical input identity; arbitrary formatter callback results are not cached by a
@@ -1634,11 +1654,14 @@ user hears the values grouped by series rather than one flattened N×M sequence.
 Finite table cells use `tableCellFormatter` when supplied and otherwise use the component's
 effective locale. A stacked multi-series bar chart with `tableTotals` adds a localized total
 column; null/non-finite inputs are skipped, while an all-missing category leaves the total cell
-blank instead of reporting a misleading zero. Built-in SVG marks, keyboard targets, and this data
-alternative share the same sample bounded by `maxRecords`. When
-sampling occurs, a localized `data-truncation` notice is shown and announced; provide
-`slot="data-table"` for a complete paginated, virtualized, or application-owned alternative, which
-suppresses the generated sample; the notice then says only the plot is sampled.
+blank instead of reporting a misleading zero. This data alternative is sampled by `maxRecords`
+only (rows times series stay within it); built-in SVG marks and keyboard targets use the same
+sample, further thinned to the measured width in fit layouts. When `maxRecords` sampling occurs,
+a localized `data-truncation` notice is shown and announced; provide `slot="data-table"` for a
+complete paginated, virtualized, or application-owned alternative, which suppresses the generated
+sample; the notice then says only the plot is sampled. A plot thinned only by its width shows the
+plot-only notice too, since the generated alternative is still complete. Legend `formatter` totals
+(`surface: 'legend'`) sum every finite value of the series, never only the plotted sample.
 
 **Themeable custom properties:** `--lr-chart-height` (same public host-level property and precedence
 as `lr-chart`; it always wins over the `height` property's private fallback);

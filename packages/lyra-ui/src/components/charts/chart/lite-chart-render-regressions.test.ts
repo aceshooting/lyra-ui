@@ -61,8 +61,11 @@ it('projects category guides at fractional positions and includes positive refer
   const range = low!.querySelector('rect')!;
   expect(coordinate(range, 'height')).to.be.greaterThan(0);
   expect(coordinate(range, 'y') + coordinate(range, 'height')).to.be.closeTo(bottom, 0.01);
-  expect(coordinate(floor!.querySelector('line')!, 'y1')).to.be.closeTo(bottom, 0.01);
-  expect(coordinate(first!, 'cy')).to.be.lessThan(bottom - 10);
+  // The axis floor is the decade below the smallest positive value (here the reference at 1), so
+  // that reference sits a visible decade above the bottom and below the first reading at 10.
+  const reference = coordinate(floor!.querySelector('line')!, 'y1');
+  expect(reference).to.be.lessThan(bottom - 10);
+  expect(coordinate(first!, 'cy')).to.be.lessThan(reference - 10);
 
   chart.preparedData = prepared;
   await chart.updateComplete;

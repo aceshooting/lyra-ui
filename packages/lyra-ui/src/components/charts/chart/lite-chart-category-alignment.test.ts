@@ -58,7 +58,8 @@ for (const dir of ['ltr', 'rtl']) {
       await resetMouse();
     }
     await focusByKeyboard(point as unknown as HTMLElement);
-    await sendKeys({ press: dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight' });
+    // Category plots are not mirrored under RTL, so ArrowRight reaches the mark on the right.
+    await sendKeys({ press: 'ArrowRight' });
     const keyboard = oneEvent(line, 'lr-datum-activate');
     await sendKeys({ press: 'Enter' });
     expect((await keyboard).detail.index).to.equal(3);
