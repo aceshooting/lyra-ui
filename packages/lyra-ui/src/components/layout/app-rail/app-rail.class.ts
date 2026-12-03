@@ -58,6 +58,9 @@ import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_details, LYRA_DEFAULT_expand, LYRA_
 
 export type { LyraAppRailMode, LyraAppRailModeInput, LyraAppRailPreferredMode } from './app-rail-mode.js';
 
+/** The inline edge the rail docks against and its mobile overlay slides in from. */
+export type LyraAppRailPlacement = 'start' | 'end';
+
 /** Whitespace-separated tokens accepted by the `persist` attribute. */
 export type LyraAppRailPersistField = 'open' | 'width' | 'preferred-mode';
 
@@ -195,6 +198,9 @@ export interface LyraAppRailEventMap {
  * @slot collapse-icon - Decorative glyph for the desktop collapse control. The default chevron
  *   tracks the rail state and direction. Slotted glyphs keep their own orientation.
  * @slot pin-icon - Decorative glyph for the auto-hide pin control. Defaults to a pushpin.
+ * @slot toggle-icon - Decorative glyph for the closed mobile `[part="toggle"]`, e.g. an assistant
+ *   icon for a `content-only` side panel. Defaults to a menu glyph. The open panel's toggle always
+ *   shows the built-in close glyph; the toggle keeps its localized accessible name either way.
  * @slot footer - A trailing user/settings trigger, shown below the nav items.
  * @event lr-mode-change - The effective mode changed. A LIVE breakpoint crossing (after mount) or
  *   an explicit `forceMode` assignment fires immediately, synchronously with the change. The mode
@@ -248,6 +254,7 @@ export interface LyraAppRailEventMap {
  *   is never obscured. `withoutToggle` only suppresses it in its OUTSIDE/closed position (the
  *   "open" trigger, redundant once a consumer wires an external `trigger`/`for`); it stays visible
  *   once reparented inside the open panel, since it is then the only in-panel dismiss control.
+ * @csspart toggle-icon - The decorative wrapper around `[part="toggle"]`'s glyph.
  * @csspart backdrop - The mobile overlay's scrim. Visible while open.
  * @csspart collapse-toggle - The opt-in desktop collapse control, rendered inside
  *   `[part="header"]` only while `collapsible` is set and `mode` is not `'mobile'`. Carries the
@@ -285,7 +292,9 @@ export interface LyraAppRailEventMap {
  * @cssprop [--lr-app-rail-icon-width=var(--lr-size-4rem)] - The inline rail's width in
  *   `'icon-only'` mode, and the maximum width of each slotted `<lr-app-rail-item>` in that mode.
  * @cssprop [--lr-app-rail-mobile-width=var(--lr-size-18rem)] - The mobile overlay panel's width,
- *   capped at `85vw`.
+ *   capped at `--lr-app-rail-mobile-max-inline-size`.
+ * @cssprop [--lr-app-rail-mobile-max-inline-size=85vw] - The cap on the mobile overlay panel's
+ *   width. Set it and `--lr-app-rail-mobile-width` to `100%` for a full-screen overlay.
  * @cssprop [--lr-app-rail-overlay-color=var(--lr-color-overlay)] - The mobile overlay scrim's
  *   background.
  * @cssprop [--lr-app-rail-peek-shadow=var(--lr-shadow-l)] - Elevation of the `auto-hide` rail while it
@@ -301,6 +310,8 @@ export interface LyraAppRailEventMap {
  * @cssprop [--lr-app-rail-panel-radius=0] - Uniform corner radius of `[part="panel"]`. `0` (the default) renders a flush-edged drawer; pairs naturally with a nonzero
  *   `--lr-app-rail-panel-inset-block-start`, which exposes the panel's top corners. Each per-corner
  *   token below defaults to this one, so setting only this token still rounds all four corners uniformly.
+ *   The per-corner notes below describe the default `placement`; with `placement="end"` the drawer
+ *   is flush against its inline-end edge instead, so round the `-start-start`/`-end-start` corners.
  * @cssprop [--lr-app-rail-panel-radius-start-start=var(--lr-app-rail-panel-radius)] - Logical
  *   `border-start-start-radius` of `[part="panel"]` -- the corner at the drawer's own flush
  *   inline-start edge, block-start side.
@@ -397,6 +408,16 @@ export interface LyraAppRailEventMap {
  *   <lr-app-rail-item href="/inbox" current>
  *     <svg slot="start" aria-hidden="true">...</svg>Inbox
  *   </lr-app-rail-item>
+ * </lr-app-rail>
+ * ```
+ * @example
+ * An assistant column docked after the content that becomes a full-screen overlay on phones,
+ * opened by an assistant glyph:
+ * ```html
+ * <lr-app-rail content-only collapsible placement="end" label="Assistant"
+ *   style="--lr-app-rail-mobile-width: 100%; --lr-app-rail-mobile-max-inline-size: 100%">
+ *   <svg slot="toggle-icon" aria-hidden="true">...</svg>
+ *   <form>...</form>
  * </lr-app-rail>
  * ```
  * @example
@@ -514,6 +535,19 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    * parent as `--lr-app-rail-inline-footprint`. Mobile mode publishes zero. */
   @property({ attribute: 'publish-footprint', type: Boolean }) publishFootprint = false;
   private readonly footprint = new AppRailFootprint(this);
+
+  /** The inline edge this rail belongs to: `'start'` (the default) or `'end'`, mirrored under RTL.
+   * `'end'` suits an inspector or assistant column docked after the content: the mobile overlay
+   * anchors at the inline-end edge and slides in from it, the docked edge border and `resizable`
+   * handle move to the content-facing inline-start side (dragging or arrowing toward the content
+   * widens the rail), an `auto-hide` peek expands toward the content, and the default collapse
+   * chevron points the opposite way. Placing the host itself in the layout stays the consumer's
+   * job. An unrecognized value behaves as `'start'`. */
+  @property({ reflect: true, useDefault: true }) placement: LyraAppRailPlacement = 'start';
+
+  private get placedAtEnd(): boolean {
+    return this.placement === 'end';
+  }
 
   /** Use the default slot for inspector or filter controls. The docked rail becomes a
    * complementary landmark, hides its body in the collapsed strip, and keeps the mobile
@@ -1434,7 +1468,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
     this.observeResizerPosition();
     if (!this.resizerPositionObserver.active || changed.has('railWidth') || changed.has('frame') ||
-        changed.has('mode') || changed.has('resizable') || changed.has('dir')) this.syncResizerPosition();
+        changed.has('mode') || changed.has('resizable') || changed.has('dir') ||
+        changed.has('placement')) this.syncResizerPosition();
   }
 
   override connectedCallback(): void {
@@ -2032,7 +2067,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.endResizerGesture();
       return;
     }
-    const delta = separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl) / layoutScale(this).x;
+    // An end-placed rail's handle sits on its inline-start edge, so moving toward inline-start widens it.
+    const delta = separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.placedAtEnd) / layoutScale(this).x;
     const next = Math.min(this.safeMaxRailWidthPx, Math.max(this.safeMinRailWidthPx, this.resizeStartWidth + delta));
     this.requestRailResize(next, false);
   };
@@ -2081,7 +2117,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private onResizerKeyDown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
     const rtl = this.effectiveDirection === 'rtl';
-    const direction = separatorArrowDirection(e, 'inline', rtl);
+    const direction = separatorArrowDirection(e, 'inline', rtl !== this.placedAtEnd);
     const step = 8;
     const width = this.effectiveRailWidthPx;
     const next =
@@ -2126,9 +2162,19 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     const hostRect = this.getBoundingClientRect();
     const baseRect = this.baseEl.getBoundingClientRect();
     const rtl = this.effectiveDirection === 'rtl';
-    const offset = rtl ? hostRect.right - baseRect.left : baseRect.right - hostRect.left;
-    // The hit target starts at the rail edge and extends outward (see the styles).
-    resizer.style.setProperty('inset-inline-start', `${offset / layoutScale(this).x}px`);
+    const scale = layoutScale(this).x;
+    if (this.placedAtEnd) {
+      // The hit target ends at the rail's inline-start edge and extends outward, into the content.
+      const offset = rtl ? hostRect.right - baseRect.right : baseRect.left - hostRect.left;
+      resizer.style.setProperty(
+        'inset-inline-start',
+        `calc(${offset / scale}px - var(--_lr-app-rail-resizer-hit-area))`,
+      );
+    } else {
+      const offset = rtl ? hostRect.right - baseRect.left : baseRect.right - hostRect.left;
+      // The hit target starts at the rail edge and extends outward (see the styles).
+      resizer.style.setProperty('inset-inline-start', `${offset / scale}px`);
+    }
     resizer.style.setProperty('inset-inline-end', 'auto');
     const width = this.effectiveRailWidthPx;
     resizer.setAttribute('aria-valuenow', String(Math.round(width)));
@@ -2180,7 +2226,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         aria-label=${this.contentOnly ? (this.open ? this.localize('collapse') : this.localize('expand')) : this.localize('toggleNavigation')}
         @click=${this.onToggleClick}
       >
-        ${this.open ? closeIcon() : menuIcon()}
+        <span part="toggle-icon" aria-hidden="true">${this.open
+          ? closeIcon()
+          : html`<slot name="toggle-icon">${menuIcon()}</slot>`}</span>
       </button>
       ${mobile ? html`<div part="backdrop" aria-hidden="true" ?data-open=${this.open} @click=${this.onBackdropClick}></div>` : nothing}
       <div

@@ -671,6 +671,23 @@ export const DockedInspector: Story = {
   </lr-app-rail>`),
 };
 
+export const EndPlacedAssistant: Story = {
+  render: () => html`<div
+    style="display:flex; block-size: 24rem; border: 1px solid var(--lr-color-border); border-radius: 0.5rem; overflow: hidden;"
+  >
+    <div style="flex:1; padding: 1.5rem; overflow: auto;">
+      <h2 style="margin-top:0;">Page content</h2>
+      <p>Below the mobile breakpoint the assistant opens full-screen from the inline-end edge.</p>
+    </div>
+    <lr-app-rail content-only collapsible resizable placement="end" label="Assistant"
+      style="--lr-app-rail-mobile-width: 100%; --lr-app-rail-mobile-max-inline-size: 100%;">
+      <svg slot="toggle-icon" aria-hidden="true" viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor"
+        ><path d="M8 1l1.6 4.4L14 7l-4.4 1.6L8 13l-1.6-4.4L2 7l4.4-1.6z"></path></svg>
+      <label>Ask a question <input type="text"></label>
+    </lr-app-rail>
+  </div>`,
+};
+
 export const FullscreenBesideRail: Story = {
   render: () => html`<section style="display:flex; --lr-app-rail-item-font-weight:500">
     <lr-app-rail publish-footprint collapsible resizable label="Workspace">

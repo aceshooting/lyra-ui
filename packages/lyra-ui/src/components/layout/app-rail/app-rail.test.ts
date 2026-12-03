@@ -1692,10 +1692,10 @@ describe("toggle button i18n", () => {
     await el.updateComplete;
 
     const glyphLines = () =>
-      [...el.shadowRoot!.querySelectorAll('[part="toggle"] > svg line')].map((line) =>
+      [...el.shadowRoot!.querySelectorAll('[part="toggle"] svg line')].map((line) =>
         ['x1', 'y1', 'x2', 'y2'].map((name) => line.getAttribute(name)).join(' ')
       );
-    const glyph = el.shadowRoot!.querySelector<SVGElement>('[part="toggle"] > svg');
+    const glyph = el.shadowRoot!.querySelector<SVGElement>('[part="toggle"] svg');
     expect(glyph?.getAttribute('aria-hidden')).to.equal('true');
     expect(glyphLines()).to.deep.equal(['4 7 20 7', '4 12 20 12', '4 17 20 17']);
 

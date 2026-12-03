@@ -80,6 +80,9 @@ export const styles = css`
   :host([without-toggle][mode="mobile"]) [part="panel"] > [part="toggle"] {
     display: inline-flex;
   }
+  [part="toggle-icon"] {
+    display: inline-flex;
+  }
   [part="toggle"]:hover {
     background: var(--lr-app-rail-toggle-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-app-rail-toggle-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
@@ -148,8 +151,22 @@ export const styles = css`
   /* The resizer-track below is transparent at rest, so while the resizer renders this edge is the
      only visible mark of that focusable separator (WCAG 2.2 SC 1.4.11) -- it stays on the
      control-grade token, like lr-split-panel's and lr-multi-split's dividers. */
-  :host([resizable][mode="full"]:where(:not([frame="plain"]))) [part="base"] {
+  :host([resizable][mode="full"]:where(:not([frame="plain"]):not([placement="end"]))) [part="base"] {
     border-inline-end: var(
+      --lr-app-rail-edge-border,
+      var(--lr-border-width-thin) solid var(--lr-color-border)
+    );
+  }
+  /* placement="end": the content-facing edge is inline-start, so the edge border moves there. */
+  :host([placement="end"]) [part="base"] {
+    border-inline-start: var(
+      --lr-app-rail-edge-border,
+      var(--lr-border-width-thin) solid var(--lr-color-border-subtle)
+    );
+    border-inline-end: 0;
+  }
+  :host([placement="end"][resizable][mode="full"]:where(:not([frame="plain"]))) [part="base"] {
+    border-inline-start: var(
       --lr-app-rail-edge-border,
       var(--lr-border-width-thin) solid var(--lr-color-border)
     );
@@ -191,6 +208,25 @@ export const styles = css`
         var(--_lr-app-rail-peek-full)
     );
   }
+  /* placement="end" peeks toward the content at its inline start instead. */
+  :host([auto-hide][placement="end"]:not([mode="mobile"])) [part="base"] {
+    transition:
+      inline-size var(--lr-transition-base),
+      margin-inline-start var(--lr-transition-base);
+  }
+  :host([auto-hide][peeking][placement="end"]) [part="base"] {
+    margin-inline-start: calc(
+      var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) - var(--_lr-app-rail-peek-full)
+    );
+    margin-inline-end: 0;
+  }
+  :host([auto-hide][peeking][placement="end"][frame="card"]) [part="base"] {
+    margin-inline-start: calc(
+      var(--_lr-app-rail-frame-gap) + var(--lr-app-rail-icon-width, var(--_lr-app-rail-icon-width)) -
+        var(--_lr-app-rail-peek-full)
+    );
+    margin-inline-end: var(--_lr-app-rail-frame-gap);
+  }
 
   /* The hit target lies wholly OUTSIDE the rail's inline-end edge, so it never covers the rail's
      own scrollbar or the trailing edge of its items. Its width is the WCAG 2.5.8 minimum by
@@ -210,6 +246,10 @@ export const styles = css`
     background: transparent;
     cursor: col-resize;
     touch-action: none;
+  }
+  /* placement="end": the handle lies outside the inline-start edge, its track flush with the rail. */
+  :host([placement="end"]) [part="resizer"] {
+    justify-content: flex-end;
   }
   [part="resizer-track"] {
     inline-size: var(--lr-size-3px);
@@ -251,7 +291,7 @@ export const styles = css`
     flex-direction: column;
     inline-size: min(
       var(--lr-app-rail-mobile-width, var(--_lr-app-rail-mobile-width)),
-      85vw
+      var(--lr-app-rail-mobile-max-inline-size, 85vw)
     );
     /* 0 (the default) reproduces the flush-edged drawer described below; pairs naturally with a
        nonzero --lr-app-rail-panel-inset-block-start, which exposes the panel's top corners.
@@ -310,6 +350,15 @@ export const styles = css`
      pointer/keyboard math CSS can't express at all. */
   :host(:dir(rtl)) [part="panel"] {
     transform: translateX(calc(100% + var(--lr-size-1px)));
+  }
+  /* placement="end" anchors the drawer at the inline-end edge and parks it past that edge. */
+  :host([placement="end"]) [part="panel"] {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    transform: translateX(calc(100% + var(--lr-size-1px)));
+  }
+  :host([placement="end"]:dir(rtl)) [part="panel"] {
+    transform: translateX(calc(-100% - var(--lr-size-1px)));
   }
   /* Settled open is transform: none, NOT translateX(0): any non-none transform, identity included,
      is a containing block for position: fixed descendants and would trap consumer-slotted
@@ -415,6 +464,19 @@ export const styles = css`
   :host(:dir(rtl)) [part="collapse-toggle"]:where([aria-expanded="false"]) [part="collapse-icon"]:where(:not([data-custom-glyph])) {
     transform: rotate(180deg);
   }
+  /* placement="end" collapses toward the opposite edge, so each orientation above inverts. */
+  :host([placement="end"]) [part="collapse-icon"]:where(:not([data-custom-glyph])) {
+    transform: none;
+  }
+  :host([placement="end"]) [part="collapse-toggle"]:where([aria-expanded="false"]) [part="collapse-icon"]:where(:not([data-custom-glyph])) {
+    transform: rotate(180deg);
+  }
+  :host([placement="end"]:dir(rtl)) [part="collapse-icon"]:where(:not([data-custom-glyph])) {
+    transform: rotate(180deg);
+  }
+  :host([placement="end"]:dir(rtl)) [part="collapse-toggle"]:where([aria-expanded="false"]) [part="collapse-icon"]:where(:not([data-custom-glyph])) {
+    transform: none;
+  }
   /* Row layout for the header only while it can hold the pin control; the hidden resting-strip
      header (no slotted content, no pin) stays display: none. */
   :host([auto-hide]:not([mode="mobile"])) [part="header"]:not([hidden]) {
@@ -516,6 +578,13 @@ export const styles = css`
     border-radius: var(--lr-app-rail-frame-radius, var(--lr-radius));
     box-shadow: var(--lr-app-rail-frame-shadow, var(--lr-shadow-s));
   }
+  :host([frame="card"][placement="end"]) [part="base"] {
+    border-inline-start: var(
+      --lr-app-rail-edge-border,
+      var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle))
+    );
+    border-inline-end: var(--lr-app-rail-frame-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
+  }
   :host([frame="card"]) [part="resizer"] {
     inset-block: var(--_lr-app-rail-frame-gap);
     inset-inline-end: calc(var(--_lr-app-rail-frame-gap) - var(--_lr-app-rail-resizer-hit-area));
@@ -524,9 +593,17 @@ export const styles = css`
     border-inline-end: var(--lr-app-rail-edge-border, none);
     background: var(--lr-app-rail-bg, transparent);
   }
+  :host([frame="plain"][placement="end"]) [part="base"] {
+    border-inline-start: var(--lr-app-rail-edge-border, none);
+    border-inline-end: 0;
+  }
   @media (forced-colors: active) {
     :host([frame="plain"]) [part="base"] {
       border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
+    }
+    :host([frame="plain"][placement="end"]) [part="base"] {
+      border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border);
+      border-inline-end: 0;
     }
   }
 
