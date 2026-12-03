@@ -291,3 +291,14 @@ export const SummaryHoverColor: StoryObj = {
     </lr-details>
   `,
 };
+
+/** `lazy` leaves the body unrendered until the first open and keeps it afterwards; each nested
+ *  lazy disclosure defers its own body. */
+export const LazyBody: StoryObj = {
+  render: () => html`<lr-details lazy summary="Monthly breakdown">
+    <p>Rendered on first open.</p>
+    <lr-details lazy summary="Per-region detail">
+      <p>Rendered when this inner panel first opens.</p>
+    </lr-details>
+  </lr-details>`,
+};

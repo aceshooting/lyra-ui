@@ -56,6 +56,15 @@ export interface LyraDetailsEventMap {
  * cannot leave the panel visually expanded. Markup that renders open from the start emits
  * nothing.
  *
+ * `lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so
+ * its content is neither assigned, laid out, painted nor exposed to assistive technology, and
+ * components inside it do not measure or draw. The first accepted open renders it and it stays
+ * rendered afterwards, so a page needs no opened-state bookkeeping and no `lr-show` target guard
+ * for nested disclosures. The light-DOM content still exists (and custom elements in it still
+ * upgrade), so for content that is expensive to create, add it from the first `lr-show` whose
+ * `event.target === event.currentTarget` instead. A deferred body is not searchable with
+ * find-in-page until it has opened once; navigating to a fragment inside it still opens the panel.
+ *
  * A present host `aria-label`, including an explicitly empty value, names the native summary
  * trigger. When absent, the summary retains its native name-from-content behavior. Closing while
  * focus is inside the content moves focus to the summary.
@@ -248,12 +257,20 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Summary text shown in the header; the `summary` slot overrides it, and an empty value falls back to the localized default. */
   @property() summary = '';
 
+  /** Defers rendering the panel body (the default slot) until the panel first opens; it then stays
+   *  rendered. Off by default. */
+  @property({ type: Boolean, reflect: true }) lazy = false;
+
+  /** Whether the panel has been open at least once, which releases a `lazy` body. */
+  private bodyReleased = false;
+
   @state() private hasSummarySlot = false;
   @state() private hasHeaderActionsSlot = false;
 
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (this._open) this.bodyReleased = true;
     // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
     this.seedFirstRenderState(() => {
       this.hasSummarySlot = Array.from(this.children).some(
@@ -731,7 +748,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
           id=${this.contentId}
           hidden=${gateHidden}
           @beforematch=${this.onBeforeMatch}
-        ><div part="content"><slot></slot></div></div>
+        ><div part="content">${!this.lazy || this.bodyReleased ? html`<slot></slot>` : nothing}</div></div>
       </div>
     `;
   }
