@@ -1,7 +1,9 @@
 {
   "family": "charts",
   "assignments": {
-    "new-component-experimental": [],
+    "new-component-experimental": [
+      "lr-histogram-core"
+    ],
     "published-stable": [
       "lr-bar-chart",
       "lr-box-plot",

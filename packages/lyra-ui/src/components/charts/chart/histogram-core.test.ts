@@ -1,0 +1,236 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import '../../lr-histogram.js';
+import '../../lr-histogram-core.js';
+import type { LyraHistogram, LyraHistogramDistribution } from './histogram.class.js';
+import type { LyraHistogramCore } from './histogram-core.class.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
+
+type AnyHistogram = LyraHistogram | LyraHistogramCore;
+
+const lite = (el: AnyHistogram) => el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart');
+
+function distribution(overrides: Partial<LyraHistogramDistribution> = {}): LyraHistogramDistribution {
+  return {
+    revision: 'r1', counts: { sourceCount: 12, validCount: 11, invalidCount: 1 },
+    domain: { min: -3, max: 140 }, edges: [0, 20, 60, 100], binCounts: [4, 3, 2],
+    belowCount: 1, aboveCount: 1, ...overrides,
+  };
+}
+
+/** Builds the same fixture through `<lr-histogram renderer="builtin">` and `<lr-histogram-core>`. */
+async function pair(
+  apply: (el: AnyHistogram) => void,
+  { attributes = {}, width = '640px', dir }: { attributes?: Record<string, string>; width?: string; dir?: 'rtl' } = {},
+): Promise<{ full: LyraHistogram; core: LyraHistogramCore }> {
+  const host = await fixture<HTMLDivElement>(html`<div dir=${dir ?? 'ltr'} style="inline-size: ${width}"></div>`);
+  const full = document.createElement('lr-histogram');
+  full.renderer = 'builtin';
+  const core = document.createElement('lr-histogram-core');
+  for (const el of [full, core]) {
+    for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+    apply(el);
+    host.append(el);
+  }
+  await full.updateComplete;
+  await core.updateComplete;
+  await lite(full)?.updateComplete;
+  await lite(core)?.updateComplete;
+  return { full, core };
+}
+
+/** Everything the builtin route forwards to the plot, plus the host-rendered notices. */
+function observable(el: AnyHistogram) {
+  const plot = lite(el);
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]');
+  return {
+    error: el.shadowRoot!.querySelector('[part="error"]:not([hidden])')?.textContent?.trim() ?? null,
+    limit: limit?.textContent ?? null,
+    limitAssistiveOnly: limit?.classList.contains('sr-only') ?? null,
+    labels: plot ? [...plot.labels] : null,
+    datasets: plot?.datasets.map(series => ({
+      label: series.label, data: [...series.data], color: series.color ?? null,
+      colors: series.colors ? [...series.colors] : null,
+    })) ?? null,
+    stacked: plot?.stacked ?? null,
+    hiddenDatasets: plot?.hiddenDatasets ? [...plot.hiddenDatasets] : null,
+    legendPosition: plot?.legendPosition ?? null,
+    withLegend: plot?.withLegend ?? null,
+    scale: plot?.scale ?? null,
+    label: plot?.label ?? null,
+    roundedBars: plot?.roundedBars ?? null,
+    withDataTable: plot?.withDataTable ?? null,
+    dataTableToggle: plot?.dataTableToggle ?? null,
+    xLabel: plot?.xLabel ?? null,
+    yLabel: plot?.yLabel ?? null,
+  };
+}
+
+const fixtures: readonly { name: string; apply: (el: AnyHistogram) => void; attributes?: Record<string, string> }[] = [
+  { name: 'automatic bins', apply: el => { el.bins = 4; el.values = [1, 2, 2, 3, 5, 8, 13, 21]; } },
+  {
+    name: 'fixed edges with an index-aware label formatter',
+    apply: el => {
+      el.binEdges = [0, 20, 60, 100];
+      el.values = [0, 19, 20, 59, 60, 100, 101];
+      el.binLabelFormatter = (lower, upper, inclusive, index) => `#${index} [${lower}, ${upper}${inclusive ? ']' : ')'}`;
+    },
+  },
+  { name: 'invalid fixed edges', apply: el => { el.binEdges = [5, 1]; el.values = [1, 2]; } },
+  {
+    name: 'categorized samples with category colors',
+    apply: el => {
+      el.bins = 2;
+      el.samples = [{ value: 0, category: 'A' }, { value: 1, category: 'B' }, { value: 10, category: 'A' }];
+      el.categoryColors = [['B', 'rgb(1, 2, 3)']];
+    },
+  },
+  { name: 'too many categories', apply: el => { el.bins = 1000; el.samples = Array.from({ length: 100 }, (_, i) => ({ value: i, category: String(i) })); } },
+  {
+    name: 'zones',
+    apply: el => { el.bins = 3; el.values = [0, 5, 10]; el.zones = [{ from: 3, color: 'red' }, { from: 'x' as never, color: 'blue' }]; },
+  },
+  {
+    name: 'a distribution with outliers and a hidden limit summary',
+    apply: el => { el.distribution = distribution(); },
+    attributes: { 'without-limit-summary': '', 'series-label': 'Latency' },
+  },
+  {
+    name: 'a distribution formatted per bin',
+    apply: el => { el.distribution = distribution(); el.binLabelFormatter = (lower, upper, _inclusive, index) => `${index}:${lower}-${upper}`; },
+  },
+  { name: 'a distribution over the record budget', apply: el => { el.distribution = distribution(); }, attributes: { 'max-records': '2' } },
+  { name: 'an invalid distribution', apply: el => { el.distribution = distribution({ binCounts: [99, 3, 2] }); } },
+  { name: 'truncated raw values', apply: el => { expectDevWarning(collectionTruncationWarningKey(el.localName, 'values')); el.values = Array.from({ length: 10_050 }, (_, i) => i % 97); } },
+  {
+    name: 'chart inputs forwarded to the plot',
+    apply: el => { el.values = [1, 2, 3]; el.hiddenDatasets = [0]; },
+    attributes: {
+      label: 'Latency', 'x-label': 'Milliseconds', 'y-label': 'Requests', 'scale-type': 'logarithmic',
+      'rounded-bars': '', 'with-data-table': '', 'data-table-toggle': '', 'without-legend': '', 'legend-position': 'start',
+    },
+  },
+];
+
+describe('lr-histogram-core parity with the lr-histogram builtin renderer', () => {
+  for (const { name, apply, attributes } of fixtures) {
+    it(`renders ${name} identically`, async () => {
+      const { full, core } = await pair(apply, { attributes });
+      expect(observable(core)).to.deep.equal(observable(full));
+      expect([...core.labels]).to.deep.equal([...full.labels]);
+      expect(core.datasets.map(series => [series.label, [...series.data]]))
+        .to.deep.equal(full.datasets.map(series => [series.label, [...series.data]]));
+    });
+  }
+
+  it('sanity-checks the shared fixtures rather than comparing two empty states', async () => {
+    const { core } = await pair(el => { el.distribution = distribution(); el.binLabelFormatter = (_l, _u, _i, index) => `bin ${index}`; });
+    expect([...core.labels]).to.deep.equal(['bin 0', 'bin 1', 'bin 2']);
+    expect(core.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.include('1 invalid');
+    const rejected = await pair(el => { el.binEdges = [5, 1]; });
+    expect(observable(rejected.core).error).to.be.a('string').and.not.equal('');
+  });
+
+  it('resolves logical, physical and automatic legend positions like the full histogram, including RTL', async () => {
+    for (const [position, dir, width] of [
+      ['start', undefined, '640px'], ['left', 'rtl', '640px'], ['right', undefined, '640px'],
+      ['auto', undefined, '640px'], ['auto', 'rtl', '320px'], ['top', undefined, '640px'],
+    ] as const) {
+      const { full, core } = await pair(el => { el.values = [1, 2, 3]; }, { attributes: { 'legend-position': position }, dir, width });
+      await waitUntil(() => lite(full)!.legendPosition === lite(core)!.legendPosition,
+        `legend ${position} ${dir ?? 'ltr'} ${width}: ${lite(full)!.legendPosition} vs ${lite(core)!.legendPosition}`);
+    }
+    const narrow = await pair(el => { el.values = [1, 2]; }, { attributes: { 'legend-position': 'auto' }, width: '320px' });
+    await waitUntil(() => lite(narrow.core)!.legendPosition === 'bottom');
+  });
+
+  it('localizes the default series label, honors a strings override and falls back to English', async () => {
+    const { full, core } = await pair(el => { el.values = [1, 2, 3]; });
+    expect(lite(core)!.datasets[0]!.label).to.equal('Frequency');
+    for (const el of [full, core]) el.strings = { histogramFrequency: 'Häufigkeit' };
+    await full.updateComplete;
+    await core.updateComplete;
+    expect(lite(core)!.datasets[0]!.label).to.equal('Häufigkeit');
+    expect(observable(core)).to.deep.equal(observable(full));
+  });
+
+  it('appends samples into the same rolling window', async () => {
+    const { full, core } = await pair(el => { el.bins = 3; el.values = [1, 2, 3]; });
+    for (const el of [full, core]) el.appendSamples([4, null, 5, Number.NaN, 6], 4);
+    await waitUntil(() => full.values.length === 4 && core.values.length === 4);
+    expect([...core.values]).to.deep.equal([...full.values]);
+    await full.updateComplete;
+    await core.updateComplete;
+    expect(observable(core)).to.deep.equal(observable(full));
+    core.distribution = distribution();
+    core.appendSamples([9]);
+    await core.updateComplete;
+    expect(core.values.length).to.equal(4);
+  });
+});
+
+describe('lr-histogram-core', () => {
+  it('activates the exact bin interval by keyboard and passes axe when populated', async () => {
+    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2" label="Response times"
+      .values=${[0, 5, 10]}></lr-histogram-core>`);
+    await waitUntil(() => lite(el)!.shadowRoot!.querySelectorAll('[part="bar"]').length === 2);
+    await expect(el).to.be.accessible();
+    const bars = lite(el)!.shadowRoot!.querySelectorAll<SVGGraphicsElement>('[part="bar"]');
+    const activation = oneEvent(el, 'lr-datum-activate');
+    await focusByKeyboard(bars[1]! as unknown as HTMLElement);
+    await sendKeys({ press: 'Enter' });
+    const detail = (await activation).detail;
+    expect(detail.binRange).to.deep.equal([5, 10]);
+    expect(detail.upperInclusive).to.equal(true);
+  });
+
+  it('paints bars from the mirrored fill-color hooks', async () => {
+    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2" style="--fill-color-1: rgb(0, 128, 0)"
+      .values=${[0, 5, 10]}></lr-histogram-core>`);
+    await waitUntil(() => lite(el)!.shadowRoot!.querySelector('[part="bar"]'));
+    expect(getComputedStyle(lite(el)!.shadowRoot!.querySelector('[part="bar"]')!).fill).to.equal('rgb(0, 128, 0)');
+  });
+
+  it('lets a listener veto a legend toggle and commits an accepted keyed choice', async () => {
+    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2"
+      .samples=${[{ value: 0, category: 'A' }, { value: 9, category: 'B' }]}
+      .datasetKeys=${['a', 'b']}></lr-histogram-core>`);
+    await waitUntil(() => lite(el)!.shadowRoot!.querySelector('[part~="legend-item"]'));
+    const item = () => lite(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!;
+    const veto = (event: Event) => event.preventDefault();
+    el.addEventListener('lr-legend-visibility-change-request', veto, { once: true });
+    item().click();
+    await el.updateComplete;
+    expect(el.hiddenDatasetKeys).to.equal(undefined);
+    const changed = oneEvent(el, 'lr-legend-visibility-change');
+    item().click();
+    expect((await changed).detail.hiddenDatasetKeys).to.deep.equal(['a']);
+    await el.updateComplete;
+    expect([...lite(el)!.hiddenDatasets!]).to.deep.equal([0]);
+  });
+
+  it('keeps hidden category names across reordered samples with a category color map', async () => {
+    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2"
+      .categoryColors=${[['A', 'red'], ['B', 'blue']]}
+      .samples=${[{ value: 0, category: 'A' }, { value: 9, category: 'B' }]}></lr-histogram-core>`);
+    await waitUntil(() => lite(el)!.shadowRoot!.querySelector('[part~="legend-item"]'));
+    lite(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!.click();
+    await el.updateComplete;
+    expect(el.hiddenDatasets).to.deep.equal([0]);
+    el.samples = [{ value: 9, category: 'B' }, { value: 0, category: 'A' }];
+    await el.updateComplete;
+    expect(el.hiddenDatasets).to.deep.equal([1]);
+  });
+
+  it('ignores writes to the derived labels and datasets', async () => {
+    const el = await fixture<LyraHistogramCore>(html`<lr-histogram-core bins="2" .values=${[1, 2]}></lr-histogram-core>`);
+    const labels = el.labels;
+    (el as { labels: readonly string[] }).labels = ['x'];
+    (el as { datasets: readonly unknown[] }).datasets = [];
+    expect(el.labels).to.equal(labels);
+    expect(el.datasets.length).to.equal(1);
+  });
+});

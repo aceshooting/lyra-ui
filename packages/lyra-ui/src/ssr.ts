@@ -140,6 +140,11 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('histogram')]: {
     canvas: 'after-hydration', // paints its series onto a 2D canvas surface
   },
+  [tag('histogram-core')]: {
+    // Renders its bars through the nested SVG lite chart, which measures its allocation first.
+    layoutMeasurement: 'after-hydration',
+    observers: 'after-hydration',
+  },
   [tag('line-chart')]: {
     canvas: 'after-hydration', // paints its series onto a 2D canvas surface
   },

@@ -65,6 +65,13 @@
       "components/conversation/prompt-queue/prompt-queue.class.js"
     ]
   },
+  "dist/components/lr-histogram-core.js": {
+    "includedOptionalPeers": [],
+    "forbiddenInputs": [
+      "components/charts/chart/chart.class.js",
+      "components/charts/chart/histogram.class.js"
+    ]
+  },
   "dist/components/lr-markdown-core.js": {
     "includedOptionalPeers": [
       "shiki"

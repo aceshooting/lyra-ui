@@ -2333,6 +2333,7 @@ export type { LyraRadioEventMap } from './components/forms/radio/radio.class.js'
 export type { LyraRadioGroupEventMap } from './components/forms/radio/radio-group.class.js';
 export type { LyraJsonViewerEventMap, LyraJsonViewerLayout, JsonViewerTreeSource } from './components/utility/json-viewer/json-viewer.class.js';
 export type { LyraLiteChartEventMap } from './components/charts/chart/lite-chart.class.js';
+export type { LyraHistogramCoreEventMap } from './components/charts/chart/histogram-core.class.js';
 export type { LyraMapEventMap } from './components/media/map/map.class.js';
 export type { LyraMapAnchorEventMap } from './components/media/map/map-anchor.class.js';
 export type {

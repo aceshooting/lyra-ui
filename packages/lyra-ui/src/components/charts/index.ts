@@ -4,6 +4,7 @@ export * from '../lr-bubble-chart.js';
 export * from '../lr-chart.js';
 export * from '../lr-doughnut-chart.js';
 export * from '../lr-histogram.js';
+export * from '../lr-histogram-core.js';
 export * from '../lr-line-chart.js';
 export * from '../lr-lite-chart.js';
 export * from '../lr-pie-chart.js';
