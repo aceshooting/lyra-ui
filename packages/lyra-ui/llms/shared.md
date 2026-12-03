@@ -325,9 +325,11 @@ beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
-- Cloaking: elements carrying class or attribute `lr-cloak` are revealed when the first scan
-  settles, or when the cloak timeout elapses, whichever comes first. Pair it with `.lr-fouce-hidden`
-  from `utilities.css` to hide not-yet-defined tags.
+- Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
+  descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
+  `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
+  whichever comes first. The attribute alone hides nothing without an application selector. Use
+  `.lr-fouce-hidden` from `utilities.css` to hide individual not-yet-defined tags.
 - Bundler users keep importing `@aceshooting/lyra-ui` itself; the CDN build ships no source maps.
   Bundled licenses are listed in the package's `THIRD_PARTY_NOTICES.md`.
 

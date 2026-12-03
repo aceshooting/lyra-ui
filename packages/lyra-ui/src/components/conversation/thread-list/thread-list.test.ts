@@ -5143,6 +5143,7 @@ it('omits empty metadata and leading content while keeping populated adornments 
         { id: 'template', title: 'Empty template' },
         { id: 'interpolation', title: 'Empty interpolation' },
         { id: 'text', title: 'Empty text' },
+        { id: 'list', title: 'Empty tag list' },
         { id: 'pinned', title: 'Pinned', pinned: true },
         { id: 'populated', title: 'Tagged thread' },
       ]}
@@ -5153,15 +5154,16 @@ it('omits empty metadata and leading content while keeping populated adornments 
           case 'template': return html``;
           case 'interpolation': return html` ${nothing} `;
           case 'text': return '';
+          case 'list': return html`${([] as string[]).map((tag) => html`<span>${tag}</span>`)}`;
           case 'populated': return html`<strong>Research</strong>`;
           default: return nothing;
         }
       }}
     ></lr-thread-list>
   `);
-  await waitUntil(() => dataRows(list).length === 5);
+  await waitUntil(() => dataRows(list).length === 6);
   const rows = new Map(dataRows(list).map((row) => [row.label, row]));
-  for (const label of ['Empty template', 'Empty interpolation', 'Empty text']) {
+  for (const label of ['Empty template', 'Empty interpolation', 'Empty text', 'Empty tag list']) {
     const row = rows.get(label)!;
     await row.updateComplete;
     expect(row.querySelectorAll('[slot="start"]')).to.have.length(0);
@@ -5172,4 +5174,27 @@ it('omits empty metadata and leading content while keeping populated adornments 
   expect(rows.get('Pinned')!.querySelector('[slot="meta"] [role="img"]')?.getAttribute('aria-label')).to.equal('Pinned');
   expect(rows.get('Tagged thread')!.querySelector('[slot="start"] span')?.textContent).to.equal('R');
   expect(rows.get('Tagged thread')!.querySelector('[slot="meta"] strong')?.textContent).to.equal('Research');
+});
+
+it('collapses the metadata line after a renderer changes or is removed from an existing row', async () => {
+  const list = await fixture<LyraThreadList>(html`<lr-thread-list
+    .threads=${[{ id: 'one', title: 'Planning' }]}></lr-thread-list>`);
+  await waitUntil(() => dataRows(list).length === 1);
+  const row = dataRow(list, 'one');
+  await row.updateComplete;
+  const meta = row.shadowRoot!.querySelector<HTMLElement>('[part="meta"]')!;
+  const content = row.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  const height = () => content.getBoundingClientRect().height;
+  const originalHeight = height();
+  expect(getComputedStyle(meta).display).to.equal('none');
+  const filled = () => html`<span>Reviewed<br>Yesterday</span>`;
+  for (const empty of [() => html`${[[], [nothing, ' ']]}`, undefined]) {
+    list.renderMeta = filled;
+    await waitUntil(() => height() > originalHeight);
+    expect(row.querySelector('[slot="meta"]')?.textContent).to.contain('Reviewed');
+    list.renderMeta = empty;
+    await waitUntil(() => getComputedStyle(meta).display === 'none');
+    expect(row.querySelectorAll('[slot="meta"]').length).to.equal(0);
+    expect(height()).to.equal(originalHeight);
+  }
 });

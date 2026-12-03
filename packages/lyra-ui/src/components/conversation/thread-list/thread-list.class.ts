@@ -147,6 +147,8 @@ const THREADS_AND_SLOTTED_CONTENT_WARNING =
 function hasRenderedContent(value: unknown): boolean {
   if (value == null || value === nothing) return false;
   if (typeof value === 'string') return value.trim().length > 0;
+  // An empty mapped list (a tagless row's `${tags.map(...)}`) renders nothing either.
+  if (Array.isArray(value)) return value.some(hasRenderedContent);
   if (isTemplateResult(value) && !isCompiledTemplateResult(value)) {
     return value.strings.some((text) => text.trim().length > 0) || value.values.some(hasRenderedContent);
   }
@@ -704,7 +706,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   ) => TemplateResult;
 
   /** Data mode only: renders the row's meta content. Built-in pin metadata remains available when
-   *  present. Empty text, empty templates, or a nullish value or `nothing` omit the custom wrapper. */
+   *  present. Empty text, empty templates (including one interpolating only an empty list), or a
+   *  nullish value or `nothing` omit the custom wrapper. */
   @property({ attribute: false }) renderMeta?: (
     thread: LyraChatThread
   ) => TemplateResult | string | typeof nothing | null | undefined;

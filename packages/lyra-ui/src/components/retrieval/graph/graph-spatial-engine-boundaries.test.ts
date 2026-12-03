@@ -233,9 +233,14 @@ describe('graph spatial engine boundaries', () => {
       old.pick(1, { ctrl: false, shift: false, double: false });
       old.hover(1);
       old.camera({ ...camera(), yaw: 2 });
+      // A failure from the superseded presentation must not report a fallback either.
+      let fallbacks = 0;
+      value.graph.addEventListener('lr-engine-fallback', () => { fallbacks++; });
+      old.lost('error');
       expect(actions).to.deep.equal([]);
       await settle(value.graph);
       expect(events.some(event => event.yaw === 2)).to.equal(false);
+      expect(fallbacks).to.equal(0);
 
       if (transition === 'list') value.graph.view = '3d';
       else value.graph.engine = 'webgl';

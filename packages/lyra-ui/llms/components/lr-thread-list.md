@@ -245,7 +245,8 @@ built-in label layout and inline-rename affordance untouched. `<mark>` descendan
 hook receive the default, component-themeable highlight treatment documented below.
 `renderMeta?: (thread: LyraChatThread) => TemplateResult | string | typeof nothing | null | undefined`
 (attribute: false) — appends structured metadata in the row's meta region. Return `nothing`,
-`undefined`, `null`, an empty string, or an empty template to omit the custom metadata wrapper.
+`undefined`, `null`, an empty string, or an empty template (including one that interpolates only an
+empty mapped list) to omit the custom metadata wrapper.
 Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.

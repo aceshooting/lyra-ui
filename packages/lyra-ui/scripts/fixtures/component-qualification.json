@@ -60658,8 +60658,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/table/table-accessibility.test.ts",
-              "test": "advertises RTL row activation while preserving selection and nested button ownership",
+              "file": "src/components/data/table/listener-focus-destination.test.ts",
+              "test": "conversation rename keeps a destination chosen by lr-rename",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -60791,6 +60791,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/table/listener-focus-destination.test.ts",
           "src/components/data/table/table-accessibility.test.ts",
           "src/components/data/table/table-admission.test.ts",
           "src/components/data/table/table-boundaries.test.ts",
@@ -62234,7 +62235,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 921,
+              "line": 924,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68877,6 +68878,7 @@
           "src/components/media/video/video-panorama.test.ts",
           "src/components/media/video/video-remediation.test.ts",
           "src/components/media/video/video-sizing-playback.test.ts",
+          "src/components/media/video/video-thumbnail-parser-loading.test.ts",
           "src/components/media/video/video.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",

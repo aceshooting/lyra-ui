@@ -45,8 +45,8 @@ export interface LyraThemeBootstrapPlugin {
 }
 
 /**
- * Inserts `<script src="<base>lyra-theme-bootstrap.js">` right after `<meta charset>`, serves the
- * asset during development and emits it into the build, for a strict Content-Security-Policy
- * without inline scripts.
+ * Inserts the external bootstrap script after the head's charset and Content-Security-Policy
+ * declarations so the page policy governs it. Serves the script in development and emits the
+ * asset under the configured Vite base and file name for client builds.
  */
 export declare function lyraThemeBootstrapPlugin(options?: LyraThemeBootstrapPluginOptions): LyraThemeBootstrapPlugin;

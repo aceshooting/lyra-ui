@@ -8,6 +8,7 @@ import type { LyraFileInput } from '../../media/file-input/file-input.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 
@@ -890,4 +891,12 @@ it('reports a selection cleared by an examples change after the update, not from
   await waitUntil(() => events.length > 0, 'selection clear reported');
   expect(events).to.deep.equal([null]);
   expect(removeDisabledAtEmit).to.deep.equal([true]);
+});
+
+it('keeps keyboard focus in the dataset when disabling it disables the focused toolbar action', async () => {
+  const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .examples=${examples()}></lr-eval-dataset>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-button"]')!);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
 });

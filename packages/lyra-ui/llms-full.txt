@@ -380,9 +380,11 @@ beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, 
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
   starting it (it re-exports `start`, `stop` and `discover`), and `data-lyra-cloak-timeout`
   (milliseconds, default `2000`).
-- Cloaking: elements carrying class or attribute `lr-cloak` are revealed when the first scan
-  settles, or when the cloak timeout elapses, whichever comes first. Pair it with `.lr-fouce-hidden`
-  from `utilities.css` to hide not-yet-defined tags.
+- Cloaking: link `utilities.css` and add `class="lr-cloak"` to hide a container while any
+  descendant is undefined (the sheet fails open after `--lr-cloak-timeout`). The loader removes the
+  `lr-cloak` class and attribute when the first scan settles or the cloak timeout elapses,
+  whichever comes first. The attribute alone hides nothing without an application selector. Use
+  `.lr-fouce-hidden` from `utilities.css` to hide individual not-yet-defined tags.
 - Bundler users keep importing `@aceshooting/lyra-ui` itself; the CDN build ships no source maps.
   Bundled licenses are listed in the package's `THIRD_PARTY_NOTICES.md`.
 
@@ -53492,8 +53494,8 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-highlight-activate` — `detail: { highlightId }` — a painted highlight was clicked or activated via
   Enter/Space. On a pointer hit-test, the last entry of `highlights` covering the point wins.
 - `lr-text-select` — `detail: { text, anchor, rects }` — a selection ended inside a page's text
-  layer. `anchor` is the computed anchor (`null` when none resolves), carrying the resolved `page`
-  when it is a `text-quote`.
+  layer. `anchor` is the computed anchor (`null` when none resolves, including a selection that
+  spans pages), carrying the resolved `page` when it is a `text-quote`.
 - `lr-anchor-result` — `detail: { found }` — fired after an `anchor` assignment or a
   `scrollToAnchor()` call.
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by
@@ -59622,7 +59624,8 @@ built-in label layout and inline-rename affordance untouched. `<mark>` descendan
 hook receive the default, component-themeable highlight treatment documented below.
 `renderMeta?: (thread: LyraChatThread) => TemplateResult | string | typeof nothing | null | undefined`
 (attribute: false) — appends structured metadata in the row's meta region. Return `nothing`,
-`undefined`, `null`, an empty string, or an empty template to omit the custom metadata wrapper.
+`undefined`, `null`, an empty string, or an empty template (including one that interpolates only an
+empty mapped list) to omit the custom metadata wrapper.
 Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.
