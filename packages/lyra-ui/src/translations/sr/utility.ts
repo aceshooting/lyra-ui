@@ -75,6 +75,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Дугачак код се приказује без истицања синтаксе.',
   diffViewLabel: 'Разлике',
   stylePanelContrast: 'Контраст',
+  stylePanelContrastMore: 'Висок контраст',
   stylePanelMotion: 'Кретање',
   stylePanelMotionReduce: 'Смањено кретање',
   stylePanelShape: 'Облик',

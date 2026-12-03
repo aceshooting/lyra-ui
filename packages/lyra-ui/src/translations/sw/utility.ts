@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Msimbo mrefu unaonyeshwa bila uangaziaji wa sintaksia.',
   diffViewLabel: 'Tofauti',
   stylePanelContrast: 'Utofautishaji',
+  stylePanelContrastMore: 'Utofautishaji wa juu',
   stylePanelMotion: 'Mwendo',
   stylePanelMotionReduce: 'Mwendo uliopunguzwa',
   stylePanelShape: 'Umbo',

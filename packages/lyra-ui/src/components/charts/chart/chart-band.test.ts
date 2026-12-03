@@ -287,3 +287,40 @@ for (const tag of ['lr-scatter-chart', 'lr-line-chart'] as const) {
     expect(el.exportData('csv').split('\r\n')[0]).to.include('Interval x,Interval lower,Interval upper');
   });
 }
+
+it('paints fitAxes: false helpers without letting them stretch automatic linear axes', async () => {
+  await import('../../lr-scatter-chart.js');
+  const host = await fixture<HTMLElement>(html`<div style="width: 540px"></div>`);
+  const el = document.createElement('lr-scatter-chart');
+  const observed: LyraChartSeries = { label: 'Observed', points: [{ x: 10, y: 100, id: 'a' }, { x: 20, y: 140, id: 'b' }] };
+  const range: LyraChartSeries = { type: 'band', label: 'Interval', legend: false, fitAxes: false, color: 'rgb(255, 0, 0)', bandOpacity: 1,
+    bandPoints: [{ x: 0, lower: 40, upper: 400 }, { x: 40, lower: 60, upper: 500 }] };
+  const fit: LyraChartSeries = { type: 'line', label: 'Fit', legend: false, fitAxes: false, points: [{ x: -50, y: -300 }, { x: 90, y: 900 }] };
+  Object.assign(el, { datasets: [range, fit, observed], withoutAnimation: true, withoutZeroBaseline: true });
+  host.append(el);
+  await waitUntil(() => !!el.chart);
+  await el.updateComplete;
+  const scales = () => runtime(el).scales as Record<'x' | 'y', Scale>;
+  expect(runtime(el).data.datasets.map(dataset => dataset['lyraFitAxes'])).to.deep.equal([false, false, undefined]);
+  expect(scales().x.min).to.be.at.least(5);
+  expect(scales().x.max).to.be.at.most(25);
+  expect(scales().y.min).to.be.at.least(90);
+  expect(scales().y.max).to.be.at.most(150);
+  // The excluded band still fills the plot area it crosses.
+  expect(pixelAt(el, scales().x.getPixelForValue(15), scales().y.getPixelForValue(120)).slice(0, 3)).to.deep.equal([255, 0, 0]);
+  // An explicit bound still wins over the refit extent.
+  el.min = 50;
+  await el.updateComplete;
+  expect(scales().y.min).to.equal(50);
+  el.min = null;
+  // Opting back in restores Chart.js's full extent; an axis left with only excluded series keeps it too.
+  el.datasets = [{ ...range, fitAxes: true }, { ...fit, fitAxes: 'no' as unknown as boolean }, observed];
+  await el.updateComplete;
+  expect(runtime(el).data.datasets.some(dataset => 'lyraFitAxes' in dataset)).to.equal(false);
+  expect(scales().x.min).to.be.at.most(-50);
+  expect(scales().y.max).to.be.at.least(900);
+  el.datasets = [fit];
+  await el.updateComplete;
+  expect(scales().x.min).to.be.at.most(-50);
+  expect(scales().x.max).to.be.at.least(90);
+});

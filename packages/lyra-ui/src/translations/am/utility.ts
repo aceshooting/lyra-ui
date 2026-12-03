@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'ረጅም ኮድ የአገባብ ማድመቂያ ሳይኖረው ይታያል።',
   diffViewLabel: 'ልዩነት',
   stylePanelContrast: 'ንፅፅር',
+  stylePanelContrastMore: 'ከፍተኛ ንፅፅር',
   stylePanelMotion: 'እንቅስቃሴ',
   stylePanelMotionReduce: 'የቀነሰ እንቅስቃሴ',
   stylePanelShape: 'ቅርጽ',

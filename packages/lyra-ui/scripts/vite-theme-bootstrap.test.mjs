@@ -1,16 +1,34 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import { build, createServer } from 'vite';
-import { lyraThemeBootstrapPlugin } from '../src/vite/theme-bootstrap.mjs';
+import { lyraThemeBootstrapIntegrity, lyraThemeBootstrapPlugin } from '../src/vite/theme-bootstrap.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'lyra-vite-theme-bootstrap-'));
 const asset = join(scratch, 'theme-bootstrap.js');
 writeFileSync(asset, '(function(){/* bootstrap */})();');
 test.after(() => rmSync(scratch, { recursive: true, force: true }));
+
+const isolated = (part) => `try{\n${part}\n}catch(error){typeof reportError==='function'?reportError(error):setTimeout(function(){throw error})}`;
+const composed = isolated('(function(){/* bootstrap */})();');
+
+/** Runs generateBundle with a Rollup-like context that names `name` assets `assets/<stem>-hash<ext>`. */
+function bundle(plugin) {
+  const files = [];
+  plugin.generateBundle.call({
+    emitFile(file) {
+      files.push({ ...file, final: file.fileName ?? `assets/${file.name.replace(/(\.[^.]+)$/, '-hash$1')}` });
+      return String(files.length - 1);
+    },
+    getFileName: (reference) => files[Number(reference)].final,
+  });
+  return files;
+}
 
 const page = '<!doctype html>\n<html>\n  <head>\n    <meta charset="UTF-8" />\n    <title>App</title>\n  </head>\n  <body></body>\n</html>\n';
 
@@ -48,6 +66,11 @@ test('opts into loading looks below the configured base', () => {
   assert.match(html, /src="\/app\/lyra-theme-bootstrap\.js" data-lr-look-styles-base="\/app\/lyra-optional-looks\/"/);
   assert.equal(serve(plugin, '/app/lyra-optional-looks/unknown.css').passed, true);
   assert.match(serve(plugin, '/app/lyra-theme-bootstrap.js').body, /optional-look-loader/);
+  const files = bundle(plugin);
+  const built = plugin.transformIndexHtml(page);
+  assert.match(built, /src="\/app\/assets\/lyra-theme-bootstrap-hash\.js"/);
+  assert.match(built, /data-lr-optional-sheet-files="\{&quot;material&quot;:&quot;\/app\/assets\/lyra-material-hash\.css&quot;,/);
+  assert.deepEqual(files.map(file => file.final), ['assets/lyra-theme-bootstrap-hash.js', ...['material', 'data', 'terminal', 'high-contrast'].map(look => `assets/lyra-${look}-hash.css`)]);
 });
 
 test('serializes configuration as escaped data-lr-* attributes', () => {
@@ -95,17 +118,54 @@ test('serves the asset in development with a JavaScript content type', () => {
   const served = serve(plugin, '/app/lyra-theme-bootstrap.js?v=1');
   assert.equal(served.passed, false);
   assert.equal(served.headers['content-type'], 'text/javascript; charset=utf-8');
-  assert.equal(served.body, '(function(){/* bootstrap */})();');
+  assert.equal(served.body, composed);
   assert.equal(serve(plugin, '/app/other.js').passed, true);
   assert.equal(serve(configured({}, { base: './', command: 'serve' }), '/lyra-theme-bootstrap.js').body,
-    '(function(){/* bootstrap */})();', 'a relative base serves from the dev root');
+    composed, 'a relative base serves from the dev root');
 });
 
-test('emits the asset once per client build and never for a server build', () => {
-  const emitted = [];
-  configured().generateBundle.call({ emitFile: (file) => { emitted.push(file); return 'ref'; } });
-  assert.deepEqual(emitted, [{ type: 'asset', fileName: 'lyra-theme-bootstrap.js', source: '(function(){/* bootstrap */})();' }]);
+test('emits a content-named asset once per client build, a fixed name only on request, and never for a server build', () => {
+  const plugin = configured({}, { base: '/app/' });
+  assert.deepEqual(bundle(plugin), [{ type: 'asset', name: 'lyra-theme-bootstrap.js', source: composed, final: 'assets/lyra-theme-bootstrap-hash.js' }]);
+  assert.match(plugin.transformIndexHtml(page), /<script src="\/app\/assets\/lyra-theme-bootstrap-hash\.js"><\/script>/);
+  // The dev route keeps the stable name.
+  assert.equal(serve(configured({}, { base: '/app/' }), '/app/lyra-theme-bootstrap.js').body, composed);
+  const fixed = configured({ fileName: 'boot.js' });
+  assert.deepEqual(bundle(fixed).map(file => [file.fileName, file.name]), [['boot.js', undefined]]);
+  assert.match(fixed.transformIndexHtml(page), /src="\/boot\.js"/);
   configured({}, { build: { ssr: true } }).generateBundle.call({ emitFile: () => { throw new Error('SSR builds emit nothing'); } });
+});
+
+test('exposes the composed script hash and an opt-in integrity attribute', () => {
+  const expected = `sha256-${createHash('sha256').update(composed).digest('base64')}`;
+  assert.equal(lyraThemeBootstrapIntegrity(composed), expected);
+  assert.equal(configured().api.scriptIntegrity(), expected);
+  assert.doesNotMatch(configured().transformIndexHtml(page), /integrity=/);
+  assert.ok(configured({ integrity: true }).transformIndexHtml(page).includes(`<script src="/lyra-theme-bootstrap.js" integrity="${expected}">`));
+  assert.doesNotMatch(configured({ integrity: true, inline: true }).transformIndexHtml(page), /integrity=/);
+});
+
+test('inline mode embeds exactly the bytes the published CSP hash authorizes', () => {
+  const plugin = configured({ inline: true, optionalLooks: true, before: asset });
+  const html = plugin.transformIndexHtml(page);
+  const text = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
+  const hash = `sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}`;
+  assert.equal(plugin.api.scriptIntegrity(), hash);
+});
+
+test('a throwing before hook or helper never skips the restore or later parts', () => {
+  const before = join(scratch, 'throwing-before.js');
+  const after = join(scratch, 'throwing-after.js');
+  const bootstrap = join(scratch, 'recording-bootstrap.js');
+  writeFileSync(before, 'globalThis.order.push("before"); throw new Error("before failed");');
+  writeFileSync(bootstrap, 'globalThis.order.push("bootstrap"); throw new Error("bootstrap failed");');
+  writeFileSync(after, 'globalThis.order.push("after");');
+  const reported = [];
+  const context = { order: [], reportError: (error) => reported.push(error.message) };
+  const plugin = configured({ src: bootstrap, before, after });
+  vm.runInNewContext(serve(plugin, '/lyra-theme-bootstrap.js').body, context);
+  assert.deepEqual(context.order, ['before', 'bootstrap', 'after']);
+  assert.deepEqual(reported, ['before failed', 'bootstrap failed']);
 });
 
 test('resolves the package\'s own published asset by default', () => {
@@ -127,9 +187,9 @@ test('escapes inline configuration without changing the source text', () => {
   assert.match(transformed, /data-lr-theme-defaults="\{&quot;look&quot;:/);
   assert.match(transformed, /data-lr-theme-attributes="&quot;&lt;\/script&gt;&lt;script data-unexpected&gt;"/);
   assert.doesNotMatch(transformed, /<script data-unexpected|<script[^>]+ src=/);
-  assert.match(transformed, />\(function\(\)\{\/\* bootstrap \*\/\}\)\(\);<\/script>/);
+  assert.ok(transformed.includes(`>${composed}</script>`));
   const fallback = plugin.transformIndexHtml('<body></body>');
-  assert.equal(fallback.tags[0].children, '(function(){/* bootstrap */})();');
+  assert.equal(fallback.tags[0].children, composed);
   assert.equal(fallback.tags[0].injectTo, 'head-prepend');
   assert.equal(serve(plugin, '/lyra-theme-bootstrap.js').passed, true);
   plugin.generateBundle.call({ emitFile: () => assert.fail('Inline mode emitted a bootstrap file') });
@@ -141,7 +201,7 @@ test('rejects script overrides that could break out of raw HTML text', () => {
     const source = `console.log(${JSON.stringify(markup)});`;
     writeFileSync(unsafe, source);
     assert.throws(() => configured({ src: unsafe, inline: true }).transformIndexHtml(page), /unsafe to inline/);
-    assert.equal(serve(configured({ src: unsafe }), '/lyra-theme-bootstrap.js').body, source);
+    assert.equal(serve(configured({ src: unsafe }), '/lyra-theme-bootstrap.js').body, isolated(source));
   }
 });
 
@@ -168,7 +228,7 @@ test('real Vite serves and builds two pages with a single inline classic bootstr
   function check(html, title) {
     const script = '<script nonce="test-csp" data-lr-theme-storage-key="app&quot;&lt;&amp;&gt;"'
       + ' data-lr-theme-defaults="{&quot;mode&quot;:&quot;dark&quot;}" data-lr-theme-restore="mode accent"'
-      + ' data-lr-theme-attributes="data-app-mode">(function(){/* bootstrap */})();</script>';
+      + ` data-lr-theme-attributes="data-app-mode">${composed}</script>`;
     assert.ok(html.includes(`${policy}${script}<title>${title}</title>`), html);
     assert.equal(html.split('/* bootstrap */').length, 2);
     assert.doesNotMatch(html, /custom-bootstrap\.js/);
@@ -195,17 +255,43 @@ test('real Vite serves and builds two pages with a single inline classic bootstr
   assert.ok(result.output.every(item => item.fileName !== 'custom-bootstrap.js'));
 });
 
+test('real Vite builds reference the content-named script and sheets it emitted', async () => {
+  const root = mkdtempSync(join(scratch, 'vite-external-'));
+  writeFileSync(join(root, 'index.html'), page.replace('</body>', '<script type="module" src="./entry.js"></script></body>'));
+  writeFileSync(join(root, 'entry.js'), 'document.documentElement.dataset.entry = "ready";');
+  const plugin = lyraThemeBootstrapPlugin({ src: asset, integrity: true, optionalSheets: ['density'] });
+  const result = await build({
+    root, configFile: false, base: '/app/', logLevel: 'silent', publicDir: false,
+    plugins: [plugin], build: { write: false },
+  });
+  const assets = new Map(result.output.filter(item => item.type === 'asset')
+    .map(item => [item.fileName, typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('utf8')]));
+  const html = assets.get('index.html');
+  const [, script] = html.match(/<script src="\/app\/(assets\/lyra-theme-bootstrap-[^"]+\.js)"/) ?? [];
+  assert.ok(script, html);
+  assert.equal(assets.get(script), composed);
+  assert.ok(html.includes(`integrity="${plugin.api.scriptIntegrity()}"`));
+  const files = JSON.parse(html.match(/data-lr-optional-sheet-files="([^"]*)"/)[1].replace(/&quot;/g, '"'));
+  assert.deepEqual(Object.keys(files), ['density']);
+  assert.match(files.density, /^\/app\/assets\/lyra-density-[^/]+\.css$/);
+  assert.ok(assets.has(files.density.slice('/app/'.length)));
+  assert.ok([...assets.keys()].every(name => !name.startsWith('lyra-optional-looks/') && name !== 'lyra-theme-bootstrap.js'));
+});
+
 test('composes local classic hooks in order with identical served, inline and emitted bytes', () => {
   const before = join(scratch, 'before.js');
   const after = pathToFileURL(join(scratch, 'after.js'));
   writeFileSync(before, 'globalThis.order = [1] // trailing comment');
   writeFileSync(after, 'globalThis.order.push(3)');
   const options = { before, after, storage: { type: 'cookie' } };
-  const expected = 'globalThis.order = [1] // trailing comment\n;\n(function(){/* bootstrap */})();\n;\nglobalThis.order.push(3)';
+  const expected = [isolated('globalThis.order = [1] // trailing comment'), composed, isolated('globalThis.order.push(3)')].join('\n');
   const plugin = configured(options);
   assert.match(plugin.transformIndexHtml(page), /data-lr-theme-storage="cookie"/);
   assert.equal(serve(plugin, '/lyra-theme-bootstrap.js').body, expected);
-  plugin.generateBundle.call({ emitFile(file) { assert.equal(file.source, expected); } });
+  assert.equal(bundle(plugin)[0].source, expected);
+  const context = {};
+  vm.runInNewContext(expected, context);
+  assert.deepEqual(Array.from(context.order), [1, 3]);
   assert.ok(configured({ ...options, inline: true }).transformIndexHtml(page).includes(expected));
   assert.throws(() => configured({ after: new URL('https://example.invalid/a.js'), inline: true }).transformIndexHtml(page));
 });
@@ -217,14 +303,15 @@ test('serves exactly the requested granular sheets and emits matching production
     [[], []],
   ]) {
     const plugin = configured({ optionalSheets: option, inline: true }, { base: '/app/' });
-    const files = [];
-    plugin.generateBundle.call({ emitFile: asset => files.push(asset) });
-    assert.deepEqual(files.map(file => file.fileName), keys.map(key => `lyra-optional-looks/${key}.css`));
-    for (const file of files) {
-      const served = serve(plugin, `/app/${file.fileName}`);
+    const files = bundle(plugin);
+    assert.deepEqual(files.map(file => file.name), keys.map(key => `lyra-${key}.css`));
+    for (const [index, file] of files.entries()) {
+      const served = serve(plugin, `/app/lyra-optional-looks/${keys[index]}.css`);
       assert.match(served.headers['content-type'], /text\/css/);
       assert.equal(served.body, file.source);
     }
+    const map = plugin.transformIndexHtml(page).match(/data-lr-optional-sheet-files="([^"]*)"/)?.[1];
+    assert.deepEqual(map && JSON.parse(map.replace(/&quot;/g, '"')), keys.length ? Object.fromEntries(keys.map(key => [key, `/app/assets/lyra-${key}-hash.css`])) : undefined);
     assert.equal(serve(plugin, '/app/lyra-optional-looks/unknown.css').passed, true);
   }
   configured({ optionalSheets: true }, { build: { ssr: true } })

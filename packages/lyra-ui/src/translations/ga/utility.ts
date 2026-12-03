@@ -85,6 +85,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Taispeántar cód fada gan aibhsiú comhréire.',
   diffViewLabel: 'Difríocht',
   stylePanelContrast: 'Codarsnacht',
+  stylePanelContrastMore: 'Ardchodarsnacht',
   stylePanelMotion: 'Gluaiseacht',
   stylePanelMotionReduce: 'Gluaiseacht laghdaithe',
   stylePanelShape: 'Cruth',

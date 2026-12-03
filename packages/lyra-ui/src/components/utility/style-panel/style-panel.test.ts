@@ -1,6 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { localizedGemstoneName, resolveLyraString } from '../../../localization.js';
+import { getLyraLocale, localizedGemstoneName, resolveLyraString, setLyraLocale } from '../../../localization.js';
 import type { LyraStylePanel } from './style-panel.class.js';
 import '../../lr-style-panel.js';
 import '../../media/flag/flag-peer.js';
@@ -21,6 +21,7 @@ import type { LyraSlider } from '../../forms/slider/slider.class.js';
 import type { LyraSwatchPicker } from '../../forms/swatch-picker/swatch-picker.class.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import type { LyraColorPicker } from '../../forms/color-picker/color-picker.class.js';
+import type { LyraLocaleChangeDetail, LyraLocalePicker } from '../../forms/locale-picker/locale-picker.class.js';
 
 let previousRecord: string | null;
 let previousSheets: CSSStyleSheet[];
@@ -66,6 +67,13 @@ async function settled(el: LyraStylePanel): Promise<void> {
   }
 }
 
+/** Opens a locale picker and clicks the row for `value`, as a user would. */
+async function pickLocale(picker: LyraLocalePicker, value: string): Promise<void> {
+  picker.open = true;
+  await picker.updateComplete;
+  picker.shadowRoot!.querySelector<HTMLElement>(`[part="option"][data-value="${value}"]`)!.click();
+}
+
 /** Clicks a segmented item by its value, as a user would. */
 async function pickSegment(control: LyraSegmented, value: string): Promise<void> {
   await control.updateComplete;
@@ -93,19 +101,74 @@ describe('<lr-style-panel>', () => {
   });
 
   it('keeps the language slot control and its existing change listeners', async () => {
-    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher">
-      <lr-locale-picker slot="language" .locales=${['en', 'fr']}></lr-locale-picker></lr-style-panel>`);
-    const picker = panel.querySelector('lr-locale-picker')!;
-    const slot = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="language"]')!;
-    expect(slot.assignedElements().length).to.equal(1);
-    expect(picker.assignedSlot === slot).to.equal(true);
-    expect(picker.locales).to.deep.equal(['en', 'fr']);
-    const changed = oneEvent(panel, 'lr-change');
-    picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'fr' } }));
-    expect((await changed).detail.value).to.equal('fr');
-    panel.disabled = true;
-    await panel.updateComplete;
-    expect(slot.parentElement?.inert).to.equal(true);
+    const previousLocale = getLyraLocale();
+    try {
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher">
+        <lr-locale-picker slot="language" value="en" .locales=${['en', 'fr']}></lr-locale-picker></lr-style-panel>`);
+      await settled(panel);
+      const picker = panel.querySelector('lr-locale-picker')!;
+      const slot = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="language"]')!;
+      expect(slot.assignedElements().length).to.equal(1);
+      expect(picker.assignedSlot === slot).to.equal(true);
+      expect(picker.locales).to.deep.equal(['en', 'fr']);
+      let own = 0;
+      picker.addEventListener('lr-change', () => { own += 1; });
+      let relayed = 0;
+      panel.addEventListener('lr-locale-change', () => { relayed += 1; });
+      const changed = oneEvent(panel, 'lr-change');
+      await pickLocale(picker, 'fr');
+      const { detail, target } = (await changed) as CustomEvent<LyraLocaleChangeDetail>;
+      expect(target === picker).to.equal(true);
+      expect(detail.value).to.equal('fr');
+      expect(own).to.equal(1);
+      expect(relayed, 'a slotted picker keeps its own events').to.equal(0);
+      panel.disabled = true;
+      await panel.updateComplete;
+      expect(slot.parentElement?.inert).to.equal(true);
+    } finally {
+      setLyraLocale(previousLocale);
+    }
+  });
+
+  it('reports a language picked in the built-in launcher picker as lr-locale-change', async () => {
+    const previousLocale = getLyraLocale();
+    try {
+      setLyraLocale('en');
+      const wrapper = await fixture<HTMLElement>(html`<div><lr-style-panel layout="launcher" axes="mode"></lr-style-panel></div>`);
+      const panel = wrapper.querySelector('lr-style-panel')!;
+      await settled(panel);
+      const picker = panel.shadowRoot!.querySelector('lr-locale-picker')!;
+      picker.locales = ['en', 'fr'];
+      await picker.updateComplete;
+      const leaked: string[] = [];
+      wrapper.addEventListener('lr-change', event => leaked.push((event.target as Element).localName));
+      const changed = oneEvent(panel, 'lr-locale-change');
+      await pickLocale(picker, 'fr');
+      const { detail, target } = (await changed) as CustomEvent<LyraLocaleChangeDetail>;
+      expect(target === panel).to.equal(true);
+      expect(detail).to.deep.equal({ value: 'fr', previousValue: 'en', direction: 'ltr' });
+      expect(Object.isFrozen(detail)).to.equal(true);
+      expect(getLyraLocale()).to.equal('fr');
+      expect(leaked, 'the picker change is not reported as a style change').to.deep.equal([]);
+    } finally {
+      setLyraLocale(previousLocale);
+    }
+  });
+
+  it('omits the design dialog when accent and mode are the only launcher axes', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="accent mode" without-language></lr-style-panel>`);
+    await settled(panel);
+    const root = panel.shadowRoot!;
+    expect(root.querySelectorAll('lr-popover').length, 'only the accent popover').to.equal(1);
+    expect(root.querySelectorAll('[part~="mode"], [part~="reset"]').length).to.equal(0);
+    expect(root.querySelectorAll('[part="base"] > lr-icon-button').length, 'the mode toggle').to.equal(1);
+    panel.axes = 'accent mode look';
+    await settled(panel);
+    const popups = root.querySelectorAll('lr-popover');
+    expect(popups.length).to.equal(2);
+    // With another design axis the dialog keeps the full mode selector, which offers System.
+    expect([...popups[1]!.querySelectorAll('[part]')].map(node => node.getAttribute('part')))
+      .to.deep.equal(['mode', 'look', 'reset']);
   });
 
   it('resolves gemstone and selected-accent labels through the public host localization APIs', async () => {
@@ -326,6 +389,8 @@ describe('optional appearance axes', () => {
     expect(part<LyraSelect>(panel, 'typography').value).to.equal('automatic');
     expect(part<LyraSelect>(panel, 'typography').querySelector('[value="automatic"]')?.textContent?.trim())
       .to.equal('Automatique');
+    expect(part<LyraSelect>(panel, 'contrast').querySelector('[value="more"]')?.textContent?.trim())
+      .to.equal(resolveLyraString(panel, 'stylePanelContrastMore'));
     expect(part<LyraColorPicker>(panel, 'custom-accent').label).to.equal('Couleur d’accentuation personnalisée');
     expect(part(panel, 'chart-palette-preview').children.length).to.equal(8);
     await expect(panel).to.be.accessible();
@@ -523,6 +588,123 @@ describe('optional appearance axes', () => {
     }
   });
 
+  it('loads optional surface, density and accent sheets before applying them, newest choice first', async () => {
+    const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+    const doc = document as unknown as Record<symbol, unknown>;
+    const oldLoader = doc[loaderKey];
+    const requests: { field: string; value: string; finish: (loaded: boolean) => void }[] = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField(field: string, value: string) {
+        if (!['surface', 'density', 'accent'].includes(field)) return undefined;
+        return new Promise<boolean>(resolve => { requests.push({ field, value, finish: resolve }); });
+      },
+    };
+    const root = document.documentElement;
+    try {
+      setLyraStyle({ surface: 'solid', density: 'comfortable', accent: 'emerald' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface density accent"></lr-style-panel>`);
+      await settled(panel);
+      const changes: string[][] = [];
+      panel.addEventListener('lr-change', event => { changes.push([...event.detail.changed]); });
+
+      // A failed glass load keeps solid and returns the control to it.
+      const surface = part<LyraSegmented>(panel, 'surface');
+      await pickSegment(surface, 'glass');
+      await waitUntil(() => requests.length === 1, 'the glass sheet is requested');
+      expect(requests.map(({ field, value }) => `${field}:${value}`)).to.deep.equal(['surface:glass']);
+      expect(root.getAttribute('data-lr-surface')).to.equal('solid');
+      requests[0]!.finish(false);
+      await waitUntil(() => surface.value === 'solid', 'the surface control rolls back');
+      expect(getLyraStyle().surface).to.equal('solid');
+      expect(changes).to.deep.equal([]);
+
+      // The newest density choice wins even when an older load finishes later.
+      const density = part<LyraSegmented>(panel, 'density');
+      await pickSegment(density, 'compact');
+      await waitUntil(() => requests.length === 2, 'the density sheet is requested');
+      await pickSegment(density, 'touch');
+      await waitUntil(() => requests.length === 3, 'the newer density choice is requested');
+      const [compact, touch] = requests.slice(1);
+      expect([compact?.value, touch?.value]).to.deep.equal(['compact', 'touch']);
+      expect(getLyraStyle().density).to.equal('comfortable');
+      const touched = oneEvent(panel, 'lr-change');
+      touch!.finish(true);
+      await touched;
+      compact!.finish(true);
+      await settled(panel);
+      await waitUntil(() => density.value === 'touch');
+      expect(getLyraStyle().density).to.equal('touch');
+      expect(root.getAttribute('data-lr-density')).to.equal('touch');
+      expect(changes).to.deep.equal([['density']]);
+
+      // A named accent applies only once accents.css has loaded.
+      const accent = part<LyraSwatchPicker>(panel, 'accent-picker');
+      accent.shadowRoot!.querySelectorAll<HTMLElement>('[part~="swatch"]')[3]!.click();
+      await waitUntil(() => requests.length === 4, 'the accent sheet is requested');
+      const ruby = requests.at(-1)!;
+      expect(`${ruby.field}:${ruby.value}`).to.equal('accent:ruby');
+      expect(getLyraStyle().accentName).to.equal('emerald');
+      const accented = oneEvent(panel, 'lr-change');
+      ruby.finish(true);
+      expect(((await accented) as CustomEvent<LyraStyleChangeDetail>).detail.style.accentName).to.equal('ruby');
+      expect(getLyraStyle().accentName).to.equal('ruby');
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+    }
+  });
+
+  it('loads the sheets profile defaults need before a reset applies them, all or nothing', async () => {
+    const loaderKey = Symbol.for('@aceshooting/lyra-ui.optional-look-loader.v1');
+    const doc = document as unknown as Record<symbol, unknown>;
+    const oldLoader = doc[loaderKey];
+    const requests: { field: string; value: string; finish: (loaded: boolean) => void }[] = [];
+    doc[loaderKey] = {
+      failed: '',
+      pending: '',
+      ensure: () => undefined,
+      ensureField(field: string, value: string) {
+        if (!['surface', 'density', 'accent'].includes(field)) return undefined;
+        return new Promise<boolean>(resolve => { requests.push({ field, value, finish: resolve }); });
+      },
+    };
+    const root = document.documentElement;
+    try {
+      setLyraStyle({ surface: 'solid', density: 'comfortable' });
+      startLyraStyle({ defaults: { surface: 'glass', density: 'compact' } });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface density"></lr-style-panel>`);
+      await settled(panel);
+      const changes: string[][] = [];
+      panel.addEventListener('lr-change', event => { changes.push([...event.detail.changed]); });
+
+      part<HTMLElement>(panel, 'reset').click();
+      await waitUntil(() => requests.length === 2, 'both default sheets are requested');
+      expect(requests.map(({ field, value }) => `${field}:${value}`).sort()).to.deep.equal(['density:compact', 'surface:glass']);
+      expect(root.getAttribute('data-lr-surface')).to.equal('solid');
+      requests.find(request => request.field === 'density')!.finish(false);
+      await settled(panel);
+      await waitUntil(() => part<LyraSegmented>(panel, 'density').value === 'comfortable');
+      expect([getLyraStyle().surface, getLyraStyle().density]).to.deep.equal(['solid', 'comfortable']);
+      expect(changes).to.deep.equal([]);
+
+      part<HTMLElement>(panel, 'reset').click();
+      await waitUntil(() => requests.length === 4, 'the retry requests both sheets again');
+      const reset = oneEvent(panel, 'lr-change');
+      for (const request of requests.slice(2)) request.finish(true);
+      const { changed } = ((await reset) as CustomEvent<LyraStyleChangeDetail>).detail;
+      expect([...changed].sort()).to.deep.equal(['density', 'surface']);
+      expect([getLyraStyle().surface, getLyraStyle().density]).to.deep.equal(['glass', 'compact']);
+      expect(root.getAttribute('data-lr-surface')).to.equal('glass');
+    } finally {
+      if (oldLoader === undefined) delete doc[loaderKey];
+      else doc[loaderKey] = oldLoader;
+      startLyraStyle();
+    }
+  });
+
   it('reconnects a disabled launcher and renders the current mode when re-enabled', async () => {
     const host = await fixture<HTMLElement>(html`
       <div><lr-style-panel layout="launcher" axes="mode" without-reset></lr-style-panel></div>
@@ -530,7 +712,7 @@ describe('optional appearance axes', () => {
     const panel = host.querySelector('lr-style-panel')!;
     await settled(panel);
     const root = panel.shadowRoot!;
-    expect(root.querySelectorAll('lr-popover').length).to.equal(1);
+    expect(root.querySelectorAll('lr-popover').length, 'mode alone has no design dialog').to.equal(0);
     setLyraStyle({ accent: null });
     panel.axes = 'accent';
     await settled(panel);

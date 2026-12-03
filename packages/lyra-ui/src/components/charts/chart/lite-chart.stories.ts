@@ -638,3 +638,29 @@ export const IrregularCalendarSeries: Story = {
       .preparedData=${prepared}></lr-lite-chart>`;
   },
 };
+
+export const BoundOnlyPercentileBand: Story = {
+  render: () => {
+    const dates = ['2024-01-01', '2024-01-15', '2024-02-01', '2024-03-01'].map(date => Date.parse(date));
+    const lines = { median: [5, 6, 4, 7], p10: [3, 4, 2, 5], p90: [8, 9, 7, 10] };
+    const domain = { min: dates[0]!, max: dates[3]! };
+    const series = (Object.keys(lines) as (keyof typeof lines)[]).map(id => {
+      const ys = lines[id];
+      return { id, label: id === 'median' ? 'Median' : id.toUpperCase(), counts: { validCount: 4, invalidCount: 0, sourceCount: 4 },
+        xDomain: domain, yDomain: { min: Math.min(...ys), max: Math.max(...ys) },
+        samples: dates.map((x, sourceIndex) => ({ x, y: ys[sourceIndex]!, sourceIndex, breakBefore: sourceIndex === 0 })) };
+    });
+    const prepared: import('../../../utilities/data-preparation.js').LyraPreparedSeriesData = {
+      kind: 'series', revision: '1', series,
+      getPoint: ref => {
+        const ys = lines[ref.seriesId as keyof typeof lines];
+        const x = dates[ref.sourceIndex];
+        return ys && x !== undefined ? { x, y: ys[ref.sourceIndex]! } : null;
+      },
+    };
+    return html`<lr-lite-chart label="Fleet output" type="line" time-axis="month" with-legend
+      .timeComparison=${{ bands: [{ lower: 'p10', upper: 'p90', label: 'P10 to P90 range' }],
+        series: { p10: { boundOnly: true }, p90: { boundOnly: true } } }}
+      .preparedData=${prepared}></lr-lite-chart>`;
+  },
+};

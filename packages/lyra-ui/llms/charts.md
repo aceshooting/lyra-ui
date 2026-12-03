@@ -194,7 +194,11 @@ canvas capability becomes available.
     scatter observations with `points`. A band's tooltip, keyboard description, table and CSV include x
     and both bounds. `legend: false` keeps a helper painted while excluding it from the legend, accessible
     summary, keyboard navigation and generated data table. CSV retains all source series; `noTooltip`
-    independently controls hover. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
+    independently controls hover. `fitAxes: false` keeps a series out of automatic linear axis
+    bounds, so a fitted curve, band or reference marker that runs past the observations no longer
+    stretches the x or y axis; it still paints, clipped to the plot area. Explicit `min`/`max`
+    still win, and an axis whose visible series all set `fitAxes: false` keeps its full extent.
+    Logarithmic and category axes ignore the flag. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
     with calendar ticks and nearest observations across independent timelines.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
@@ -1721,7 +1725,8 @@ bound and each reference line as separate series. Bind the optional `timeCompari
 
 ```js
 chart.timeComparison = {
-  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 } },
+  series: { measured: { tolerance: 3_600_000 }, maximum: { dash: [6, 4], tolerance: 0 },
+    p10: { boundOnly: true }, p90: { boundOnly: true } },
   bands: [{ lower: 'p10', upper: 'p90', label: 'Population range', opacity: 0.25 }],
   format: (time, rows) => [new Date(time).toISOString(),
     ...rows.map(row => `${row.label}: ${row.value ?? '—'}`)].join(' · '),
@@ -1732,10 +1737,16 @@ chart.timeComparison = {
 time intervals using linear interpolation between adjacent observations. Increasing timestamps
 are required for band bounds. Null gaps interrupt the fill. Each nearest-sample row contains
 `id`, `label`, `sampleTime` and `value`. A missing value or a distance greater than the
-series' tolerance in milliseconds produces a null value. Without a tolerance the nearest
+series' tolerance in milliseconds produces a null value. A time strictly inside a null gap (after
+the last observation before the gap and before the first one after it) also produces a null value,
+even when one of those neighbours lies within the tolerance. Without a tolerance the nearest
 displayed observation is eligible at any distance. Pointer movement and keyboard focus update
 the `time-readout` part. Without a custom formatter, the chart formats rows in its locale.
-Dash patterns accept `true` or up to 16 nonnegative lengths. Forced colors use the chart's
+Dash patterns accept `true` or up to 16 nonnegative lengths. Set `boundOnly: true` on a series
+entry, such as `p10: { boundOnly: true }`, for a band edge that only bounds a fill (a percentile or
+mean ± k·std band): it draws no stroke or points and has no legend entry, readout row, keyboard stop
+or part in the generated chart name, while its values stay in the accessible data list. Without a
+legend toggle such a band shows until `hiddenDatasets` hides one of its bounds. Forced colors use the chart's
 accessible series encodings. Category charts continue to support the canvas chart's band
 datasets and dashed lines.
 
@@ -2889,6 +2900,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly points?: readonly LyraChartPoint[];
     readonly bandPoints?: readonly LyraChartBandPoint[];
     readonly legend?: boolean;
+    readonly fitAxes?: boolean;
     readonly color?: string | readonly string[];
     readonly fill?: boolean;
     readonly width?: number;
@@ -2933,7 +2945,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-charts-chart-lite-chart-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
-    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number }>>;
+    readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
     readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`

@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Lang kode blir vist utan syntaksutheving.',
   diffViewLabel: 'Diff',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Høg kontrast',
   stylePanelMotion: 'Rørsle',
   stylePanelMotionReduce: 'Redusert rørsle',
   stylePanelShape: 'Form',

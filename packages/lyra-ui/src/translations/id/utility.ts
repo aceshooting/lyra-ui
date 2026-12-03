@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Kode panjang ditampilkan tanpa penyorotan sintaks.',
   diffViewLabel: 'Perbedaan',
   stylePanelContrast: 'Kontras',
+  stylePanelContrastMore: 'Kontras tinggi',
   stylePanelMotion: 'Gerakan',
   stylePanelMotionReduce: 'Kurangi gerakan',
   stylePanelShape: 'Bentuk',

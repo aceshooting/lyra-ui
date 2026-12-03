@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'ရှည်လျားသော ကုဒ်ကို ကုဒ်ဖွဲ့စည်းပုံအလိုက် အရောင်ခွဲခြားဖော်ပြခြင်းမရှိဘဲ ပြထားသည်။',
   diffViewLabel: 'ကွာခြားချက်',
   stylePanelContrast: 'အလင်းအမှောင် ခြားနားမှု',
+  stylePanelContrastMore: 'အရောင်ခြားနားမှု မြင့်',
   stylePanelMotion: 'လှုပ်ရှားမှု',
   stylePanelMotionReduce: 'လှုပ်ရှားမှု လျှော့ရန်',
   stylePanelShape: 'ပုံသဏ္ဌာန်',

@@ -33,7 +33,8 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
 
 /**
  * Edits one date and time with a localized calendar and segmented clock. A named zone gives
- * the form a UTC instant. Without a zone it submits a timezone-free local date and time.
+ * the form a UTC instant. Without a zone it submits a timezone-free local date and time, and an
+ * assigned instant (`Z` or an explicit offset) is read on the browser's own wall clock.
  * @customElement lr-date-time-input
  * @attr value - Initial ISO date and time, restored on form reset.
  * @slot label - Caption for the combined field.
@@ -83,9 +84,13 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   static override styles = [LyraElement.styles, styles];
   /** Reporting zone. New ambiguous clock times use their earlier occurrence. */
   @property({ attribute: 'time-zone' }) timeZone = '';
-  /** Inclusive lower date-time bound. */
+  /**
+   * Inclusive lower date-time bound: a local date and time, or an instant with `Z` or an offset.
+   * Instants are read in `time-zone`, or in the browser's zone when no zone is set. Its date
+   * also disables earlier days in the calendar.
+   */
   @property() min = '';
-  /** Inclusive upper date-time bound. */
+  /** Inclusive upper date-time bound, read like `min`. Its date also disables later days in the calendar. */
   @property() max = '';
   /** Allowed interval in seconds, based on min, the default value, or the epoch. */
   @property({ converter: timeStepConverter }) step: number | 'any' = 60;
@@ -225,6 +230,8 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   override render(): TemplateResult {
     const parts = readDateTime(this.displaySource, this.timeZone);
+    const minDate = readDateTime(this.min, this.timeZone)?.date ?? '';
+    const maxDate = readDateTime(this.max, this.timeZone)?.date ?? '';
     const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
       errorText: this.errorText || (this.edited ? this.validationMessage : ''), helpTextSlot: false };
     const state = formControlSupportingState(support);
@@ -236,6 +243,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       <div part="base" @input=${this.stopChildEvent} @change=${this.stopChildEvent}
         @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
         <lr-date-input part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
+          .min=${minDate} .max=${maxDate}
           .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></lr-date-input>
         <lr-time-input part="time" .value=${parts?.time ?? ''} .step=${this.step}

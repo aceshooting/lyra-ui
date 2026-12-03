@@ -2433,8 +2433,13 @@ host, and its calendar and time editor render when the browser upgrades the elem
   instant. Local times in a daylight-saving gap are invalid. New entries that fall in a
   repeated hour use the earlier instant. Changing between named zones keeps the same instant
   and updates the calendar and clock to the new zone.
-- `min` and `max` bound the value. In zoned mode the bounds may also be local date-times
-  interpreted in that zone.
+- `min` and `max` bound the value (inclusive). Each accepts a local date-time or an instant
+  with `Z` or an explicit offset. Local date-times are read in `timeZone`; instants keep their
+  moment and are compared on the wall clock of `timeZone`, or of the browser's zone when no zone
+  is set. So `min=${new Date().toISOString()}` on an unzoned field rejects past local times in
+  every zone. The bounds' dates also disable out-of-range days in the calendar popup.
+- Without a zone, an assigned `value` instant (`Z` or an offset) is likewise converted to the
+  browser's local date and time.
 - `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
   the epoch. Use `'any'` to allow any supported time.
 - `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the

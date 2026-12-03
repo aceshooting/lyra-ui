@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Pikk kood kuvatakse ilma süntaksi esiletõstuta.',
   diffViewLabel: 'Erinevused',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Kõrge kontrast',
   stylePanelMotion: 'Liikumine',
   stylePanelMotionReduce: 'Vähendatud liikumine',
   stylePanelShape: 'Kuju',

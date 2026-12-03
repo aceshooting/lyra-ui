@@ -7,6 +7,7 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { blankNumberConverter } from '../../../internal/converters.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
@@ -136,6 +137,10 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   /** Shows a decorative pointer toward the projected coordinate. */
   @property({ type: Boolean, reflect: true }) arrow = false;
+
+  /** Minimum CSS-pixel distance between the arrow and the panel's corners, so it never sits on a
+   * rounded corner. A blank attribute keeps 8; a negative or non-finite value is treated as 0 or 8. */
+  @property({ attribute: 'arrow-padding', converter: blankNumberConverter(8) }) arrowPadding = 8;
 
   /** Accessible name of the panel, which then becomes a group. A host `aria-label` wins. */
   @property() label?: string;

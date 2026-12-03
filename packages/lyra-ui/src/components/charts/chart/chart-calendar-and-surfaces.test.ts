@@ -212,6 +212,49 @@ it('fills only overlapping continuous time ranges and reads independent nearest 
   expect(root.querySelectorAll('[part="time-readout"]').length).to.equal(0);
 });
 
+it('draws boundOnly band edges as fill only, outside the legend, readout, name and keyboard order', async () => {
+  const sources = [
+    { id: 'median', points: [[0, 5], [5, 5], [10, 5]] },
+    { id: 'p10', points: [[0, 2], [10, 2]] },
+    { id: 'p90', points: [[0, 8], [10, 8]] },
+  ];
+  const prepared = await prepareLyraSeriesData(sources.map(({ id, points }) => ({ id, label: id, input: {
+    count: points.length, revision: 1, read: (start: number, count: number) => points.slice(start, start + count)
+      .map(pair => ({ x: pair[0]! * 3_600_000, y: pair[1]! })),
+  } })));
+  const chart = await fixture<HTMLElementTagNameMap['lr-lite-chart']>(html`<lr-lite-chart type="line" time-axis="hour" lang="en"
+    with-legend style="width: 650px" .preparedData=${prepared}></lr-lite-chart>`);
+  const root = chart.shadowRoot!;
+  const legend = () => [...root.querySelectorAll('[part~="legend-item"]')].map(item => item.textContent!.trim());
+  await waitUntil(() => root.querySelectorAll('[part="line"]').length === 3);
+  expect(legend()).to.deep.equal(['median', 'p10', 'p90']);
+  chart.timeComparison = {
+    series: { p10: { boundOnly: true }, p90: { boundOnly: true, tolerance: 0 } },
+    bands: [{ lower: 'p10', upper: 'p90', label: 'Population range' }],
+    format: (_time, rows) => rows.map(row => `${row.id}=${row.value ?? 'missing'}`).join(' '),
+  };
+  await chart.updateComplete;
+  expect(root.querySelectorAll('[part="line"]').length).to.equal(1);
+  const points = [...root.querySelectorAll<SVGCircleElement>('[part="point"]')];
+  expect(points.map(point => point.dataset['datasetIndex'])).to.deep.equal(['0', '0', '0']);
+  expect(root.querySelectorAll('[data-mark-index]').length).to.equal(3);
+  expect(root.querySelector('[part="time-band"]')?.getAttribute('aria-label')).to.equal('Population range');
+  expect(legend()).to.deep.equal(['median']);
+  expect(root.querySelector('svg')!.getAttribute('aria-label')).to.equal('median');
+  // The bounds remain readable in the accessible data list.
+  const items = [...root.querySelectorAll('[part="data-list"] li')].map(item => item.textContent ?? '');
+  expect(items).to.have.length(7);
+  expect(items.filter(item => item.includes('p10'))).to.have.length(2);
+  const readout = root.querySelector<HTMLOutputElement>('[part="time-readout"]')!;
+  await focusByKeyboard(points[1]!);
+  await waitUntil(() => readout.textContent === 'median=5');
+  // Without a time axis the comparison is inactive and every series draws again.
+  chart.timeAxis = undefined;
+  await chart.updateComplete;
+  expect(root.querySelectorAll('[part="line"]').length).to.equal(3);
+  expect(legend()).to.deep.equal(['median', 'p10', 'p90']);
+});
+
 it('compares singleton observations in RTL, clears hidden ranges, and keeps missing series in the readout', async () => {
   const values = [[3], [8], []];
   const prepared = await prepareLyraSeriesData(values.map((data, index) => ({ id: String(index), label: `Series ${index}`, input: {

@@ -14,8 +14,9 @@ import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
 import {
   LYRA_LOOKS,
   getLyraStyle,
-  resetLyraStyle,
   selectLyraLook,
+  selectLyraStyle,
+  selectLyraStyleDefaults,
   setLyraStyle,
   type LyraLookEntry,
   type LyraStyle,
@@ -27,12 +28,13 @@ import { GEMSTONE_KEYS, GEMSTONES, type GemstoneKey } from '../../../theme/gemst
 import type { LyraTypographyPresetName } from '../../../theme/options/typography.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.class.js';
+import type { LyraLocaleChangeDetail } from '../../forms/locale-picker/locale-picker.class.js';
 import { styles } from './style-panel.styles.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_loading, LYRA_DEFAULT_map } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline, LYRA_DEFAULT_styleLookData, LYRA_DEFAULT_styleLookHighContrast, LYRA_DEFAULT_styleLookLyra, LYRA_DEFAULT_styleLookMaterial, LYRA_DEFAULT_styleLookShadcn, LYRA_DEFAULT_styleLookTerminal, LYRA_DEFAULT_stylePanelAccent, LYRA_DEFAULT_stylePanelAutomatic, LYRA_DEFAULT_stylePanelChartPalette, LYRA_DEFAULT_stylePanelContrast, LYRA_DEFAULT_stylePanelCustomAccent, LYRA_DEFAULT_stylePanelDensity, LYRA_DEFAULT_stylePanelDensityComfortable, LYRA_DEFAULT_stylePanelDensityCompact, LYRA_DEFAULT_stylePanelDensityTouch, LYRA_DEFAULT_stylePanelElevation, LYRA_DEFAULT_stylePanelElevationFlat, LYRA_DEFAULT_stylePanelElevationRaised, LYRA_DEFAULT_stylePanelElevationTonal, LYRA_DEFAULT_stylePanelLabel, LYRA_DEFAULT_stylePanelLook, LYRA_DEFAULT_stylePanelLookDefault, LYRA_DEFAULT_stylePanelMode, LYRA_DEFAULT_stylePanelModeDark, LYRA_DEFAULT_stylePanelModeLight, LYRA_DEFAULT_stylePanelModeSystem, LYRA_DEFAULT_stylePanelMotion, LYRA_DEFAULT_stylePanelMotionReduce, LYRA_DEFAULT_stylePanelNoAccent, LYRA_DEFAULT_stylePanelReset, LYRA_DEFAULT_stylePanelShape, LYRA_DEFAULT_stylePanelShapeRounded, LYRA_DEFAULT_stylePanelShapeSquare, LYRA_DEFAULT_stylePanelSurface, LYRA_DEFAULT_stylePanelSurfaceGlass, LYRA_DEFAULT_stylePanelSurfaceOpacity, LYRA_DEFAULT_stylePanelSurfaceSolid, LYRA_DEFAULT_stylePanelTypography, LYRA_DEFAULT_styleSelectedAccent } from '../../../internal/default-strings/utility.generated.js';
+import { LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline, LYRA_DEFAULT_styleLookData, LYRA_DEFAULT_styleLookHighContrast, LYRA_DEFAULT_styleLookLyra, LYRA_DEFAULT_styleLookMaterial, LYRA_DEFAULT_styleLookShadcn, LYRA_DEFAULT_styleLookTerminal, LYRA_DEFAULT_stylePanelAccent, LYRA_DEFAULT_stylePanelAutomatic, LYRA_DEFAULT_stylePanelChartPalette, LYRA_DEFAULT_stylePanelContrast, LYRA_DEFAULT_stylePanelContrastMore, LYRA_DEFAULT_stylePanelCustomAccent, LYRA_DEFAULT_stylePanelDensity, LYRA_DEFAULT_stylePanelDensityComfortable, LYRA_DEFAULT_stylePanelDensityCompact, LYRA_DEFAULT_stylePanelDensityTouch, LYRA_DEFAULT_stylePanelElevation, LYRA_DEFAULT_stylePanelElevationFlat, LYRA_DEFAULT_stylePanelElevationRaised, LYRA_DEFAULT_stylePanelElevationTonal, LYRA_DEFAULT_stylePanelLabel, LYRA_DEFAULT_stylePanelLook, LYRA_DEFAULT_stylePanelLookDefault, LYRA_DEFAULT_stylePanelMode, LYRA_DEFAULT_stylePanelModeDark, LYRA_DEFAULT_stylePanelModeLight, LYRA_DEFAULT_stylePanelModeSystem, LYRA_DEFAULT_stylePanelMotion, LYRA_DEFAULT_stylePanelMotionReduce, LYRA_DEFAULT_stylePanelNoAccent, LYRA_DEFAULT_stylePanelReset, LYRA_DEFAULT_stylePanelShape, LYRA_DEFAULT_stylePanelShapeRounded, LYRA_DEFAULT_stylePanelShapeSquare, LYRA_DEFAULT_stylePanelSurface, LYRA_DEFAULT_stylePanelSurfaceGlass, LYRA_DEFAULT_stylePanelSurfaceOpacity, LYRA_DEFAULT_stylePanelSurfaceSolid, LYRA_DEFAULT_stylePanelTypography, LYRA_DEFAULT_styleSelectedAccent } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -102,6 +104,7 @@ function parseAxes(value: string): readonly LyraStylePanelAxis[] {
 
 export interface LyraStylePanelEventMap {
   'lr-change': CustomEvent<LyraStyleChangeDetail>;
+  'lr-locale-change': CustomEvent<LyraLocaleChangeDetail>;
 }
 
 /**
@@ -116,18 +119,26 @@ export interface LyraStylePanelEventMap {
  * chooses which controls render and in what order. `looks` lists the looks offered, defaulting
  * to the built-in `LYRA_LOOKS` with localized names; append an application's own entries to
  * offer them too. The reset button restores only the axes the panel shows. The glass opacity
- * slider is disabled while the surface is solid.
+ * slider is disabled while the surface is solid. Look, surface, density and named accent choices go
+ * through `selectLyraLook()`/`selectLyraStyle()`, and reset through `selectLyraStyleDefaults()`, so
+ * a page using the theme bootstrap's optional sheets loads the needed stylesheet first; a failed
+ * load keeps the previous choice and the newest pick wins.
  * The accessibility and design presets are opt-in axes. Typographic presets use the locale to
  * name their writing systems. Select a chart palette to preview the current series colors.
  *
  * Every label goes through the localization catalog. The child controls' own events stay inside
- * the panel; it reports user changes through one `lr-change`.
+ * the panel; it reports user changes through one `lr-change`. A language picked in the built-in
+ * launcher locale picker is reported as `lr-locale-change`.
  *
  * @slot language - Optional language control in launcher layout. Defaults to a locale picker.
  * @slot end - Application controls after the built-in launchers. Inert while the panel is disabled.
  * @customElement lr-style-panel
  * @event lr-change - The user changed the style through this panel. `detail: LyraStyleChangeDetail`
  *   (`{ style, changed }`), the same detail as the window `lr-style-change` that change caused.
+ * @event lr-locale-change - The user picked a language in the built-in launcher locale picker, which
+ *   has applied it through `setLyraLocale()`. `detail: LyraLocaleChangeDetail` (`{ value, previousValue,
+ *   direction }`), so the host can set the document `lang` and `dir`. A control in `slot="language"`
+ *   keeps its own events instead.
  * @csspart base - The `role="group"` container holding every control.
  * @csspart mode - The colour mode `lr-segmented`.
  * @csspart look - The look `lr-select`.
@@ -180,6 +191,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     stylePanelAutomatic: LYRA_DEFAULT_stylePanelAutomatic,
     stylePanelChartPalette: LYRA_DEFAULT_stylePanelChartPalette,
     stylePanelContrast: LYRA_DEFAULT_stylePanelContrast,
+    stylePanelContrastMore: LYRA_DEFAULT_stylePanelContrastMore,
     stylePanelCustomAccent: LYRA_DEFAULT_stylePanelCustomAccent,
     stylePanelDensity: LYRA_DEFAULT_stylePanelDensity,
     stylePanelDensityComfortable: LYRA_DEFAULT_stylePanelDensityComfortable,
@@ -214,8 +226,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   protected static override collectionSupport = eventCollectionSupport;
 
-  /** `lr-change` detail (including its `changed` list) is detached and frozen before dispatch. */
-  protected static override readonly immutableEventDetails = Object.freeze(['lr-change']);
+  /** Event details (including the `changed` list) are detached and frozen before dispatch. */
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-change', 'lr-locale-change']);
 
   static override styles = [LyraElement.styles, styles];
 
@@ -236,7 +248,11 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   @property() axes: string = DEFAULT_STYLE_PANEL_AXES.join(' ');
 
-  /** Groups the controls in a compact topbar with a language picker when set to launcher. */
+  /**
+   * Groups the controls in a compact topbar when set to launcher: an accent popover, a light/dark
+   * toggle, a design dialog for the remaining axes and a language picker (omit it with
+   * `without-language`).
+   */
   @property({ reflect: true }) layout: LyraStylePanelLayout = 'panel';
 
   /** The looks the look control offers, in order. Built-in entries show their localized name and
@@ -321,6 +337,35 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.commit(() => setLyraStyle(choices));
   }
 
+  /**
+   * Writes axes that may need an optional stylesheet through `selectLyraStyle()`, which loads it
+   * first. A failed or superseded load leaves the previous choice and re-renders the control.
+   */
+  private select(choices: LyraStyleChoices, applied: (style: Readonly<LyraStyle>) => boolean): void {
+    this.selectWith(Object.keys(choices) as LyraStyleField[], () => selectLyraStyle(choices), applied);
+  }
+
+  private selectWith(fields: readonly LyraStyleField[], write: () => Promise<Readonly<LyraStyle>>, applied: (style: Readonly<LyraStyle>) => boolean): void {
+    if (this.disabled) return;
+    let detail: LyraStyleChangeDetail | undefined;
+    let done = false;
+    const capture = (event: CustomEvent<LyraStyleChangeDetail>): void => {
+      if (event.detail.changed.some(field => fields.includes(field as LyraStyleField))) detail = event.detail;
+    };
+    const finish = (style?: Readonly<LyraStyle>): void => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('lr-style-change', capture);
+      if (detail && style && applied(style) && this.isConnected) this.emit('lr-change', detail);
+      else this.requestUpdate();
+    };
+    window.addEventListener('lr-style-change', capture);
+    const result = write();
+    // Without a sheet loader the write commits synchronously, so report it at once like set().
+    if (detail) finish(getLyraStyle());
+    void result.then(finish, () => finish());
+  }
+
   private readonly onModeChange = (event: CustomEvent<{ value: string }>): void => {
     this.set({ mode: event.detail.value as LyraStyle['mode'] });
   };
@@ -339,7 +384,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   };
 
   private readonly onSurfaceChange = (event: CustomEvent<{ value: string }>): void => {
-    this.set({ surface: event.detail.value as LyraStyle['surface'] });
+    const surface = event.detail.value as LyraStyle['surface'];
+    this.select({ surface }, style => style.surface === surface);
   };
 
   private readonly onOpacityChange = (event: Event): void => {
@@ -347,16 +393,24 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   };
 
   private readonly onDensityChange = (event: CustomEvent<{ value: string }>): void => {
-    this.set({ density: event.detail.value as LyraStyle['density'] });
+    const density = event.detail.value as LyraStyle['density'];
+    this.select({ density }, style => style.density === density);
   };
 
   private readonly onAccentChange = (event: CustomEvent<{ value: string }>): void => {
-    this.set({ accent: event.detail.value as GemstoneKey });
+    const accent = event.detail.value as GemstoneKey;
+    this.select({ accent }, style => style.accentName === accent);
+  };
+
+  private readonly onLanguageChange = (event: CustomEvent<LyraLocaleChangeDetail>): void => {
+    const { value, previousValue, direction } = event.detail;
+    this.emit('lr-locale-change', { value, previousValue, direction });
   };
 
   private readonly onReset = (): void => {
     const fields = parseAxes(this.axes).flatMap((axis) => AXIS_FIELDS[axis]);
-    this.commit(() => resetLyraStyle(fields));
+    // Profile defaults can name an optional sheet (Glass, a named accent), so load it first.
+    this.selectWith(fields, () => selectLyraStyleDefaults(fields), () => true);
   };
 
   private readonly formatOpacity = (value: number): string =>
@@ -447,7 +501,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         return html`<div part="accent">
           <span part="accent-label" aria-hidden="true">${label}</span>
           <lr-swatch-picker .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
-            .value=${style.accentName} .disabled=${this.disabled}
+            .value=${live(style.accentName)} .disabled=${this.disabled}
             @lr-change=${this.onAccentChange}></lr-swatch-picker>
         </div>`;
       }
@@ -457,7 +511,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           @lr-change=${(event: Event) => this.set({ contrast: selectedValue(event) as LyraStyle['contrast'] })}>
           ${this.renderSelectOptions([
             ['system', this.localize('stylePanelModeSystem')],
-            ['more', this.localize('styleLookHighContrast')],
+            ['more', this.localize('stylePanelContrastMore')],
           ])}
         </lr-select>`;
       case 'motion':
@@ -540,7 +594,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const { accentName, resolvedMode } = this.current;
     const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
     const nextModeLabel = nextMode === 'dark' ? this.localize('stylePanelModeDark') : this.localize('stylePanelModeLight');
+    // Accent and mode have their own launchers. The dialog keeps the mode selector for System, but
+    // is omitted when it would hold nothing those launchers do not already offer.
     const designAxes = axes.filter(axis => axis !== 'accent');
+    const withDesign = designAxes.some(axis => axis !== 'mode');
     const reset = this.withoutReset ? nothing : this.renderReset();
     const popup = (label: string, icon: TemplateResult, content: unknown) => html`
       <lr-popover top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}>
@@ -553,12 +610,13 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       ${axes.includes('mode') ? html`<lr-icon-button label=${nextModeLabel} title=${nextModeLabel}
         .disabled=${this.disabled} @click=${() => this.set({ mode: nextMode })}>
         ${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>` : nothing}
-      ${designAxes.length || !this.withoutReset ? popup(this.localize('stylePanelLabel'),
+      ${withDesign ? popup(this.localize('stylePanelLabel'),
         html`<lr-icon name="sliders-horizontal" aria-hidden="true"></lr-icon>`,
         html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}`) : nothing}
       ${this.withoutLanguage ? nothing : html`<span ?inert=${this.disabled}><slot name="language">
         <lr-locale-picker locale=${this.locale} .strings=${this.strings} top-layer appearance="plain" trigger-display="flag" option-display="label"
-          .value=${this.effectiveLocale} .disabled=${this.disabled}></lr-locale-picker>
+          .value=${this.effectiveLocale} .disabled=${this.disabled}
+          @lr-change=${this.onLanguageChange}></lr-locale-picker>
       </slot></span>`}
       <span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`;
   }

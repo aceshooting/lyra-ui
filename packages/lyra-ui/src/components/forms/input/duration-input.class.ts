@@ -17,7 +17,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
-import { inputFrame } from './input-frame.styles.js';
+import { styles } from './duration-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_durationInputInvalid, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_durationInputStep } from '../../../internal/default-strings/forms.generated.js';
@@ -126,7 +126,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, sizes, inputFrame];
+  static override styles = [LyraElement.styles, sizes, styles];
 
   /** Unit of the value, form entry and constraints. */
   @property({ reflect: true }) unit: LyraDurationInputUnit = 'minutes';

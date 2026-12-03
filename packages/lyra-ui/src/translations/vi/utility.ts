@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Mã dài được hiển thị mà không tô màu cú pháp.',
   diffViewLabel: 'Khác biệt',
   stylePanelContrast: 'Độ tương phản',
+  stylePanelContrastMore: 'Độ tương phản cao',
   stylePanelMotion: 'Chuyển động',
   stylePanelMotionReduce: 'Giảm chuyển động',
   stylePanelShape: 'Hình dạng',

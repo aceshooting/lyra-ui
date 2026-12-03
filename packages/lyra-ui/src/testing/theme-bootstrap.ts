@@ -37,6 +37,7 @@ export function runLyraThemeBootstrap({
   function read(key: string): string | null {
     if (storageDenied) throw new Error('Storage access denied.');
     if (readStorage) return readStorage(key);
+    if (stored === null || stored === undefined) return null;
     return typeof stored === 'string' ? stored : JSON.stringify(stored) ?? null;
   }
   vm.runInNewContext(createLyraThemeBootstrap(bootstrapOptions), {

@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Ana nuna doguwar lambar tushe ba tare da bambanta sassan tsarinta da launi ba.',
   diffViewLabel: 'Bambanci',
   stylePanelContrast: 'Bambancin launi',
+  stylePanelContrastMore: 'Babban bambanci',
   stylePanelMotion: 'Motsi',
   stylePanelMotionReduce: 'Rage motsi',
   stylePanelShape: 'Siffa',

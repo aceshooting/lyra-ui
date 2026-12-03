@@ -81,6 +81,7 @@ import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv
 import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
+import { CHART_FIT_AXES_KEY, excludedFromAxisFit, fitChartScaleToIncludedDatasets } from './chart-axis-fit.js';
 import { sampledBandBreaks, CHART_BAND_BREAK_KEY, CHART_BAND_LOWER_KEY, CHART_BAND_OPACITY_KEY, chartBandLowerValues, chartBandOpacity, chartBandSwatchOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
 
 import { readOwnDataValue, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
@@ -2313,9 +2314,12 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // Each tooltip line is drawn as its own canvas string; isolate it in its own first-strong
     // direction so a number-first formatted value keeps its order inside an RTL chart.
     beforeTooltipDraw: tooltipIsolationHook(() => this.effectiveDirection),
-    // Range bands: widen the value scale to their lower bounds, then fill beneath every dataset.
-    afterDataLimits: (chart: RuntimeChart, args: { scale: Parameters<typeof extendChartBandLimits>[1] }): void =>
-      extendChartBandLimits(chart, args.scale),
+    // Refit automatic linear scales without `fitAxes: false` series, then widen the value scale to
+    // the remaining range bands' lower bounds; the bands fill beneath every dataset below.
+    afterDataLimits: (chart: RuntimeChart, args: { scale: Parameters<typeof extendChartBandLimits>[1] & Parameters<typeof fitChartScaleToIncludedDatasets>[1] }): void => {
+      const refit = fitChartScaleToIncludedDatasets(chart, args.scale);
+      extendChartBandLimits(chart, args.scale, refit ? excludedFromAxisFit : undefined);
+    },
     beforeDatasetsDraw: (chart: RuntimeChart): void => drawChartBands(chart, () =>
       chartBandOpacity(getComputedStyle(this).getPropertyValue('--lr-chart-band-opacity'))),
   };
@@ -3104,6 +3108,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           }
         : {}),
       yAxisID: series.axis === 'y2' ? 'y2' : 'y',
+      ...(series.fitAxes === false ? { [CHART_FIT_AXES_KEY]: false } : {}),
       // Only spread in when the series sets a `stack` id, so a series without one produces the
       // exact dataset object it always did (Chart.js's own ungrouped default).
       ...(series.stack !== undefined ? { stack: series.stack } : {}),

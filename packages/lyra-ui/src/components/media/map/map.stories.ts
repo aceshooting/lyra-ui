@@ -194,19 +194,38 @@ export const LayerSwitcher: Story = {
     let basemap = 'street';
     let visible = true;
     let stop = 'museum';
+    let tone = 'brand';
+    let kinds: readonly string[] = ['cafe', 'park'];
+    const pin = { path: 'M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11Z', mode: 'stroke' as const };
     const controls = (): LyraMapLayersControlOptions => ({
       basemap,
       basemaps: [{ id: 'street', label: 'Street grid' }, { id: 'minimal', label: 'Minimal' }],
       groups: [{
         id: 'places', label: 'Places',
-        overlays: [{ id: 'stops', label: 'Tour stop', visible, picker: {
-          label: 'Stop', value: stop, choices: [{ id: 'museum', label: 'Museum' }, { id: 'garden', label: 'Garden' }],
-        } }],
+        overlays: [
+          { id: 'tone', label: 'Stop color', toggle: false, picker: {
+            value: tone, choices: [{ id: 'brand', label: 'Theme', color: 'var(--lr-color-brand)' }, { id: 'red', label: 'Red', color: '#b91c1c' }],
+          } },
+          { id: 'stops', label: 'Tour stop', visible, icon: pin, picker: {
+            label: 'Stop', value: stop, choices: [{ id: 'museum', label: 'Museum' }, { id: 'garden', label: 'Garden' }],
+          } },
+          { id: 'amenities', label: 'Amenities', visible, picker: {
+            label: 'Kinds', multiple: true, values: kinds, disabled: !visible,
+            choices: [{ id: 'cafe', label: 'Cafes', color: '#b45309' }, { id: 'park', label: 'Parks', color: '#15803d' }],
+          } },
+        ],
       }],
     });
-    const markers = (): readonly LyraMapMarker[] => !visible ? [] : stop === 'museum'
-      ? [{ id: 'museum', lngLat: [2.3358, 48.8615], label: 'Museum' }]
-      : [{ id: 'garden', lngLat: [2.327, 48.8638], label: 'Garden' }];
+    const markers = (): readonly LyraMapMarker[] => {
+      if (!visible) return [];
+      const color = tone === 'red' ? '#b91c1c' : undefined;
+      const list: LyraMapMarker[] = [stop === 'museum'
+        ? { id: 'museum', lngLat: [2.3358, 48.8615], label: 'Museum', color }
+        : { id: 'garden', lngLat: [2.327, 48.8638], label: 'Garden', color }];
+      if (kinds.includes('cafe')) list.push({ id: 'cafe', lngLat: [2.3372, 48.8598], label: 'Cafe', color: '#b45309' });
+      if (kinds.includes('park')) list.push({ id: 'park', lngLat: [2.3305, 48.8645], label: 'Park', color: '#15803d' });
+      return list;
+    };
     return html`<lr-map style="height: 20rem" center="[2.332, 48.863]" zoom="13"
       legend-placement="bottom-end" legend-clearance="corner"
       .mapStyle=${OFFLINE_RASTER_STYLE} .markers=${markers()} .legend=${legend()}
@@ -219,6 +238,10 @@ export const LayerSwitcher: Story = {
           map.mapStyle = basemap === 'street' ? OFFLINE_RASTER_STYLE : LYRA_MAP_EMPTY_STYLE;
         } else if (change.kind === 'overlay') {
           visible = change.visible;
+        } else if (change.id === 'amenities') {
+          kinds = change.values ?? kinds;
+        } else if (change.id === 'tone') {
+          tone = change.value;
         } else {
           stop = change.value;
         }

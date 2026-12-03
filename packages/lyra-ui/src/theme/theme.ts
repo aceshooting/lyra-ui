@@ -73,7 +73,12 @@ export type LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraSty
 export interface LyraStyleStartOptions {
   /** Browser persistence for subsequent reads and writes. Defaults to localStorage. */
   storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
-  /** Keep browser chrome aligned with the document surface. */
+  /**
+   * Keep browser chrome aligned with the document surface. `false` removes the managed
+   * `meta[name="theme-color"]`. Omitted on `startLyraStyle()`, the runtime follows the bootstrap:
+   * it keeps a managed tag the bootstrap inserted in sync and creates none otherwise. Omitted on
+   * `setLyraStyle()`, the current policy is kept.
+   */
   themeColorMeta?: boolean | 'surface' | undefined;
   /** Profile defaults for unsaved axes, Glass opacity and subsequent resets until the next start. */
   defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
@@ -1519,10 +1524,18 @@ function configureStorage(key: string, storage: LyraStyleStartOptions['storage']
   markStyleFields(STYLE_FIELDS);
 }
 let chromeSurfaces: ThemeColorSurfaces | undefined;
+// Undefined follows the managed tag: a bootstrap that inserted one opted the page in.
+let chromePolicy: boolean | undefined;
 
 function configureThemeColor(value: LyraStyleStartOptions['themeColorMeta']): void {
-  chromeSurfaces = value ? themeColorSurfaces() : undefined;
+  chromePolicy = value === undefined ? undefined : Boolean(value);
   if (value === false) document.head?.querySelector('meta[data-lr-theme-color]')?.remove();
+}
+
+function syncDocumentThemeColor(doc: Document): void {
+  if (chromePolicy === false) return;
+  if (chromePolicy === undefined && !doc.head?.querySelector('meta[data-lr-theme-color]')) return;
+  syncThemeColorMeta(doc, chromeSurfaces ??= themeColorSurfaces());
 }
 let runtimeDefaults: LyraStyleStartOptions['defaults'];
 let lastStyle: StyleState = { ...DEFAULT_STYLE };
@@ -2109,19 +2122,38 @@ export async function selectLyraStyle(choices: LyraStyleChoices): Promise<Readon
   const versions = new Map(selectionVersions);
   const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field);
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
-  if (loader) {
-    const next = normalizeStyleChoices(requested, readStyleState());
-    const sheets = { look: next.tokens ? null : next.look, density: next.density, surface: next.surface, accent: next.accentName };
-    await Promise.all(fields.map(async field => {
-      if (!(field in sheets)) return;
-      const value = sheets[field as keyof typeof sheets];
-      if (!value) return;
-      const pending = loader.ensureField ? loader.ensureField(field, value) : field === 'look' ? loader.ensure(value) : undefined;
-      if (pending && !await pending && current(field)) throw new Error(`Could not load the ${field} stylesheet.`);
-    }));
-  }
+  if (loader) await loadStyleSheets(loader, fields, normalizeStyleChoices(requested, readStyleState()), current);
   const remaining = fields.filter(current);
   return remaining.length ? setLyraStyle(Object.fromEntries(remaining.map(field => [field, requested[field]]))) : getLyraStyle();
+}
+
+/** Loads the optional sheets a pending state needs for the listed fields; rejects naming a failed field that is still current. */
+async function loadStyleSheets(loader: OptionalLookLoader, fields: readonly LyraStyleField[], next: StyleState, current: (field: LyraStyleField) => boolean): Promise<void> {
+  const sheets = { look: next.tokens ? null : next.look, density: next.density, surface: next.surface, accent: next.accentName };
+  await Promise.all(fields.map(async field => {
+    if (!(field in sheets)) return;
+    const value = sheets[field as keyof typeof sheets];
+    if (!value) return;
+    const pending = loader.ensureField ? loader.ensureField(field, value) : field === 'look' ? loader.ensure(value) : undefined;
+    if (pending && !await pending && current(field)) throw new Error(`Could not load the ${field} stylesheet.`);
+  }));
+}
+
+/**
+ * The asynchronous form of `resetLyraStyle()`: loads the optional sheets the profile defaults
+ * need, as `selectLyraStyle()` does, then resets the fields. A load failure rejects with the field
+ * name and leaves every listed field unchanged; a later write to a field during the load wins, and
+ * only the remaining fields reset. Without a sheet loader it resets synchronously.
+ */
+export async function selectLyraStyleDefaults(fields: readonly LyraStyleField[] = STYLE_FIELDS): Promise<Readonly<LyraStyle>> {
+  const listed = fields.filter(field => STYLE_FIELDS.includes(field));
+  markStyleFields(listed);
+  const versions = new Map(selectionVersions);
+  const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field);
+  const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
+  if (loader) await loadStyleSheets(loader, listed, resetStyleState(listed, readStyleState()), current);
+  const remaining = listed.filter(current);
+  return remaining.length ? resetLyraStyle(remaining) : getLyraStyle();
 }
 
 /** Selects a look. When configured, loads its optional stylesheet before committing the change. */
@@ -2172,12 +2204,12 @@ function applyRootStyle(next: StyleState): boolean {
   adoptLegacyOwnership(root);
   const requestedAccent = next.accent;
   applyRootState(root, next);
-  if (chromeSurfaces) syncThemeColorMeta(root.ownerDocument, chromeSurfaces);
+  syncDocumentThemeColor(root.ownerDocument);
   if (mode === 'system' && !styleModeCleanup) {
     styleModeRoot = new WeakRef(root);
     styleModeCleanup = attachStyleMode(root, element => {
       applyRootState(element, lastStyle);
-      if (chromeSurfaces) syncThemeColorMeta(element.ownerDocument, chromeSurfaces);
+      syncDocumentThemeColor(element.ownerDocument);
       emitStyleChange(lastStyle, ['resolvedMode']);
     });
   }
@@ -2291,15 +2323,23 @@ export function startLyraStyle(options: LyraStyleStartOptions = {}): Readonly<Ly
   applyRootStyle(state);
   return styleSnapshot(state, window);
 }
-/** Resets selected fields to defaults, or all fields when no list is supplied. */
+/**
+ * Resets selected fields to defaults, or all fields when no list is supplied. Use
+ * `selectLyraStyleDefaults()` when the defaults can need an optional stylesheet.
+ */
 export function resetLyraStyle(fields: readonly LyraStyleField[] = STYLE_FIELDS): Readonly<LyraStyle> {
-  const defaults: LyraStyleChoices = { ...STYLE_STARTUP_DEFAULTS, ...runtimeDefaults, accentBackground: null, overrides: null };
   const before = readStyleState();
+  const next = resetStyleState(fields, before);
+  markStyleFields(fields);
+  return commitStyle(before, next);
+}
+
+function resetStyleState(fields: readonly LyraStyleField[], before: StyleState): StyleState {
+  const defaults: LyraStyleChoices = { ...STYLE_STARTUP_DEFAULTS, ...runtimeDefaults, accentBackground: null, overrides: null };
   const next = normalizeStyleChoices(Object.fromEntries(fields.filter(field => STYLE_FIELDS.includes(field)).map(field => [field, defaults[field]])), before);
   if (fields.includes('surfaceOpacity')) next.explicitOpacity = false;
   for (const key of OPTION_KEYS) if (fields.includes(key) && defaults[key] === undefined) delete next[key];
-  markStyleFields(fields);
-  return commitStyle(before, next);
+  return next;
 }
 /** Replaces one element's scoped choices. Omitted axes inherit; null restores author-owned values. */
 export function applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void {

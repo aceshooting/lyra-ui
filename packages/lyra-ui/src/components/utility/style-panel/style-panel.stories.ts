@@ -38,6 +38,36 @@ export const Topbar: StoryObj = {
   render: () => html`<lr-style-panel layout="launcher"></lr-style-panel>`,
 };
 
+export const AccentAndModeLauncher: StoryObj = {
+  name: 'Launcher with accent and mode only',
+  parameters: {
+    docs: {
+      description: {
+        story: 'With only `accent` and `mode`, the launcher shows the accent popover and the light/dark toggle without a design dialog.',
+      },
+    },
+  },
+  render: () => html`<lr-style-panel layout="launcher" axes="accent mode" without-language></lr-style-panel>`,
+};
+
+export const LanguageChange: StoryObj = {
+  name: 'Apply the picked language to the page',
+  parameters: {
+    docs: {
+      description: {
+        story: 'The built-in language picker reports a choice as `lr-locale-change`; its detail carries the writing direction for the document.',
+      },
+    },
+  },
+  // An application sets these on its document element; the story scopes them to its own wrapper.
+  render: () => html`<div><lr-style-panel layout="launcher" axes="accent mode"
+    @lr-locale-change=${(event: CustomEvent<{ value: string; direction: 'ltr' | 'rtl' }>) => {
+      const page = (event.currentTarget as HTMLElement).parentElement!;
+      page.lang = event.detail.value;
+      page.dir = event.detail.direction;
+    }}></lr-style-panel></div>`,
+};
+
 export const ExtendedAxes: StoryObj = {
   render: () => html`
     <lr-style-panel

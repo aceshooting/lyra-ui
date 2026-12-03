@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'দীর্ঘ কোড সিনট্যাক্স হাইলাইটিং ছাড়াই দেখানো হয়।',
   diffViewLabel: 'পার্থক্য',
   stylePanelContrast: 'বৈপরীত্য',
+  stylePanelContrastMore: 'উচ্চ কনট্রাস্ট',
   stylePanelMotion: 'গতি',
   stylePanelMotionReduce: 'কম গতি',
   stylePanelShape: 'আকৃতি',

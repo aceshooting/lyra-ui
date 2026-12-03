@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'நீளமான குறியீடு தொடரியல் சிறப்பித்தல் இல்லாமல் காட்டப்படுகிறது.',
   diffViewLabel: 'வேறுபாடு',
   stylePanelContrast: 'நிற வேறுபாடு',
+  stylePanelContrastMore: 'அதிக மாறுபாடு',
   stylePanelMotion: 'இயக்கம்',
   stylePanelMotionReduce: 'குறைந்த இயக்கம்',
   stylePanelShape: 'வடிவம்',

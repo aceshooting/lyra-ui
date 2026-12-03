@@ -791,7 +791,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       output.textContent = '';
       return;
     }
-    const rows = this.recordSample().seriesIndexes.map(index => {
+    const rows = this.recordSample().seriesIndexes.filter(index => !this.boundOnly(index)).map(index => {
       const item = series[index]!;
       const tolerance = this.timeComparison?.series?.[item.id]?.tolerance;
       const nearest = nearestTimeSample(item, time, typeof tolerance === 'number' && Number.isFinite(tolerance) ? Math.max(0, tolerance) : Infinity);
@@ -2034,7 +2034,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     sample: object;
     type: LyraLiteChartType;
     skipZero: boolean;
+    comparison: LyraLiteChartTimeComparison | undefined;
+    timeAxis: LyraChartTimeUnit | undefined;
+    prepared: object | undefined;
     value: InteractiveMark[];
+    /** `value` followed by the band-bound marks that stay out of keyboard navigation. */
+    listed: InteractiveMark[];
     indexes?: Map<string, number>;
     categories?: InteractiveMark[];
     categoryIndexes?: Map<number, number>;
@@ -2068,9 +2073,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private interactiveMarks(): InteractiveMark[] {
     const sample = this.recordSample();
     const memo = this.marksMemo;
-    if (memo?.sample === sample && memo.type === this.effectiveType && memo.skipZero === this.skipZero)
+    if (memo?.sample === sample && memo.type === this.effectiveType && memo.skipZero === this.skipZero &&
+      memo.comparison === this.timeComparison && memo.timeAxis === this.timeAxis && memo.prepared === this.preparedModel)
       return memo.value;
     const marks: InteractiveMark[] = [];
+    const bound: InteractiveMark[] = [];
     if (this.polar) {
       const series = this.displayDatasets[0];
       if (series && this.displayDatasets.length === 1 && sample.seriesIndexes.length) {
@@ -2096,6 +2103,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     } else {
       for (const datasetIndex of sample.seriesIndexes.length ? sample.seriesIndexes : [-1]) {
         const series = this.displayDatasets[datasetIndex];
+        // A band bound keeps its values in the data list but takes no keyboard stop.
+        const target = this.boundOnly(datasetIndex) ? bound : marks;
         sample.rowIndexes.forEach((index) => {
           if (sample.missing.has(index) && (datasetIndex === sample.seriesIndexes[0] || !series)) {
             marks.push({ datasetIndex: -1, index, label: this.displayLabels[index] ?? '', value: null });
@@ -2103,12 +2112,28 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           }
           const value = series?.data[index];
           if (value == null || !Number.isFinite(value)) return;
-          marks.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value });
+          target.push({ datasetIndex, index, label: this.datumLabel(datasetIndex, index), value });
         });
       }
     }
-    this.marksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, value: marks };
+    this.marksMemo = { sample, type: this.effectiveType, skipZero: this.skipZero, comparison: this.timeComparison,
+      timeAxis: this.timeAxis, prepared: this.preparedModel, value: marks, listed: bound.length ? [...marks, ...bound] : marks };
     return marks;
+  }
+
+  /** Every mark the accessible data list reads: keyboard marks, then band-bound observations. */
+  private listedMarks(): InteractiveMark[] {
+    this.interactiveMarks();
+    return this.marksMemo!.listed;
+  }
+
+  /** A prepared series whose `timeComparison` entry sets `boundOnly`: it bounds bands without its
+   *  own stroke, points, legend entry, readout row or keyboard stop. */
+  private boundOnly(datasetIndex: number): boolean {
+    const prepared = this.preparedModel;
+    if (!this.timeComparison || !this.timeAxis || prepared?.kind !== 'series') return false;
+    const id = prepared.series[datasetIndex]?.id;
+    return id !== undefined && this.timeComparison.series?.[id]?.boundOnly === true;
   }
 
   /** A fit-layout chart needs the SVG's allocated dimensions before any coordinate-based
@@ -3188,7 +3213,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const hitPoints: LineHitPoint[] = [];
     recordSample.seriesIndexes.forEach((datasetIndex) => {
       const series = this.displayDatasets[datasetIndex];
-      if (!series) return;
+      if (!series || this.boundOnly(datasetIndex)) return;
       recordSample.rowIndexes.forEach((index) => {
         const value = series.data[index];
         if (value == null || !Number.isFinite(value)) return;
@@ -3203,7 +3228,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
     const lines = recordSample.seriesIndexes.map((di) => {
       const s = this.displayDatasets[di];
-      if (!s) return nothing;
+      if (!s || this.boundOnly(di)) return nothing;
       const color = this.colorFor(di, s);
       let d = '';
       let penDown = false;
@@ -3750,6 +3775,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       : this.renderCartesianPlot(measuredWidth, h, awaitingFitMeasurement);
     // A blank series label never reaches the name.
     const datasetLabels = recordSample.seriesIndexes
+      .filter((datasetIndex) => !this.boundOnly(datasetIndex))
       .map((datasetIndex) => normalizeLabel(this.displayDatasets[datasetIndex]!.label))
       .filter((label): label is string => label !== undefined);
     const chartLabel =
@@ -3842,12 +3868,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               class=${this.dataTableVisible ? nothing : 'sr-only'}
               aria-label=${this.localize('chartData')}
             >
-              ${this.dataListItems(marksForA11y)}
+              ${this.dataListItems(this.listedMarks())}
             </ul>`}
         </div>
         ${this.withLegend
           ? html`<div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
-              ${this.polar ? this.renderSliceLegend(marksForA11y) : recordSample.legendIndexes.map(
+              ${this.polar ? this.renderSliceLegend(marksForA11y) : recordSample.legendIndexes.filter(i => !this.boundOnly(i)).map(
                 (i) => {
                   const s = this.displayDatasets[i]!;
                   const visible = !this.seriesVisibility().hidden.has(i);

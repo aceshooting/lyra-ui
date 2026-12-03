@@ -82,11 +82,12 @@ export function chartBandOpacity(text: string): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : DEFAULT_CHART_BAND_OPACITY;
 }
 
-/** `afterDataLimits`: widen an automatic value scale so every visible lower bound is in range. */
-export function extendChartBandLimits(chart: BandChart, scale: BandScale): void {
+/** `afterDataLimits`: widen an automatic value scale so every visible lower bound is in range.
+ *  `skip` leaves out bands that automatic axis fitting already excluded. */
+export function extendChartBandLimits(chart: BandChart, scale: BandScale, skip?: (dataset: object) => boolean): void {
   chart.data.datasets.forEach((dataset, index) => {
     const lower = bandLower(dataset);
-    if (!lower || !chart.isDatasetVisible(index)) return;
+    if (!lower || !chart.isDatasetVisible(index) || skip?.(dataset)) return;
     const meta = chart.getDatasetMeta?.(index) as BandMeta | undefined;
     if (meta?.vScale !== scale) return;
     for (const value of lower) {

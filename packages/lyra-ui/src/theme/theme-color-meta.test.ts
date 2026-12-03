@@ -96,6 +96,27 @@ describe('document browser chrome color', () => {
     expect(newest.media).to.equal('(orientation: landscape)');
   });
 
+  it('keeps a bootstrap-inserted tag in sync when the start omits the policy', () => {
+    // The opted-in classic bootstrap leaves this managed tag with its first-paint color.
+    const bootstrapped = document.createElement('meta');
+    bootstrapped.setAttribute('data-lr-theme-color', '');
+    bootstrapped.name = 'theme-color';
+    bootstrapped.content = 'rgb(1, 2, 3)';
+    document.head.prepend(bootstrapped);
+    root.style.setProperty('--lr-color-surface', 'rgb(40 50 60)');
+    startLyraStyle({ storageKey: key });
+    expect(managed() === bootstrapped).to.equal(true);
+    expect(bootstrapped.content).to.equal('rgb(40, 50, 60)');
+    root.style.setProperty('--lr-color-surface', 'rgb(70 80 90)');
+    setLyraStyle({ mode: 'dark' });
+    expect(bootstrapped.content).to.equal('rgb(70, 80, 90)');
+    startLyraStyle({ storageKey: key, themeColorMeta: false });
+    expect(bootstrapped.isConnected).to.equal(false);
+    startLyraStyle({ storageKey: key });
+    setLyraStyle({ mode: 'light' });
+    expect(managed() === null).to.equal(true);
+  });
+
   it('tracks both branches of a surface override on system-mode changes', async () => {
     await setColorScheme('light');
     startLyraStyle({ storageKey: key, themeColorMeta: true });

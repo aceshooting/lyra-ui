@@ -187,7 +187,8 @@ export type { LyraMapImageProvider } from './map-image-provider.js';
 import type { MapLayerOrderGroup } from './map-layer-order.js';
 import { MapLayersControl, projectMapLayers, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from './map-layers-control.js';
 export type {
-  LyraMapLayerChangeDetail, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerOverlay, LyraMapLayersControlOptions,
+  LyraMapLayerChangeDetail, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerIcon, LyraMapLayerOverlay, LyraMapLayerPicker,
+  LyraMapLayerStandalonePicker, LyraMapLayersControlOptions,
 } from './map-layers-control.js';
 import type { buildMapExternalLayers } from './map-external-layer-builder.js';
 import type { CanonicalMapExternalLayer, LyraMapExternalDataLayer, LyraMapLabelOptions } from './map-data-layer-model.js';
@@ -1980,7 +1981,9 @@ export interface LyraMapInteractionPosition {
   readonly clientY: number;
 }
 export interface LyraMapCoordinateCopyDetail {
+  /** Copied `[lng, lat]`, longitude wrapped into `[-180, 180]`. */
   readonly lngLat: readonly [number, number];
+  /** Copied text: `"lat, lng"` with six dot-separated decimals, independent of locale. */
   readonly text: string;
   readonly success: boolean;
 }
@@ -2269,7 +2272,7 @@ export interface LyraMapEventMap {
  * @event lr-map-pointer-leave - Disconnect clears pointer ownership silently. The pointer left the map after an `lr-map-pointer-move`; `detail` is `null`.
  * @event lr-map-contextmenu - Cancelable coordinate interaction. Preventing the event vetoes the optional coordinate menu. The native menu stays available by default.
  * @csspart coordinate-menu-popup - The optional coordinate action menu surface.
- * @event lr-map-coordinate-copy - Settled coordinate clipboard write with frozen `detail: { lngLat, text, success }`.
+ * @event lr-map-coordinate-copy - Settled coordinate clipboard write with frozen `detail: { lngLat, text, success }`; `lngLat` has its longitude wrapped into `[-180, 180]` and `text` is the locale-neutral `"lat, lng"` that was written.
  * @event lr-map-projection-change - A component-owned globe control accepted a desired projection, `detail: { projection, source: 'control' }`. The property is assigned before this noncancelable event; await `whenIdle()` for application. Programmatic assignments do not emit it.
  * @event lr-map-camera-interrupt - A `createMapCameraSession()` action (viewpoint transition, tour or follow) ended without the session asking, `detail: { reason }`: `'user'` for a drag, wheel, touch or keyboard gesture (which continues), `'external'` for another camera command or `center`/`zoom` assignment, `'style'` for a `mapStyle`, `projection` or `terrain` change, `'engine'` for a lost rendering context. Noncancelable; never emitted without a session or on disconnect.
  * @event lr-map-terrain-change - A component-owned terrain control accepted desired terrain, `detail: { terrain, source: 'control' }`. The property is assigned before this noncancelable event; await `whenIdle()` for application. Programmatic assignments do not emit it.
@@ -2612,7 +2615,7 @@ export interface LyraMapEventMap {
  * fallbacks preserve native peer controls and map data paint.
  * @event lr-map-scene-state - `detail: { revision, state, code? }`. Accepted scene status: `loading`, then `ready`, `partial` or `unavailable` with a code such as `altitude` or `model`; `empty` for an empty scene. Rejected updates report `error` and retain the preceding accepted revision.
  * @event lr-map-scene-activate - `detail: { id, kind, layerId?, source, position? }`. A current interactive scene object was activated without moving the camera, or a pointer click hit an `addMapCustomLayer()` layer (`kind: 'custom'` with its `layerId`).
- * @event lr-map-layer-change - A user selected a basemap, toggled an overlay or chose an overlay option. The application updates map data and the controlled selection.
+ * @event lr-map-layer-change - A user selected a basemap, toggled an overlay or chose an overlay option (a `multiple` picker adds `selected` and the requested `values`). The application updates map data and the controlled selection.
  * @csspart scene-panel - Accessible accepted scene object panel.
  * @csspart scene-toggle - Expands or collapses the scene object list.
  * @csspart scene-list - The current page of accepted scene objects.
@@ -3357,7 +3360,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * whose code cannot load leaves localized feedback while the map remains usable.
    * `layers` adds a native disclosure at the bottom inline-end by default. Basemaps, overlay
    * groups and optional per-overlay pickers read the selection from its options and emit
-   * `lr-map-layer-change`. The open disclosure takes space in its corner like other controls.
+   * `lr-map-layer-change`. A picker is single-choice (its value shows in its summary) or
+   * `multiple`, can be disabled apart from its overlay, and an entry with `toggle: false` is a
+   * standalone picker without a visibility checkbox. Choices accept a decorative `icon` path
+   * record and `color`. The open disclosure takes space in its corner like other controls and
+   * closes on a press outside it or on Escape.
    */
   @property({ attribute: false }) controls?: Readonly<LyraMapControls>;
 
@@ -4688,9 +4695,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * earlier selector over a later one. Selectors re-match after each style swap; `styleLayers`
    * lists what they match against. */
   @property({ attribute: false }) interactiveBasemapLayers: readonly LyraMapBasemapInteraction[] = [];
-  /** Offer coordinate actions on secondary click or the canvas context-menu key. */
+  /** Offer coordinate actions on secondary click or the canvas context-menu key. The copy item's
+   * `mapCopyCoordinates` string receives `{lat}` and `{lng}` (locale-formatted, six decimals,
+   * longitude wrapped into `[-180, 180]`), so an override such as `'Copy {lat}, {lng}'` shows the
+   * point. */
   @property({ type: Boolean, attribute: 'coordinate-menu' }) coordinateMenu = false;
-  /** Optional external map URL with {lat} and {lng} placeholders. */
+  /** Optional external map URL with {lat} and {lng} placeholders, filled with six dot-separated
+   * decimals and the longitude wrapped into `[-180, 180]`. */
   @property({ attribute: 'maps-url-template' }) mapsUrlTemplate = '';
   @state() private coordinateTarget?: LyraMapInteractionDetail;
   @state() private coordinateFeedback = '';
@@ -8013,19 +8024,23 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const menu = this.renderRoot.querySelector<HTMLElement & { open: boolean }>('[data-coordinate-menu]');
     const accepted = (): boolean => !!menu?.open && this.coordinateMenu && this.isConnected &&
       this.coordinateTarget === target && !this.mapInteractionBlocked();
-    const text = `${target.lngLat[1].toFixed(6)}, ${target.lngLat[0].toFixed(6)}`;
+    // The copied text stays locale-neutral (dot decimals) so it pastes into any coordinate field;
+    // longitude is wrapped into [-180, 180] after the camera has crossed a world copy.
+    const lngLat = Object.freeze([wrapLongitude(target.lngLat[0]), target.lngLat[1]] as const);
+    const text = `${lngLat[1].toFixed(6)}, ${lngLat[0].toFixed(6)}`;
     const outcome = await writeAcceptedClipboardText(this.ownerDocument.defaultView, text, accepted);
     if (!outcome || !accepted()) return;
     this.coordinateWriting = false;
     this.coordinateFeedback = this.localize(outcome.ok ? 'copiedToClipboard' : 'copyFailed');
     this.announcements.announcePolite(this.coordinateFeedback);
-    this.emit('lr-map-coordinate-copy', Object.freeze({ lngLat: target.lngLat, text, success: outcome.ok }));
+    this.emit('lr-map-coordinate-copy', Object.freeze({ lngLat, text, success: outcome.ok }));
   }
 
   private renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
-    const [lng, lat] = target.lngLat;
+    const lng = wrapLongitude(target.lngLat[0]), lat = target.lngLat[1];
     const url = typeof this.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(this.mapsUrlTemplate
       .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
+    const format = getNumberFormat(this.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
     return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup"
       @lr-after-hide=${() => { if (this.coordinateTarget === target) this.dismissCoordinateMenu(); }}
       @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
@@ -8034,7 +8049,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           void this.copyMapCoordinates(target);
         }
       }}>
-      <lr-menu-item data-copy-coordinates>${this.coordinateFeedback || this.localize('mapCopyCoordinates')}</lr-menu-item>
+      <lr-menu-item data-copy-coordinates>${this.coordinateFeedback || this.localize('mapCopyCoordinates', undefined, { lat: format.format(lat), lng: format.format(lng) })}</lr-menu-item>
       ${url ? html`<lr-menu-item href=${url} target="_blank" rel="noopener noreferrer">${this.localize('mapOpenInMaps')}</lr-menu-item>` : nothing}
     </lr-context-menu>`;
   }

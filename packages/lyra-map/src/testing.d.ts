@@ -95,6 +95,12 @@ export declare class FakePopup extends FakeOverlay {
 }
 type DrawMode = 'line' | 'polygon';
 type Snapshot = { mode: DrawMode; phase: 'drawing' | 'completed' | 'cancelled'; vertices: readonly (readonly [number, number])[] };
+export interface FakeOverlayGroup {
+  sources?: readonly Record<string, unknown>[];
+  layers?: readonly Record<string, unknown>[];
+  images?: readonly Record<string, unknown>[];
+  styleOverrides?: readonly Record<string, unknown>[];
+}
 export interface FakeLyraMapHost extends EventTarget {
   readonly map: FakeMap;
   drawMode: DrawMode | 'none';
@@ -107,6 +113,16 @@ export interface FakeLyraMapHost extends EventTarget {
   cancelDrawing(): boolean;
   completeDrawing(): boolean;
   closeAnchor(): boolean;
+  /** Adds or replaces one keyed contribution; `false` for an empty key or a non-object group. */
+  setOverlayGroup(key: string, group: FakeOverlayGroup, options?: { order?: number }): boolean;
+  /** Removes a keyed contribution; whether the key was present. */
+  removeOverlayGroup(key: string): boolean;
+  /** Reads the merged property and group sources and layers; assignment sets the property value. */
+  overlays: { readonly sources?: readonly Record<string, unknown>[]; readonly layers?: readonly Record<string, unknown>[] };
+  /** Reads the merged property and group images; assignment sets the property value. */
+  images: readonly Record<string, unknown>[];
+  /** Reads the merged property and group overrides; assignment sets the property value. */
+  styleOverrides: readonly Record<string, unknown>[];
   whenIdle(): Promise<void>;
   whenStyleReady(): Promise<void>;
   whenControlsReady(): Promise<void>;

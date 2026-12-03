@@ -278,6 +278,7 @@ const CHART_SERIES_PROPERTIES = [
   'points',
   'bandPoints',
   'legend',
+  'fitAxes',
   'color',
   'fill',
   'width',
@@ -327,6 +328,7 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
     points?: readonly LyraChartPoint[];
     bandPoints?: readonly LyraChartBandPoint[];
     legend?: boolean;
+    fitAxes?: boolean;
     color?: string | readonly string[];
     fill?: boolean;
     width?: number;
@@ -382,6 +384,7 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
     if (pattern !== undefined) output.dash = pattern;
   }
   if (valueAt('legend') === false) output.legend = false;
+  if (valueAt('fitAxes') === false) output.fitAxes = false;
   if (typeof noTooltip === 'boolean') output.noTooltip = noTooltip;
   if (axis === 'y' || axis === 'y2') output.axis = axis;
   if (typeof stack === 'string') output.stack = stack;

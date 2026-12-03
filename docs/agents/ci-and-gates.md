@@ -807,6 +807,15 @@ not by itself force a dependent version bump. When a peer moves outside that ran
 add a dependent release; inspect the full `pnpm changeset status` plan before `pnpm release:prepare`
 rather than inferring the release set from the pending changesets alone.
 
+Companion peer floors: the same in-range rule never raises lyra-ui's `workspace:^x.y.z` floor on
+lyra-flags, lyra-map or lyra-3d, and a `workspace:^<next>` floor cannot be written before the
+companion is versioned (pnpm cannot resolve it). `check:companion-peer-floors` (contract-policy;
+needs release tags) resolves every companion subpath imported by shipped lyra-ui source against the
+`exports` of each floor's release tag. A floor missing an imported subpath fails unless the
+workspace companion exports it and both the companion and lyra-ui have pending changesets; then
+`pnpm release:prepare` raises the floor to the bumped companion version right after
+`changeset version` (same major line only; anything else fails for a hand edit).
+
 ## Coverage floors (`scripts/coverage-floors.json`)
 
 `web-test-runner.config.js` reads blocking per-metric thresholds from

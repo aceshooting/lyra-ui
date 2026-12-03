@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'ڊگهو ڪوڊ سنٽيڪس هاءِ لائٽنگ کان سواءِ ڏيکاريو وڃي ٿو.',
   diffViewLabel: 'فرق',
   stylePanelContrast: 'چٽائيءَ جو فرق',
+  stylePanelContrastMore: 'هاءِ ڪنٽراسٽ',
   stylePanelMotion: 'حرڪت',
   stylePanelMotionReduce: 'گهٽ حرڪت',
   stylePanelShape: 'شڪل',

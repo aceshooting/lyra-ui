@@ -1965,6 +1965,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   modelViewerRotateDown: 'Rotate down',
   modelViewerViewport: 'Interactive model',
   stylePanelContrast: 'Contrast',
+  stylePanelContrastMore: 'High contrast',
   stylePanelMotion: 'Motion',
   stylePanelMotionReduce: 'Reduced motion',
   stylePanelShape: 'Shape',

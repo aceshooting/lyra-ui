@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Code ya molai emonisami kozanga kokesenisa syntaxe na balangi.',
   diffViewLabel: 'Différence',
   stylePanelContrast: 'Bokeseni ya balangi',
+  stylePanelContrastMore: 'Contraste makasi',
   stylePanelMotion: 'Koningana',
   stylePanelMotionReduce: 'Koningana moke',
   stylePanelShape: 'Lolenge',

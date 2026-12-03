@@ -75,6 +75,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Codul lung este afișat fără evidențierea sintaxei.',
   diffViewLabel: 'Diferențe',
   stylePanelContrast: 'Contrast',
+  stylePanelContrastMore: 'Contrast ridicat',
   stylePanelMotion: 'Mișcare',
   stylePanelMotionReduce: 'Mișcare redusă',
   stylePanelShape: 'Formă',

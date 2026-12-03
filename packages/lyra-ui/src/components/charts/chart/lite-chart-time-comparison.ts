@@ -3,8 +3,13 @@ import type { LyraSeriesSample } from '../../../utilities/data-preparation.js';
 type TimeSamples = { readonly samples: readonly (LyraSeriesSample | null)[] };
 
 export interface LyraLiteChartTimeComparison {
-  /** Styling and maximum sample distance in milliseconds, keyed by prepared series id. */
-  readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number }>>;
+  /**
+   * Styling and maximum sample distance in milliseconds, keyed by prepared series id. `boundOnly`
+   * makes a series a pure band edge: it still bounds every band naming it, and its values stay in
+   * the accessible data list, but it draws no stroke or points and has no legend entry, readout row
+   * or keyboard stop.
+   */
+  readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean }>>;
   /** Fill between the two curves wherever their continuous segments overlap. */
   readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
   /** A plain-text readout for pointer position and keyboard-focused observations. */
@@ -17,6 +22,9 @@ export interface LyraLiteChartTimeReading {
   readonly value: number | null;
 }
 
+/** The sample nearest `time` within `tolerance`. A time strictly inside a null gap (between the
+ *  last sample before the gap and the first after it) has no nearest sample, even when one of
+ *  those neighbours lies within tolerance. */
 export function nearestTimeSample(series: TimeSamples, time: number, tolerance: number): LyraSeriesSample | undefined {
   let nearest: LyraSeriesSample | undefined;
   let previous: LyraSeriesSample | undefined;

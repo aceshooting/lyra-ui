@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'लामो कोड सिन्ट्याक्स हाइलाइटिङबिना देखाइन्छ।',
   diffViewLabel: 'भिन्नता',
   stylePanelContrast: 'कन्ट्रास्ट',
+  stylePanelContrastMore: 'उच्च कन्ट्रास्ट',
   stylePanelMotion: 'गति',
   stylePanelMotionReduce: 'कम गति',
   stylePanelShape: 'आकार',

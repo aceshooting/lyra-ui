@@ -253,3 +253,36 @@ it('restores slotted error and label semantics while local and zoned validity ch
   form.reset();
   expect(el.value).to.equal('2025-01-02T14:00:00.000Z');
 });
+
+it('compares unzoned instant bounds on the browser wall clock and forwards their dates to the calendar', async () => {
+  // A fixed UTC+2 browser offset, so the assertions hold whatever zone the test machine uses.
+  const original = Date.prototype.getTimezoneOffset;
+  Date.prototype.getTimezoneOffset = function () { return -120; };
+  try {
+    const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+      <lr-date-time-input label="Expires" min="2025-01-02T09:00:00Z" max="2025-01-04T23:30:00Z"
+        value="2025-01-02T10:30"></lr-date-time-input>`);
+    // 09:00Z is 11:00 on this wall clock; a UTC reading would have accepted 10:30.
+    expect(el.validity.rangeUnderflow).to.equal(true);
+    el.value = '2025-01-02T11:00';
+    expect(el.validity.valid).to.equal(true);
+    el.value = '2025-01-02T08:30:00Z';
+    expect(el.value).to.equal('2025-01-02T10:30');
+    expect(el.validity.rangeUnderflow).to.equal(true);
+    el.value = '2025-01-05T01:31';
+    expect(el.validity.rangeOverflow).to.equal(true);
+    await el.updateComplete;
+    const date = el.shadowRoot!.querySelector('lr-date-input')!;
+    expect([date.min, date.max]).to.deep.equal(['2025-01-02', '2025-01-05']);
+    el.timeZone = 'Pacific/Auckland';
+    el.min = '2025-01-02T12:00:00Z';
+    el.max = 'not a date';
+    await el.updateComplete;
+    expect([date.min, date.max]).to.deep.equal(['2025-01-03', '']);
+    el.min = '';
+    await el.updateComplete;
+    expect(date.min).to.equal('');
+  } finally {
+    Date.prototype.getTimezoneOffset = original;
+  }
+});

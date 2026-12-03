@@ -143,6 +143,14 @@ export const styles = css`
     background: var(--lr-calendar-nav-active-bg, ${activeFill('var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part='month-select']:focus-visible { ${focusRingInwardOffset} }
+  [part='month-content'] {
+    min-inline-size: 0;
+    margin-block-end: var(--lr-space-2xs);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
   [part='year-month'] [part~='day'], [part='year-blank'] {
     box-sizing: border-box;
     min-block-size: var(--lr-icon-button-size);

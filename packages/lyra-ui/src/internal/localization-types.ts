@@ -1889,6 +1889,7 @@ export type LyraMessageKey =
   | 'chart3dYAxis'
   | 'chart3dZAxis'
   | 'stylePanelContrast'
+  | 'stylePanelContrastMore'
   | 'stylePanelMotion'
   | 'stylePanelMotionReduce'
   | 'stylePanelShape'

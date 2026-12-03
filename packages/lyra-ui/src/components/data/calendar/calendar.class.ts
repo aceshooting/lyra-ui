@@ -72,6 +72,21 @@ export interface LyraCalendarDayContext {
 
 /** Renders extra content under a month- or year-view day number; return `null`/`undefined` for none. */
 export type LyraCalendarDayContent = (date: Date, context: LyraCalendarDayContext) => unknown;
+
+/** Facts about one year-view mini-month, passed to the `monthContent` callback. */
+export interface LyraCalendarMonthContext {
+  /** The month's first day as an ISO `YYYY-MM-DD` string. */
+  readonly date: string;
+  /** The month contains today. */
+  readonly today: boolean;
+  /** The month contains the selected `value`. */
+  readonly selected: boolean;
+  /** The caller's events in this month (original identities, in input order). */
+  readonly events: readonly CalendarEvent[];
+}
+
+/** Renders content under a year-view mini-month heading; return `null`/`undefined` for none. */
+export type LyraCalendarMonthContent = (month: Date, context: LyraCalendarMonthContext) => unknown;
 export interface LyraCalendarEventMap {
   'lr-date-select': CustomEvent<{ date: string }>;
   'lr-event-select': CustomEvent<{ event: CalendarEvent }>;
@@ -222,6 +237,15 @@ export type LyraCalendarFirstDayOfWeek = LyraDatePickerFirstDayOfWeek;
  * the day unless the click lands on an interactive descendant or calls `preventDefault()`. Keep
  * the content non-interactive: arrow keys move between cells, not into them.
  *
+ * `monthContent` (JS only, default unset) renders caller content in a `[part="month-content"]` block
+ * under each year-view mini-month heading, for example a per-month summary line. The block is the
+ * accessible description of that month's heading button, so screen readers announce the summary
+ * with the month name; keep it short, textual and non-interactive.
+ *
+ * `without-header` removes the whole header (navigation buttons and the month or year title) for an
+ * application that renders its own; the calendar keeps its accessible name, and each grid keeps its
+ * month name.
+ *
  * Events retain at most the first 10,000 entries as detached readonly sequences; records retain
  * caller identity without deep cloning. The limit notice discloses omitted input in either view.
  * Public collection properties take bounded, detached readonly sequences. Calendar-only fields
@@ -250,6 +274,7 @@ export type LyraCalendarFirstDayOfWeek = LyraDatePickerFirstDayOfWeek;
  * @csspart year - The responsive collection of month grids in year view.
  * @csspart year-month - A single month and its heading in year view.
  * @csspart month-select - A year-view heading button that opens its month.
+ * @csspart month-content - Caller content rendered by `monthContent` under a year-view month heading.
  * @csspart year-blank - A non-interactive placeholder outside its mini-month.
  * @csspart year-event-count - A compact date cell's event count.
  * @csspart legend - The slot for the year-view legend.
@@ -344,6 +369,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   }
   /** Remove the month-navigation buttons and center the title when another control sets `viewDate`. */
   @property({ attribute: 'without-navigation', type: Boolean, reflect: true }) withoutNavigation = false;
+  /** Remove the whole header (navigation buttons and the month or year title), for an application that renders its own. */
+  @property({ attribute: 'without-header', type: Boolean, reflect: true }) withoutHeader = false;
   /** Show numbered week buttons in the month grid. Week one contains January 4. */
   @property({ attribute: 'show-week-numbers', type: Boolean, reflect: true }) showWeekNumbers = false;
   private _view: CalendarView = 'month';
@@ -371,6 +398,11 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
    * invalid tokens are ignored. An absent, throwing or unreadable result leaves just `day`. */
   @property({ attribute: false })
   dayParts?: (date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined;
+  /** Optional JavaScript renderer for content under each year-view mini-month heading, called with
+   *  a copy of the month's first day and a {@link LyraCalendarMonthContext}. The rendered block
+   *  describes the month's heading button. Return `null`/`undefined` for none; a throwing renderer
+   *  leaves that month without content. Default: unset (no content). */
+  @property({ attribute: false }) monthContent?: LyraCalendarMonthContent;
   /** Accessible name of the calendar (attribute `aria-label`). A host `aria-label` wins; when absent, the localized default label is used. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
   @state() private focusedDate = '';
@@ -401,6 +433,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     if (!this.dayContent) return undefined;
     try {
       const content = this.dayContent(new Date(date.getTime()), context);
+      return content === null || content === undefined || content === nothing || content === false || content === '' ? undefined : content;
+    } catch {
+      return undefined;
+    }
+  }
+  private renderMonthContent(month: Date, context: LyraCalendarMonthContext): unknown {
+    if (!this.monthContent) return undefined;
+    try {
+      const content = this.monthContent(new Date(month.getTime()), context);
       return content === null || content === undefined || content === nothing || content === false || content === '' ? undefined : content;
     } catch {
       return undefined;
@@ -487,6 +528,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private buckets?: [readonly CanonicalCalendarEvent[], Map<string, CanonicalCalendarEvent[]>];
   private cachedBuckets(events: readonly CanonicalCalendarEvent[]): Map<string, CanonicalCalendarEvent[]> { if (this.buckets?.[0] !== events) this.buckets = [events, this.bucketEventsByDate(events)]; return this.buckets[1]; }
   private bucketEventsByDate(events: readonly CanonicalCalendarEvent[]): Map<string, CanonicalCalendarEvent[]> { const buckets = new Map<string, CanonicalCalendarEvent[]>(); for (const event of events) { const bucket = buckets.get(event.date); if (bucket) bucket.push(event); else buckets.set(event.date, [event]); } return buckets; }
+  /** The caller's events of `year`, grouped by month index (input order, original identities). */
+  private eventsByMonth(year: number): CalendarEvent[][] {
+    const months: CalendarEvent[][] = Array.from({ length: 12 }, () => []);
+    const prefix = `${formatISO(localDate(year)).slice(0, 4)}-`;
+    for (const event of this.effectiveEvents) {
+      if (event.date.startsWith(prefix)) months[Number(event.date.slice(5, 7)) - 1]?.push(event.source);
+    }
+    return months;
+  }
   private agendaMemo?: { events: readonly CanonicalCalendarEvent[]; month: string; rows: readonly CanonicalCalendarEvent[] };
   private agendaEvents(events: readonly CanonicalCalendarEvent[], month: string): readonly CanonicalCalendarEvent[] {
     if (this.agendaMemo?.events !== events || this.agendaMemo.month !== month) {
@@ -580,7 +630,13 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
         }
       }, 'calendar-year-focus');
     }
-    if (changed.has('withoutNavigation') && this.withoutNavigation && this.shadowRoot?.activeElement?.matches('[part~="nav"]')) {
+    if (changed.has('withoutHeader') && this.withoutHeader && this.shadowRoot?.activeElement?.closest('[part~="header"]')) {
+      // The focused header control is about to unmount; keep focus inside the calendar.
+      const retainsFocus = captureFocusContinuity(this);
+      this.scheduleAfterUpdate(() => {
+        if (retainsFocus()) this.renderRoot.querySelector<HTMLElement>('[data-date][tabindex="0"], [part="month-select"], [part="agenda-event"]')?.focus({ preventScroll: true });
+      }, 'calendar-header-removal');
+    } else if (changed.has('withoutNavigation') && this.withoutNavigation && this.shadowRoot?.activeElement?.matches('[part~="nav"]')) {
       this.shadowRoot.querySelector<HTMLElement>('[part="title"]')?.focus({ preventScroll: true });
     }
   }
@@ -593,7 +649,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   }
   override adoptedCallback(): void { super.adoptedCallback(); this.announcements.adopted(); }
 
-  private renderHeader(title: string, canGoBack: boolean, canGoForward: boolean): TemplateResult {
+  private renderHeader(title: string, canGoBack: boolean, canGoForward: boolean): TemplateResult | typeof nothing {
+    if (this.withoutHeader) return nothing;
     const year = this.view === 'year';
     return html`<header part="header navigation">
       ${this.withoutNavigation ? nothing : html`<button part="nav previous-button" type="button" ?disabled=${!canGoBack}
@@ -620,6 +677,10 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const anchor = [this.focusedDate, this.value, today, formatISO(this.viewStart)].find(date =>
       parseISO(date)?.getFullYear() === year);
     const inputLimit = this.inputLimitMessage();
+    const monthEvents = this.monthContent ? this.eventsByMonth(year) : undefined;
+    const selectedDate = parseISO(this.value);
+    const valueMonth = selectedDate ? formatISO(selectedDate).slice(0, 7) : '';
+    const todayMonth = today.slice(0, 7);
 
     return html`<section aria-label=${label}>
       ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
@@ -629,9 +690,19 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
           const month = localDate(year, index, 1);
           const monthName = monthNameFormat.format(month);
           const weeks = monthMatrix(year, index, fdow);
+          const monthIso = formatISO(month);
+          const content = monthEvents ? this.renderMonthContent(month, Object.freeze({
+            date: monthIso,
+            today: monthIso.slice(0, 7) === todayMonth,
+            selected: monthIso.slice(0, 7) === valueMonth,
+            events: Object.freeze(monthEvents[index] ?? []),
+          })) : undefined;
+          const contentId = `month-content-${index}`;
           return html`<div part="year-month">
             <button type="button" part="month-select" aria-label=${this.localize('calendarOpenMonth', undefined, { month: monthName })}
+              aria-describedby=${content === undefined ? nothing : contentId}
               @click=${() => this.selectMonth(month)}>${monthFormat.format(month)}</button>
+            ${content === undefined ? nothing : html`<div part="month-content" id=${contentId}>${content}</div>`}
             <div part="grid" role="grid" aria-label=${monthName}>
               <div part="week" role="row">${weekdays.map((day, column) =>
                 html`<span part="weekday" role="columnheader" aria-label=${weekdayNames[column] ?? day}>${day}</span>`)}</div>

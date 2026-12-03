@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { raiseCompanionPeerFloors } from '../packages/lyra-ui/scripts/check-companion-peer-floors.mjs';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 import { checkNodeVersionAtRoot } from './check-node-version.mjs';
 import { parseReleaseTag } from './release-integrity.mjs';
@@ -242,6 +243,14 @@ async function main(argv) {
     const changelog = readFileSync(changelogPath, 'utf8');
     const normalized = normalizeReleaseChangelog(changelog, version);
     if (normalized !== changelog) writeFileSync(changelogPath, normalized);
+  }
+
+  // Changesets keeps an in-range companion peer floor, so raise each floor that does not export a
+  // companion subpath lyra-ui imports to the bumped companion version (resolvable only now).
+  const raisedFloors = await raiseCompanionPeerFloors(repoRoot);
+  for (const { name, from, to } of raisedFloors) console.log(`\n==> Raised ${name} peer floor: ${from} -> ${to}`);
+  if (raisedFloors.length && !released.some(({ name }) => name === PRIMARY_PACKAGE)) {
+    throw new Error(`${PRIMARY_PACKAGE} must be released with its raised companion peer floors; add a changeset for it.`);
   }
 
   run('pnpm', ['install']);

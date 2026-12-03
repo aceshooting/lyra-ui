@@ -35,24 +35,57 @@ export const styles = css`
   [part~='base']:where([data-arrow]) {
     overflow: visible;
   }
+  /* The pointer is two stacked triangles: a border-colored one the size of the arrow, and the
+     surface-colored one inset by the border width (45-degree sides, so the apex retreats by
+     border x sqrt(2)) that also erases the panel border where the pointer joins it. The arrow sits
+     past the panel's border box, so it needs no per-placement or per-direction rules: the
+     controller writes the physical left offset and which edge it hangs from. */
   [part~='arrow'] {
     --_lr-map-anchor-arrow-size: var(--lr-map-anchor-arrow-size, var(--lr-size-0-375rem));
+    --_lr-map-anchor-arrow-border: var(--lr-border-width-thin);
+    --_lr-map-anchor-arrow-inner: calc(var(--_lr-map-anchor-arrow-size) - 0.4142 * var(--_lr-map-anchor-arrow-border));
     position: absolute;
     width: calc(2 * var(--_lr-map-anchor-arrow-size));
     height: var(--_lr-map-anchor-arrow-size);
-    background: var(--lr-map-anchor-bg, var(--lr-color-surface-overlay));
     pointer-events: none;
     visibility: hidden;
   }
+  [part~='arrow']::before,
+  [part~='arrow']::after {
+    content: '';
+    position: absolute;
+  }
+  [part~='arrow']::before {
+    inset: 0;
+    background: var(--lr-color-border-subtle);
+  }
+  [part~='arrow']::after {
+    inline-size: calc(2 * var(--_lr-map-anchor-arrow-inner));
+    block-size: var(--_lr-map-anchor-arrow-inner);
+    inset-inline-start: calc(var(--_lr-map-anchor-arrow-size) - var(--_lr-map-anchor-arrow-inner));
+    background: var(--lr-map-anchor-bg, var(--lr-color-surface-overlay));
+  }
   [part~='arrow']:where([data-side='bottom']) {
-    bottom: calc(-1 * var(--_lr-map-anchor-arrow-size));
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    bottom: calc(-1 * (var(--_lr-map-anchor-arrow-size) + var(--_lr-map-anchor-arrow-border)));
     visibility: inherit;
   }
+  [part~='arrow']:where([data-side='bottom'])::before {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  [part~='arrow']:where([data-side='bottom'])::after {
+    inset-block-start: calc(-1 * var(--_lr-map-anchor-arrow-border));
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
   [part~='arrow']:where([data-side='top']) {
-    top: calc(-1 * var(--_lr-map-anchor-arrow-size));
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    top: calc(-1 * (var(--_lr-map-anchor-arrow-size) + var(--_lr-map-anchor-arrow-border)));
     visibility: inherit;
+  }
+  [part~='arrow']:where([data-side='top'])::before {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  [part~='arrow']:where([data-side='top'])::after {
+    inset-block-end: calc(-1 * var(--_lr-map-anchor-arrow-border));
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
   [part~='body'] {
     flex: 1 1 auto;

@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'اوږد کوډ د نحوي جوړښت له رنګین ښودلو پرته ښودل کېږي.',
   diffViewLabel: 'توپیر',
   stylePanelContrast: 'توپیر',
+  stylePanelContrastMore: 'لوړ تضاد',
   stylePanelMotion: 'خوځښت',
   stylePanelMotionReduce: 'کم خوځښت',
   stylePanelShape: 'بڼه',

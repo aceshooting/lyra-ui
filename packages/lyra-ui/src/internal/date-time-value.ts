@@ -14,8 +14,10 @@ interface DateTimeValue {
 const pattern = /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?)(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
 const day = 86_400_000;
 
-/** Local dates use a timezone-free numeric axis. In a zone, reject clock gaps and choose the
- * earlier occurrence of an ambiguous wall time. Explicit instant offsets retain their occurrence. */
+/** Local dates use a timezone-free numeric axis. Without a zone, an instant carrying `Z` or an
+ * explicit offset is projected to the browser's wall clock first, so it compares with local values.
+ * In a zone, reject clock gaps and choose the earlier occurrence of an ambiguous wall time.
+ * Explicit instant offsets retain their occurrence. */
 export function readDateTime(input: string, zone: string): DateTimeValue | undefined {
   const match = pattern.exec(input);
   if (!match || !isValidIsoDate(match[1]!)) return undefined;
@@ -24,6 +26,8 @@ export function readDateTime(input: string, zone: string): DateTimeValue | undef
   try {
     const offsetAt = zone ? offsetReader(zone) : () => 0;
     let milliseconds = suffix ? Date.parse(input) : wall;
+    // getTimezoneOffset() is minutes behind UTC at that instant, in the browser's own zone.
+    if (!zone && suffix) milliseconds -= new Date(milliseconds).getTimezoneOffset() * 60_000;
     if (zone && !suffix) {
       // Offsets on either side of the civil day include both sides of a transition, including
       // half-hour changes and skipped calendar days. Round-trip each proposed instant.

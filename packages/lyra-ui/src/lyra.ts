@@ -807,6 +807,7 @@ export type {
   LyraMapControlPosition,
   LyraMapControls, LyraMapGlobeControlOptions, LyraMapTerrainControlOptions, LyraMapProjectionChangeDetail, LyraMapTerrainChangeDetail,
   LyraMapLayersControlOptions, LyraMapLayerChoice, LyraMapLayerGroup, LyraMapLayerOverlay, LyraMapLayerChangeDetail,
+  LyraMapLayerIcon, LyraMapLayerPicker, LyraMapLayerStandalonePicker,
   LyraMapCameraInterruptDetail, LyraMapCameraInterruptReason,
   LyraMapLegendGradientTick,
   LyraMapNavigationControlOptions,
@@ -1684,6 +1685,8 @@ export type {
   LyraCalendarDayContext,
   LyraCalendarEventMap,
   LyraCalendarFirstDayOfWeek,
+  LyraCalendarMonthContent,
+  LyraCalendarMonthContext,
 } from './components/data/calendar/calendar.class.js';
 
 export type { LyraAppRailEventMap } from './components/layout/app-rail/app-rail.class.js';

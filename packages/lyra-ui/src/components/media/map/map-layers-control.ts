@@ -3,29 +3,79 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
+import {
+  projectIconPaint, type CanonicalIconPaint,
+  type LyraMapPointIconLineCap, type LyraMapPointIconLineJoin, type LyraMapPointIconMode,
+} from './map-descriptor-values.js';
+
+/**
+ * A decorative glyph beside a layer choice: the same SVG path record `point.icons` and legend
+ * entries accept (a point icon record can be passed as is), validated by the same rules.
+ */
+export interface LyraMapLayerIcon {
+  /** SVG path data only, at most 8192 characters. Markup, URLs and non-path commands are rejected. */
+  readonly path: string;
+  /** SVG [minX, minY, width, height]. Defaults to [0, 0, 24, 24]; dimensions must be positive. */
+  readonly viewBox?: readonly [number, number, number, number] | undefined;
+  /** Fill, stroke, or both in the choice `color` (or the text color). Defaults to fill. */
+  readonly mode?: LyraMapPointIconMode | undefined;
+  /** Stroke width in viewBox units, clamped to [0, 200]. Defaults to 2. */
+  readonly strokeWidth?: number | undefined;
+  readonly lineCap?: LyraMapPointIconLineCap | undefined;
+  readonly lineJoin?: LyraMapPointIconLineJoin | undefined;
+}
 
 /** An application-defined choice in a layer control. IDs are local to the choice group. */
 export interface LyraMapLayerChoice {
   readonly id: string;
   readonly label: string;
   readonly disabled?: boolean | undefined;
+  /** Optional decorative glyph shown before the label. */
+  readonly icon?: LyraMapLayerIcon | undefined;
+  /** Optional CSS color: paints `icon`, or a round swatch when no icon is given. */
+  readonly color?: string | undefined;
+}
+
+/**
+ * A secondary selection in its own disclosure. A single-choice picker (the default) shows radios
+ * and its selected `value` in the summary; `multiple: true` shows checkboxes for the `values` set.
+ */
+export interface LyraMapLayerPicker {
+  /** Summary and group name. Defaults to the owning entry's label. */
+  readonly label?: string | undefined;
+  /** Selected choice ID of a single-choice picker. */
+  readonly value?: string | undefined;
+  /** Use checkboxes and emit one change per toggled choice. */
+  readonly multiple?: boolean | undefined;
+  /** Selected choice IDs of a `multiple` picker. */
+  readonly values?: readonly string[] | undefined;
+  /** Disables every choice independently of the owning overlay, for example while it is hidden. */
+  readonly disabled?: boolean | undefined;
+  readonly choices: readonly LyraMapLayerChoice[];
 }
 
 /** An independently switchable overlay, with an optional secondary selection. */
 export interface LyraMapLayerOverlay extends LyraMapLayerChoice {
   readonly visible: boolean;
-  readonly picker?: {
-    readonly label: string;
-    readonly value?: string | undefined;
-    readonly choices: readonly LyraMapLayerChoice[];
-  } | undefined;
+  /** Omitted or `true`: the entry renders its visibility checkbox. */
+  readonly toggle?: true | undefined;
+  readonly picker?: LyraMapLayerPicker | undefined;
+}
+
+/** A picker without a visibility checkbox, for a setting such as a region tier or color scale. */
+export interface LyraMapLayerStandalonePicker extends LyraMapLayerChoice {
+  readonly toggle: false;
+  readonly visible?: undefined;
+  readonly picker: LyraMapLayerPicker;
 }
 
 export interface LyraMapLayerGroup {
   readonly id: string;
   readonly label: string;
-  readonly overlays: readonly LyraMapLayerOverlay[];
+  readonly overlays: readonly (LyraMapLayerOverlay | LyraMapLayerStandalonePicker)[];
 }
 
 /** Controlled selection. The author supplies the current values and applies user changes. */
@@ -42,15 +92,54 @@ export interface LyraMapLayersControlOptions {
 export type LyraMapLayerChangeDetail =
   | { readonly kind: 'basemap'; readonly id: string }
   | { readonly kind: 'overlay'; readonly id: string; readonly visible: boolean }
-  | { readonly kind: 'picker'; readonly id: string; readonly value: string };
+  | {
+    readonly kind: 'picker';
+    readonly id: string;
+    /** The chosen choice ID, or for a `multiple` picker the toggled one. */
+    readonly value: string;
+    /** `multiple` pickers only: whether `value` was checked or cleared. */
+    readonly selected?: boolean;
+    /** `multiple` pickers only: the requested selection after the toggle, in choice order. */
+    readonly values?: readonly string[];
+  };
+
+interface Choice {
+  readonly id: string;
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly icon?: CanonicalIconPaint;
+  readonly color?: string;
+}
+
+interface Picker {
+  readonly label: string;
+  readonly value?: string;
+  readonly multiple: boolean;
+  readonly values: readonly string[];
+  readonly disabled: boolean;
+  readonly choices: readonly Choice[];
+}
+
+interface Entry extends Choice {
+  /** Present only for a standalone picker. */
+  readonly toggle?: false;
+  readonly visible: boolean;
+  readonly picker?: Picker;
+}
+
+interface Group {
+  readonly id: string;
+  readonly label: string;
+  readonly overlays: readonly Entry[];
+}
 
 interface Layers {
   readonly position: LyraMapControlPosition;
   readonly label: string;
   readonly basemapLabel: string;
   readonly basemap?: string;
-  readonly basemaps: readonly LyraMapLayerChoice[];
-  readonly groups: readonly LyraMapLayerGroup[];
+  readonly basemaps: readonly Choice[];
+  readonly groups: readonly Group[];
   readonly disabled: boolean;
 }
 
@@ -80,8 +169,35 @@ function readChoices<T extends { id: string }>(
   return items;
 }
 
-function readChoice(entry: Record<string, unknown>, id: string, label: string): LyraMapLayerChoice {
-  return { id, label, disabled: readOwnDataValue(entry, 'disabled') === true };
+function readChoice(entry: Record<string, unknown>, id: string, label: string): Choice {
+  const rawIcon = readOwnDataValue(entry, 'icon');
+  const icon = isPlainDataRecord(rawIcon) ? projectIconPaint(rawIcon) : undefined;
+  const color = sanitizeCssColor(readOwnDataValue(entry, 'color'));
+  return { id, label, disabled: readOwnDataValue(entry, 'disabled') === true, ...(icon ? { icon } : {}), ...(color ? { color } : {}) };
+}
+
+function readPicker(picker: Record<string, unknown>, fallbackLabel: string): Picker | undefined {
+  const choices = readChoices(readOwnDataValue(picker, 'choices'), 16, readChoice);
+  if (!choices.length) return undefined;
+  const multiple = readOwnDataValue(picker, 'multiple') === true;
+  const known = new Set(choices.map(choice => choice.id));
+  const raw = readOwnDataValue(picker, 'values');
+  const selected = new Set<string>();
+  if (multiple && Array.isArray(raw)) {
+    const length = Math.min(readOwnArrayLength(raw) ?? 0, 64);
+    for (let index = 0; index < length; index++) {
+      const value = text(readOwnDataValue(raw, index));
+      if (value && known.has(value)) selected.add(value);
+    }
+  }
+  return {
+    label: text(readOwnDataValue(picker, 'label')) || fallbackLabel,
+    ...(multiple ? {} : selectedValue(picker, 'value')),
+    multiple,
+    values: choices.filter(choice => selected.has(choice.id)).map(choice => choice.id),
+    disabled: readOwnDataValue(picker, 'disabled') === true,
+    choices,
+  };
 }
 
 export function projectMapLayers(value: unknown, layersLabel: string, basemapLabel: string, disabled: boolean): Layers | undefined {
@@ -90,19 +206,15 @@ export function projectMapLayers(value: unknown, layersLabel: string, basemapLab
   const basemaps = readChoices(readOwnDataValue(value, 'basemaps'), 24, readChoice);
   const overlays = new Set<string>();
   const groups = readChoices(readOwnDataValue(value, 'groups'), 16, (group, id, label) => {
-    const entries = readChoices(readOwnDataValue(group, 'overlays'), 16, (entry, id, label): LyraMapLayerOverlay => {
-      const picker = readOwnDataValue(entry, 'picker');
-      const visible = readOwnDataValue(entry, 'visible') === true;
+    const entries = readChoices(readOwnDataValue(group, 'overlays'), 16, (entry, id, label): Entry | undefined => {
+      const rawPicker = readOwnDataValue(entry, 'picker');
+      const picker = isPlainDataRecord(rawPicker) ? readPicker(rawPicker, label) : undefined;
+      // A standalone picker has nothing to show without its choices.
+      const toggle = readOwnDataValue(entry, 'toggle') !== false;
+      if (!toggle && !picker) return undefined;
+      const visible = toggle && readOwnDataValue(entry, 'visible') === true;
       const choice = readChoice(entry, id, label);
-      if (!isPlainDataRecord(picker)) return { ...choice, visible };
-      const pickerLabel = text(readOwnDataValue(picker, 'label'));
-      const choices = readChoices(readOwnDataValue(picker, 'choices'), 16, readChoice);
-      return {
-        ...choice, visible,
-        ...(pickerLabel && choices.length
-          ? { picker: { label: pickerLabel, choices, ...selectedValue(picker, 'value') } }
-          : {}),
-      };
+      return { ...choice, ...(toggle ? {} : { toggle: false as const }), visible, ...(picker ? { picker } : {}) };
     }, overlays);
     return entries.length ? { id, label, overlays: entries } : undefined;
   });
@@ -130,10 +242,25 @@ function closeDisclosure(event: KeyboardEvent): void {
   details.querySelector('summary')?.focus({ preventScroll: true });
 }
 
+/** Decorative glyph or color swatch before a choice label; the label carries the meaning. */
+function choiceGlyph(choice: Choice): TemplateResult | typeof nothing {
+  const icon = choice.icon;
+  if (!icon && !choice.color) return nothing;
+  const style = styleMap(choice.color ? { color: choice.color } : {});
+  if (!icon) return html`<span class="map-layers-swatch" aria-hidden="true" style=${style}></span>`;
+  const [x, y, width, height] = icon.viewBox;
+  return html`<svg class="map-layers-icon" aria-hidden="true" focusable="false" style=${style}
+    viewBox=${`${x} ${y} ${width} ${height}`}><path d=${icon.path}
+      fill=${icon.mode === 'stroke' ? 'none' : 'currentColor'}
+      stroke=${icon.mode === 'fill' ? 'none' : 'currentColor'}
+      stroke-width=${icon.strokeWidth} stroke-linecap=${icon.lineCap} stroke-linejoin=${icon.lineJoin}></path></svg>`;
+}
+
 /** Mounts Lit-owned native controls as a regular peer corner child. */
 export class MapLayersControl {
   private root?: HTMLDivElement;
   private configuration?: Layers;
+  private outsideDocument?: Document;
 
   constructor(private readonly host: HTMLElement, private readonly change: (detail: LyraMapLayerChangeDetail) => void) {}
 
@@ -147,6 +274,7 @@ export class MapLayersControl {
   }
 
   onRemove(): void {
+    this.watchOutside(false);
     this.root?.remove();
     this.root = undefined;
   }
@@ -156,6 +284,22 @@ export class MapLayersControl {
     this.render();
   }
 
+  /** A press outside the open control closes it without moving focus, like a dropdown menu. */
+  private readonly closeOnOutsidePress = (event: Event): void => {
+    const root = this.root;
+    const details = root?.querySelector<HTMLDetailsElement>(':scope > details');
+    if (!root || !details?.open) { this.watchOutside(false); return; }
+    if (!event.composedPath().includes(root)) details.open = false;
+  };
+
+  private watchOutside(open: boolean): void {
+    const doc = open ? this.root?.ownerDocument : undefined;
+    if (this.outsideDocument === doc) return;
+    this.outsideDocument?.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
+    this.outsideDocument = doc;
+    doc?.addEventListener('pointerdown', this.closeOnOutsidePress, true);
+  }
+
   private notify(detail: LyraMapLayerChangeDetail): void {
     if (!this.root?.isConnected || this.configuration?.disabled) return;
     this.change(Object.freeze(detail));
@@ -163,38 +307,60 @@ export class MapLayersControl {
   }
 
   private radio(
-    choice: LyraMapLayerChoice, value: string | undefined, name: string, change: () => void, disabled = false,
+    choice: Choice, value: string | undefined, name: string, change: () => void, disabled = false,
   ): TemplateResult {
     return html`<label class="map-layers-option">
       <input type="radio" name=${name} .checked=${live(value === choice.id)} ?disabled=${disabled || choice.disabled}
         @change=${(event: Event) => { if ((event.currentTarget as HTMLInputElement).checked) change(); }}>
-      <span>${choice.label}</span>
+      ${choiceGlyph(choice)}<span>${choice.label}</span>
     </label>`;
   }
 
-  private overlay(entry: LyraMapLayerOverlay): TemplateResult {
-    const picker = entry.picker;
+  private checkbox(choice: Choice, checked: boolean, change: (checked: boolean) => void, disabled = false): TemplateResult {
+    return html`<label class="map-layers-option">
+      <input type="checkbox" .checked=${live(checked)} ?disabled=${disabled || choice.disabled}
+        @change=${(event: Event) => change((event.currentTarget as HTMLInputElement).checked)}>
+      ${choiceGlyph(choice)}<span>${choice.label}</span>
+    </label>`;
+  }
+
+  private picker(entry: Entry, picker: Picker): TemplateResult {
+    const disabled = entry.disabled || picker.disabled;
+    const current = picker.multiple ? undefined : picker.choices.find(choice => choice.id === picker.value);
+    const toggle = (choice: Choice, selected: boolean): void => {
+      const values = picker.choices
+        .filter(item => item.id === choice.id ? selected : picker.values.includes(item.id))
+        .map(item => item.id);
+      this.notify({ kind: 'picker', id: entry.id, value: choice.id, selected, values: Object.freeze(values) });
+    };
+    return html`<details class="map-layers-picker" ?data-standalone=${entry.toggle === false}
+      ?data-disabled=${disabled} @keydown=${closeDisclosure}>
+      <summary><span>${picker.label}</span>${current
+        ? html`<span class="map-layers-picker-value">${current.label}</span>` : nothing}</summary>
+      <fieldset>
+        <legend class="sr-only">${picker.label}</legend>
+        ${picker.multiple
+          ? repeat(picker.choices, choice => choice.id, choice =>
+            this.checkbox(choice, picker.values.includes(choice.id), checked => toggle(choice, checked), disabled))
+          : repeat(picker.choices, choice => choice.id, choice => this.radio(choice, picker.value, 'picker:' + entry.id,
+            () => this.notify({ kind: 'picker', id: entry.id, value: choice.id }), disabled))}
+      </fieldset>
+    </details>`;
+  }
+
+  private overlay(entry: Entry): TemplateResult {
     return html`<div>
-      <label class="map-layers-option">
-        <input type="checkbox" .checked=${live(entry.visible)} ?disabled=${entry.disabled}
-          @change=${(event: Event) => this.notify({ kind: 'overlay', id: entry.id, visible: (event.currentTarget as HTMLInputElement).checked })}>
-        <span>${entry.label}</span>
-      </label>
-      ${picker ? html`<details class="map-layers-picker" @keydown=${closeDisclosure}>
-        <summary>${picker.label}</summary>
-        <fieldset>
-          <legend class="sr-only">${picker.label}</legend>
-          ${repeat(picker.choices, choice => choice.id, choice => this.radio(choice, picker.value, 'picker:' + entry.id,
-            () => this.notify({ kind: 'picker', id: entry.id, value: choice.id }), entry.disabled))}
-        </fieldset>
-      </details>` : nothing}
+      ${entry.toggle === false ? nothing : this.checkbox(entry, entry.visible,
+        visible => this.notify({ kind: 'overlay', id: entry.id, visible }))}
+      ${entry.picker ? this.picker(entry, entry.picker) : nothing}
     </div>`;
   }
 
   private render(): void {
     const config = this.configuration;
     if (!this.root || !config) return;
-    render(html`<details ?inert=${config.disabled} @keydown=${closeDisclosure}>
+    render(html`<details ?inert=${config.disabled} @keydown=${closeDisclosure}
+      @toggle=${(event: Event) => { if (event.target === event.currentTarget) this.watchOutside((event.currentTarget as HTMLDetailsElement).open); }}>
       <summary part="layers-trigger">${config.label}</summary>
       <div part="layers-panel">
         ${config.basemaps.length ? html`<fieldset>

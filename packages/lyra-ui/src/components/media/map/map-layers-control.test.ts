@@ -1,4 +1,4 @@
-import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, fixtureCleanup, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
@@ -171,4 +171,82 @@ it('reserves the open corner for the legend at 320px in either direction and rem
   map.controls = { attribution: false, layers: false };
   await map.updateComplete;
   expect(root.querySelectorAll('[part="layers-control"]').length).to.equal(0);
+});
+
+const PIN = { path: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z', mode: 'stroke' as const };
+const settings = (pois: boolean, kinds: readonly string[], tier = 'auto'): LyraMapLayersControlOptions => ({
+  basemap: 'map',
+  basemaps: [{ id: 'map', label: 'Map', icon: PIN }, { id: 'satellite', label: 'Satellite' }],
+  groups: [{ id: 'overlays', label: 'Overlays', overlays: [
+    { id: 'regions', label: 'Regions', toggle: false, picker: { value: tier, choices: [
+      { id: 'auto', label: 'Automatic' }, { id: 'district', label: 'District' },
+    ] } },
+    { id: 'pois', label: 'Points of interest', visible: pois, picker: { label: 'Kinds', multiple: true, values: kinds, disabled: !pois,
+      choices: [{ id: 'shop', label: 'Shops', color: 'rgb(200, 0, 0)' }, { id: 'office', label: 'Offices', color: 'not a color' },
+        { id: 'museum', label: 'Museums', icon: { path: '<script>' } }] } },
+  ] }],
+});
+
+it('renders standalone, multiple and independently disabled pickers with glyphs and the current value', async () => {
+  const map = await mount(settings(false, ['shop', 'museum', 'ghost']));
+  const root = map.shadowRoot!;
+  root.querySelector<HTMLElement>('[part="layers-trigger"]')!.click();
+  const panel = root.querySelector<HTMLElement>('[part="layers-panel"]')!;
+  const [regions, kinds] = panel.querySelectorAll<HTMLDetailsElement>('details.map-layers-picker');
+  expect(regions!.closest('div')!.querySelectorAll('input[type="checkbox"]').length).to.equal(0);
+  expect(regions!.querySelector('summary')!.textContent).to.equal('RegionsAutomatic');
+  expect(kinds!.querySelector('summary')!.textContent).to.equal('Kinds');
+  expect(panel.querySelectorAll('input[name="basemap"]')[0]!.parentElement!.querySelectorAll('svg path').length).to.equal(1);
+  const boxes = () => [...kinds!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  expect(boxes().map(box => [box.checked, box.disabled])).to.deep.equal([[true, true], [false, true], [true, true]]);
+  const overlay = kinds!.parentElement!.querySelector<HTMLInputElement>(':scope > label input')!;
+  expect(overlay.disabled).to.equal(false);
+  const swatches = kinds!.querySelectorAll<HTMLElement>('.map-layers-swatch');
+  expect(swatches.length).to.equal(1);
+  expect(getComputedStyle(swatches[0]!).backgroundColor).to.equal('rgb(200, 0, 0)');
+  expect(kinds!.querySelectorAll('svg').length).to.equal(0);
+  await expect(map).to.be.accessible();
+
+  const changes: LyraMapLayerChangeDetail[] = [];
+  map.addEventListener('lr-map-layer-change', event => changes.push(event.detail));
+  map.controls = { attribution: false, layers: settings(true, ['shop', 'museum'], 'district') };
+  await map.updateComplete;
+  expect(regions!.querySelector('summary')!.textContent).to.equal('RegionsDistrict');
+  expect(boxes().map(box => box.disabled)).to.deep.equal([false, false, false]);
+  kinds!.querySelector('summary')!.click();
+  await focusByKeyboard(boxes()[1]!);
+  await sendKeys({ press: 'Space' });
+  expect(boxes()[1]!.checked).to.equal(false);
+  boxes()[0]!.click();
+  expect(boxes()[0]!.checked).to.equal(true);
+  regions!.querySelector('summary')!.click();
+  regions!.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+  expect(changes).to.deep.equal([
+    { kind: 'picker', id: 'pois', value: 'office', selected: true, values: ['shop', 'office', 'museum'] },
+    { kind: 'picker', id: 'pois', value: 'shop', selected: false, values: ['museum'] },
+    { kind: 'picker', id: 'regions', value: 'auto' },
+  ]);
+
+  map.dir = 'rtl';
+  await map.updateComplete;
+  const label = swatches[0]!.parentElement!.querySelector('span:not(.map-layers-swatch)')!;
+  await waitUntil(() => swatches[0]!.getBoundingClientRect().left > label.getBoundingClientRect().right - 1,
+    'the swatch leads the label at the inline start in RTL');
+});
+
+it('closes the open control on a press outside it, but not inside it', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const details = root.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const opened = oneEvent(details, 'toggle');
+  root.querySelector<HTMLElement>('[part="layers-trigger"]')!.click();
+  await opened;
+  const press = (target: EventTarget) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  press(root.querySelector('[part="layers-panel"] input')!);
+  expect(details.open).to.equal(true);
+  press(document.body);
+  expect(details.open).to.equal(false);
+  await oneEvent(details, 'toggle');
+  press(document.body);
+  expect(details.open).to.equal(false);
 });

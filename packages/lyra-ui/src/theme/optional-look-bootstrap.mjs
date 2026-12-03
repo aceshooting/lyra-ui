@@ -9,6 +9,22 @@
     directory = new URL(base, document.baseURI);
     if (!['http:', 'https:'].includes(directory.protocol) || !directory.pathname.endsWith('/')) return;
   } catch { return; }
+  // A build can publish content-hashed sheets: a JSON map from sheet key to URL replaces the
+  // directory, and a key absent from the map has no sheet.
+  let files;
+  try {
+    const parsed = JSON.parse(script.getAttribute('data-lr-optional-sheet-files') ?? 'null');
+    if (parsed && typeof parsed === 'object') files = parsed;
+  } catch { /* An invalid map keeps the directory. */ }
+  function sheetHref(key) {
+    if (!files) return new URL(`${key}.css`, directory).href;
+    const file = Object.hasOwn(files, key) ? files[key] : undefined;
+    if (typeof file !== 'string') return;
+    try {
+      const url = new URL(file, document.baseURI);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined;
+    } catch { return; }
+  }
 
   const axes = (script.getAttribute('data-lr-optional-sheets') ?? '').split(/\s+/).filter(Boolean);
   const oldLooks = !axes.length || script.hasAttribute('data-lr-optional-looks');
@@ -30,7 +46,8 @@
     ensureField(field, value) {
       const key = sheetKey(field, value);
       if (!key) return undefined;
-      const href = new URL(`${key}.css`, directory).href;
+      const href = sheetHref(key);
+      if (!href) return undefined;
       const previous = sheets.get(href);
       if (previous) return previous;
       const link = document.createElement('link');

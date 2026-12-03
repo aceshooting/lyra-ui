@@ -39,6 +39,13 @@ export interface LyraChartSeries {
   readonly bandPoints?: readonly LyraChartBandPoint[];
   /** Set false for a painted helper omitted from the legend, data table and accessible summary. */
   readonly legend?: boolean;
+  /**
+   * Set false so automatic linear axis bounds ignore this series: a fitted curve, band or reference
+   * marker still paints (clipped to the plot area) without stretching the axes past the remaining
+   * visible series. Explicit `min`/`max` still win; an axis whose visible series all opt out keeps
+   * its full extent. Logarithmic and category axes are unaffected.
+   */
+  readonly fitAxes?: boolean;
   readonly color?: string | readonly string[];
   readonly fill?: boolean;
   readonly width?: number;

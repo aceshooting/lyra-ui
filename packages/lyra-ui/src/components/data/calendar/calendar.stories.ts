@@ -200,3 +200,20 @@ export const YearOverview: Story = {
     </lr-calendar>
   `,
 };
+
+/** `monthContent` adds a summary line under each mini-month heading, which also describes the
+ *  heading button. `without-header` hides the calendar's own year title for an application header. */
+export const YearMonthSummaries: Story = {
+  render: () => html`
+    <h2>Training year 2026</h2>
+    <lr-calendar view="year" year="2026" first-day-of-week="mon" without-header aria-label="Training year 2026"
+      .events=${[
+        { date: '2026-03-16', title: 'Training' },
+        { date: '2026-03-23', title: 'Training' },
+        { date: '2026-09-07', title: 'Assessment' },
+      ]}
+      .monthContent=${(_month: Date, context: { events: readonly unknown[] }) =>
+        context.events.length ? `${context.events.length} sessions` : 'No sessions'}>
+    </lr-calendar>
+  `,
+};

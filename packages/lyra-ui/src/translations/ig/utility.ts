@@ -69,6 +69,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'A na-egosi koodu dị ogologo na-enweghị iji agba mee ka sintaksị ya pụta ìhè.',
   diffViewLabel: 'Ọdịiche',
   stylePanelContrast: 'Ọdịiche agba',
+  stylePanelContrastMore: 'Ọdịiche dị elu',
   stylePanelMotion: 'Mmegharị',
   stylePanelMotionReduce: 'Mmegharị belatara',
   stylePanelShape: 'Ọdịdị',

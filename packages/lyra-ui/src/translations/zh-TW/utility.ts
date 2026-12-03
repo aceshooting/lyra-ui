@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: '較長的程式碼會以不含語法醒目提示的方式顯示。',
   diffViewLabel: '差異',
   stylePanelContrast: '對比度',
+  stylePanelContrastMore: '高對比',
   stylePanelMotion: '動態效果',
   stylePanelMotionReduce: '減少動態效果',
   stylePanelShape: '形狀',

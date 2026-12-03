@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'ಉದ್ದವಾದ ಕೋಡ್ ಅನ್ನು ಸಿಂಟ್ಯಾಕ್ಸ್ ಹೈಲೈಟಿಂಗ್ ಇಲ್ಲದೆ ತೋರಿಸಲಾಗುತ್ತದೆ.',
   diffViewLabel: 'ವ್ಯತ್ಯಾಸ',
   stylePanelContrast: 'ವ್ಯತಿರಿಕ್ತತೆ',
+  stylePanelContrastMore: 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್',
   stylePanelMotion: 'ಚಲನೆ',
   stylePanelMotionReduce: 'ಕಡಿಮೆ ಚಲನೆ',
   stylePanelShape: 'ಆಕಾರ',

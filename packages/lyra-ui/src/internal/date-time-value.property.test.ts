@@ -25,3 +25,28 @@ it('rejects gaps, skipped dates and malformed offsets, and preserves both explic
   }
   expect(readDateTime('2024-02-29T12:00', 'Unknown/Zone')).to.equal(undefined);
 });
+
+it('reads an unzoned instant on the browser wall clock, whatever the machine zone', () => {
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+  fc.assert(fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), seconds => {
+    const at = new Date(seconds * 1000);
+    const resolved = readDateTime(at.toISOString(), '')!;
+    expect(resolved.date).to.equal(`${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`);
+    expect(resolved.time.slice(0, 5)).to.equal(`${pad(at.getHours())}:${pad(at.getMinutes())}`);
+    expect(readDateTime(resolved.value, '')!.milliseconds).to.equal(resolved.milliseconds);
+  }), propertyRuns());
+});
+
+it('projects unzoned Z and offset instants by the browser offset, not as UTC wall times', () => {
+  const original = Date.prototype.getTimezoneOffset;
+  Date.prototype.getTimezoneOffset = function () { return -120; };
+  try {
+    expect(readDateTime('2025-01-02T09:30:00Z', '')?.value).to.equal('2025-01-02T11:30');
+    expect(readDateTime('2025-01-02T09:30+05:00', '')?.value).to.equal('2025-01-02T06:30');
+    expect(readDateTime('2025-01-02T23:30:00.250Z', '')?.value).to.equal('2025-01-03T01:30:00.250');
+    expect(readDateTime('2025-01-02T11:30', '')?.milliseconds)
+      .to.equal(readDateTime('2025-01-02T09:30:00Z', '')?.milliseconds);
+  } finally {
+    Date.prototype.getTimezoneOffset = original;
+  }
+});

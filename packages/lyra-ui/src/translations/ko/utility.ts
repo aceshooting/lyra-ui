@@ -65,6 +65,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: '긴 코드는 구문 강조 없이 표시됩니다.',
   diffViewLabel: '차이',
   stylePanelContrast: '대비',
+  stylePanelContrastMore: '고대비',
   stylePanelMotion: '모션',
   stylePanelMotionReduce: '모션 줄이기',
   stylePanelShape: '모양',

@@ -80,6 +80,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Ilgas kodas rodomas be sintaksės paryškinimo.',
   diffViewLabel: 'Skirtumai',
   stylePanelContrast: 'Kontrastas',
+  stylePanelContrastMore: 'Didelis kontrastas',
   stylePanelMotion: 'Judesys',
   stylePanelMotionReduce: 'Sumažintas judesys',
   stylePanelShape: 'Forma',

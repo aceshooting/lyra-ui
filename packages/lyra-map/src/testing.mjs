@@ -268,7 +268,27 @@ export function createFakeLyraMapHost(options = {}) {
   }));
   let editing;
   let closing = false;
-  return Object.assign(host, {
+  // Mirrors lr-map's keyed overlay groups: the property value, then every group in ascending
+  // order and first-set sequence, merged into one frozen value that is stable until a change.
+  const groups = new Map();
+  let sequence = 0;
+  let revision = 0;
+  let base = { overlays: {}, images: [], styleOverrides: [] };
+  let cache;
+  const merged = () => {
+    const key = [base.overlays, base.images, base.styleOverrides, revision];
+    if (cache && cache.key.every((value, index) => value === key[index])) return cache.value;
+    const ordered = [...groups.values()].sort((x, y) => x.order - y.order || x.sequence - y.sequence).map(entry => entry.group);
+    const list = (own, pick) => Object.freeze([...(Array.isArray(own) ? own : []),
+      ...ordered.flatMap(group => { const value = pick(group); return Array.isArray(value) ? value : []; })]);
+    const value = Object.freeze({
+      overlays: Object.freeze({ sources: list(base.overlays?.sources, g => g.sources), layers: list(base.overlays?.layers, g => g.layers) }),
+      images: list(base.images, g => g.images), styleOverrides: list(base.styleOverrides, g => g.styleOverrides),
+    });
+    cache = { key, value };
+    return value;
+  };
+  return Object.defineProperties(Object.assign(host, {
     map, drawMode: 'none', drawingMeasurements: false, drawingSticky: false,
     drawingCompleteBehavior: 'clear', drawingFinishBehavior: 'clear', anchorLngLat: null,
     whenIdle: async () => {}, whenStyleReady: async () => {}, whenControlsReady: async () => {},
@@ -295,6 +315,20 @@ export function createFakeLyraMapHost(options = {}) {
       emit('lr-map-draw-cancel', { mode, phase: 'cancelled', vertices: Object.freeze([]), reason: 'cancel' });
       return true;
     },
+    setOverlayGroup(key, group, options = {}) {
+      if (typeof key !== 'string' || !key || group === null || typeof group !== 'object') return false;
+      const order = Number.isFinite(options?.order) ? options.order : 0;
+      const previous = groups.get(key);
+      if (previous?.group === group && previous.order === order) return true;
+      groups.set(key, { order, sequence: previous?.sequence ?? sequence++, group });
+      revision += 1;
+      return true;
+    },
+    removeOverlayGroup(key) {
+      if (!groups.delete(key)) return false;
+      revision += 1;
+      return true;
+    },
     closeAnchor() {
       const current = host.anchorLngLat;
       if (current == null || closing) return false;
@@ -307,5 +341,10 @@ export function createFakeLyraMapHost(options = {}) {
         return true;
       } finally { closing = false; }
     },
+  }), {
+    // Reads return the merged value the map would render; writes set the property value it merges into.
+    overlays: { enumerable: true, get: () => merged().overlays, set: value => { base = { ...base, overlays: value }; } },
+    images: { enumerable: true, get: () => merged().images, set: value => { base = { ...base, images: value }; } },
+    styleOverrides: { enumerable: true, get: () => merged().styleOverrides, set: value => { base = { ...base, styleOverrides: value }; } },
   });
 }

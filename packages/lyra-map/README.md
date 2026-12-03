@@ -344,6 +344,13 @@ Programmatic edits replay the supplied completed snapshot, including its supplie
 `closeAnchor()` emits cancelable `lr-map-anchor-close-request` before clearing the coordinate,
 then `lr-map-anchor-close` on acceptance. Each host owns its own state.
 
+The host also models the keyed overlay-group contract. `setOverlayGroup(key, group, { order })`
+and `removeOverlayGroup(key)` mirror the real return values. Reading `overlays`, `images` and
+`styleOverrides` returns what the map would render: the value you assigned, then each group's
+entries in ascending `order` and then first-set sequence, as a frozen value that stays identical
+until something changes. Assigning those properties sets the value the groups merge into. The fake
+does not check id uniqueness or admit entries.
+
 ## Right-to-left labels
 
 The pinned renderer includes Arabic shaping and bidirectional text layout. Mixed Arabic, Latin

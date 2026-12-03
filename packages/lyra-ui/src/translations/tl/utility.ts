@@ -70,6 +70,7 @@ const strings: LyraLocaleStrings = {
   diffViewHighlightLimit: 'Ipinapakita ang mahabang code nang walang pagha-highlight ng sintaks.',
   diffViewLabel: 'Diff',
   stylePanelContrast: 'Kontrast',
+  stylePanelContrastMore: 'Mataas na contrast',
   stylePanelMotion: 'Galaw',
   stylePanelMotionReduce: 'Bawas na galaw',
   stylePanelShape: 'Hugis',
