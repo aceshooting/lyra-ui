@@ -59,3 +59,29 @@ test('scans the current directory by default and handles static CSSOM operations
   assert.equal(option.status, 2);
   assert.match(option.stderr, /Unknown option --unknown/);
 });
+
+test('knows every documented theme input and the tokens installed companion packages declare', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-companions-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const run = () => spawnSync(process.execPath, [cli, 'check-tokens', 'app'], { cwd, encoding: 'utf8' });
+  mkdirSync(join(cwd, 'app'));
+  writeFileSync(join(cwd, 'app', 'theme.css'), `:root {
+    --lr-theme-border-radius-container: 1rem;
+    --lr-theme-form-control-radius: 0.5rem;
+    --lr-theme-table-row-height: 2rem;
+    --lr-theme-font-family-heading: serif;
+    --lr-theme-space-xs: 0.2rem;
+    --lr-companion-heading-size: var(--lr-font-size-lg);
+  }`);
+  const before = run();
+  assert.equal(before.status, 1, before.stderr);
+  assert.doesNotMatch(before.stderr, /--lr-theme-/);
+  assert.match(before.stderr, /Unknown token --lr-companion-heading-size/);
+  const companion = join(cwd, 'node_modules', '@aceshooting', 'lyra-gen');
+  mkdirSync(companion, { recursive: true });
+  writeFileSync(join(companion, 'package.json'), JSON.stringify({ name: '@aceshooting/lyra-gen', customElements: 'custom-elements.json', exports: { './package.json': './package.json', './custom-elements.json': './custom-elements.json' } }));
+  writeFileSync(join(companion, 'custom-elements.json'), JSON.stringify({ modules: [{ declarations: [{ cssProperties: [{ name: '--lr-companion-heading-size' }] }] }] }));
+  const after = run();
+  assert.equal(after.status, 0, after.stderr);
+  assert.match(after.stdout, /Checked 1 file\(s\), found 0 unknown/);
+});

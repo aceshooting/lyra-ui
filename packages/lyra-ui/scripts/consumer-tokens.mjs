@@ -1,6 +1,6 @@
 import { globSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 
 const usage = `Usage: lyra-ui check-tokens [path or glob ...]
 Check CSS, TypeScript and HTML for unknown Lyra custom property names.
@@ -10,6 +10,32 @@ With no arguments, scan the current directory. Exit 1 for findings, 2 for input 
 const extensions = new Set(['.css', '.ts', '.tsx', '.html']);
 const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
+// Companion packages that declare their own --lr-* custom properties in a custom-elements manifest.
+const companions = ['@aceshooting/lyra-gen', '@aceshooting/lyra-docs', '@aceshooting/lyra-map', '@aceshooting/lyra-3d', '@aceshooting/lyra-flags'];
+
+function manifestProperties(manifest, tokens) {
+  for (const module of manifest.modules ?? []) {
+    for (const declaration of module.declarations ?? []) {
+      for (const property of declaration.cssProperties ?? []) if (typeof property.name === 'string') tokens.add(property.name);
+    }
+  }
+}
+
+/** The tokens of each companion installed beside the application or beside this package. */
+function companionTokens(tokens) {
+  const resolvers = [createRequire(join(process.cwd(), 'package.json')), createRequire(import.meta.url)];
+  for (const name of companions) {
+    for (const require of resolvers) {
+      let packageFile;
+      try { packageFile = require.resolve(`${name}/package.json`); } catch { continue; }
+      const metadata = JSON.parse(readFileSync(packageFile, 'utf8'));
+      if (typeof metadata.customElements === 'string') {
+        try { manifestProperties(JSON.parse(readFileSync(join(dirname(packageFile), metadata.customElements), 'utf8')), tokens); } catch { /* A companion without a readable manifest declares no tokens. */ }
+      }
+      break;
+    }
+  }
+}
 
 function inventory() {
   const require = createRequire(import.meta.url);
@@ -19,18 +45,25 @@ function inventory() {
     const meta = group.$extensions?.['com.aceshooting.lyra'];
     if (meta?.cssCustomProperty) tokens.add(meta.cssCustomProperty);
     if (meta?.compatibility?.name) tokens.add(meta.compatibility.name);
+    // The documented --lr-theme-* input that feeds a resolved token.
+    if (meta?.themeInput) tokens.add(meta.themeInput);
     // A group can also be a token, e.g. color.text alongside color.text.quiet.
     if (group.$root) visit(group.$root);
     for (const [key, value] of Object.entries(group)) {
       if (!key.startsWith('$') && value && typeof value === 'object') visit(value);
     }
   };
-  visit(read('design-tokens.json'));
-  for (const module of read('custom-elements.slim.json').modules) {
-    for (const declaration of module.declarations ?? []) {
-      for (const property of declaration.cssProperties ?? []) tokens.add(property.name);
-    }
+  const design = read('design-tokens.json');
+  visit(design);
+  // Looks and option presets write theme inputs that no single resolved token names.
+  for (const look of Object.values(design.$extensions?.['com.aceshooting.lyra.looks']?.definitions ?? {})) {
+    for (const name of Object.keys(look.tokens ?? {})) tokens.add(name);
   }
+  for (const group of Object.values(design.$extensions?.['com.aceshooting.lyra.options']?.presets ?? {})) {
+    for (const preset of Object.values(group)) for (const name of Object.keys(preset)) tokens.add(name);
+  }
+  manifestProperties(read('custom-elements.slim.json'), tokens);
+  companionTokens(tokens);
   return [...tokens].sort();
 }
 
