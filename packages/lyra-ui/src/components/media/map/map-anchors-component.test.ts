@@ -184,6 +184,13 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     };
     await waitUntil(() => clearance() < 60 && getComputedStyle(base(anchor).querySelector('[part~="arrow"]')!).visibility === 'visible', 'arrow at the shifted edge');
     expect(clearance()).to.be.at.least(39);
+    anchor.arrowPadding = 8;
+    await waitUntil(() => clearance() < 39, 'arrow uses the default clearance');
+    const defaultClearance = clearance();
+    anchor.arrowPadding = 40;
+    await waitUntil(() => clearance() >= 39, 'configured clearance is restored');
+    anchor.arrowPadding = Number.POSITIVE_INFINITY;
+    await waitUntil(() => Math.abs(clearance() - defaultClearance) < 1, 'non-finite padding uses the default');
   });
 
   it('adds no box, accessibility node, event or z-index change to a map without child anchors', async () => {

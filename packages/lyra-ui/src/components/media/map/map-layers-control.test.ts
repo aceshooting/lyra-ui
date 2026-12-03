@@ -213,7 +213,8 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
 
   const changes: LyraMapLayerChangeDetail[] = [];
   map.addEventListener('lr-map-layer-change', event => changes.push(event.detail));
-  map.controls = { attribution: false, layers: settings(true, ['shop', 'museum'], 'district') };
+  const selectedKinds = ['shop', 'museum'];
+  map.controls = { attribution: false, layers: settings(true, selectedKinds, 'district') };
   await map.updateComplete;
   expect(regions!.querySelector('summary')!.textContent).to.equal('RegionsDistrict');
   expect(boxes().map(box => box.disabled)).to.deep.equal([false, false, false]);
@@ -222,6 +223,13 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   await focusByKeyboard(boxes()[1]!);
   await sendKeys({ press: 'Space' });
   expect(boxes()[1]!.checked).to.equal(false);
+  const choice = changes[0];
+  if (choice?.kind !== 'picker' || !('values' in choice)) throw new Error('Expected a multiple-picker change.');
+  expect(Object.isFrozen(choice)).to.equal(true);
+  expect(Object.isFrozen(choice.values)).to.equal(true);
+  expect(choice.values === selectedKinds).to.equal(false);
+  expect(selectedKinds).to.deep.equal(['shop', 'museum']);
+  selectedKinds.push('office');
   boxes()[0]!.click();
   expect(boxes()[0]!.checked).to.equal(true);
   regions!.querySelector('summary')!.click();

@@ -2731,6 +2731,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     'lr-map-pointer-move',
     'lr-map-contextmenu',
     'lr-map-coordinate-copy',
+    'lr-map-layer-change',
     'lr-map-pick',
     'lr-map-anchor-close', 'lr-map-anchor-disconnect',
     'lr-map-draw-start', 'lr-map-draw-change', 'lr-map-draw-complete', 'lr-map-draw-cancel', 'lr-map-draw-vertex-end',

@@ -377,9 +377,9 @@ const bundleEntries = {
     // worker and all other chunks at their previous sizes (2,668,756 bytes in total).
     // Coordinate actions load their menu, items and popover on demand. Along with the map layer
     // controls and hover readout, this brings the full v6 graph to 2,832,334 bytes in 35 files.
-    // The layer pickers, custom icons and anchor styling bring the same 35-file graph
-    // to 2,835,325 raw bytes. The next 64-byte boundary is 2,835,328.
-    maxRawBytes: 2_835_328,
+    // The layer pickers, immutable layer-change events, custom icons and anchor styling bring
+    // the same 35-file graph to 2,835,345 raw bytes. The next 64-byte boundary is 2,835,392.
+    maxRawBytes: 2_835_392,
   },
   graph: {
     fixture: 'optional',
