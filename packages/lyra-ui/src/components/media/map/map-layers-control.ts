@@ -6,8 +6,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
-import { projectIconPaint, type CanonicalIconPaint } from './map-descriptor-values.js';
-import type { LyraMapPointIconLineCap, LyraMapPointIconLineJoin, LyraMapPointIconMode } from './map.class.js';
+import { projectIconPaint, type CanonicalIconPaint, type LyraMapPointIconLineCap,
+  type LyraMapPointIconLineJoin, type LyraMapPointIconMode } from './map-descriptor-values.js';
 
 /**
  * A decorative glyph beside a layer choice: the same SVG path record `point.icons` and legend

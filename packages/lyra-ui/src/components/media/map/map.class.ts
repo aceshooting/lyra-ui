@@ -195,7 +195,9 @@ import type { CanonicalMapExternalLayer, LyraMapExternalDataLayer, LyraMapLabelO
 import type { CanonicalChoroplethNoData, CanonicalMapChoropleth, CanonicalMapDataLayer, CanonicalPointIcon,
   NormalizedClusterOptions } from './map-data-layer-runtime.js';
 import { boundedLegendText, boundedOwnArrayLength, DEFAULT_ICON_STROKE_WIDTH, DEFAULT_ICON_VIEW_BOX, isRuntimeArray, isUnsafeDescriptor,
-  normalizeMapLegendGradient, optionalDescriptorValue, projectIconPaint } from './map-descriptor-values.js';
+  normalizeMapLegendGradient, optionalDescriptorValue, projectIconPaint, type LyraMapPointIconLineCap,
+  type LyraMapPointIconLineJoin, type LyraMapPointIconMode } from './map-descriptor-values.js';
+export type { LyraMapPointIconLineCap, LyraMapPointIconLineJoin, LyraMapPointIconMode } from './map-descriptor-values.js';
 export type { LyraMapVectorPaintProperty, LyraMapVectorLayoutProperty, LyraMapVectorStyleExpression,
   LyraMapVectorNumericValue, LyraMapVectorColorValue, LyraMapVectorPaint, LyraMapVectorLayout } from './map-vector-style.js';
 export type { LyraMapSourceCoordinates, LyraMapLabelValue, LyraMapLabelOptions, LyraMapLabelAnchor, LyraMapTileSource,
@@ -1002,13 +1004,6 @@ export interface LyraMapPointRadiusOptions {
   /** Radius for invalid feature values or unusable scales. Defaults to 5; clamped to [0, 200]. */
   readonly fallback?: number | undefined;
 }
-
-/** How a point icon's path is painted. The existing filled-path behavior remains the default. */
-export type LyraMapPointIconMode = 'fill' | 'stroke' | 'fill-stroke';
-/** Shape of an open point-icon stroke's endpoints. */
-export type LyraMapPointIconLineCap = 'butt' | 'round' | 'square';
-/** Shape where point-icon stroke segments meet. */
-export type LyraMapPointIconLineJoin = 'miter' | 'round' | 'bevel';
 
 /** A category's SVG path, rasterized locally without parsing markup or fetching resources. */
 export interface LyraMapPointIcon {

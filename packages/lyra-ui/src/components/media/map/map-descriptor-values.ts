@@ -105,6 +105,13 @@ export const DEFAULT_ICON_STROKE_WIDTH = 2;
 const ICON_PATH_GRAMMAR = /^[MmLlHhVvCcSsQqTtAaZz\d.eE+,\s-]+$/u;
 const MAX_ICON_PATH_LENGTH = 8192;
 
+/** How a point icon's path is painted. The existing filled-path behavior remains the default. */
+export type LyraMapPointIconMode = 'fill' | 'stroke' | 'fill-stroke';
+/** Shape of an open point-icon stroke's endpoints. */
+export type LyraMapPointIconLineCap = 'butt' | 'round' | 'square';
+/** Shape where point-icon stroke segments meet. */
+export type LyraMapPointIconLineJoin = 'miter' | 'round' | 'bevel';
+
 /**
  * Descriptor-safe projection of one hostile-input icon record, minus the point layer's category
  * key. Returns undefined for anything unusable so each caller decides what an omission means —
