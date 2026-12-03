@@ -12,6 +12,6 @@ The standalone control budgets also account for combobox query handling, gauge l
 
 The full and core theme stylesheets now carry the shape, elevation, locale typography and chart palette presets, so pages can apply them before JavaScript runs. After grouping identical palette declarations, the two sheets measure 15,374 and 12,541 gzip bytes. Composed stylesheet totals include the same preset rules.
 
-The editor archive includes metadata for the new APIs. The translations archive includes their localized strings. The CDN distributes the controls, theme styles and compact flag URL resolver. The map testing subpath ships its fake map, markers, popups and host alongside the production map entry points. The 3D archive includes the graph label contrast and panorama visibility updates.
+The editor archive includes metadata for the new APIs, including ten label and required-marker styling properties on the date-time field. It measures 2,097,732 packed and 11,152,338 unpacked bytes. The translations archive includes their localized strings. The CDN distributes the controls, theme styles and compact flag URL resolver. The map testing subpath ships its fake map, markers, popups and host alongside the production map entry points. The 3D archive includes the graph label contrast and panorama visibility updates.
 
 The UI package continues to require a download below 10 MB and at least a 25% unpacked reduction from its historical size. Its file-count reserve remains seven files for the next component.
