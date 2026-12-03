@@ -106,6 +106,18 @@ test('anchors to active document metadata when templates, comments or raw text c
   assert.equal(configured().transformIndexHtml(head + inert), head + '<script src="/lyra-theme-bootstrap.js"></script>' + inert);
 });
 
+test('preserves the head insertion point through quoted delimiters and incomplete markup', () => {
+  const prefix = '<head data-title="A > B"><meta charset="utf-8">';
+  const tag = '<script src="/lyra-theme-bootstrap.js"></script>';
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
+  for (const partial of ['<!-- note ', '<STYLE>example ', '<script title="unfinished ']) {
+    assert.equal(configured().transformIndexHtml(prefix + partial + policy), prefix + tag + partial + policy);
+  }
+  for (const inert of ['<!-- note --!>', '<!-->', '<title>😀 </style></TITLE >', '<template><template>' + policy + '</template></template>']) {
+    assert.equal(configured().transformIndexHtml(prefix + inert + policy), prefix + inert + policy + tag);
+  }
+});
+
 test('falls back to the start of head, then to a head-prepend tag, without a charset declaration', () => {
   assert.match(configured().transformIndexHtml('<html><head lang="en"><title>x</title></head></html>'),
     /<head lang="en"><script src="\/lyra-theme-bootstrap\.js"><\/script><title>/);
@@ -141,7 +153,7 @@ test('exposes the composed script hash and an opt-in integrity attribute', () =>
   assert.equal(lyraThemeBootstrapIntegrity(composed), expected);
   assert.equal(configured().api.scriptIntegrity(), expected);
   assert.doesNotMatch(configured().transformIndexHtml(page), /integrity=/);
-  assert.ok(configured({ integrity: true }).transformIndexHtml(page).includes(`<script src="/lyra-theme-bootstrap.js" integrity="${expected}">`));
+  assert.ok(configured({ integrity: true }).transformIndexHtml(page).includes(`<script src="/lyra-theme-bootstrap.js" integrity="${expected}" crossorigin="anonymous">`));
   assert.doesNotMatch(configured({ integrity: true, inline: true }).transformIndexHtml(page), /integrity=/);
 });
 
@@ -269,7 +281,9 @@ test('real Vite builds reference the content-named script and sheets it emitted'
   const html = assets.get('index.html');
   const [, script] = html.match(/<script src="\/app\/(assets\/lyra-theme-bootstrap-[^"]+\.js)"/) ?? [];
   assert.ok(script, html);
-  assert.equal(assets.get(script), composed);
+  assert.equal(lyraThemeBootstrapIntegrity(assets.get(script)), plugin.api.scriptIntegrity());
+  assert.ok(assets.get(script).includes(composed));
+  assert.ok(assets.get(script).includes('optional-look-loader'));
   assert.ok(html.includes(`integrity="${plugin.api.scriptIntegrity()}"`));
   const files = JSON.parse(html.match(/data-lr-optional-sheet-files="([^"]*)"/)[1].replace(/&quot;/g, '"'));
   assert.deepEqual(Object.keys(files), ['density']);
@@ -316,4 +330,19 @@ test('serves exactly the requested granular sheets and emits matching production
   }
   configured({ optionalSheets: true }, { build: { ssr: true } })
     .generateBundle.call({ emitFile: () => assert.fail('SSR emitted a browser asset') });
+});
+
+test('resolves built script and sheet URLs relative to nested HTML and preserves the inline CSP digest across line endings', () => {
+  const before = join(scratch, 'windows-before.js');
+  writeFileSync(before, 'globalThis.a = 1;\r\nglobalThis.b = 2;\r');
+  const plugin = configured({ before, optionalSheets: ['density'], integrity: true }, { base: './' });
+  const emitted = bundle(plugin);
+  const output = plugin.transformIndexHtml(page, { path: '/examples/nested/index.html' });
+  assert.ok(output.includes('src="../../assets/lyra-theme-bootstrap-hash.js"'));
+  assert.ok(output.includes('&quot;density&quot;:&quot;../../assets/lyra-density-hash.css&quot;'));
+  const inline = configured({ before, optionalSheets: ['density'], inline: true }).transformIndexHtml(page);
+  const text = inline.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
+  assert.ok(!text.includes('\r'));
+  assert.equal(lyraThemeBootstrapIntegrity(text), plugin.api.scriptIntegrity());
+  assert.equal(text, emitted[0].source);
 });

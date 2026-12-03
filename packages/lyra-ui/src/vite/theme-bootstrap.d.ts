@@ -72,7 +72,7 @@ export interface LyraThemeBootstrapPlugin {
       ) => void): unknown;
     };
   }): void;
-  transformIndexHtml(html: string): string | {
+  transformIndexHtml(html: string, context?: { path: string }): string | {
     html: string;
     tags: { tag: 'script'; attrs: Record<string, string>; children?: string; injectTo: 'head-prepend' }[];
   };
