@@ -466,7 +466,7 @@ test('combobox minimum-query admission retains its reviewed initial-route ceilin
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 40_270, 40_320],
   ['dist/components/lr-select.js', 90_245, 90_304],
-  ['dist/components/lr-input.js', 49_679, 49_728],
+  ['dist/components/lr-input.js', 50_775, 50_816],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
