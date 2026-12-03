@@ -226,7 +226,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-pan-zoom"></a>`lr-pan-zoom` | media | `import '@aceshooting/lyra-ui/components/lr-pan-zoom.js';` | none | none | none | 37.5 KiB |
 | <a id="lr-path-strip"></a>`lr-path-strip` | retrieval | `import '@aceshooting/lyra-ui/components/lr-path-strip.js';` | none | `lr-scroller` | none | 38.3 KiB |
 | <a id="lr-pdf-viewer"></a>`lr-pdf-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-pdf-viewer.js';` | `pdfjs-dist` | `lr-highlight-layer`, `lr-virtual-list` | none | 79.1 KiB |
-| <a id="lr-period-picker"></a>`lr-period-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-period-picker.js';` | none | `lr-date-picker`, `lr-known-date` | `lr-time-input` | 116.2 KiB |
+| <a id="lr-period-picker"></a>`lr-period-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-period-picker.js';` | none | `lr-date-picker`, `lr-known-date` | `lr-time-input` | 116.3 KiB |
 | <a id="lr-permission-grant"></a>`lr-permission-grant` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-permission-grant.js';` | none | `lr-button` | none | 40.2 KiB |
 | <a id="lr-permission-rules"></a>`lr-permission-rules` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-permission-rules.js';` | none | none | none | 32 KiB |
 | <a id="lr-phone-input"></a>`lr-phone-input` | forms | `import '@aceshooting/lyra-ui/components/lr-phone-input.js';` | none | `lr-flag` | `lr-skeleton` | 58.1 KiB |

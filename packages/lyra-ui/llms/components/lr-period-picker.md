@@ -80,8 +80,12 @@ its rows, through the shared `calendarWeekLabel` message), `Mon 30 Nov 2026`, a 
 a custom period, and "All time".
 
 **Interaction:** one pick commits and closes for year, month, week and day; All time commits on
-press; a custom range commits on Apply. Previous and next move the period by its own length (a
-custom range by its length in days) and are unavailable for `all`. Each step is announced politely.
+press; a custom range commits on Apply. Each granularity opens on the period holding the current
+period's reported end (after `to-date`, clamped to `min`/`max`), and Custom range starts from its
+reported first and last day: with `to-date` on 20 Nov 2026, `year:2026` switches to November 2026,
+the week holding 20 Nov, or an applicable 1 Jan–20 Nov range. Previous and next move the period by
+its own length (a custom range by its length in days) and are unavailable for `all`. Each step is
+announced politely.
 The dialog focuses the pressed granularity on open; Escape and an outside press close it and return
 focus to the trigger. The step chevrons mirror under RTL through their wrapping parts.
 
