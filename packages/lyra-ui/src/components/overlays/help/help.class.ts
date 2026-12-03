@@ -69,10 +69,12 @@ export class LyraHelp extends LyraElement {
 
   /** Milliseconds a hover or keyboard focus waits before revealing the explanation. A blank or
    *  non-finite value keeps the `0` default. */
+  // numeric-guard-exempt: forwarded verbatim to the inner lr-popover, which guards it
   @property({ attribute: 'show-delay', converter: blankNumberConverter(0) }) showDelay = 0;
 
   /** Milliseconds the explanation stays open after the hover or focus that revealed it ends,
    *  giving a pointer time to reach the bubble. A blank or non-finite value keeps the `0` default. */
+  // numeric-guard-exempt: forwarded verbatim to the inner lr-popover, which guards it
   @property({ attribute: 'hide-delay', converter: blankNumberConverter(0) }) hideDelay = 0;
 
   /** With `hover` in `trigger`, renders an invisible bridge across the gap between the trigger and
