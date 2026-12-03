@@ -180,7 +180,59 @@ window.fixture = {
   async run(name) {
     const startErrors = errors.length;
     const startReadiness = initialReadiness.length;
-    if (name === 'prepared-canvas-identity') {
+    if (name === 'geolocation-event-payloads') {
+      const m = await make(base());
+      const descriptor = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+      const permissions = Object.getOwnPropertyDescriptor(navigator, 'permissions');
+      const coords = { longitude: 2, latitude: 1, accuracy: 8500 };
+      const timestamp = 123456789;
+      class Position {
+        get coords() { return coords; }
+        get timestamp() { return timestamp; }
+      }
+      class PositionError {
+        get code() { return 1; }
+        get message() { return 'Synthetic permission denial'; }
+      }
+      const position = new Position();
+      const error = new PositionError();
+      assert(!Object.keys(position).length && !Object.keys(error).length, 'fixtures expose payloads through prototype getters');
+      let response = position;
+      try {
+        Object.defineProperty(navigator, 'permissions', { configurable: true, value: undefined });
+        Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+          getCurrentPosition(resolve, reject) {
+            queueMicrotask(() => response === error ? reject(error) : resolve(position));
+          },
+        } });
+        const control = new engine.GeolocateControl();
+        m.addControl(control);
+        const button = '.maplibregl-ctrl-geolocate';
+        await until(() => m.getContainer().querySelector(button), 'geolocation control setup');
+        const locate = async (type) => {
+          let event;
+          control.once(type, (next) => { event = next; });
+          assert(control.trigger(), 'geolocation control accepts a request');
+          await until(() => event, type);
+          assert(event.target === control && event.type === type, type + ' retains its control target and type');
+          return event;
+        };
+        const success = await locate('geolocate');
+        assert(success.coords === coords && success.timestamp === timestamp, 'geolocate preserves coordinates and timestamp');
+        m.setMaxBounds([[-5, -5], [0, 0]]);
+        const outside = await locate('outofmaxbounds');
+        assert(outside.coords === coords && outside.timestamp === timestamp, 'outofmaxbounds preserves coordinates and timestamp');
+        response = error;
+        const denied = await locate('error');
+        assert(denied.code === error.code && denied.message === error.message, 'error preserves denial code and message');
+      } finally {
+        if (descriptor) Object.defineProperty(navigator, 'geolocation', descriptor);
+        else delete navigator.geolocation;
+        if (permissions) Object.defineProperty(navigator, 'permissions', permissions);
+        else delete navigator.permissions;
+        remove(m);
+      }
+    } else if (name === 'prepared-canvas-identity') {
       const m = await make(base());
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4;
       const context = canvas.getContext('2d'); context.fillStyle = '#ff0000'; context.fillRect(0, 0, 4, 4);

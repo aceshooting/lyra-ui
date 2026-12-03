@@ -32,6 +32,7 @@ assert.deepEqual(provenance.changedSourceFiles, [
   'style/style.ts',
   'tile/tile.ts',
   'tile/tile_id.ts',
+  'ui/control/geolocate_control.ts',
   'ui/map.ts',
   'util/actor_messages.ts',
   'util/config.ts',

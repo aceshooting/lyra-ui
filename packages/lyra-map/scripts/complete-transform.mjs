@@ -199,6 +199,18 @@ export const completePlugin = {
         "    return config.REGISTERED_PROTOCOLS[url.substring(0, url.indexOf('://'))];",
         "    const protocol = url.substring(0, url.indexOf('://'));\n    return Object.hasOwn(config.REGISTERED_PROTOCOLS, protocol) ? config.REGISTERED_PROTOCOLS[protocol] : undefined;"
       );
+    if (rel === 'ui/control/geolocate_control.ts') {
+      // The event constructor copies own properties, while native geolocation exposes
+      // these attributes through prototype getters.
+      for (const type of ['geolocate', 'outofmaxbounds']) {
+        code = replace(code,
+          `new GeolocatePositionEvent('${type}', position)`,
+          `new GeolocatePositionEvent('${type}', {coords: position.coords, timestamp: position.timestamp})`);
+      }
+      code = replace(code,
+        "new GeolocateErrorEvent('error', error)",
+        "new GeolocateErrorEvent('error', {code: error.code, message: error.message})");
+    }
     code = transformMetadata(code, rel) ?? code;
     code = transformSpriteKeys(code, rel) ?? code;
     if (rel === 'webgl/draw/draw_terrain.ts') {

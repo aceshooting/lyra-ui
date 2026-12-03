@@ -186,6 +186,7 @@ async function positive(name) {
 }
 const results = [];
 const cases = process.env.MAP_TEST_CASES?.split(',') ?? [
+  'geolocation-event-payloads',
   'prepared-canvas-identity',
   'prepared-features-null-style',
   'built-in-mixed-direction-label',
