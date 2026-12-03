@@ -3439,6 +3439,49 @@ describe("goToPage", () => {
     }
   });
 
+  it("resolves true when the scroll keeps progressing for longer than the idle window before the page mounts", async () => {
+    const el = (await fixture(
+      html`<lr-pdf-viewer
+        style="--lr-pdf-viewer-height: 100px;"
+      ></lr-pdf-viewer>`
+    )) as LyraPdfViewer;
+    installFakeLoader(el, fakeDocument(30));
+    const restore = stubFetch();
+    try {
+      el.src = "https://example.test/report.pdf";
+      await waitFor(el, "lr-virtual-list");
+      const list = el.shadowRoot!.querySelector(
+        "lr-virtual-list"
+      ) as HTMLElement & {
+        overscan: number;
+        scrollToIndex: (index: number, options?: { align?: "start" | "end" | "auto"; behavior?: "auto" | "smooth" }) => void;
+      };
+      list.overscan = 0;
+      await twoFrames();
+      const base = list.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
+      const originalScrollTo = base.scrollTo.bind(base);
+      base.scrollTo = (() => {}) as typeof base.scrollTo;
+      try {
+        const started = Date.now();
+        const pending = el.goToPage(20);
+        // Progress events every 300ms keep the wait alive well past the 500ms idle window.
+        for (let i = 0; i < 4; i++) {
+          await new Promise((r) => setTimeout(r, 300));
+          list.dispatchEvent(new CustomEvent("lr-visible-range-change", { detail: { start: 19, end: 19 } }));
+        }
+        base.scrollTo = originalScrollTo;
+        list.scrollToIndex(19, { align: "start", behavior: "auto" });
+        expect(await pending).to.be.true;
+        expect(Date.now() - started).to.be.greaterThan(1000);
+        expect(el.page).to.equal(20);
+      } finally {
+        base.scrollTo = originalScrollTo;
+      }
+    } finally {
+      restore();
+    }
+  });
+
   it("resolves false via the fallback timeout when the target page never mounts at all", async () => {
     const el = (await fixture(
       html`<lr-pdf-viewer

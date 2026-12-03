@@ -77,6 +77,10 @@ export type LyraPdfViewerToolbar = 'standard' | 'compact';
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.25;
+/** Quiet period without visible-range progress after which a page-mount wait gives up. */
+const PAGE_MOUNT_IDLE_MS = 500;
+/** Absolute ceiling for a page-mount wait, however long the scroll keeps progressing. */
+const PAGE_MOUNT_MAX_MS = 10000;
 // Canvas backing-store ceilings (iOS Safari's per-canvas area); bigger pages render at lower resolution.
 const MAX_PDF_CANVAS_PIXELS = 16_777_216;
 const MAX_PDF_CANVAS_DIMENSION = 16_384;
@@ -993,7 +997,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   /** Sets `page` and resolves once the target page's canvas has actually mounted inside the
    *  virtualized list (bounded by a timeout, so a page that somehow never mounts can't hang this
-   *  promise forever). Resolves `false` without changing `page` for an out-of-range value, or while
+   *  promise forever; the wait ends after a quiet period with no scroll progress, so a long smooth
+   *  scroll through a large document still resolves `true`). Resolves `false` without changing `page` for an out-of-range value, or while
    *  a newly assigned `src` has not finished loading. */
   async goToPage(page: number): Promise<boolean> {
     const ready = this.currentDocument();
@@ -1014,22 +1019,30 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return new Promise((resolve) => {
       let settled = false;
       let timeoutId: number | undefined;
+      let hardTimeoutId: number | undefined;
       let cancel!: () => void;
       const finish = (mounted: boolean): void => {
         if (settled) return;
         settled = true;
         list.removeEventListener('lr-visible-range-change', onRange as EventListener);
         if (timeoutId !== undefined) view.clearTimeout(timeoutId);
+        if (hardTimeoutId !== undefined) view.clearTimeout(hardTimeoutId);
         this.pendingPageMountWaitCancels.delete(cancel);
         resolve(mounted);
       };
       const onRange = (): void => {
         if (this.pageCanvases.has(page)) finish(true);
+        else armIdle();
       };
       cancel = () => finish(false);
       this.pendingPageMountWaitCancels.add(cancel);
       list.addEventListener('lr-visible-range-change', onRange as EventListener);
-      timeoutId = view.setTimeout(() => finish(false), 500);
+      const armIdle = (): void => {
+        if (timeoutId !== undefined) view.clearTimeout(timeoutId);
+        timeoutId = view.setTimeout(() => finish(false), PAGE_MOUNT_IDLE_MS);
+      };
+      armIdle();
+      hardTimeoutId = view.setTimeout(() => finish(false), PAGE_MOUNT_MAX_MS);
     });
   }
 
