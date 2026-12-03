@@ -1,15 +1,29 @@
 /** Controls that only render once a document is open; the registration entry supplies their loaders. */
 const loaders = new Map<string, () => Promise<unknown>>();
+const inFlight = new Map<string, Promise<boolean>>();
 
 export function provideDocumentControls(entries: Readonly<Record<string, () => Promise<unknown>>>): void {
   for (const [name, load] of Object.entries(entries)) loaders.set(name, load);
 }
 
-export function loadDocumentControls(...names: string[]): Promise<unknown> {
+/**
+ * Loads each named control once. A loader is retired only after it succeeds; a failed load (an
+ * offline blip or a stale chunk after a deploy) keeps it, so the next request for that control
+ * retries instead of leaving it undefined for the page's lifetime. Concurrent requests share one
+ * attempt. Resolves `false` for a control whose load failed and `true` otherwise.
+ */
+export function loadDocumentControls(...names: string[]): Promise<boolean[]> {
   return Promise.all(names.map(name => {
+    const pending = inFlight.get(name);
+    if (pending) return pending;
     const load = loaders.get(name);
-    loaders.delete(name);
-    return Promise.resolve(load?.().catch(() => undefined));
+    if (!load) return Promise.resolve(true);
+    const attempt = Promise.resolve().then(load).then(() => {
+      if (loaders.get(name) === load) loaders.delete(name);
+      return true;
+    }, () => false).finally(() => { inFlight.delete(name); });
+    inFlight.set(name, attempt);
+    return attempt;
   }));
 }
 

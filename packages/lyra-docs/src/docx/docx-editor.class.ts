@@ -185,6 +185,8 @@ const colorPickerTag = unsafeStatic(tag('color-picker'));
 const popoverTag = unsafeStatic(tag('popover'));
 const inputTag = unsafeStatic(tag('input'));
 const checkboxTag = unsafeStatic(tag('checkbox'));
+/** Controls the open document's panels and dialogs render, loaded on demand. */
+const documentControls = ['checkbox', 'color-picker', 'swatch-picker', 'textarea'] as const;
 const textareaTag = unsafeStatic(tag('textarea'));
 const commandPaletteTag = unsafeStatic(tag('command-palette'));
 type EditorCommandPalette = HTMLElement & { open: boolean; openPalette(): void; close(): void };
@@ -907,7 +909,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         return refused('busy');
     }
     this.openInProgress = true;
-    void loadDocumentControls('checkbox', 'color-picker', 'swatch-picker', 'textarea');
+    void loadDocumentControls(...documentControls);
     this.localError = null;
     this.wasDisconnected = false;
     this.pendingAction = null;
@@ -2339,6 +2341,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private onToolbarPanelShow = (event: Event): void => {
     const panel = event.target as Element | null;
     if (panel?.localName !== tag('popover') || event.defaultPrevented) return;
+    // Retries a document control whose earlier load failed; a no-op once they are defined.
+    void loadDocumentControls(...documentControls);
     this.openPanelTrigger = panel.querySelector(':scope > [slot="trigger"]')?.id ?? null;
     for (const tooltip of this.renderRoot.querySelectorAll<HTMLElement & { open: boolean; hide(): Promise<void> }>(tag('tooltip')))
       if (tooltip.open) void tooltip.hide();

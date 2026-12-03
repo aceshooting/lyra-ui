@@ -14,6 +14,11 @@ function open(h: Harness, controller: AbortController, owned: () => boolean = ()
   return openEigenpalDocument({ mount: h.mount }, { kind: 'blank' }, { readOnly: false, signal: controller.signal }, owned, h.loader);
 }
 
+/** Advances mocked time in probe-sized steps, as a page that runs its timers on schedule does. */
+function advance(timers: { tick(ms: number): void }, ms: number) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 250) timers.tick(Math.min(250, ms - elapsed));
+}
+
 function assertSurfaceReleased(h: Harness, label: string) {
   assert.equal(h.destroyCount(), 1, label); assert.equal(h.removed(), true, label);
   assert.equal(h.viewportRemoves(), 1, label); assert.equal(h.child.inert, true, label);
@@ -100,14 +105,73 @@ test('an open that never becomes ready within its deadline fails and releases th
   const opening = open(h, new AbortController()).then(value => { outcome = value; });
   assert(await reached(polled.promise, opening), 'the open began waiting for the engine');
   const settle = () => new Promise(resolve => setImmediate(resolve));
-  context.mock.timers.tick(29_000);
+  advance(context.mock.timers, 29_000);
   await settle();
   assert.equal(outcome, 'pending', 'still waiting before the deadline');
   assert.equal(h.destroyCount(), 0);
-  context.mock.timers.tick(1_000);
+  advance(context.mock.timers, 1_000);
   await settle();
   assert.deepEqual(outcome, { ok: false, code: 'open-failed' });
   assertSurfaceReleased(h, 'deadline');
+});
+
+test('a slow open that keeps making progress outlives the stall limit and opens', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const h = harness(), polled = deferred<void>();
+  let state = loading(), outcome: unknown = 'pending';
+  h.engine.snapshot = () => { polled.resolve(); return state; };
+  const opening = open(h, new AbortController()).then(value => { outcome = value; });
+  assert(await reached(polled.promise, opening), 'the open began waiting for the engine');
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  // Bytes handed over, then a long first paint: each phase restarts the stall limit.
+  advance(context.mock.timers, 25_000);
+  state = { ...loading(), isLoading: false, isOpening: true } as unknown as Snapshot;
+  advance(context.mock.timers, 25_000);
+  h.emit('diagnostic', { kind: 'performance' });
+  advance(context.mock.timers, 25_000);
+  await settle();
+  assert.equal(outcome, 'pending', 'still opening after more than the stall limit in total');
+  state = { ...loading(), isLoading: false, isOpening: false, page: { total: 3 } } as unknown as Snapshot;
+  h.emit('change', { source: 'load' });
+  await settle();
+  assert.equal((outcome as unknown as { ok?: boolean }).ok, true);
+  assert.equal(h.destroyCount(), 0);
+  (outcome as unknown as { value: { destroy(): void } }).value.destroy();
+});
+
+test('an engine event settles the open without waiting for the fallback probe, which is coarse', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const delays: unknown[] = [], schedule = globalThis.setTimeout;
+  context.mock.method(globalThis, 'setTimeout', (...args: Parameters<typeof setTimeout>) => { delays.push(args[1]); return schedule(...args); });
+  const h = harness(), polled = deferred<void>();
+  let state = loading(), outcome: unknown = 'pending';
+  h.engine.snapshot = () => { polled.resolve(); return state; };
+  const opening = open(h, new AbortController()).then(value => { outcome = value; });
+  assert(await reached(polled.promise, opening), 'the open began waiting for the engine');
+  assert(delays.includes(250) && !delays.includes(16), 'the fallback probe is coarse, not a frame-rate loop');
+  state = { ...loading(), isLoading: false, page: { total: 1 } } as unknown as Snapshot;
+  h.emit('selectionChange');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((outcome as unknown as { ok?: boolean }).ok, true, 'the event alone completed the open');
+  (outcome as unknown as { value: { destroy(): void } }).value.destroy();
+});
+
+test('a page that cannot run timers on schedule does not spend the stall limit', async context => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const h = harness(), polled = deferred<void>();
+  let outcome: unknown = 'pending';
+  h.engine.snapshot = () => { polled.resolve(); return loading(); };
+  const opening = open(h, new AbortController()).then(value => { outcome = value; });
+  assert(await reached(polled.promise, opening), 'the open began waiting for the engine');
+  // A blocked main thread or a throttled background tab: the clock moves, the probe does not run.
+  context.mock.timers.setTime(Date.now() + 60_000);
+  context.mock.timers.tick(250);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(outcome, 'pending');
+  advance(context.mock.timers, 30_000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(outcome, { ok: false, code: 'open-failed' }, 'an engine idle on an attentive page still fails');
+  assertSurfaceReleased(h, 'stalled');
 });
 
 test('teardown releases every engine subscription and the surface even when each release throws', async () => {

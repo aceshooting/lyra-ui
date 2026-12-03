@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { replacementSearchIndex } from './editor-controls.js';
+import { loadDocumentControls, provideDocumentControls, replacementSearchIndex } from './editor-controls.js';
 const base = { query: 'cat', replacement: 'dog', before: ' ', after: ' ', matchCase: false,
   wholeWord: false, previousCount: 2, nextCount: 1, index: 0, truncated: false };
 
@@ -54,4 +54,28 @@ test('a replacement at the very edge of the excerpt has no word beside it on tha
   // "cat" ends the replacement with nothing after it, and starts it with nothing before it.
   assert.equal(replacementSearchIndex({ ...base, replacement: 'big cat', after: '', wholeWord: true, nextCount: 2 }), 1);
   assert.equal(replacementSearchIndex({ ...base, replacement: 'cat dog', before: '', wholeWord: true, nextCount: 2 }), 1);
+});
+
+test('a document control whose load fails is retried on the next request and retired once it loads', async () => {
+  let calls = 0, fail = true;
+  provideDocumentControls({ 'retry-control': async () => { calls++; if (fail) throw new Error('chunk unavailable'); } });
+  assert.deepEqual(await loadDocumentControls('retry-control'), [false]);
+  assert.deepEqual(await loadDocumentControls('retry-control'), [false], 'a failed load keeps its loader');
+  assert.equal(calls, 2);
+  fail = false;
+  assert.deepEqual(await loadDocumentControls('retry-control'), [true]);
+  assert.deepEqual(await loadDocumentControls('retry-control'), [true]);
+  assert.equal(calls, 3, 'a loaded control is not imported again');
+});
+
+test('concurrent requests share one load attempt, and a loader that throws synchronously counts as a failure', async () => {
+  let calls = 0;
+  provideDocumentControls({
+    'shared-control': () => { calls++; return new Promise(resolve => setTimeout(resolve, 1)); },
+    'throwing-control': () => { throw new Error('unavailable'); },
+  });
+  assert.deepEqual(await Promise.all([loadDocumentControls('shared-control'), loadDocumentControls('shared-control', 'throwing-control')]),
+    [[true], [true, false]]);
+  assert.equal(calls, 1);
+  assert.deepEqual(await loadDocumentControls('unprovided-control'), [true], 'a control without a loader is left to its page');
 });
