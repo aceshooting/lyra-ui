@@ -2,7 +2,7 @@ import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { helpIcon } from '../../../internal/icons.js';
 import { styles } from './help.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -20,6 +20,14 @@ import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.g
  * until a second activation, Escape, or a click outside; keyboard focus alone also reveals it
  * without moving focus, following the tooltip pattern, while pointer focus does not. Escape closes
  * it through the shared overlay manager and keeps focus on the trigger.
+ *
+ * `trigger` forwards the `<lr-popover>` trigger vocabulary (default `click focus`). Add `hover`
+ * (`trigger="hover focus click"`) to reveal on pointer rest as well: `show-delay` and `hide-delay`
+ * pace the reveal and the close, `hover-bridge` keeps the bubble reachable while the pointer
+ * crosses the gap onto it, and a click still pins it. `focus` stays keyboard-focus-only in every
+ * combination, and one touch tap is one opening: the tap's compatibility hover and its click never
+ * toggle each other closed. `group` makes help bubbles sharing a name mutually exclusive, so
+ * opening one closes the others.
  *
  * @customElement lr-help
  * @slot - The explanation shown in the popover.
@@ -53,13 +61,39 @@ export class LyraHelp extends LyraElement {
   @property({ reflect: true, converter: declaredDefaultConverter('top') })
   placement: Placement = 'top';
 
+  /** Space-separated interactions that open the explanation, with `<lr-popover>`'s `trigger`
+   *  vocabulary (`click`, `hover`, `focus`, `manual`). `focus` means keyboard focus only. A click
+   *  on a hover- or focus-revealed explanation pins it until a second click, Escape or a click
+   *  outside. */
+  @property({ converter: declaredDefaultConverter('click focus') }) trigger = 'click focus';
+
+  /** Milliseconds a hover or keyboard focus waits before revealing the explanation. A blank or
+   *  non-finite value keeps the `0` default. */
+  @property({ attribute: 'show-delay', converter: blankNumberConverter(0) }) showDelay = 0;
+
+  /** Milliseconds the explanation stays open after the hover or focus that revealed it ends,
+   *  giving a pointer time to reach the bubble. A blank or non-finite value keeps the `0` default. */
+  @property({ attribute: 'hide-delay', converter: blankNumberConverter(0) }) hideDelay = 0;
+
+  /** With `hover` in `trigger`, renders an invisible bridge across the gap between the trigger and
+   *  the bubble so a pointer travelling onto the explanation keeps it open. */
+  @property({ type: Boolean, attribute: 'hover-bridge', reflect: true }) hoverBridge = false;
+
+  /** Named document-wide group: opening one explanation closes any other open popover or help in
+   *  the same group. Empty (the default) keeps ordinary peer behaviour. */
+  @property() group = '';
+
   override render(): TemplateResult {
     // The popup carries the trigger's name, so it never announces as a generic "Popover".
     const name = this.label || this.localize('details');
     return html`<lr-popover
       part="popover"
       exportparts="popup, content"
-      trigger="click focus"
+      .trigger=${this.trigger}
+      .showDelay=${this.showDelay}
+      .hideDelay=${this.hideDelay}
+      .hoverBridge=${this.hoverBridge}
+      .group=${this.group}
       placement=${this.placement}
       .accessibleLabel=${name}
       ><lr-icon-button

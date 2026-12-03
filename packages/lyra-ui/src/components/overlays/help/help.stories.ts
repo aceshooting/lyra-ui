@@ -31,3 +31,22 @@ export const InStatAndCard: StoryObj = {
     </lr-card>
   </div>`,
 };
+
+/** Hover reveals the explanation as well as keyboard focus and click; the hover bridge keeps it
+ *  open while the pointer moves onto it, and the shared group keeps only one open at a time. */
+export const HoverInHeadings: StoryObj = {
+  render: () => html`<div style="display: grid; gap: var(--lr-space-s)">
+    <h3>
+      Revenue
+      <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help"
+        >Invoiced amounts net of refunds, in the reporting currency.</lr-help
+      >
+    </h3>
+    <h3>
+      Churn
+      <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help"
+        >Share of paying accounts that cancelled during the period.</lr-help
+      >
+    </h3>
+  </div>`,
+};
