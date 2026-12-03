@@ -1,0 +1,255 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { expect, fixture, html } from '@open-wc/testing';
+import '../../lr-date-time-input.js';
+import '../../../translations/fr/forms.js';
+import '../../../translations/fr/shared.js';
+
+it('submits one local or zoned value and restores defaults across profile changes', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input name="meeting" label="Meeting"
+    value="2024-10-27T01:30:00Z" time-zone="Europe/Paris"></lr-date-time-input></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  expect(new FormData(form).getAll('meeting')).to.deep.equal(['2024-10-27T01:30:00.000Z']);
+  expect(el.shadowRoot!.querySelector('lr-time-input')!.value).to.equal('02:30');
+  el.timeZone = 'America/New_York';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-date-input')!.value).to.equal('2024-10-26');
+  expect(el.shadowRoot!.querySelector('lr-time-input')!.value).to.equal('21:30');
+  el.value = '2024-03-10T02:30';
+  expect(el.validity.badInput).to.equal(true);
+  el.formStateRestoreCallback('2024-03-11T04:30:00Z', 'restore');
+  expect(el.value).to.equal('2024-03-11T04:30:00.000Z');
+  form.reset();
+  expect(el.value).to.equal('2024-10-27T01:30:00.000Z');
+  el.timeZone = '';
+  el.value = '2024-06-01T10:15';
+  await el.updateComplete;
+  expect(new FormData(form).get('meeting')).to.equal('2024-06-01T10:15');
+  el.disabled = true;
+  await el.updateComplete;
+  expect(new FormData(form).has('meeting')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('lr-time-input')!.disabled).to.equal(true);
+});
+
+it('relays one combined event per edit, validates partial drafts immediately and names the editors', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input label="Rendez-vous" name="at" locale="fr"
+    time-zone="Europe/Paris" value="2025-01-02T09:30:00Z" required
+    .strings=${{valueInvalid: 'Date ou heure invalide', dateInputMinMessage: 'Après {min}', dateInputMaxMessage: 'Avant {max}'}}
+    ></lr-date-time-input></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  expect(date.input!.value).to.include('02/01/2025');
+  expect(time.locale).to.equal('fr');
+  const seen: string[] = [];
+  for (const type of ['input', 'change', 'lr-input', 'lr-change']) form.addEventListener(type, () => seen.push(type));
+  const changes: string[][] = [];
+  el.addEventListener('lr-change', event => changes.push([event.detail.previousValue, event.detail.value]));
+  date.input!.value = '03/01/';
+  date.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  expect(el.validity.badInput).to.equal(true);
+  expect(el.validationMessage).to.equal('Date ou heure invalide');
+  expect(new FormData(form).get('at')).to.equal('');
+  date.input!.value = '03/01/2025';
+  date.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  date.input!.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(seen).to.deep.equal(['input', 'lr-input', 'input', 'lr-input', 'change', 'lr-change']);
+  expect(changes).to.deep.equal([['2025-01-02T09:30:00.000Z', '2025-01-03T09:30:00.000Z']]);
+  el.min = '2025-01-03T11:00';
+  await el.updateComplete;
+  expect(el.validity.rangeUnderflow).to.equal(true);
+  expect(el.validationMessage).to.contain('Après ');
+  el.min = '';
+  el.max = '2025-01-03T09:00';
+  await el.updateComplete;
+  expect(el.validity.rangeOverflow).to.equal(true);
+  expect(el.validationMessage).to.contain('Avant ');
+  el.max = '';
+  el.step = 3600;
+  el.min = '2025-01-03T08:00';
+  await el.updateComplete;
+  expect(el.validity.stepMismatch).to.equal(true);
+  el.step = 'any';
+  el.min = '';
+  await el.updateComplete;
+  expect(el.validity.valid).to.equal(true);
+  await expect(el).to.be.accessible();
+});
+
+it('retains a zoned wall-time assignment when moving to another reporting zone', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input value="2024-11-03T01:30" time-zone="America/New_York"></lr-date-time-input>`);
+  expect(el.value).to.equal('2024-11-03T05:30:00.000Z');
+  el.timeZone = 'UTC';
+  await el.updateComplete;
+  expect(el.value).to.equal('2024-11-03T05:30:00.000Z');
+  expect(el.shadowRoot!.querySelector('lr-time-input')!.value).to.equal('05:30');
+  el.locale = 'fr';
+  await el.updateComplete;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  expect(date.input!.value).to.include('03/11/2024');
+  expect(el.value).to.equal('2024-11-03T05:30:00.000Z');
+  el.defaultValue = '2024-12-01T10:00';
+  expect(el.value).to.equal('2024-12-01T10:00:00.000Z');
+});
+
+it('supports keyboard calendar and clock editing, respecting required and readonly', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input name="meeting"
+    label="Meeting" required step="900"></lr-date-time-input></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  expect(el.validity.valueMissing).to.equal(true);
+  expect(el.step).to.equal(900);
+  el.value = '2025-01-02T10:30';
+  await el.updateComplete;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  await focusByKeyboard(date.input!);
+  await sendKeys({ press: 'Alt+ArrowDown' });
+  expect(date.open).to.equal(true);
+  date.open = false;
+  await date.updateComplete;
+  const hour = time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  await focusByKeyboard(hour);
+  const changes: string[][] = [];
+  el.addEventListener('lr-change', event => changes.push([event.detail.previousValue, event.detail.value]));
+  await sendKeys({ press: 'ArrowUp' });
+  expect(changes).to.deep.equal([['2025-01-02T10:30', '2025-01-02T11:30']]);
+  el.readonly = true;
+  await el.updateComplete;
+  await sendKeys({ press: 'ArrowUp' });
+  expect(new FormData(form).get('meeting')).to.equal('2025-01-02T11:30');
+  expect(changes.length).to.equal(1);
+});
+
+it('rejects a keyboard edit in the spring gap, and submits the recovered clock time', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input name="at" label="At"
+    locale="en-GB" value="2024-03-10T01:30-05:00" time-zone="America/New_York"></lr-date-time-input></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await time.updateComplete;
+  await focusByKeyboard(time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!);
+  await sendKeys({ press: 'ArrowUp' });
+  expect(el.validity.badInput).to.equal(true);
+  expect(new FormData(form).get('at')).to.equal('');
+  await sendKeys({ press: 'ArrowUp' });
+  expect(el.validity.valid).to.equal(true);
+  expect(new FormData(form).get('at')).to.equal('2024-03-10T07:30:00.000Z');
+});
+
+it('includes both exact instant bounds across a fold and preserves an explicitly later occurrence', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" locale="en-GB" time-zone="America/New_York"
+      min="2024-11-03T01:30-04:00" max="2024-11-03T01:30-05:00" step="3600"
+      value="2024-11-03T01:30-05:00"></lr-date-time-input>`);
+  expect(el.validity.valid).to.equal(true);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  date.input!.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(el.value).to.equal('2024-11-03T06:30:00.000Z');
+  el.value = '2024-11-03T01:30';
+  expect(el.value).to.equal('2024-11-03T05:30:00.000Z');
+  expect(el.validity.valid).to.equal(true);
+  el.value = '2024-11-03T01:29-04:00';
+  expect(el.validity.rangeUnderflow).to.equal(true);
+  el.value = '2024-11-03T01:31-05:00';
+  expect(el.validity.rangeOverflow).to.equal(true);
+});
+
+it('honors fractional-second steps without rounding the interval or losing milliseconds', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input min="2025-01-01T00:00" step="0.0015"></lr-date-time-input>`);
+  el.value = '2025-01-01T00:00:00.003';
+  expect(el.validity.valid).to.equal(true);
+  expect(el.value).to.equal('2025-01-01T00:00:00.003');
+  el.value = '2025-01-01T00:00:00.002';
+  expect(el.validity.stepMismatch).to.equal(true);
+});
+
+it('contains a long localized field label and both editors at 320px in either direction', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const form = await fixture<HTMLFormElement>(html`<form dir=${dir} style="inline-size:320px">
+      <lr-date-time-input .label=${'RendezVous'.repeat(24)} hint="Information"></lr-date-time-input></form>`);
+    const host = form.querySelector('lr-date-time-input')!;
+    const date = host.shadowRoot!.querySelector('lr-date-input')!;
+    const time = host.shadowRoot!.querySelector('lr-time-input')!;
+    await Promise.all([date.updateComplete, time.updateComplete]);
+    expect(form.scrollWidth).to.be.at.most(form.clientWidth + 1);
+    expect(time.getBoundingClientRect().top).to.be.greaterThan(date.getBoundingClientRect().top);
+  }
+});
+
+it('forwards host focus, blur and click to the editors and respects inherited disablement', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><fieldset><lr-date-time-input
+    label="Starts" name="at" value="2025-01-02T10:30"></lr-date-time-input></fieldset></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await Promise.all([date.updateComplete, time.updateComplete]);
+  await focusByKeyboard(el);
+  expect(date.shadowRoot!.activeElement === date.input).to.equal(true);
+  el.blur();
+  expect(el.matches(':focus-within')).to.equal(false);
+  await focusByKeyboard(time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!);
+  el.blur();
+  expect(el.matches(':focus-within')).to.equal(false);
+  let clicks = 0;
+  date.input!.addEventListener('click', () => clicks++);
+  el.click();
+  expect(clicks).to.equal(1);
+  form.querySelector('fieldset')!.disabled = true;
+  el.click();
+  expect(clicks).to.equal(1);
+  expect(new FormData(form).has('at')).to.equal(false);
+});
+
+it('ignores a final editor change arriving after readonly or disabled is set', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" value="2025-01-02T10:30"></lr-date-time-input>`);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  let changes = 0;
+  el.addEventListener('lr-change', () => changes++);
+  for (const blocked of ['readonly', 'disabled'] as const) {
+    el[blocked] = true;
+    date.input!.value = '2025-01-03';
+    date.input!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.value).to.equal('2025-01-02T10:30');
+    expect(changes).to.equal(0);
+    el[blocked] = false;
+    await el.updateComplete;
+  }
+});
+
+it('restores slotted error and label semantics while local and zoned validity changes', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-date-time-input name="at" locale="en-US"
+    min="2025-01-02T10:00" value="2025-01-02T09:00" required>
+    <span slot="label">Opening time</span><span slot="error">Choose another time</span>
+  </lr-date-time-input></form>`);
+  const el = form.querySelector('lr-date-time-input')!;
+  const group = el.shadowRoot!.querySelector('[role="group"]')!;
+  expect(el.getForm() === form).to.equal(true);
+  expect(group.getAttribute('aria-labelledby')).to.equal('date-time-label');
+  expect(group.getAttribute('aria-describedby')).to.equal('date-time-error');
+  expect(el.validity.rangeUnderflow).to.equal(true);
+  expect(el.validationMessage).to.include('10:00');
+  el.accessibleLabel = 'Appointment';
+  el.customError = 'Unavailable';
+  el.value = '2025-01-02T11:00';
+  await el.updateComplete;
+  expect(group.getAttribute('aria-label')).to.equal('Appointment');
+  expect(group.hasAttribute('aria-labelledby')).to.equal(false);
+  expect(el.validationMessage).to.equal('Unavailable');
+  el.resetValidity();
+  expect(el.validity.valid).to.equal(true);
+  el.timeZone = 'America/New_York';
+  await el.updateComplete;
+  expect(el.value).to.equal('2025-01-02T16:00:00.000Z');
+  el.value = null;
+  expect(el.validity.valueMissing).to.equal(true);
+  expect(new FormData(form).get('at')).to.equal('');
+  form.reset();
+  expect(el.value).to.equal('2025-01-02T14:00:00.000Z');
+});

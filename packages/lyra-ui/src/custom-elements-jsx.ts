@@ -212,6 +212,8 @@ export type LyraDateInputReactProps = LyraReactElementProps<'lr-date-input'>;
 
 export type LyraDatePickerReactProps = LyraReactElementProps<'lr-date-picker'>;
 
+export type LyraDateTimeInputReactProps = LyraReactElementProps<'lr-date-time-input'>;
+
 export type LyraDescriptionListReactProps = LyraReactElementProps<'lr-description-list'>;
 
 export type LyraDetailsReactProps = LyraReactElementProps<'lr-details'>;
@@ -802,6 +804,7 @@ export interface LyraReactIntrinsicElements {
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-date-time-input': LyraDateTimeInputReactProps;
   'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;

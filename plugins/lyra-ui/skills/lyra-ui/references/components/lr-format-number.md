@@ -44,7 +44,8 @@ effective locale. Only a malformed locale itself falls back to the runtime defau
 
 **Properties:**
 
-- `value: number = 0`
+- `value: number | bigint | string = 0`. Decimal strings preserve exact digits within the native `Intl.NumberFormat` decimal-string exponent range. Integer strings and integral scaled amounts retain the bigint range. Blank or removed value attributes restore zero.
+- `minorUnits: number = 0` (`minor-units`). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
 - `type: 'currency' | 'decimal' | 'percent' = 'decimal'`
 - `currency: string = 'USD'` and `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' =
 'symbol'` (`currency-display`); used only by currency formatting

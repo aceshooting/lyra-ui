@@ -3,7 +3,7 @@ import { expect, waitUntil } from '@open-wc/testing';
 import type { LyraChart } from '../../src/components/lr-chart.js';
 
 it('hydrates a keyed radial legend and reconciles reordered keys on the same host', async () => {
-  const view = html`<lr-chart type="doughnut" without-animation style="display:none" .labels=${['Total', 'Total']}
+  const view = html`<lr-chart type="doughnut" without-animation style="display:none;position:fixed;inset-block-start:0;inline-size:280px" .labels=${['Total', 'Total']}
     .datumKeys=${['a', 'b']} .hiddenDatumKeys=${['b']}
     .datasets=${[{ label: 'Count', data: [3, 5] }]}></lr-chart>`;
   const server = await ssrStaticDocument(view);
@@ -16,7 +16,10 @@ it('hydrates a keyed radial legend and reconciles reordered keys on the same hos
   el.style.removeProperty('display');
   await waitUntil(() => !!el.chart);
   expect(pressed(el.shadowRoot!)).to.deep.equal(['true', 'false']);
+  const visible = () => [0, 1].map(index => el.chart!.getDataVisibility!(index));
+  expect(visible()).to.deep.equal([true, false]);
   el.datumKeys = ['b', 'a'];
   await el.updateComplete;
   expect(pressed(el.shadowRoot!)).to.deep.equal(['false', 'true']);
+  expect(visible()).to.deep.equal([false, true]);
 });

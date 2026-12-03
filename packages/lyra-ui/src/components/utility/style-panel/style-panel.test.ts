@@ -11,6 +11,7 @@ import {
   applyLyraStyleScope,
   getLyraStyle,
   resetLyraStyle,
+  startLyraStyle,
   setLyraStyle,
   type LyraStyleChangeDetail,
 } from '../../../theme/theme.js';
@@ -328,6 +329,23 @@ describe('optional appearance axes', () => {
     expect(part<LyraColorPicker>(panel, 'custom-accent').label).to.equal('Couleur d’accentuation personnalisée');
     expect(part(panel, 'chart-palette-preview').children.length).to.equal(8);
     await expect(panel).to.be.accessible();
+  });
+
+  it('restores the application Glass opacity from the panel without resetting other fields', async () => {
+    const storageKey = 'panel-glass-profile';
+    try {
+      startLyraStyle({ storageKey, defaults: { surfaceOpacity: 0.72 } });
+      setLyraStyle({ surfaceOpacity: 0.4, density: 'compact' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface-opacity"></lr-style-panel>`);
+      await settled(panel);
+      expect(part<LyraSlider>(panel, 'surface-opacity').valueAsNumber).to.equal(0.4);
+      part<HTMLElement>(panel, 'reset').click();
+      await waitUntil(() => part<LyraSlider>(panel, 'surface-opacity').valueAsNumber === 0.72);
+      expect(getLyraStyle()).to.include({ surfaceOpacity: 0.72, density: 'compact' });
+    } finally {
+      localStorage.removeItem(storageKey);
+      startLyraStyle();
+    }
   });
 
   it('writes each opt-in preference once and resets only displayed fields', async () => {

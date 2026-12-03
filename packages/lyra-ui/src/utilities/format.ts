@@ -17,6 +17,7 @@ import {
 } from '../internal/bytes.js';
 import { getDateTimeFormat, getNumberFormat, getRelativeTimeFormat } from '../internal/intl-cache.js';
 import { resolveActiveOrExplicitLocale } from '../internal/localization-runtime.js';
+import { intlIntegerInput, numberFormatInput } from '../internal/number-format-input.js';
 import { finiteInteger } from '../internal/numbers.js';
 import {
   relativeTimeFormatOptions,
@@ -42,6 +43,11 @@ interface NumericStringFormat {
   format(value: number | bigint | string): string;
 }
 
+export interface LyraFormatNumberOptions extends Intl.NumberFormatOptions {
+  /** Divide an integer amount by ten to this nonnegative integer power before formatting. */
+  readonly minorUnits?: number | undefined;
+}
+
 /**
  * Locale-aware `Intl.NumberFormat` output, sharing the library's memoized formatter cache. `value`
  * may be a `bigint` or a decimal string for exact-precision input (large ids, monetary amounts) --
@@ -56,10 +62,11 @@ interface NumericStringFormat {
 export function formatNumber(
   value: LyraFormattableNumber,
   locale?: string,
-  options?: Intl.NumberFormatOptions,
+  options?: LyraFormatNumberOptions,
 ): string {
   const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), options) as unknown as NumericStringFormat;
-  return formatter.format(value);
+  const minorUnits = options?.minorUnits ?? 0;
+  return formatter.format(minorUnits === 0 ? intlIntegerInput(value) : numberFormatInput(value, minorUnits) ?? NaN);
 }
 
 const SI_PREFIXES = ['', 'k', 'M', 'G', 'T'] as const;

@@ -23,7 +23,7 @@ export default {
   globals: { look: 'lyra' },
   parameters: {
     layout: 'fullscreen',
-    docs: { description: { component: 'One look combines with an independent surface, density, mode and accent. The optional stylesheets are imported explicitly; selecting an id does not load its stylesheet.' } },
+    docs: { description: { component: 'One look combines with an independent surface, density, mode and accent. This preview imports its sheets up front. On theme-core pages, enable optionalSheets in the Vite theme plugin and call selectLyraStyle() to load the sheets each selection needs.' } },
   },
 };
 

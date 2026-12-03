@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deriveSideEffects, discoverComponentSideEffectModules } from './generate-side-effects.mjs';
+import { deriveSideEffects, discoverComponentSideEffectModules, GENERATED_THEME_SIDE_EFFECT_ENTRIES } from './generate-side-effects.mjs';
 import { sideEffectsCover, sideEffectPatternHasSource } from './side-effects-patterns.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
@@ -148,6 +148,8 @@ for (const barrelEntry of ['./src/all.ts', './dist/all.js', './src/ssr/all.ts', 
 const sourceEntries = walk(join(packageDir, 'src'))
   .map((file) => `./src/${relative(join(packageDir, 'src'), file).replaceAll('\\', '/')}`);
 for (const entry of pkg.sideEffects) {
+  // The derivation validates the generator and export route for these two emitted scripts.
+  if (GENERATED_THEME_SIDE_EFFECT_ENTRIES.includes(entry)) continue;
   if (entry.includes('*')) {
     if (!sideEffectPatternHasSource(entry, sourceEntries)) {
       errors.push(`package.json#sideEffects entry "${entry}" is stale: no matching source file`);

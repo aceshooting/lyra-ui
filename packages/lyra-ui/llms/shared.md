@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 323
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 324
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -2422,7 +2422,7 @@ resetLyraStyle(["look"]); // reset only the look axis
 setLyraStyle({ mode: "unset", accent: null, accentBackground: null, overrides: null });
 ~~~
 
-setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores Shadcn/Glass/Emerald/System/comfortable; a field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
+setLyraStyle() accepts independent choices for look, surface, density, mode, accent, accentBackground, overrides, and surfaceOpacity (a 0–1 Glass opacity; see Glass surfaces). Omitted axes keep their current selection. Null restores the built-in value for look, surface, density and mode; `accent: null` explicitly clears the accent, and null clears accentBackground or overrides. `resetLyraStyle()` restores the active profile, which defaults to Shadcn/Glass/Emerald/System/comfortable. A field list resets only those fields. The returned LyraStyle snapshot includes the selected values, a resolved mode when the choice is system, and lookForm to distinguish a stylesheet look from a runtime look.
 
 mode is light, dark, system, or unset. Explicit modes set both data-lr-theme and data-theme; system follows the operating system and updates both attributes when it changes; unset removes Lyra's mode attributes. The lr-style-change event carries { style, changed }, where changed lists the affected fields. Applications can listen to this one event for document style changes.
 
@@ -2554,12 +2554,32 @@ startLyraStyle(); // adopts the saved style, follows the OS while mode is System
 
 Pass the same `defaults` object to `createLyraThemeBootstrap()` or
 `lyraThemeBootstrapPlugin()` and to `startLyraStyle()`. For example,
-`{ defaults: { look: 'shadcn', surface: 'solid', density: 'compact', accent: null } }`
-sets four axes on first visit. Load the selected look's stylesheet as usual. A valid saved choice
+`{ defaults: { look: 'shadcn', surface: 'glass', surfaceOpacity: 0.72, density: 'compact', accent: null } }`
+sets the first-visit appearance. Finite opacity values clamp to 0–1. Missing or invalid saved
+opacity uses the configured default, or 0.6 when omitted. Restore the `surface` axis to paint opacity. Load the selected look's stylesheet as usual. A valid saved choice
 wins for its own axis. Startup leaves storage untouched, and `resetLyraStyle()` restores the
 configured defaults for the selected fields. Omitted defaults use Lyra's built-in choices.
 For a classic script tag, pass JSON using
-`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null}'`.
+`data-lr-theme-defaults='{"look":"shadcn","density":"compact","accent":null,"surfaceOpacity":0.72}'`.
+
+Pass the same cookie descriptor to `createLyraThemeBootstrap` (or the Vite plugin) and
+`startLyraStyle` to restore one profile across subdomains before first paint.
+
+```ts
+const storage = { type: 'cookie', domain: 'example.com', path: '/', sameSite: 'Lax', maxAge: 31536000 } as const;
+startLyraStyle({ storage, storageKey: 'appearance' });
+```
+
+The cookie name is the encoded storage key and its value is URI-encoded profile JSON. Cookies
+default to host-only, path `/`, `SameSite=Lax`, `Secure`, and session lifetime. Set `secure: false`
+for HTTP development. Browser cookie limits apply to the encoded profile. When writes fail,
+edits remain in memory. A custom synchronous runtime adapter implements `get(key): string | null`
+and optionally `set(key, value): void`. Supply it to `startLyraStyle({ storage })` or to the
+second argument of `setLyraStyle`. The classic factory accepts the serializable cookie form.
+For other stores, the Vite plugin can include application-owned classic scripts via
+`before` and `after`. Pass local paths (relative to the build process working directory) or
+file URLs such as `new URL('./migrate.js', import.meta.url)`. The single asset executes
+`before`, the bootstrap including optional helpers, then `after`. Hash the resulting bytes for CSP.
 
 `startLyraStyle()` reads `localStorage['lyra-theme']` by default. To use an application-owned
 record, pass the same `storageKey` to the bootstrap or Vite plugin and to
@@ -2614,6 +2634,16 @@ export default defineConfig({
 });
 ~~~
 
+Set `inline: true` to embed the classic script in every HTML entry after the same head metadata.
+The plugin keeps the restore, defaults, storage-key, and mode-attribute settings on the inline
+script. Vite skips serving and emitting the standalone script file. The optional look
+stylesheets remain separate when you enable `optionalLooks`.
+
+An inline CSP must authorize the script with a hash of the final script text or a nonce.
+With a nonce, set Vite's `html.cspNonce` to the placeholder your server replaces with a fresh
+nonce in both the HTML and CSP on each response. Keep the default external asset for policies
+that only allow external scripts.
+
 To tint mobile browser chrome with the actual document surface, enable `themeColorMeta: true` (or
 `'surface'`) in `lyraThemeBootstrapPlugin()` or `createLyraThemeBootstrap()`, and call
 `startLyraStyle({ themeColorMeta: true })`. A static CSP deployment can load the classic
@@ -2655,6 +2685,19 @@ bundled Shadcn look appears and the saved choice stays available for retry.
 place until the new stylesheet loads and ignores older pending choices when a newer choice arrives.
 `setLyraStyle()` stays synchronous for applications that already manage their stylesheet assets.
 Runtime look definitions created with `defineLyraLook()` continue to use their own tokens.
+
+For pages using `theme-core.css`, enable `lyraThemeBootstrapPlugin({ optionalSheets: true })`.
+The plugin serves and emits the individual look (including Shadcn), glass, density and named
+accent stylesheets. It loads only the restored values that need them before showing the page.
+To let the application supply some sheets itself, list the managed axes, for example
+`optionalSheets: ['surface', 'density']`. The available axes are `look`, `surface`, `density`
+and `accent`. An unavailable startup sheet falls back to Lyra, solid, comfortable or no
+accent for its axis. The saved choice remains available to retry.
+
+Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from
+`@aceshooting/lyra-ui/theme.js` for selections that can require a network request. It returns
+the resulting style. A failed sheet rejects with the axis name and preserves the previous
+selection. Later writes to a field take precedence over a pending request for that field.
 
 Without Vite, append a semicolon and the package's `dist/theme/optional-look-bootstrap.mjs` to
 your copied classic bootstrap in the build. Add `data-lr-look-styles-base="/assets/looks/"` to
@@ -3612,6 +3655,34 @@ If a native import remains failed after connectivity returns, a user-initiated r
 preserve unsaved work first. A custom `localeLoader` can use an application-owned recoverable
 transport. The helper neither reloads the page nor changes module URLs to bypass browser caching.
 
+For a fixed set of offered languages, import `createLocaleLoader` from
+`@aceshooting/lyra-ui/localization.js` and supply only those catalogs. This entry has no
+built-in catalog inventory. Keep each `import()` specifier literal so a bundler can emit separate
+lazy chunks. The factory is also available on `@aceshooting/lyra-ui/locale-loader.js`, but some
+bundlers emit extra catalog chunks when they see that entry's all-catalog loader. Vite's
+production bundle can drop those chunks from a named factory import. With esbuild directly,
+use the localization entry to avoid emitting them.
+
+```js
+import { createLocaleLoader } from "@aceshooting/lyra-ui/localization.js";
+
+const loadLocale = createLocaleLoader({
+  fr: () => import("@aceshooting/lyra-translations/fr.js"),
+  "pt-BR": () => import("@aceshooting/lyra-translations/pt-BR.js"),
+}, { aliases: { pt: "pt-BR" } });
+
+await loadLocale("pt");
+```
+
+`createLocaleLoader(loaders, options?)` returns a `LyraLocaleLoader` for direct use or assignment to
+`lr-locale-picker.localeLoader`. `LyraLocaleLoaderOptions.aliases` maps exact tags directly to
+configured tags or English. Aliases, configured keys and requests all use the same canonicalization.
+For example, `pt`, `pt_br` and `pt-BR` share one promise in the example. Conflicting canonical keys
+and aliases to unknown targets are rejected when creating the loader. Unsupported requests reject,
+English resolves without import, and successful loads leave the active locale unchanged.
+An alias selects a catalog to import. It does not register a new locale or change which locale
+an application selects afterward.
+
 **Lookup order for a tag.** Every message resolves through one chain, and `Intl.PluralRules`
 category selection walks the same chain, so the two can never disagree:
 
@@ -4488,6 +4559,33 @@ You can install just this group with `installJsdomBrowserApiShims()`. Pass an ex
 layout, viewport visibility, motion, and canvas rendering assertions, use a real browser. For
 DOM-only tests that depend on a particular observation, provide a test double that emits it.
 
+## Testing first-paint theme attributes
+
+Use `runLyraThemeBootstrap()` from `@aceshooting/lyra-ui/testing` in Node.js 22.3 or later.
+Each call runs the serialized first-paint script in a fresh synthetic document and returns
+a plain object containing the root attributes. This includes `data-lr-mode` and the resolved
+mode in both `data-lr-theme` and `data-theme`.
+
+```ts
+import { runLyraThemeBootstrap } from '@aceshooting/lyra-ui/testing';
+
+const attributes = runLyraThemeBootstrap({
+  stored: { version: 2, mode: 'system', look: 'material' },
+  systemDark: true,
+});
+// attributes['data-lr-look'] === 'material'
+// attributes['data-theme'] === 'dark'
+```
+
+Pass a JSON-serializable record, raw storage text, or `null` for a missing record.
+`systemDark` defaults to `false`. To test storage-key selection, pass `readStorage(key)` and
+`storageKey`. The reader takes precedence over `stored`. Pass `storageDenied: true` to
+simulate inaccessible storage and bypass both inputs. The helper also accepts the
+bootstrap's `defaults` and `restore` options.
+
+The testing entry remains importable in browsers. Calling this helper requires Node.
+Use browser tests for CSS validation, computed colors, inline styles, and theme-color metadata.
+
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
@@ -4530,6 +4628,7 @@ a downstream suite reverse-engineering internal detail shapes or shadow-part sel
 ```ts
 import {
   typeIntoControl,
+  chooseFiles,
   chooseRadio,
   setChecked,
   chooseOption,
@@ -4543,6 +4642,7 @@ import {
 } from '@aceshooting/lyra-ui/testing';
 
 await typeIntoControl(input, 'Ada');
+await chooseFiles(fileInput, [new File(['name'], 'upload.csv', { type: 'text/csv' })]);
 await chooseRadio(radioGroup, 'email');
 await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
@@ -4560,6 +4660,13 @@ textarea, number input or native time input. It dispatches a cancelable `beforei
 `input` for the replacement and a native `change` to commit. The component produces its own
 events and form value. A veto or listener replacement takes precedence. An unchanged value
 stays silent. Mount an enabled, writable control before calling the driver.
+
+`chooseFiles(control, files)` submits a selection through the native picker change handler of
+`lr-file-input`. It applies the component's accept, size, count and multiple rules. Listen for
+`lr-files` for the accepted and rejected files. An accepted selection also emits `input`,
+`lr-input`, `change` and `lr-change` in that order. An empty selection behaves like dismissing the
+picker. The driver fails for a detached or disabled control and does not require `DataTransfer`
+in a jsdom or happy-dom test environment.
 
 `chooseRadio(group, value)` clicks the first available matching radio or radio button owned
 by the group. `setChecked(checkbox, checked)` clicks once when the checked state needs to
@@ -5126,6 +5233,7 @@ inlineSize: number; blockSize: number }> }`.
   from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
   Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
   scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
+  Pass `{ minorUnits: 2 }` to `formatNumber()` to format integer cents as major units. The scale must be a nonnegative safe integer. Invalid scaled inputs produce the locale’s NaN text. Integer strings and integral scaled amounts retain the bigint range. Fractional amounts follow the native `Intl.NumberFormat` decimal-string exponent range and display precision.
   `formatNumber()` and `formatBytes()` accept a `bigint` or a decimal/integer string, not just a
   `number`, for exact-precision input (large ids, monetary amounts, exact byte counts) — a plain
   `number` is a float64 and cannot exactly represent an integer beyond `Number.MAX_SAFE_INTEGER` or
@@ -5143,11 +5251,12 @@ inlineSize: number; blockSize: number }> }`.
   one-shot computation — pair it with your own timer, or use `<lr-relative-time sync>`, for text
   that must stay current while displayed.
   The exact signatures are `formatNumber(value: number | bigint | string, locale?: string,
-options?: Intl.NumberFormatOptions): string`, `formatDate(value: string | number | Date, locale?:
+options?: LyraFormatNumberOptions): string`, `formatDate(value: string | number | Date, locale?:
 string, options?: Intl.DateTimeFormatOptions): string | undefined`,
   `formatRelativeTime(value: string | number | Date, locale?: string,
 options?: LyraFormatRelativeTimeOptions): string | undefined`, and `formatBytes(value: number |
 bigint | string, locale?: string, options?: LyraFormatBytesOptions): string | undefined`.
+  `LyraFormatNumberOptions { readonly minorUnits?: number | undefined }` extends `Intl.NumberFormatOptions`.
   `LyraFormatRelativeTimeOptions { readonly unit?: LyraRelativeTimeUnit | 'auto'; readonly format?:
 LyraFormatDisplay; readonly numeric?: LyraRelativeTimeNumeric; readonly now?: number }` and
   `LyraFormatBytesOptions { readonly unit?: LyraFormatBytesUnit; readonly display?:
@@ -5341,8 +5450,13 @@ number; clearTimeout(handle: number): void }`.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and
   `bridgeLyraLocale(options?): () => void`** — the _active-locale_ half of the locale runtime.
   Import these helpers from the side-effect-free `@aceshooting/lyra-ui/localization.js` entry.
-  The extensionless `@aceshooting/lyra-ui/utilities`
-  barrel keeps exporting them. `subscribeLyraLocale()` is distinct from
+  The catalog factory is available from both `@aceshooting/lyra-ui/localization.js` and
+  `@aceshooting/lyra-ui/locale-loader.js`.
+  `createLocaleLoader(loaders: Readonly<Record<string, () => Promise<unknown>>>, options?: LyraLocaleLoaderOptions): LyraLocaleLoader`
+  `LyraLocaleLoaderOptions { readonly aliases?: Readonly<Record<string, string>> | undefined }`
+  The full catalog loader `loadLyraLocale(locale: string): Promise<void>` ships on
+  `@aceshooting/lyra-ui/locale-loader.js`. The extensionless `@aceshooting/lyra-ui/utilities`
+  barrel also exports the active-locale helpers. `subscribeLyraLocale()` is distinct from
   `subscribeLyraLocaleRegistry()`, which answers a different question — see "Localization".
   `subscribeLyraLocale()` fires whenever the active selection changes, and when a newly registered
   or extended catalog can alter that selection's messages or direction. Registrations unrelated to
@@ -6628,6 +6742,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;
+  'lr-date-time-input': LyraDateTimeInputReactProps;
   'lr-description-list': LyraDescriptionListReactProps;
   'lr-details': LyraDetailsReactProps;
   'lr-dialog': LyraDialogReactProps;
@@ -7097,6 +7212,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];
+  'lr-date-time-input': LyraComponentTypeMap['lr-date-time-input']['element'];
   'lr-description-list': LyraComponentTypeMap['lr-description-list']['element'];
   'lr-details': LyraComponentTypeMap['lr-details']['element'];
   'lr-dialog': LyraComponentTypeMap['lr-dialog']['element'];
@@ -7437,6 +7553,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
+  'lr-date-time-input': LyraDateTimeInputSvelteProps;
   'lr-description-list': LyraDescriptionListSvelteProps;
   'lr-details': LyraDetailsSvelteProps;
   'lr-dialog': LyraDialogSvelteProps;
@@ -7690,6 +7807,20 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-zoomable-frame': LyraZoomableFrameSvelteProps;
 }`
 
+- **`testing-theme-bootstrap-contracts`** — Run the first-paint script in a synthetic document.
+  Import: `@aceshooting/lyra-ui/testing`.
+  `RunLyraThemeBootstrapOptions extends Omit<LyraThemeBootstrapOptions, 'themeColorMeta'> {
+    defaults?: LyraThemeBootstrapOptions['defaults'];
+    storage?: LyraThemeBootstrapOptions['storage'];
+    storageKey?: LyraThemeBootstrapOptions['storageKey'];
+    restore?: LyraThemeBootstrapOptions['restore'];
+    stored?: unknown;
+    readStorage?: ((key: string) => string | null) | undefined;
+    storageDenied?: boolean | undefined;
+    systemDark?: boolean | undefined;
+  }`
+  `runLyraThemeBootstrap({ stored, readStorage, storageDenied, systemDark, ...bootstrapOptions }?: RunLyraThemeBootstrapOptions): Record<string, string>`
+
 - **`testing-event-factory-contracts`** — Shared utility contracts.
   `createLyraEvent<Tag extends keyof LyraTagEventTypes, Name extends LyraFactoryEventName<Tag>>(tag: Tag, name: Name, detail?: LyraFactoryDetail<LyraTagEventTypes[Tag][Name]>): LyraTagEventTypes[Tag][Name]`
   See "Constructing a validated test event: `createLyraEvent()`" above for the full contract.
@@ -7725,6 +7856,7 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`testing-interaction-drivers-contracts`** — Shared utility contracts.
   `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea, text: string): Promise<void>`
+  `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`
   `setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void>`
   `chooseOption(owner: LyraOptionListElement, value: string): Promise<void>`
@@ -7773,16 +7905,27 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`theme-theme-contracts`** — Shared utility contracts.
   `createLyraThemeBootstrap(options?: LyraThemeBootstrapOptions): string`
+  `LyraStyleCookieStorage {
+    type: 'cookie';
+    domain?: string | undefined;
+    path?: string | undefined;
+    sameSite?: 'Strict' | 'Lax' | 'None' | undefined;
+    secure?: boolean | undefined;
+    maxAge?: number | undefined;
+  }`
+  `LyraStyleStorageAdapter { get(key: string): string | null; set?(key: string, value: string): void }`
   `LyraThemeBootstrapOptions {
+  storage?: LyraStyleCookieStorage | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
   `LyraStyleRestore = 'all' | LyraStyleAxis | readonly ('all' | LyraStyleAxis)[]`
   `LyraStyleStartOptions {
+  storage?: LyraStyleCookieStorage | LyraStyleStorageAdapter | undefined;
   themeColorMeta?: boolean | 'surface' | undefined;
-  defaults?: Pick<LyraStyleChoices, LyraStyleAxis>;
+  defaults?: Pick<LyraStyleChoices, LyraStyleAxis | 'surfaceOpacity'> | undefined;
   storageKey?: string;
   restore?: LyraStyleRestore;
 }`
@@ -7891,7 +8034,8 @@ These named interfaces and helper signatures are available to typed integrations
 }`
   `parseLyraStyleRecord(value: unknown): Readonly<LyraStyle>`
   `resetLyraStyle(fields?: readonly LyraStyleField[]): Readonly<LyraStyle>`
-  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta'>): Readonly<LyraStyle>`
+  `setLyraStyle(choices: LyraStyleChoices, options?: Pick<LyraStyleStartOptions, 'themeColorMeta' | 'storage' | 'storageKey'>): Readonly<LyraStyle>`
+  `selectLyraStyle(choices: LyraStyleChoices): Promise<Readonly<LyraStyle>>`
   `selectLyraLook(look: LyraLookId): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null>`
   `startLyraStyle(options?: LyraStyleStartOptions): Readonly<LyraStyle>`
 
@@ -7985,6 +8129,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;
+  'lr-date-time-input': LyraDateTimeInputVueProps;
   'lr-description-list': LyraDescriptionListVueProps;
   'lr-details': LyraDetailsVueProps;
   'lr-dialog': LyraDialogVueProps;
@@ -8480,8 +8625,7 @@ compatibility fields as well as the typed pair.
 
 ### Composing looks, surfaces and density
 
-`@aceshooting/lyra-ui/theme.js` exports the API. Each scope selects one look, surface, density,
-mode and accent; the axes compose independently.
+Each scope selects look, surface, density, mode and accent independently.
 
 ```js
 import '@aceshooting/lyra-ui/theme.css';
@@ -8518,9 +8662,8 @@ authoritative; empty `lyra` restores it. Runtime CSS/editor/preview project the 
 Portable `{ id, tokens }` works with `defineLyraLook()`; sparse/null branches stay sparse. Load its
 resolver to apply a look.
 
-The [theme builder](https://www.lyra-ui.com/docs/?path=/story/theming-theme-builder--editor) previews
-modes and edits contrast/motion, fonts, shape, elevation and chart palettes. It is documentation only,
-not an entry point or element; component imports do not load it.
+The [theme builder](https://www.lyra-ui.com/docs/?path=/story/theming-theme-builder--editor) is a
+documentation tool for modes, contrast, motion, fonts, shape, elevation and chart palettes.
 
 Import/export uses `LyraLook`, `LyraThemeTokens`, version-2 saved-style records and separate
 `LyraPreferences`. Preserve runtime look tokens; `getLyraStyle()` snapshots omit them. Imports are
@@ -8756,16 +8899,16 @@ A design panel can offer a Glass opacity range, shown when the selected surface 
 `setLyraStyle({ surfaceOpacity })` takes the same 0–1 scale as the token: it clamps to 0–1, writes
 `--lr-theme-surface-opacity` on the document root, persists it with the other style choices,
 reports it as `getLyraStyle().surfaceOpacity` and in `lr-style-change` (`changed` includes
-`'surfaceOpacity'`), and `lyraThemeBootstrap` restores it before first paint. The default, 0.6, writes
-nothing and leaves the stylesheet value in place; `null` or a non-finite value restores it, as does
-`resetLyraStyle(['surfaceOpacity'])`. `applyLyraStyleScope(element, { surfaceOpacity })` sets it for one
+`'surfaceOpacity'`), and `lyraThemeBootstrap` restores it before first paint. The factory value of 0.6 leaves the stylesheet token in place.
+A finite user selection remains saved even when it matches the current profile. A `null` or non-finite
+input, or `resetLyraStyle(['surfaceOpacity'])`, clears the saved selection and restores the active profile default. `applyLyraStyleScope(element, { surfaceOpacity })` sets it for one
 subtree. Native `.lr-surface-chrome` wrappers and eligible component chrome consume the same input:
 
 ```js
 import { getLyraStyle, resetLyraStyle, setLyraStyle } from '@aceshooting/lyra-ui/theme.js';
 
 // <input type="range" min="0" max="1" step="0.01">
-slider.value = String(getLyraStyle().surfaceOpacity); // 0.6 until the user picks another value
+slider.value = String(getLyraStyle().surfaceOpacity);
 slider.addEventListener('input', () => setLyraStyle({ surfaceOpacity: slider.valueAsNumber }));
 resetButton.addEventListener('click', () => resetLyraStyle(['surfaceOpacity']));
 ```

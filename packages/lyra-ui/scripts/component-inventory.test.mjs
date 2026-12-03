@@ -948,6 +948,7 @@ test('the live manifest resolves to the exact 40 runtime FACE tags', () => {
     'lr-country-picker',
     'lr-currency-picker',
     'lr-date-input',
+    'lr-date-time-input',
     'lr-duration-input',
     'lr-emoji-picker',
     'lr-file-input',
@@ -1129,6 +1130,7 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
       'lr-code-editor',
       'lr-color-picker',
       'lr-date-input',
+      'lr-date-time-input',
       'lr-duration-input',
       'lr-emoji-picker',
       'lr-known-date',
@@ -8472,5 +8474,19 @@ test('inherited property-only accessibleLabel survives inventory without revivin
     const hidden = structuredClone(declaration);
     hidden.members[0].privacy = privacy;
     assert.deepEqual(normalizeDeclaration(hidden, { ecosystem: 'lyra' }).properties, []);
+  }
+});
+
+test('number formatter mirrors accept exact inputs while requiring upstream number writes', () => {
+  const surface = type => normalizeDeclaration({
+    kind: 'class', name: 'FormatNumber', tagName: 'lr-format-number',
+    attributes: [{ name: 'value', type: { text: type } }],
+  }, { ecosystem: 'lyra' });
+  for (const upstreamPrefix of ['wa-', 'sl-']) {
+    const compare = type => compareMappedSurfaces(surface('number'), surface(type), {
+      upstreamPrefix, normalizations: reviewedMappingNormalizations(upstreamPrefix + 'format-number'),
+    });
+    assert.deepEqual(compare('number | bigint | string'), []);
+    assert.ok(compare('bigint | string').some(({ member }) => member === 'value'));
   }
 });

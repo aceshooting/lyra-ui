@@ -20,3 +20,4 @@ export {
 export * from './event-factory.js';
 export * from './interaction-drivers.js';
 export * from './wait-for-mount.js';
+export { runLyraThemeBootstrap, type RunLyraThemeBootstrapOptions } from './theme-bootstrap.js';

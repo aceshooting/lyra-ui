@@ -2,7 +2,7 @@ import { snapshotStructuredData, admitSnapshotArray, projectSnapshotArray, type 
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type { LyraVariant } from '../../../internal/variants.js';
-import type { LyraChartAnnotation, LyraChartConfiguration, LyraChartDataConfiguration, LyraChartDatasetConfiguration, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
+import type { LyraChartAnnotation, LyraChartBandPoint, LyraChartConfiguration, LyraChartDataConfiguration, LyraChartDatasetConfiguration, LyraChartPlugin, LyraChartPoint, LyraChartSeries } from './chart-types.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
 
 export const MAX_CHART_INPUT_ENTRIES = 10_000;
@@ -276,6 +276,8 @@ const CHART_SERIES_PROPERTIES = [
   'label',
   'data',
   'points',
+  'bandPoints',
+  'legend',
   'color',
   'fill',
   'width',
@@ -323,6 +325,8 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
     label: string;
     data?: readonly (number | null)[];
     points?: readonly LyraChartPoint[];
+    bandPoints?: readonly LyraChartBandPoint[];
+    legend?: boolean;
     color?: string | readonly string[];
     fill?: boolean;
     width?: number;
@@ -377,6 +381,7 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
     const pattern = projectChartDash(dash);
     if (pattern !== undefined) output.dash = pattern;
   }
+  if (valueAt('legend') === false) output.legend = false;
   if (typeof noTooltip === 'boolean') output.noTooltip = noTooltip;
   if (axis === 'y' || axis === 'y2') output.axis = axis;
   if (typeof stack === 'string') output.stack = stack;
@@ -392,6 +397,25 @@ export function projectChartSeries(value: unknown): LyraChartSeries | undefined 
   if (type === 'band') {
     const bandOpacity = valueAt('bandOpacity');
     if (typeof bandOpacity === 'number' && Number.isFinite(bandOpacity)) output.bandOpacity = Math.min(1, Math.max(0, bandOpacity));
+    const numeric = admitChartArray(valueAt('bandPoints'));
+    if (numeric) {
+      const pairs = projectSnapshotArray(numeric, entry => {
+        if (!isChartRecord(entry)) return null;
+        const read = (key: string) => {
+          const field = chartRecordValue(entry, key);
+          return typeof field === 'object' && typeof field.value === 'number' && Number.isFinite(field.value) ? field.value : undefined;
+        };
+        const x = read('x'), a = read('lower'), b = read('upper');
+        return x === undefined || a === undefined || b === undefined ? null
+          : { point: Object.freeze({ x, y: Math.max(a, b) }), lower: Math.min(a, b) };
+      }, { missing: null }) ?? [];
+      output.bandPoints = numeric.source as unknown as readonly LyraChartBandPoint[];
+      const series = Object.freeze(output);
+      retainChartInputLimit(numeric.source, series);
+      canonicalChartSeriesSnapshots.set(series, { points: Object.freeze(pairs.map(pair => pair?.point ?? null)),
+        data: Object.freeze(pairs.map(pair => pair?.point.y ?? null)), lower: Object.freeze(pairs.map(pair => pair?.lower ?? null)) });
+      return series;
+    }
     const band = projectChartBand(valueAt('lower'), valueAt('upper'), output);
     const series = Object.freeze(output) as LyraChartSeries;
     retainChartInputLimit(band.rawLower, series);

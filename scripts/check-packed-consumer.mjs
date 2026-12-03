@@ -759,9 +759,13 @@ await import('@aceshooting/lyra-ui/components/lr-map.js');
 // from the package's "exports" map (only 'utilities/' is semver-covered), so importing it here
 // would assert a contract the package does not offer -- and Node fails it with
 // ERR_PACKAGE_PATH_NOT_EXPORTED.
-const { typeIntoControl, chooseRadio, setChecked } = await import('@aceshooting/lyra-ui/testing');
+const { typeIntoControl, chooseRadio, setChecked, runLyraThemeBootstrap } = await import('@aceshooting/lyra-ui/testing');
 if ([typeIntoControl, chooseRadio, setChecked].some(driver => typeof driver !== 'function')) {
   throw new Error('Public testing entry must expose the text, radio and checkbox drivers');
+}
+const firstPaint = runLyraThemeBootstrap({ stored: '{"version":2,"mode":"system","look":"material"}', systemDark: true });
+if (firstPaint['data-lr-look'] !== 'material' || firstPaint['data-theme'] !== 'dark') {
+  throw new Error('The packed testing helper did not apply the saved bootstrap profile in Node');
 }
 const { styleMap } = await import('@aceshooting/lyra-ui/utilities/style-map.js');
 const { adoptStyles } = await import('@aceshooting/lyra-ui/utilities/adopted-styles.js');
@@ -845,6 +849,12 @@ if (afterGranular !== expectedAfterGranular) {
       '  expected: ' + expectedAfterGranular + '\\n' +
       '  actual:   ' + afterGranular,
   );
+}
+
+const dateTimeRegistration = await import('@aceshooting/lyra-ui/components/lr-date-time-input.js');
+if (customElements.get('lr-date-time-input') !== dateTimeRegistration.LyraDateTimeInput ||
+    !customElements.get('lr-date-input') || !customElements.get('lr-time-input')) {
+  throw new Error('the granular date-time entry did not register the composed field and its editors');
 }
 
 // 3. all.js is the compatibility path: every root-included tag, and no optional-peer family.
@@ -1985,6 +1995,26 @@ async function main() {
       coreFixture,
       'consumer declaration check',
     );
+    // Compile each entry alone so another import cannot supply its WindowEventMap augmentation.
+    for (const route of ['theme/chart-palette.js', 'theme/options/charts.js']) {
+      await writeFile(join(coreFixture, 'src', 'palette-events.ts'), `import '@aceshooting/lyra-ui/${route}';
+window.addEventListener('lr-style-change', event => {
+  const mode: 'light' | 'dark' | null = event.detail.style.resolvedMode;
+  void mode;
+});
+`);
+      await writeFile(join(coreFixture, 'tsconfig.palette.json'), JSON.stringify({
+        extends: './tsconfig.json',
+        compilerOptions: { types: [], noUncheckedSideEffectImports: true },
+        include: ['src/palette-events.ts'],
+      }));
+      await run(
+        join(coreFixture, 'node_modules', '.bin', binName('tsc')),
+        ['-p', 'tsconfig.palette.json'],
+        coreFixture,
+        `palette event declarations for ${route}`,
+      );
+    }
     await run(
       join(maplibreV5Fixture, 'node_modules', '.bin', binName('tsc')),
       ['--noEmit', '--skipLibCheck', 'false', '-p', 'tsconfig.json'],

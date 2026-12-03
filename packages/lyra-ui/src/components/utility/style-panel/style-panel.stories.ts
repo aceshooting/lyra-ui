@@ -60,3 +60,12 @@ export const SingleLanguageLauncher: StoryObj = {
     </lr-style-panel>
   `,
 };
+
+export const GlassOpacityProfile: StoryObj = {
+  beforeEach: async () => {
+    const { startLyraStyle } = await import('../../../theme/theme.js');
+    startLyraStyle({ storageKey: 'example-glass-profile', defaults: { surfaceOpacity: 0.72 } });
+    return () => { startLyraStyle(); };
+  },
+  render: () => html`<lr-style-panel axes="surface surface-opacity"></lr-style-panel>`,
+};

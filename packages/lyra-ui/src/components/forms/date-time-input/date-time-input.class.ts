@@ -1,0 +1,248 @@
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property } from 'lit/decorators.js';
+import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
+import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
+import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { dispatchNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { timeStepConverter, timeStepMismatch } from '../../../internal/time-step.js';
+import { tag } from '../../../internal/prefix.js';
+import type { LyraDateInput } from '../date-picker/date-input.class.js';
+import type { LyraTimeInput } from '../input/time-input.class.js';
+import { styles } from './date-time-input.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+
+interface DateTimeChange { value: string; previousValue: string }
+export interface LyraDateTimeInputEventMap {
+  input: InputEvent;
+  change: Event;
+  'lr-input': CustomEvent<DateTimeChange>;
+  'lr-change': CustomEvent<DateTimeChange>;
+  'lr-invalid': CustomEvent<null>;
+}
+
+class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
+
+/**
+ * Edits one date and time with a localized calendar and segmented clock. A named zone gives
+ * the form a UTC instant. Without a zone it submits a timezone-free local date and time.
+ * @customElement lr-date-time-input
+ * @attr value - Initial ISO date and time, restored on form reset.
+ * @slot label - Caption for the combined field.
+ * @slot hint - Supporting text.
+ * @slot error - Validation guidance.
+ * @csspart form-control - Group containing both editors and their caption.
+ * @csspart form-control-label - Group caption.
+ * @csspart label - Caption text.
+ * @csspart base - Wrapping row of editors.
+ * @csspart date - Date editor.
+ * @csspart time - Time editor.
+ * @csspart hint - Supporting text.
+ * @csspart error - Validation feedback.
+ * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Caption font size.
+ * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Caption font weight.
+ * @cssprop [--lr-form-control-label-color=inherit] - Caption text color.
+ * @cssprop [--lr-form-control-label-line-height=inherit] - Caption line height.
+ * @cssprop [--lr-form-control-label-text-align=inherit] - Caption text alignment.
+ * @cssprop [--lr-form-control-label-text-transform=inherit] - Caption text transform.
+ * @cssprop [--lr-form-control-label-gap=var(--lr-space-xs)] - Space between the caption and editors.
+ * @cssprop [--lr-form-control-required-content=' *'] - Text of the required field marker.
+ * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required marker color.
+ * @cssprop [--lr-form-control-required-offset=0] - Inline space before the required marker.
+ * @event input - Native event after a user edit.
+ * @event change - Native event after a changed value commits.
+ * @event lr-input - A user edit with detail `{ value, previousValue }`.
+ * @event lr-change - A committed edit with detail `{ value, previousValue }`.
+ * @event lr-invalid - Cancelable failed validity check. Preventing default suppresses native feedback.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    date: LYRA_DEFAULT_date,
+    dateInputMaxMessage: LYRA_DEFAULT_dateInputMaxMessage,
+    dateInputMinMessage: LYRA_DEFAULT_dateInputMinMessage,
+    fieldRequired: LYRA_DEFAULT_fieldRequired,
+    timeInputLabel: LYRA_DEFAULT_timeInputLabel,
+    timeInputStepMessage: LYRA_DEFAULT_timeInputStepMessage,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [LyraElement.styles, styles];
+  /** Reporting zone. New ambiguous clock times use their earlier occurrence. */
+  @property({ attribute: 'time-zone' }) timeZone = '';
+  /** Inclusive lower date-time bound. */
+  @property() min = '';
+  /** Inclusive upper date-time bound. */
+  @property() max = '';
+  /** Allowed interval in seconds, based on min, the default value, or the epoch. */
+  @property({ converter: timeStepConverter }) step: number | 'any' = 60;
+  /** Caption shared by the date and time editors. */
+  @property() label = '';
+  /** Text below the editors. */
+  @property() hint = '';
+  /** Author-supplied error guidance. */
+  @property({ attribute: 'error-text' }) errorText = '';
+  /** Accessible name of the combined group. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
+  /** Prevent edits while preserving form submission. */
+  @property({ type: Boolean, reflect: true }) readonly = false;
+
+  private readonly slots = new SlotPresenceController(this);
+  private displaySource = '';
+  private partial = false;
+  private edited = false;
+  private dateDraft: string | null | undefined;
+  private beforeEdit: string | undefined;
+  private syncEditors = false;
+
+  private get dateField() { return this.shadowRoot?.querySelector<LyraDateInput>(tag('date-input')); }
+  private get timeField() { return this.shadowRoot?.querySelector<LyraTimeInput>(tag('time-input')); }
+
+  override get value(): string { return readDateTime(super.value, this.timeZone)?.value ?? ''; }
+  override set value(next: string | null) {
+    const source = next ?? '';
+    this.displaySource = this.timeZone ? (readDateTime(source, this.timeZone)?.value ?? source) : source;
+    this.partial = false;
+    this.edited = false;
+    this.dateDraft = undefined;
+    this.beforeEdit = undefined;
+    this.syncEditors = true;
+    super.value = this.displaySource;
+    this.requestUpdate();
+  }
+
+  protected override commitFormValue(source: string): void {
+    this.internals.setFormValue(readDateTime(source, this.timeZone)?.value ?? '', source);
+  }
+
+  private boundText(milliseconds: number): string {
+    return getDateTimeFormat(this.effectiveLocale, {
+      timeZone: this.timeZone || 'UTC', dateStyle: 'medium', timeStyle: 'medium',
+    }).format(milliseconds);
+  }
+
+  protected updateValidity(): void {
+    const set = (flags: ValidityStateFlags, message?: () => string) => this[SET_ANCHORED_VALIDITY](flags, message);
+    if (isBarredFromValidation(this, this.internals)) return set({});
+    const current = readDateTime(super.value, this.timeZone);
+    if (this.partial || (!current && super.value)) return set({ badInput: true }, () => this.localize('valueInvalid'));
+    if (!current) return this.required ? set({ valueMissing: true }, () => this.localize('fieldRequired')) : set({});
+    const min = readDateTime(this.min, this.timeZone);
+    const max = readDateTime(this.max, this.timeZone);
+    if (min && current.milliseconds < min.milliseconds)
+      return set({ rangeUnderflow: true }, () => this.localize('dateInputMinMessage', undefined, { min: this.boundText(min.milliseconds) }));
+    if (max && current.milliseconds > max.milliseconds)
+      return set({ rangeOverflow: true }, () => this.localize('dateInputMaxMessage', undefined, { max: this.boundText(max.milliseconds) }));
+    const base = min?.milliseconds ?? readDateTime(this.defaultValue, this.timeZone)?.milliseconds ?? 0;
+    if (timeStepMismatch(current.milliseconds, base, this.step))
+      return set({ stepMismatch: true }, () => this.localize('timeInputStepMessage'));
+    set({});
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has('timeZone')) {
+      const checkpoint = this.captureLiveValueCheckpoint();
+      // The value attribute can arrive before the time-zone attribute during upgrade.
+      // Resolve the wall time once, retaining the native default/dirty relationship.
+      const source = this.timeZone ? (readDateTime(checkpoint.value, this.timeZone)?.value ?? checkpoint.value) : checkpoint.value;
+      if (source !== checkpoint.value) this.restoreLiveValueCheckpoint({ ...checkpoint, value: source });
+      this.displaySource = source;
+      this.dateDraft = undefined;
+      this.partial = false;
+      this.beforeEdit = undefined;
+      this.syncEditors = true;
+      this.commitFormValue(super.value);
+    }
+    this.updateValidity();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (this.syncEditors) {
+      this.syncEditors = false;
+      const parts = readDateTime(this.displaySource, this.timeZone);
+      if (this.dateField) this.dateField.value = parts?.date ?? '';
+      if (this.timeField) this.timeField.value = parts?.time ?? '';
+    }
+  }
+
+  private stopChildEvent(event: Event): void { event.stopPropagation(); }
+
+  private handleEdit(event: CustomEvent<{ value: string; previousValue?: string }>): void {
+    event.stopPropagation();
+    if (this.readonly || isLiveDisabled(this)) return;
+    const date = this.dateField;
+    const time = this.timeField;
+    if (!date || !time) return;
+    const commit = event.type === 'lr-change';
+    const previousValue = this.value;
+    this.beforeEdit ??= previousValue;
+    if (event.target === date) {
+      // Calendar selections already publish their ISO date. Native typing can still be an
+      // incomplete localized string, and must invalidate the form before a blur commits it.
+      this.dateDraft = commit || event.detail.value !== event.detail.previousValue ? date.value : date[DATE_INPUT_DRAFT]();
+    }
+    const day = this.dateDraft === undefined ? date.value : this.dateDraft;
+    const current = readDateTime(super.value, this.timeZone);
+    const unchanged = current && day === current.date &&
+      readDateTime(day + 'T' + time.value, '')?.time === current.time;
+    const combined = day && time.value ? readDateTime(day + 'T' + time.value, this.timeZone) : undefined;
+    const next = unchanged ? current.value : combined?.value ?? '';
+    this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
+    this.edited = true;
+    super.value = next;
+    this.requestUpdate();
+    if (commit) {
+      const before = this.beforeEdit;
+      this.beforeEdit = undefined;
+      if (before !== next) {
+        dispatchNativeEvent(this, 'change');
+        this.emit('lr-change', { value: next, previousValue: before });
+      }
+    } else {
+      dispatchNativeInputEvent(this);
+      this.emit('lr-input', { value: next, previousValue });
+    }
+  }
+
+  override focus(options?: FocusOptions): void { this.dateField?.focus(options); }
+  override blur(): void { this.dateField?.blur(); this.timeField?.blur(); }
+  override click(): void { if (!isLiveDisabled(this)) this.dateField?.click(); }
+
+  override render(): TemplateResult {
+    const parts = readDateTime(this.displaySource, this.timeZone);
+    const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
+      errorText: this.errorText || (this.edited ? this.validationMessage : ''), helpTextSlot: false };
+    const state = formControlSupportingState(support);
+    const hasLabel = Boolean(this.label || this.slots.has('label'));
+    return html`<div role="group" part="form-control" aria-labelledby=${this.accessibleLabel == null && hasLabel ? 'date-time-label' : nothing}
+      aria-label=${this.accessibleLabel ?? nothing}
+      aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
+      <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
+      <div part="base" @input=${this.stopChildEvent} @change=${this.stopChildEvent}
+        @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
+        <lr-date-input part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
+          .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}
+          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></lr-date-input>
+        <lr-time-input part="time" .value=${parts?.time ?? ''} .step=${this.step}
+          .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
+          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></lr-time-input>
+      </div>${renderFormControlHintError({ ...support, ...state })}
+    </div>`;
+  }
+}
+declare global { interface HTMLElementTagNameMap { 'lr-date-time-input': LyraDateTimeInput; } }

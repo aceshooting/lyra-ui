@@ -30,6 +30,7 @@ try {
   mkdirSync(join(fixtureScripts, 'lib'), { recursive: true });
   for (const script of [
     'generate-side-effects.mjs',
+    'generate-theme-bootstrap.mjs',
     'is-main-module.mjs',
     'lib/fs-walk.mjs',
     'lib/ssr-component-registration.mjs',
@@ -114,6 +115,8 @@ try {
             types: './dist/hydration.d.ts',
             default: './dist/hydration.js',
           },
+          './theme-bootstrap.js': './dist/theme/theme-bootstrap.js',
+          './theme-color-bootstrap.js': './dist/theme/theme-color-bootstrap.js',
         },
         sideEffects: ['./stale.js'],
       },
@@ -144,6 +147,8 @@ try {
     './dist/styles/native.css',
     './dist/styles/utilities.css',
     './dist/theme.css',
+    './dist/theme/theme-bootstrap.js',
+    './dist/theme/theme-color-bootstrap.js',
     './src/all.ts',
     './src/autoloader-cdn.ts',
     './src/components/forms/index.ts',
@@ -191,6 +196,16 @@ try {
     first,
     'regeneration must be byte-for-byte idempotent',
   );
+
+  unlinkSync(join(fixtureScripts, 'generate-theme-bootstrap.mjs'));
+  assert.throws(
+    () => execFileSync(process.execPath, [join(fixtureScripts, 'generate-side-effects.mjs')], {
+      cwd: fixtureRoot,
+      stdio: 'pipe',
+    }),
+    /public side-effect generator is missing/,
+  );
+  copyFileSync(join(scriptDir, 'generate-theme-bootstrap.mjs'), join(fixtureScripts, 'generate-theme-bootstrap.mjs'));
 
   writeFileSync(
     join(fixtureInventory, 'component-inventory.json'),

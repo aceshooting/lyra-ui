@@ -17,10 +17,28 @@ export interface LyraChartPoint {
   readonly label?: string;
 }
 
+export type LyraChartZoomAxis = 'x' | 'y' | 'xy';
+
+/** Gesture bounds in axis units. Omitted sides use the original scale extent. */
+export interface LyraChartZoomLimits {
+  readonly x?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+  readonly y?: { readonly min?: number | 'original'; readonly max?: number | 'original' };
+}
+
+export interface LyraChartBandPoint {
+  readonly x: number;
+  readonly lower: number | null;
+  readonly upper: number | null;
+}
+
 export interface LyraChartSeries {
   readonly label: string;
   readonly data?: readonly (number | null)[];
   readonly points?: readonly LyraChartPoint[];
+  /** Ordered numeric-x bounds for a band on a scatter or line chart. Missing endpoints interrupt the fill. */
+  readonly bandPoints?: readonly LyraChartBandPoint[];
+  /** Set false for a painted helper omitted from the legend, data table and accessible summary. */
+  readonly legend?: boolean;
   readonly color?: string | readonly string[];
   readonly fill?: boolean;
   readonly width?: number;

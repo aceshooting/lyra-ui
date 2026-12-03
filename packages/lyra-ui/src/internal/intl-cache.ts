@@ -166,7 +166,7 @@ function captureFormatterOptions(
     if (!isCacheableOptionValue(value)) cacheable = false;
     entries.push(key, value);
   }
-  return { options: captured, entries: cacheable ? entries : undefined };
+  return cacheable ? { options: captured, entries } : { options: captured };
 }
 
 function getFormatter<T>(

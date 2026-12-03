@@ -81,10 +81,10 @@ export function resolveStyleStartup(
       delete result['accentName'];
       result['accent'] = savedAccent;
     }
-    if (profile) return;
-    // A finite saved Glass opacity clamps to 0-1; anything else keeps the default.
+    // A finite Glass opacity clamps to 0-1; an invalid field keeps the preceding default.
     const opacity = field(saved, 'surfaceOpacity');
     if (typeof opacity === 'number' && Number.isFinite(opacity)) result['surfaceOpacity'] = Math.min(1, Math.max(0, opacity));
+    if (profile) return;
     const background = pair(field(saved, 'surface'));
     if (background !== undefined) result['surface'] = background;
     const overrides = Object.entries(map(field(saved, 'overrides')) ?? {}).filter(([name, input]) => allowed(name, input));

@@ -1,6 +1,8 @@
-import type { LyraThemeTokens, LyraThemeTokenName } from '../../internal/theme-token-types.js';
+import type { LyraChartPaletteName } from '../../internal/theme-token-types.js';
+// The public token contract also provides the typed window style-change event.
+import type { LyraThemeTokens, LyraThemeTokenName } from '../theme.js';
 
-export type LyraChartPaletteName = 'lyra' | 'shadcn' | 'material';
+export type { LyraChartPaletteName } from '../../internal/theme-token-types.js';
 export type LyraChartPaletteMode = 'light' | 'dark';
 /** Magnitude fills for labeled/bounded data, not contrast-qualified foreground or text colors. */
 export type LyraChartScale = readonly [low: string, middle: string, high: string];

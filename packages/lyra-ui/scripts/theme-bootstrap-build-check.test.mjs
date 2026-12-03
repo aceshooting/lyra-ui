@@ -74,6 +74,22 @@ test('the published Vite plugin serves the optional loader and emits the bundled
   assert.match(served.body, /data-lr-look=["']?terminal/);
   assert.equal(served.body, outputs.get('lyra-optional-looks/terminal.css'));
   assert.equal(request('/dashboard/lyra-theme-bootstrap.js').body, bootstrap);
+
+  const inline = lyraThemeBootstrapPlugin({ inline: true, optionalLooks: true, themeColorMeta: 'surface' });
+  inline.configResolved({ base: '/dashboard/', build: {} });
+  const embedded = inline.transformIndexHtml('<html><head><meta charset="utf-8"></head><body></body></html>');
+  assert.equal(embedded, '<html><head><meta charset="utf-8">'
+    + `<script data-lr-look-styles-base="/dashboard/lyra-optional-looks/">${bootstrap}</script>`
+    + '</head><body></body></html>');
+  const inlineOutputs = new Map();
+  inline.generateBundle.call({ emitFile: file => inlineOutputs.set(file.fileName, file.source) });
+  outputs.delete('lyra-theme-bootstrap.js');
+  assert.deepEqual(inlineOutputs, outputs);
+  inline.configureServer({ middlewares: { use: middleware => { serve = middleware; } } });
+  assert.equal(request('/dashboard/lyra-optional-looks/terminal.css').body, served.body);
+  let passed = false;
+  serve({ url: '/dashboard/lyra-theme-bootstrap.js' }, {}, () => { passed = true; });
+  assert.equal(passed, true);
 });
 
 test('the real built lyraThemeBootstrap is within scripts/theme-bootstrap-budget.json and inline-script safe', async () => {

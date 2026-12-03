@@ -108,6 +108,33 @@ You can install just this group with `installJsdomBrowserApiShims()`. Pass an ex
 layout, viewport visibility, motion, and canvas rendering assertions, use a real browser. For
 DOM-only tests that depend on a particular observation, provide a test double that emits it.
 
+## Testing first-paint theme attributes
+
+Use `runLyraThemeBootstrap()` from `@aceshooting/lyra-ui/testing` in Node.js 22.3 or later.
+Each call runs the serialized first-paint script in a fresh synthetic document and returns
+a plain object containing the root attributes. This includes `data-lr-mode` and the resolved
+mode in both `data-lr-theme` and `data-theme`.
+
+```ts
+import { runLyraThemeBootstrap } from '@aceshooting/lyra-ui/testing';
+
+const attributes = runLyraThemeBootstrap({
+  stored: { version: 2, mode: 'system', look: 'material' },
+  systemDark: true,
+});
+// attributes['data-lr-look'] === 'material'
+// attributes['data-theme'] === 'dark'
+```
+
+Pass a JSON-serializable record, raw storage text, or `null` for a missing record.
+`systemDark` defaults to `false`. To test storage-key selection, pass `readStorage(key)` and
+`storageKey`. The reader takes precedence over `stored`. Pass `storageDenied: true` to
+simulate inaccessible storage and bypass both inputs. The helper also accepts the
+bootstrap's `defaults` and `restore` options.
+
+The testing entry remains importable in browsers. Calling this helper requires Node.
+Use browser tests for CSS validation, computed colors, inline styles, and theme-color metadata.
+
 ## Constructing a validated test event: `createLyraEvent()`
 
 `@aceshooting/lyra-ui/testing` also exports
@@ -150,6 +177,7 @@ a downstream suite reverse-engineering internal detail shapes or shadow-part sel
 ```ts
 import {
   typeIntoControl,
+  chooseFiles,
   chooseRadio,
   setChecked,
   chooseOption,
@@ -163,6 +191,7 @@ import {
 } from '@aceshooting/lyra-ui/testing';
 
 await typeIntoControl(input, 'Ada');
+await chooseFiles(fileInput, [new File(['name'], 'upload.csv', { type: 'text/csv' })]);
 await chooseRadio(radioGroup, 'email');
 await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
@@ -180,6 +209,13 @@ textarea, number input or native time input. It dispatches a cancelable `beforei
 `input` for the replacement and a native `change` to commit. The component produces its own
 events and form value. A veto or listener replacement takes precedence. An unchanged value
 stays silent. Mount an enabled, writable control before calling the driver.
+
+`chooseFiles(control, files)` submits a selection through the native picker change handler of
+`lr-file-input`. It applies the component's accept, size, count and multiple rules. Listen for
+`lr-files` for the accepted and rejected files. An accepted selection also emits `input`,
+`lr-input`, `change` and `lr-change` in that order. An empty selection behaves like dismissing the
+picker. The driver fails for a detached or disabled control and does not require `DataTransfer`
+in a jsdom or happy-dom test environment.
 
 `chooseRadio(group, value)` clicks the first available matching radio or radio button owned
 by the group. `setChecked(checkbox, checked)` clicks once when the checked state needs to
@@ -698,6 +734,7 @@ inlineSize: number; blockSize: number }> }`.
   from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
   Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
   scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
+  Pass `{ minorUnits: 2 }` to `formatNumber()` to format integer cents as major units. The scale must be a nonnegative safe integer. Invalid scaled inputs produce the locale’s NaN text. Integer strings and integral scaled amounts retain the bigint range. Fractional amounts follow the native `Intl.NumberFormat` decimal-string exponent range and display precision.
   `formatNumber()` and `formatBytes()` accept a `bigint` or a decimal/integer string, not just a
   `number`, for exact-precision input (large ids, monetary amounts, exact byte counts) — a plain
   `number` is a float64 and cannot exactly represent an integer beyond `Number.MAX_SAFE_INTEGER` or
@@ -715,11 +752,12 @@ inlineSize: number; blockSize: number }> }`.
   one-shot computation — pair it with your own timer, or use `<lr-relative-time sync>`, for text
   that must stay current while displayed.
   The exact signatures are `formatNumber(value: number | bigint | string, locale?: string,
-options?: Intl.NumberFormatOptions): string`, `formatDate(value: string | number | Date, locale?:
+options?: LyraFormatNumberOptions): string`, `formatDate(value: string | number | Date, locale?:
 string, options?: Intl.DateTimeFormatOptions): string | undefined`,
   `formatRelativeTime(value: string | number | Date, locale?: string,
 options?: LyraFormatRelativeTimeOptions): string | undefined`, and `formatBytes(value: number |
 bigint | string, locale?: string, options?: LyraFormatBytesOptions): string | undefined`.
+  `LyraFormatNumberOptions { readonly minorUnits?: number | undefined }` extends `Intl.NumberFormatOptions`.
   `LyraFormatRelativeTimeOptions { readonly unit?: LyraRelativeTimeUnit | 'auto'; readonly format?:
 LyraFormatDisplay; readonly numeric?: LyraRelativeTimeNumeric; readonly now?: number }` and
   `LyraFormatBytesOptions { readonly unit?: LyraFormatBytesUnit; readonly display?:
@@ -913,8 +951,13 @@ number; clearTimeout(handle: number): void }`.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and
   `bridgeLyraLocale(options?): () => void`** — the _active-locale_ half of the locale runtime.
   Import these helpers from the side-effect-free `@aceshooting/lyra-ui/localization.js` entry.
-  The extensionless `@aceshooting/lyra-ui/utilities`
-  barrel keeps exporting them. `subscribeLyraLocale()` is distinct from
+  The catalog factory is available from both `@aceshooting/lyra-ui/localization.js` and
+  `@aceshooting/lyra-ui/locale-loader.js`.
+  `createLocaleLoader(loaders: Readonly<Record<string, () => Promise<unknown>>>, options?: LyraLocaleLoaderOptions): LyraLocaleLoader`
+  `LyraLocaleLoaderOptions { readonly aliases?: Readonly<Record<string, string>> | undefined }`
+  The full catalog loader `loadLyraLocale(locale: string): Promise<void>` ships on
+  `@aceshooting/lyra-ui/locale-loader.js`. The extensionless `@aceshooting/lyra-ui/utilities`
+  barrel also exports the active-locale helpers. `subscribeLyraLocale()` is distinct from
   `subscribeLyraLocaleRegistry()`, which answers a different question — see "Localization".
   `subscribeLyraLocale()` fires whenever the active selection changes, and when a newly registered
   or extended catalog can alter that selection's messages or direction. Registrations unrelated to
@@ -1077,6 +1120,8 @@ index: TimeIndex, options?: SequenceTimeBindingOptions): () => void`; options ha
 'already-bound' | 'invalid-clock' | 'invalid-index' | 'invalid-options'`. A disposed clock raises
 `SimulationClockError('disposed')`. Abort signals are trusted lifecycle capabilities; a preaborted
 signal performs no attachment. Releasing never pauses other consumers.
+
+
 
 - **`simulation-clock-contracts`** — Shared replay and live time.
   Import: `@aceshooting/lyra-ui/simulation-clock.js`.

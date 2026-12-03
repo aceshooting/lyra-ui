@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendMouse } from '@web/test-runner-commands';
+import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-chart.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraChartSeries } from './chart-types.js';
@@ -8,6 +10,7 @@ interface Scale { min: number; max: number; getPixelForValue(value: number): num
 interface Runtime {
   data: { datasets: Record<string, unknown>[] };
   scales: Record<string, Scale>;
+  tooltip?: { dataPoints?: { datasetIndex: number }[] };
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   options: { plugins: { tooltip: { callbacks?: { label?(context: unknown): unknown } } } };
@@ -203,3 +206,84 @@ it('keeps sampled band colors, bounds and an unlabelled tooltip aligned with sou
   const label = chart.options.plugins.tooltip.callbacks!.label!;
   expect(label({ datasetIndex: 0, dataIndex: 1, raw: 8, dataset: chart.data.datasets[0] })).to.equal('7 to 8');
 });
+
+it('leaves a sampled band open across an omitted source gap', async () => {
+  const lower = [2, 2, 2, 2], upper = [8, 8, 8, 8];
+  const el = await mount([{ ...BAND, lower, upper }], { maxRecords: 2 });
+  const colorAtCenter = () => {
+    const { x, y } = runtime(el).scales;
+    return pixelAt(el, (x!.getPixelForValue(0) + x!.getPixelForValue(1)) / 2, y!.getPixelForValue(5)).slice(0, 3);
+  };
+  expect(colorAtCenter()).to.deep.equal([255, 0, 0]);
+  el.datasets = [{ ...BAND, lower: [2, null, 2, 2], upper }];
+  await el.updateComplete;
+  expect(runtime(el).data.datasets[0]!['lyraBandLower']).to.deep.equal([2, 2]);
+  expect(colorAtCenter()).not.to.deep.equal([255, 0, 0]);
+});
+
+for (const tag of ['lr-scatter-chart', 'lr-line-chart'] as const) {
+  it(`plots fitted lines and discontinuous numeric bands at their own x coordinates on ${tag}`, async () => {
+    await import('../../lr-scatter-chart.js');
+    await import('../../lr-line-chart.js');
+    const host = await fixture<HTMLElement>(html`<div dir="rtl" style="width: 540px"></div>`);
+    const el = document.createElement(tag);
+    const range: LyraChartSeries = { type: 'band', label: 'Interval', legend: false, color: 'rgb(255, 0, 0)', bandOpacity: 1,
+      bandPoints: [{ x: -7, lower: 9, upper: -4 }, { x: -3, lower: -4, upper: 9 },
+        { x: 1, lower: null, upper: 9 }, { x: 3, lower: 0, upper: Infinity },
+        { x: 9, lower: -4, upper: 9 }, { x: 9, lower: -3, upper: 8 }, { x: 5, lower: -4, upper: 9 }] };
+    const observed: LyraChartSeries = { label: 'Observed', points: [{ x: -3, y: 1, id: 'm1' }, { x: 8, y: 2, id: 'm2' }] };
+    const fit: LyraChartSeries = { type: 'line', label: 'Fit', legend: false, color: 'blue', dash: true,
+      points: [{ x: -7, y: 1 }, { x: 0, y: 3 }, { x: 9, y: 5 }] };
+    Object.assign(el, { datasets: [range, fit, observed], withoutAnimation: true, withDataTable: true });
+    host.append(el);
+    await waitUntil(() => !!el.chart);
+    const chart = runtime(el), x = chart.scales['x']!, y = chart.scales['y']!;
+    expect(x.min).to.be.at.most(-7);
+    expect(x.max).to.be.at.least(9);
+    expect(y.min).to.be.at.most(-4);
+    expect(chart.data.datasets[1]!['type']).to.equal('line');
+    expect(chart.data.datasets[1]!['borderDash']).to.deep.equal([4, 4]);
+    expect(pixelAt(el, x.getPixelForValue(-5), y.getPixelForValue(6.5)).slice(0, 3)).to.deep.equal([255, 0, 0]);
+    expect(pixelAt(el, x.getPixelForValue(1), y.getPixelForValue(6.5)).slice(0, 3)).not.to.deep.equal([255, 0, 0]);
+    expect(pixelAt(el, x.getPixelForValue(7), y.getPixelForValue(6.5)).slice(0, 3)).to.deep.equal([255, 0, 0]);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('tbody tr')).to.have.length(2);
+    for (const selector of ['table', '[part="legend"]', '[part="description"]']) {
+      const text = root.querySelector(selector)?.textContent ?? '';
+      expect(text).to.include('Observed');
+      expect(text).not.to.include('Interval');
+      expect(text).not.to.include('Fit');
+    }
+    const selected: unknown[] = [];
+    el.addEventListener('lr-point-activate', e => selected.push((e as CustomEvent).detail));
+    const bounds = chart.canvas.getBoundingClientRect();
+    const position: [number, number] = [Math.round(bounds.left + x.getPixelForValue(8)), Math.round(bounds.top + y.getPixelForValue(2))];
+    try {
+      await sendMouse({ type: 'move', position });
+      await waitUntil(() => chart.tooltip?.dataPoints?.some(point => point.datasetIndex === 2) === true);
+      await sendMouse({ type: 'click', position });
+      await waitUntil(() => selected.length > 0);
+      expect(selected.shift()).to.deep.include({ datasetIndex: 2, index: 1, value: { x: 8, y: 2, id: 'm2' } });
+    } finally {
+      await resetMouse();
+    }
+    root.querySelector<HTMLButtonElement>('tbody tr:nth-child(2) button')!.click();
+    expect(selected[0]).to.deep.include({ datasetIndex: 2, index: 1, value: { x: 8, y: 2, id: 'm2' } });
+    const toggle = root.querySelector<HTMLButtonElement>('[part~="legend-item"]')!;
+    toggle.click();
+    await el.updateComplete;
+    expect(el.hiddenDatasets).to.deep.equal([2]);
+    expect([0, 1, 2].map(index => el.chart!.isDatasetVisible(index))).to.deep.equal([true, true, false]);
+    toggle.click();
+    await el.updateComplete;
+    expect(el.hiddenDatasets).to.deep.equal([]);
+    el.datasets = [{ ...range, legend: true }, fit, observed];
+    await el.updateComplete;
+    const label = runtime(el).options.plugins.tooltip.callbacks!.label!;
+    const tooltip = String(label({ datasetIndex: 0, dataIndex: 0, parsed: { x: -7, y: 9 }, dataset: runtime(el).data.datasets[0] }));
+    expect(tooltip).to.include('-4 to 9');
+    expect(tooltip).to.include('-7');
+    expect(cells(el)[0]).to.include('-4 to 9');
+    expect(el.exportData('csv').split('\r\n')[0]).to.include('Interval x,Interval lower,Interval upper');
+  });
+}

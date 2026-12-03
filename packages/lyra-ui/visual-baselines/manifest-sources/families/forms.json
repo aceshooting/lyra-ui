@@ -12,6 +12,19 @@
       "profile": "standard"
     },
     {
+      "id": "forms-date-time-input--local",
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The local-value field awaits human visual review."
+    },
+    {
+      "id": "forms-date-time-input--reporting-zone",
+      "profile": "narrow-responsive",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The zoned field and its wrapped layout await human visual review.",
+      "narrowProbe": "viewport-fit"
+    },
+    {
       "id": "input-native-time-input--default",
       "profile": "standard"
     },
@@ -125,6 +138,10 @@
     ],
     "lr-combobox": [
       "combobox--default"
+    ],
+    "lr-date-time-input": [
+      "forms-date-time-input--local",
+      "forms-date-time-input--reporting-zone"
     ],
     "lr-input": [
       "input--default",

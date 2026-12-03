@@ -483,3 +483,22 @@ it('retains spatial density rendering when raw configuration supplies a collidin
   expect(element.exportData('csv')).to.include('middle,500000,Middle,0,50,10');
   expect(element.shadowRoot!.querySelectorAll('[data-spatial-bin]')).to.have.length(2);
 });
+
+it('zooms a spatial source on both axes with original-unit limits and reset', async () => {
+  const input: LyraSpatialChartSource = { ...source(), bounds: { minX: -100, maxX: 100, minY: 0, maxY: 200 },
+    query: request => ({ matchedCount: 100, bins: [{ bounds: request.bounds, count: 100 }], points: [] }) };
+  const element = await mounted(input);
+  element.zoomAxis = 'xy';
+  element.zoomLimits = { y: { min: 20, max: 150 }, x: { max: 'original' } };
+  element.zoomable = true;
+  await element.updateComplete;
+  await waitUntil(() => !!(element.chart!.options['plugins'] as { zoom?: unknown }).zoom);
+  const options = (element.chart!.options['plugins'] as { zoom: { limits: { y: { min: number; max: number } }; zoom: { mode: string; onZoomComplete(value: unknown): void } } }).zoom;
+  expect(options.zoom.mode).to.equal('xy');
+  expect([options.limits.y.min, options.limits.y.max]).to.deep.equal([0.1, 0.75]);
+  options.zoom.onZoomComplete({ chart: { scales: { x: { min: 0.25, max: 0.75 }, y: { min: 0.25, max: 0.5 } } } });
+  await element.updateComplete;
+  expect(element.viewport).to.deep.equal({ minX: -50, maxX: 50, minY: 50, maxY: 100 });
+  element.resetZoom();
+  expect(element.viewport).to.equal(null);
+});

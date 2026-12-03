@@ -19,6 +19,13 @@ export const CURATED_PUBLIC_SIDE_EFFECT_ENTRIES = Object.freeze([
   { source: 'src/hydration.ts', exportPath: './hydration.js' },
 ]);
 
+// These classic scripts execute on import and are emitted directly into dist.
+export const GENERATED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
+  './dist/theme/theme-bootstrap.js',
+  './dist/theme/theme-color-bootstrap.js',
+]);
+const themeBootstrapGenerator = 'scripts/generate-theme-bootstrap.mjs';
+
 /** Unwraps `void x()` / `await x()` down to the call it wraps, the two shapes a bare top-level
  * side-effecting statement is written in across this package (`void registerLyraFlagPeer();`,
  * `await someAsyncInstall();`). */
@@ -146,6 +153,17 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
   // side-effectful would force bundlers to evaluate it — and therefore every module it re-exports
   // from — defeating the tree-shaking the registration-free root exists to enable.
   const required = new Set(['./src/all.ts', './dist/all.js', './src/ssr/all.ts', './dist/ssr/all.js']);
+
+  if (!existsSync(join(packageDir, themeBootstrapGenerator))) {
+    throw new Error(`public side-effect generator is missing: ${themeBootstrapGenerator}`);
+  }
+  for (const target of GENERATED_THEME_SIDE_EFFECT_ENTRIES) {
+    const exportPath = target.replace('./dist/theme/', './');
+    if (pkg.exports?.[exportPath] !== target) {
+      throw new Error(`${exportPath} must export generated script ${target}`);
+    }
+    required.add(target);
+  }
 
   for (const entry of CURATED_PUBLIC_SIDE_EFFECT_ENTRIES) {
     const sourcePath = join(packageDir, entry.source);

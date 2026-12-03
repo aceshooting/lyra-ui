@@ -4,7 +4,9 @@
 
 Refresh delivery measurements for the new component registrations, reference documentation and locale strings. The family bundles include the controls they register, while the split-route budgets measure what a page initially downloads. The standalone utility family includes the appearance launcher's locale and theme controls. The data family includes tile maps, description lists and Flow Canvas editing. The viewers family includes the OpenAPI reference browser. The form controls include date ranges with time, durations and mention completion.
 
-The registration bundle measures 1,739,945 gzip bytes for 338 elements. Deferring the date picker keeps date input at 36,803 bytes above the representative page shell. Using the shared locale number parser keeps standalone Flow Canvas at 82,129 bytes.
+The registration bundle measures 1,743,288 gzip bytes for 339 elements. Deferring the date picker keeps date input at 36,850 bytes above the representative page shell. Using the shared locale number parser keeps standalone Flow Canvas at 82,129 bytes.
+
+The localized date-time field adds its value parser, rendering and styles to the forms family. Numeric scatter bands and independent axis zoom controls extend the chart family. The split locale loader measures 1,330 gzip bytes with selected catalogs, and theme startup supports custom storage and document theme colors. Shared runtime updates reach standalone controls, generated-view lazy chunks and chat composition.
 
 The standalone control budgets also account for combobox query handling, gauge labels, popover interaction and shared localization changes. Chart and media families include expanded chart and map rendering, including coordinate context menus and anchor arrows. Layout entry points include section navigation and tab overflow handling. Autoloader and SSR totals include the new registrations.
 

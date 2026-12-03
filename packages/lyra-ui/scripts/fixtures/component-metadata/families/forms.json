@@ -2,6 +2,7 @@
   "family": "forms",
   "assignments": {
     "new-component-experimental": [
+      "lr-date-time-input",
       "lr-duration-input",
       "lr-period-picker",
       "lr-recurrence-input"

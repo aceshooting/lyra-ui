@@ -109,6 +109,45 @@ assertIsolatedNodeImport(
   `
 );
 assertIsolatedNodeImport(
+  'public theme bootstrap testing runs isolated document-less requests',
+  `
+    import assert from 'node:assert/strict';
+    import { runLyraThemeBootstrap } from '@aceshooting/lyra-ui/testing';
+    ${noBrowserGlobals}
+    const cookieKey = 'site appearance; é';
+    const reads = [];
+    const readStorage = key => {
+      reads.push(key);
+      return key === cookieKey ? '{"version":2,"mode":"dark","look":"terminal"}' : null;
+    };
+    const cookie = { storage: { type: 'cookie' }, storageKey: cookieKey, readStorage };
+    const first = runLyraThemeBootstrap(cookie);
+    assert.equal(first['data-lr-look'], 'terminal');
+    assert.equal(first['data-lr-mode'], 'dark');
+    assert.equal(first['data-lr-theme'], 'dark');
+    assert.equal(first['data-theme'], 'dark');
+
+    const unavailable = runLyraThemeBootstrap({ ...cookie, storageDenied: true });
+    assert.equal(unavailable['data-lr-look'], 'shadcn');
+    assert.equal(unavailable['data-lr-mode'], 'system');
+    assert.equal(unavailable['data-lr-theme'], 'light');
+
+    const absent = runLyraThemeBootstrap({ ...cookie, storageKey: 'other site', systemDark: true });
+    assert.equal(absent['data-lr-mode'], 'system');
+    assert.equal(absent['data-lr-theme'], 'dark');
+    assert.deepEqual(reads, [cookieKey, 'other site']);
+
+    const preferences = { storageKey: 'request-theme', restore: 'mode' };
+    assert.deepEqual(runLyraThemeBootstrap({ ...preferences, stored: { mode: 'light' }, systemDark: true }), {
+      'data-lr-mode': 'light', 'data-lr-theme': 'light', 'data-theme': 'light',
+    });
+    assert.deepEqual(runLyraThemeBootstrap({ ...preferences, stored: '{"mode":"unset"}' }), {});
+    assert.equal(runLyraThemeBootstrap()['data-lr-theme'], 'light');
+    assert.equal(first['data-lr-look'], 'terminal');
+    ${noBrowserGlobals}
+  `
+);
+assertIsolatedNodeImport(
   'jsdom browser API shims bridge and restore separated test globals',
   `
     import assert from 'node:assert/strict';

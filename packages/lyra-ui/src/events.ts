@@ -108,6 +108,7 @@ import type { LyraComboboxEventMap } from './components/forms/combobox/combobox.
 import type { LyraOptionEventMap } from './components/forms/combobox/option.class.js';
 import type { LyraDateInputEventMap } from './components/forms/date-picker/date-input.class.js';
 import type { LyraDatePickerEventMap } from './components/forms/date-picker/date-picker.class.js';
+import type { LyraDateTimeInputEventMap } from './components/forms/date-time-input/date-time-input.class.js';
 import type { LyraEmojiPickerEventMap } from './components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraDurationInputEventMap } from './components/forms/input/duration-input.class.js';
 import type { LyraInputEventMap } from './components/forms/input/input-shared.js';
@@ -655,12 +656,12 @@ export type LyraCellMoveEvent = LyraDashboardGridEventMap['lr-cell-move'];
 export type LyraCellResizeEvent = LyraDashboardGridEventMap['lr-cell-resize'];
 
 /**
- * `lr-change` — dispatched by 53 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
+ * `lr-change` — dispatched by 54 components: `<lr-chat-composer>`, `<lr-checkbox-group>`,
  * `<lr-checkbox>`, `<lr-chip-group>`, `<lr-code-editor>`, `<lr-color-picker>`, `<lr-combobox>`,
  * `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`, `<lr-date-picker>`,
- * `<lr-duration-input>`, `<lr-emoji-picker>`, `<lr-file-input>`, `<lr-graph-query-builder>`,
- * `<lr-image-comparer>`, `<lr-image-editor>`, `<lr-input>`, `<lr-known-date>`,
- * `<lr-locale-picker>`, `<lr-model-select>`, `<lr-model-settings-panel>`,
+ * `<lr-date-time-input>`, `<lr-duration-input>`, `<lr-emoji-picker>`, `<lr-file-input>`,
+ * `<lr-graph-query-builder>`, `<lr-image-comparer>`, `<lr-image-editor>`, `<lr-input>`,
+ * `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`, `<lr-model-settings-panel>`,
  * `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`, `<lr-period-picker>`,
  * `<lr-phone-input>`, `<lr-prompt-input>`, `<lr-prompt-studio>`, `<lr-radio-button>`,
  * `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`, `<lr-recurrence-input>`, `<lr-rubric-form>`,
@@ -668,7 +669,7 @@ export type LyraCellResizeEvent = LyraDashboardGridEventMap['lr-cell-resize'];
  * `<lr-swatch-picker>`, `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`,
  * `<lr-time-zone-picker>`, `<lr-toggle-group>`, `<lr-toggle>`, `<lr-token-input>`,
  * `<lr-tool-param-form>`, `<lr-tool-select-dialog>`, `<lr-unit-picker>`, `<lr-voice-picker>`;
- * detail union of 47, e.g. `LyraCatalogPickerEventMap['lr-change']`.
+ * detail union of 48, e.g. `LyraCatalogPickerEventMap['lr-change']`.
  */
 export type LyraChangeEvent =
   | LyraCatalogPickerEventMap['lr-change']
@@ -681,6 +682,7 @@ export type LyraChangeEvent =
   | LyraComboboxEventMap['lr-change']
   | LyraDateInputEventMap['lr-change']
   | LyraDatePickerEventMap['lr-change']
+  | LyraDateTimeInputEventMap['lr-change']
   | LyraDurationInputEventMap['lr-change']
   | LyraEmojiPickerEventMap['lr-change']
   | LyraFileInputEventMap['lr-change']
@@ -1688,18 +1690,19 @@ export type LyraIngestionRetryEvent = LyraKnowledgeBaseAdminEventMap['lr-ingesti
 export type LyraInitialFocusEvent = LyraDialogEventMap['lr-initial-focus'];
 
 /**
- * `lr-input` — dispatched by 45 components: `<lr-agent-workspace>`, `<lr-chat-composer>`,
+ * `lr-input` — dispatched by 46 components: `<lr-agent-workspace>`, `<lr-chat-composer>`,
  * `<lr-checkbox-group>`, `<lr-checkbox>`, `<lr-code-editor>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-condition-builder>`, `<lr-country-picker>`, `<lr-currency-picker>`,
- * `<lr-date-input>`, `<lr-date-picker>`, `<lr-duration-input>`, `<lr-emoji-picker>`,
- * `<lr-file-input>`, `<lr-filter-bar>`, `<lr-graph-query-builder>`, `<lr-image-comparer>`,
- * `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`,
- * `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`, `<lr-phone-input>`,
- * `<lr-prompt-input>`, `<lr-radio-button>`, `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`,
- * `<lr-recurrence-input>`, `<lr-retrieval-search>`, `<lr-rubric-form>`, `<lr-select>`,
- * `<lr-slider>`, `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`,
- * `<lr-time-zone-picker>`, `<lr-token-input>`, `<lr-tool-param-form>`, `<lr-unit-picker>`,
- * `<lr-voice-picker>`; detail union of 38, e.g. `LyraAgentWorkspaceEventMap['lr-input']`.
+ * `<lr-date-input>`, `<lr-date-picker>`, `<lr-date-time-input>`, `<lr-duration-input>`,
+ * `<lr-emoji-picker>`, `<lr-file-input>`, `<lr-filter-bar>`, `<lr-graph-query-builder>`,
+ * `<lr-image-comparer>`, `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`,
+ * `<lr-model-select>`, `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`,
+ * `<lr-phone-input>`, `<lr-prompt-input>`, `<lr-radio-button>`, `<lr-radio-group>`, `<lr-radio>`,
+ * `<lr-rating>`, `<lr-recurrence-input>`, `<lr-retrieval-search>`, `<lr-rubric-form>`,
+ * `<lr-select>`, `<lr-slider>`, `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`,
+ * `<lr-time-range>`, `<lr-time-zone-picker>`, `<lr-token-input>`, `<lr-tool-param-form>`,
+ * `<lr-unit-picker>`, `<lr-voice-picker>`; detail union of 39, e.g.
+ * `LyraAgentWorkspaceEventMap['lr-input']`.
  */
 export type LyraInputEvent =
   | LyraAgentWorkspaceEventMap['lr-input']
@@ -1713,6 +1716,7 @@ export type LyraInputEvent =
   | LyraConditionBuilderEventMap['lr-input']
   | LyraDateInputEventMap['lr-input']
   | LyraDatePickerEventMap['lr-input']
+  | LyraDateTimeInputEventMap['lr-input']
   | LyraDurationInputEventMap['lr-input']
   | LyraEmojiPickerEventMap['lr-input']
   | LyraFileInputEventMap['lr-input']
@@ -1769,17 +1773,17 @@ export type LyraIntersectEvent = LyraIntersectionObserverEventMap['lr-intersect'
 export type LyraIntersectionEvent = LyraIntersectionObserverEventMap['lr-intersection'];
 
 /**
- * `lr-invalid` — dispatched by 40 components: `<lr-button>`, `<lr-chat-composer>`,
+ * `lr-invalid` — dispatched by 41 components: `<lr-button>`, `<lr-chat-composer>`,
  * `<lr-checkbox-group>`, `<lr-checkbox>`, `<lr-code-editor>`, `<lr-color-picker>`,
  * `<lr-combobox>`, `<lr-country-picker>`, `<lr-currency-picker>`, `<lr-date-input>`,
- * `<lr-duration-input>`, `<lr-emoji-picker>`, `<lr-file-input>`, `<lr-graph-query-builder>`,
- * `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`, `<lr-model-select>`,
- * `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`, `<lr-phone-input>`,
- * `<lr-radio-button>`, `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`, `<lr-recurrence-input>`,
- * `<lr-rubric-form>`, `<lr-select>`, `<lr-signature-pad>`, `<lr-slider>`, `<lr-switch>`,
- * `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`, `<lr-time-zone-picker>`,
+ * `<lr-date-time-input>`, `<lr-duration-input>`, `<lr-emoji-picker>`, `<lr-file-input>`,
+ * `<lr-graph-query-builder>`, `<lr-input>`, `<lr-known-date>`, `<lr-locale-picker>`,
+ * `<lr-model-select>`, `<lr-native-time-input>`, `<lr-number-input>`, `<lr-otp-input>`,
+ * `<lr-phone-input>`, `<lr-radio-button>`, `<lr-radio-group>`, `<lr-radio>`, `<lr-rating>`,
+ * `<lr-recurrence-input>`, `<lr-rubric-form>`, `<lr-select>`, `<lr-signature-pad>`, `<lr-slider>`,
+ * `<lr-switch>`, `<lr-textarea>`, `<lr-time-input>`, `<lr-time-range>`, `<lr-time-zone-picker>`,
  * `<lr-token-input>`, `<lr-tool-param-form>`, `<lr-unit-picker>`, `<lr-voice-picker>`; detail
- * union of 33, e.g. `LyraButtonEventMap['lr-invalid']`.
+ * union of 34, e.g. `LyraButtonEventMap['lr-invalid']`.
  */
 export type LyraInvalidEvent =
   | LyraButtonEventMap['lr-invalid']
@@ -1791,6 +1795,7 @@ export type LyraInvalidEvent =
   | LyraColorPickerEventMap['lr-invalid']
   | LyraComboboxEventMap['lr-invalid']
   | LyraDateInputEventMap['lr-invalid']
+  | LyraDateTimeInputEventMap['lr-invalid']
   | LyraDurationInputEventMap['lr-invalid']
   | LyraEmojiPickerEventMap['lr-invalid']
   | LyraFileInputEventMap['lr-invalid']

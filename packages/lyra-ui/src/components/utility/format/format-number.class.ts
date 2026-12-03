@@ -2,7 +2,8 @@ import { bdi } from '../../../internal/bidi.js';
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
+import { finiteInteger } from '../../../internal/numbers.js';
+import { numberFormatAttribute, numberFormatInput } from '../../../internal/number-format-input.js';
 import { styles } from './format.styles.js';
 import { formatNumber, formatScaledUnit, type LyraSiPrefix } from '../../../utilities/format.js';
 import {
@@ -32,8 +33,11 @@ const optionalPrecision = blankNumberConverter(undefined);
  */
 export class LyraFormatNumber extends LyraElement {
   static override styles = [LyraElement.styles, styles];
-  /** Number to format. A non-finite value renders the default slot instead. */
-  @property({ converter: blankNumberConverter(0) }) value = 0;
+  /** Number, bigint, or exact decimal string to format. Blank markup restores zero. */
+  @property({ converter: { fromAttribute: numberFormatAttribute } }) value: number | bigint | string = 0;
+  /** Divide an integer amount by ten to this nonnegative integer power before formatting. */
+  // numeric-guard-exempt: numberFormatInput rejects negative and non-safe-integer scales.
+  @property({ attribute: 'minor-units', reflect: true, useDefault: true, converter: blankNumberConverter(0) }) minorUnits = 0;
   /** Apply decimal SI prefixes to a caller-supplied unit symbol. */
   @property() scale: LyraFormatNumberScale = 'none';
   /** Base unit symbol for SI scaling, such as Wh or W. */
@@ -141,30 +145,24 @@ export class LyraFormatNumber extends LyraElement {
       minimumSignificantDigits,
       maximumSignificantDigits,
     });
+    const value = numberFormatInput(this.value, this.minorUnits);
+    if (value === undefined) return html`<slot></slot>`;
     if (this.scale === 'si') {
-      const scaled = formatScaledUnit(this.value, {
+      const scaled = formatScaledUnit(value, {
         ...options, unit: this.unit, locale: this.effectiveLocale,
         minPrefix: this.minPrefix ?? '', maxPrefix: this.maxPrefix ?? 'T',
         unitSeparator: this.unitSeparator ?? '\u202f',
       });
       return scaled === undefined ? html`<slot></slot>` : bdi(scaled);
     }
-    // Guaranteed finite by the check below; routed through the shared helper anyway so this call
-    // can never see a non-finite value even if the guard changes shape.
-    let text = '';
-    if (Number.isFinite(this.value)) {
-      const value = finiteNumber(this.value, 0);
+    let text: string;
+    try {
+      text = formatNumber(value, this.effectiveLocale || undefined, options);
+    } catch {
       try {
-        text = formatNumber(value, this.effectiveLocale || undefined, options);
+        text = formatNumber(value, this.effectiveLocale || undefined, { style: 'decimal' });
       } catch {
-        // Invalid locale/currency/option values are untyped-JS reachable despite the public
-        // TypeScript surface. Discard the invalid options without also discarding a valid
-        // effective locale; only a malformed locale itself needs the runtime-locale fallback.
-        try {
-          text = formatNumber(value, this.effectiveLocale || undefined, { style: 'decimal' });
-        } catch {
-          text = formatNumber(value, undefined, { style: 'decimal' });
-        }
+        text = formatNumber(value, undefined, { style: 'decimal' });
       }
     }
     return text ? bdi(text) : html`<slot></slot>`;

@@ -13943,6 +13943,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -14311,6 +14321,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -17330,6 +17350,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -17698,6 +17728,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -23486,6 +23526,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -24012,6 +24062,25 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
+            "name": "zoomLimits",
+            "attribute": null,
+            "type": "LyraChartZoomLimits | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "slots": [
@@ -53504,6 +53573,703 @@
       }
     },
     {
+      "tag": "lr-date-time-input",
+      "family": "forms",
+      "classModule": "src/components/forms/date-time-input/date-time-input.class.ts",
+      "registrationModule": "src/components/lr-date-time-input.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-date-input",
+          "lr-time-input"
+        ],
+        "transitive": [
+          "lr-date-picker"
+        ],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "custom-error",
+            "property": "customError",
+            "type": "string | null",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "disabled",
+            "property": "disabled",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "error-text",
+            "property": "errorText",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "form",
+            "property": "form",
+            "type": "HTMLFormElement | string | null",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "hint",
+            "property": "hint",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "property": "max",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "min",
+            "property": "min",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "name",
+            "property": "name",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "readonly",
+            "property": "readonly",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "required",
+            "property": "required",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "step",
+            "property": "step",
+            "type": "number | 'any'",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 60
+          },
+          {
+            "name": "time-zone",
+            "property": "timeZone",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "value",
+            "property": "defaultValue",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "customError",
+            "attribute": "custom-error",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "defaultValue",
+            "attribute": "value",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "disabled",
+            "attribute": "disabled",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "errorText",
+            "attribute": "error-text",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "form",
+            "attribute": "form",
+            "type": "HTMLFormElement | string | null",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "hint",
+            "attribute": "hint",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "labels",
+            "attribute": null,
+            "type": "NodeList",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max",
+            "attribute": "max",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "min",
+            "attribute": "min",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "name",
+            "attribute": "name",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "readonly",
+            "attribute": "readonly",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "required",
+            "attribute": "required",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "step",
+            "attribute": "step",
+            "type": "number | 'any'",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 60
+          },
+          {
+            "name": "timeZone",
+            "attribute": "time-zone",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "validationMessage",
+            "attribute": null,
+            "type": "string",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "validity",
+            "attribute": null,
+            "type": "ValidityState",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "value",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "willValidate",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          }
+        ],
+        "slots": [
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "hint",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "change",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event"
+          },
+          {
+            "name": "input",
+            "type": "InputEvent",
+            "cancelable": "never",
+            "constructor": "InputEvent"
+          },
+          {
+            "name": "lr-change",
+            "type": "CustomEvent<DateTimeChange>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-input",
+            "type": "CustomEvent<DateTimeChange>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-invalid",
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "date",
+            "deprecated": null
+          },
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "form-control",
+            "deprecated": null
+          },
+          {
+            "name": "form-control-label",
+            "deprecated": null
+          },
+          {
+            "name": "hint",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "time",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-form-control-label-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-font-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-size-md-sm)"
+          },
+          {
+            "name": "--lr-form-control-label-font-weight",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-weight-semibold)"
+          },
+          {
+            "name": "--lr-form-control-label-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-required-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-form-control-required-content",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": " *"
+          },
+          {
+            "name": "--lr-form-control-required-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "checkValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formStateRestoreCallback",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "state",
+                    "type": "string | File | FormData | null",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "reason",
+                    "type": "'autocomplete' | 'restore'",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "getForm",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "HTMLFormElement | null"
+              }
+            ]
+          },
+          {
+            "name": "reportValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "resetValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "setCustomValidity",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "message",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": true,
+          "properties": [
+            "defaultValue",
+            "disabled",
+            "form",
+            "labels",
+            "name",
+            "required",
+            "validationMessage",
+            "validity",
+            "value",
+            "willValidate"
+          ],
+          "methods": [
+            "checkValidity",
+            "getForm",
+            "reportValidity",
+            "setCustomValidity"
+          ]
+        },
+        "native": {
+          "forwardedEvents": [
+            "change",
+            "input"
+          ],
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
+        }
+      }
+    },
+    {
       "tag": "lr-description-list",
       "family": "data",
       "classModule": "src/components/data/description-list/description-list.class.ts",
@@ -58981,6 +59747,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -59349,6 +60125,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -75573,6 +76359,16 @@
             "hasDefault": false
           },
           {
+            "name": "minor-units",
+            "property": "minorUnits",
+            "type": "number",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "no-grouping",
             "property": "noGrouping",
             "type": "boolean",
@@ -75635,7 +76431,7 @@
           {
             "name": "value",
             "property": "value",
-            "type": "number",
+            "type": "number | bigint | string",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -75740,6 +76536,16 @@
             "hasDefault": false
           },
           {
+            "name": "minorUnits",
+            "attribute": "minor-units",
+            "type": "number",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "minPrefix",
             "attribute": "min-prefix",
             "type": "LyraSiPrefix",
@@ -75812,7 +76618,7 @@
           {
             "name": "value",
             "attribute": "value",
-            "type": "number",
+            "type": "number | bigint | string",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -81984,6 +82790,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -82470,6 +83286,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -94254,6 +95080,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -94622,6 +95458,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -125898,6 +126744,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -126266,6 +127122,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -127149,6 +128015,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -127517,6 +128393,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -134465,6 +135351,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -134833,6 +135729,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [
@@ -147360,6 +148266,16 @@
             "default": ""
           },
           {
+            "name": "zoom-axis",
+            "property": "zoomAxis",
+            "type": "LyraChartZoomAxis",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
+          },
+          {
             "name": "zoomable",
             "property": "zoomable",
             "type": "boolean",
@@ -147728,6 +148644,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "zoomAxis",
+            "attribute": "zoom-axis",
+            "type": "LyraChartZoomAxis",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "x"
           }
         ],
         "slots": [

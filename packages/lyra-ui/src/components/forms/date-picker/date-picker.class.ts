@@ -182,7 +182,9 @@ export interface LyraDatePickerChangeRequestDetail {
   readonly previousValue: string;
 }
 
-export type LyraDatePickerValueDetail = Omit<LyraDatePickerChangeRequestDetail, 'previousValue'> & {
+/** Detail of the committed or preview value events. */
+export type LyraDatePickerValueDetail = Omit<LyraDatePickerChangeRequestDetail, 'value' | 'previousValue'> & {
+  value: string;
   previousValue?: string;
 };
 

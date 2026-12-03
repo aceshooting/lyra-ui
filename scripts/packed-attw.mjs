@@ -76,14 +76,8 @@ export function parseAttwArguments(arguments_) {
 }
 
 /**
- * Classic-script assets published for a `<script src>` tag, never for `import`. Like stylesheets
- * they carry no declarations by design, so ATTW would correctly report them as untyped.
- */
-const UNTYPED_SCRIPT_ASSET_EXPORTS = new Set(['./theme-bootstrap.js']);
-
-/**
- * Returns every live typed package export ATTW must resolve. Stylesheets and the classic-script
- * assets above have no declarations. Exact `null` entries close retired routes that a surviving
+ * Returns every live typed package export ATTW must resolve. Stylesheets have no declarations.
+ * Exact `null` entries close retired routes that a surviving
  * wildcard would otherwise reopen; they have no target or types for ATTW to resolve.
  */
 export function attwEntrypoints(manifest) {
@@ -99,7 +93,6 @@ export function attwEntrypoints(manifest) {
     .filter(([, target]) => target !== null)
     .map(([entrypoint]) => entrypoint)
     .filter((entrypoint) => !entrypoint.endsWith('.css'))
-    .filter((entrypoint) => !UNTYPED_SCRIPT_ASSET_EXPORTS.has(entrypoint))
     .sort();
   if (entrypoints.length === 0) {
     throw new TypeError('The package manifest exposes no typed ATTW entrypoints.');

@@ -159,6 +159,34 @@ If a native import remains failed after connectivity returns, a user-initiated r
 preserve unsaved work first. A custom `localeLoader` can use an application-owned recoverable
 transport. The helper neither reloads the page nor changes module URLs to bypass browser caching.
 
+For a fixed set of offered languages, import `createLocaleLoader` from
+`@aceshooting/lyra-ui/localization.js` and supply only those catalogs. This entry has no
+built-in catalog inventory. Keep each `import()` specifier literal so a bundler can emit separate
+lazy chunks. The factory is also available on `@aceshooting/lyra-ui/locale-loader.js`, but some
+bundlers emit extra catalog chunks when they see that entry's all-catalog loader. Vite's
+production bundle can drop those chunks from a named factory import. With esbuild directly,
+use the localization entry to avoid emitting them.
+
+```js
+import { createLocaleLoader } from "@aceshooting/lyra-ui/localization.js";
+
+const loadLocale = createLocaleLoader({
+  fr: () => import("@aceshooting/lyra-translations/fr.js"),
+  "pt-BR": () => import("@aceshooting/lyra-translations/pt-BR.js"),
+}, { aliases: { pt: "pt-BR" } });
+
+await loadLocale("pt");
+```
+
+`createLocaleLoader(loaders, options?)` returns a `LyraLocaleLoader` for direct use or assignment to
+`lr-locale-picker.localeLoader`. `LyraLocaleLoaderOptions.aliases` maps exact tags directly to
+configured tags or English. Aliases, configured keys and requests all use the same canonicalization.
+For example, `pt`, `pt_br` and `pt-BR` share one promise in the example. Conflicting canonical keys
+and aliases to unknown targets are rejected when creating the loader. Unsupported requests reject,
+English resolves without import, and successful loads leave the active locale unchanged.
+An alias selects a catalog to import. It does not register a new locale or change which locale
+an application selects afterward.
+
 **Lookup order for a tag.** Every message resolves through one chain, and `Intl.PluralRules`
 category selection walks the same chain, so the two can never disagree:
 

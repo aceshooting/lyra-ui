@@ -4,7 +4,11 @@ import { defineConfig, type Plugin } from 'vite';
 import { lyraThemeBootstrapPlugin } from '../../src/vite/theme-bootstrap.js';
 
 export default defineConfig({
-  plugins: [lyraThemeBootstrapPlugin({ optionalLooks: true }), lyraThemeBootstrapPlugin({ restore: ['mode', 'accent'] })],
+  html: { cspNonce: 'RESPONSE_NONCE' },
+  plugins: [
+    lyraThemeBootstrapPlugin({ inline: undefined, optionalLooks: true, defaults: { surfaceOpacity: 0.72 } }),
+    lyraThemeBootstrapPlugin({ inline: true, restore: ['mode', 'accent'], storage: { type: 'cookie', maxAge: 300 }, before: new URL('./migration.js', import.meta.url), after: undefined }),
+  ],
 });
 
 const plugin: Plugin = lyraThemeBootstrapPlugin();

@@ -296,6 +296,7 @@
     "./components/forms/currency-picker/currency-picker.class.js": "./dist/components/forms/currency-picker/currency-picker.class.js",
     "./components/forms/date-picker/date-input.class.js": "./dist/components/forms/date-picker/date-input.class.js",
     "./components/forms/date-picker/date-picker.class.js": "./dist/components/forms/date-picker/date-picker.class.js",
+    "./components/forms/date-time-input/date-time-input.class.js": "./dist/components/forms/date-time-input/date-time-input.class.js",
     "./components/forms/emoji-picker/emoji-picker.class.js": "./dist/components/forms/emoji-picker/emoji-picker.class.js",
     "./components/forms/icon-button/icon-button-register.js": "./dist/components/forms/icon-button/icon-button-register.js",
     "./components/forms/icon-button/icon-button.class.js": "./dist/components/forms/icon-button/icon-button.class.js",
@@ -719,6 +720,10 @@
     "./components/lr-date-picker.js": {
       "types": "./dist/components/lr-date-picker.d.ts",
       "default": "./dist/components/lr-date-picker.js"
+    },
+    "./components/lr-date-time-input.js": {
+      "types": "./dist/components/lr-date-time-input.d.ts",
+      "default": "./dist/components/lr-date-time-input.js"
     },
     "./components/lr-description-list.js": {
       "types": "./dist/components/lr-description-list.d.ts",
@@ -2127,6 +2132,8 @@
     "./dist/surfaces/glass.css",
     "./dist/theme-core.css",
     "./dist/theme.css",
+    "./dist/theme/theme-bootstrap.js",
+    "./dist/theme/theme-color-bootstrap.js",
     "./dist/translations/pseudo/ar-XB.js",
     "./dist/translations/pseudo/en-XA.js",
     "./src/accent-roles.css",
@@ -2209,7 +2216,7 @@
   "scripts": {
     "build": "pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d run build && node scripts/build.mjs && pnpm run check:build-artifacts && pnpm run check:theme-bootstrap",
     "regen": "pnpm run archive-changelog && pnpm run package-metadata && pnpm run default-string-slices && pnpm run translation-slices && pnpm run translation-review-fixture && pnpm run locale-manifest && pnpm run manifest && pnpm run component-inventory && pnpm run tag-aliases && pnpm run manifest && pnpm run component-metadata && pnpm run registrations && pnpm run manifest && pnpm run manifest:companions && pnpm run component-inventory && pnpm run visual-manifest && pnpm run framework-types && pnpm run events && pnpm run testing-event-registry && pnpm run autoloader-manifest && pnpm run registration-graph && pnpm run scoped-definitions && pnpm run palette && pnpm run chart-palette && pnpm run terminal-palette && pnpm run style-axes && pnpm run option-presets && pnpm run design-tokens && pnpm run theme-scopes && pnpm run generate-reservation-styles && pnpm run generate-editor-data && pnpm run llms",
-    "check:build-artifacts": "node scripts/generate-shiki-wasm.mjs --check && node --test scripts/generate-shiki-wasm.test.mjs && node scripts/check-build-artifacts.mjs && node scripts/check-host-token-declarations.mjs && node --test scripts/ai-compile-contract.test.mjs && node --test scripts/theme-bootstrap-build-check.test.mjs",
+    "check:build-artifacts": "node scripts/generate-shiki-wasm.mjs --check && node --test scripts/generate-shiki-wasm.test.mjs && node scripts/check-build-artifacts.mjs && node scripts/check-host-token-declarations.mjs && node --test scripts/ai-compile-contract.test.mjs && node --test scripts/theme-bootstrap-build-check.test.mjs && node --test scripts/locale-loader-bundle.test.mjs",
     "pretest": "pnpm run build",
     "test": "wtr",
     "test:ssr": "node --test scripts/ssr-fixture.test.mjs scripts/runtime-diagnostics-ssr.test.mjs && node scripts/check-ssr.mjs && node scripts/check-ssr-tokens.mjs && node --conditions=browser scripts/check-jsdom.mjs && node --conditions=browser scripts/check-happy-dom.mjs",

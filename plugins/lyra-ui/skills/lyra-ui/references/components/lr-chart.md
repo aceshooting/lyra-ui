@@ -132,6 +132,17 @@ canvas capability becomes available.
   point label is interpolated verbatim rather than translated or parsed. At runtime, non-record
   dataset entries are dropped while valid sibling series remain usable; an omitted `data`/`points`
   payload is still a valid empty series.
+  - On `lr-scatter-chart` or `lr-line-chart`, supply `{ type: 'band', bandPoints: [{ x, lower, upper }, ...] }`
+    for a numeric confidence interval. Order vertices along x. Each series has independent x coordinates.
+    Missing or nonfinite endpoints interrupt the fill; reversed bounds are reordered. The numeric band
+    selects a proportional x axis on the line chart. The y axis includes both bounds unless an explicit
+    scale limit overrides it. Set `without-zero-baseline` for automatic numeric bounds without a zero baseline.
+    Overlay a fitted curve with `{ type: 'line', points: [{ x, y }, ...], dash: true }` and ordinary
+    scatter observations with `points`. A band's tooltip, keyboard description, table and CSV include x
+    and both bounds. `legend: false` keeps a helper painted while excluding it from the legend, accessible
+    summary, keyboard navigation and generated data table. CSV retains all source series; `noTooltip`
+    independently controls hover. Use LiteChart's `timeComparison` for prepared epoch-millisecond series
+    with calendar ticks and nearest observations across independent timelines.
   - `pointRadius` takes a single number (applied to every point) **or** an array matching `data`'s
     length that sizes each point independently — passed straight through to Chart.js, which
     supports both natively. Useful for emphasizing a single outlier or the latest reading without
@@ -285,18 +296,25 @@ canvas capability becomes available.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model
   retain their `max-records` and width bounds. Omit the attribute or use `"auto"` for
   ordinary plot sampling.
-- `zoomable: boolean = false` — wheel/drag/pinch zoom on the `x` axis only (pan disabled, and the
-  zoom range is limited to the original data extent); shows the `reset-zoom-button` while zoomed.
+- `zoomable: boolean = false` — wheel/drag/pinch zoom on `zoom-axis` (default `x`). Pan stays disabled. Shows the `reset-zoom-button` while zoomed.
   On sampled line and bar category axes, completed zooms sample the inclusive source window
   again. Narrowing a window brings previously omitted categories into the plot and generated
   table. The budget includes adjacent context for zooming back out. `lr-zoom` reports
   `detail.range.startIndex` and `endIndex` in original category order, or `min` and `max`
-  for a numeric x axis. The inclusive category range type is
+  for the numeric x axis (y for y-only zoom). The inclusive category range type is
   `LyraChartCategoryRange { readonly startIndex: number; readonly endIndex: number }`.
   Reset emits `{ zoomed: false }`.
   A data update while zoomed keeps the zoomed range. `resetZoom()` and changes that rebuild the
   chart instance, such as a chart-type or plugin change, reset it. If the reset button has keyboard
   focus when it disappears, focus returns to the canvas.
+- `zoomAxis: LyraChartZoomAxis = 'x'` (attribute `zoom-axis`) accepts `x`, `y`, or `xy`.
+  Each enabled axis uses its original extent. `zoomLimits?: LyraChartZoomLimits` is a
+  property with optional `x` and `y` bounds. Each accepts `min` and `max` as a finite
+  number or `'original'`. Omitted sides use the original extent. Numeric sides narrow that
+  extent. A reversed or disjoint range falls back to the original extent. Category limits
+  use source indexes; spatial limits use original coordinate units. For a percentage plot,
+  set `zoom-axis="xy"` and assign `chart.zoomLimits = { y: { min: 0, max: 100 } }`.
+  Changing these settings clears an active zoom before applying the new limits.
 - `height: string = '280px'` — a valid CSS length used only as the component's private fallback.
   A consumer-set `--lr-chart-height` always takes precedence; invalid values remove that fallback
   and likewise leave the public token/default in control.
@@ -520,8 +538,7 @@ Source geometry uses private normalized linear peer axes to handle extreme finit
 without overflow; displayed ticks, formatters, semantic data, table and events retain original
 units. A collapsed axis paints at its center with its actual coordinate as the tick. Source data,
 axes, linear type and x/y orientation cannot be overridden by geometry-changing raw config.
-Existing `zoomable` x-axis wheel/drag/pinch interaction updates semantic x viewport bounds and
-queries that viewport; y stays current. `resetZoom()` sets viewport null. Programmatic viewport
+`zoomable` updates the semantic viewport on each axis selected by `zoom-axis` and queries that viewport. The default x-only mode preserves y. `resetZoom()` sets viewport null. Programmatic viewport
 supports both axes; no pan interface is added.
 
 `hiddenDatasets`/legend toggles hide declared-series point overlays only. Complete all-series density

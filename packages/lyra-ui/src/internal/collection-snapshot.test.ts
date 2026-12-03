@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { LyraElement } from './lyra-element.js';
-import { collectionSupport, snapshotPublicCollection, publicCollectionTruncation, collectionTruncationWarningKey } from './collection-snapshot.js';
+import { collectionSupport, snapshotEventDetail, snapshotPublicCollection, publicCollectionTruncation, collectionTruncationWarningKey } from './collection-snapshot.js';
 import { tag } from './prefix.js';
 
 class BoundedCollections extends LyraElement {
@@ -106,6 +106,25 @@ it('keeps prototype-named fields as frozen own data properties', () => {
   expect(Object.getPrototypeOf(result[0])).to.equal(Object.prototype);
   expect(Object.isFrozen(result[0])).to.equal(true);
   expect(Object.isFrozen(result)).to.equal(true);
+});
+
+it('retains genuine Files from either document and rejects an unbranded Blob prototype', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const view = frame.contentWindow as Window & typeof globalThis;
+    const local = new File(['a'], 'local.txt');
+    const foreign = new view.File(['b'], 'foreign.txt');
+    expect(view.Blob === Blob).to.equal(false);
+    for (const owner of [window, view]) {
+      const detail = snapshotEventDetail({ files: [local, foreign] }, owner) as { files: readonly File[] };
+      expect(detail?.files[0] === local).to.equal(true);
+      expect(detail?.files[1] === foreign).to.equal(true);
+      expect(snapshotEventDetail({ files: [Object.create(view.Blob.prototype)] }, owner)).to.equal(null);
+    }
+  } finally {
+    frame.remove();
+  }
 });
 
 it('uses subclass limits for inherited accessors without changing base admission', () => {

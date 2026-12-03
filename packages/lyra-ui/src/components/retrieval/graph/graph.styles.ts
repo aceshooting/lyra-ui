@@ -300,6 +300,10 @@ export const styles = css`
     font-family: var(--lr-font);
     pointer-events: none;
   }
+  /* The SVG anchor is just beyond the node's right edge in graph coordinates. */
+  :host(:dir(rtl)) [part="label"] {
+    text-anchor: end;
+  }
   [part="link-label"] {
     font-size: var(--lr-font-size-2xs);
     fill: var(--lr-color-text);

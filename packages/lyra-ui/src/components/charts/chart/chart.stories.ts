@@ -776,3 +776,10 @@ export const ThemedRawScatter: Story = {
       pointBorderColor: 'var(--lr-color-text)', pointRadius: 6 }] },
   }}></lr-chart>`,
 };
+
+export const ZoomPercentageRange: Story = {
+  render: () => html`<lr-chart type="line" label="Utilization" zoomable zoom-axis="xy"
+    .zoomLimits=${{ y: { min: 0, max: 100 } }}
+    .labels=${['Monday', 'Tuesday', 'Wednesday', 'Thursday']}
+    .datasets=${[{ label: 'Percentage', data: [25, 50, 90, 60] }]}></lr-chart>`,
+};

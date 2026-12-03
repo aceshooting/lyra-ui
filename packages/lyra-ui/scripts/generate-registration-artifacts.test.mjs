@@ -265,6 +265,8 @@ try {
     './dist/components/forms/zeta/alpha-entry.js',
     './dist/components/viewers/archive/archive-register.js',
     './dist/theme.css',
+    './dist/theme/theme-bootstrap.js',
+    './dist/theme/theme-color-bootstrap.js',
     './src/all.ts',
     './src/autoloader-cdn.ts',
     './src/ssr/all.ts',

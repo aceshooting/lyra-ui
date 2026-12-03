@@ -114,6 +114,7 @@ import type { LyraCountryPickerEventMap } from '../components/forms/country-pick
 import type { LyraCurrencyPickerEventMap } from '../components/forms/currency-picker/currency-picker.class.js';
 import type { LyraDateInputEventMap } from '../components/forms/date-picker/date-input.class.js';
 import type { LyraDatePickerEventMap } from '../components/forms/date-picker/date-picker.class.js';
+import type { LyraDateTimeInputEventMap } from '../components/forms/date-time-input/date-time-input.class.js';
 import type { LyraEmojiPickerEventMap } from '../components/forms/emoji-picker/emoji-picker.class.js';
 import type { LyraIconButtonEventMap } from '../components/forms/icon-button/icon-button.class.js';
 import type { LyraDurationInputEventMap } from '../components/forms/input/duration-input.class.js';
@@ -362,6 +363,7 @@ export interface LyraTagEventTypes {
   'lr-dataset-viewer': LyraDatasetViewerEventMap;
   'lr-date-input': LyraDateInputEventMap;
   'lr-date-picker': LyraDatePickerEventMap;
+  'lr-date-time-input': LyraDateTimeInputEventMap;
   'lr-details': LyraDetailsEventMap;
   'lr-dialog': LyraDialogEventMap;
   'lr-diff-view': LyraDiffViewEventMap;
@@ -615,6 +617,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-data-grid': { 'lr-before-page-change': true, 'lr-cell-contextmenu': true, 'lr-column-resize-request': true, 'lr-retry-request': true, 'lr-row-expand-request': true, 'lr-row-select-request': true, 'lr-sort-request': true },
   'lr-date-input': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-date-picker': { 'lr-change-request': true },
+  'lr-date-time-input': { 'lr-invalid': true },
   'lr-details': { 'lr-hide': true, 'lr-show': true },
   'lr-dialog': { 'lr-close-request': true, 'lr-hide': true, 'lr-initial-focus': true, 'lr-request-close': true, 'lr-show': true },
   'lr-dock-panel': { 'lr-resize-request': true, 'lr-toggle-request': true },

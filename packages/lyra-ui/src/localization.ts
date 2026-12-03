@@ -8,6 +8,7 @@ import {
   subscribeLyraLocale,
 } from './internal/localization-runtime.js';
 import type { LyraLocaleStrings } from './internal/localization-types.js';
+export { createLocaleLoader, type LyraLocaleLoader, type LyraLocaleLoaderOptions } from './internal/locale-loader.js';
 
 /**
  * Side-effect-free public access to Lyra's application-level localization runtime.
@@ -97,7 +98,7 @@ export type LyraLocaleBridgeCleanup = () => void;
 
 interface LocaleBridgeState {
   readonly previousLang: string | null;
-  previousDir?: string | null;
+  previousDir?: string | null | undefined;
   count: number;
   directionCount: number;
   revision: number;

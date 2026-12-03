@@ -75,6 +75,7 @@ const reason = (
 export const LYRA_SSR_CLIENT_RENDER_REASONS = Object.freeze({
   [tag('app-rail')]: reason('layout-measurement', 'reads window dimensions while deriving its initial rail size'),
   [tag('date-input')]: reason('shadow-dom-query', 'coordinates a rendered slot listener during its first update'),
+  [tag('date-time-input')]: reason('shadow-dom-query', 'composes a date input that coordinates a rendered slot listener during its first update'),
   [tag('dock-panel')]: reason('layout-measurement', 'reads window dimensions while deriving its initial panel size'),
   [tag('eval-dataset')]: reason('shadow-dom-query', 'queries a nested export menu during its initial render'),
   [tag('eval-run')]: reason('shadow-dom-query', 'derives progress text from rendered shadow content'),

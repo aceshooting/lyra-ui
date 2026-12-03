@@ -10,13 +10,27 @@
     if (!['http:', 'https:'].includes(directory.protocol) || !directory.pathname.endsWith('/')) return;
   } catch { return; }
 
+  const axes = (script.getAttribute('data-lr-optional-sheets') ?? '').split(/\s+/).filter(Boolean);
+  const oldLooks = !axes.length || script.hasAttribute('data-lr-optional-looks');
+  function sheetKey(field, value) {
+    if (field === 'look' && (oldLooks || axes.includes('look')) && ['material', 'data', 'terminal', 'high-contrast'].includes(value)) return value;
+    if (!axes.includes(field)) return;
+    if (field === 'look' && value === 'shadcn') return value;
+    if (field === 'surface' && value === 'glass') return value;
+    if (field === 'density' && ['compact', 'touch'].includes(value)) return 'density';
+    if (field === 'accent' && value && !['custom', 'none'].includes(value)) return 'accents';
+  }
   const sheets = new Map();
+  const failedFields = new Map();
   const loader = {
     failed: '',
     pending: '',
-    ensure(look) {
-      if (!['material', 'data', 'terminal', 'high-contrast'].includes(look)) return undefined;
-      const href = new URL(`${look}.css`, directory).href;
+    failedFields,
+    ensure(value) { return this.ensureField('look', value); },
+    ensureField(field, value) {
+      const key = sheetKey(field, value);
+      if (!key) return undefined;
+      const href = new URL(`${key}.css`, directory).href;
       const previous = sheets.get(href);
       if (previous) return previous;
       const link = document.createElement('link');
@@ -29,8 +43,9 @@
           if (!loaded) {
             link.remove();
             sheets.delete(href);
-          } else if (loader.failed === look) {
-            loader.failed = '';
+          } else {
+            if (sheetKey(field, failedFields.get(field)) === key) failedFields.delete(field);
+            if (field === 'look' && loader.failed === value) loader.failed = '';
           }
           resolve(loaded);
         };
@@ -48,23 +63,31 @@
   document[key] = loader;
 
   const restore = (script.getAttribute('data-lr-theme-restore') ?? 'all').split(/\s+/);
-  if (!restore.includes('all') && !restore.includes('look') &&
-      restore.some(axis => ['surface', 'density', 'mode', 'accent'].includes(axis))) return;
-  if (script.hasAttribute('data-lr-look-runtime')) return;
-  const look = root.getAttribute('data-lr-look');
-  const pending = loader.ensure(look);
-  if (!pending) return;
-  if (document.body) return;
-  loader.pending = look;
+  const fallback = { look: axes.includes('look') ? 'lyra' : 'shadcn', surface: 'solid', density: 'comfortable', accent: 'none' };
+  const jobs = [];
+  for (const [field, safeValue] of Object.entries(fallback)) {
+    if (!restore.includes('all') && !restore.includes(field)) continue;
+    if (field === 'look' && script.hasAttribute('data-lr-look-runtime')) continue;
+    const attribute = `data-lr-${field}`;
+    const value = root.getAttribute(attribute);
+    const pending = loader.ensureField(field, value);
+    if (!pending) continue;
+    if (field === 'look') loader.pending = value;
+    jobs.push(pending.then(loaded => {
+      if (field === 'look') loader.pending = '';
+      if (!loaded && root.getAttribute(attribute) === value) {
+        failedFields.set(field, value);
+        if (field === 'look') loader.failed = value;
+        root.setAttribute(attribute, safeValue);
+      }
+    }));
+  }
+  loader.lookFallback = fallback.look;
+  if (!jobs.length || document.body) return;
   const value = root.style.getPropertyValue('display');
   const priority = root.style.getPropertyPriority('display');
   root.style.setProperty('display', 'none', 'important');
-  void pending.then(loaded => {
-    loader.pending = '';
-    if (!loaded && root.getAttribute('data-lr-look') === look) {
-      loader.failed = look;
-      root.setAttribute('data-lr-look', 'shadcn');
-    }
+  void Promise.all(jobs).then(() => {
     if (root.style.getPropertyValue('display') === 'none' &&
         root.style.getPropertyPriority('display') === 'important') {
       if (value) root.style.setProperty('display', value, priority);

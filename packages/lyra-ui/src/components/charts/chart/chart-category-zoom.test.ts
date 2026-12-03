@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendMouse } from '@web/test-runner-commands';
+import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-bar-chart.js';
 import type { LyraChartInstance } from './chart-types.js';
 
@@ -86,4 +88,82 @@ it('reports numeric bounds for a horizontal chart zoom instead of treating value
   peer.zoomScale!('x', { min: 30, max: 70 }, 'none');
   peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
   expect(detail).to.deep.equal({ zoomed: true, range: { min: 30, max: 70 } });
+});
+
+it('zooms only y with physical gesture limits, preserves x and resets the full extent', async () => {
+  const chart = await fixture<HTMLElementTagNameMap['lr-bar-chart']>(html`<lr-bar-chart zoomable zoom-axis="y"
+    .zoomLimits=${{ y: { min: 20, max: 80 } }} .labels=${['A', 'B', 'C']}
+    .datasets=${[{ label: 'Count', data: [0, 50, 100] }]}></lr-bar-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer & { zoom(amount: number): void; scales: { y: { min: number; max: number } } };
+  const extent = () => [peer.scales.y.min, peer.scales.y.max];
+  const originalY = extent();
+  let detail: unknown;
+  chart.addEventListener('lr-zoom', event => { detail = (event as CustomEvent).detail; });
+  const canvas = chart.shadowRoot!.querySelector('canvas')!;
+  const box = canvas.getBoundingClientRect();
+  const area = peer.chartArea!;
+  const x = Math.round(box.left + area.left + area.width / 2);
+  const position = (fraction: number): [number, number] => [x, Math.round(box.top + area.top + area.height * fraction)];
+  try {
+    await sendMouse({ type: 'move', position: position(0.25) });
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'move', position: position(0.75) });
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => detail !== undefined);
+    expect(detail).to.deep.equal({ zoomed: true, range: { min: peer.scales.y.min, max: peer.scales.y.max } });
+    expect(peer.scales.y.max - peer.scales.y.min).to.be.lessThan(originalY[1]! - originalY[0]!);
+  } finally {
+    await resetMouse();
+  }
+  peer.zoom(1.7);
+  for (let step = 0; step < 5; step++) peer.zoom(0.1);
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  await chart.updateComplete;
+  expect(extent()).to.deep.equal([20, 80]);
+  expect([peer.scales.x.min, peer.scales.x.max]).to.deep.equal([0, 2]);
+  expect(detail).to.deep.equal({ zoomed: true, range: { min: 20, max: 80 } });
+  chart.shadowRoot!.querySelector<HTMLButtonElement>('[part="reset-zoom-button"]')!.click();
+  await chart.updateComplete;
+  expect(detail).to.deep.equal({ zoomed: false });
+  expect(extent()).to.deep.equal(originalY);
+  chart.zoomAxis = 'xy';
+  chart.zoomLimits = { y: { min: -500, max: 'original' } };
+  await chart.updateComplete;
+  peer.zoom(1.5);
+  for (let step = 0; step < 5; step++) peer.zoom(0.1);
+  expect(extent()).to.deep.equal(originalY);
+  chart.zoomLimits = { y: { min: 70, max: 20 } };
+  await chart.updateComplete;
+  peer.zoom(1.5);
+  for (let step = 0; step < 5; step++) peer.zoom(0.1);
+  expect(extent()).to.deep.equal(originalY);
+});
+
+it('retains a vertical zoom while refining a sampled category x window in xy mode', async () => {
+  const labels = Array.from({ length: 60 }, (_, row) => String(row));
+  const chart = await fixture<HTMLElementTagNameMap['lr-bar-chart']>(html`<lr-bar-chart zoomable zoom-axis="xy" max-records="24" with-data-table
+    .zoomLimits=${{ x: { min: 8, max: 52 } }} .labels=${labels}
+    .datasets=${[{ label: 'Helper', legend: false, data: labels.map(Number) }, { label: 'Count', data: labels.map(Number) }]}></lr-bar-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer & { scales: { y: { min: number; max: number } } };
+  const rendered = peer.data.labels!.map(Number);
+  const limits = (peer.options.plugins.zoom as unknown as { limits: { x: { min: number; max: number } } }).limits.x;
+  expect(rendered[limits.min]!).to.be.at.least(8);
+  expect(rendered[limits.max]!).to.be.at.most(52);
+  peer.zoomScale!('x', { min: limits.min, max: limits.min + 1 }, 'none');
+  peer.zoomScale!('y', { min: 10, max: 30 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  await chart.updateComplete;
+  expect([peer.scales.y.min, peer.scales.y.max]).to.deep.equal([10, 30]);
+  expect(peer.data.labels!.slice(peer.scales.x.min, peer.scales.x.max + 1))
+    .to.deep.equal(labels.slice(rendered[limits.min], rendered[limits.min + 1]! + 1));
+  const table = chart.shadowRoot!.querySelector('table')!;
+  expect(table.textContent).not.to.include('Helper');
+  expect([...table.querySelectorAll('tbody th')].map(cell => cell.textContent!.trim()))
+    .to.deep.equal(labels.slice(rendered[limits.min], rendered[limits.min + 1]! + 1));
+  chart.zoomAxis = 'y';
+  await chart.updateComplete;
+  expect(peer.data.labels!.map(Number)).to.deep.equal(rendered);
+  expect(chart.shadowRoot!.querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
 });

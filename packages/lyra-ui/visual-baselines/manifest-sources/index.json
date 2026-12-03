@@ -24,6 +24,14 @@
       "family": "forms"
     },
     {
+      "id": "forms-date-time-input--local",
+      "family": "forms"
+    },
+    {
+      "id": "forms-date-time-input--reporting-zone",
+      "family": "forms"
+    },
+    {
       "id": "input-native-time-input--default",
       "family": "forms"
     },
@@ -504,6 +512,7 @@
     "lr-heatmap",
     "lr-histogram",
     "lr-ingestion-queue",
+    "lr-date-time-input",
     "lr-input",
     "lr-json-viewer",
     "lr-line-chart",

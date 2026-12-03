@@ -85,3 +85,13 @@ export const SpatialDensity: Story = {
     return html`<lr-scatter-chart height="20rem" with-data-table .preparedData=${source} .selectedPointId=${'5050'}></lr-scatter-chart>`;
   },
 };
+
+export const FittedCurveWithConfidenceBand: Story = {
+  render: () => html`<lr-scatter-chart label="Calibration response" x-label="Input" y-label="Response" with-data-table
+    .datasets=${[
+      { type: 'band', label: 'Confidence range', legend: false, bandOpacity: 0.24,
+        bandPoints: [{ x: 1, lower: 2, upper: 5 }, { x: 3, lower: 4, upper: 9 }, { x: 10, lower: 8, upper: 14 }] },
+      { type: 'line', label: 'Fit', legend: false, dash: true, points: [{ x: 1, y: 3.5 }, { x: 3, y: 6.5 }, { x: 10, y: 11 }] },
+      { label: 'Observations', points: [{ x: 2, y: 4, id: 'a' }, { x: 6, y: 9, id: 'b' }, { x: 9, y: 10, id: 'c' }] },
+    ] satisfies LyraChartSeries[]}></lr-scatter-chart>`,
+};

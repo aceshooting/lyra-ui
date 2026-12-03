@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "4eef62247701e2232d9d",
+      "fingerprint": "eda9084f7cb19b7f7d7b",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "4a2a483eed13718f3dbe",
+      "fingerprint": "746cbfee5f784af4e447",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "7a14201bf985eebe3710",
+      "fingerprint": "7fbea69c4d08841fb32c",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "5291f8cc2a3fe72db5f5",
+      "fingerprint": "49349cee69af342968e2",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -3494,7 +3494,7 @@
       "module": "src/components/charts/chart/chart-types.ts",
       "exportName": "LyraChartSeries",
       "kind": "interface",
-      "fingerprint": "db98ac6aacc87cce6f4b",
+      "fingerprint": "063e311864c01e9fe010",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "d52a5963f2900b7b867e",
+      "fingerprint": "11f311d7ea90e7f0b838",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "dbf81cf3c542b0acd810",
+      "fingerprint": "0f1d2ba36f304a8fdba6",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "c0e07cdd2425ce182486",
+      "fingerprint": "0fba01b9369b2abf75a2",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16418,7 +16418,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "eb381e030b4e8d502eb4",
+      "fingerprint": "bc9873e6bc8593de6c1b",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16617,7 +16617,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "createLyraThemeBootstrap",
       "kind": "function",
-      "fingerprint": "a417fd6efe0dfa751410",
+      "fingerprint": "4628bda36ecee6c1f12d",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -16633,7 +16633,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraThemeBootstrapOptions",
       "kind": "interface",
-      "fingerprint": "099ad04eb751b09827a7",
+      "fingerprint": "425c1682dd480da14d31",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -16837,7 +16837,7 @@
       "module": "src/utilities/format.ts",
       "exportName": "formatNumber",
       "kind": "function",
-      "fingerprint": "31ecc1a81aad4232e6d4",
+      "fingerprint": "df44a618989277d38bd0",
       "routes": [
         "src/utilities/format.ts",
         "src/utilities/index.ts"
@@ -16934,6 +16934,23 @@
       }
     },
     {
+      "module": "src/utilities/format.ts",
+      "exportName": "LyraFormatNumberOptions",
+      "kind": "interface",
+      "fingerprint": "ac29c435275aaa51f6a1",
+      "routes": [
+        "src/utilities/format.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "format",
+        "declaration": "LyraFormatNumberOptions"
+      }
+    },
+    {
       "module": "src/localization.ts",
       "exportName": "bridgeLyraLocale",
       "kind": "function",
@@ -17010,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "8617a064f9f71a57903e",
+      "fingerprint": "1de577cf2c213aad9a70",
       "routes": [
         "src/vue.ts"
       ],
@@ -17402,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "8ad5a8535b87a89331fa",
+      "fingerprint": "a359d962e03c1f2a0cd7",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17443,7 +17460,7 @@
       "module": "src/theme/chart-palette.ts",
       "exportName": "LyraChartPaletteOptions",
       "kind": "interface",
-      "fingerprint": "bb6f00336be0a560d44d",
+      "fingerprint": "43455f47c21aba5edba6",
       "routes": [
         "src/theme/chart-palette.ts"
       ],
@@ -17459,7 +17476,7 @@
       "module": "src/theme/chart-palette.ts",
       "exportName": "resolveLyraChartPalette",
       "kind": "function",
-      "fingerprint": "0fca39ce21a7beb923fa",
+      "fingerprint": "c3b3c67b6cc9a4de8b32",
       "routes": [
         "src/theme/chart-palette.ts"
       ],
@@ -17555,7 +17572,7 @@
       "module": "src/theme/options/charts.ts",
       "exportName": "getLyraChartPaletteTokens",
       "kind": "function",
-      "fingerprint": "6ff7e93d03d818ac6b38",
+      "fingerprint": "3b21f951a548c976f771",
       "routes": [
         "src/theme/options/charts.ts"
       ],
@@ -17731,7 +17748,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyle",
       "kind": "interface",
-      "fingerprint": "d8804531f8cfdda7637d",
+      "fingerprint": "325f2b6b6e8508ef9ed9",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -17750,7 +17767,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChangeDetail",
       "kind": "interface",
-      "fingerprint": "ad32a074597424747ad8",
+      "fingerprint": "a572e37a8b58fe3c9750",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -17769,7 +17786,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleChoices",
       "kind": "interface",
-      "fingerprint": "4aeb8a29238405c19831",
+      "fingerprint": "599d89fcbfbd586cf2e0",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17785,7 +17802,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleScopeChoices",
       "kind": "interface",
-      "fingerprint": "eb672050ffd555128560",
+      "fingerprint": "9a22795ed94694ae974d",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17801,7 +17818,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "applyLyraStyleScope",
       "kind": "function",
-      "fingerprint": "6cc95efc49b2c2313415",
+      "fingerprint": "3650506790ebbde15d27",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17833,7 +17850,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "getLyraStyle",
       "kind": "function",
-      "fingerprint": "7be09af7dd4c04e65c34",
+      "fingerprint": "e8717736c585d2ecde3d",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17849,7 +17866,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "lyraStyleAttributes",
       "kind": "function",
-      "fingerprint": "31a45de116d7c39b7978",
+      "fingerprint": "b9678d98c23f452bce07",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17865,7 +17882,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "parseLyraStyleRecord",
       "kind": "function",
-      "fingerprint": "afedbb465668a829dd8c",
+      "fingerprint": "9ba4ff39feecee0f9172",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17881,7 +17898,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "resetLyraStyle",
       "kind": "function",
-      "fingerprint": "95cfcf9c8cb80778b0b3",
+      "fingerprint": "8d6833b2505d5ab60ef2",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -17897,7 +17914,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "setLyraStyle",
       "kind": "function",
-      "fingerprint": "98ce1d330b79aeba716b",
+      "fingerprint": "5673a22192da5320a431",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -18747,6 +18764,22 @@
       }
     },
     {
+      "module": "src/testing/interaction-drivers.ts",
+      "exportName": "chooseFiles",
+      "kind": "function",
+      "fingerprint": "9700e9918e8d9b92a0db",
+      "routes": [
+        "src/testing/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "testing-interaction-drivers-contracts",
+        "declaration": "chooseFiles"
+      }
+    },
+    {
       "module": "src/testing/jsdom-shims.ts",
       "exportName": "installJsdomAdoptedStyleSheetsShim",
       "kind": "function",
@@ -18798,7 +18831,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "startLyraStyle",
       "kind": "function",
-      "fingerprint": "f2243d60a5bb50fb1efb",
+      "fingerprint": "ba6cb079862d4d4b8da5",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -23123,6 +23156,48 @@
       }
     },
     {
+      "module": "src/components/charts/chart/chart-types.ts",
+      "exportName": "LyraChartBandPoint",
+      "kind": "interface",
+      "fingerprint": "3066da48903838eb0cd1",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartBandPoint"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/chart-types.ts",
+      "exportName": "LyraChartZoomLimits",
+      "kind": "interface",
+      "fingerprint": "e902d22867f77dfdb6f2",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartZoomLimits"
+      }
+    },
+    {
       "module": "src/internal/file-accept.ts",
       "exportName": "FileIntakeRejected",
       "kind": "interface",
@@ -23849,7 +23924,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleStartOptions",
       "kind": "interface",
-      "fingerprint": "1ed46f5e3d001863908b",
+      "fingerprint": "61f30a1dff6ff8e1dced",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24055,7 +24130,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "selectLyraLook",
       "kind": "function",
-      "fingerprint": "ea1439bc36c7111ee4e9",
+      "fingerprint": "a1c5a32cf229c3c8d076",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24065,6 +24140,22 @@
         "kind": "utility",
         "name": "theme-theme-contracts",
         "declaration": "selectLyraLook"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "selectLyraStyle",
+      "kind": "function",
+      "fingerprint": "affb5f0dae72e77299b2",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "selectLyraStyle"
       }
     },
     {
@@ -24087,7 +24178,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "importLyraStyle",
       "kind": "function",
-      "fingerprint": "8913bc755d61117e4752",
+      "fingerprint": "ddcbb08d813083caae75",
       "routes": [
         "src/theme/theme.ts"
       ],
@@ -24103,7 +24194,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraStyleOptions",
       "kind": "interface",
-      "fingerprint": "04f6761539fc07558400",
+      "fingerprint": "5795c019e807b3035096",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24116,6 +24207,38 @@
         "kind": "utility",
         "name": "theme-theme-contracts",
         "declaration": "LyraStyleOptions"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "LyraStyleCookieStorage",
+      "kind": "interface",
+      "fingerprint": "56aa203aa41f7694f429",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "LyraStyleCookieStorage"
+      }
+    },
+    {
+      "module": "src/theme/theme.ts",
+      "exportName": "LyraStyleStorageAdapter",
+      "kind": "interface",
+      "fingerprint": "f8a133a40c2f4643f39a",
+      "routes": [
+        "src/theme/theme.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "theme-theme-contracts",
+        "declaration": "LyraStyleStorageAdapter"
       }
     },
     {
@@ -25129,6 +25252,43 @@
       }
     },
     {
+      "module": "src/internal/locale-loader.ts",
+      "exportName": "createLocaleLoader",
+      "kind": "function",
+      "fingerprint": "e722c03c7295d43dcf2e",
+      "routes": [
+        "src/locale-loader.ts",
+        "src/localization.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "localization",
+        "declaration": "createLocaleLoader"
+      }
+    },
+    {
+      "module": "src/internal/locale-loader.ts",
+      "exportName": "LyraLocaleLoaderOptions",
+      "kind": "interface",
+      "fingerprint": "560ecda8782f7df96d5e",
+      "routes": [
+        "src/all.ts",
+        "src/locale-loader.ts",
+        "src/localization.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "localization",
+        "declaration": "LyraLocaleLoaderOptions"
+      }
+    },
+    {
       "module": "src/internal/style-map.ts",
       "exportName": "StyleInfo",
       "kind": "interface",
@@ -25181,6 +25341,54 @@
         "kind": "component",
         "tag": "lr-date-picker",
         "declaration": "zonedDateToInstant"
+      }
+    },
+    {
+      "module": "src/locale-loader.ts",
+      "exportName": "loadLyraLocale",
+      "kind": "function",
+      "fingerprint": "9f7e1b7710fdc16f904f",
+      "routes": [
+        "src/locale-loader.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "localization",
+        "declaration": "loadLyraLocale"
+      }
+    },
+    {
+      "module": "src/testing/theme-bootstrap.ts",
+      "exportName": "runLyraThemeBootstrap",
+      "kind": "function",
+      "fingerprint": "88b27a0a74d378d96313",
+      "routes": [
+        "src/testing/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "testing-theme-bootstrap-contracts",
+        "declaration": "runLyraThemeBootstrap"
+      }
+    },
+    {
+      "module": "src/testing/theme-bootstrap.ts",
+      "exportName": "RunLyraThemeBootstrapOptions",
+      "kind": "interface",
+      "fingerprint": "ae9291e72b84aad1c428",
+      "routes": [
+        "src/testing/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "testing-theme-bootstrap-contracts",
+        "declaration": "RunLyraThemeBootstrapOptions"
       }
     }
   ],

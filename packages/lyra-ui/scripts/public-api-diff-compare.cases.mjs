@@ -2289,6 +2289,32 @@ function exportedFunctionFixture(signatures) {
   });
 }
 
+test('a property inherited from a plain interface keeps its effective public contract', () => {
+  const sample = (source) => normalizePublicApi({
+    packageJson: { name: '@aceshooting/lyra-ui', version: '1.0.0', exports: {
+      '.': { types: './dist/lyra.d.ts', default: './dist/lyra.js' },
+    } },
+    manifest: { modules: [] },
+    declarations: { files: { 'dist/lyra.d.ts': source }, packageFiles: ['dist/lyra.d.ts', 'dist/lyra.js'] },
+  });
+  const original = sample('export interface Preset { readonly start?: string; }');
+  const compare = (parent) => diffPublicApi(original, sample(`interface Bounds { ${parent} } export interface Preset extends Bounds {}`));
+  assert.equal(minimumRequiredBump(compare('readonly start?: string;')), 'minor');
+  for (const changed of ['', 'readonly start?: number;', 'readonly start: string;']) {
+    assert.equal(minimumRequiredBump(compare(changed)), 'major');
+  }
+});
+
+test('callback alias trailing optional arguments preserve consumers and implementations', () => {
+  const before = typeSnapshot('(value:number)=>string');
+  const compare = (next) => minimumRequiredBump(diffPublicApi(before, typeSnapshot(next)));
+  assert.equal(compare("(value:number,role?:'min'|'max')=>string"), 'minor');
+  for (const next of [
+    '(value:number,role:string)=>string', '(value:1,role?:string)=>string',
+    '(value:number,role?:string)=>string|null', '(value:number,...roles:string[])=>string',
+  ]) assert.equal(compare(next), 'major');
+});
+
 test('exported function optional parameters remain additive through root and subpath contracts', () => {
   const before = exportedFunctionFixture('export declare function project(values: readonly unknown[], active?: string | null): string[];');
   const after = exportedFunctionFixture('export declare function project(values: readonly unknown[], active?: string | null, limit?: number): string[];');

@@ -324,6 +324,36 @@ describe('graph spatial engine boundaries', () => {
     value.graph.remove(); expect(await value.graph.focusNode('a')).to.equal(false);
   });
 
+  it('keeps bidirectional WebGL node labels outside the node and preserves the edge anchor in RTL', async () => {
+    const value = setup();
+    const label = 'مرحبا Alpha';
+    value.graph.dir = 'rtl';
+    value.graph.nodeLabels = 'always';
+    value.graph.withEdgeLabels = true;
+    value.graph.edgeLabelMinZoom = 0.001;
+    value.graph.nodes = [{ id: 'a', label, position: value.positions.get(0)! }, value.graph.nodes[1]!];
+    value.graph.edges = [{ id: 'e', source: 'a', target: 'b', label: 'صلة' }];
+    await mount(value);
+    const canvas = value.graph.shadowRoot!.querySelector<HTMLCanvasElement>('[data-graph-labels]')!;
+    const surface = canvas.parentElement!;
+    const point = { x: surface.clientWidth / 3, y: surface.clientHeight / 2 };
+    value.screens.set(0, point);
+    const context = canvas.getContext('2d')!;
+    const original = context.fillText;
+    const painted = new Map<string, { left: number; align: CanvasTextAlign }>();
+    context.fillText = function(text, x, y) {
+      painted.set(text, { left: x - this.measureText(text).actualBoundingBoxLeft, align: this.textAlign });
+      original.call(this, text, x, y);
+    };
+    try {
+      value.graph.camera = { ...camera(), distance: 510 };
+      await waitUntil(() => painted.has(label) && painted.has('صلة'), 'node and edge labels painted');
+      expect(getComputedStyle(canvas).direction).to.equal('rtl');
+      expect(painted.get(label)!.left).to.be.greaterThan(point.x + 4);
+      expect(painted.get('صلة')!.align).to.equal('start');
+    } finally { context.fillText = original; }
+  });
+
   it('omits labels with absent engine positions or projections while retaining valid labels', async () => {
     const value = setup(); value.graph.nodeLabels = 'always'; value.graph.withEdgeLabels = true;
     await mount(value);

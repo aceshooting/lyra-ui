@@ -10,6 +10,7 @@ export * from '../lr-country-picker.js';
 export * from '../lr-currency-picker.js';
 export * from '../lr-date-input.js';
 export * from '../lr-date-picker.js';
+export * from '../lr-date-time-input.js';
 export * from '../lr-emoji-picker.js';
 export * from '../lr-icon-button.js';
 export * from '../lr-input.js';
