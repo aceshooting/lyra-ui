@@ -21,10 +21,10 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import {
-  normalizeHistogramBinCount, histogramBucketIndex,
+  normalizeHistogramBinCount, histogramBucketIndex, histogramNumberFormat,
   type HistogramBucket,
 } from './histogram-bin.js';
-import { styles } from './histogram.styles.js';
+import { histogramStyles, styles } from './histogram.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import type { LyraHistogramDistribution, LyraPreparedCategoryData } from '../../../utilities/data-preparation.js';
 export type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
@@ -44,8 +44,8 @@ import { LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-st
 /** The canvas backend or the peer-free SVG bar renderer. */
 export type LyraHistogramRenderer = 'chartjs' | 'builtin';
 
-/** Formats the exact inclusive lower edge and the upper edge of a histogram bin. */
-export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean) => string;
+/** Formats the exact inclusive lower edge and the upper edge of the zero-based bin `index`. */
+export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean, index: number) => string;
 
 /** Changes the color of bins whose lower edge reaches this inclusive threshold. */
 export interface LyraHistogramZone {
@@ -87,6 +87,9 @@ interface HistogramAppendBatch {
  * Inherited preparedData without distribution is incompatible with histogram bin semantics.
  *
  * Histogram datum activation includes binRange and upperInclusive for exact numeric filtering.
+ *
+ * The builtin renderer paints series one to six from the mirrored `--fill-color-N` hooks,
+ * falling back to `--lr-chart-color-N`; the other mirrored hooks style the Chart.js canvas.
  * @customElement lr-histogram
  * @status stable
  * @since 4.0.0
@@ -120,7 +123,7 @@ export class LyraHistogram extends LyraChart {
   // here (mirrors `LyraChart.styles`) since the inherited `renderDataTable()`
   // relies on it to visually hide the fallback `<table>`/description when
   // `withDataTable` is false.
-  static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles];
+  static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, styles, srOnly, bidiStyles, histogramStyles];
 
   /** Chart type. Locked to `bar`; attribute and property writes are ignored. */
   override type = 'bar' as const;
@@ -152,6 +155,10 @@ export class LyraHistogram extends LyraChart {
    *  for a category wins. With a valid mapping, unlisted categories use a palette color keyed
    *  by label. An empty or invalid mapping keeps the palette order based on first appearance. */
   @property({ attribute: false }) categoryColors: readonly (readonly [category: string, color: string])[] = [];
+
+  /** Visually hides the `limit` summary of a distribution or truncated input on both renderers.
+   * The Chart.js description keeps the summary; the builtin summary stays assistive-only. */
+  @property({ type: Boolean, attribute: 'without-limit-summary', reflect: true }) withoutLimitSummary = false;
 
   /** Dataset label used for the legend, tooltip, table, and summary. */
   @property({ attribute: 'series-label' }) seriesLabel = '';
@@ -195,7 +202,7 @@ export class LyraHistogram extends LyraChart {
       let labels = defaults;
       if (typeof formatter === 'function') {
         const formatted = buckets.map((_, index) =>
-          formattedHistogramLabel(formatter, [snapshot.edges[index]!, snapshot.edges[index + 1]!], index === buckets.length - 1) ?? defaults[index]!);
+          formattedHistogramLabel(formatter, [snapshot.edges[index]!, snapshot.edges[index + 1]!], index === buckets.length - 1, index) ?? defaults[index]!);
         const units = formatted.reduce((total, label, index) => total + ids[index]!.length + label.length,
           seriesId.length + seriesLabel.length);
         if (units <= MAX_PREPARED_METADATA_UNITS) labels = formatted;
@@ -240,14 +247,18 @@ export class LyraHistogram extends LyraChart {
   protected override preparedSummary(): string | undefined {
     const snapshot = this.distributionSnapshot;
     if (!snapshot) return undefined;
-    const format = getNumberFormat(this.effectiveLocale);
+    const locale = this.effectiveLocale;
+    const format = getNumberFormat(locale);
     const summary = this.localize('histogramDistributionSummary', undefined, {
       validCount: format.format(snapshot.counts.validCount), invalidCount: format.format(snapshot.counts.invalidCount),
       belowCount: format.format(snapshot.belowCount), aboveCount: format.format(snapshot.aboveCount),
     });
-    return snapshot.domain ? [summary, this.localize('histogramDistributionRange', undefined, {
-      min: format.format(snapshot.domain.min), max: format.format(snapshot.domain.max),
-    })].join(this.localize('chartSummarySeparator')) : summary;
+    if (!snapshot.domain) return summary;
+    // Observed extremes are sample values, shown with the precision of the narrowest bin label.
+    const sample = distributionSampleFormat(snapshot.edges, locale) ?? format;
+    return joinSentences([summary, this.localize('histogramDistributionRange', undefined, {
+      min: sample.format(snapshot.domain.min), max: sample.format(snapshot.domain.max),
+    })], this.localize('chartSummarySeparator'));
   }
 
   protected override get usesChartJs(): boolean { return this.renderer !== 'builtin'; }
@@ -284,23 +295,24 @@ export class LyraHistogram extends LyraChart {
     return binRange ? { binRange, upperInclusive: index === binnedBuckets(this).length - 1 } : undefined;
   }
 
-  private zoneCache?: { buckets: HistogramBucket[]; zones: readonly LyraHistogramZone[]; colors: string[] };
+  private zoneCache?: { buckets: HistogramBucket[]; zones: readonly LyraHistogramZone[]; chartJs: boolean; colors: string[] };
 
   protected override binColors(): readonly string[] | undefined {
     if (!Array.isArray(this.zones) || !this.zones.length || (this.distribution == null && this.samples != null)) return undefined;
     const buckets = binnedBuckets(this);
-    if (this.zoneCache?.buckets === buckets && this.zoneCache.zones === this.zones) return this.zoneCache.colors;
+    const chartJs = this.usesChartJs;
+    if (this.zoneCache?.buckets === buckets && this.zoneCache.zones === this.zones && this.zoneCache.chartJs === chartJs) return this.zoneCache.colors;
     const zones = this.zones.filter(zone => Number.isFinite(zone?.from) && sanitizeCssColor(zone.color))
       .slice().sort((a, b) => a.from - b.from);
     if (!zones.length) return undefined;
     let next = 0;
-    let color = 'var(--lr-chart-color-1, var(--lr-color-chart-1))';
+    let color = chartJs ? 'var(--lr-chart-color-1, var(--lr-color-chart-1))' : builtinFillColor(0)!;
     const colors = buckets.map((_, index) => {
       const lower = histogramBinRange(this, index)![0];
       while (next < zones.length && lower >= zones[next]!.from) color = zones[next++]!.color;
       return color;
     });
-    this.zoneCache = { buckets, zones: this.zones, colors };
+    this.zoneCache = { buckets, zones: this.zones, chartJs, colors };
     return colors;
   }
 
@@ -331,9 +343,9 @@ export class LyraHistogram extends LyraChart {
     const datasets = this.datasets;
     const colors = this.binColors();
     if (this.builtinCache?.datasets !== datasets || this.builtinCache.colors !== colors) {
-      this.builtinCache = { datasets, colors, series: datasets.map(dataset => ({
+      this.builtinCache = { datasets, colors, series: datasets.map((dataset, index) => ({
         label: dataset.label ?? '', data: dataset.data as readonly number[],
-        color: typeof dataset.color === 'string' ? dataset.color : undefined, colors,
+        color: typeof dataset.color === 'string' ? dataset.color : builtinFillColor(index), colors,
       })) };
     }
     const summary = this.inputLimitMessage();
@@ -359,7 +371,8 @@ export class LyraHistogram extends LyraChart {
       @lr-datum-activate=${this.onBuiltinDatum}
       ><slot name="data-table" slot="data-table"
         @slotchange=${() => this.renderRoot.querySelector<LyraLiteChart>(tag('lite-chart'))?.requestUpdate()}
-      ></slot></lr-lite-chart>${summary ? html`<p part="limit">${summary}</p>` : ''}</div>`;
+      ></slot></lr-lite-chart>${summary
+        ? html`<p part="limit" class=${this.withoutLimitSummary ? 'sr-only' : ''}>${summary}</p>` : ''}</div>`;
   }
 
   private readonly onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
@@ -584,9 +597,34 @@ function formattedHistogramLabel(
   formatter: LyraHistogramBinLabelFormatter | undefined,
   range: readonly [number, number] | undefined,
   upperInclusive: boolean,
+  index: number,
 ): string | undefined {
-  const formatted = range ? callerFormatted(formatter, [range[0], range[1], upperInclusive], () => undefined) : undefined;
+  const formatted = range ? callerFormatted(formatter, [range[0], range[1], upperInclusive, index], () => undefined) : undefined;
   return typeof formatted === 'string' && formatted.length <= MAX_PREPARED_LABEL_UNITS ? formatted : undefined;
+}
+
+/** The SVG renderer honors the mirrored `--fill-color-1`…`--fill-color-6` hooks like Chart.js;
+ * later series keep the lite chart palette. */
+function builtinFillColor(index: number): string | undefined {
+  const slot = index + 1;
+  return slot <= 6 ? `var(--fill-color-${slot}, var(--lr-chart-color-${slot}, var(--lr-color-chart-${slot})))` : undefined;
+}
+
+/** Formats sample values with the precision of the narrowest finite bin width. */
+function distributionSampleFormat(edges: readonly number[], locale: string): Intl.NumberFormat | undefined {
+  let width = Infinity;
+  for (let index = 1; index < edges.length; index++) {
+    const span = edges[index]! - edges[index - 1]!;
+    if (span > 0 && span < width) width = span;
+  }
+  return Number.isFinite(width) ? histogramNumberFormat(locale, width) : undefined;
+}
+
+/** Each localized sentence carries its own terminal punctuation; the separator supplies the
+ * boundary, so drop a trailing terminator before every separator rather than doubling it. */
+function joinSentences(sentences: readonly string[], separator: string): string {
+  return sentences.map((sentence, index) => index < sentences.length - 1
+    ? sentence.replace(/\p{Sentence_Terminal}\s*$/u, '') : sentence).join(separator);
 }
 
 function defaultHistogramLabel(bucket: HistogramBucket): string {
@@ -658,7 +696,7 @@ function derivedSeries(el: LyraHistogram, label: string) {
       binLabelFormatter,
       labels: Object.freeze(buckets.map((bucket, index) => formattedHistogramLabel(
         binLabelFormatter, binLabelFormatter ? histogramBinRange(el, index) : undefined,
-        index === buckets.length - 1,
+        index === buckets.length - 1, index,
       ) ?? defaultHistogramLabel(bucket))) as string[],
       datasets: Object.freeze(series) as LyraChartSeries[],
     };

@@ -1256,6 +1256,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
   runtime entry whose required `data` member is not an array is dropped while valid siblings
   continue to render.
+- `seriesColors: readonly (readonly [seriesId: string, color: string])[] = []` (property only) —
+  colors for `preparedData` series keyed by prepared series ID (a category summary's `seriesId`
+  included). Each color is a CSS color, including `var()` and `color-mix()`, and paints the series'
+  marks, legend swatch and any time band it is the lower bound of. The first pair for an ID wins;
+  unlisted IDs and invalid colors keep the palette. Reassign a new array after changes.
+- Series without an explicit color use `--lr-chart-color-1`..`--lr-chart-color-8` by dataset
+  index; the ninth series reuses the first color, and so on. Give more than eight series a
+  distinguishing color through `color` (raw `datasets`) or `seriesColors` (prepared data).
 - `withLegend: boolean = false` (attribute `with-legend`) shows a named group of series buttons on Cartesian charts.
   Click a button or use Enter or Space to toggle its series. A visible series has
   `aria-pressed="true"`. Hidden buttons retain their swatches and expose `::part(legend-item-hidden)`.
@@ -1715,10 +1723,23 @@ substituted.
 
 Give `lr-lite-chart` a prepared line series with epoch-millisecond `x` values
 and set `time-axis="hour"`, `"day"`, or `"month"`. Marks follow elapsed time.
-Ticks fall on UTC calendar boundaries and use the chart locale. The chart skips
+Ticks fall on UTC calendar boundaries and use the chart locale. Set `time-zone` (property `timeZone`) to an IANA zone
+(`time-zone="Asia/Beirut"`) or `local` for the browser's zone to place ticks on that zone's hour,
+day and month boundaries and to format tick labels and the default time readout there; blank,
+unset or unresolvable values keep UTC. Across a daylight-saving change a skipped boundary (such as
+a midnight that never occurs) starts at the transition, and a repeated wall-clock hour is labelled
+once at its first occurrence; marks keep their elapsed-time positions. The chart skips
 boundaries to fit its width and respects a numeric `max-labels` ceiling.
 Omitting `time-axis` preserves the numeric prepared series presentation. Lines connect points in
 source order. Sort timestamped observations before preparing them for a chronological line.
+
+All prepared series share one fixed rendering budget, which also bounds the SVG marks and the
+accessible table: the longest series' displayed entries (gap separators included) plus two, times
+the series count, must stay within 1,000, and all entries together within `max-records`. The chart
+does not thin a prepared summary; one over budget shows the unavailable state. For N series, pass
+`maxPointsPerSeries: Math.floor(1000 / N) - 2` (fewer when a series has null gaps) to
+`prepareLyraSeriesData`, for example 81 points each for 12 series. The default of 500 points per
+series fits one series. For many dense series, aggregate before preparing or use `lr-chart`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
 bound and each reference line as separate series. Bind the optional `timeComparison` property:
@@ -1931,9 +1952,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   domain are excluded and empty intervals keep their positions. Invalid boundaries show the
   unavailable state. Clear the property to restore automatic equal-width bins.
 - `binLabelFormatter?: LyraHistogramBinLabelFormatter` is a property-only callback
-  `(lower, upper, upperInclusive) => string` for the category labels of automatic, fixed and
-  prepared histogram bins. The callback receives exact numeric bounds. The lower edge is inclusive
-  and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  `(lower, upper, upperInclusive, index) => string` for the category labels of automatic, fixed and
+  prepared histogram bins. The callback receives exact numeric bounds and the zero-based bin
+  index. The lower edge is inclusive and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
   bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
@@ -1947,6 +1968,10 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `hiddenDatasets` still reports indexes in the current view. A caller assignment replaces
   this remembered preference and controls visibility by index until the next legend interaction.
   Categories appear in the order of their first in-range sample.
+- `withoutLimitSummary: boolean = false` (attribute `without-limit-summary`, reflected) visually
+  hides the `limit` notice: the distribution summary or the retained-samples notice. The Chart.js
+  renderer removes it because its description keeps the summary. The builtin renderer keeps the
+  notice for assistive technology only. Announcements are unchanged.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
   The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
@@ -2020,6 +2045,8 @@ Unreadable positions are treated as invalid and do not block later queued append
 - Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Bins are half-open except
   the final upper edge, which is inclusive. Below/above observations stay in the full summary,
   together with whole-source valid/invalid counts and observed range; they are not invented bars.
+  The observed range uses the number precision of the narrowest bin label. `valueFormatter`
+  formats frequencies, not sample values, so it does not apply to the range.
   Existing point/datum activation keeps the bin index and frequency.
 - Assignment or explicit keyless `requestUpdate()` recaptures mutable descriptors, including
   same-reference assignments and coalesced updates. Locale, series-label and bin formatter changes rebuild
@@ -2081,7 +2108,10 @@ mirrored `--border-color-1`,
 `--border-color-3`, `--border-color-4`, `--border-color-5`, `--border-color-6`, `--fill-color-1`,
 `--fill-color-2`, `--fill-color-3`, `--fill-color-4`, `--fill-color-5`, `--fill-color-6`,
 `--border-radius`, `--border-width`, `--grid-border-width`, `--grid-color`,
-`--line-border-width`, and `--point-radius` hooks listed on the core chart.
+`--line-border-width`, and `--point-radius` hooks listed on the core chart. The builtin SVG
+renderer honors `--fill-color-1` through `--fill-color-6` for its bars and legend swatches,
+falling back to `--lr-chart-color-N`. Explicit `categoryColors` and `zones` take precedence. The other
+mirrored hooks style the Chart.js canvas only.
 
 **Optional peer deps:** the same `chart.js` peer, plus `chartjs-plugin-zoom` when `zoomable` is set,
 `chartjs-plugin-datalabels` when `data-labels` or `stack-totals` is set, and

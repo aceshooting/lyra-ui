@@ -101,3 +101,16 @@ export const FormattedBinLabels: Story = {
       `[${lower}, ${upper}${upperInclusive ? ']' : ')'}`}>
   </lr-histogram>`,
 };
+
+/** Hooks, index-aware labels and an opted-out visible distribution summary. */
+export const BuiltinFillHooksWithoutLimitSummary: Story = {
+  parameters: { docs: { description: { story: 'The builtin renderer paints its first six series from --fill-color-1 through --fill-color-6. without-limit-summary hides the visible distribution summary; on this renderer it stays available to assistive technology. binLabelFormatter receives the zero-based bin index as its fourth argument.' } } },
+  render: () => html`<lr-histogram renderer="builtin" without-limit-summary with-data-table
+    label="Invoice amounts" x-label="Amount" y-label="Invoices"
+    style="--fill-color-1: var(--lr-color-brand)"
+    .binLabelFormatter=${(lower: number, upper: number, upperInclusive: boolean, index: number) =>
+      index === 0 ? `Under ${upper}` : `${lower} to ${upperInclusive ? '' : 'under '}${upper}`}
+    .distribution=${{ revision: 'amounts', counts: { sourceCount: 1516, validCount: 1000, invalidCount: 516 },
+      domain: { min: 12.345, max: 162694.978 }, edges: [0, 50000, 100000, 200000],
+      binCounts: [600, 300, 100], belowCount: 0, aboveCount: 0 }}></lr-histogram>`,
+};
