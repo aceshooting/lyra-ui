@@ -810,7 +810,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * `type="email"`, range/step for `type="number"`) into this element's `ElementInternals`, instead
    * of hand-rolling a second regex-based check — a real native input of the right `type` already
    * computes `typeMismatch`/`rangeUnderflow`/`rangeOverflow`/`stepMismatch` correctly. Falls back to
-   * the base mixin's plain required-and-empty check before the first render (`inputEl` unset).
+   * required and declarative match checks before the first render. A missing required value uses
+   * the localized `fieldRequired` message. Other intrinsic failures use `valueInvalid`, and a
+   * declarative match failure uses `matchMismatch`.
    *
    * A typed native input (`number`, `email`, …) also runs its own value-sanitization algorithm on
    * assignment, which silently rewrites an unparseable non-empty value to `''` without setting any

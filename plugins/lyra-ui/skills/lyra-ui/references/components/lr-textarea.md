@@ -132,8 +132,9 @@ Two behaviors are worth knowing, both inherited from the platform and both share
   only for a value the _user_ edited, so the component recomputes both from its own `value` and
   ORs them in — `el.value = <over-length>` reports `tooLong` rather than silently submitting.
   Lengths count UTF-16 code units, matching the native control (one emoji counts as two).
-  `validationMessage` is the browser's own localized message when the native control flagged the
-  value, and the localized `valueInvalid` string when only the script-value check did.
+- **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
+  Both `tooShort` and `tooLong` use `valueInvalid`, including for script-assigned values.
+  A non-empty message passed to `setCustomValidity()` is returned verbatim.
 
 The visible label, hint, and error live in the same shadow tree as the native control, so their
 generated ids safely drive the native `<label>`/`aria-describedby` relationships. Name precedence

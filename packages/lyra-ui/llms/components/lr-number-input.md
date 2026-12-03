@@ -54,8 +54,9 @@ reflected) reads and shows numbers with the grouping and decimal separators of t
 point two four. `value`, the submitted form value and `valueAsNumber` keep the native
 `type="number"` form (`25000`, `10.24`), so the server and the `value`/`default-value` attributes
 always use `.` and no grouping; a prefilled `value="1234567.5"` displays `1.234.567,5` in `de`.
-Range, step and required validity come from a detached native number input given the parsed value,
-so `min`/`max`/`step` and the browser's validation messages behave as on the default field. Grouping
+A detached native number input checks the parsed value against `required`, `min`, `max` and `step`.
+As on the default field, `valueMissing` uses Lyra’s `fieldRequired` message, and range, step and
+bad-input failures use `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits

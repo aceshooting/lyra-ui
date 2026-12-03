@@ -12,7 +12,7 @@ export class LyraFormControlElement<Events = LyraEventMap> extends LyraElement<E
   get labels(): NodeList { return internalsOf(this).labels; }
   /** Current native validity state. */
   get validity(): ValidityState { return internalsOf(this).validity; }
-  /** Current native validation message. */
+  /** Current validation message for the control. */
   get validationMessage(): string { return internalsOf(this).validationMessage; }
   /** Whether this control currently participates in constraint validation. */
   get willValidate(): boolean { return internalsOf(this).willValidate; }

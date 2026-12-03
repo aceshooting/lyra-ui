@@ -595,7 +595,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * The native `tooShort`/`tooLong` flags are raised only for a value the *user* edited, so an
    * over-length value assigned from script would report valid. `lengthViolations()` recomputes
    * both from `value` and they are OR-ed into the native flags (see
-   * `internal/length-constraints.ts`).
+   * `internal/length-constraints.ts`). Either length failure uses the localized `valueInvalid` message.
    *
    * Barred controls short-circuit first, through the same `isBarredFromValidation()` predicate the
    * base mixin uses — this override used to check `readonly` alone, so a `<lr-textarea required

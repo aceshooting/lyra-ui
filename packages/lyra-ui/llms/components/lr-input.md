@@ -478,8 +478,10 @@ first field's, referenced here by id.
   them in; `el.value = <over-length>` reports `tooLong` rather than silently submitting. Lengths
   count UTF-16 code units, matching the native control (one emoji counts as two). `patternMismatch`
   needs no such handling — the platform applies `pattern` to script-assigned values already.
-  `validationMessage` is the browser's own localized message when the native input flagged the
-  value, and the localized `valueInvalid` string when only the script-value check did.
+- **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
+  Type, pattern, range, step, length and bad-input failures use `valueInvalid`. A failed
+  declarative `match` uses `matchMismatch` and sets `customError`. A non-empty message passed
+  to `setCustomValidity()` is returned verbatim.
 - An empty value is never `tooShort` and never a `patternMismatch` — both native constraints skip
   the empty string, and `required` is what rejects it.
 - `password-toggle` and its CSS part render only for `type="password"` with the opt-in attribute.

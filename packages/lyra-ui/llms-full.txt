@@ -11625,8 +11625,9 @@ Two behaviors are worth knowing, both inherited from the platform and both share
   only for a value the _user_ edited, so the component recomputes both from its own `value` and
   ORs them in — `el.value = <over-length>` reports `tooLong` rather than silently submitting.
   Lengths count UTF-16 code units, matching the native control (one emoji counts as two).
-  `validationMessage` is the browser's own localized message when the native control flagged the
-  value, and the localized `valueInvalid` string when only the script-value check did.
+- **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
+  Both `tooShort` and `tooLong` use `valueInvalid`, including for script-assigned values.
+  A non-empty message passed to `setCustomValidity()` is returned verbatim.
 
 The visible label, hint, and error live in the same shadow tree as the native control, so their
 generated ids safely drive the native `<label>`/`aria-describedby` relationships. Name precedence
@@ -12898,8 +12899,10 @@ first field's, referenced here by id.
   them in; `el.value = <over-length>` reports `tooLong` rather than silently submitting. Lengths
   count UTF-16 code units, matching the native control (one emoji counts as two). `patternMismatch`
   needs no such handling — the platform applies `pattern` to script-assigned values already.
-  `validationMessage` is the browser's own localized message when the native input flagged the
-  value, and the localized `valueInvalid` string when only the script-value check did.
+- **Validation messages use the field’s Lyra locale.** `valueMissing` uses `fieldRequired`.
+  Type, pattern, range, step, length and bad-input failures use `valueInvalid`. A failed
+  declarative `match` uses `matchMismatch` and sets `customError`. A non-empty message passed
+  to `setCustomValidity()` is returned verbatim.
 - An empty value is never `tooShort` and never a `patternMismatch` — both native constraints skip
   the empty string, and `required` is what rejects it.
 - `password-toggle` and its CSS part render only for `type="password"` with the opt-in attribute.
@@ -12959,8 +12962,9 @@ reflected) reads and shows numbers with the grouping and decimal separators of t
 point two four. `value`, the submitted form value and `valueAsNumber` keep the native
 `type="number"` form (`25000`, `10.24`), so the server and the `value`/`default-value` attributes
 always use `.` and no grouping; a prefilled `value="1234567.5"` displays `1.234.567,5` in `de`.
-Range, step and required validity come from a detached native number input given the parsed value,
-so `min`/`max`/`step` and the browser's validation messages behave as on the default field. Grouping
+A detached native number input checks the parsed value against `required`, `min`, `max` and `step`.
+As on the default field, `valueMissing` uses Lyra’s `fieldRequired` message, and range, step and
+bad-input failures use `valueInvalid`. Grouping
 is checked rather than ignored: text the locale would not write (`10.24` in `de`, `10,24` in `en`,
 `1,234,567` in `en-IN`) reports `badInput` and leaves `value` empty instead of misreading the
 entry. Any space counts as the group of a space-grouping locale (`fr`), and locale digits
