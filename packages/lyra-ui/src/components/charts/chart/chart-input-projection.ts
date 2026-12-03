@@ -119,6 +119,7 @@ export function projectChartPoint(value: unknown): LyraChartPoint | null {
   const r = chartRecordValue(value, 'r');
   const id = chartRecordValue(value, 'id');
   const label = chartRecordValue(value, 'label');
+  const colorValue = chartRecordValue(value, 'colorValue');
   if (
     x === MISSING_OWN_DATA_DESCRIPTOR ||
     x === UNSAFE_OWN_DATA_DESCRIPTOR ||
@@ -127,6 +128,7 @@ export function projectChartPoint(value: unknown): LyraChartPoint | null {
     r === UNSAFE_OWN_DATA_DESCRIPTOR ||
     id === UNSAFE_OWN_DATA_DESCRIPTOR ||
     label === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    colorValue === UNSAFE_OWN_DATA_DESCRIPTOR ||
     typeof x.value !== 'number' ||
     !Number.isFinite(x.value) ||
     typeof y.value !== 'number' ||
@@ -149,6 +151,11 @@ export function projectChartPoint(value: unknown): LyraChartPoint | null {
       : {}),
     ...(label !== MISSING_OWN_DATA_DESCRIPTOR && typeof label.value === 'string'
       ? { label: label.value }
+      : {}),
+    ...(colorValue !== MISSING_OWN_DATA_DESCRIPTOR &&
+    typeof colorValue.value === 'number' &&
+    Number.isFinite(colorValue.value)
+      ? { colorValue: colorValue.value }
       : {}),
   });
 }
@@ -197,6 +204,14 @@ export function projectChartDatum(value: unknown): unknown {
     output['id'] = id.value;
     hasValue = true;
   }
+  // A color value only annotates a datum that already carries a value; it never makes one.
+  const colorValue = hasValue ? chartRecordValue(value, 'colorValue') : MISSING_OWN_DATA_DESCRIPTOR;
+  if (
+    colorValue !== MISSING_OWN_DATA_DESCRIPTOR &&
+    colorValue !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+    typeof colorValue.value === 'number' &&
+    Number.isFinite(colorValue.value)
+  ) output['colorValue'] = colorValue.value;
   return hasValue ? Object.freeze(output) : null;
 }
 

@@ -179,12 +179,15 @@ const chartContentKeys = new Set<PropertyKey>([
   'y2Label', 'withoutZeroBaseline', 'stacked', 'stackedAxes', 'withoutAnimation', 'withoutLegend',
   'withoutTooltip', 'syncGroup', 'dataLabels', 'stackTotals', 'config', 'slottedConfig',
   'zoomable', 'zoomAxis', 'zoomLimits', 'locale', 'strings', 'loading',
+  // <lr-scatter-chart> color scale and point emphasis.
+  'colorScale', 'colorMin', 'colorMax', 'colorMidpoint', 'colorSteps', 'colorLabel', 'selectedPoints', 'pinnedPoints',
 ]);
 const preparedDataKeys = new Set<PropertyKey>(['preparedData', 'maxRecords', 'type', 'config', 'slottedConfig', 'scaleType']);
 const chartTableKeys = new Set<PropertyKey>(['preparedData', 'preparedView', 'spatialView', 'viewport', 'selectedPointId', 'datasets', 'labels', 'values', 'bins', 'seriesLabel', 'config', 'slottedConfig',
       'type', 'indexAxis', 'formatter', 'valueFormatter', 'locale', 'strings', 'stacked', 'stackedAxes', 'stackTotals',
       'xLabel', 'yLabel', 'y2Label', 'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride',
-      'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'canvasUnavailable']);
+      'sampling', 'categoryWindow', 'maxRecords', 'samplingWidth', 'canvasUnavailable',
+      'colorScale', 'colorLabel', 'selectedPoints', 'pinnedPoints']);
 
 
 
@@ -242,7 +245,9 @@ export type LyraChartStatistic =
   | 'median'
   | 'q3'
   | 'max'
-  | 'total';
+  | 'total'
+  /** A point's `colorValue` third variable. */
+  | 'color';
 
 /**
  * The scale a formatted number belongs to: the two cartesian value axes (`y`, and `y2` for a
@@ -2155,6 +2160,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         numericBand: chartBandLowerValues.has(dataset) && values.some(value => normalizedChartPoint(value) !== null),
         radius: points.some((point) => point.r != null),
         pointLabel: points.some((point) => point.label != null),
+        colorValue: points.some((point) => point.colorValue != null),
       };
     });
     const header = csvRow([
@@ -2168,6 +2174,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
               `${column.label} y`,
               ...(column.radius ? [`${column.label} r`] : []),
               ...(column.pointLabel ? [`${column.label} label`] : []),
+              ...(column.colorValue ? [`${column.label} color`] : []),
             ]
           : [column.label]
       ),
@@ -2211,7 +2218,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           if (!column.point) return [exportCell(value, metadata)];
           const point = normalizedChartPoint(value);
           if (!point) {
-            return ['', '', ...(column.radius ? [''] : []), ...(column.pointLabel ? [''] : []),];
+            return ['', '', ...(column.radius ? [''] : []), ...(column.pointLabel ? [''] : []), ...(column.colorValue ? [''] : [])];
           }
           return [
             exportCell(point.x, { ...metadata, statistic: 'x' }),
@@ -2220,6 +2227,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
               ? [point.r == null ? '' : exportCell(point.r, { ...metadata, statistic: 'r' })]
               : []),
             ...(column.pointLabel ? [point.label ?? ''] : []),
+            ...(column.colorValue
+              ? [point.colorValue == null ? '' : exportCell(point.colorValue, { ...metadata, statistic: 'color' })]
+              : []),
           ];
         }),
       ], options);
@@ -3044,7 +3054,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
           : resolvedBackgroundColorValue
       : resolvedBackgroundColor;
     const pointRadii = projectChartPointRadii(series.pointRadius);
-    return {
+    return this.decoratePointDataset({
       label: series.label,
       data: series.bandPoints && bandLower ? normalizedData.map(point => point ?? { x: null, y: null }) : normalizedData,
       // Leave unset rather than defaulting to `this.type`: Chart.js already
@@ -3113,8 +3123,40 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       // exact dataset object it always did (Chart.js's own ungrouped default).
       ...(series.stack !== undefined ? { stack: series.stack } : {}),
       ...(bandLower ? this.bandDatasetOptions(series, index, bandLower, encodedBackgroundColor, rowIndexes) : {}),
-    };
+    }, datasetType, chartStyle.forcedColors);
   }
+
+  /**
+   * @internal Subclass hook over one generated dataset, after Lyra resolved its colors. `data`
+   * holds the visual (possibly sampled) projected values in Chart.js order.
+   */
+  protected decoratePointDataset(
+    dataset: LyraChartDatasetConfiguration,
+    _datasetType: string,
+    _forcedColors: boolean,
+  ): LyraChartDatasetConfiguration {
+    return dataset;
+  }
+
+  /** @internal Subclass-owned Chart.js plugins; keep each identity stable across draws. */
+  protected ownChartPlugins(): readonly LyraChartPlugin[] { return []; }
+
+  /** @internal Extra accessible text appended to one structured point's whole-point message. */
+  protected pointDetailText(
+    _point: LyraChartPoint,
+    _surface: 'tooltip' | 'table' | 'spoken',
+  ): string | undefined {
+    return undefined;
+  }
+
+  /** @internal Whether `pointDetailText()` can return text, so the tooltip installs its callback. */
+  protected get hasPointDetails(): boolean { return false; }
+
+  /** @internal Live, theme-tracked canvas token resolution shared with subclasses. */
+  protected get chartTokens(): ChartTokenCache { return this.canvasTokens; }
+
+  /** @internal Subclass content rendered at the top of the notices region, below the legend. */
+  protected renderChartSupplement(): TemplateResult | typeof nothing { return nothing; }
 
   /** The Chart.js overrides that turn a line dataset of upper bounds into a filled range band. */
   private bandDatasetOptions(
@@ -3892,9 +3934,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             y,
             radius: format(point.r, 'r'),
           });
-      return point.label !== undefined
+      const text = point.label !== undefined
         ? this.localize('chartLabeledPoint', undefined, { label: point.label, coordinates })
         : coordinates;
+      const detail = this.pointDetailText(point, surface);
+      return detail ? `${text}${this.localize('chartSummarySeparator')}${detail}` : text;
     }
     return numeric === undefined ? labelText(value) : format(numeric);
   }
@@ -4916,10 +4960,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       // that need it) rather than globally, because a global registration draws
       // on — and breaks the next update of — every other chart on the page.
       // Only added when the peer has actually loaded and the feature is on.
-      ...(this.plugins.length || (this.needsDataLabels && this.dataLabelsPlugin)
+      ...(this.plugins.length || this.ownChartPlugins().length || (this.needsDataLabels && this.dataLabelsPlugin)
         ? {
             plugins: [
               ...this.plugins,
+              ...this.ownChartPlugins(),
               ...(this.needsDataLabels && this.dataLabelsPlugin ? [this.dataLabelsPlugin] : []),
             ],
           }
@@ -4969,9 +5014,17 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             titleColor: theme.tooltipText,
             bodyColor: theme.tooltipText,
             footerColor: theme.tooltipText,
-            ...(wantsTooltipLabelCallback || this.tooltipTitleFormatter || this.tooltipFooterFormatter
+            ...(wantsTooltipLabelCallback || this.tooltipTitleFormatter || this.tooltipFooterFormatter || this.hasPointDetails
               ? {
                   callbacks: {
+                    ...(this.hasPointDetails
+                      ? {
+                          afterLabel: (context: ChartTooltipContext) => {
+                            const point = normalizedChartPoint(chartDatasetValue(context, 'raw'));
+                            return point ? this.pointDetailText(point, 'tooltip') : undefined;
+                          },
+                        }
+                      : {}),
                     ...(wantsTooltipLabelCallback
                       ? {
                           label: (context: ChartTooltipContext) =>
@@ -6259,6 +6312,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       <p part="description" id=${this.descriptionId} class="sr-only">${description}</p>
       <p class="sr-only" aria-hidden="true">${this.keyboardDatumAnnouncement}</p>
       <div part="notices">
+        ${this.renderChartSupplement()}
         ${this.spatialActive ? html`<p part="feature-warning">${this.localize('chartSpatialDensityLegend')}</p>` : nothing}
         ${this.preparedPending ? html`<p part="feature-warning">${this.localize('loading')}</p>` : nothing}
         ${this.preparedRequestFailed ? html`<p part="error">${this.localize('chartPreparedUnavailable')}</p>` : nothing}

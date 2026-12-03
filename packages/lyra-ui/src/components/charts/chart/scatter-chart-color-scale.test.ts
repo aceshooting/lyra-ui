@@ -1,0 +1,169 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import type { LyraScatterChart } from './scatter-chart.class.js';
+import type { LyraChartPoint, LyraChartSeries } from './chart.class.js';
+import '../../lr-scatter-chart.js';
+import '../../../translations/de.js';
+
+interface ScatterRuntime {
+  ctx: CanvasRenderingContext2D;
+  data: { datasets: { pointBackgroundColor?: unknown; pointBorderColor?: unknown }[] };
+  options: { plugins: { tooltip: { callbacks?: { afterLabel?: (item: { raw: unknown }) => string | undefined } } } };
+  getDatasetMeta(index: number): { data: { x: number; y: number; options: { radius: number } }[] };
+}
+
+function runtime(el: LyraScatterChart): ScatterRuntime | undefined {
+  return (el as unknown as { chart?: ScatterRuntime }).chart;
+}
+
+const points: LyraChartPoint[] = [
+  { id: 'a', x: 1, y: 1, colorValue: 0 },
+  { id: 'b', x: 2, y: 2, colorValue: 5 },
+  { id: 'c', x: 3, y: 3, colorValue: 10 },
+];
+const series: LyraChartSeries[] = [{ label: 'Runs', points }];
+
+async function scatter(attributes = '', configure?: (el: LyraScatterChart) => void): Promise<LyraScatterChart> {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 32rem"></div>`);
+  wrapper.innerHTML = `<lr-scatter-chart without-animation ${attributes}></lr-scatter-chart>`;
+  const el = wrapper.firstElementChild as LyraScatterChart;
+  el.style.setProperty('--lr-color-chart-sequential-1', 'rgb(0, 0, 0)');
+  el.style.setProperty('--lr-color-chart-sequential-2', 'rgb(100, 100, 100)');
+  el.style.setProperty('--lr-color-chart-sequential-3', 'rgb(200, 200, 200)');
+  el.style.setProperty('--lr-color-chart-diverging-1', 'rgb(200, 0, 0)');
+  el.style.setProperty('--lr-color-chart-diverging-2', 'rgb(240, 240, 240)');
+  el.style.setProperty('--lr-color-chart-diverging-3', 'rgb(0, 0, 200)');
+  configure?.(el);
+  el.datasets = series;
+  await el.updateComplete;
+  await waitUntil(() => runtime(el)?.getDatasetMeta(0).data.length === 3, 'scatter did not render');
+  return el;
+}
+
+const pointColors = (el: LyraScatterChart): unknown => runtime(el)!.data.datasets[0]!.pointBackgroundColor;
+const part = (el: LyraScatterChart, name: string): HTMLElement | null =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[part~='${name}']`);
+const tableCells = (el: LyraScatterChart): string[] =>
+  [...el.shadowRoot!.querySelectorAll('tbody td')].map(cell => cell.textContent!.replace(/\s+/g, ' ').trim());
+
+describe('lr-scatter-chart color scale', () => {
+  it('leaves point colors, legend and table untouched while color-scale is unset', async () => {
+    const el = await scatter();
+    expect(el.colorScale).to.equal('none');
+    expect(pointColors(el)).to.equal(undefined);
+    expect(part(el, 'color-legend') === null).to.equal(true);
+    expect(tableCells(el).join('|')).not.to.match(/Color scale/);
+    // Chart.js resolves its own empty default; only Lyra's callback would describe the point.
+    const afterLabel = runtime(el)!.options.plugins.tooltip.callbacks?.afterLabel;
+    expect(String(afterLabel?.({ raw: points[1] }) ?? '')).to.equal('');
+  });
+
+  it('colors each point from the live sequential tokens over the automatic domain', async () => {
+    const el = await scatter('color-scale="sequential"');
+    expect(pointColors(el)).to.deep.equal(['rgb(0, 0, 0)', 'rgb(100, 100, 100)', 'rgb(200, 200, 200)']);
+    expect(runtime(el)!.data.datasets[0]!.pointBorderColor).to.deep.equal(pointColors(el));
+  });
+
+  it('clamps to an explicit domain and re-reads the tokens on a theme refresh', async () => {
+    const el = await scatter('color-scale="sequential" color-min="0" color-max="20"');
+    expect(pointColors(el)).to.deep.equal(['rgb(0, 0, 0)', 'rgb(50, 50, 50)', 'rgb(100, 100, 100)']);
+    el.colorMax = 5;
+    await el.updateComplete;
+    await waitUntil(() => (pointColors(el) as string[])[2] === 'rgb(200, 200, 200)', 'explicit max did not clamp');
+    el.style.setProperty('--lr-color-chart-sequential-3', 'rgb(0, 200, 0)');
+    el.refreshTheme();
+    await waitUntil(() => (pointColors(el) as string[])[2] === 'rgb(0, 200, 0)', 'theme refresh kept stale colors');
+  });
+
+  it('centres a diverging ramp on color-midpoint and quantises with color-steps', async () => {
+    const el = await scatter('color-scale="diverging" color-midpoint="2.5"');
+    expect(pointColors(el)).to.deep.equal(['rgb(200, 0, 0)', 'rgb(160, 160, 227)', 'rgb(0, 0, 200)']);
+    el.colorScale = 'sequential';
+    el.colorSteps = 2;
+    await el.updateComplete;
+    await waitUntil(() => (pointColors(el) as string[])[1] === 'rgb(200, 200, 200)', 'steps did not quantise');
+    expect(pointColors(el)).to.deep.equal(['rgb(0, 0, 0)', 'rgb(200, 200, 200)', 'rgb(200, 200, 200)']);
+    expect(el.shadowRoot!.querySelectorAll("[part~='color-legend-step']").length).to.equal(2);
+  });
+
+  it('keeps the series color for a point without a colorValue', async () => {
+    const el = await scatter('color-scale="sequential"', (chart) => { chart.datasets = []; });
+    el.datasets = [{ label: 'Runs', color: 'rgb(1, 2, 3)', points: [...points, { x: 4, y: 4 }] }];
+    await el.updateComplete;
+    await waitUntil(() => runtime(el)?.getDatasetMeta(0).data.length === 4);
+    expect((pointColors(el) as string[])[3]).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('renders a labelled, locale-formatted color bar that mirrors under RTL', async () => {
+    const el = await scatter('color-scale="sequential" color-label="Score" lang="de" color-max="1500.5"');
+    const legend = part(el, 'color-legend')!;
+    expect(legend.getAttribute('role')).to.equal('img');
+    expect(legend.getAttribute('aria-label')).to.equal('Score: 0 bis 1.500,5');
+    const ticks = [...el.shadowRoot!.querySelectorAll("[part~='color-legend-tick']")].map(tick => tick.textContent!.trim());
+    expect(ticks).to.deep.equal(['0', '1.500,5']);
+    expect(part(el, 'color-legend-label')!.textContent!.trim()).to.equal('Score');
+    expect(getComputedStyle(part(el, 'color-legend-bar')!).backgroundImage).to.match(/^linear-gradient\(to right/);
+    el.setAttribute('dir', 'rtl');
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(getComputedStyle(part(el, 'color-legend-bar')!).backgroundImage).to.match(/^linear-gradient\(to left/);
+  });
+
+  it('routes the color value through formatter with the color statistic', async () => {
+    const el = await scatter('color-scale="sequential"', (chart) => {
+      chart.formatter = ({ value, statistic, surface }) => statistic === 'color' ? `${value} pts (${surface})` : String(value);
+    });
+    expect(part(el, 'color-legend')!.getAttribute('aria-label')).to.equal('Color scale: 0 pts (legend) to 10 pts (legend)');
+    expect(tableCells(el).join('|')).to.contain('Color scale: 5 pts (table)');
+    expect(el.exportData('csv').split(/\r?\n/)[0]).to.equal('label,Runs x,Runs y,Runs color');
+  });
+
+  it('adds the color value to the tooltip and the CSV export', async () => {
+    const el = await scatter('color-scale="sequential" color-label="Score"');
+    const afterLabel = runtime(el)!.options.plugins.tooltip.callbacks!.afterLabel!;
+    expect(afterLabel({ raw: points[1] })).to.equal('Score: 5');
+    const csv = el.exportData('csv').split(/\r?\n/);
+    expect(csv[0]).to.equal('label,Runs x,Runs y,Runs color');
+    expect(csv[2]).to.equal(',2,2,5');
+  });
+
+  it('exposes selected and pinned states in the table and an overridable string', async () => {
+    const el = await scatter('', (chart) => {
+      chart.selectedPoints = ['b'];
+      chart.pinnedPoints = ['c'];
+    });
+    const cells = tableCells(el).join('|');
+    expect(cells).to.contain('Selected');
+    expect(cells).to.contain('Pinned');
+    expect(cells.match(/Selected/g)).to.have.length(1);
+    el.strings = { scatterPointPinned: 'Kept' };
+    await el.updateComplete;
+    expect(tableCells(el).join('|')).to.contain('Kept');
+    el.pinnedPoints = [];
+    await el.updateComplete;
+    expect(tableCells(el).join('|')).not.to.contain('Kept');
+  });
+
+  it('paints a token-colored ring around a selected point only', async () => {
+    const el = await scatter('', (chart) => {
+      chart.style.setProperty('--lr-scatter-chart-selected-ring-color', 'rgb(255, 0, 0)');
+      chart.style.setProperty('--lr-scatter-chart-selected-ring-width', '4px');
+      chart.style.setProperty('--lr-scatter-chart-ring-offset', '2px');
+    });
+    const ringPixel = (index: number): number[] => {
+      const chart = runtime(el)!;
+      const element = chart.getDatasetMeta(0).data[index]!;
+      const ratio = chart.ctx.canvas.width / chart.ctx.canvas.getBoundingClientRect().width;
+      const radius = element.options.radius + 2 + 2;
+      const pixel = chart.ctx.getImageData(Math.round((element.x + radius) * ratio), Math.round(element.y * ratio), 1, 1).data;
+      return [pixel[0]!, pixel[1]!, pixel[2]!];
+    };
+    expect(ringPixel(1)).not.to.deep.equal([255, 0, 0]);
+    el.selectedPoints = ['b'];
+    await el.updateComplete;
+    await waitUntil(() => ringPixel(1).join() === '255,0,0', 'selected ring was not painted');
+    expect(ringPixel(0)).not.to.deep.equal([255, 0, 0]);
+    el.selectedPoints = [];
+    await el.updateComplete;
+    await waitUntil(() => ringPixel(1).join() !== '255,0,0', 'cleared selection kept its ring');
+  });
+});

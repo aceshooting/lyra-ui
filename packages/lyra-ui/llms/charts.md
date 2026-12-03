@@ -1936,6 +1936,75 @@ Further custom properties:
 - `--lr-chart-legend-item-line-height` (default `inherit`): Line height of each legend item.
 - `--lr-chart-legend-justify` (default `normal`): `justify-content` of the legend row, for example `center` or `flex-end`.
 
+### `lr-scatter-chart` color scale and point emphasis
+
+`lr-scatter-chart` adds an opt-in continuous color encoding for a third numeric variable and
+persistent emphasis rings. Nothing changes until you set them.
+
+Give each point a finite `colorValue` (`LyraChartPoint.colorValue`), then set:
+
+- `colorScale: 'none' | 'sequential' | 'diverging' = 'none'` (`color-scale`). `sequential` samples
+  `--lr-color-chart-sequential-1..3` and `diverging` samples `--lr-color-chart-diverging-1..3`, read
+  live from the chart's scope. A theme change or `refreshTheme()` repaints them. Unknown values
+  act as `none`.
+- `colorMin: number | null = null` (`color-min`) and `colorMax: number | null = null` (`color-max`):
+  the explicit domain. An unset side uses the smallest or largest `colorValue`. Values outside the
+  domain are clamped.
+- `colorMidpoint: number | null = null` (`color-midpoint`): the diverging neutral value, clamped
+  into the domain. When unset, the domain centre is used. The midpoint always paints the middle
+  stop.
+- `colorSteps: number = 0` (`color-steps`): quantises the ramp into 2–32 equal classes. `0` keeps
+  it continuous.
+- `colorLabel: string = ''` (`color-label`): names the variable. Without it, the localized
+  `scatterColorScale` string ("Color scale") is used.
+
+The scale paints only scatter or bubble datasets built from `datasets` points. A point without a
+`colorValue` keeps its series color. In forced-colors mode, the canvas keeps its forced-colors
+encoding. Prepared and spatial sources are not colored.
+
+Below the plot, at the top of the `notices` part, the chart renders a color bar: part
+`color-legend`, exposed as one `role="img"` named by the localized `scatterColorScaleRange`
+("{label}: {min} to {max}"). It contains the visible `color-legend-label`, the ramp
+`color-legend-bar`, one `color-legend-step` per quantised class, and the minimum and maximum
+`color-legend-tick` texts in `color-legend-ticks`. The bar mirrors under `dir="rtl"`, so the low
+end stays at the inline start. `without-legend` hides only the series legend; hide the color bar
+with `::part(color-legend) { display: none }`.
+
+The color value also reaches the tooltip (an extra line), the data table, the keyboard
+announcement (`{label}: {value}` after the coordinates) and CSV export (a `<series> color` column,
+added only when a point carries `colorValue`). Every surface formats it through `formatter` with
+`statistic: 'color'` and the surface's own `surface` value. Without a formatter, it uses the
+`effectiveLocale` number format.
+
+`selectedPoints: readonly (string | number)[] = []` and `pinnedPoints: readonly (string | number)[] = []`
+(property only) match `LyraChartPoint.id` exactly. The chart draws a solid ring around selected
+points and a dashed ring around pinned points. A point in both lists gets both rings, with the
+pinned ring outside. The data table and keyboard announcement append the localized
+`scatterPointSelected` / `scatterPointPinned` states. Points without an `id` cannot be ringed.
+
+Ring tokens: `--lr-scatter-chart-selected-ring-color` (default `var(--lr-color-text)`),
+`--lr-scatter-chart-selected-ring-width` (default `var(--lr-border-width-medium)`),
+`--lr-scatter-chart-pinned-ring-color` (default `var(--lr-color-brand)`),
+`--lr-scatter-chart-pinned-ring-width` (default `var(--lr-border-width-medium)`) and
+`--lr-scatter-chart-ring-offset` (default `var(--lr-size-0-125rem)`). Under forced colors, the
+ring defaults become `CanvasText` and `Highlight`. Bar size: `--lr-scatter-chart-color-legend-inline-size`
+(default `var(--lr-size-12rem)`) and `--lr-scatter-chart-color-legend-block-size`
+(default `var(--lr-size-0-5rem)`).
+
+```js
+import '@aceshooting/lyra-ui/components/lr-scatter-chart.js';
+
+const chart = document.querySelector('lr-scatter-chart');
+chart.colorScale = 'sequential';
+chart.colorLabel = 'Cost';
+chart.datasets = [{ label: 'Candidates', points: [
+  { id: 'a', x: 1, y: 9, colorValue: 120 },
+  { id: 'b', x: 4, y: 5, colorValue: 340 },
+] }];
+chart.selectedPoints = ['a'];
+chart.pinnedPoints = ['b'];
+```
+
 ---
 
 ## `lr-histogram`

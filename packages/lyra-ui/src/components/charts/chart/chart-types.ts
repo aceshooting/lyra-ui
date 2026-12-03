@@ -15,6 +15,12 @@ export interface LyraChartPoint {
    * localized whole-point message used by descriptions, tables, and keyboard announcements.
    */
   readonly label?: string;
+  /**
+   * Finite numeric third variable. `<lr-scatter-chart>` maps it through its opt-in `color-scale`
+   * ramp; when present it is also carried into the tooltip, data table, keyboard announcement and
+   * a `<series> color` CSV column. Non-finite values are ignored.
+   */
+  readonly colorValue?: number;
 }
 
 export type LyraChartZoomAxis = 'x' | 'y' | 'xy';

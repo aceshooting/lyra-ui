@@ -95,3 +95,41 @@ export const FittedCurveWithConfidenceBand: Story = {
       { label: 'Observations', points: [{ x: 2, y: 4, id: 'a' }, { x: 6, y: 9, id: 'b' }, { x: 9, y: 10, id: 'c' }] },
     ] satisfies LyraChartSeries[]}></lr-scatter-chart>`,
 };
+
+/** A third numeric variable through the sequential ramp, with a color bar and emphasis rings. */
+export const ColorScaleWithSelection: Story = {
+  render: () => {
+    const points = Array.from({ length: 24 }, (_, index) => ({
+      id: `run-${index}`,
+      x: 1 + (index % 6) * 2,
+      y: 4 + ((index * 7) % 11),
+      colorValue: 50 + ((index * 37) % 400),
+      label: `Run ${index + 1}`,
+    }));
+    return html`<lr-scatter-chart
+      height="18rem"
+      x-label="Latency (ms)"
+      y-label="Throughput"
+      color-scale="sequential"
+      color-label="Cost"
+      color-steps="5"
+      with-data-table
+      .datasets=${[{ label: 'Runs', points }] satisfies LyraChartSeries[]}
+      .selectedPoints=${['run-3']}
+      .pinnedPoints=${['run-3', 'run-17']}
+    ></lr-scatter-chart>`;
+  },
+};
+
+/** Diverging ramp centred on zero, continuous. */
+export const DivergingColorScale: Story = {
+  render: () => html`<lr-scatter-chart
+    height="18rem"
+    color-scale="diverging"
+    color-midpoint="0"
+    color-label="Change"
+    .datasets=${[{ label: 'Accounts', points: Array.from({ length: 20 }, (_, index) => ({
+      id: index, x: index, y: (index * 13) % 17, colorValue: (index - 6) * 5,
+    })) }] satisfies LyraChartSeries[]}
+  ></lr-scatter-chart>`,
+};

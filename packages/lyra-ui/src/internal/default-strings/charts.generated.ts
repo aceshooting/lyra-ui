@@ -66,3 +66,7 @@ export const LYRA_DEFAULT_histogramInputLimit: LyraMessage = 'Only the newest 10
 export const LYRA_DEFAULT_liteChartBarLabel: LyraMessage = '{series}, {label}: {value}';
 export const LYRA_DEFAULT_liteChartCustomMarkSummary: LyraMessage = '{content} ({index} of {total})';
 export const LYRA_DEFAULT_liteChartMarkSummary: LyraMessage = '{series}, {label}: {value} ({index} of {total})';
+export const LYRA_DEFAULT_scatterColorScale: LyraMessage = 'Color scale';
+export const LYRA_DEFAULT_scatterColorScaleRange: LyraMessage = '{label}: {min} to {max}';
+export const LYRA_DEFAULT_scatterPointPinned: LyraMessage = 'Pinned';
+export const LYRA_DEFAULT_scatterPointSelected: LyraMessage = 'Selected';
