@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -104,7 +104,10 @@ picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
-like the other captions.
+like the other captions. In `layout="launcher"` the accent and light/dark buttons are `lr-icon-button`s: the
+`--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
+their glyphs (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
+group sets to the touch-target minimum.
 
 **Localization:** `stylePanelLabel`, `stylePanelMode`, `stylePanelModeLight`, `stylePanelModeDark`,
 `stylePanelModeSystem`, `stylePanelLook`, `stylePanelSurface`, `stylePanelSurfaceSolid`,

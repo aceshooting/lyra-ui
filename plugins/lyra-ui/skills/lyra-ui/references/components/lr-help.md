@@ -71,7 +71,7 @@ is not announced twice.
 <h3>Revenue <lr-help trigger="hover focus click" hover-bridge hide-delay="150" group="metric-help">Invoiced amounts net of refunds.</lr-help></h3>
 
 <header class="sticky-toolbar">
-  Usage <lr-help icon="info" top-layer>Counted per calendar month.</lr-help>
+  Usage <lr-help icon="calendar" top-layer>Counted per calendar month.</lr-help>
 </header>
 
 <lr-stat label="Uptime" value="99.95" unit="%">

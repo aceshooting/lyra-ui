@@ -61,7 +61,8 @@ to the nearest available composed action. Vetoed close and newer external focus 
 **Slots:** default message, `heading` (rendered alongside the `heading` property inside the
 configured semantic heading wrapper), `icon`, `actions` (Retry/Clear-style `<lr-button>`s at the inline
 end of the message, wrapping below it when narrow; intrinsic flex-wrap, no container query;
-`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`).
+`--lr-callout-actions-gap`, `--lr-callout-actions-message-min-size` default `14rem`; a one-line
+message and the icon centre on the actions, closable or not, while a wrapped message stays top-aligned).
 
 **CSS parts:** `base` (the transparent grid wrapper inside the host-owned surface), `body` (flex-wrap row of
 content and actions), `actions` (hidden while the slot is empty), `icon`

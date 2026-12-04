@@ -1218,7 +1218,7 @@ factor of two (around the focused category when one has focus); a fully widened 
 `{ zoomed: false }`. Every pan or step goes through the cancelable `lr-zoom` like a drag.
 
 `defaultWindow: LyraLiteChartDefaultWindow | null = null` (property only) is the resting window
-shown while `xRange` is `null`: `{ last: n }` (`LyraLiteChartLastWindow`) keeps the newest `n`
+shown while `xRange` is `null`: `{ last: n }` (`LyraLiteChartLastWindow { readonly last: number }`) keeps the newest `n`
 categories in view and slides as data is appended, `{ startIndex, endIndex }` stays on fixed
 indexes. `resetZoom()`, double-click and Escape return to it (`lr-zoom` then carries its range and
 `xRange` becomes `null`), and the `reset-zoom-button` shows only while the window differs from it. A
@@ -1736,7 +1736,11 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `grid-line`, `axis-label`, `axis-title`,
+**CSS parts:** `base`, `description` (accessible summary and visible prepared loading/error text), `overview` (the
+`with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
+series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
+window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,
+`overview-handle-end`, `grid-line`, `axis-label`, `axis-title`,
 `time-band` (filled interval between two prepared time series), `time-readout` (shared nearest-sample text),
 `sync-crosshair` (decorative synchronized category line), `sync-tooltip` (noninteractive positioned
 text tooltip while `syncGroup` is active), `bar`, `point` and `slice` (each carries

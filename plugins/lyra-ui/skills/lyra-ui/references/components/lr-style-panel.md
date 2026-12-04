@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -90,8 +90,8 @@ that changes nothing emits nothing. The child controls' own `lr-change`, `lr-inp
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`
-from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail: LyraStylePanelErrorDetail`,
-`{ axis, value, error }`, non-cancelable) — an optional look, surface, density or accent stylesheet
+from it. A control in `slot="language"` keeps its own events instead. `lr-style-error` (`detail:
+LyraStylePanelErrorDetail`, `LyraStylePanelErrorDetail { readonly axis: LyraStylePanelFailureAxis; readonly value: string; readonly error: unknown }`, non-cancelable) — an optional look, surface, density or accent stylesheet
 the user picked failed to load, so the control returned to the previous choice; `value` is the
 picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
@@ -104,7 +104,10 @@ picked value (empty for a reset). Call `retry()` to try the failed picks again.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
-like the other captions.
+like the other captions. In `layout="launcher"` the accent and light/dark buttons are `lr-icon-button`s: the
+`--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
+their glyphs (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
+group sets to the touch-target minimum.
 
 **Localization:** `stylePanelLabel`, `stylePanelMode`, `stylePanelModeLight`, `stylePanelModeDark`,
 `stylePanelModeSystem`, `stylePanelLook`, `stylePanelSurface`, `stylePanelSurfaceSolid`,

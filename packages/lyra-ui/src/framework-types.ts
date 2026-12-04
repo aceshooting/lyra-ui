@@ -9084,7 +9084,9 @@ export interface LyraComponentTypeMap {
       | 'categoryText'
       | 'datasets'
       | 'dataTableToggle'
+      | 'defaultWindow'
       | 'description'
+      | 'followLatest'
       | 'formatter'
       | 'grid'
       | 'height'
@@ -9125,6 +9127,7 @@ export interface LyraComponentTypeMap {
       | 'withoutTooltip'
       | 'withoutValueAxis'
       | 'withoutZeroBaseline'
+      | 'withOverview'
       | 'xLabel'
       | 'xRange'
       | 'yLabel'
@@ -9182,6 +9185,9 @@ export interface LyraComponentTypeMap {
       | '--lr-lite-chart-data-table-toggle-inline-size'
       | '--lr-lite-chart-data-table-toggle-justify'
       | '--lr-lite-chart-gap-color'
+      | '--lr-lite-chart-overview-line-color'
+      | '--lr-lite-chart-overview-window-border-color'
+      | '--lr-lite-chart-overview-window-fill'
       | '--lr-lite-chart-point-active-radius'
       | '--lr-lite-chart-point-radius'
       | '--lr-lite-chart-selected-outline-color'
@@ -9196,6 +9202,7 @@ export interface LyraComponentTypeMap {
       'bar-width'?: LyraLiteChart['barWidth'];
       'category-alignment'?: LyraLiteChart['categoryAlignment'];
       'data-table-toggle'?: LyraLiteChart['dataTableToggle'];
+      'follow-latest'?: LyraLiteChart['followLatest'];
       'legend-position'?: LyraLiteChart['legendPosition'];
       'max-labels'?: LyraLiteChart['maxLabels'];
       'max-records'?: LyraLiteChart['maxRecords'];
@@ -9211,6 +9218,7 @@ export interface LyraComponentTypeMap {
       'value-axis-gutter'?: LyraLiteChart['valueAxisGutter'];
       'with-data-table'?: LyraLiteChart['withDataTable'];
       'with-legend'?: LyraLiteChart['withLegend'];
+      'with-overview'?: LyraLiteChart['withOverview'];
       'without-tooltip'?: LyraLiteChart['withoutTooltip'];
       'without-value-axis'?: LyraLiteChart['withoutValueAxis'];
       'without-zero-baseline'?: LyraLiteChart['withoutZeroBaseline'];
@@ -15158,7 +15166,8 @@ export interface LyraComponentTypeMap {
     eventNames:       | 'lr-change'
       | 'lr-locale-change'
       | 'lr-style-error';
-    cssNames:       | '--lr-style-panel-gap';
+    cssNames:       | '--lr-icon-size'
+      | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];
       'without-reset'?: LyraStylePanel['withoutReset'];

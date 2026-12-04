@@ -1542,6 +1542,11 @@ These named interfaces and helper signatures are available to typed integrations
 - **`internal-localization-contracts`** — Shared utility contracts.
   `resolveLyraString(host: Element, key: string, overrides?: LyraLocaleStrings, fallback?: string, values?: Record<string, string | number>): string`
 
+- **`locale-names-contracts`** — Shared utility contracts.
+  `localeNativeName(id: string): string | undefined`
+  `localeEnglishName(id: string): string | undefined`
+  `localeDefaultRegion(id: string): string | undefined`
+
 - **`internal-node-type-style-contracts`** — Shared utility contracts.
   `LyraNodeTypeStyle {
   readonly id: string;

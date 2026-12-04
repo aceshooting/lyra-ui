@@ -12592,7 +12592,7 @@
       "module": "src/components/utility/icon/icon-library-bootstrap.ts",
       "exportName": "bootstrapIconMutator",
       "kind": "function",
-      "fingerprint": "70b5ec536eb093516b57",
+      "fingerprint": "49c9b8423664f9a53b75",
       "routes": [
         "src/components/utility/icon/icon-library-bootstrap.ts"
       ],
@@ -12608,7 +12608,7 @@
       "module": "src/components/utility/icon/icon-library-bootstrap.ts",
       "exportName": "createBootstrapIconResolver",
       "kind": "function",
-      "fingerprint": "2b768f4f47e8b93068aa",
+      "fingerprint": "28e2d69a5f2f0d0413f0",
       "routes": [
         "src/components/utility/icon/icon-library-bootstrap.ts"
       ],
@@ -12656,7 +12656,7 @@
       "module": "src/components/utility/icon/icon-library-font-awesome.ts",
       "exportName": "createFontAwesomeIconResolver",
       "kind": "function",
-      "fingerprint": "2e00acd3ad6e5f13dfb6",
+      "fingerprint": "365e9cc3675cd9b0850f",
       "routes": [
         "src/components/utility/icon/icon-library-font-awesome.ts"
       ],
@@ -12688,7 +12688,7 @@
       "module": "src/components/utility/icon/icon-library-font-awesome.ts",
       "exportName": "fontAwesomeIconMutator",
       "kind": "function",
-      "fingerprint": "7fce301fd333636151c8",
+      "fingerprint": "64bb8054c803bd91d250",
       "routes": [
         "src/components/utility/icon/icon-library-font-awesome.ts"
       ],
@@ -12733,10 +12733,10 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "getIconLibrary",
       "kind": "function",
-      "fingerprint": "db60362196055fbff0bc",
+      "fingerprint": "d2fbf17789b484b01bc0",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12754,10 +12754,10 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "LyraIconLibrary",
       "kind": "interface",
-      "fingerprint": "f4fde2b6246549d34e34",
+      "fingerprint": "956e62ffe458d01894d4",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12775,10 +12775,10 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "LyraIconLibraryOptions",
       "kind": "interface",
-      "fingerprint": "6a274b20306cd601ebcf",
+      "fingerprint": "f0e4bea0bd2ac4d116a1",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12796,10 +12796,10 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "registerIconLibrary",
       "kind": "function",
-      "fingerprint": "63ad774d49804f5bb7d3",
+      "fingerprint": "526d3d0972b32d22bcc8",
       "routes": [
         "src/all.ts",
         "src/components/lr-icon.ts",
@@ -12817,7 +12817,7 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "unregisterIconLibrary",
       "kind": "function",
       "fingerprint": "bb946c6c956ec2b10fa6",
@@ -14704,7 +14704,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "6f74dcfcd19299ae9ce0",
+      "fingerprint": "8de3697dfc4898dfa371",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15650,7 +15650,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "83096c599fa186b58c4b",
+      "fingerprint": "610ac568b72e1c7f3fae",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15784,7 +15784,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "8ba61028d9e643d9cb4a",
+      "fingerprint": "cd5ca724123ce1128286",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16386,7 +16386,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "e66c0e2e238364452c6b",
+      "fingerprint": "d713f0b707cd7db45791",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16402,7 +16402,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "9db6b237d929b597e00a",
+      "fingerprint": "3569df6428dfce14b6ca",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16994,7 +16994,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "da3b94129425304de781",
+      "fingerprint": "560683c92b7fefe41952",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17011,7 +17011,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "804ca2e103ef3e9f6c36",
+      "fingerprint": "b4f85a63a95c349e0ad2",
       "routes": [
         "src/localization.ts"
       ],
@@ -17027,7 +17027,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "d5f92fd1a9fa42caa695",
+      "fingerprint": "19055294644e0e6f0900",
       "routes": [
         "src/vue.ts"
       ],
@@ -17419,7 +17419,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "1ef15c339338ed30f741",
+      "fingerprint": "8fef0b5662669a93d2fc",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17444,7 +17444,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "766fcea258333232dc54",
+      "fingerprint": "ca2d45c1b6765c45c295",
       "routes": [
         "src/localization.ts"
       ],
@@ -23487,7 +23487,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "51d4ec63d29ab967dc1d",
+      "fingerprint": "9fe26d7ddf2c6fefa995",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -23696,7 +23696,7 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "getDefaultIconFamily",
       "kind": "function",
       "fingerprint": "e70cf4df84a768fcc961",
@@ -23717,7 +23717,7 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "getDefaultIconVariant",
       "kind": "function",
       "fingerprint": "e70cf4df84a768fcc961",
@@ -23738,7 +23738,7 @@
       }
     },
     {
-      "module": "src/components/utility/icon/icon-library.ts",
+      "module": "src/internal/icon-library.ts",
       "exportName": "setDefaultIconFamily",
       "kind": "function",
       "fingerprint": "78e75fedc8f9785b6347",
@@ -25622,6 +25622,75 @@
         "kind": "utility",
         "name": "theme-theme-contracts",
         "declaration": "retryLyraStyle"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart.class.ts",
+      "exportName": "LyraLiteChartLastWindow",
+      "kind": "interface",
+      "fingerprint": "b95d591e851c8d2b777a",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-lite-chart",
+        "declaration": "LyraLiteChartLastWindow"
+      }
+    },
+    {
+      "module": "src/locale-names.ts",
+      "exportName": "localeDefaultRegion",
+      "kind": "function",
+      "fingerprint": "e4a72ca21276248a6c00",
+      "routes": [
+        "src/locale-names.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "locale-names-contracts",
+        "declaration": "localeDefaultRegion"
+      }
+    },
+    {
+      "module": "src/locale-names.ts",
+      "exportName": "localeEnglishName",
+      "kind": "function",
+      "fingerprint": "e4a72ca21276248a6c00",
+      "routes": [
+        "src/locale-names.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "locale-names-contracts",
+        "declaration": "localeEnglishName"
+      }
+    },
+    {
+      "module": "src/locale-names.ts",
+      "exportName": "localeNativeName",
+      "kind": "function",
+      "fingerprint": "e4a72ca21276248a6c00",
+      "routes": [
+        "src/locale-names.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "locale-names-contracts",
+        "declaration": "localeNativeName"
       }
     }
   ],

@@ -129,7 +129,9 @@ the outer toggle remains the only action; only meaningful while `expandable`), a
 slot per `views` entry, used instead of the default slot
 
 **CSS parts:** `base`, `header`, `title`, `icon` (wrapper around the `start` slot, hidden entirely when
-empty), `label-group` (wrapper around the label and sublabel), `label`, `sublabel`, `actions`,
+empty), `label-group` (wrapper around the label and sublabel), `label-row` (row holding the label and
+the `label-end` slot), `label-end` (wrapper around the `label-end` slot, hidden entirely when empty),
+`label`, `sublabel`, `actions`,
 `view-toggles` (the header toggle-button group, only rendered when `views` is non-empty),
 `view-toggle` (a single view toggle button), `view-icon` (a decorative view glyph whose rendered
 subtree is inert and aria-hidden, leaving the toggle as the sole action), `view-label`

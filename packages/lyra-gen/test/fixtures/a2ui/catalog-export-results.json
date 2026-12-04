@@ -92,7 +92,7 @@
   },
   "consumerBundleSha256": "cec655d7b9e64d6dde648aa6f38a5dfcd40569110c68eac9623e4620dd13ef1d",
   "implementationHashes": {
-    "dist/catalog.js": "123bfab45a99a4ebbae96a3c3ed6676965bf85eb76316b2ce30295d878f215f6",
+    "dist/catalog.js": "7a836858e20edb6aab170aca09a7276cb664a94cd6f97c804a3a20d5d6378558",
     "dist/adapters/a2ui.js": "c5fbd6812794098e16465e0b49795b85c8fa5638e46cabf45a11f16617faf6cf",
     "dist/adapters/a2ui-candidate.js": "905c7662fda8537863740798cd1cbd49c80fd831f480c7fb3c3d522739b3d00d",
     "scripts/catalog-export-cohort.mjs": "d27cde5439f012d3706dd463d952132d8ae46b188f5e2df995a31dd96a551854",

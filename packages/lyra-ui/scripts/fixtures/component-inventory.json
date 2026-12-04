@@ -97306,6 +97306,16 @@
             "default": null
           },
           {
+            "name": "follow-latest",
+            "property": "followLatest",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "grid",
             "property": "grid",
             "type": "LyraChartGrid",
@@ -97542,6 +97552,16 @@
             "default": false
           },
           {
+            "name": "with-overview",
+            "property": "withOverview",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-tooltip",
             "property": "withoutTooltip",
             "type": "boolean",
@@ -97727,6 +97747,16 @@
             "default": false
           },
           {
+            "name": "defaultWindow",
+            "attribute": null,
+            "type": "LyraLiteChartDefaultWindow | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "description",
             "attribute": "description",
             "type": "string | null",
@@ -97735,6 +97765,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "followLatest",
+            "attribute": "follow-latest",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "formatter",
@@ -98116,6 +98156,16 @@
             "default": false
           },
           {
+            "name": "withOverview",
+            "attribute": "with-overview",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "xLabel",
             "attribute": "x-label",
             "type": "string",
@@ -98327,6 +98377,34 @@
           },
           {
             "name": "loading",
+            "deprecated": null
+          },
+          {
+            "name": "overview",
+            "deprecated": null
+          },
+          {
+            "name": "overview-handle",
+            "deprecated": null
+          },
+          {
+            "name": "overview-handle-end",
+            "deprecated": null
+          },
+          {
+            "name": "overview-handle-start",
+            "deprecated": null
+          },
+          {
+            "name": "overview-line",
+            "deprecated": null
+          },
+          {
+            "name": "overview-track",
+            "deprecated": null
+          },
+          {
+            "name": "overview-window",
             "deprecated": null
           },
           {
@@ -98619,6 +98697,24 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-neutral-fill-quiet)"
+          },
+          {
+            "name": "--lr-lite-chart-overview-line-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
+          {
+            "name": "--lr-lite-chart-overview-window-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-lite-chart-overview-window-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in srgb, var(--lr-color-brand) 18%, transparent)"
           },
           {
             "name": "--lr-lite-chart-point-active-radius",
@@ -164712,6 +164808,11 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-icon-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
           {
             "name": "--lr-style-panel-gap",
             "deprecated": null,

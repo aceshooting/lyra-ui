@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 38 parts, 48 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 45 parts, 51 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -96,6 +96,63 @@ chart.zoomable = true;
 chart.addEventListener('lr-zoom', (event) => loadFinerBuckets(event.detail.range ?? null));
 chart.xRange = { startIndex: 24, endIndex: 47 }; // restore a saved window
 ```
+
+**Range control.** While zoomed, Shift+drag on the plot pans the window (a plain drag still selects
+a narrower one). From a focused mark, ArrowLeft/ArrowRight at the first or last rendered mark pan
+the window one category and Home/End there pan it to the start or end of the data; the revealed
+category takes focus and the new window is announced. `-` widens the window and `+` narrows it by a
+factor of two (around the focused category when one has focus); a fully widened window reports
+`{ zoomed: false }`. Every pan or step goes through the cancelable `lr-zoom` like a drag.
+
+`defaultWindow: LyraLiteChartDefaultWindow | null = null` (property only) is the resting window
+shown while `xRange` is `null`: `{ last: n }` (`LyraLiteChartLastWindow`) keeps the newest `n`
+categories in view and slides as data is appended, `{ startIndex, endIndex }` stays on fixed
+indexes. `resetZoom()`, double-click and Escape return to it (`lr-zoom` then carries its range and
+`xRange` becomes `null`), and the `reset-zoom-button` shows only while the window differs from it. A
+count or range covering every category, or an invalid value, rests on the full range; with a
+narrower resting window, widening to everything stores the explicit full range in `xRange`.
+
+`followLatest: boolean = false` (attribute `follow-latest`) slides an `xRange` that ends on the
+newest category with appended data, from `appendData()` or longer `labels`/`datasets`, keeping its
+width; the move is silent like a programmatic write. Without it a window stays on its indexes. When
+`appendData(label, values, maxPoints)` drops the oldest categories, a window that is not following
+moves down with its categories (and clears once they all leave).
+
+`withOverview: boolean = false` (attribute `with-overview`) adds the `overview` strip under bar and
+line category plots, aligned with the plot area and kept left-to-right under RTL like the plot: the
+`overview-track` sparkline of every visible series over the whole range (`overview-line`, at most
+256 min/max buckets), the `overview-window`, and two `overview-handle` grips
+(`overview-handle-start`, `overview-handle-end`) at `--lr-icon-button-size`. All three are
+`role="slider"` in tab order start, window, end, named by `liteChartOverviewStart` ("Window start"),
+`liteChartOverviewWindow` ("Visible window") and `liteChartOverviewEnd` ("Window end"); the handles'
+`aria-valuetext` is the category label and the window's is the `liteChartZoomRange` sentence.
+ArrowLeft/ArrowRight (and Up/Down) move by one category, PageUp/PageDown by a tenth of the range,
+Home/End to the limits; the window slider pans with a fixed width. Drag a handle to resize, drag the
+window to pan, or press the track to centre the window there. It works without `zoomable` (which
+gates only the plot gestures), never animates, and paints in system colors under forced colors.
+Theme it with `--lr-lite-chart-overview-window-fill`, `--lr-lite-chart-overview-window-border-color`
+and `--lr-lite-chart-overview-line-color`.
+
+Downsampled history with finer server data: keep the coarse series, and on `lr-zoom` fetch finer
+points for the requested categories, splice them in and point `xRange` at them. The window is
+index-based, so set it after replacing the data:
+
+```js
+chart.addEventListener('lr-zoom', async (event) => {
+  const range = event.detail.range;
+  if (!range) return restoreCoarse();                    // back to the full or resting view
+  event.preventDefault();                                // apply the window once data is ready
+  const { labels, data, startIndex, endIndex } = await fetchFiner(coarseLabels[range.startIndex], coarseLabels[range.endIndex]);
+  chart.labels = labels;                                 // coarse before + fine window + coarse after
+  chart.datasets = [{ label: 'Load', data }];
+  chart.xRange = { startIndex, endIndex };               // the spliced fine categories
+});
+```
+
+A live dashboard replaces a host slider and "Latest" button with
+`<lr-lite-chart zoomable with-overview follow-latest .defaultWindow=${{ last: 48 }}>`: the strip is
+the slider, Escape or the reset control is "Latest", and polling with `appendData()` keeps the
+newest window in view.
 
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
 `--lr-lite-chart-data-table-toggle-border-color` at rest. Set `--lr-lite-chart-data-table-toggle-inline-size` for its logical width
@@ -515,7 +572,7 @@ rendered point in two-dimensional screen space; an exact distance tie retains th
 target received the click.
 - `lr-category-activate` reports a categorical bar activation in category mode. Its
   `LyraLiteChartCategoryActivateDetail` contains the data index and original label.
-- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, `{ zoomed, range? }`) — a user zoom or reset
+- `lr-zoom` (`detail: LyraLiteChartZoomDetail`, see above) — a user zoom or reset
   proposes a new x window while `zoomable` is set; `range: { startIndex, endIndex }` holds inclusive
   original category indexes while zoomed. Cancelable: `preventDefault()` keeps `xRange` unchanged so
   a controlling host can apply the window itself.
