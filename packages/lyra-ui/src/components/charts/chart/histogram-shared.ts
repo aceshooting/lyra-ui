@@ -25,8 +25,12 @@ import {
 // Logic shared by `<lr-histogram>` and its builtin-only `<lr-histogram-core>` variant. The two
 // classes have different bases, so everything here takes the host as an explicit argument.
 
-/** Formats the exact inclusive lower edge and the upper edge of the zero-based bin `index`. */
-export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean, index: number) => string;
+/**
+ * Formats the exact inclusive lower edge and the upper edge of the zero-based bin `index`. The
+ * histogram always passes `index`; it is optional in the type so existing three-argument calls of
+ * this type keep compiling.
+ */
+export type LyraHistogramBinLabelFormatter = (lower: number, upper: number, upperInclusive: boolean, index?: number) => string;
 
 /** Changes the color of bins whose lower edge reaches this inclusive threshold. */
 export interface LyraHistogramZone {
@@ -35,7 +39,7 @@ export interface LyraHistogramZone {
 }
 
 /** The `values` snapshot keeps at most this many samples. */
-export const MAX_HISTOGRAM_SAMPLES = 10_000;
+const MAX_HISTOGRAM_SAMPLES = 10_000;
 const MAX_HISTOGRAM_CATEGORIES = 64;
 const MAX_HISTOGRAM_CELLS = 40_000;
 export const histogramDistributionKeys = new Set<PropertyKey>(['distribution', 'seriesLabel', 'locale', 'strings', 'binLabelFormatter']);
@@ -54,7 +58,7 @@ export interface HistogramHost {
   readonly datasets: readonly LyraChartSeries[];
 }
 
-export function formattedHistogramLabel(
+function formattedHistogramLabel(
   formatter: LyraHistogramBinLabelFormatter | undefined,
   range: readonly [number, number] | undefined,
   upperInclusive: boolean,
@@ -66,7 +70,7 @@ export function formattedHistogramLabel(
 
 /** The SVG renderer honors the mirrored `--fill-color-1`…`--fill-color-6` hooks like Chart.js;
  * later series keep the lite chart palette. */
-export function builtinFillColor(index: number): string | undefined {
+function builtinFillColor(index: number): string | undefined {
   const slot = index + 1;
   return slot <= 6 ? `var(--fill-color-${slot}, var(--lr-chart-color-${slot}, var(--lr-color-chart-${slot})))` : undefined;
 }
@@ -93,7 +97,7 @@ function defaultHistogramLabel(bucket: HistogramBucket): string {
   return bucket.label.replace(/^⁦|⁩$/gu, '');
 }
 
-export function mappedCategoryColors(entries: HistogramHost['categoryColors']): Map<string, string> | undefined {
+function mappedCategoryColors(entries: HistogramHost['categoryColors']): Map<string, string> | undefined {
   if (!Array.isArray(entries) || !entries.length) return undefined;
   const colors = new Map<string, string>();
   for (const entry of entries) {

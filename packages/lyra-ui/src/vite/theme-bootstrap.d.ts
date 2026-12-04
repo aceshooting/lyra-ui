@@ -1,3 +1,5 @@
+import type { LyraThemeColorMeta } from '../theme/theme.js';
+
 /** A style axis the bootstrap can restore, or `'all'`. */
 export type LyraThemeBootstrapRestoreAxis = 'all' | 'look' | 'surface' | 'density' | 'mode' | 'accent' | 'contrast' | 'motion' | 'shape' | 'elevation' | 'typography' | 'chartPalette';
 
@@ -21,7 +23,7 @@ export interface LyraThemeBootstrapPluginOptions {
    */
   integrity?: boolean | undefined;
   /** Add the browser chrome color synchronization to the classic script. `{ token }` names the root custom property it reads. */
-  themeColorMeta?: import('../theme/theme.js').LyraThemeColorMeta | undefined;
+  themeColorMeta?: LyraThemeColorMeta | undefined;
   /** Serialized to the classic script’s data-lr-theme-defaults attribute. */
   defaults?: import('../theme/theme.js').LyraThemeBootstrapOptions['defaults'] | undefined;
   /** Written as `data-lr-theme-storage-key`; default: the bootstrap's `lyra-theme` key. */

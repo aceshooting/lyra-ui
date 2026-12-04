@@ -1393,6 +1393,17 @@ function projectMapMarkers(value: unknown): readonly CanonicalMapMarker[] {
 }
 
 /** Sets popup content without MapLibre moving focus into an already open popup. */
+/**
+ * Both supported engines (MapLibre GL and the modular engine) accept per-anchor popup offsets.
+ * `MaplibreModule` publishes only the scalar form, so the anchored form is reached through this
+ * narrower constructor view instead of widening that public interface.
+ */
+type AnchoredOffsetPopupConstructor = new (options?: { offset?: typeof MARKER_POPUP_OFFSET }) => MapLibrePopupCapability;
+
+function createMarkerPopup(mod: MaplibreModule): MapLibrePopupCapability {
+  return new (mod.Popup as unknown as AnchoredOffsetPopupConstructor)({ offset: MARKER_POPUP_OFFSET });
+}
+
 function setPopupContent(popup: MapLibrePopupCapability, marker: CanonicalMapMarker): MapLibrePopupCapability {
   const options = popup.options;
   const focus = options?.focusAfterOpen;
@@ -9768,7 +9779,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!existing) {
         const marker = new mod.Marker({ color: 'currentColor' }).setLngLat(mapLngLat);
         if (m.unsafeHtml || m.label) {
-          const popup = setPopupContent(new mod.Popup({ offset: MARKER_POPUP_OFFSET }), m);
+          const popup = setPopupContent(createMarkerPopup(mod), m);
           marker.setPopup(popup);
           this.configurePopupSemantics(key, marker, popup);
         }
@@ -9781,7 +9792,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         if (!m.unsafeHtml && !m.label) {
           if (popup) existing.setPopup(undefined);
         } else if (!popup) {
-          const nextPopup = setPopupContent(new mod.Popup({ offset: MARKER_POPUP_OFFSET }), m);
+          const nextPopup = setPopupContent(createMarkerPopup(mod), m);
           existing.setPopup(nextPopup);
           this.configurePopupSemantics(key, existing, nextPopup);
         } else if (!sameContent) {
