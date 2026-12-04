@@ -408,7 +408,8 @@ const bundleEntries = {
     // control and its form and accessibility helpers, measures 575,470 bytes across 15 files.
     // The shared overlay, tooltip and form-control changes bring the same 15 files to 578,334 raw
     // bytes; the ceiling is the next 64-byte boundary.
-    maxRawBytes: 578_368,
+    // The 35.2 shared icon registry and tooltip changes bring it to 578,551 raw bytes.
+    maxRawBytes: 578_560,
   },
 };
 
